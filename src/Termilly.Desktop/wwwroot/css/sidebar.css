@@ -75,7 +75,7 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
   background: var(--header);
   color: var(--muted);
   font-size: var(--title-size);
-  font-weight: 500;
+  font-weight: 600;
   white-space: nowrap;
   transition: color 0.15s;
 }
@@ -101,7 +101,7 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
 .dc-pop { display: flex; flex-direction: column; width: 260px; max-height: calc(100vh - 64px); padding: 0 5px 5px; }
 .dc-pop[hidden] { display: none; }
 .dc-pop .bp-search { flex: none; margin: 6px 1px 4px; }
-.dc-head { display: flex; flex: none; align-items: center; justify-content: space-between; padding: 7px 8px 3px; color: var(--muted); font-size: var(--detail-size); font-weight: 500; }
+.dc-head { display: flex; flex: none; align-items: center; justify-content: space-between; padding: 7px 8px 3px; color: var(--muted); font-size: var(--detail-size); font-weight: 400; }
 .dc-head[hidden] { display: none; }
 .dc-count { font-weight: 400; }
 .dc-list { min-height: 0; overflow-y: auto; }
@@ -113,7 +113,7 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
 .dc-row { cursor: default; }
 .dc-row.sel { background: var(--hover); }
 .dc-row .menu-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dc-empty { padding: 8px; color: var(--faint); font-size: 12px; }
+.dc-empty { padding: 8px; color: var(--faint); font-size: var(--body-size); }
 /* The pin shows on the row under the pointer, and stays lit on a pinned place. Drawn at 16px, as its grid is. */
 .dc-pin { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 4px; color: var(--muted); opacity: 0; }
 .dc-row.sel .dc-pin, .dc-pin.on { opacity: 1; }
@@ -123,7 +123,7 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
 @media (max-height: 360px) { .dc-pinned, .dc-rest { min-height: 30px; } }
 /* A place's environment (prod, staging) in Discovered's list. */
 .rm-env {
-  padding: 0 5px; border-radius: 4px; font-size: 10.5px; line-height: 16px;
+  padding: 0 5px; border-radius: 4px; font-size: var(--detail-size); line-height: 16px;
   background: color-mix(in srgb, var(--env) 18%, transparent); color: color-mix(in srgb, var(--env) 80%, var(--text));
 }
 .menu-icon .badge.small { width: 16px; height: 16px; font-size: 7.5px; }
@@ -171,7 +171,7 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
 
 /* The tree by computer (js/sidebar.js, js/remotepc.js): with a computer paired, This PC and each paired one hold their
    workspaces, under a row with the computer's kind (js/machines.js). An offline one is greyed, with nothing under it. */
-.mc-row { color: var(--text); font-weight: 500; }
+.mc-row { color: var(--text); font-weight: 400; }
 button:is(.mc-row, .mc-ws) { width: 100%; text-align: left; }
 .mc-name { min-width: 0; }
 .mc-icon { display: grid; flex: none; place-items: center; width: 16px; height: 16px; color: var(--muted); }
@@ -212,7 +212,7 @@ button:is(.mc-row, .mc-ws) { width: 100%; text-align: left; }
 .tab-row.collapsed .chips > .tag ~ .tag:not(.more-tags) { display: none; }
 .tab-row.collapsed .more-tags { display: inline-flex; }
 .menu.tags-menu { width: auto; min-width: 170px; max-width: 260px; }
-.tab-empty { padding: 4px 6px; color: var(--faint); font-size: 12px; }
+.tab-empty { padding: 4px 6px; color: var(--faint); font-size: var(--body-size); }
 /* Terminals set aside (js/panes.js setAsideTab): under a heading of their own that folds, dimmed until hovered. */
 /* A hidden terminal (js/sidebar.js treeHtml): in its place, dimmed, with a crossed eye at its end. */
 .tab-row.hidden-tab { opacity: .55; }
@@ -252,7 +252,7 @@ button:is(.mc-row, .mc-ws) { width: 100%; text-align: left; }
 .tasks-mark.failed { color: var(--danger, #ff7b72); }
 .tasks-mark.needs { color: var(--attention); }
 .tasks-mark:hover { background: var(--hover); }
-.tasks-count { margin-left: 2px; font-size: var(--detail-size); font-weight: 500; font-variant-numeric: tabular-nums; }
+.tasks-count { margin-left: 2px; font-size: var(--detail-size); font-weight: 400; font-variant-numeric: tabular-nums; }
 /* Shown only under the mouse and while the list is open, so the mark takes little room. */
 .tasks-chev { display: none; color: var(--muted); transition: transform 0.15s; }
 .tasks-mark:is(:hover, [aria-expanded="true"]) .tasks-chev { display: grid; }
@@ -309,9 +309,9 @@ button:is(.mc-row, .mc-ws) { width: 100%; text-align: left; }
 /* New output, under the state's corner. */
 .rail-tile .attn { position: absolute; right: 2px; bottom: 3px; width: 5px; height: 5px; box-shadow: none; }
 /* Agent news nobody has looked at: bold in the sidebar, and bright letters in the rail. */
-.tab-row.unread .name { color: var(--text-strong); font-weight: 500; }
+.tab-row.unread .name { color: var(--text-strong); font-weight: 600; }
 /* The selected workspace's is bolder already (css/sidebarmark.css). */
-.ws-row.unread:not(.active) .ws-name { color: var(--text-strong); font-weight: 500; }
+.ws-row.unread:not(.active) .ws-name { color: var(--text-strong); font-weight: 600; }
 .rail-add svg { width: 14px; height: 14px; stroke-width: 1.3; }
 .rail-foot { display: grid; place-items: center; padding: 10px 0; border-top: 1px solid var(--border); color: var(--muted); }
 .rail-foot:hover { color: var(--text); }
@@ -361,7 +361,7 @@ button:is(.mc-row, .mc-ws) { width: 100%; text-align: left; }
   transition: opacity 0.12s, transform 0.12s var(--ease);
 }
 .ws-flyout.show { opacity: 1; transform: none; pointer-events: auto; }
-.fly-head { display: flex; align-items: center; gap: 8px; padding: 6px 8px 8px; font-size: var(--title-size); font-weight: 500; }
+.fly-head { display: flex; align-items: center; gap: 8px; padding: 6px 8px 8px; font-size: var(--title-size); font-weight: 600; }
 .fly-key { display: flex; gap: 2px; margin-left: auto; font-weight: 400; }
 .fly-key kbd { min-width: 0; padding: 0 3px; font-size: 9.5px; }
 

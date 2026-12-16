@@ -1,8 +1,8 @@
 // @ts-check
-// The Quick bar's theme picker (research/mockups/theme-picker): a panel by its button with two tabs, Theme
-// (js/themepickerthemes.js) and Background (js/themepickerbg.js). A change shows on the whole window at once and the
-// panel stays open, so one after another can be tried; a click elsewhere, its button again, its close button
-// or Enter on a theme closes it. It opens on the tab last shown.
+// The Quick bar's Appearance picker (research/mockups/theme-picker): a panel by its button with three tabs, Layout
+// (js/themepickerlayout.js), Theme (js/themepickerthemes.js) and Background (js/themepickerbg.js). A change shows on
+// the whole window at once and the panel stays open, so one after another can be tried; a click elsewhere, its button
+// again, its close button or Enter on a theme closes it. It opens on the tab last shown.
 
 import { on, emit, EVENTS } from './store.js';
 import { ICONS } from './ui.js';
@@ -11,18 +11,19 @@ import { WINDOW_EDGE } from './menutab.js';
 import { find, targetOf } from './dom.js';
 import { inEachDocument } from './windows.js';
 import { restoreFocus } from './panes.js';
+import { LAYOUT_TAB } from './themepickerlayout.js';
 import { THEMES_TAB } from './themepickerthemes.js';
 import { BACKGROUND_TAB } from './themepickerbg.js';
 
 /** @typedef {import('./themepickertab.js').PickerTab} PickerTab */
 
 /** @type {PickerTab[]} */
-const TABS = [THEMES_TAB, BACKGROUND_TAB];
+const TABS = [LAYOUT_TAB, THEMES_TAB, BACKGROUND_TAB];
 /** How far the picker sits from its button. */
 const GAP = 6;
 const TAB_BUTTON = '[data-thp-tab]';
 
-document.body.insertAdjacentHTML('beforeend', `<div class="theme-picker" role="dialog" aria-label="Theme" hidden>
+document.body.insertAdjacentHTML('beforeend', `<div class="theme-picker" role="dialog" aria-label="Appearance" hidden>
   <div class="thp-head"><span class="seg thp-tabs" role="tablist">${TABS.map(t => `<button role="tab" data-thp-tab="${t.id}">${t.label}</button>`).join('')}</span>
     <button class="pane-btn thp-close" title="Close" aria-label="Close">${ICONS.close}</button></div>
   ${TABS.map(t => `<div class="thp-pane" role="tabpanel" data-thp-pane="${t.id}" hidden>${t.html}

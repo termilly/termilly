@@ -9,7 +9,7 @@
   border-radius: 3px;
   background: var(--attention);
   color: #0b0b0b;
-  font: 700 11px/14px var(--mono);
+  font: 600 11px/14px var(--mono);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
   transform: translateY(1px);
 }
@@ -19,7 +19,7 @@
 .pane-body.file-over { outline: 2px dashed var(--accent); outline-offset: -4px; }
 .dialog.paste-check { width: 560px; }
 .paste-preview { max-height: 200px; margin: 8px 0 10px; padding: 8px 10px; overflow: auto; border-radius: 8px; background: var(--term-bg); color: var(--term-text); font: 12px/1.45 var(--mono); white-space: pre; }
-.paste-never { display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: 12.5px; }
+.paste-never { display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: var(--title-size); }
 
 /* ---- Guided tour (js/tour.js) ---- */
 
@@ -64,7 +64,7 @@
 .tour-card[data-side="center"]::before, .tour-card[data-side="inside"]::before, .tour-card.no-arrow::before { display: none; }
 .tour-top { display: flex; align-items: center; justify-content: space-between; }
 .tour-count { color: var(--faint); font-size: 11.5px; font-variant-numeric: tabular-nums; }
-.tour-skip { padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; }
+.tour-skip { padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: var(--body-size); cursor: pointer; }
 .tour-skip:hover { color: var(--text); }
 .tour-card h3 { margin: 4px 0 6px; font-size: 15px; }
 .tour-card p { margin: 0 0 8px; color: var(--muted); }
@@ -72,7 +72,7 @@
 .tour-try { display: flex; gap: 8px; align-items: baseline; padding: 7px 9px; border-radius: 8px; background: var(--accent-fill); color: var(--text) !important; }
 .tour-try-mark { flex: none; width: 8px; height: 8px; border: 2px solid var(--accent); border-radius: 50%; }
 .tour-card[data-done="true"] .tour-try-mark { border-color: var(--success, #3fb950); background: var(--success, #3fb950); }
-.tour-hint { font-size: 12px; }
+.tour-hint { font-size: var(--body-size); }
 .tour-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 4px; }
 .tour-card[data-done="true"] [data-tour="next"] { animation: tour-nudge 1.2s ease 2; }
 @keyframes tour-nudge { 50% { box-shadow: 0 0 0 4px var(--accent-fill); } }
@@ -91,4 +91,4 @@
 /* ---- Settings › Sync between PCs (js/sync.js) ---- */
 
 .sync-devices { display: flex; flex-direction: column; gap: 4px; width: 100%; }
-.sync-device { display: flex; justify-content: space-between; gap: 12px; font-size: 12.5px; }
+.sync-device { display: flex; justify-content: space-between; gap: 12px; font-size: var(--title-size); }

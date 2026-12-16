@@ -42,7 +42,7 @@
 .sb-item { display: inline-flex; flex: none; align-items: center; gap: 5px; height: 18px; padding: 0 6px; border-radius: 4px; color: var(--muted); }
 button.sb-item:hover, button.sb-item.open { background: var(--hover); color: var(--text); }
 /* The model, as the terminal's title (.pane-title): bright only in the terminal in use. */
-.sb-item b { font-weight: 500; }
+.sb-item b { font-weight: 600; }
 .pane.focused .sb-model b { color: var(--text); }
 .sb-item svg:not(.badge-mark) { width: 12px; height: 12px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.2; }
 .sb-item svg.chev { width: 8px; height: 8px; opacity: 0.7; stroke-width: 1.4; }
@@ -58,7 +58,7 @@ button.sb-item:hover, button.sb-item.open { background: var(--hover); color: var
 .sb-branch-name { overflow: hidden; max-width: 220px; text-overflow: ellipsis; }
 .sb-dirty { flex: none; width: 5px; height: 5px; border-radius: 50%; background: var(--attention); }
 /* Colour by state: what the agent is doing, in words and in the bar's colour. */
-.sb-state { gap: 6px; color: var(--text); font-weight: 500; }
+.sb-state { gap: 6px; color: var(--text); font-weight: 400; }
 .sb-state i { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
 .pane-statusbar[data-state="working"] { border-top-color: color-mix(in srgb, var(--accent) 40%, var(--border)); background: color-mix(in srgb, var(--accent) 16%, var(--header)); }
 .pane-statusbar[data-state="needs"] { border-top-color: color-mix(in srgb, var(--attention) 45%, var(--border)); background: color-mix(in srgb, var(--attention) 16%, var(--header)); }
@@ -74,12 +74,12 @@ button.sb-item:hover, button.sb-item.open { background: var(--hover); color: var
 .bp-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--text); font: 12px var(--ui-font); }
 .bp-search input::placeholder { color: var(--faint); }
 .bp-list { max-height: 280px; padding: 2px 4px 4px; overflow: auto; }
-.bp-group { display: flex; align-items: center; gap: 6px; padding: 7px 8px 3px; color: var(--faint); font-size: 10.5px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+.bp-group { display: flex; align-items: center; gap: 6px; padding: 7px 8px 3px; color: var(--faint); font-size: var(--detail-size); font-weight: 400; letter-spacing: 0.04em; text-transform: uppercase; }
 .bp-group svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.2; }
-.bp-count { margin-left: auto; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.bp-count { margin-left: auto; font-weight: 400; letter-spacing: 0; text-transform: none; }
 .bp-row { display: flex; align-items: center; gap: 7px; height: 26px; padding: 0 8px; border-radius: 5px; color: var(--text); cursor: pointer; }
 .bp-row:hover, .bp-row.sel { background: var(--hover); }
-.bp-row.current .bp-name { font-weight: 700; }
+.bp-row.current .bp-name { font-weight: 600; }
 .bp-check { display: grid; flex: none; place-items: center; width: 12px; color: var(--accent); }
 .bp-check svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.6; }
 .bp-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -102,7 +102,7 @@ button.sb-item:hover, button.sb-item.open { background: var(--hover); color: var
 /* The snippets list under the title bar's button (js/snippetpick.js): a quick pick, grouped by where each comes from. */
 .sp-pop { width: 560px; max-width: calc(100vw - 24px); padding: 0; overflow: hidden; }
 .sp-list { max-height: min(420px, 60vh); padding: 0 4px 4px; overflow: auto; }
-.sp-group { display: flex; align-items: center; gap: 8px; padding: 8px 8px 3px; color: var(--faint); font-size: 10.5px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+.sp-group { display: flex; align-items: center; gap: 8px; padding: 8px 8px 3px; color: var(--faint); font-size: var(--detail-size); font-weight: 400; letter-spacing: 0.04em; text-transform: uppercase; }
 .sp-group::after { flex: 1; order: 1; height: var(--hairline); background: var(--border); content: ""; }
 .sp-group code { order: 2; font: 10.5px var(--term-font); font-weight: 400; letter-spacing: 0; text-transform: none; }
 .sp-row { display: flex; align-items: center; gap: 9px; height: 28px; padding: 0 6px 0 10px; border-radius: 5px; cursor: pointer; }
@@ -119,8 +119,8 @@ button.sb-item:hover, button.sb-item.open { background: var(--hover); color: var
 .sp-row.sel .sp-meta { display: none; }
 .sp-acts button { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 4px; color: var(--muted); }
 .sp-acts button:hover { background: var(--hover); color: var(--text); }
-.sp-empty { margin: 4px 6px 6px; padding: 9px 11px; border: 1px dashed var(--border-strong); border-radius: 6px; color: var(--muted); font-size: 12px; }
-.sp-note { padding: 6px 8px; color: var(--muted); font-size: 12px; }
+.sp-empty { margin: 4px 6px 6px; padding: 9px 11px; border: 1px dashed var(--border-strong); border-radius: 6px; color: var(--muted); font-size: var(--body-size); }
+.sp-note { padding: 6px 8px; color: var(--muted); font-size: var(--body-size); }
 .sp-empty code { font: 11px var(--term-font); }
 .sp-foot { display: flex; align-items: center; gap: 12px; padding: 5px 6px 5px 12px; border-top: 1px solid var(--border); color: var(--faint); font-size: 11px; }
 .sp-foot kbd { padding: 0 4px; border: 1px solid var(--border-strong); border-radius: 3px; color: var(--muted); font: 10px var(--term-font); }
@@ -138,7 +138,7 @@ button.sb-item:hover, button.sb-item.open { background: var(--hover); color: var
 /* The feed ends 4px above the prompt box, so its scrollbars (the horizontal one and the vertical one's end) sit up off the edge. */
 /* The feed and its Scroll to end button (js/scrolltoend.js), which stays put while the feed is drawn anew. */
 .cv-feed-wrap { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.cv-feed { --cv-side: 14px; flex: 1; min-height: 0; margin-bottom: 4px; overflow: auto; padding: 10px var(--cv-side) 6px; color: var(--text); font-size: 1em; line-height: 1.5; -webkit-user-select: text; user-select: text; }
+.cv-feed { --cv-side: 14px; flex: 1; min-height: 0; margin-bottom: 4px; overflow: auto; padding: 10px var(--cv-side) 6px; color: var(--text); font-size: 1em; line-height: 1.65; -webkit-user-select: text; user-select: text; }
 .cv-empty { margin-top: 18px; color: var(--faint); text-align: center; }
 .cv-prompt { margin: 12px 0 10px; padding: 7px 10px; border-left: 2px solid var(--accent); border-radius: 0 6px 6px 0; background: var(--accent-fill); color: var(--text-strong); white-space: pre-wrap; overflow-wrap: anywhere; }
 .cv-prompt:first-child { margin-top: 2px; }
@@ -149,7 +149,7 @@ button.sb-item:hover, button.sb-item.open { background: var(--hover); color: var
 .cv-link:hover { color: #76e3ea; text-decoration: underline; }
 :root[data-theme="light"] .cv-link:hover { color: #1b7c83; }
 .cv-ctrl .cv-link:hover, .cv-link[data-plain]:hover { cursor: pointer; }
-.cv-reply code { padding: 0 3px; border-radius: 3px; background: var(--raised-2); color: var(--text); font: 1em var(--cv-font); }
+.cv-reply code { padding: 0 4px; border: 1px solid var(--border-strong); border-radius: 4px; background: var(--raised-2); color: var(--text); font: 600 0.92em var(--cv-font); }
 .cv-thinking { margin: 6px 0; color: var(--faint); font-style: italic; white-space: pre-wrap; overflow-wrap: anywhere; }
 .cv-tool { display: grid; grid-template-columns: 6px 4.2em minmax(0, 1fr) auto; align-items: center; column-gap: 8px; height: 1.76em; margin: 0 -6px; padding: 0 6px; border-radius: 5px; }
 .cv-tool:hover { background: var(--hover); }
@@ -231,7 +231,10 @@ button.sb-item:hover, button.sb-item.open { background: var(--hover); color: var
 .pane.compact-on:has(> .pane-statusbar[data-state="needs"]) .cv-composer { --cv-state: var(--attention); }
 .pane.compact-on:has(> .pane-statusbar[data-state="failed"]) .cv-composer { --cv-state: var(--danger); }
 /* Two and a half lines high, so it reads as the place to write; Send and the hints sit on its middle. */
-.cv-input { flex: 1; min-width: 0; min-height: 3.75em; max-height: 160px; padding: 2px 0; border: 0; outline: 0; resize: none; background: none; color: var(--text); font: 1em/1.5 var(--cv-font); caret-shape: block; }
+/* The blinking block caret is a layer of its own, and the text under it then loses ClearType on and off, so it seemed
+   to dim while typing. On a layer of its own the box's text is always drawn the same, without ClearType. */
+.cv-input { flex: 1; min-width: 0; min-height: 3.75em; max-height: 160px; padding: 2px 0; border: 0; outline: 0; resize: none; background: none; color: var(--text); font: 1em/1.5 var(--cv-font); caret-shape: block; will-change: transform; }
+.cv-input { field-sizing: content; }
 .cv-input:disabled { color: var(--faint); }
 /* A round arrow, lit once there's something to send (the box shows its placeholder while it's empty); a stop square
    while the agent works and nothing is typed (js/compactcomposer.js). */

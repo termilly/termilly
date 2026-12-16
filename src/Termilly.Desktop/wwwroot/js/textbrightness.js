@@ -8,6 +8,10 @@ import { blendAny, solidOf } from './colour.js';
 
 export const BRIGHTNESS = SETTING_VALUES.textBrightness;
 const SHARE_PER_STEP = 15;
+/** Normal is one step dimmer than the theme's own colours: the themes' text read too bright. */
+const NORMAL_STEP = -1;
+/** The steps from the theme's own colours that a chosen level shows. @param {number} level */
+const stepsOf = level => level + NORMAL_STEP;
 const PERCENT = 100;
 /** Pure white and black, not the theme's strongest text, so the top step is visibly brighter on every theme. */
 const FULL = Object.freeze({ dark: '#ffffff', light: '#000000' });
@@ -29,7 +33,10 @@ const TERMINAL_TEXT = Object.freeze(['foreground', 'black', 'red', 'green', 'yel
   'brightBlack', 'brightRed', 'brightGreen', 'brightYellow', 'brightBlue', 'brightMagenta', 'brightCyan', 'brightWhite']);
 
 /** @param {number} level */
-export const brightnessText = level => (level === 0 ? 'Normal' : `${level < 0 ? 'Dimmer' : 'Brighter'} ${Math.abs(level)}`);
+export const brightnessText = level => (level === 0 ? 'Normal' : `${level < 0 ? 'Softer' : 'Stronger'} ${Math.abs(level)}`);
+
+/** The - and + buttons' tooltips, wherever a brightness is stepped. */
+export const BRIGHTNESS_TITLES = Object.freeze({ smaller: 'Softer', larger: 'Stronger' });
 
 /** @param {number} level */
 export const allowedBrightness = level => Math.min(BRIGHTNESS.max, Math.max(BRIGHTNESS.min, Math.round(level)));
@@ -44,7 +51,13 @@ const fullOf = light => (light ? FULL.light : FULL.dark);
  * @param {string} dimTo the background it fades into
  * @param {string} fullTo where brighter ends
  */
-export function brightnessCss(base, level, dimTo, fullTo) {
+export const brightnessCss = (base, level, dimTo, fullTo) => themeStepsCss(base, stepsOf(level), dimTo, fullTo);
+
+/**
+ * As brightnessCss, counted in steps from the theme's own colour.
+ * @param {string} base @param {number} level @param {string} dimTo @param {string} fullTo
+ */
+function themeStepsCss(base, level, dimTo, fullTo) {
   if (!level) return base;
   return level < 0
     ? `color-mix(in oklab, ${base} ${PERCENT + SHARE_PER_STEP * level}%, ${dimTo})`
@@ -58,10 +71,11 @@ const terminalCopies = new WeakMap();
  * A terminal theme with its text colours a number of steps dimmer or brighter. A plugin's colours may be written as
  * #rgb, rgb() or rgba() too; one written by name is left as it is.
  * @param {Record<string, string>} theme
- * @param {number} level
+ * @param {number} chosen
  * @param {boolean} light
  */
-export function brighterTerminal(theme, level, light) {
+export function brighterTerminal(theme, chosen, light) {
+  const level = stepsOf(chosen);
   if (!level) return theme;
   if (!terminalCopies.has(theme)) terminalCopies.set(theme, new Map());
   const copies = terminalCopies.get(theme);
@@ -86,10 +100,10 @@ export function applyTextBrightness(root, levels) {
   const own = getComputedStyle(/** @type {Element} */ (/** @type {unknown} */ (root)));
   const bases = TEXT_VARIABLES.map(name => /** @type {const} */ ([name, own.getPropertyValue(name).trim()])).filter(([, base]) => base);
   const full = fullOf(levels.light);
-  const chatOwn = levels.agents !== 0 || levels.app !== 0;
+  const chatOwn = stepsOf(levels.agents) !== 0 || stepsOf(levels.app) !== 0;
   for (const [name, base] of bases) {
     root.style.setProperty(THEME_PREFIX + name.slice(2), base);
-    if (levels.app) root.style.setProperty(name, brightnessCss(base, levels.app, DIM_TO.app, full));
+    if (stepsOf(levels.app))root.style.setProperty(name, brightnessCss(base, levels.app, DIM_TO.app, full));
     const copy = CHAT_PREFIX + name.slice(2);
     if (chatOwn) root.style.setProperty(copy, brightnessCss(base, levels.agents, DIM_TO.card, full));
     else root.style.removeProperty(copy);

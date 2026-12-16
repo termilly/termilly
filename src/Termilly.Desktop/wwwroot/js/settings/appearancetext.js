@@ -7,9 +7,9 @@ import { state, getSetting, GROUPS } from '../store.js';
 import { TERM_FONT_VAR, currentTheme, THEME_BASE } from '../themes.js';
 import { cssString, ICONS } from '../ui.js';
 import { setSetting, updateSettings } from '../preferences.js';
-import { zoomStepsHtml, zoomOf } from '../zoomrules.js';
+import { zoomStepsHtml, zoomOf, MINUS_ICON, PLUS_ICON } from '../zoomrules.js';
 import { syncZoomSteps } from '../zoomsteps.js';
-import { allowedBrightness, brightnessText, textVariables } from '../textbrightness.js';
+import { allowedBrightness, brightnessText, textVariables, BRIGHTNESS_TITLES } from '../textbrightness.js';
 import { terminalSampleColours } from '../terminals.js';
 import { row, seg, toggle, group } from './controls.js';
 import { cursorChoice, lineHeightChoice } from './appearancepictures.js';
@@ -227,11 +227,6 @@ function showPickedFont(root) {
   find(root, '#font-change').textContent = fontListOpen ? LIST_BUTTON.shut : LIST_BUTTON.open;
 }
 
-/** The brightness buttons' tooltips. */
-const BRIGHTNESS_TITLES = Object.freeze({ smaller: 'Dimmer', larger: 'Brighter' });
-const MINUS_ICON = '<svg viewBox="0 0 12 12"><path d="M2.5 6h7"/></svg>';
-const PLUS_ICON = '<svg viewBox="0 0 12 12"><path d="M6 2.5v7M2.5 6h7"/></svg>';
-
 /**
  * A line in the font card: its name, then - its value + (ids for the line, the buttons and the value).
  * @param {{ id: string, label: string, less: string, value: string, more: string, titles: Size['titles'] }} line
@@ -279,7 +274,7 @@ const TEXT = {
           ${cardSteps({ id: 'font-size-row', label: 'Size', less: 'font-smaller', value: 'font-size-value', more: 'font-larger', titles: PLAIN_SIZE_TITLES })}
           ${cardSteps({ id: 'font-brightness-row', label: 'Brightness', less: 'font-dimmer', value: 'font-brightness-value', more: 'font-brighter', titles: BRIGHTNESS_TITLES })}
           ${fontPicker(fontTarget)}
-        </div>`, { stack: true, keywords: 'font family typeface terminal agent agents minimal compact detailed app size bigger smaller brightness brighter dimmer contrast intensity' })
+        </div>`, { stack: true, keywords: 'font family typeface terminal agent agents minimal compact detailed app size bigger smaller brightness brighter dimmer softer stronger contrast intensity' })
       + row('Zoom', 'The whole app: text, icons and terminals.',
         `<div class="size-control font-size-steps zoom-steps">${zoomStepsHtml(zoomOf(state.settings))}</div>`, { keywords: 'zoom app size scale bigger smaller percent' })))
     + group('Terminal text',
@@ -289,7 +284,7 @@ const TEXT = {
         toggle('terminal.lowMemory'), { keywords: 'memory ram vram gpu graphics card low light lean performance' })
       // ClearType is Windows' own; on Linux the desktop's font settings decide.
       + (sys.name === SYSTEM_NAME.linux ? '' : row('Text smoothing', 'Without GPU rendering only.',
-        seg('terminal.textSmoothing', [[textSmoothing.grayscale, 'Greyscale'], [textSmoothing.clearType, 'ClearType']])))
+        seg('terminal.textSmoothing', [[textSmoothing.grayscale, 'Greyscale'], [textSmoothing.clearType, 'ClearType']]), { needs: '!terminal.gpuRendering|terminal.lowMemory' }))
       + row('Line height', '', lineHeightChoice(), { stack: true }))
     + group('Cursor',
       row('Style', '', cursorChoice(), { stack: true })

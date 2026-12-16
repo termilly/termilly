@@ -9,8 +9,9 @@ import { agentKind } from './agentkinds.js';
 import { RETURN_ICON, DETACH_ICON, CLOSE_ICON } from './windows.js';
 import { pixelIcon, pixelIconOfRows, stair } from './pixelicon.js';
 
-/** The screen the agent views are drawn in: 12 by 10 pixels, its corners left out. */
-const VIEW_SCREEN = '3 3 10 1,3 12 10 1,2 4 1 8,13 4 1 8';
+/** Draft outlines for the terminal title bar and its View picker: 1px lines on pixel middles, kept to about 12px of the
+ * 16px box so they are no bigger than the bar's pixel icons. @param {string} path */
+const draftIcon = path => `<svg class="draft-icon" viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="square" stroke-linejoin="miter" d="${path}"/></svg>`;
 
 /** The class of a badge at its usual size, in lists and headers. */
 /** A badge's sizes. */
@@ -317,19 +318,26 @@ export const ICONS = {
   // A split's new half, shaded: to the right, or below (the task viewer's list).
   splitRight: '<svg viewBox="0 0 16 16"><path d="M2.5 3.5h11v9h-11zM8.5 3.5v9"/><rect x="9" y="4" width="4" height="8" fill="currentColor" stroke="none" opacity=".45"/></svg>',
   splitDown: '<svg viewBox="0 0 16 16"><path d="M2.5 3.5h11v9h-11zM2.5 8.5h11"/><rect x="3" y="9" width="10" height="3" fill="currentColor" stroke="none" opacity=".45"/></svg>',
-  viewMinimal: pixelIcon(`${VIEW_SCREEN},8 6 3 1,5 9 5 1`),
-  // Custom: two sliders, each with its knob somewhere else.
-  viewCustom: pixelIcon(`${VIEW_SCREEN},4 6 8 1,9 5 1 3,4 9 8 1,6 8 1 3`),
-  viewCompact: pixelIcon(`${VIEW_SCREEN},4 5 1 1,6 5 5 1,4 7 1 1,6 7 4 1,4 9 1 1,6 9 5 1`),
-  viewDetailed: pixelIcon(`${VIEW_SCREEN},4 5 1 1,6 5 5 1,6 7 6 4`),
-  viewFull: pixelIcon(`${VIEW_SCREEN},5 6 1 1,6 7 1 1,5 8 1 1,8 9 3 1`),
+  viewFull: draftIcon('M2.5 4.5H13.5V12.5H2.5Z M4.5 6.5L6.5 8.5 4.5 10.5 M7.5 10.5H10.5'),
+  prompts: draftIcon('M2.5 3.5H13.5V9.5H7.5L4.5 12.5V9.5H2.5Z M4.5 5.5H11.5 M4.5 7.5H9.5'),
+  terminalDetach: draftIcon('M7.5 4.5H3.5V12.5H11.5V8.5 M8.5 7.5L13.5 2.5 M9.5 2.5H13.5V6.5'),
+  terminalAside: draftIcon('M5.5 3.5H2.5V5.5 M10.5 3.5H13.5V5.5 M2.5 9.5V11.5H5.5 M13.5 9.5V11.5H10.5 M5.5 7.5H10.5'),
+  terminalClose: draftIcon('M4.5 4.5L11.5 11.5 M11.5 4.5L4.5 11.5'),
+  // Center 1px strokes on half coordinates so both edges land on pixel boundaries.
+  viewCompact: draftIcon('M2.5 4.5H13.5V12.5H2.5Z M4.5 6.5H8.5 M7.5 10.5H11.5'),
+  viewMinimal: draftIcon('M2.5 4.5H13.5V12.5H2.5Z M4.5 8.5H11.5'),
+  viewDetailed: draftIcon('M2.5 4.5H13.5V12.5H2.5Z M4.5 6.5H11.5 M4.5 8.5H11.5 M4.5 10.5H9.5'),
+  viewCustom: draftIcon('M2.5 4.5H13.5V12.5H2.5Z M4.5 6.5H11.5 M9.5 5.5V7.5 M4.5 10.5H11.5 M6.5 9.5V11.5'),
+  viewThread: draftIcon('M2 2H6V6H2Z M4 6V12H8 M8 10H12V14H8Z M9 4H14'),
+  viewChapters: draftIcon('M1.5 2H14.5V6.5H1.5Z M1.5 9.5H14.5V14H1.5Z M4 4.5H7 M4 11.5H9'),
+  viewTerminals: draftIcon('M1.5 1.5H14.5V7H1.5Z M1.5 9H14.5V14.5H1.5Z M4 3L5.25 4.25 4 5.5 M4 10.5L5.25 11.75 4 13'),
+  viewTick: draftIcon('M2.5 8L6 11.5 13.5 4'),
   /** The Agents tab among the 13px font tabs (Settings, Appearance): Full's view in lines, as whole pixels would blur there. */
   agentFont: '<svg viewBox="0 0 16 16"><path d="M2.5 3.5h11v9h-11z"/><rect x="4" y="5" width="1" height="1" fill="currentColor" stroke="none"/><path d="M6.5 5.5h5"/><rect x="6" y="7" width="6" height="4" fill="currentColor" stroke="none"/></svg>',
   /** A small caret beside a button's icon: it opens a menu. Drawn for 8px. */
   caret: '<svg viewBox="0 0 8 8"><path d="M1.5 3l2.5 2.5L6.5 3"/></svg>',
   /** A tick in a menu's hint column, drawn for 12px. */
   tick: '<svg viewBox="0 0 12 12"><path d="M2.5 6.5l2 2 5-5"/></svg>',
-  prompts: pixelIcon('3 3 10 1,2 4 1 5,13 4 1 5,3 9 1 1,4 9 1 4,5 11 1 1,6 10 1 1,7 9 6 1,5 5 6 1,5 7 4 1'),
   /** Braces: a snippet (as on termilly.com). */
   snippet: '<svg viewBox="0 0 16 16"><path d="M6.5 2.5h-1a1 1 0 0 0-1 1v3L3 8l1.5 1.5v3a1 1 0 0 0 1 1h1M9.5 2.5h1a1 1 0 0 1 1 1v3L13 8l-1.5 1.5v3a1 1 0 0 1-1 1h-1"/></svg>',
   /** The Chat box's keys (js/compactcomposer.js): a slash on a key for the commands, an at sign for the files. */

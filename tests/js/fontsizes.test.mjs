@@ -31,14 +31,26 @@ test('names are one size wherever they show', async () => {
   for (const [file, selector] of NAMES) assert.ok((await rule(file, selector)).includes('font-size: var(--title-size);'), selector);
 });
 
-/** What's medium: titles, computers and groups, the one in use and one with news. Nothing in these places is bolder. */
-const MEDIUM = [
-  ['panes.css', '.pane-title'], ['sidebar.css', '.side-head'], ['sidebar.css', '.mc-row'], ['sidebar.css', '.tab-row.unread .name'],
-  ['inbox.css', '.inbox-group-fold'], ['inbox.css', '.inbox-item.unread .inbox-title .name'], ['todo.css', '.td-tree-row.on > .td-tree-name'],
+/** Two weights: titles and one with news are 600; computers, groups and the one in use are 400 (shade sets them apart). */
+const BOLD = [
+  ['panes.css', '.pane-title'], ['sidebar.css', '.side-head'], ['sidebar.css', '.tab-row.unread .name'], ['inbox.css', '.inbox-item.unread .inbox-title .name'],
 ];
+const REGULAR = [['sidebar.css', '.mc-row'], ['inbox.css', '.inbox-group-fold'], ['todo.css', '.td-tree-row.on > .td-tree-name']];
 
-test('titles, groups, the one in use and news are medium', async () => {
-  for (const [file, selector] of MEDIUM) assert.ok((await rule(file, selector)).includes('font-weight: 500;'), selector);
+test('titles and news are 600, computers, groups and the one in use 400', async () => {
+  for (const [file, selector] of BOLD) assert.ok((await rule(file, selector)).includes('font-weight: 600;'), selector);
+  for (const [file, selector] of REGULAR) assert.ok((await rule(file, selector)).includes('font-weight: 400;'), selector);
+});
+
+test('no weight but 400 and 600 is drawn anywhere', async () => {
+  const { readdir, readFile } = await import('node:fs/promises');
+  const dir = new URL('../../src/Termilly.Desktop/wwwroot/css/', import.meta.url);
+  for (const file of (await readdir(dir)).filter(f => f.endsWith('.css'))) {
+    // Written as font-weight, or as the font shorthand's leading number (font: 600 12px ...).
+    const odd = (await readFile(new URL(file, dir), 'utf8'))
+      .match(/font-weight:\s*(?!\s|400\b|600\b|inherit\b|normal\b)[^;}]+|font:\s*(?:bold\b|(?!400\b|600\b)\d00\b)/g);
+    assert.equal(odd, null, file);
+  }
 });
 
 test('what’s said about a name is one smaller size', async () => {
@@ -48,19 +60,19 @@ test('what’s said about a name is one smaller size', async () => {
 test('headings over a list are drawn alike, not in capitals', async () => {
   for (const [file, selector] of HEADINGS) {
     const heading = await rule(file, selector);
-    for (const part of ['color: var(--muted);', 'font-size: var(--detail-size);', 'font-weight: 500;']) assert.ok(heading.includes(part), `${selector} ${part}`);
+    for (const part of ['color: var(--muted);', 'font-size: var(--detail-size);', 'font-weight: 400;']) assert.ok(heading.includes(part), `${selector} ${part}`);
     assert.ok(!heading.includes('uppercase') && !heading.includes('letter-spacing'), selector);
   }
 });
 
-test('the status bar’s model is as the terminal’s title: medium, and bright only in the terminal in use', async () => {
+test('the status bar’s model is as the terminal’s title: 600, and bright only in the terminal in use', async () => {
   assert.ok((await rule('statusbar.css', '.pane-statusbar')).includes('font-size: var(--detail-size);'));
   const model = await rule('statusbar.css', '.sb-item b');
-  assert.ok(model.includes('font-weight: 500;') && !model.includes('color:'));
+  assert.ok(model.includes('font-weight: 600;') && !model.includes('color:'));
   assert.ok((await rule('statusbar.css', '.pane.focused .sb-model b')).includes('color: var(--text);'));
 });
 
-test('the status bar’s state is medium, and bright in every terminal', async () => {
+test('the status bar’s state is 400, and bright in every terminal', async () => {
   const state = await rule('statusbar.css', '.sb-state');
-  assert.ok(state.includes('color: var(--text);') && state.includes('font-weight: 500;'));
+  assert.ok(state.includes('color: var(--text);') && state.includes('font-weight: 400;'));
 });

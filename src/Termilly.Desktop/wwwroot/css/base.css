@@ -11,10 +11,11 @@
   --hover: rgba(255, 255, 255, 0.07);
   --pressed: rgba(255, 255, 255, 0.12);
   --text: #e6e6e6;
-  /* A sidebar name that isn't in use: below the text, above what's said about it (js/themes.js works it out for themes). */
-  --text-name: #b4b4b4;
+  /* Dark and Light set things apart by shade, not weight: a sidebar name that isn't in use a step below the text, and
+     details (faint as muted) below that. js/themes.js works out all five shades for the other themes. */
+  --text-name: #cfcfcf;
   --muted: #929292;
-  --faint: #7a7a7a;
+  --faint: #929292;
   --accent: #8b7bff;
   --accent-soft: rgba(139, 123, 255, 0.35);
   --accent-fill: rgba(139, 123, 255, 0.16);
@@ -64,10 +65,13 @@
   /* A panel's title (a terminal's, a tool's, the sidebar's) and every name in a list: the sidebar, menus, the
      notification center, To do's lists. */
   --title-size: 12.5px;
-  /* Two weights: names and what's said about them are regular; medium (500) is for a title, a heading, a computer or
-     group, the one in use and one with news. */
+  /* Two weights: everything is regular (400); semibold (600) is for a title, bold words in text and one with news. A
+     computer, a group heading and the one in use stay regular: their shade sets them apart. */
   /* What's said about a name beside it (its workspace, a count, an age), and the heading over a list. */
   --detail-size: 10.5px;
+  /* What a row or card says under its name (a notification's text, a question's details) and text in fields. */
+  --body-size: 12px;
+  /* scripts/check-type.mjs keeps new stylesheet text on these three sizes and on the theme's text colours. */
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
@@ -83,9 +87,9 @@
   --hover: rgba(20, 20, 40, 0.06);
   --pressed: rgba(20, 20, 40, 0.1);
   --text: #1d1d22;
-  --text-name: #43434c;
+  --text-name: #34343b;
   --muted: #5f5f6a;
-  --faint: #73737e;
+  --faint: #5f5f6a;
   --accent: #6d5cf0;
   --accent-soft: rgba(109, 92, 240, 0.35);
   --accent-fill: rgba(109, 92, 240, 0.12);
@@ -126,6 +130,9 @@
 :root[data-theme="light"] .badge[data-icon="cmd"] { --tint: #8a8a96; }
 
 * { box-sizing: border-box; }
+
+/* Two weights in the app: 400, and 600 for titles and bold words (a browser draws these at 700). */
+b, strong, th, h1, h2, h3, h4, h5, h6 { font-weight: 600; }
 
 html, body {
   margin: 0;
@@ -217,11 +224,11 @@ select.field { padding-right: 6px; }
   white-space: nowrap;
 }
 .btn:hover { border-color: var(--border-strong); background: var(--hover); }
-.btn.small { height: 26px; font-size: 12px; }
-.btn.primary { border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.btn.small { height: 26px; font-size: var(--body-size); }
+.btn.primary { border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 400; }
 .btn.primary:hover { filter: brightness(1.1); }
 .btn.primary kbd { border-color: color-mix(in srgb, var(--on-accent) 30%, transparent); color: var(--on-accent); }
-.btn.danger { border-color: var(--danger); background: var(--danger); color: #fff; font-weight: 600; }
+.btn.danger { border-color: var(--danger); background: var(--danger); color: var(--on-danger); font-weight: 400; }
 
 /* A choice of one, and tabs: words, an accent line under the picked one, a hairline under the row. Both lines are
    shadows inside the row, so a choice takes no more room than its words. */
@@ -242,7 +249,7 @@ select.field { padding-right: 6px; }
 .seg.theme-cards button { display: flex; flex-direction: column; align-items: stretch; gap: 6px; min-width: 0; padding: 5px; border-radius: 9px; color: var(--muted); box-shadow: inset 0 0 0 var(--hairline) var(--border); }
 .seg.theme-cards button:hover { background: var(--hover); color: var(--text); }
 .seg.theme-cards button.on { background: var(--accent-fill); color: var(--text-strong); box-shadow: inset 0 0 0 2px var(--accent); }
-.tc-name { overflow: hidden; padding: 0 2px; font-size: 12px; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.tc-name { overflow: hidden; padding: 0 2px; font-size: var(--body-size); text-align: left; text-overflow: ellipsis; white-space: nowrap; }
 .tc-win { display: flex; gap: 4px; width: 100%; height: 58px; padding: 4px; border: 1px solid var(--p-line); border-radius: 5px; background: var(--p-bg); }
 .tc-side { display: flex; flex: none; flex-direction: column; gap: 4px; width: 26px; padding: 4px; border-radius: 3px; background: var(--p-side); }
 .tc-side i { height: 3px; border-radius: 1px; background: var(--p-text); opacity: 0.6; }

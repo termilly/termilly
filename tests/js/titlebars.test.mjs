@@ -1,4 +1,4 @@
-// One title bar for terminals and the tool windows (research/mockups/titlebars, A): the same close, icon buttons only,
+// One title bar for terminals and the tool windows (research/mockups/titlebars, A): icon buttons only,
 // an Open in a window button on terminals, and one line before the window's own buttons.
 // Run with: node --test tests/js/titlebars.test.mjs
 import { test } from 'node:test';
@@ -21,8 +21,8 @@ const CLOSES = [
   ['js/gitwindowparts.js', /data-gw="\$\{HEAD_BUTTON\.close\}"[^>]*>\$\{ICONS\.(\w+)\}/],
 ];
 
-test('every title bar closes with the window\'s own cross', () => {
-  for (const [file, re] of CLOSES) assert.equal(re.exec(read(file))?.[1], 'closeWindow', file);
+test('only the terminal uses the Draft cross', () => {
+  for (const [file, re] of CLOSES) assert.equal(re.exec(read(file))?.[1], file === 'js/header.js' ? 'terminalClose' : 'closeWindow', file);
 });
 
 test('Snippets and Schedules add with a + button named in its tooltip, not words in the bar', () => {
@@ -32,7 +32,7 @@ test('Snippets and Schedules add with a + button named in its tooltip, not words
 });
 
 test('a terminal\'s bar has Open in a window, then Hide, before its close, after a line', () => {
-  assert.match(read('js/header.js'), /<i class="pane-sep"><\/i>\s*<button class="pane-btn detach-btn"[^>]*>\$\{ICONS\.detach\}<\/button>\s*<button class="pane-btn aside-btn"[^>]*>\$\{ICONS\.setAside\}<\/button>\s*<button class="pane-btn close-btn"/);
+  assert.match(read('js/header.js'), /<i class="pane-sep"><\/i>\s*<button class="pane-btn detach-btn"[^>]*>\$\{ICONS\.terminalDetach\}<\/button>\s*<button class="pane-btn aside-btn"[^>]*>\$\{ICONS\.terminalAside\}<\/button>\s*<button class="pane-btn close-btn"/);
 });
 
 test('in a window, the window\'s buttons start with the one line, and the tools\' own line goes', () => {
@@ -68,11 +68,22 @@ test('a terminal moved into a window of its own or back keeps where it and its a
   assert.match(panes, /export function attachTab[\s\S]*?keepScroll\(tab\);\s*closeWindow\([\s\S]*?rehome\(tab\);\s*restoreScroll\(tab\);/);
 });
 
-test('the title bar icons are whole pixels at 16px', async () => {
+test('Draft outlines and pixel icons share the 16px title bar grid', async () => {
   await import('./domstub.mjs');
   const { ICONS } = await import(new URL('js/ui.js', root).href);
   const { PIXEL_ICON_CLASS } = await import(new URL('js/pixelicon.js', root).href);
-  const pixel = ['more', 'setAside', 'stopSquare', 'prompts', 'todo', 'tag', 'detach', 'attach', 'closeWindow', 'viewMinimal', 'viewDetailed', 'viewCustom', 'viewCompact', 'viewFull'];
+  const pixel = ['more', 'setAside', 'stopSquare', 'todo', 'tag', 'detach', 'attach', 'closeWindow'];
+  const draft = ['prompts', 'terminalDetach', 'terminalAside', 'terminalClose', 'viewMinimal', 'viewDetailed', 'viewCustom', 'viewCompact', 'viewFull'];
+  for (const name of draft) {
+    assert.match(ICONS[name], /class="draft-icon" viewBox="0 0 16 16"/, name);
+    assert.match(ICONS[name], /stroke-width="1" stroke-linecap="square"/, name);
+  }
+  for (const name of ['viewCompact', 'viewMinimal', 'viewDetailed', 'viewCustom']) {
+    const path = ICONS[name].match(/ d="([^"]+)"/)[1];
+    for (const value of path.match(/\d+(?:\.\d+)?/g)) {
+      assert.equal(Number(value) % 1, 0.5, name + ' stroke at ' + value);
+    }
+  }
   for (const name of pixel) {
     assert.ok(ICONS[name].includes(`class="${PIXEL_ICON_CLASS}"`), name);
     assert.doesNotMatch(ICONS[name], /\d\.\d/, `${name} has a part between two pixels`);

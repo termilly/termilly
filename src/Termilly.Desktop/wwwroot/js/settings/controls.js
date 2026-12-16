@@ -18,14 +18,21 @@ export function setRange(range, value) {
 /** Marks a switch in a row's `needs` that has to be off. */
 const NEEDS_OFF = '!';
 
+/** Between a row's needs: all of them must be met. */
+const NEEDS_ALL = ',';
+/** Within one need: any of these will do ('!terminal.gpuRendering|terminal.lowMemory'). */
+const NEEDS_ANY = '|';
+
+/** @param {string} need @param {(key: string) => unknown} setting */
+const needMet = (need, setting) => (need.startsWith(NEEDS_OFF) ? !setting(need.slice(NEEDS_OFF.length)) : !!setting(need));
+
 /**
  * Whether a row's `needs` (see row) aren't met: a switch it needs is off, or one that takes its place is on.
  * @param {string} needs
  * @param {(key: string) => unknown} setting
  */
-export const needsUnmet = (needs, setting) => needs.split(',').some(need => (need.startsWith(NEEDS_OFF)
-  ? !!setting(need.slice(NEEDS_OFF.length))
-  : !setting(need)));
+export const needsUnmet = (needs, setting) => needs.split(NEEDS_ALL)
+  .some(need => !need.split(NEEDS_ANY).some(choice => needMet(choice, setting)));
 
 /**
  * Greys a row out (css/settings.css), its controls out of reach of the mouse and the keyboard, or makes it usable again.

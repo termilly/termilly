@@ -7,7 +7,7 @@
 .tm-sum-left { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .tm-sum-main { flex: 1; min-height: 0; min-width: 0; overflow-y: auto; padding: 16px 20px 20px; }
 .tm-sum-side { width: 320px; flex: none; overflow-y: auto; padding: 16px 18px; border-left: 1px solid var(--border); }
-.tm-sum-lab { margin: 18px 0 8px; color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.tm-sum-lab { margin: 18px 0 8px; color: var(--muted); font-size: 11px; font-weight: 400; letter-spacing: 0.06em; text-transform: uppercase; }
 .tm-sum-side > .tm-sum-lab:first-child { margin-top: 0; }
 .tm-sum-picked { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .tm-sum .ic svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; }
@@ -17,7 +17,7 @@
 .tm-verdict.warn { border-color: color-mix(in srgb, var(--attention) 45%, transparent); background: color-mix(in srgb, var(--attention) 9%, transparent); color: var(--attention); }
 .tm-verdict > div { display: flex; flex-direction: column; gap: 3px; }
 .tm-verdict b { color: var(--text-strong); font-size: 14px; font-weight: 600; }
-.tm-verdict span { color: var(--text); font-size: 12.5px; line-height: 1.45; }
+.tm-verdict span { color: var(--text); font-size: var(--title-size); line-height: 1.45; }
 
 .tm-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-top: 14px; }
 .tm-stat { display: flex; flex-direction: column; gap: 2px; padding: 9px 12px; border: 1px solid var(--border); border-radius: 9px; background: var(--raised); }
@@ -32,47 +32,47 @@
 .tm-sum-th { display: flex; gap: 8px; align-items: baseline; color: var(--text-strong); font-size: 13px; }
 .tm-sum-num { margin-left: auto; color: var(--muted); font-size: 11.5px; white-space: nowrap; }
 .tm-sum-num code { padding: 0 5px; border-radius: 5px; background: var(--raised-2); color: var(--text); font: 11px var(--mono); }
-.tm-sum-says { color: var(--text); font-size: 12.5px; line-height: 1.45; }
+.tm-sum-says { color: var(--text); font-size: var(--title-size); line-height: 1.45; }
 .tm-sum-meta { color: var(--faint); font-size: 11.5px; }
 .tm-sum-checks { display: flex; flex-direction: column; gap: 6px; }
-.tm-sum-checks > div { display: flex; gap: 8px; align-items: center; color: var(--ok); font-size: 12.5px; }
+.tm-sum-checks > div { display: flex; gap: 8px; align-items: center; color: var(--ok); font-size: var(--title-size); }
 .tm-sum-checks span { color: var(--text); }
 .tm-sum-checks code, .tm-fin-where code { font: 12px var(--mono); color: var(--text-strong); }
-.tm-sum-noticed { display: flex; gap: 10px; align-items: center; padding: 6px 0; color: var(--text); font-size: 12.5px; }
+.tm-sum-noticed { display: flex; gap: 10px; align-items: center; padding: 6px 0; color: var(--text); font-size: var(--title-size); }
 .tm-sum-noticed span { flex: 1; min-width: 0; }
-.tm-sum-cost { display: flex; flex-wrap: wrap; gap: 8px 18px; color: var(--muted); font-size: 12.5px; }
+.tm-sum-cost { display: flex; flex-wrap: wrap; gap: 8px 18px; color: var(--muted); font-size: var(--title-size); }
 .tm-sum-cost > span { display: inline-flex; gap: 7px; align-items: center; }
 .tm-sum-cost b { color: var(--text-strong); font-weight: 600; }
 
 /* Where the changes are: three places as cards, then the ticks and Finish the run. */
-.tm-fin-where { margin: 0 0 10px; color: var(--muted); font-size: 12.5px; line-height: 1.45; }
-.tm-fin-where b { color: var(--text-strong); font-weight: 500; }
+.tm-fin-where { margin: 0 0 10px; color: var(--muted); font-size: var(--title-size); line-height: 1.45; }
+.tm-fin-where b { color: var(--text-strong); font-weight: 600; }
 .tm-fin-opt { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 9px; cursor: pointer; }
 .tm-fin-opt:hover { border-color: var(--hover-border); }
 .tm-fin-opt.on { border-color: color-mix(in srgb, var(--accent) 60%, transparent); background: var(--accent-soft); }
 .tm-fin-opt input { margin: 2px 0 0; accent-color: var(--accent); }
 .tm-fin-opt.off { opacity: .55; cursor: default; }
 /* Resolve conflicts under Merge into your branch (js/teamresolve.js). */
-.tm-resolve { margin: -2px 0 10px; padding: 8px 12px; border: 1px dashed var(--border-strong); border-radius: 9px; font-size: 12.5px; }
+.tm-resolve { margin: -2px 0 10px; padding: 8px 12px; border: 1px dashed var(--border-strong); border-radius: 9px; font-size: var(--title-size); }
 .tm-resolve p { margin: 0 0 6px; }
 .tm-resolve.failed { border-color: color-mix(in srgb, var(--danger) 55%, transparent); }
 .tm-resolve-out { max-height: 160px; margin: 0 0 6px; padding: 6px 8px; overflow: auto; border-radius: 6px; background: var(--term-surface, var(--term-bg)); color: var(--term-text); font: 12px/1.45 var(--mono); white-space: pre-wrap; }
 .tm-resolve .tm-fin-acts { justify-content: flex-start; gap: 6px; }
 .tm-fin-opt > span, .tm-fin-tick > span { display: flex; flex-direction: column; gap: 2px; }
-.tm-fin-opt b { color: var(--text-strong); font-size: 12.5px; font-weight: 600; }
+.tm-fin-opt b { color: var(--text-strong); font-size: var(--title-size); font-weight: 600; }
 .tm-fin-opt i, .tm-fin-tick i { color: var(--muted); font-size: 11.5px; font-style: normal; }
 .tm-fin-tick { align-items: flex-start; margin: 8px 0; }
 .tm-fin-tick.off { opacity: 0.5; }
 .tm-fin-tick input { margin: 2px 0 0; accent-color: var(--accent); }
 .tm-fin-acts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 16px; }
-.tm-fin-undo { margin: 10px 0 0; color: var(--muted); font-size: 12px; }
+.tm-fin-undo { margin: 10px 0 0; color: var(--muted); font-size: var(--body-size); }
 
 /* Finish the run's steps: done ticked, the one running turning, waiting and skipped faint, failed in red. */
 .tm-sdo { display: flex; gap: 10px; align-items: flex-start; padding: 9px 0; border-bottom: 1px solid var(--border); }
 .tm-sdo-mark { display: grid; place-items: center; width: 18px; height: 18px; flex: none; margin-top: 1px; border: 1px solid var(--border-strong); border-radius: 50%; }
 .tm-sdo-mark svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.5; }
 .tm-sdo-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.tm-sdo-t b { color: var(--text-strong); font-size: 12.5px; font-weight: 500; }
+.tm-sdo-t b { color: var(--text-strong); font-size: var(--title-size); font-weight: 600; }
 .tm-sdo-t i { color: var(--muted); font-size: 11.5px; font-style: normal; overflow-wrap: anywhere; }
 .tm-sdo.sdo-done .tm-sdo-mark { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok); }
 .tm-sdo.sdo-doing .tm-sdo-mark { border-top-color: var(--team); animation: tm-turn 0.9s linear infinite; }
@@ -90,9 +90,9 @@
 .tm-sum-act { flex: none; display: flex; flex-direction: column; border-top: 1px solid var(--border); }
 .tm-sum-act:not(.folded) { height: 34%; min-height: 160px; }
 .tm-sum-act-bar { display: flex; align-items: center; gap: 8px; padding-right: 12px; }
-.tm-sum-act-head { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; color: var(--text-strong); font-size: 12.5px; text-align: left; }
+.tm-sum-act-head { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; color: var(--text-strong); font-size: var(--title-size); text-align: left; }
 .tm-sum-act-head:hover { background: var(--hover); }
-.tm-sum-act-head span { overflow: hidden; color: var(--muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.tm-sum-act-head span { overflow: hidden; color: var(--muted); font-size: var(--body-size); text-overflow: ellipsis; white-space: nowrap; }
 .tm-sum-act-head .ic svg { width: 12px; height: 12px; transition: transform 0.15s; }
 .tm-sum-act.folded .tm-sum-act-head .ic svg { transform: rotate(-90deg); }
 .tm-act-fils { display: flex; flex: none; gap: 4px; }
@@ -107,9 +107,9 @@
 .tm-goal.ok > .ic { color: var(--ok); }
 .tm-goal.warn > .ic { color: var(--attention); }
 .tm-goal .ic svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.5; }
-.tm-goal b { color: var(--text-strong); font-size: 12.5px; }
+.tm-goal b { color: var(--text-strong); font-size: var(--title-size); }
 .tm-goal .tm-goal-sub { width: 100%; color: var(--muted); font-size: 11.5px; }
-.tm-goal-text { margin-top: 6px; color: var(--text); font-size: 12.5px; line-height: 1.45; }
+.tm-goal-text { margin-top: 6px; color: var(--text); font-size: var(--title-size); line-height: 1.45; }
 .tm-goal-nums { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 10px; margin-top: 8px; color: var(--muted); font-size: 11.5px; }
 .tm-goal-nums b { color: var(--text-strong); font-weight: 600; }
 .tm-goal-where { display: flex; align-items: flex-start; gap: 6px; margin: 8px 0 2px; color: var(--muted); font-size: 11.5px; }

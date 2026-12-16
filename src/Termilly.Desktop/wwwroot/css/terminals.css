@@ -14,7 +14,7 @@
 .ran-mark { flex: none; width: 4px; align-self: stretch; margin: 2px 6px 2px 2px; border-radius: 2px; }
 .ran-mark.ok { background: color-mix(in srgb, var(--ok) 70%, transparent); }
 .ran-mark.fail { background: var(--danger); }
-.res-title.mono, .pv-title.mono { font-family: var(--mono); font-size: 12.5px; white-space: pre-wrap; word-break: break-all; }
+.res-title.mono, .pv-title.mono { font-family: var(--mono); font-size: var(--title-size); white-space: pre-wrap; word-break: break-all; }
 
 /* ---- Broadcast input (js/broadcast.js) ---- */
 
@@ -29,7 +29,7 @@
   border-radius: 13px;
   background: color-mix(in srgb, var(--danger) 14%, transparent);
   color: var(--text);
-  font-size: 12px;
+  font-size: var(--body-size);
   white-space: nowrap;
   -webkit-app-region: no-drag;
 }
@@ -58,14 +58,14 @@
 .bc-toggle[hidden] { display: none; }
 .bc-toggle.on { border-color: color-mix(in srgb, var(--danger) 60%, transparent); color: var(--danger-text); }
 .dialog.compose { width: 560px; }
-.layout-warnings { margin: 6px 0 4px; padding-left: 18px; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+.layout-warnings { margin: 6px 0 4px; padding-left: 18px; color: var(--muted); font-size: var(--title-size); line-height: 1.5; }
 .compose-text { width: 100%; min-height: 120px; font-family: var(--mono); font-size: 13px; resize: vertical; }
-.dialog-hint { margin-right: auto; color: var(--faint); font-size: 12px; }
+.dialog-hint { margin-right: auto; color: var(--faint); font-size: var(--body-size); }
 
 .badge[data-icon="serial"] { --tint: var(--attention); }
 .serial-row { display: flex; flex-direction: column; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--border); }
 .serial-fields { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.field.small { height: 26px; padding: 0 6px; font-size: 12px; }
+.field.small { height: 26px; padding: 0 6px; font-size: var(--body-size); }
 .badge[data-icon="docker"] { --tint: #5b9cff; }
 .badge[data-icon="k8s"] { --tint: #7aa2ff; }
 
@@ -120,7 +120,7 @@
   background: var(--surface);
   color: var(--muted);
   font-size: var(--title-size);
-  font-weight: 500;
+  font-weight: 400;
   cursor: pointer;
   -webkit-user-select: none; user-select: none;
 }

@@ -35,7 +35,7 @@ const COMMAND_KEY = 'command:';
 /** The layout switch's name in the + menu. */
 const LAYOUT_SWITCH = 'Normal/Minimal layout';
 /** The theme picker's name, on its button and in the + menu. */
-const THEMES_LABEL = 'Themes';
+const THEMES_LABEL = 'Appearance';
 /** Minimal's own switch for showing the Quick bar. */
 const MINIMAL_QUICK_BAR_SETTING = 'interface.minimalQuickBar';
 const { layout } = SETTING_VALUES;

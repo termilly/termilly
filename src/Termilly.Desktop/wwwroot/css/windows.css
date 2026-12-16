@@ -59,7 +59,7 @@ body.detached-window :is(.files-head .np-sep, .pane-header .pane-sep, .pane-head
   margin: 0;
   color: var(--muted);
   font-size: var(--title-size);
-  font-weight: 500;
+  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
   transition: color 0.15s;
@@ -71,7 +71,7 @@ body.detached-window :is(.files-head .np-sep, .pane-header .pane-sep, .pane-head
 main:has(> :is(.notepad-panel, .files-panel, .clips-panel, .inbox-panel):focus-within) .pane.focused:not([data-activity="needs"], [data-activity="error"]) { border-color: var(--border); box-shadow: none; }
 body:is([data-layout="minimal"], [data-panels="joined"]) main:has(> :is(.notepad-panel, .files-panel, .clips-panel, .inbox-panel):focus-within) .pane.focused:not([data-activity="needs"], [data-activity="error"])::after { border-color: transparent; }
 :is(.notepad-panel, .files-panel, .clips-panel, .inbox-panel) > .files-head > .files-tools { padding-bottom: 1px; }
-.snippets-win > .set-head > .cw-sub, .git-win > .set-head > .cw-sub { font-size: 12px; }
+.snippets-win > .set-head > .cw-sub, .git-win > .set-head > .cw-sub { font-size: var(--body-size); }
 .git-win > .set-head > .gw-actions > .btn.small { height: 22px; }
 .snippets-win > .set-head > .set-close, .git-win > .set-head > .set-close { width: 22px; height: 22px; border-radius: 6px; }
 .snippets-win > .set-head > .pane-btn > svg:not([viewBox="0 0 12 12"]) { width: 16px; height: 16px; stroke-width: 1; }

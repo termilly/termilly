@@ -11,8 +11,8 @@ export const ZOOM_OUT_CLASS = 'zoom-out';
 export const ZOOM_IN_CLASS = 'zoom-in';
 export const ZOOM_VALUE_CLASS = 'zoom-value';
 
-const MINUS_ICON = '<svg viewBox="0 0 12 12"><path d="M2.5 6h7"/></svg>';
-const PLUS_ICON = '<svg viewBox="0 0 12 12"><path d="M6 2.5v7M2.5 6h7"/></svg>';
+export const MINUS_ICON = '<svg viewBox="0 0 12 12"><path d="M2.5 6h7"/></svg>';
+export const PLUS_ICON = '<svg viewBox="0 0 12 12"><path d="M6 2.5v7M2.5 6h7"/></svg>';
 
 /** A zoom inside the range the host accepts. @param {number} percent */
 export const clampZoom = percent => Math.min(maxZoom, Math.max(minZoom, percent));

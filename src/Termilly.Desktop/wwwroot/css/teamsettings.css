@@ -3,11 +3,11 @@
 .set-main:has(> .set-body > .set-teams) > .set-head { border-bottom-color: transparent; }
 /* As tall as the page, so Save and Cancel are at the window's foot for a short team too. */
 .set-teams { display: flex; flex-direction: column; gap: 22px; min-height: 100%; font-size: 13px; }
-.set-teams h4 { margin: 0 0 6px; color: var(--muted); font-size: 12px; font-weight: 500; }
+.set-teams h4 { margin: 0 0 6px; color: var(--muted); font-size: var(--body-size); font-weight: 600; }
 .tm-team-list { display: flex; flex-wrap: wrap; gap: 4px 20px; align-items: center; }
 /* Teams are named by the user: many or long names go to a next row, and one name never outgrows the page. */
 .tm-tab { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.tm-add-member { display: inline-flex; align-items: center; gap: 5px; margin-left: -4px; padding: 0; color: var(--accent); font-size: 12.5px; }
+.tm-add-member { display: inline-flex; align-items: center; gap: 5px; margin-left: -4px; padding: 0; color: var(--accent); font-size: var(--title-size); }
 /* Level with the tabs' words, whose underline has room below. */
 .tm-team-list > .tm-add-member { margin-bottom: 2px; }
 .tm-add-member:hover { text-decoration: underline; }
@@ -16,23 +16,23 @@
 .tm-form { display: flex; flex-direction: column; gap: 22px; }
 /* The name is the title: a field only while it's pointed at or typed in. */
 .tm-title { display: flex; gap: 6px; align-items: center; margin: -4px 0 -8px -8px; }
-.field.tm-team-name { width: 340px; max-width: 100%; height: 34px; padding: 0 7px; border-color: transparent; background: none; color: var(--text-strong); font-size: 18px; font-weight: 600; }
+.field.tm-team-name { width: 340px; max-width: 100%; height: 34px; padding: 0 7px; border-color: transparent; background: none; color: var(--text-strong); font-size: 18px; font-weight: 400; }
 .field.tm-team-name:is(:hover, :focus) { background: var(--hover); }
 .field.tm-team-name:focus { border-color: var(--accent); }
 .tm-title .pane-btn { margin-left: auto; }
 .tm-title .pane-btn svg { width: 16px; height: 16px; }
 .tm-templates { align-self: flex-start; flex-wrap: wrap; max-width: 100%; }
-.tm-templates button { max-width: 100%; overflow: hidden; font-size: 12.5px; text-overflow: ellipsis; }
+.tm-templates button { max-width: 100%; overflow: hidden; font-size: var(--title-size); text-overflow: ellipsis; }
 
 /* Its sides go 8px out, so the words line up with the page and the rows' backgrounds have room around them. */
 .tm-mem-table { margin: 0 -8px; }
 .tm-mem-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr) minmax(0, 0.9fr) minmax(0, 1.45fr) minmax(0, 0.85fr) 24px; gap: 4px; align-items: center; min-height: 34px; border-radius: 8px; }
-.tm-mem-row.head { min-height: 0; margin-bottom: 4px; color: var(--muted); font-size: 12px; }
+.tm-mem-row.head { min-height: 0; margin-bottom: 4px; color: var(--muted); font-size: var(--body-size); }
 .tm-mem-row.head span, .tm-mem-table > :is(.tm-adds, .tm-hint) { padding: 0 8px; }
 .tm-mem-row:not(.head):hover { background: color-mix(in srgb, var(--hover) 55%, transparent); }
 .tm-mem-row .field.dropdown { width: 100%; height: 28px; padding: 0 7px; border-color: transparent; background: none; font-size: 13px; }
 .tm-mem-row .field.dropdown:is(:hover, .open, :focus-visible) { background: var(--hover); }
-.tm-mem-row .field.tm-role { color: var(--text-strong); font-weight: 600; }
+.tm-mem-row .field.tm-role { color: var(--text-strong); font-weight: 400; }
 .tm-mem-row .dropdown-chevron { opacity: 0; }
 .tm-mem-row .dropdown:is(:hover, .open, :focus-visible) .dropdown-chevron { opacity: 1; }
 .tm-mem-row .pane-btn { color: var(--muted); opacity: 0; }
@@ -44,8 +44,8 @@
 .tm-set-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; }
 .tm-set-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; height: 34px; padding: 0; color: var(--text); font-size: 13px; }
 .tm-num { display: flex; flex: none; gap: 6px; align-items: center; }
-.tm-num .field { width: 60px; height: 26px; padding: 0 8px; text-align: right; font-size: 12.5px; }
-.tm-num i { width: 24px; color: var(--muted); font-size: 12px; font-style: normal; }
+.tm-num .field { width: 60px; height: 26px; padding: 0 8px; text-align: right; font-size: var(--title-size); }
+.tm-num i { width: 24px; color: var(--muted); font-size: var(--body-size); font-style: normal; }
 /* A number that can't matter for this team (Builders at once with no Orchestrator): dimmed, with why under it. */
 .tm-set-row.off .field { opacity: 0.5; }
 .tm-num-note { display: block; color: var(--faint); font-size: 11.5px; font-style: normal; line-height: 1.2; }
@@ -60,7 +60,7 @@
 .tm-saved { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 8px; border-radius: 8px; }
 .tm-saved:hover { background: color-mix(in srgb, var(--hover) 55%, transparent); }
 .tm-saved-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.tm-saved-team { margin-right: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.tm-saved-team { margin-right: auto; color: var(--muted); font-size: var(--body-size); white-space: nowrap; }
 .tm-saved .field { min-width: 200px; height: 28px; }
 .tm-saved .pane-btn { opacity: 0; }
 .tm-saved:is(:hover, :focus-within) .pane-btn { opacity: 1; }

@@ -38,19 +38,19 @@
 @keyframes sub-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .sub-spin, .busy-spin, .cv-done.reviewing:not(.asks) .cv-done-state::before { animation: none; } }
 .sub-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sub-name b { color: var(--text); font-weight: 500; }
+.sub-name b { color: var(--text); font-weight: 600; }
 .sub-row.done .sub-name b, .sub-row.unknown .sub-name b { color: var(--muted); }
 .sub-bg { padding: 0 4px; border-radius: 3px; background: var(--hover); font-size: 10px; }
-.sub-tool { flex: none; padding: 0 5px; border-radius: 4px; background: var(--accent-fill); color: var(--text); font-size: 10.5px; }
+.sub-tool { flex: none; padding: 0 5px; border-radius: 4px; background: var(--accent-fill); color: var(--text); font-size: var(--detail-size); }
 .sub-tool.needs, .sub-row.needs .sub-icon { background: color-mix(in srgb, var(--attention) 22%, transparent); color: var(--attention); }
 .sub-time { flex: none; font-variant-numeric: tabular-nums; font-size: var(--detail-size); }
 
 /* Agent cost (js/cost.js). */
-.cost-chip { padding: 0 4px; border-radius: 4px; color: var(--muted); font-size: 10.5px; font-variant-numeric: tabular-nums; }
+.cost-chip { padding: 0 4px; border-radius: 4px; color: var(--muted); font-size: var(--detail-size); font-variant-numeric: tabular-nums; }
 .tab-row:hover .cost-chip, .tab-row.focused .cost-chip { color: var(--text); }
-.ws-cost { color: var(--muted); font-size: 10.5px; font-variant-numeric: tabular-nums; }
-.sub-cost { flex: none; color: var(--muted); font-size: 10.5px; font-variant-numeric: tabular-nums; }
-.cu-cost { margin-right: 6px; color: var(--ok, #7ee787); font-weight: 600; font-variant-numeric: tabular-nums; }
+.ws-cost { color: var(--muted); font-size: var(--detail-size); font-variant-numeric: tabular-nums; }
+.sub-cost { flex: none; color: var(--muted); font-size: var(--detail-size); font-variant-numeric: tabular-nums; }
+.cu-cost { margin-right: 6px; color: var(--ok, #7ee787); font-weight: 400; font-variant-numeric: tabular-nums; }
 .cu-cost-rows { border-top: 1px solid var(--border); }
 
 .results-all { display: flex; flex-direction: column; gap: 2px; max-height: 420px; overflow-y: auto; }
@@ -63,7 +63,7 @@
 .res-where { flex: none; color: var(--muted); font-size: 11.5px; }
 
 /* Project status (js/gitstatus.js): listening ports in the sidebar. */
-.port-chip { flex: none; padding: 0 4px; border-radius: 4px; background: color-mix(in srgb, var(--ok, #7ee787) 14%, transparent); color: var(--ok, #7ee787); font-size: 10.5px; font-variant-numeric: tabular-nums; line-height: 16px; cursor: pointer; }
+.port-chip { flex: none; padding: 0 4px; border-radius: 4px; background: color-mix(in srgb, var(--ok, #7ee787) 14%, transparent); color: var(--ok, #7ee787); font-size: var(--detail-size); font-variant-numeric: tabular-nums; line-height: 16px; cursor: pointer; }
 .port-chip:hover { background: color-mix(in srgb, var(--ok, #7ee787) 28%, transparent); }
 .ws-row { min-width: 0; overflow: hidden; }
 .ws-row .ws-name { flex: 0 1 auto; min-width: 48px; }
@@ -73,12 +73,12 @@
 .viewer-panel[hidden] { display: none; }
 .viewer { flex: 1; border-color: var(--border-strong); }
 .vw-icon svg { width: 13px; height: 13px; color: var(--accent); }
-.vw-name { max-width: 380px; font-family: var(--mono); font-size: 12px; }
-.vw-live { padding: 0 6px; border-radius: 8px; background: color-mix(in srgb, var(--ok, #7ee787) 18%, transparent); color: var(--ok, #7ee787); font-size: 10px; font-weight: 700; text-transform: uppercase; }
+.vw-name { max-width: 380px; font-family: var(--mono); font-size: var(--body-size); }
+.vw-live { padding: 0 6px; border-radius: 8px; background: color-mix(in srgb, var(--ok, #7ee787) 18%, transparent); color: var(--ok, #7ee787); font-size: 10px; font-weight: 400; text-transform: uppercase; }
 .vw-live[hidden] { display: none; }
 .vw-count { margin-left: auto; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
 .vw-bar { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--border); background: var(--surface); }
-.vw-filter { flex: 1; min-width: 160px; height: 26px; font-family: var(--mono); font-size: 12px; }
+.vw-filter { flex: 1; min-width: 160px; height: 26px; font-family: var(--mono); font-size: var(--body-size); }
 .vw-context { width: auto; height: 26px; }
 .vw-levels, .vw-toggles { display: inline-flex; gap: 3px; padding: 2px; border: 1px solid var(--border-strong); border-radius: 7px; }
 .vw-levels button, .vw-toggles button { padding: 2px 8px; border-radius: 5px; color: var(--muted); font-size: 11.5px; }
@@ -112,26 +112,26 @@
 [data-theme="light"] .vw-n { color: #8250df; }
 
 /* Terminals working together (js/together.js): who's reading or typing here just now. */
-.access-mark { flex: none; padding: 0 7px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--text); font-size: 10.5px; line-height: 17px; white-space: nowrap; animation: access-in 0.3s ease-out; }
+.access-mark { flex: none; padding: 0 7px; border-radius: 8px; background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--text); font-size: var(--detail-size); line-height: 17px; white-space: nowrap; animation: access-in 0.3s ease-out; }
 .access-mark[hidden] { display: none; }
 /* Allow everything (js/allowmark.js): the open lock drawn at its own 16px, then the words; a click turns it off. */
 .allow-mark { display: inline-flex; align-items: center; gap: 2px; margin-right: 6px; padding-left: 3px; border: 0; font-family: inherit; cursor: pointer; }
 .allow-mark svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
 .allow-mark:hover { background: color-mix(in srgb, var(--accent) 28%, transparent); }
 @keyframes access-in { from { opacity: 0; transform: translateY(-2px); } }
-.pane-btn.vw-send { width: auto; padding: 0 8px; border: 1px solid var(--accent-soft); color: var(--accent); font-size: 11px; font-weight: 600; opacity: 1; }
+.pane-btn.vw-send { width: auto; padding: 0 8px; border: 1px solid var(--accent-soft); color: var(--accent); font-size: 11px; font-weight: 400; opacity: 1; }
 
 /* SSH reconnect (js/reconnect.js): the bar over a terminal whose connection dropped. */
-.reconnect-bar { position: absolute; top: 38px; left: 50%; z-index: 6; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 24px); padding: 7px 8px 7px 12px; transform: translateX(-50%); border: 1px solid color-mix(in srgb, var(--attention) 50%, transparent); border-radius: 9px; background: color-mix(in srgb, var(--attention) 12%, var(--surface)); box-shadow: var(--shadow-pop); font-size: 12.5px; white-space: nowrap; }
+.reconnect-bar { position: absolute; top: 38px; left: 50%; z-index: 6; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 24px); padding: 7px 8px 7px 12px; transform: translateX(-50%); border: 1px solid color-mix(in srgb, var(--attention) 50%, transparent); border-radius: 9px; background: color-mix(in srgb, var(--attention) 12%, var(--surface)); box-shadow: var(--shadow-pop); font-size: var(--title-size); white-space: nowrap; }
 .rc-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--attention); animation: rec-blink 1.2s ease-in-out infinite; }
 .rc-text { overflow: hidden; text-overflow: ellipsis; }
 /* "Set up Termilly on this host" (js/remotehost.js): an offer, not a problem, so in the accent rather than yellow. */
-.remote-bar, .ssh-save-bar { position: absolute; top: 38px; left: 50%; z-index: 6; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 24px); padding: 7px 8px 7px 12px; transform: translateX(-50%); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 9px; background: color-mix(in srgb, var(--accent) 10%, var(--surface)); box-shadow: var(--shadow-pop); font-size: 12.5px; white-space: nowrap; }
+.remote-bar, .ssh-save-bar { position: absolute; top: 38px; left: 50%; z-index: 6; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 24px); padding: 7px 8px 7px 12px; transform: translateX(-50%); border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 9px; background: color-mix(in srgb, var(--accent) 10%, var(--surface)); box-shadow: var(--shadow-pop); font-size: var(--title-size); white-space: nowrap; }
 .remote-bar .rb-text, .ssh-save-bar .rb-text { overflow: hidden; text-overflow: ellipsis; }
 /* Both bars at once (the password asked, the host not set up yet): the second sits under the first. */
 .remote-bar ~ .ssh-save-bar, .ssh-save-bar ~ .remote-bar { top: 84px; }
 /* Settings › SSH’s connection dialog: a host ~/.ssh/config already has, and the keys in ~/.ssh to pick from. */
-.ssh-note { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 2px 0 10px; color: var(--muted); font-size: 12.5px; }
+.ssh-note { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 2px 0 10px; color: var(--muted); font-size: var(--title-size); }
 .ssh-keys { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
 .ssh-keys:empty { display: none; }
 
@@ -144,7 +144,7 @@
 .task-stop:hover { background: color-mix(in srgb, var(--danger, #ff7b72) 35%, transparent); }
 .task-row:hover .task-stop, .task-note.failed + .task-stop { display: inline-block; }
 /* After Stop: shown without hovering, in place of Stop while it stops. */
-.task-note { flex: none; color: var(--muted); font-size: 10.5px; white-space: nowrap; }
+.task-note { flex: none; color: var(--muted); font-size: var(--detail-size); white-space: nowrap; }
 .task-note.failed { color: var(--danger, #ff7b72); }
 .task-row.failed .sub-icon { color: var(--danger, #ff7b72); }
 .task-row.done .sub-icon { color: var(--ok, #7ee787); }

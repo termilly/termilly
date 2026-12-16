@@ -14,8 +14,8 @@
   border-radius: 999px;
   background: color-mix(in srgb, var(--c) 13%, transparent);
   color: var(--c);
-  font-size: 10.5px;
-  font-weight: 500;
+  font-size: var(--detail-size);
+  font-weight: 400;
   white-space: nowrap;
 }
 .tag::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--c); }
@@ -35,7 +35,7 @@
   font: 600 11px var(--mono);
 }
 .badge.small { width: 18px; height: 18px; font-size: 8.5px; letter-spacing: -0.3px; }
-.badge.lg { width: 26px; height: 26px; font-size: 10.5px; }
+.badge.lg { width: 26px; height: 26px; font-size: var(--detail-size); }
 /* At the small size the font leaves a text badge's ink half a pixel right of the middle; a half-pixel move centres it.
    (The larger sizes snap such a move to a whole pixel, which overshoots, so they keep the font's own place.) */
 .badge.small .badge-text { translate: -0.5px 0; }
@@ -71,7 +71,7 @@ body.dragging-pane, body.dragging-pane * { cursor: grabbing !important; }
   border-radius: 8px;
   background: var(--raised);
   box-shadow: var(--shadow-pop);
-  font-weight: 500;
+  font-weight: 400;
   pointer-events: none;
 }
 body.dragging-pane #drag-ghost { display: flex; }
@@ -84,7 +84,7 @@ body.dragging-pane.picture-drag #drag-ghost { display: none; }
   padding: 7px 12px 7px 10px;
   border: 1px solid var(--border-strong); border-radius: 8px;
   background: var(--raised); color: var(--text);
-  font-weight: 500; white-space: nowrap; pointer-events: none;
+  font-weight: 400; white-space: nowrap; pointer-events: none;
 }
 /* Linux: in a window of its own, a terminal's icon and name are what's dragged back into the main window (the rest of
    the title bar moves the window): they light up under the pointer (the pointer itself stays as it is). */
@@ -129,7 +129,7 @@ body.dragging-pane.picture-drag #drag-ghost { display: none; }
   border-radius: 6px;
   background: var(--chip-bg);
   color: var(--text);
-  font-weight: 500;
+  font-weight: 400;
 }
 
 /* Docking compass shown on every pane the dragged one can drop onto. */

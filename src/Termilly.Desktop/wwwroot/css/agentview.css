@@ -67,7 +67,7 @@
 [data-style="margin"] .cv-feed > .cv-card { margin-left: calc(var(--cv-verb) + var(--cv-gap)); }
 /* Its text is .92 of the lines': their margin, in its own ch. */
 [data-style="margin"] .cv-working { margin-left: calc(var(--cv-verb) / .92 + var(--cv-gap)); }
-[data-style="margin"] .cv-prompt { position: relative; margin-top: 18px; font-weight: 700; }
+[data-style="margin"] .cv-prompt { position: relative; margin-top: 18px; font-weight: 600; }
 [data-style="margin"] .cv-prompt:first-child { margin-top: 2px; }
 [data-style="margin"] .cv-prompt::before { position: absolute; left: calc(-1 * (var(--cv-verb) + var(--cv-gap))); width: var(--cv-verb); color: var(--accent); font-weight: 400; text-align: right; content: "You"; }
 /* Under "You" for a prompt (which grows a line to hold it), beside a reply. */
@@ -85,7 +85,7 @@
 [data-style="thread"] .cv-lines { padding-left: 22px; }
 [data-style="thread"] .cv-lines:not(:empty)::before { position: absolute; top: 10px; bottom: 6px; left: 5px; width: var(--hairline); background: var(--border-strong); content: ""; }
 [data-style="thread"] .cv-feed > :is(.cv-card, .cv-working) { margin-left: 22px; }
-[data-style="thread"] .cv-prompt { position: relative; margin-top: 18px; font-weight: 700; }
+[data-style="thread"] .cv-prompt { position: relative; margin-top: 18px; font-weight: 600; }
 [data-style="thread"] .cv-prompt:first-child { margin-top: 2px; }
 [data-style="thread"] .cv-prompt::before { position: absolute; top: calc(0.75em - 5px); left: -22px; width: 11px; height: 11px; background: var(--text-strong); box-shadow: 0 0 0 3px var(--surface); content: ""; }
 [data-style="thread"] .cv-tool { position: relative; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 10px; }
@@ -96,7 +96,7 @@
 [data-style="chapters"] .cv-prompt:first-child { margin-top: 2px; }
 .cv-chapter { margin-bottom: 8px; }
 .cv-chapter-head { display: flex; flex-wrap: wrap; gap: 14px; align-items: baseline; }
-.cv-chapter-head > .cv-reply { flex: 1; min-width: 0; margin: 0; color: var(--text-strong); font-weight: 700; }
+.cv-chapter-head > .cv-reply { flex: 1; min-width: 0; margin: 0; color: var(--text-strong); font-weight: 600; }
 .cv-marks { display: inline-flex; flex: none; gap: 3px; align-items: center; margin-left: auto; padding: 0; color: var(--faint); font: inherit; }
 .cv-marks span { margin-left: 7px; }
 .cv-chapter-head:hover .cv-marks { color: var(--text); }
@@ -130,7 +130,7 @@
 .cv-reply .md-table { margin: 6px 0; overflow-x: auto; white-space: normal; overflow-wrap: normal; }
 .cv-reply table { border-collapse: collapse; }
 .cv-reply :is(th, td) { padding: 4px 10px; border: 1px solid var(--border); text-align: left; vertical-align: top; }
-.cv-reply th { background: var(--surface); color: var(--text-strong); font-weight: 500; }
+.cv-reply th { background: var(--surface); color: var(--text-strong); font-weight: 600; }
 
 /* The newest reply's copy button, under it: the prompt box's copy button (.cv-tool-btn, css/statusbar.css). */
 .cv-reply-tools { display: flex; margin: -2px 0 6px; }

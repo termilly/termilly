@@ -130,7 +130,7 @@
   min-width: 0;
   color: var(--muted);
   font-size: var(--title-size);
-  font-weight: 500;
+  font-weight: 600;
   transition: color 0.15s;
 }
 .pane.focused .pane-title { color: var(--text); }
@@ -182,6 +182,10 @@
   transition: background 0.12s, color 0.12s, opacity 0.12s;
 }
 .pane:hover .pane-btn, .pane.focused .pane-btn { opacity: 1; }
+/* A terminal's title bar icons are dim until the mouse is over the terminal or it has the focus, then bright like its
+   name. Stop keeps its red, and a hovered or open button its own colours. */
+:is(.pane:hover, .pane.focused) > .pane-header .pane-btn:not(.agent-stop-btn, :hover, .open) { color: var(--text); }
+.pane-header svg.draft-icon { shape-rendering: crispEdges; }
 .pane-btn:hover, .pane-btn.open { background: var(--hover); color: var(--text); opacity: 1; }
 /* Closing a terminal goes red, as the window's Close does (css/inbox.css .window-controls). */
 .pane-btn.close-btn:hover { background: var(--danger); color: #ffffff; }
@@ -197,6 +201,7 @@
 .pane-btn:is(.note-btn, .td-note-btn, .prompts-btn, .view-btn)[hidden] { display: none; }
 /* The agent view button (compact.js): the view's 16px icon and an 8px caret, both drawn for those sizes. */
 .pane-btn.view-btn { grid-auto-flow: column; gap: 1px; width: auto; padding: 0 3px; }
+.pane-btn > svg.draft-icon,
 .pane-btn.view-btn > svg { width: 16px; height: 16px; stroke-width: 1; }
 .view-caret { display: grid; }
 .view-caret svg { width: 8px; height: 8px; stroke-width: 1; }
@@ -209,17 +214,17 @@
 .prompts-cleared { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .prompts-count { color: var(--faint); font-size: 11.5px; font-variant-numeric: tabular-nums; }
 .prompts-filter { padding: 0 10px 8px; }
-.prompts-filter input { width: 100%; height: 26px; padding: 0 8px; border: 1px solid var(--field-border); border-radius: 7px; outline: none; background: var(--surface); color: var(--text); font: inherit; font-size: 12.5px; }
+.prompts-filter input { width: 100%; height: 26px; padding: 0 8px; border: 1px solid var(--field-border); border-radius: 7px; outline: none; background: var(--surface); color: var(--text); font: inherit; font-size: var(--title-size); }
 .prompts-filter input:hover { border-color: var(--border-strong); }
 .prompts-filter input:focus { border-color: var(--accent); }
 .prompts-list { max-height: min(480px, 65vh); }
-.prompts-day { position: sticky; top: 0; z-index: 1; padding: 8px 8px 4px; background: var(--raised); color: var(--faint); font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+.prompts-day { position: sticky; top: 0; z-index: 1; padding: 8px 8px 4px; background: var(--raised); color: var(--faint); font-size: 11px; font-weight: 400; letter-spacing: 0.04em; text-transform: uppercase; }
 .prompt-row { display: grid; grid-template-columns: auto minmax(0, 1fr) 20px; align-items: start; gap: 8px; padding: 6px 6px 6px 8px; border-radius: 8px; cursor: pointer; outline: none; }
 .prompt-row:hover, .prompt-row:focus { background: var(--hover); }
 .prompt-row.gone { cursor: pointer; }
 .prompt-row.gone .prompt-text { color: var(--faint); }
 .prompt-time { min-width: 34px; padding-top: 1px; color: var(--faint); white-space: nowrap; font-size: 11px; font-variant-numeric: tabular-nums; }
-.prompt-text { display: -webkit-box; overflow: hidden; color: var(--text); font-size: 12.5px; line-height: 1.4; white-space: pre-wrap; word-break: break-word; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.prompt-text { display: -webkit-box; overflow: hidden; color: var(--text); font-size: var(--title-size); line-height: 1.4; white-space: pre-wrap; word-break: break-word; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 .prompt-copy { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border-radius: 5px; color: var(--muted); opacity: 0; }
 .prompt-copy svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1; }
 .prompt-row:hover .prompt-copy { opacity: 1; }
@@ -258,11 +263,11 @@
 /* Scrolled across another computer's size: its label and covers stay in view (js/phone.js followScroll). */
 .pane-body.phone-sized.by-computer > :is(.size-who, .pc-paused, .pc-lost) { translate: var(--pane-scroll-x, 0) var(--pane-scroll-y, 0); }
 .pane-body.phone-sized.by-computer > .xterm::before, .pane-body.phone-sized.by-computer > .xterm::after { content: none; }
-.size-who { flex: none; display: flex; align-items: center; gap: 8px; padding: 3px 4px 3px 10px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 12px; font-weight: 600; }
+.size-who { flex: none; display: flex; align-items: center; gap: 8px; padding: 3px 4px 3px 10px; border-radius: 999px; background: var(--accent); color: #fff; font-size: var(--body-size); font-weight: 400; }
 .size-who:not(:has(button)) { padding-right: 10px; }
 /* Fit here only while the remote terminal is drawn smaller than Settings' font, or doesn't fit (js/phone.js). */
 .pane-body:not(.shrunk) > .size-who.fit-offer { display: none; }
-.size-who button { height: 20px; padding: 0 8px; border-radius: 10px; background: rgba(0, 0, 0, 0.25); color: #fff; font-size: 11.5px; font-weight: 600; }
+.size-who button { height: 20px; padding: 0 8px; border-radius: 10px; background: rgba(0, 0, 0, 0.25); color: #fff; font-size: 11.5px; font-weight: 400; }
 .size-who button:hover { background: rgba(0, 0, 0, 0.4); }
 .pc-paused, .pc-lost { position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: color-mix(in srgb, var(--bg) 70%, transparent); color: var(--text); font-size: 13px; text-align: center; }
 .pc-paused p, .pc-lost p { margin: 0; }

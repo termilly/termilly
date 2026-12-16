@@ -13,9 +13,10 @@
     "cycles": "node scripts/check-cycles.mjs",
     "anonymous": "node scripts/check-anonymous.mjs",
     "agents": "node scripts/check-agents.mjs",
-    "check": "npm run lint && npm run types && npm run test && npm run protocol && npm run constants && npm run cycles && npm run anonymous && npm run json-reads && npm run literals && npm run size && npm run copies && npm run agents",
+    "check": "npm run lint && npm run types && npm run test && npm run protocol && npm run constants && npm run cycles && npm run anonymous && npm run json-reads && npm run literals && npm run size && npm run type && npm run copies && npm run agents",
     "protocol": "node scripts/protocol.mjs --check",
     "size": "node scripts/check-size.mjs",
+    "type": "node scripts/check-type.mjs",
     "constants": "node scripts/constants.mjs --check",
     "json-reads": "node scripts/check-json-reads.mjs"
   },

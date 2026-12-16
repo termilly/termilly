@@ -606,8 +606,12 @@ function build(tab) {
   };
   wireBox(tab, el, input, sendNow);
   input.addEventListener('input', () => {
-    sendOrStop();
-    fitInput(input, find(el, FEED));
+    // The feed's resize observer follows actual height changes. Avoid measuring it on every key.
+    if (nativeSizing) updateSendButton(tab, el);
+    else {
+      sendOrStop();
+      fitInput(input, find(el, FEED));
+    }
   });
   find(el, SEND_BUTTON).addEventListener('click', () => (stopsShown(el) ? passKey(tab, ESCAPE) : sendNow()));
   wireFeedClicks(tab, el);
@@ -673,15 +677,17 @@ function sizeText(el) {
   el.style.setProperty(TEXT_FONT, fontStack(agentFont()));
 }
 
+const nativeSizing = globalThis.CSS?.supports?.('field-sizing', 'content');
+
 /**
- * The prompt box grows with its text, up to a few lines (CSS caps it). The feed above it shrinks: one that followed
+ * Fallback for engines without field-sizing. The feed above the growing box shrinks: one that followed
  * the newest line still does, so a question's card stays in sight. Not while the view is hidden (the terminal shows):
  * nothing has a size then; it's fitted again when the view shows.
  * @param {HTMLTextAreaElement} input
  * @param {HTMLElement} feed
  */
 function fitInput(input, feed) {
-  if (!input.offsetParent) return;
+  if (nativeSizing || !input.offsetParent) return;
   const following = isFollowing(feed);
   input.style.height = 'auto';
   input.style.height = `${input.scrollHeight}px`;
@@ -1623,9 +1629,17 @@ function updateComposer(tab, el) {
 function showSendOrStopFollowing(tab, el) {
   const feed = find(el, FEED);
   const following = isFollowing(feed);
+  updateSendButton(tab, el);
+  if (following) feed.scrollTop = feed.scrollHeight;
+}
+
+/**
+ * @param {Tab} tab
+ * @param {HTMLElement} el
+ */
+function updateSendButton(tab, el) {
   const inTurn = tab.agent?.state === AGENT_STATE.working && !el.querySelector(CARD);
   showSendOrStop(el, agentKind(runningAgent(tab)).short, inTurn, shownPictures(el).length);
-  if (following) feed.scrollTop = feed.scrollHeight;
 }
 
 /**
