@@ -187,6 +187,8 @@
 :is(.pane:hover, .pane.focused) > .pane-header .pane-btn:not(.agent-stop-btn, :hover, .open) { color: var(--text); }
 .pane-header svg.draft-icon { shape-rendering: crispEdges; }
 .pane-btn:hover, .pane-btn.open { background: var(--hover); color: var(--text); opacity: 1; }
+/* A terminal's title bar icons look like the app toolbar's (css/titlebar.css .tool) when pressed or open. */
+.pane-header .pane-btn:active:not(.close-btn, .agent-stop-btn), .pane-header .pane-btn.open { background: var(--pressed); }
 /* Closing a terminal goes red, as the window's Close does (css/inbox.css .window-controls). */
 .pane-btn.close-btn:hover { background: var(--danger); color: #ffffff; }
 .pane-btn svg { width: 10px; height: 10px; stroke-width: 1.4; }
