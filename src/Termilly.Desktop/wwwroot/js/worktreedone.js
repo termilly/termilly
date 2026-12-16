@@ -18,7 +18,7 @@ import { showMenu, SIDE, CHEVRON_DOWN } from './popups.js';
 import { gitHubOf, askGitHub } from './github.js';
 import { openCleanup } from './worktree.js';
 import { commandFor, withCommand } from './worktreesetuprules.js';
-import { DONE, DO, PROMPT, stateOf, actionsOf, summary, stateWord, warning, labelOf, rowLine, mergedNote, againSummary, behindLine } from './worktreedonerules.js';
+import { DONE, DO, PROMPT, holdsNew, stateOf, actionsOf, summary, stateWord, warning, labelOf, rowLine, mergedNote, againSummary, behindLine } from './worktreedonerules.js';
 import { ROUTE, KIND_WORD, routesOf, suggestedRoute } from './worktreeroutes.js';
 import { CARD, CARD_DO, PICK, topHtml, askingHtml, progressHtml, allFilesListHtml } from './worktreedonecard.js';
 import { merge, mergeSteps, undoMerge, updateBranch, resolveInGit, seeChanges, mergeTargets } from './worktreedoneacts.js';
@@ -45,14 +45,14 @@ import { rowOf, afterMergeOf } from './worktreeroutes.js';
  * follows; acting: a button's work is under way, and the buttons wait. github: the repository is on GitHub. What the
  * user set on the card: route, the way picked (null: the suggested one); allFiles, filter, folded: Show all, its
  * filter and folded folders; into, kind: the merge's target and kind (null: the base, the setting's); resting: Keep
- * working folded the card into a line. unpushed: the branch's commits its pull request doesn't have yet; poll: the
+ * working folded the card into a line, until the branch holds more than restingOn did. unpushed: the branch's commits its pull request doesn't have yet; poll: the
  * next look while a request is open (its checks and review change on GitHub). progress: a merge under way, its steps
  * and the one it is at; the card shows them in place of its ways. ended: the turn that ended and wasn't asked about yet
  * (js/worktreeaskrules.js); turns: the terminal's turns so far as it ended, so a later one is the user's next prompt;
  * passed: that prompt came before git said what the turn left. waitsSince: when the turn ended whose background tasks
  * the card waits for.
  * @typedef {{ work: Work | null, pr: PullRequest | null, asked: boolean, again: boolean, acting: boolean, github: boolean,
- *   route: string | null, allFiles: boolean, filter: string, folded: Set<string>, into: string | null, kind: string | null, resting: boolean,
+ *   route: string | null, allFiles: boolean, filter: string, folded: Set<string>, into: string | null, kind: string | null, resting: boolean, restingOn: Work | null,
  *   unpushed: number, poll: ReturnType<typeof setTimeout> | null, progress: { steps: string[], at: number } | null,
  *   ended: import('./worktreeaskrules.js').TurnEnd | null, turns: number,
  *   passed: import('./worktreeaskrules.js').TurnEnd | null, waitsSince: number | null }} Known
@@ -76,7 +76,7 @@ const REQUEST_REFRESH_MS = 60_000;
 const knownOf = tab => {
   let k = known.get(tab);
   if (!k) {
-    k = { work: null, pr: null, asked: false, again: false, acting: false, github: false, route: null, allFiles: false, filter: '', folded: new Set(), into: null, kind: null, resting: false, unpushed: 0, poll: null, progress: null, ended: null, turns: 0, passed: null, waitsSince: null };
+    k = { work: null, pr: null, asked: false, again: false, acting: false, github: false, route: null, allFiles: false, filter: '', folded: new Set(), into: null, kind: null, resting: false, restingOn: null, unpushed: 0, poll: null, progress: null, ended: null, turns: 0, passed: null, waitsSince: null };
     known.set(tab, k);
   }
   return k;
@@ -168,6 +168,7 @@ export async function lookAtWork(tab) {
     k.github = !!k.work && (await gitHubOf(wt.repo)).available;
     k.pr = k.work ? await pullRequestOf(wt, k.work, k.github, k.pr ?? null) : null;
     k.unpushed = await unpushedOf(wt, k.pr);
+    if (k.resting && holdsNew(k.restingOn, k.work)) k.resting = false;
   } finally {
     k.asked = false;
   }
@@ -218,6 +219,8 @@ function followTurn(tab) {
     const prompted = turns > k.turns;
     if (prompted && k.ended && k.asked) k.passed = k.ended;
     else if (prompted) answerWork(tab, k.work);
+    // Going on after a merge is keeping working: the merged card folds.
+    if (prompted && !k.resting && stateNow(tab) === DONE.merged) keepWorking(tab);
     k.ended = null;
   } else if (tab.agent?.state === AGENT_STATE.done) {
     k.ended = { turn: noteKey(tab), at: tab.agent.at ?? Date.now() };
@@ -233,14 +236,13 @@ on(EVENTS.tabClosed, (/** @type {Tab} */ closed) => {
 });
 
 // A turn ended: what the branch holds now. While the agent works, the card only says so; a card folded by Keep
-// working opens again for what the next turn did.
+// working stays folded until a look finds something new on the branch.
 on(EVENTS.agent, tab => {
   const t = /** @type {Tab} */ (tab);
   if (!has(t)) return;
   followTurn(t);
   if (isAgentWorking(t)) {
     stopWaiting(t);
-    knownOf(t).resting = false;
     if (t.worktree?.ask?.open) changed(t);
     else redrawOf(t)();
     // Once its tasks ended, the look after the wait does.
@@ -379,8 +381,8 @@ function cardHtml(tab) {
   if (reviewOf(tab)) return reviewHtml(tab);
   if (!k.work && !tab.worktree?.merged) return '';
   const work = /** @type {Work} */ (k.work);
-  // Folded by Keep working, its line opens the ways: not while tasks run.
-  if (k.resting && now !== DONE.working) return restingHtml(tab, now, work);
+  // Folded by Keep working, its line opens the ways; it stays folded while the agent works on.
+  if (k.resting) return restingHtml(tab, now, work);
   const routes = work ? routesOf(now, work).filter(r => BUILT.has(r)) : [];
   if (!routes.length) return plainHtml(tab, now);
   return askingHtml({
@@ -453,6 +455,7 @@ async function go(tab, wt, doc, close = false) {
 function keepWorking(tab) {
   const k = knownOf(tab);
   k.resting = true;
+  k.restingOn = k.work;
   answerWork(tab, k.work);
 }
 
