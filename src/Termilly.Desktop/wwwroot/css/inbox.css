@@ -66,7 +66,8 @@
 /* The tabs (js/inboxtabs.js): Needs you's count in amber, Done's in green, Errors' in red. */
 .inbox-tabs { margin: 2px 12px 6px; --seg-gap: 18px; }
 .inbox-tabs button { padding: 7px 0 8px; font-size: var(--title-size); }
-/* A group by status: its name in its colour; its head folds it away; its Clear clears what it shows. */
+/* A group by status: its name in its colour, at a workspace's 500 over its rows' 400 (css/sidebar.css); its head folds
+   it away; its Clear clears what it shows. */
 .inbox-group.needs .inbox-group-fold .name { color: var(--attention); }
 .inbox-group.errors .inbox-group-fold .name { color: var(--danger-text); }
 .inbox-group.done .inbox-group-fold .name { color: var(--ok); }
@@ -83,7 +84,7 @@
 .inbox-day .inbox-group-clear { font-weight: 400; }
 .inbox-group + .inbox-group { margin-top: 4px; }
 .inbox-group-head { display: flex; align-items: center; gap: 4px; height: 28px; }
-.inbox-group-fold { display: flex; flex: 1; align-items: center; gap: 6px; min-width: 0; height: 100%; padding: 0 6px 0 2px; border-radius: 6px; color: var(--text); font-size: var(--title-size); font-weight: 400; text-align: left; white-space: nowrap; }
+.inbox-group-fold { display: flex; flex: 1; align-items: center; gap: 6px; min-width: 0; height: 100%; padding: 0 6px 0 2px; border-radius: 6px; color: var(--text); font-size: var(--title-size); font-weight: 500; text-align: left; white-space: nowrap; }
 .inbox-group-fold:hover, .inbox-group-fold:focus-visible { background: var(--hover); outline: none; }
 .inbox-group-fold .name { overflow: hidden; min-width: 0; text-overflow: ellipsis; }
 /* The chevron and Schedules' clock, at the size they're drawn for so they stay sharp. */
