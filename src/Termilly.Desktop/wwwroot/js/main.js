@@ -127,6 +127,7 @@ import { rememberSession, recordPrompt } from './myprompts.js';
 import { taskNameReport } from './taskname.js';
 import { nameWorktree } from './worktreeopen.js';
 import { linkPromptTasks } from './worktreetasks.js';
+import { promptReport } from './prompttasks.js';
 import './worktreeclose.js';
 import './tooltips.js';
 import { outputArrived } from './reprint.js';
@@ -552,6 +553,7 @@ onHost(HOST.agent, report => {
   taskNameReport(tab, /** @type {Partial<Host_agent_1>} */ (m));
   nameWorktree(tab, /** @type {Partial<Host_agent_1>} */ (m));
   linkPromptTasks(tab, /** @type {Partial<Host_agent_1>} */ (m));
+  promptReport(tab, /** @type {Partial<Host_agent_1>} */ (m));
   // Its shell is back, and its prompt may have come before this report, while the agent's output didn't count.
   if (!tab.agent) noteOutput(tab);
   agentReported(tab, reportedBefore);

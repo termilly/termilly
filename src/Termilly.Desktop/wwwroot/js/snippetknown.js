@@ -2,8 +2,10 @@
 // The values Termilly knows for a snippet's {{placeholders}}: the repository, its branch, the folder, the selection and
 // so on, by name. A snippet that fills them in (snippetkinds.js fillsKnown) gets them without asking; one Termilly can't
 // fill now (no repository, nothing selected) is asked for like any other, with why. Some can hold anything, quotes and
-// ; included, which a shell would run: those are filled in prompts only, and asked for in a command. No imports, so the
-// tests can load it on its own; snippetvalues.js reads the values.
+// ; included, which a shell would run: those are filled in prompts only, and asked for in a command. It imports only
+// todolist.js, which imports nothing, so the tests can load it on its own; snippetvalues.js reads the values.
+
+import { finishWords } from './todolist.js';
 
 /** The names Termilly knows. */
 export const NAME = Object.freeze({
@@ -79,7 +81,7 @@ export const itemsText = items => items.map(i => `${i.done ? '[x]' : '[ ]'} ${i.
  * @returns {Record<string, string>}
  */
 export function todoValues(task, { notes, items }) {
-  const whole = [task.text, notes.join('\n'), itemsText(items), `${TASK_NAMED} ${task.id}`].filter(Boolean).join('\n\n');
+  const whole = [task.text, notes.join('\n'), itemsText(items), `${TASK_NAMED} ${task.id}. ${finishWords(task.id)}`].filter(Boolean).join('\n\n');
   return { [NAME.todo]: whole, [NAME.todoText]: task.text, [NAME.todoItems]: itemsText(items), [NAME.todoId]: task.id };
 }
 

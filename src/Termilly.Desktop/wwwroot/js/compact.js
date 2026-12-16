@@ -47,6 +47,7 @@ import { wireWorksIn, showWorksIn, startsInWorktree, sendToWorktree, isMoving } 
 import { firstGuides, typesGuides } from './guides.js';
 import { typedWithGuides } from './guiderules.js';
 import { linkTasks } from './worktreetasks.js';
+import { startPromptTasks } from './prompttasks.js';
 import { workersHtml, wireWorkers } from './workercards.js';
 import { questionsHtml, waitingIn, wireQuestions, questionKey } from './compactquestions.js';
 import { watchQuestions } from './questions.js';
@@ -921,6 +922,7 @@ async function typePrompt(tab, text) {
   agentInput(tab, '\r');
   // Here too, not only as its hooks report it: that text is cut, and a long task's id comes last.
   linkTasks(tab, text);
+  startPromptTasks(tab, text);
   doneWhenTaken(tab);
 }
 

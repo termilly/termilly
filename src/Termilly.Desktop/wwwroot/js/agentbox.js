@@ -5,6 +5,7 @@
 
 import { PAGE } from './protocol.js';
 import { send } from './host.js';
+import { startPromptTasks } from './prompttasks.js';
 
 /**
  * The Chat view's box: whether it shows in a terminal, and how it takes a prompt (true when it took it); `apart` keeps
@@ -51,6 +52,10 @@ const ENTER_AFTER_MS = 200;
 export function putPrompt(tab, text, sendNow) {
   if (box.put(tab, text, sendNow)) return;
   send(PAGE.input, { id: tab.id, data: `${PASTE_START}${text}${PASTE_END}` });
-  if (sendNow) setTimeout(() => send(PAGE.input, { id: tab.id, data: '\r' }), ENTER_AFTER_MS);
+  if (sendNow) {
+    setTimeout(() => send(PAGE.input, { id: tab.id, data: '\r' }), ENTER_AFTER_MS);
+    // Its hook report is cut on a long prompt, and a {{todo}} task's id comes near its end.
+    startPromptTasks(tab, text);
+  }
   tab.view?.term.focus();
 }

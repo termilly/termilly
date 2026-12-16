@@ -393,6 +393,12 @@ const oneLine = text => text.replace(/\s+/g, ' ').trim();
 export const FINISH_LAST = ' Do that as your very last step, once everything else is done (tests, reviews, pushes): it sends your work to review.';
 
 /**
+ * How an agent finishes a whole task, so it waits in Review for the user (Implement's prompt, and {{todo}}'s).
+ * @param {string} id the task's
+ */
+export const finishWords = id => `When you finish, call the termilly MCP tool finish_task with a one-line summary, or run: termilly tasks done ${id} --summary 'what you did'.${FINISH_LAST}`;
+
+/**
  * The files attached to a task, as a prompt says where they are.
  * @param {readonly string[]} paths as the agent reaches them
  */
@@ -412,7 +418,7 @@ export function implementPrompt(task, sub, files = []) {
   }
   const notes = oneLine(lines.filter(line => !line.sub).map(line => line.text).join(' '));
   const steps = lines.filter(line => line.sub && !line.done).map((line, i) => `${i + 1}) ${oneLine(line.text)}`);
-  return `Work on this task from my Termilly To do list: '${oneLine(task.text)}'.${notes ? ` Details: ${notes}` : ''}${steps.length ? ` Steps: ${steps.join(' ')}. Tick each with the termilly MCP tool tick_task, or run: termilly tasks tick ${task.id} N` : ''}${filesWords(files)} This is task ${task.id}. When you finish, call the termilly MCP tool finish_task with a one-line summary, or run: termilly tasks done ${task.id} --summary 'what you did'.${FINISH_LAST}`;
+  return `Work on this task from my Termilly To do list: '${oneLine(task.text)}'.${notes ? ` Details: ${notes}` : ''}${steps.length ? ` Steps: ${steps.join(' ')}. Tick each with the termilly MCP tool tick_task, or run: termilly tasks tick ${task.id} N` : ''}${filesWords(files)} This is task ${task.id}. ${finishWords(task.id)}`;
 }
 
 /** What a reply that goes to Review is asked to say. */
