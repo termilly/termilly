@@ -9,6 +9,6 @@
 .pv-chat { flex: 1; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; overflow-y: auto; -webkit-user-select: text; user-select: text; }
 .pv-turn { display: flex; flex-direction: column; gap: 3px; }
 .pv-who { color: var(--faint); font-size: 11px; font-weight: 600; }
-.pv-said { color: var(--text); font-size: 12.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pv-said { color: var(--text); font-size: var(--title-size); line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .pv-turn.you .pv-said { padding: 6px 10px; border-radius: 8px; background: var(--accent-fill); }
 .res-folder { max-width: 140px; overflow: hidden; text-overflow: ellipsis; }

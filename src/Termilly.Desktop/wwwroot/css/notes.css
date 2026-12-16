@@ -15,7 +15,7 @@ mark.set-hit { border-radius: 2px; background: var(--accent-soft); color: inheri
 @media (max-width: 720px) { .set-search { display: none; } }
 
 /* Update notice in the title bar (js/update.js). */
-.update-chip { display: inline-flex; align-items: center; gap: 6px; height: 24px; margin-right: 6px; padding: 0 10px; border: 1px solid var(--accent-soft); border-radius: 12px; background: var(--accent-fill); color: var(--text-strong); font-size: 12px; white-space: nowrap; }
+.update-chip { display: inline-flex; align-items: center; gap: 6px; height: 24px; margin-right: 6px; padding: 0 10px; border: 1px solid var(--accent-soft); border-radius: 12px; background: var(--accent-fill); color: var(--text-strong); font-size: var(--body-size); white-space: nowrap; }
 .update-chip[hidden] { display: none; }
 /* In the brand row, which ignores the mouse (it drags the window) and sets the name’s bold: the chip takes clicks and its own text. */
 .brand .update-chip { margin-right: 0; font-weight: 400; letter-spacing: 0; pointer-events: auto; }
@@ -44,7 +44,7 @@ mark.set-hit { border-radius: 2px; background: var(--accent-soft); color: inheri
 /* Big enough for a runbook, and resizable from its corner (the text box grows with it). */
 .dialog.note-editor { display: flex; flex-direction: column; width: min(760px, 90vw); min-width: 420px; height: min(560px, 80vh); min-height: 300px; max-width: 96vw; max-height: 92vh; overflow: hidden; resize: both; }
 textarea.field.note-text { flex: 1; width: 100%; min-height: 120px; resize: none; font: 12.5px/1.5 var(--mono); }
-.note-pin { display: flex; align-items: center; gap: 8px; margin-top: 10px; color: var(--muted); font-size: 12.5px; }
+.note-pin { display: flex; align-items: center; gap: 8px; margin-top: 10px; color: var(--muted); font-size: var(--title-size); }
 .note-editor .dialog-actions .spacer { flex: 1; }
 
 /* Production safety (js/environments.js): a frame in the environment's colour, a tinted header, a chip, and the

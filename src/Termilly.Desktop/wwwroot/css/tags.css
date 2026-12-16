@@ -14,7 +14,7 @@
   border-radius: 999px;
   background: color-mix(in srgb, var(--c) 13%, transparent);
   color: var(--c);
-  font-size: 10.5px;
+  font-size: var(--detail-size);
   font-weight: 500;
   white-space: nowrap;
 }
@@ -35,7 +35,7 @@
   font: 600 11px var(--mono);
 }
 .badge.small { width: 18px; height: 18px; font-size: 8.5px; letter-spacing: -0.3px; }
-.badge.lg { width: 26px; height: 26px; font-size: 10.5px; }
+.badge.lg { width: 26px; height: 26px; font-size: var(--detail-size); }
 /* At the small size the font leaves a text badge's ink half a pixel right of the middle; a half-pixel move centres it.
    (The larger sizes snap such a move to a whole pixel, which overshoots, so they keep the font's own place.) */
 .badge.small .badge-text { translate: -0.5px 0; }

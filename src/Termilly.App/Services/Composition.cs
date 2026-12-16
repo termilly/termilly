@@ -20,6 +20,7 @@ internal static class Composition
         // Storage: settings, and the vault with what it encrypts.
         .AddSingleton<ISettingsStore, SettingsStore>()
         .AddSingleton<WindowTheme>()
+        .AddSingleton<IWindowMode>(s => s.GetRequiredService<WindowTheme>())
         .AddSingleton(_ => Vault.Open(AppPaths.DataDirectory))
         .AddSingleton<WorkspaceStore>()
         .AddSingleton<TodoLists>()

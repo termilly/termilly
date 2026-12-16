@@ -5,7 +5,7 @@
 .ew-page { display: flex; flex: 1; min-width: 0; overflow: auto; }
 .ew-body { width: 100%; max-width: 640px; margin: auto; padding: 48px 24px; }
 .ew-title { margin: 0; color: var(--text); font-size: 16px; font-weight: 600; }
-.ew-sub { margin: 2px 0 0; color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
+.ew-sub { margin: 2px 0 0; color: var(--muted); font-size: var(--title-size); overflow-wrap: anywhere; }
 .ew-cap {
   margin: 18px 0 6px;
   color: var(--muted);
@@ -27,7 +27,7 @@
   border-radius: 7px;
   background: var(--chip);
   color: var(--text);
-  font-size: 12.5px;
+  font-size: var(--title-size);
 }
 .ew-chip.ew-default { background: var(--accent-fill); }
 .ew-chip:hover { background: var(--chip-hover); }
@@ -45,5 +45,5 @@
   border-top: 1px solid var(--border);
 }
 .ew-gap { flex: 1; }
-.ew-link { display: inline-flex; align-items: center; gap: 6px; padding: 2px 0; color: var(--muted); font-size: 12px; }
+.ew-link { display: inline-flex; align-items: center; gap: 6px; padding: 2px 0; color: var(--muted); font-size: var(--body-size); }
 .ew-link:hover { color: var(--text); }

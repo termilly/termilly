@@ -7,10 +7,10 @@
 .badge.start-badge { width: 42px; height: 42px; border-radius: 10px; }
 .badge.start-badge svg { width: 42px; height: 42px; }
 .start-title { color: var(--text-strong); font-size: 14px; font-weight: 500; }
-.start-hint { color: var(--faint); font-size: 12px; }
+.start-hint { color: var(--faint); font-size: var(--body-size); }
 .start-hint kbd { padding: 0 5px; border-radius: 4px; background: var(--hover); color: var(--muted); font: 11px/16px var(--ui-font); }
-.start-slow { color: var(--attention); font-size: 12.5px; }
-.agent-didnt-start { position: absolute; right: 10px; bottom: 10px; left: 10px; z-index: 6; display: flex; gap: 8px; align-items: center; padding: 8px 8px 8px 12px; border: 1px solid color-mix(in srgb, var(--danger) 50%, var(--border)); border-radius: 8px; background: color-mix(in srgb, var(--danger) 12%, var(--raised)); color: var(--text-strong); font-size: 12.5px; }
+.start-slow { color: var(--attention); font-size: var(--title-size); }
+.agent-didnt-start { position: absolute; right: 10px; bottom: 10px; left: 10px; z-index: 6; display: flex; gap: 8px; align-items: center; padding: 8px 8px 8px 12px; border: 1px solid color-mix(in srgb, var(--danger) 50%, var(--border)); border-radius: 8px; background: color-mix(in srgb, var(--danger) 12%, var(--raised)); color: var(--text-strong); font-size: var(--title-size); }
 .agent-didnt-start svg { flex: none; width: 16px; height: 16px; fill: none; stroke: var(--danger); stroke-width: 1; }
 .agent-didnt-start span { flex: 1; }
 @media (prefers-reduced-motion: reduce) { .start-ring::before { animation-duration: 3s; } }

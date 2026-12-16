@@ -37,7 +37,7 @@
   text-transform: uppercase;
 }
 .section-head .shortcut { text-transform: none; letter-spacing: 0; }
-.setting-note { margin: 0 0 8px; color: var(--muted); font-size: 12px; line-height: 1.45; }
+.setting-note { margin: 0 0 8px; color: var(--muted); font-size: var(--body-size); line-height: 1.45; }
 
 .font-search { width: 100%; }
 .font-picker { display: flex; flex-direction: column; gap: 8px; }
@@ -209,7 +209,7 @@
 .tm-row:hover { background: var(--hover); }
 .tm-row .td-tag-color { margin-left: 0; }
 .tm-row .tp-count { margin-left: 0; }
-.tm-name { flex: 1; min-width: 0; padding: 2px 4px; border: 1px solid transparent; border-radius: 4px; outline: none; background: none; color: var(--text); font: inherit; font-size: 12.5px; }
+.tm-name { flex: 1; min-width: 0; padding: 2px 4px; border: 1px solid transparent; border-radius: 4px; outline: none; background: none; color: var(--text); font: inherit; font-size: var(--title-size); }
 .tm-name:hover { border-color: var(--border-strong); }
 .tm-name:focus { border-color: var(--accent); }
 .tm-row .pane-btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1; }
@@ -262,8 +262,8 @@
 .pc-address-row .field { width: 100%; min-width: 0; }
 .phone-list { max-height: 60vh; margin-bottom: 14px; overflow-y: auto; }
 .dialog h3 { margin: 0; font-size: 16px; }
-.dialog-sub { margin: 4px 0 14px; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
-.dialog-list { max-height: 40vh; margin: -6px 0 14px; padding-left: 20px; overflow-y: auto; font-size: 12.5px; line-height: 1.6; }
+.dialog-sub { margin: 4px 0 14px; color: var(--muted); font-size: var(--title-size); line-height: 1.5; }
+.dialog-list { max-height: 40vh; margin: -6px 0 14px; padding-left: 20px; overflow-y: auto; font-size: var(--title-size); line-height: 1.6; }
 .dialog-field {
   display: flex;
   flex-direction: column;
@@ -275,10 +275,10 @@
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
-.dialog-field .field, .dialog-field .seg { text-transform: none; letter-spacing: 0; font-size: 12.5px; font-weight: 400; }
+.dialog-field .field, .dialog-field .seg { text-transform: none; letter-spacing: 0; font-size: var(--title-size); font-weight: 400; }
 /* New workspace: where its folder comes from, and the note while a repository is cloned. */
 .nw-source { margin-bottom: 2px; }
-.nw-cloning { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; color: var(--muted); font-size: 12.5px; }
+.nw-cloning { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; color: var(--muted); font-size: var(--title-size); }
 .nw-cloning[hidden] { display: none; }
 .field-row { display: flex; gap: 8px; }
 .field-row .field { flex: 1; min-width: 0; }
@@ -292,25 +292,25 @@
 .wn-head .dialog-sub { margin-bottom: 10px; }
 .wn-body { min-height: 0; margin: 0 -8px; padding: 0 8px; overflow-y: auto; }
 .wn-version { display: flex; align-items: baseline; gap: 8px; margin: 0 0 2px; font-size: 13px; }
-.wn-version span, .wn-older summary span { color: var(--faint); font-size: 12px; }
+.wn-version span, .wn-older summary span { color: var(--faint); font-size: var(--body-size); }
 /* A row per topic between thin lines: its name in the accent colour, what it is beside it. */
 .wn-rows { margin: 0; padding: 0; border-top: 1px solid var(--border); list-style: none; }
-.wn-row { display: flex; align-items: baseline; gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 12.5px; line-height: 1.45; }
+.wn-row { display: flex; align-items: baseline; gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: var(--title-size); line-height: 1.45; }
 .wn-row b { flex: none; width: 128px; color: var(--accent); font-weight: 600; }
 .wn-row span { flex: 1; min-width: 0; color: var(--muted); }
-.wn-fixes, .wn-older { padding-top: 9px; color: var(--muted); font-size: 12.5px; }
+.wn-fixes, .wn-older { padding-top: 9px; color: var(--muted); font-size: var(--title-size); }
 .wn-fixes summary, .wn-older summary { display: flex; align-items: center; gap: 6px; color: var(--text); font-weight: 600; list-style: none; cursor: pointer; }
 .wn-fixes summary::-webkit-details-marker, .wn-older summary::-webkit-details-marker { display: none; }
 .wn-caret { display: inline-flex; color: var(--muted); transition: transform 0.12s; }
 .wn-caret svg { width: 12px; height: 12px; fill: none; stroke: currentColor; }
 details[open] > summary .wn-caret { transform: rotate(90deg); }
 .wn-fixes .wn-rows, .wn-older .wn-rows { margin-top: 6px; }
-.wn-auto { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12.5px; cursor: pointer; }
+.wn-auto { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: var(--title-size); cursor: pointer; }
 
 .dialog-icon { display: grid; place-items: center; width: 36px; height: 36px; margin-bottom: 12px; border-radius: 10px; background: var(--accent-fill); color: var(--accent); }
 .dialog-icon svg { width: 18px; height: 18px; stroke-width: 1.5; }
-.dialog-note { margin: 14px 0 0; color: var(--faint); font-size: 12px; line-height: 1.5; }
-.dialog-error { margin: 10px 0 0; color: var(--danger-text); font-size: 12.5px; }
+.dialog-note { margin: 14px 0 0; color: var(--faint); font-size: var(--body-size); line-height: 1.5; }
+.dialog-error { margin: 10px 0 0; color: var(--danger-text); font-size: var(--title-size); }
 .dialog.recovery, .dialog.unlock { width: 480px; }
 
 /* The recovery code: big, monospace and selectable. */

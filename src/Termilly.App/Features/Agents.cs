@@ -35,6 +35,8 @@ internal sealed class AgentMonitor : IStartable, IDisposable
     private readonly IAllowEverything _allowed;
     /// <summary>What a starting agent is told besides the user's prompt.</summary>
     private readonly IAgentGuides _guides;
+    /// <summary>Light or dark, for the Claude Code theme that follows the terminal's colours.</summary>
+    private readonly IWindowMode _window;
     private readonly Lock _claudeFilesGate = new();
     private AgentHooks? _hooks;
     private ClaudeAgentsPoller? _poller;
@@ -49,9 +51,10 @@ internal sealed class AgentMonitor : IStartable, IDisposable
     public AgentMonitor(
         PageChannel page, ISettingsStore settings, TerminalSessions terminals, ChangeStore changes, IProcessRunner runner,
         ClaudePlan claudePlan, PageApi api, BackgroundHost host, EarlyShells early, BackgroundTasks tasks, IAgentListener listener,
-        AgentSessionReaders sessions, IAllowEverything allowed, IAgentGuides guides)
+        AgentSessionReaders sessions, IAllowEverything allowed, IAgentGuides guides, IWindowMode window)
     {
         _guides = guides;
+        _window = window;
         _tasks = tasks;
         _allowed = allowed;
         _listener = listener;
@@ -147,7 +150,7 @@ internal sealed class AgentMonitor : IStartable, IDisposable
         lock (_claudeFilesGate)
         {
             var userSettings = Path.Combine(ClaudeCodeFiles.ConfigDirectory(), ClaudeCodeFiles.Settings);
-            Storage.Try(() => ClaudeHookSettings.Write(AgentHooks.ClaudeSettingsPath, AgentHooks.HookExe, Settings.Agents.ClaudeUsage, userSettings));
+            Storage.Try(() => ClaudeHookSettings.Write(AgentHooks.ClaudeSettingsPath, AgentHooks.HookExe, Settings.Agents.ClaudeUsage, userSettings, _window.Light));
             Storage.Try(() => ClaudeMcpConfig.Write(AgentHooks.ClaudeMcpPath));
         }
     }

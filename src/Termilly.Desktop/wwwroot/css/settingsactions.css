@@ -21,7 +21,7 @@
 .act-form { position: sticky; top: 0; display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px 12px; align-content: start; align-items: center; align-self: start; padding: 14px 0 14px 20px; font-size: var(--title-size); }
 .act-form label { color: var(--muted); }
 .act-form .field { width: 100%; min-width: 0; background: var(--surface); }
-.act-form .field.mono { font-size: 12.5px; letter-spacing: 0; }
+.act-form .field.mono { font-size: var(--title-size); letter-spacing: 0; }
 .act-form .switch { justify-self: start; }
 .act-args { display: contents; }
 .act-args[hidden], .act-waiting[hidden] { display: none; }
@@ -32,7 +32,7 @@
 .act-set-keys:hover { color: var(--text); }
 .act-set-keys.capturing { color: var(--accent); }
 .act-foot { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; min-height: 26px; margin-top: 2px; }
-.act-remove { padding: 0; color: var(--muted); font-size: 12px; }
+.act-remove { padding: 0; color: var(--muted); font-size: var(--body-size); }
 .act-remove:hover { color: var(--danger-text); }
 .act-waiting { display: flex; gap: 8px; }
 

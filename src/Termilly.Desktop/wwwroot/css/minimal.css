@@ -36,7 +36,7 @@ body[data-layout="minimal"] :is(.mini-aside, .mini-needs):not([hidden]) {
   padding: 0 8px;
   border-radius: 6px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--body-size);
   white-space: nowrap;
 }
 body[data-layout="minimal"] :is(.mini-aside, .mini-needs):hover { background: var(--hover); color: var(--text); }
@@ -172,7 +172,7 @@ body[data-layout="minimal"][data-pane-names="hover"] .pane:not(.bar-near) > .pan
   padding: 0 8px 0 10px;
   border-radius: 8px;
   color: var(--text);
-  font-size: 12.5px;
+  font-size: var(--title-size);
   white-space: nowrap;
 }
 .dock-ws:hover { background: var(--hover); }

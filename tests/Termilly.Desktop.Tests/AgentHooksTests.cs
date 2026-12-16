@@ -299,6 +299,25 @@ public sealed class AgentHooksTests : IDisposable
     }
 
     [Fact]
+    public void Claude_takes_the_terminals_colours_unless_the_user_picked_a_theme_beyond_light_or_dark()
+    {
+        var path = Path.Combine(_dir, "claude-settings.json");
+        var user = Path.Combine(_dir, "settings.json");
+        string? Theme() => JsonNode.Parse(File.ReadAllText(path))!["theme"]?.GetValue<string>();
+
+        ClaudeHookSettings.Write(path, @"C:\app\agent\termilly-hook.exe", userSettings: user);
+        Assert.Null(Theme()); // not told the window's mode: as before
+        ClaudeHookSettings.Write(path, @"C:\app\agent\termilly-hook.exe", userSettings: user, lightWindow: false);
+        Assert.Equal("dark-ansi", Theme());
+        File.WriteAllText(user, """{ "theme": "dark" }""");
+        ClaudeHookSettings.Write(path, @"C:\app\agent\termilly-hook.exe", userSettings: user, lightWindow: true);
+        Assert.Equal("light-ansi", Theme());
+        File.WriteAllText(user, """{ "theme": "dark-daltonized" }""");
+        ClaudeHookSettings.Write(path, @"C:\app\agent\termilly-hook.exe", userSettings: user, lightWindow: true);
+        Assert.Null(Theme()); // theirs: --settings would win over it
+    }
+
+    [Fact]
     public void Helper_and_app_agree_on_the_protocol()
     {
         Assert.Equal(Protocol.Version, AgentHooks.Version);

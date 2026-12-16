@@ -1,7 +1,7 @@
 /* The done card's ways (js/worktreedonecard.js, research/mockups/worktrees-finish B): a list to pick from, each with
    what it means and its own fields; the files folded, or all of them by folder, scrolling inside the card. The card's
    frame, first line and buttons are css/statusbar.css's .cv-done. */
-.cv-done .field { height: 22px; padding: 0 6px 0 8px; border-radius: 5px; font-size: 12px; }
+.cv-done .field { height: 22px; padding: 0 6px 0 8px; border-radius: 5px; font-size: var(--body-size); }
 .cv-done .field.dropdown { gap: 6px; }
 .cv-done-ask { padding-top: 6px; border-top: 1px solid var(--border); color: var(--muted); }
 .cv-routes { display: grid; gap: 1px; }

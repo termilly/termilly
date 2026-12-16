@@ -105,7 +105,7 @@
 .preview-pane .pv-head { gap: 8px; cursor: default; }
 .preview-pane .pv-icon svg { width: 13px; height: 13px; margin-right: 6px; color: var(--accent); stroke-width: 1.4; vertical-align: -2px; }
 .preview-pane .pv-name { color: var(--text); font-weight: 600; }
-.pv-badge { margin-left: 6px; padding: 0 6px; border-radius: 5px; background: var(--hover); color: var(--muted); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.03em; }
+.pv-badge { margin-left: 6px; padding: 0 6px; border-radius: 5px; background: var(--hover); color: var(--muted); font-size: var(--detail-size); text-transform: uppercase; letter-spacing: 0.03em; }
 .pv-badge[hidden] { display: none; }
 .pv-badge[data-kind="created"] { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
 .pv-badge[data-kind="deleted"], .pv-badge[data-kind="missing"] { background: color-mix(in srgb, var(--danger) 18%, transparent); color: var(--danger-text); }
@@ -119,7 +119,7 @@
 .pv-seg { margin: 0 6px; --seg-gap: 12px; }
 .pv-seg[hidden], .pv-btn[hidden] { display: none; }
 .pv-seg button { padding: 2px 0 4px; font-size: 11.5px; }
-.pv-note { flex: none; padding: 6px 12px; border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--attention) 8%, transparent); color: var(--muted); font-size: 12px; }
+.pv-note { flex: none; padding: 6px 12px; border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--attention) 8%, transparent); color: var(--muted); font-size: var(--body-size); }
 .pv-note[hidden] { display: none; }
 
 .pv-scroll { position: relative; flex: 1; min-height: 0; overflow: auto; background: var(--term-surface, var(--term-bg)); color: var(--term-text); }
@@ -197,7 +197,7 @@
 }
 .change-row:hover, .change-row:focus-visible, .change-row:focus { background: var(--hover); }
 .change-text { display: flex; flex-direction: column; min-width: 0; }
-.change-text b { overflow: hidden; color: var(--text); font-weight: 600; font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
+.change-text b { overflow: hidden; color: var(--text); font-weight: 600; font-size: var(--title-size); text-overflow: ellipsis; white-space: nowrap; }
 .change-folder { overflow: hidden; color: var(--faint); font: 11px var(--mono); text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
 .change-what { font: 11.5px var(--mono); white-space: nowrap; }
 .change-what .pv-badge { margin: 0; }
@@ -206,7 +206,7 @@
 .change-remove svg { width: 8px; height: 8px; stroke-width: 1.5; }
 .change-row:hover .change-remove, .change-row:focus .change-remove { opacity: 1; }
 .change-remove:hover { background: var(--hover); color: var(--danger-text); }
-.change-empty { margin: 0; padding: 16px 14px; color: var(--muted); font-size: 12.5px; }
+.change-empty { margin: 0; padding: 16px 14px; color: var(--muted); font-size: var(--title-size); }
 .set-off { opacity: 0.45; pointer-events: none; }
 /* The file's name keeps its room; its path gives way first. */
 .preview-pane .pane-title { flex: none; gap: 0; }
@@ -218,19 +218,19 @@
 .gw-diff.sbs .pv-rows { min-width: 0; }
 .preview-pane.sbs .pv-half .pv-code { overflow: hidden; }
 /* "Claude changed another file" with a button to show it (Settings › Change preview › Offer it). */
-.pv-newer { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 8px 5px 12px; border-bottom: 1px solid var(--border); background: var(--accent-fill); color: var(--text); font-size: 12px; }
+.pv-newer { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 8px 5px 12px; border-bottom: 1px solid var(--border); background: var(--accent-fill); color: var(--text); font-size: var(--body-size); }
 .pv-newer[hidden] { display: none; }
 /* The preview's tabs: one per file open (js/preview.js); a changed file's is amber, a deleted one's struck through. */
 .pv-tabs { display: flex; flex: none; gap: 2px; overflow-x: auto; padding: 4px 6px 0; border-bottom: 1px solid var(--border); scrollbar-width: none; }
 .pv-tabs::-webkit-scrollbar { display: none; }
 .pv-tabs[hidden] { display: none; }
-.pv-tab { display: flex; flex: none; align-items: center; gap: 4px; max-width: 200px; height: 26px; padding: 0 4px 0 10px; border: 1px solid transparent; border-bottom: 0; border-radius: 6px 6px 0 0; color: var(--muted); font-size: 12px; cursor: pointer; }
+.pv-tab { display: flex; flex: none; align-items: center; gap: 4px; max-width: 200px; height: 26px; padding: 0 4px 0 10px; border: 1px solid transparent; border-bottom: 0; border-radius: 6px 6px 0 0; color: var(--muted); font-size: var(--body-size); cursor: pointer; }
 .pv-tab:hover { background: var(--hover); color: var(--text); }
 .pv-tab.on { border-color: var(--border); background: var(--raised-2); color: var(--text-strong); }
 /* Changed on disk since it was read: shown as it was until Reload. */
 .pv-tab.changed .pv-tab-name { color: var(--attention); }
 .pv-tab.gone .pv-tab-name { color: var(--danger-text); text-decoration: line-through; }
-.pv-changed { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 8px 5px 12px; border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--attention) 12%, transparent); color: var(--text); font-size: 12px; }
+.pv-changed { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 8px 5px 12px; border-bottom: 1px solid var(--border); background: color-mix(in srgb, var(--attention) 12%, transparent); color: var(--text); font-size: var(--body-size); }
 .pv-changed[hidden] { display: none; }
 .pv-tab-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pv-tab-close { display: grid; flex: none; width: 18px; height: 18px; place-items: center; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--faint); opacity: 0; }
@@ -243,6 +243,6 @@
 /* It stays in sight at the bottom while the ten rows above it scroll. */
 .change-row.change-all {
   position: sticky; bottom: 0; display: block; padding: 8px; border-top: 1px solid var(--border); border-radius: 0 0 8px 8px;
-  background: var(--raised); color: var(--accent); font-size: 12.5px; font-weight: 600; text-align: center;
+  background: var(--raised); color: var(--accent); font-size: var(--title-size); font-weight: 600; text-align: center;
 }
 .change-row.change-all:hover, .change-row.change-all:focus { background: color-mix(in srgb, var(--accent) 12%, var(--raised)); }

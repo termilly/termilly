@@ -68,6 +68,9 @@
      group, the one in use and one with news. */
   /* What's said about a name beside it (its workspace, a count, an age), and the heading over a list. */
   --detail-size: 10.5px;
+  /* What a row or card says under its name (a notification's text, a question's details) and text in fields. */
+  --body-size: 12px;
+  /* scripts/check-type.mjs keeps new stylesheet text on these three sizes and on the theme's text colours. */
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
@@ -217,7 +220,7 @@ select.field { padding-right: 6px; }
   white-space: nowrap;
 }
 .btn:hover { border-color: var(--border-strong); background: var(--hover); }
-.btn.small { height: 26px; font-size: 12px; }
+.btn.small { height: 26px; font-size: var(--body-size); }
 .btn.primary { border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 600; }
 .btn.primary:hover { filter: brightness(1.1); }
 .btn.primary kbd { border-color: color-mix(in srgb, var(--on-accent) 30%, transparent); color: var(--on-accent); }
@@ -242,7 +245,7 @@ select.field { padding-right: 6px; }
 .seg.theme-cards button { display: flex; flex-direction: column; align-items: stretch; gap: 6px; min-width: 0; padding: 5px; border-radius: 9px; color: var(--muted); box-shadow: inset 0 0 0 var(--hairline) var(--border); }
 .seg.theme-cards button:hover { background: var(--hover); color: var(--text); }
 .seg.theme-cards button.on { background: var(--accent-fill); color: var(--text-strong); box-shadow: inset 0 0 0 2px var(--accent); }
-.tc-name { overflow: hidden; padding: 0 2px; font-size: 12px; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.tc-name { overflow: hidden; padding: 0 2px; font-size: var(--body-size); text-align: left; text-overflow: ellipsis; white-space: nowrap; }
 .tc-win { display: flex; gap: 4px; width: 100%; height: 58px; padding: 4px; border: 1px solid var(--p-line); border-radius: 5px; background: var(--p-bg); }
 .tc-side { display: flex; flex: none; flex-direction: column; gap: 4px; width: 26px; padding: 4px; border-radius: 3px; background: var(--p-side); }
 .tc-side i { height: 3px; border-radius: 1px; background: var(--p-text); opacity: 0.6; }

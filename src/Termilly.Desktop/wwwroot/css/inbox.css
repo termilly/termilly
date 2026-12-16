@@ -6,8 +6,8 @@
 .ssh-row:last-of-type { margin-bottom: 10px; }
 .ssh-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
 .ssh-name { color: var(--text); font-size: 13px; }
-.ssh-sub { overflow: hidden; color: var(--muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
-.ssh-error { color: var(--danger-text); font-size: 12px; }
+.ssh-sub { overflow: hidden; color: var(--muted); font-size: var(--body-size); text-overflow: ellipsis; white-space: nowrap; }
+.ssh-error { color: var(--danger-text); font-size: var(--body-size); }
 .fwd-dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--faint); }
 .fwd-dot.running { background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 20%, transparent); }
 .fwd-dot.starting { background: var(--attention); }
@@ -28,11 +28,11 @@
 .rail-captures .cap-count { position: absolute; top: 4px; right: 8px; font-size: 9px; }
 .cap-item { display: flex; flex-direction: column; gap: 3px; width: 100%; padding: 7px 8px; border-radius: 8px; text-align: left; }
 .cap-item:hover { background: var(--hover); }
-.cap-text { overflow: hidden; font-family: var(--mono); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.cap-text { overflow: hidden; font-family: var(--mono); font-size: var(--body-size); text-overflow: ellipsis; white-space: nowrap; }
 .cap-meta { color: var(--faint); font-size: 11px; }
 .trigger-row { display: grid; grid-template-columns: auto 1fr 150px 160px auto; gap: 8px; align-items: center; margin-bottom: 8px; }
 .trigger-row .field { width: 100%; min-width: 0; }
-.trigger-row .field.mono { font-family: var(--mono); font-size: 12.5px; }
+.trigger-row .field.mono { font-family: var(--mono); font-size: var(--title-size); }
 .trigger-row .field.invalid { border-color: var(--danger); }
 .trigger-presets { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 /* Settings › Terminal › Sounds: a sound's dropdown and its play button. */
@@ -161,7 +161,7 @@
 .inbox-peek-from .name { overflow: hidden; color: var(--text-strong); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
 .inbox-peek-ws { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: var(--detail-size); white-space: nowrap; }
 .inbox-peek-ws .ws-dot { width: 7px; height: 7px; }
-.inbox-peek-says { display: -webkit-box; overflow: hidden; color: var(--text); font-size: 12.5px; line-height: 1.4; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+.inbox-peek-says { display: -webkit-box; overflow: hidden; color: var(--text); font-size: var(--title-size); line-height: 1.4; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
 /* A dot on the edge tab, in its peek and on a failed schedule: waiting for the user, an error, finished or answered, a schedule's run, an update. */
 .inbox-dot { width: 8px; height: 8px; flex: none; margin-top: 6px; border-radius: 50%; background: var(--faint); }
 .inbox-dot.ask { background: var(--attention); box-shadow: 0 0 0 3px color-mix(in srgb, var(--attention) 18%, transparent); }
@@ -172,24 +172,24 @@
 /* An entry's × sits by its first line: a waiting one has its answer under it. */
 .inbox-panel .inbox-clear { top: 3px; right: 2px; transform: none; }
 /* An agent's question (js/questioncards.js): its title in full, then what it asks for. */
-.q-title { color: var(--text); font-size: 12.5px; line-height: 1.4; overflow-wrap: anywhere; }
+.q-title { color: var(--text); font-size: var(--title-size); line-height: 1.4; overflow-wrap: anywhere; }
 .inbox-item.unread .q-title { color: var(--text-strong); }
 .q-body { display: flex; flex-direction: column; gap: 6px; margin: 0 6px 8px; }
 .q-body:empty { display: none; }
 .q-choices, .q-line { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .q-body .btn { height: 24px; padding: 0 10px; }
 .q-choice { gap: 6px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.q-recommended { color: inherit; font-size: 10.5px; opacity: .75; }
+.q-recommended { color: inherit; font-size: var(--detail-size); opacity: .75; }
 .q-chip { border-radius: 12px; }
 .q-body .q-link { padding: 0 4px; border-color: transparent; background: none; color: var(--muted); }
 .q-body .q-link:hover { color: var(--text); }
-.q-box { flex: 1; min-width: 0; height: 24px; font-size: 12px; }
-.q-details { max-height: 180px; overflow-y: auto; padding: 6px 8px; border-radius: 6px; background: var(--hover); color: var(--muted); font-size: 12px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
-.q-said { color: var(--muted); font-size: 12px; }
+.q-box { flex: 1; min-width: 0; height: 24px; font-size: var(--body-size); }
+.q-details { max-height: 180px; overflow-y: auto; padding: 6px 8px; border-radius: 6px; background: var(--hover); color: var(--muted); font-size: var(--body-size); line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.q-said { color: var(--muted); font-size: var(--body-size); }
 .q-card.busy .q-body .btn { pointer-events: none; opacity: .6; }
 .inbox-answer { display: flex; gap: 6px; margin: 0 6px 8px; }
 .inbox-answer .btn { height: 24px; padding: 0 10px; }
-.inbox-reply { flex: 1; min-width: 0; height: 24px; font-size: 12px; }
+.inbox-reply { flex: 1; min-width: 0; height: 24px; font-size: var(--body-size); }
 .inbox-row.asking { border-radius: var(--radius); background: var(--hover); }
 .inbox-restore { align-items: center; padding: 5px 0; }
 .inbox-restore .btn { height: 19px; }
@@ -200,7 +200,7 @@
 .inbox-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 10px 8px 12px; }
 .inbox-head .section-head { margin: 0; }
 .inbox-head .seg { --seg-gap: 14px; }
-.inbox-head .seg button { padding: 3px 0 5px; font-size: 12px; }
+.inbox-head .seg button { padding: 3px 0 5px; font-size: var(--body-size); }
 .inbox-list { max-height: min(420px, 60vh); overflow-y: auto; padding: 0 6px 6px; }
 .inbox-item {
   display: flex;
@@ -218,18 +218,18 @@
 .inbox-title { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: var(--title-size); }
 .inbox-title .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .inbox-item.unread .inbox-title .name { color: var(--text-strong); font-weight: 500; }
-.inbox-tag { padding: 0 5px; border-radius: 4px; background: var(--hover); color: var(--muted); font-size: 10.5px; }
+.inbox-tag { padding: 0 5px; border-radius: 4px; background: var(--hover); color: var(--muted); font-size: var(--detail-size); }
 .inbox-age { margin-left: auto; color: var(--faint); font-size: var(--detail-size); font-variant-numeric: tabular-nums; }
 .inbox-detail {
   display: -webkit-box;
   overflow: hidden;
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--body-size);
   line-height: 1.4;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
 }
-.inbox-empty { padding: 18px 12px 22px; color: var(--muted); font-size: 12.5px; text-align: center; }
+.inbox-empty { padding: 18px 12px 22px; color: var(--muted); font-size: var(--title-size); text-align: center; }
 .inbox-foot { padding: 8px 12px; border-top: 1px solid var(--border); color: var(--faint); font-size: 11.5px; }
 .inbox-foot kbd { font-size: 10px; }
 
@@ -267,16 +267,16 @@ body.maximized .edge { display: none; }
 .inbox-run-output.dotted { margin-left: 23px; }
 .inbox-output { max-height: calc(12 * 1.45em); margin: 0; padding: 6px 8px; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); color: var(--text); font-family: var(--mono); font-size: 11.5px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 .inbox-output.tail { color: var(--muted); }
-.inbox-output-note { color: var(--faint); font-size: 12px; }
+.inbox-output-note { color: var(--faint); font-size: var(--body-size); }
 .inbox-output-tools { display: flex; align-items: center; justify-content: space-between; margin-top: 4px; }
-.inbox-link, .inbox-more { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 12px; cursor: pointer; }
+.inbox-link, .inbox-more { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: var(--body-size); cursor: pointer; }
 .inbox-more { display: inline-flex; align-items: center; gap: 1px; margin: 2px 0 0 -4px; }
 .inbox-more + .inbox-output { margin-top: 2px; }
 .inbox-more.open svg { transform: rotate(90deg); }
 .inbox-link:hover, .inbox-more:hover { text-decoration: underline; }
 /* An agent's whole reply (js/inboxreply.js): prose in the text font, with its lists and code, scrolling past twelve
    lines; a closed terminal's row says so by its name. */
-.inbox-said { max-height: calc(12 * 1.45em); padding: 6px 8px; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); color: var(--text); font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; user-select: text; }
+.inbox-said { max-height: calc(12 * 1.45em); padding: 6px 8px; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); color: var(--text); font-size: var(--body-size); line-height: 1.45; overflow-wrap: anywhere; user-select: text; }
 .inbox-said :is(p, ul, ol, pre, blockquote, h1, h2, h3, h4) { margin: 0 0 4px; font-size: inherit; }
 .inbox-said :is(ul, ol) { padding-left: 16px; }
 .inbox-said > :last-child { margin-bottom: 0; }

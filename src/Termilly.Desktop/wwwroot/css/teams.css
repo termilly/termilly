@@ -52,9 +52,9 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .tm-bar-sub > .tm-meta { flex: 1 1 auto; }
 .tm-bar-sub > .tm-switch { flex: none; margin-left: auto; align-self: stretch; box-shadow: none; }
 .tm-bar-sub > .tm-switch { --seg-gap: 14px; }
-.tm-bar-sub > .tm-switch button { padding: 0; font-size: 12px; }
+.tm-bar-sub > .tm-switch button { padding: 0; font-size: var(--body-size); }
 /* The state and its cost together; the dot is lit while the run works. */
-.tm-status { flex: none; display: inline-flex; gap: 6px; align-items: center; height: 22px; padding: 0 9px; border-radius: 11px; background: var(--raised-2); font-size: 12px; white-space: nowrap; }
+.tm-status { flex: none; display: inline-flex; gap: 6px; align-items: center; height: 22px; padding: 0 9px; border-radius: 11px; background: var(--raised-2); font-size: var(--body-size); white-space: nowrap; }
 .tm-status-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
 .tm-status[data-state="running"] .tm-status-dot { background: var(--team); box-shadow: 0 0 0 3px var(--team-ring); }
 .tm-status-cost { color: var(--muted); }
@@ -67,7 +67,7 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .tm-top .tm-caption:is(:hover, :focus) { border-color: var(--border); }
 .tm-top .tm-caption::placeholder { color: var(--text-strong); }
 .tm-top .tm-caption:focus::placeholder { color: var(--faint); }
-.tm-meta { flex: 0 1 auto; min-width: 0; display: flex; gap: 12px; align-items: center; overflow: hidden; color: var(--muted); font-size: 12px; }
+.tm-meta { flex: 0 1 auto; min-width: 0; display: flex; gap: 12px; align-items: center; overflow: hidden; color: var(--muted); font-size: var(--body-size); }
 .tm-meta > span { display: inline-flex; flex: 0 1 auto; gap: 5px; align-items: center; min-width: 0; overflow: hidden; white-space: nowrap; }
 .tm-meta > .tm-keep { flex: none; }
 .tm-meta > span > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 400; }
@@ -157,7 +157,7 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .new-hosts .new-detail { flex: 1; margin-left: 0; overflow: hidden; text-overflow: ellipsis; }
 #profile-items .menu-group { display: flex; gap: 6px; padding: 8px 8px 4px; color: var(--muted); }
 .new-where { overflow: hidden; color: var(--faint); font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
-.menu-empty { max-width: 260px; padding: 8px 10px 10px; color: var(--faint); font-size: 12.5px; }
+.menu-empty { max-width: 260px; padding: 8px 10px 10px; color: var(--faint); font-size: var(--title-size); }
 
 /* You on the Map, as a square beside the members' agent badges (js/teamviews.js agentBadge). */
 .tm-tnum { color: var(--accent); font: 700 11.5px var(--mono); }
@@ -170,9 +170,9 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .tm-sub { margin: 0; color: var(--muted); font-size: 13px; }
 .set-teams input[type="number"]::-webkit-inner-spin-button, .set-teams input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .set-teams input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
-.tm-label { display: flex; flex-direction: column; gap: 6px; color: var(--muted); font-size: 12px; min-width: 0; }
-.tm-label .field { width: 100%; font-size: 12.5px; }
-.tm-check-line { display: flex; align-items: center; gap: 10px; color: var(--text); font-size: 12.5px; text-align: left; }
+.tm-label { display: flex; flex-direction: column; gap: 6px; color: var(--muted); font-size: var(--body-size); min-width: 0; }
+.tm-label .field { width: 100%; font-size: var(--title-size); }
+.tm-check-line { display: flex; align-items: center; gap: 10px; color: var(--text); font-size: var(--title-size); text-align: left; }
 .tm-check-line[aria-checked="true"] .switch { background: var(--accent); }
 .tm-check-line[aria-checked="true"] .switch span { transform: translateX(14px); }
 
@@ -185,12 +185,12 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .tm-goal-box { display: block; width: 100%; min-height: 92px; padding: 14px 16px; border: 0; outline: none; resize: vertical; background: none; color: var(--text-strong); font: 14px/1.5 var(--ui-font); }
 .tm-goal-box::placeholder { color: var(--faint); }
 .tm-bar { display: flex; flex-wrap: wrap; gap: 2px; align-items: center; padding: 4px 8px 8px; }
-.tm-pill { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 0 0 8px; border: 1px solid transparent; border-radius: 7px; background: none; color: var(--muted); font-size: 12.5px; }
+.tm-pill { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 0 0 8px; border: 1px solid transparent; border-radius: 7px; background: none; color: var(--muted); font-size: var(--title-size); }
 .tm-pill:is(:hover, :focus-within) { background: var(--hover); }
 .tm-pill input { width: 130px; height: 100%; padding: 0 8px 0 0; border: 0; outline: none; background: none; color: var(--text); font: inherit; }
 .tm-pill input::placeholder { color: var(--faint); }
 .tm-pill.wide input { width: 210px; }
-.tm-bar .field.dropdown { height: 28px; border-color: transparent; background: none; font-size: 12.5px; }
+.tm-bar .field.dropdown { height: 28px; border-color: transparent; background: none; font-size: var(--title-size); }
 .tm-bar .field.dropdown:hover { background: var(--hover); }
 .tm-bar .btn:not(.primary) { border-color: transparent; color: var(--muted); }
 .tm-bar .btn:not(.primary):hover { color: var(--text); }
@@ -203,11 +203,11 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 /* The Save goal popover. */
 .popover.tm-save-pop { width: 300px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
 .tm-save-head { padding: 0 0 2px; color: var(--muted); font-size: 11.5px; font-weight: 600; }
-.tm-save-what { margin: 0; color: var(--muted); font-size: 12px; }
+.tm-save-what { margin: 0; color: var(--muted); font-size: var(--body-size); }
 .tm-save-btns { display: flex; gap: 8px; justify-content: flex-end; }
 .tm-goal-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 14px 0; }
 .tm-goal-chips:empty { display: none; }
-.tm-goal-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; height: 26px; padding: 0 6px 0 8px; border: 1px solid transparent; border-radius: 7px; background: var(--chip); color: var(--text-strong); font-size: 12.5px; }
+.tm-goal-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; height: 26px; padding: 0 6px 0 8px; border: 1px solid transparent; border-radius: 7px; background: var(--chip); color: var(--text-strong); font-size: var(--title-size); }
 .tm-goal-chip > span:not(.ic) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tm-goal-chip .ic { color: var(--muted); }
 .tm-goal-chip .ic svg { width: 12px; height: 12px; }
@@ -216,14 +216,14 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .tm-bar .tm-add-button { height: 28px; }
 .tm-bar .tm-add-button .ic svg { width: 14px; height: 14px; }
 .tm-team-line-slot:empty { display: none; }
-.tm-team-line { display: flex; gap: 6px; align-items: center; margin-top: -8px; padding: 0 4px; color: var(--muted); font-size: 12px; }
+.tm-team-line { display: flex; gap: 6px; align-items: center; margin-top: -8px; padding: 0 4px; color: var(--muted); font-size: var(--body-size); }
 .tm-team-line .ic { color: var(--team); }
 /* The To do and issue lists the Add menu opens. */
 .popover.tm-add-pick { display: flex; flex-direction: column; width: 360px; max-height: min(420px, calc(100vh - 32px)); padding: 0; overflow: hidden; }
 .tm-picker-head { display: flex; flex: none; gap: 10px; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--border); }
 .tm-pick-search { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; color: var(--faint); }
 .tm-pick-search .ic { position: absolute; left: 8px; pointer-events: none; }
-.tm-pick-search .field { width: 100%; height: 28px; padding-left: 28px; font-size: 12.5px; }
+.tm-pick-search .field { width: 100%; height: 28px; padding-left: 28px; font-size: var(--title-size); }
 .tm-pick-list { flex: 1; min-height: 0; overflow-y: auto; }
 .tm-pick { display: flex; gap: 10px; align-items: flex-start; width: 100%; padding: 8px 12px; border-bottom: 1px solid var(--border); color: var(--text); font-size: 13px; text-align: left; }
 .tm-pick:last-child { border-bottom: 0; }
@@ -235,14 +235,14 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .tm-pick-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .tm-pick-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tm-pick-sub { overflow: hidden; color: var(--muted); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
-.tm-pick-none { padding: 18px 12px; color: var(--faint); font-size: 12.5px; text-align: center; }
+.tm-pick-none { padding: 18px 12px; color: var(--faint); font-size: var(--title-size); text-align: center; }
 .tm-start > .tm-check-line { flex: none; align-self: flex-start; flex-wrap: wrap; }
 /* Under the switch's words, lined up with them past the switch (34px) and the gap (10px), and close under them. */
-.tm-check-hint { flex-basis: 100%; margin-top: -6px; padding-left: 44px; color: var(--muted); font-size: 12px; }
+.tm-check-hint { flex-basis: 100%; margin-top: -6px; padding-left: 44px; color: var(--muted); font-size: var(--body-size); }
 .tm-start > .tm-check-line + .tm-check-line { margin-top: -6px; }
 
 .tm-section .pane-btn svg { width: 12px; height: 12px; }
-.tm-note { display: flex; gap: 8px; align-items: center; padding: 8px 12px; border: 1px solid var(--border); border-radius: 9px; background: var(--raised); color: var(--text); font-size: 12.5px; }
+.tm-note { display: flex; gap: 8px; align-items: center; padding: 8px 12px; border: 1px solid var(--border); border-radius: 9px; background: var(--raised); color: var(--text); font-size: var(--title-size); }
 .tm-note .ic { color: var(--team); }
 
 /* A run: what waits on you (the plan; everything in a window of its own), the goal, the Map or the Line, the tasks
@@ -253,10 +253,10 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .tm-ask-head { display: flex; gap: 8px; align-items: center; font-weight: 600; font-size: 13.5px; color: var(--text-strong); }
 .tm-needs.done { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
 .tm-needs { margin-left: auto; padding: 1px 8px; border-radius: 6px; background: color-mix(in srgb, var(--attention) 18%, transparent); color: var(--attention); font-size: 11px; font-weight: 600; }
-.tm-ask-text { font-size: 12.5px; color: var(--text); }
-.tm-plan-task { display: flex; gap: 9px; align-items: center; padding: 5px 8px; border-radius: 7px; background: var(--raised); font-size: 12.5px; color: var(--text); }
+.tm-ask-text { font-size: var(--title-size); color: var(--text); }
+.tm-plan-task { display: flex; gap: 9px; align-items: center; padding: 5px 8px; border-radius: 7px; background: var(--raised); font-size: var(--title-size); color: var(--text); }
 .tm-plan-title { flex: 1; min-width: 0; }
-.tm-plan-note { color: var(--muted); font-size: 12px; }
+.tm-plan-note { color: var(--muted); font-size: var(--body-size); }
 .tm-ask-tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding-top: 4px; }
 .tm-ask-tools > .btn.primary { margin-left: auto; }
 .tm-reply { display: flex; gap: 6px; flex: 1; min-width: 200px; }
@@ -293,7 +293,7 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .tm-activity { display: flex; flex: 0 1 auto; flex-direction: column; min-height: 90px; overflow: clip; overflow-clip-margin: 3px; margin-top: auto; border-top: 1px solid var(--border); }
 /* Short of room, an open Activity gets lower and its list scrolls; folded, it's always its one line. */
 .tm-activity.folded { flex: none; min-height: 0; }
-.tm-act-head { display: flex; flex: none; gap: 8px; align-items: center; width: 100%; height: 36px; padding: 0 16px; color: var(--muted); font-size: 12.5px; text-align: left; white-space: nowrap; }
+.tm-act-head { display: flex; flex: none; gap: 8px; align-items: center; width: 100%; height: 36px; padding: 0 16px; color: var(--muted); font-size: var(--title-size); text-align: left; white-space: nowrap; }
 .tm-act-head:hover { background: var(--hover); }
 .tm-act-head:focus-visible { outline-offset: -2px; }
 .tm-act-head b { color: var(--text-strong); font-weight: 600; }
@@ -302,13 +302,13 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .tm-activity:not(.sized) > .tm-acts { max-height: 220px; }
 .tm-activity .link-btn { font-size: inherit; }
 .tm-acts { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 10px; display: flex; flex-direction: column; gap: 5px; }
-.tm-act { display: flex; gap: 8px; color: var(--muted); font-size: 12px; line-height: 1.35; overflow-wrap: anywhere; }
+.tm-act { display: flex; gap: 8px; color: var(--muted); font-size: var(--body-size); line-height: 1.35; overflow-wrap: anywhere; }
 .tm-act > span { min-width: 0; }
 .tm-act time { flex: none; padding-top: 1px; color: var(--faint); font: 11px var(--mono); }
 .tm-act b { color: var(--text); font-weight: 600; }
 .tm-act.you, .tm-act.you b { color: var(--attention); }
 .tm-act-full { display: block; white-space: pre-wrap; }
-.tm-act-none { margin: auto; color: var(--faint); font-size: 12.5px; }
+.tm-act-none { margin: auto; color: var(--faint); font-size: var(--title-size); }
 /* Folded, Activity is one line: its heading and the newest event. */
 .tm-activity.folded .tm-acts { display: none; }
 .tm-act-newest { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -325,14 +325,14 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
    or the goal's numbers under it, and its buttons. */
 .inbox-team-ic { color: var(--team); }
 .inbox-team-tools { flex-wrap: wrap; align-items: center; }
-.inbox-team-tools .field { flex: 1; min-width: 120px; height: 24px; font-size: 12px; }
+.inbox-team-tools .field { flex: 1; min-width: 120px; height: 24px; font-size: var(--body-size); }
 .inbox-team-body, .inbox-team-goal { margin: 0 6px 8px; }
 /* A question's choices (#115), here and on the run's page: each in full, one under another, as agents write sentences;
    the question above them isn't cut either. */
 .team-choices { display: flex; flex-direction: column; align-items: stretch; gap: 4px; width: 100%; }
 .team-choices .btn, .inbox-answer .team-choices .btn { height: auto; min-height: 26px; padding: 4px 10px; white-space: normal; text-align: left; line-height: 1.35; overflow-wrap: anywhere; }
 .inbox-team-question .inbox-detail { display: block; overflow: visible; -webkit-line-clamp: unset; white-space: pre-wrap; overflow-wrap: anywhere; }
-.inbox-team-goal { color: var(--muted); font-size: 12px; line-height: 1.45; }
+.inbox-team-goal { color: var(--muted); font-size: var(--body-size); line-height: 1.45; }
 .dialog-check[hidden] { display: none; }
 /* What the page draws in its bar, laid out as the bar's own: a window's buttons come after it (js/windows.js). */
 .tm-top-own { display: contents; }

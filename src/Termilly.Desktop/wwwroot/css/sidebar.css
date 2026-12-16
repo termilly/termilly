@@ -113,7 +113,7 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
 .dc-row { cursor: default; }
 .dc-row.sel { background: var(--hover); }
 .dc-row .menu-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dc-empty { padding: 8px; color: var(--faint); font-size: 12px; }
+.dc-empty { padding: 8px; color: var(--faint); font-size: var(--body-size); }
 /* The pin shows on the row under the pointer, and stays lit on a pinned place. Drawn at 16px, as its grid is. */
 .dc-pin { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 4px; color: var(--muted); opacity: 0; }
 .dc-row.sel .dc-pin, .dc-pin.on { opacity: 1; }
@@ -123,7 +123,7 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
 @media (max-height: 360px) { .dc-pinned, .dc-rest { min-height: 30px; } }
 /* A place's environment (prod, staging) in Discovered's list. */
 .rm-env {
-  padding: 0 5px; border-radius: 4px; font-size: 10.5px; line-height: 16px;
+  padding: 0 5px; border-radius: 4px; font-size: var(--detail-size); line-height: 16px;
   background: color-mix(in srgb, var(--env) 18%, transparent); color: color-mix(in srgb, var(--env) 80%, var(--text));
 }
 .menu-icon .badge.small { width: 16px; height: 16px; font-size: 7.5px; }
@@ -212,7 +212,7 @@ button:is(.mc-row, .mc-ws) { width: 100%; text-align: left; }
 .tab-row.collapsed .chips > .tag ~ .tag:not(.more-tags) { display: none; }
 .tab-row.collapsed .more-tags { display: inline-flex; }
 .menu.tags-menu { width: auto; min-width: 170px; max-width: 260px; }
-.tab-empty { padding: 4px 6px; color: var(--faint); font-size: 12px; }
+.tab-empty { padding: 4px 6px; color: var(--faint); font-size: var(--body-size); }
 /* Terminals set aside (js/panes.js setAsideTab): under a heading of their own that folds, dimmed until hovered. */
 /* A hidden terminal (js/sidebar.js treeHtml): in its place, dimmed, with a crossed eye at its end. */
 .tab-row.hidden-tab { opacity: .55; }
