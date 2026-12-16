@@ -23,7 +23,7 @@ const CHECK = '<svg viewBox="0 0 12 12"><path d="M2.5 6.5l2.5 2.5 4.5-5"/></svg>
 
 /**
  * Where the list opens and what a pick does.
- * @typedef {{ root: string, picked: string, onPick: (base: string) => void, side?: 'right' | 'left', onClose?: () => void }} BranchListOptions
+ * @typedef {{ root: string, picked: string, onPick: (base: string) => void, side?: 'right' | 'left' | 'below', onClose?: () => void }} BranchListOptions
  * What git listed, the tab open, the rows' values in order, the one under the cursor and the branch checked out.
  * @typedef {{ branches: Branch[], tab: string, values: string[], cursor: number, current: string }} ListView
  */

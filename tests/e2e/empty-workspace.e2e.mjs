@@ -2,13 +2,16 @@
 // chips in rows Terminals / Agents / Hosts with the default shell first and no keys on them, links at the foot, all in
 // the middle of the page (a short window scrolls from its top). Keyboard focus starts on the default shell's chip; a
 // chip opens a terminal there and the page goes. Screenshots in light and dark, Normal and Minimal. Run with: npm run e2e (on Linux, under Xvfb).
-// Covers: js/emptyworkspace.js js/newkinds.js js/newmenu.js js/panes.js css/emptyworkspace.css
+// The foot's worktrees switch (research/mockups/worktree-empty-workspace D) turns them on and off and picks their branch.
+// Covers: js/emptyworkspace.js js/workspaceworktrees.js js/newkinds.js js/newmenu.js js/panes.js css/emptyworkspace.css
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startApp } from './harness.mjs';
+import { makeRepo } from './repo.mjs';
 
 let app;
 let failed = false;
+let repo;
 
 /** A test that marks the run failed (with a screenshot of the moment) when it throws. @param {string} name @param {() => Promise<void>} run */
 const step = (name, run) => test(name, async () => {
@@ -72,7 +75,10 @@ before(async () => {
   });
 });
 
-after(async () => { await app?.stop({ failed }); });
+after(async () => {
+  await app?.stop({ failed });
+  await repo?.dispose();
+});
 
 step('a workspace with no terminals shows its name, the rows of chips and the links', async () => {
   const seen = await until(page, p => p.shown, 'no empty page');
@@ -141,4 +147,39 @@ step('a chip opens its shell in this workspace, and the page goes', async () => 
   const seen = await until(page, p => p.tabs === 1 && !p.shown, 'no terminal opened');
   assert.equal(seen.tabs, 1);
   await app.waitFor('.ws-layer.active .pane .xterm');
+});
+
+step('in a repository, the foot\'s switch turns the workspace\'s worktrees on and off, and shows where they start from', async () => {
+  repo = await makeRepo({ files: { 'a.txt': 'one\n' }, branches: ['develop'] });
+  await app.eval(async (t, cwd) => {
+    const { createWorkspace, START_WITH } = await t.import('workspaces.js');
+    createWorkspace({ name: 'repo', cwd, startWith: START_WITH.empty });
+  }, repo.folder);
+  const foot = () => app.eval(async t => {
+    const { state, wsById } = await t.import('store.js');
+    const sw = t.$('.ws-layer.active .ew-page .ew-switch');
+    return {
+      label: sw?.textContent.trim() ?? null, checked: sw?.getAttribute('aria-checked') ?? null,
+      from: t.$('.ws-layer.active .ew-page .ew-from')?.textContent.trim() ?? null,
+      workIn: wsById(state.activeId)?.agentsWorkIn ?? null, startsFrom: wsById(state.activeId)?.worktreesFrom ?? null,
+    };
+  });
+  let seen = await until(foot, f => f.checked === 'false', 'no switch in the foot');
+  assert.equal(seen.label, 'Agents in worktrees');
+  assert.equal(seen.from, null, 'no branch while worktrees are off');
+  await app.click('.ws-layer.active .ew-page .ew-switch');
+  seen = await until(foot, f => f.checked === 'true' && f.from !== null, 'the switch did not turn on');
+  assert.equal(seen.workIn, 'worktree');
+  await app.screenshot('empty-worktrees-on');
+  await app.click('.ws-layer.active .ew-page .ew-from');
+  await app.waitFor('.bl-pop .bp-row');
+  await app.eval(async t => {
+    const row = [...t.$$('.bl-pop .bp-row')].find(r => r.querySelector('.bp-name')?.textContent.trim() === 'develop');
+    row?.click();
+  });
+  seen = await until(foot, f => f.startsFrom === 'develop', 'the branch was not picked');
+  assert.match(seen.from ?? '', /develop/);
+  await app.click('.ws-layer.active .ew-page .ew-switch');
+  seen = await until(foot, f => f.checked === 'false', 'the switch did not turn off');
+  assert.equal(seen.workIn, null);
 });

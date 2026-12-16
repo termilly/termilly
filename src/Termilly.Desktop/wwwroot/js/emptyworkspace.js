@@ -2,7 +2,7 @@
 // The page a workspace with no terminals shows (design A, research/mockups/empty-workspace): its name, folder and
 // branch, then chips for everything the + menu opens, in rows: Terminals, Agents, Hosts. The default shell comes first.
 // A paired computer's workspace offers that computer's shells, agents and hosts, and they open there. Links at the foot
-// open Git and the workspace's own menu. The page goes once a terminal opens (js/panes.js draws the panes).
+// open Git and the workspace's own menu; a switch there turns the workspace's worktrees on and off. The page goes once a terminal opens (js/panes.js draws the panes).
 
 import { state, on, emit, wsById, defaultProfile, EVENTS } from './store.js';
 import { launcherRows, KIND } from './newkinds.js';
@@ -14,6 +14,7 @@ import { computerOffer, openThere } from './remotepc.js';
 import { openWorkspaceMenu } from './sidebar.js';
 import { TEAM_ICON } from './teamviews.js';
 import { byId, targetOf, WORKSPACE_ID } from './dom.js';
+import { worktreesOn, worktreeSwitchOffered, startBranchOffered, startBranchName, setWorktreesOn, openStartBranchList, FROM_LABEL } from './workspaceworktrees.js';
 
 /** @typedef {import('./newkinds.js').Openable} Openable */
 
@@ -22,7 +23,9 @@ const PAGE_CLASS = 'ew-page';
 /** The chip that takes the keys when the workspace comes in front: the default shell's, else the first. */
 const FIRST = 'data-ew-first';
 /** The foot's links. */
-const LINK = Object.freeze({ git: 'git', settings: 'settings' });
+const LINK = Object.freeze({ git: 'git', settings: 'settings', worktrees: 'worktrees', startBranch: 'start-branch' });
+/** The foot's switch: each new agent here gets a worktree of its own (the workspace's "Agents work in"). */
+const WORKTREES_LABEL = 'Agents in worktrees';
 /** What each layer shows now, so a redraw with nothing changed keeps it (and the keys on a chip). */
 /** @type {WeakMap<HTMLElement, string>} */
 const drawn = new WeakMap();
@@ -84,12 +87,26 @@ function subHtml(ws) {
   return subLine([ws.cwd, repo ? (repo.detached ? DETACHED_LABEL : repo.branch) : null]);
 }
 
+/**
+ * The foot's worktrees switch, and with it on the branch they start from (research/mockups/worktree-empty-workspace D).
+ * None where the workspace's menu doesn't offer the choice.
+ * @param {Workspace} ws
+ */
+function worktreesHtml(ws) {
+  if (!worktreeSwitchOffered(ws)) return '';
+  const on = worktreesOn(ws);
+  const from = startBranchOffered(ws)
+    ? `<button class="ew-from" data-ew-link="${LINK.startBranch}" title="${FROM_LABEL}">${ICONS.git}<span>${escapeHtml(startBranchName(ws))}</span>${ICONS.chevronDown}</button>`
+    : '';
+  return `<button class="ew-link ew-switch" role="switch" aria-checked="${on}" data-ew-link="${LINK.worktrees}"><span class="switch"><span></span></span><span>${WORKTREES_LABEL}</span></button>${from}`;
+}
+
 /** The foot's links: what this PC can do for the workspace (a computer's workspace has none here). @param {Workspace} ws */
 function footHtml(ws) {
   if (ws.remote) return '';
   /** @param {string} link @param {string} icon @param {string} name */
   const a = (link, icon, name) => `<button class="ew-link" data-ew-link="${link}">${icon}<span>${name}</span></button>`;
-  return `<div class="ew-foot">${repoOf(ws.cwd) ? a(LINK.git, ICONS.git, 'Git') : ''}<span class="ew-gap"></span>${a(LINK.settings, ICONS.settings, 'Workspace settings')}</div>`;
+  return `<div class="ew-foot">${repoOf(ws.cwd) ? a(LINK.git, ICONS.git, 'Git') : ''}${worktreesHtml(ws)}<span class="ew-gap"></span>${a(LINK.settings, ICONS.settings, 'Workspace settings')}</div>`;
 }
 
 /** The whole page. @param {Workspace} ws */
@@ -111,8 +128,11 @@ export function pageHtml(ws) {
 function draw(layer, ws) {
   const html = pageHtml(ws);
   if (drawn.get(layer) === html && layer.firstElementChild?.classList.contains(PAGE_CLASS)) return;
+  const link = /** @type {HTMLElement | null} */ (layer.querySelector('[data-ew-link]:focus'))?.dataset.ewLink;
   layer.innerHTML = html;
   drawn.set(layer, html);
+  // A switch flipped from the keys keeps them: the redraw it causes replaces the button.
+  if (link) /** @type {HTMLElement | null} */ (layer.querySelector(`[data-ew-link="${link}"]`))?.focus();
   if (!layer.querySelector(`[${FIRST}]`)) layer.querySelector('.ew-chip')?.setAttribute(FIRST, '');
 }
 
@@ -133,6 +153,8 @@ function redraw() {
 function follow(link, ws, el) {
   if (link === LINK.git) emit(EVENTS.openGit, { folder: ws.cwd });
   else if (link === LINK.settings) openWorkspaceMenu(ws, el);
+  else if (link === LINK.worktrees) setWorktreesOn(ws, !worktreesOn(ws));
+  else if (link === LINK.startBranch) openStartBranchList(ws, el);
 }
 
 /**
