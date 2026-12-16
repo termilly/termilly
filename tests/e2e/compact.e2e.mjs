@@ -571,6 +571,54 @@ test('pictures pasted from the prompt box show over its text, never as the termi
   assert.equal(await app.eval(() => globalThis.drawerOpened), 0, 'the terminal never showed under the view');
 }, pictureOptions));
 
+test('todo: filters by any confirmed tag, clears filters and inserts the selected task', () => scenario('compact-mentions', ['', '  >_ OpenAI Codex', ''], async app => {
+  await app.eval(async t => {
+    const { state } = await t.import('store.js');
+    state.workspaces[0].tasks = ['Bug', 'Docs', 'UI'].map((tag, i) => ({ id: 'task' + i, text: 'Fix ' + tag, tags: [tag] }));
+    const input = t.$('.cv-input');
+    input.focus();
+    input.value = 'Implement todo:';
+    input.dispatchEvent(new globalThis.Event('input'));
+  });
+  const count = () => app.eval(t => t.$$('[data-mention]').length);
+  await app.key('.cv-input', 'Tab');
+  assert.equal(await app.eval(t => globalThis.document.activeElement === t.$('.mp-search')), true);
+  assert.equal(await app.eval(t => t.$('.cv-input').value), 'Implement todo:');
+  await app.click('.mp-filter');
+  await app.click('.mp-tags button:first-child');
+  await app.click('.mp-tags button:last-child');
+  assert.equal(await count(), 3);
+  await app.click('.mp-ok');
+  assert.equal(await count(), 2);
+  await app.click('.mp-filter');
+  await app.click('.mp-tags button:first-child');
+  await app.click('.mp-actions button:not(.mp-ok)');
+  assert.equal(await count(), 2);
+  await app.click('.mp-clear');
+  assert.equal(await count(), 3);
+  await app.click('.mp-search');
+  await app.eval(t => {
+    const search = t.$('.mp-head input');
+    search.value = 'docs';
+    search.dispatchEvent(new globalThis.Event('input'));
+  });
+  assert.equal(await count(), 1);
+  await app.key('.mp-head input', 'Tab', { shift: true });
+  assert.equal(await app.eval(t => t.$('.cv-input').value), 'Implement todo:');
+  await app.key('.mp-head input', 'Enter');
+  assert.equal(await app.eval(t => t.$('.cv-input').value), 'Implement To do task task1 ');
+  await app.eval(t => {
+    const input = t.$('.cv-input');
+    input.value = 'Explain todo:xyz';
+    input.dispatchEvent(new globalThis.Event('input'));
+  });
+  assert.equal(await count(), 0);
+  await app.key('.cv-input', 'Enter');
+  assert.equal(await app.eval(t => t.$('.cv-input').value), '');
+  await until(async () => (await events(app)).some(e => e.event === 'prompt'), 'Enter sends an unmatched mention');
+  assert.equal((await events(app)).find(e => e.event === 'prompt').text, 'Explain todo:xyz');
+}, { ready: '.cv-input:not([readonly])', prompt: { input: '› ', picks: [] } }));
+
 test('the box has four evenly spaced buttons: / and @ type themselves, a copy of its text, and the saved prompts in a menu that fits the window', () => scenario('compact-tools', ['', '  >_ OpenAI Codex', ''], async app => {
   const gaps = await app.eval(t => {
     const boxes = Array.from(t.$$('.cv-tools .cv-tool-btn:not([hidden])')).map(b => b.getBoundingClientRect());

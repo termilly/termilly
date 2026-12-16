@@ -8,7 +8,7 @@ import { SNIPPET_PREFIX, matchSnippets } from './snippetmatch.js';
 import { hasTodo, fillTodo } from './snippetknown.js';
 import { valuesOfTask } from './snippetvalues.js';
 import { taskChoices } from './snippettasks.js';
-import { matchingChoices, mentionOf } from './todomention.js';
+import { mentionOf } from './todomention.js';
 import { findTask } from './todo.js';
 
 /** "snippet:" and what's typed after it, as the box's whole text before the caret. */
@@ -46,17 +46,21 @@ export async function usePrompt(tab, id) {
 export const taskPicks = text => (hasTodo(text) ? taskChoices().map(c => taskPick(c, c.id)) : []);
 
 /**
- * The tasks todo: offers, narrowed by what's typed after it; a pick puts the task in by its id.
- * @param {string} typed
+ * Keep all open tasks so tag counts stay stable as the search changes.
  */
-export const taskWordPicks = typed => matchingChoices(taskChoices(), typed).map(c => taskPick(c, mentionOf(c.id)));
+export const taskWordPicks = () => taskChoices().map(c => ({
+  text: c.text, value: mentionOf(c.id), detail: taskDetail(c), tags: c.tags,
+}));
+
+/** @param {import('./snippettasks.js').TaskChoice} c */
+const taskDetail = c => [c.where, c.items].filter(Boolean).join(' · ');
 
 /**
  * A task in the box's list: its text, where it is and how far its sub-items are.
  * @param {import('./snippettasks.js').TaskChoice} c
  * @param {string} value what picking it puts in
  */
-const taskPick = (c, value) => ({ value, label: c.text, detail: [c.where, c.items].filter(Boolean).join(' · ') });
+const taskPick = (c, value) => ({ value, label: c.text, detail: taskDetail(c) });
 
 /**
  * The box's text with its {{todo}}s filled in with a task's values; as it was when the task is gone.

@@ -160,7 +160,7 @@ const VIEW_HTML = `
  * A terminal's compact view: what the host sent of its session, the elements showing it, and the prompt being typed.
  * @typedef {{ lines: CompactLine[], session: string | null, el: HTMLElement | null, frame: number, frameWin: Window | null, sending: Promise<void>, writes: { dispose(): void } | null,
  *   picked?: { menu: string, at: number }, ready?: boolean, drawer?: boolean, drawerFrame?: number, settleTimer?: number, drawerWin?: Window,
- *   resizes?: { dispose(): void }, drawerRow?: number, drawerMenu?: boolean, started?: boolean, runningSince?: number, sendingNow?: number, sentAt?: number, asked?: number, askedBy?: object | null, waiting?: boolean,
+ *   resizes?: { dispose(): void }, mentions?: { close(): void }, drawerRow?: number, drawerMenu?: boolean, started?: boolean, runningSince?: number, sendingNow?: number, sentAt?: number, asked?: number, askedBy?: object | null, waiting?: boolean,
  *   keys?: import('./compacttyped.js').TypedKeys, keysTerm?: object, suggestion?: string | null, takeLater?: number, toggled?: Map<string, boolean>, counting?: number,
  *   made: import('./linecache.js').LineCache, waits?: boolean }} CompactState
  *   drawerMenu: whether a list of the agent's own opened the drawer; started: whether the agent has shown its input line since it started; sendingNow: how many prompts the prompt box is typing into the agent; asked: how many questions the agent has asked; askedBy: the report that asked the last one; keys: the keys typed into keysTerm since its last Enter; suggestion: the prompt the agent suggests, which the empty box shows; takeLater: the timer that moves typed words into the box once an Enter has settled; toggled: what the user opened or closed in the feed; counting: the timer that counts a running step's time; made: the lines' HTML as last drawn; waits: whether it's drawn once its workspace shows
@@ -375,6 +375,7 @@ function apply(tab) {
   if (shown && !c.el) c.el = watched(build(tab));
   const showing = !!c.el && shown && c.el.hidden;
   if (c.el) c.el.hidden = !shown;
+  if (!shown) c.mentions?.close();
   // Shown again: its prompt box takes the height its text needs at the pane's size now.
   if (showing && c.el) refitInput(c.el);
   // The terminal took the keyboard as it opened, before the agent showed: the prompt box takes it now.
@@ -645,7 +646,7 @@ function build(tab) {
  * @param {() => void} sendNow
  */
 function wireBox(tab, el, input, sendNow) {
-  wireInput(tab, el, {
+  compactOf(tab).mentions = wireInput(tab, el, {
     submit: sendNow,
     passKey: data => passKey(tab, data),
     agent: () => runningAgent(tab),
@@ -1758,6 +1759,7 @@ on(EVENTS.tab, tab => {
   if (tab.view && isCompact(tab) !== tab.view.el.classList.contains(SHOWN_CLASS)) apply(tab);
 });
 on(EVENTS.tabClosed, tab => {
+  tab.compact?.mentions?.close();
   tab.compact?.writes?.dispose();
   tab.compact?.resizes?.dispose();
   tab.compact?.keys?.dispose();

@@ -35,12 +35,13 @@ test('the tasks a prompt names, where they stand in it, for links', () => {
 test('todo: is a word anywhere in the box, at its start or after a space', () => {
   assert.equal(TODO_WORD.exec('implement todo:run')?.[2], 'run');
   assert.equal(TODO_WORD.exec('todo:')?.[2], '');
+  assert.equal(TODO_WORD.exec('implement todo :run')?.[2], 'run');
   assert.equal(TODO_WORD.exec('mytodo:run'), null);
   assert.equal(TODO_WORD.exec('todo:run now'), null, 'gone once a space follows');
 });
 
 test('what is typed after todo: narrows the tasks by their text', () => {
-  const choices = [{ id: 'a', text: 'Run now in a menu' }, { id: 'b', text: 'Save button' }];
+  const choices = [{ id: 'a', text: 'Run now in a menu' }, { id: 'b', text: 'Save button', detail: 'Run · 2 of 5' }];
   assert.deepEqual(matchingChoices(/** @type {any} */ (choices), 'RUN').map(c => c.id), ['a']);
   assert.deepEqual(matchingChoices(/** @type {any} */ (choices), '').map(c => c.id), ['a', 'b']);
 });
