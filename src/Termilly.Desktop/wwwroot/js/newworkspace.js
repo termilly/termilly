@@ -30,27 +30,27 @@ function newWorkspaceHtml(color, askStart) {
   return `
     <h3>New workspace</h3>
     <p class="dialog-sub">Group the terminals for one project or task.</p>
-    ${sourceHtml()}
     <label class="dialog-field">Name
       <input class="field" name="name" placeholder="e.g. billing-service" maxlength="${MAX_WORKSPACE_NAME}" spellcheck="false" autofocus>
     </label>
     <p class="dialog-error" data-name-error hidden></p>
-    <div class="dialog-field">Colour
-      <div class="swatches" role="radiogroup">${WORKSPACE_COLORS.map(c =>
-        `<button class="swatch${c === color ? ' on' : ''}" data-color="${c}" style="background:${c}" role="radio" aria-checked="${c === color}" aria-label="Colour"></button>`).join('')}</div>
-    </div>
+    ${sourceHtml()}
     ${worktreeRowsHtml()}
     ${askStart ? `
     <div class="dialog-field">Start with
       <span class="field-row">
         <span class="seg" data-start>
-          <button class="on" data-value="${START.tab}" data-no-enter>A terminal</button>
           <button data-value="${START.empty}" data-no-enter>Nothing</button>
+          <button class="on" data-value="${START.tab}" data-no-enter>A terminal</button>
         </span>
         <select class="field" name="profile" aria-label="Shell">${profileOptionsHtml(defaultProfile())}</select>
       </span>
     </div>` : ''}
-    <div class="dialog-actions">
+    <div class="dialog-actions nw-actions">
+      <div class="dialog-field nw-colour">Colour
+        <div class="swatches" role="radiogroup">${WORKSPACE_COLORS.map(c =>
+          `<button class="swatch${c === color ? ' on' : ''}" data-color="${c}" style="background:${c}" role="radio" aria-checked="${c === color}" aria-label="Colour"></button>`).join('')}</div>
+      </div>
       <button class="btn" data-cancel data-no-enter>Cancel</button>
       <button class="btn primary" data-ok>${CREATE_LABEL[SOURCE.folder]}</button>
     </div>`;
