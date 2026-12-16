@@ -1,6 +1,7 @@
 // @ts-check
-// A terminal opened in a new worktree from the + menu (research/mockups/worktree-new-terminal, B: the row's branch
-// button, or Alt+Enter), whatever its workspace says. An agent opens straight away on a placeholder branch its first
+// A terminal opened in a new worktree from the + menu, whatever its workspace says: the row's first worktree button (or
+// Alt+Enter) starts it from the workspace's branch, the second (Alt+Shift+Enter, or Right) from a branch picked in a list
+// (research/mockups/worktree-branch-buttons). An agent opens straight away on a placeholder branch its first
 // prompt names; a shell has no prompt, so a card asks for its branch and the branch it starts from first. The worktree
 // itself is made as the terminal opens (js/worktreeopen.js), and goes on close when nothing is in it.
 
@@ -16,9 +17,12 @@ import { escapeHtml } from './ui.js';
 import { field, find, showError } from './dom.js';
 import { worktreeOffered, placeholder, freePlaceholder } from './worksinrules.js';
 import { CHECKED_OUT, SOURCE, startChoices } from './newworkspacerules.js';
+import { openBranchList } from './branchlist.js';
+import { closeAll } from './popups.js';
 
-/** What the row's button says on hover. */
-export const IN_WORKTREE_TITLE = 'Open in a new worktree (Alt+Enter)';
+/** What the second worktree button says on hover. */
+const PICK_TITLE = 'New worktree from a branch (Alt+Shift+Enter)';
+const CHECKED_OUT_NAME = 'the branch checked out';
 const NAME = Object.freeze({ branch: 'branch', base: 'base' });
 const NO_BRANCH = 'Give the branch a name.';
 
@@ -33,16 +37,45 @@ export function offersWorktree(profile, wsId) {
 }
 
 /**
+ * What the two worktree buttons say on hover: the first names the branch it starts from.
+ * @param {string | undefined} wsId
+ * @returns {{ here: string, pick: string }}
+ */
+export function worktreeTitles(wsId) {
+  const ws = wsById(wsId ?? state.activeId ?? '');
+  const from = ws?.worktreesFrom || (ws?.cwd && repoOf(ws.cwd)?.branch) || CHECKED_OUT_NAME;
+  return { here: `New worktree from ${from} (Alt+Enter)`, pick: PICK_TITLE };
+}
+
+/**
  * Opens a profile's terminal in a new worktree: an agent at once, a shell once its branch is named.
  * @param {SessionProfile} profile
  * @param {string | undefined} wsId
+ * @param {string} [base] the branch it starts from ('' the one checked out); the workspace's when left out
  */
-export async function openInWorktree(profile, wsId) {
-  if (agentOfCommand(profile.startCommand)) return void newTab({ profile: profile.id, wsId, worktree: {} });
+export async function openInWorktree(profile, wsId, base) {
+  if (agentOfCommand(profile.startCommand)) return void newTab({ profile: profile.id, wsId, worktree: base === undefined ? {} : { base } });
   const ws = wsById(wsId ?? state.activeId ?? '');
   if (!ws?.cwd) return;
-  const asked = await askBranch(profile, ws);
+  const asked = await askBranch(profile, ws, base ?? ws.worktreesFrom ?? CHECKED_OUT);
   if (asked) newTab({ profile: profile.id, wsId: ws.id, worktree: asked });
+}
+
+/**
+ * Opens the branch list beside a + menu row; the branch picked opens the profile's terminal in a new worktree from it.
+ * @param {SessionProfile} profile
+ * @param {string | undefined} wsId
+ * @param {HTMLElement} row
+ * @param {() => void} onClose
+ * @returns {HTMLElement | null} the list, or null where the workspace has no folder
+ */
+export function pickBranchFor(profile, wsId, row, onClose) {
+  const ws = wsById(wsId ?? state.activeId ?? '');
+  if (!ws?.cwd) return null;
+  return openBranchList(row, {
+    root: repoOf(ws.cwd)?.root || ws.cwd, picked: ws.worktreesFrom || CHECKED_OUT, onClose,
+    onPick: base => { closeAll(); void openInWorktree(profile, ws.id, base); },
+  });
 }
 
 /**
@@ -55,16 +88,18 @@ function suggestedBranch(branches = []) {
 }
 
 /**
- * Fills the Starts from list with the repository's branches, the workspace's pick first; resolves with the branches.
+ * Fills the Starts from list with the repository's branches, the one asked for picked (a remote one added at the top);
+ * resolves with the branches.
  * @param {HTMLSelectElement} select
  * @param {Workspace} ws
+ * @param {string} now the branch it starts from, '' for the one checked out
  * @returns {Promise<string[]>}
  */
-async function fillBases(select, ws) {
+async function fillBases(select, ws, now) {
   const found = await request(PAGE.repoFolder, { folder: ws.cwd });
   if (!found.ok || !found.isRepo) return [];
-  const now = ws.worktreesFrom || CHECKED_OUT;
-  select.innerHTML = startChoices({ source: SOURCE.folder, current: found.current, branches: found.branches })
+  const listed = now && !found.branches.includes(now) ? [now, ...found.branches] : found.branches;
+  select.innerHTML = startChoices({ source: SOURCE.folder, current: found.current, branches: listed })
     .map(([value, label]) => `<option value="${escapeHtml(value)}"${value === now ? ' selected' : ''}>${escapeHtml(label)}</option>`).join('');
   dropdown(select);
   return found.branches;
@@ -73,16 +108,16 @@ async function fillBases(select, ws) {
 /**
  * The card's fields. Enter on Starts from opens its list, not the worktree.
  * @param {SessionProfile} profile
- * @param {Workspace} ws
+ * @param {string} base the branch Starts from shows until the list arrives
  */
-const cardHtml = (profile, ws) => `
+const cardHtml = (profile, base) => `
     <h3>${escapeHtml(profile.name)} in a new worktree</h3>
     <p class="dialog-sub">A new branch in a folder of its own.</p>
     <label class="dialog-field">Branch
       <input class="field" name="${NAME.branch}" value="${escapeHtml(suggestedBranch())}" spellcheck="false" autofocus>
     </label>
     <label class="dialog-field" data-no-enter>Starts from
-      <select class="field" name="${NAME.base}" aria-label="Starts from"><option value="${escapeHtml(ws.worktreesFrom || CHECKED_OUT)}">${escapeHtml(ws.worktreesFrom || 'The branch checked out')}</option></select>
+      <select class="field" name="${NAME.base}" aria-label="Starts from"><option value="${escapeHtml(base)}">${escapeHtml(base || 'The branch checked out')}</option></select>
     </label>
     <p class="dialog-error" data-error hidden></p>
     <div class="dialog-actions">
@@ -95,17 +130,18 @@ const cardHtml = (profile, ws) => `
  * here, so the shell doesn't end up in the folder.
  * @param {SessionProfile} profile
  * @param {Workspace} ws
+ * @param {string} base the branch Starts from picks, '' for the one checked out
  * @returns {Promise<{ branch: string, base: string | null } | null>}
  */
-function askBranch(profile, ws) {
-  return modal(FORM_DIALOG, cardHtml(profile, ws), (dialog, close) => {
+function askBranch(profile, ws, base) {
+  return modal(FORM_DIALOG, cardHtml(profile, base), (dialog, close) => {
     const select = /** @type {HTMLSelectElement} */ (find(dialog, `[name=${NAME.base}]`));
     const input = field(dialog, `[name=${NAME.branch}]`);
     /** @type {string[]} */
     let branches = [];
     const suggested = input.value;
     dropdown(select);
-    void fillBases(select, ws).then(found => {
+    void fillBases(select, ws, base).then(found => {
       branches = found;
       // The suggestion moves past a branch the repository has, unless something else was typed meanwhile.
       if (input.value === suggested) input.value = suggestedBranch(found);

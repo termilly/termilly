@@ -1,9 +1,11 @@
 // @ts-check
 // A new terminal in a worktree from the + menu (research/mockups/worktree-new-terminal, B), in a workspace whose
-// terminals work in its folder: an agent's or shell's row has a branch button there, an agent opens at once in a
-// worktree on a placeholder branch, a shell asks its branch first, and the workspace's setting stays as it was.
+// terminals work in its folder: an agent's or shell's row has two worktree buttons there, an agent opens at once in a
+// worktree on a placeholder branch, a shell asks its branch first, and the workspace's setting stays as it was. The
+// second button lists the branches to start from (research/mockups/worktree-branch-buttons), as the workspace menu's
+// Worktrees start from does.
 // Run with: npm run e2e (on Linux, under Xvfb; see tests/e2e/harness.mjs).
-// Covers: js/newworktree.js js/newmenu.js js/worktreeopen.js js/worksinrules.js js/listcursor.js
+// Covers: js/newworktree.js js/newmenu.js js/branchlist.js js/workspaceworktrees.js js/worktreeopen.js js/worksinrules.js js/listcursor.js
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -35,7 +37,8 @@ const workspace = () => app.eval(async (t, folder) => {
   const tabs = [...state.tabs.values()].filter(x => x.wsId === ws.id);
   return {
     id: ws.id, agentsWorkIn: ws.agentsWorkIn ?? null, count: tabs.length,
-    trees: tabs.filter(x => x.worktree).map(x => ({ profile: x.profile, branch: x.worktree.branch, unnamed: !!x.worktree.unnamed, path: x.worktree.path, cwd: x.startCwd })),
+    worktreesFrom: ws.worktreesFrom ?? null,
+    trees: tabs.filter(x => x.worktree).map(x => ({ profile: x.profile, branch: x.worktree.branch, base: x.worktree.base ?? null, unnamed: !!x.worktree.unnamed, path: x.worktree.path, cwd: x.startCwd })),
   };
 }, repo.path);
 
@@ -58,15 +61,27 @@ const profiles = () => app.eval(async t => {
   return { agent: local.find(p => agentOfCommand(p.startCommand) === 'codex')?.name, shell: local.find(p => !agentOfCommand(p.startCommand))?.name };
 });
 
-/** Clicks the branch button on the row named. @param {string} name */
-const clickButton = name => app.eval((t, name) => {
+/** Clicks a worktree button on the row named: the first (the workspace's branch) or the list's. @param {string} name @param {'here' | 'pick'} [kind] */
+const clickButton = (name, kind = 'here') => app.eval((t, name, kind) => {
   const row = [...globalThis.document.querySelectorAll('#profile-items .new-row')].find(r => r.querySelector('.menu-label')?.textContent?.trim() === name);
   row.dispatchEvent(new globalThis.MouseEvent('mousemove', { bubbles: true }));
-  row.querySelector('[data-worktree]').click();
-}, name);
+  row.querySelector(`[data-worktree="${kind}"]`).click();
+}, name, kind);
+
+/** The branch list's tabs and rows, once it lists the repository's branches. */
+const listShown = async () => {
+  await until(async () => app.eval(() => !!globalThis.document.querySelector('.bl-pop .bp-row')), 'the branch list');
+  return app.eval(() => ({
+    tabs: [...globalThis.document.querySelectorAll('.bl-pop [data-tab]')].map(b => b.textContent),
+    rows: [...globalThis.document.querySelectorAll('.bl-pop .bp-row .bp-name')].map(r => r.textContent.trim()),
+  }));
+};
+
+/** Clicks the row of the branch list named. @param {string} name */
+const pickInList = name => app.eval((t, name) => [...globalThis.document.querySelectorAll('.bl-pop .bp-row')].find(r => r.querySelector('.bp-name').textContent.trim() === name).click(), name);
 
 before(async () => {
-  repo = await makeRepo({ files: { 'a.txt': 'one\n' } });
+  repo = await makeRepo({ files: { 'a.txt': 'one\n' }, branches: ['develop'] });
   app = await startApp({ name: 'worktree-new-terminal', agents: { codex: { stdout: '', prompt: { lines: ['Fake Codex'], input: '› ', picks: [], timeoutMs: 600_000 } } } });
   await app.waitFor('.pane .xterm');
   await app.eval(async (t, folder) => {
@@ -160,4 +175,36 @@ step('Alt+Enter in the find box opens the picked row in a worktree', async () =>
     input.dispatchEvent(new globalThis.KeyboardEvent('keydown', { key: 'Enter', altKey: true, bubbles: true }));
   }, agent);
   await until(async () => (await workspace()).trees.length === before + 1, 'one more terminal in a worktree');
+});
+
+step('the second button lists the branches, the one checked out first, and opens the agent from the branch picked', async () => {
+  const { agent } = await profiles();
+  const before = (await workspace()).trees.length;
+  await openMenu();
+  await app.waitFor('#profile-items .new-row');
+  await clickButton(agent, 'pick');
+  const shown = await listShown();
+  assert.deepEqual(shown.tabs, ['Local', 'Remote']);
+  assert.deepEqual(shown.rows.slice(0, 1), ['The branch checked out']);
+  assert.ok(shown.rows.includes('develop'), 'a local branch');
+  await app.screenshot('worktree-new-terminal-branches');
+  await pickInList('develop');
+  await until(async () => (await workspace()).trees.length === before + 1, 'one more terminal in a worktree');
+  assert.equal((await workspace()).trees.at(-1).base, 'develop');
+});
+
+step('the workspace menu picks the branch worktrees start from in the same list, and the first button says so', async () => {
+  await app.eval(async (t, folder) => {
+    const { state } = await t.import('store.js');
+    const ws = state.workspaces.find(w => w.cwd === folder);
+    const item = (await t.import('sidebar.js')).workspaceMenuItems(ws).find(i => i.label === 'Worktrees start from');
+    item.panel(globalThis.document.getElementById('new-button'), { side: 'right', nested: true, onClose: () => {} });
+  }, repo.path);
+  await listShown();
+  await pickInList('develop');
+  await until(async () => (await workspace()).worktreesFrom === 'develop', 'the workspace starts worktrees from develop');
+  await openMenu();
+  await app.waitFor('#profile-items .new-row');
+  const title = await app.eval(() => globalThis.document.querySelector('#profile-items [data-worktree="here"]').title);
+  assert.equal(title, 'New worktree from develop (Alt+Enter)');
 });

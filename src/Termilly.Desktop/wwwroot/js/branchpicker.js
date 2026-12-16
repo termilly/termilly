@@ -20,6 +20,8 @@ import { GIT_ACTION } from './constants.js';
 /** The most rows a search shows of each group: a repository can have thousands of remote branches. */
 const MAX_ROWS = 50;
 const ROW = '.bp-row';
+/** The list of branches in a picker (and in js/branchlist.js). */
+export const BRANCH_LIST = '.bp-list';
 /** The group of local branches, above the remotes' (named after their remote). */
 const LOCAL_GROUP = 'Local';
 /** The current branch's tick, drawn at the size it shows (12px). */
@@ -48,7 +50,7 @@ pop.innerHTML = `
   </div>`;
 
 const input = field(pop, 'input');
-const listEl = find(pop, '.bp-list');
+const listEl = find(pop, BRANCH_LIST);
 const hintEl = find(pop, '.bp-hint');
 const errorEl = find(pop, '.bp-error');
 

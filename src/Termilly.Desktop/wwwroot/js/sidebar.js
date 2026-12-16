@@ -368,20 +368,19 @@ function hideFlyout() {
  * @param {Workspace} ws
  * @param {import('./popups.js').Anchor} at
  */
-export const openWorkspaceMenu = (ws, at) => showMenu(workspaceMenuItems(ws, at), at);
+export const openWorkspaceMenu = (ws, at) => showMenu(workspaceMenuItems(ws), at);
 
 /**
  * A workspace's menu entries (exported for the tests).
  * @param {Workspace} ws
- * @param {import('./popups.js').Anchor} [at] where the menu opens
  * @returns {import('./popups.js').MenuEntry[]}
  */
-export function workspaceMenuItems(ws, at = { x: 0, y: 0 }) {
+export function workspaceMenuItems(ws) {
   return [
     { label: 'New terminal here', icon: ICONS.plus, panel: (row, beside) => openNewMenu(row, ws.id, beside) },
     { label: 'New default terminal here', icon: ICONS.terminal, action: () => newTab({ wsId: ws.id }) },
     { label: 'Start a team run here', icon: TEAM_ICON, action: () => emit(EVENTS.startRun, ws.id) },
-    ...worktreeMenuItems(ws, at),
+    ...worktreeMenuItems(ws),
     ...asideMenuItems(ws),
     { label: RENAME_LABEL, icon: ICONS.rename, action: () => beginWorkspaceRename(ws) },
     { label: NOTE_LABEL, icon: ICONS.todo, action: () => openTodo(workspaceList(ws)) },
