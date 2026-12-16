@@ -49,7 +49,7 @@ const dialog = () => app.eval(() => {
   if (!d) return null;
   const shown = (/** @type {string} */ sel) => !!d.querySelector(sel) && !d.querySelector(sel).hidden;
   return {
-    source: d.querySelector('[data-source] .on')?.textContent, agents: shown('[data-agents]'), from: shown('[data-from]'), cloning: shown('[data-cloning]'),
+    source: d.querySelector('[data-source] .on')?.textContent, agents: shown('[data-agents]'), from: shown('[data-from]'), noRepo: shown('[data-no-repo]'), cloning: shown('[data-cloning]'),
     folderRow: shown('[data-for=folder]'), choices: [...d.querySelectorAll('[name=from] option')].map(o => o.textContent),
     name: d.querySelector('[name=name]').value, into: d.querySelector('[name=into]').value, ok: d.querySelector('[data-ok]').textContent,
     error: shown('[data-source-error]') ? d.querySelector('[data-source-error]').textContent : '',
@@ -108,23 +108,29 @@ after(async () => {
   await repo?.dispose();
 });
 
-step('a folder that is a repository is asked where agents work; any other folder is not', async () => {
-  assert.deepEqual({ source: (await dialog()).source, agents: (await dialog()).agents, ok: (await dialog()).ok }, { source: 'A folder on this computer', agents: false, ok: 'Create workspace' });
+/** Whether the dialog has heard the branches of the repository named. */
+const branchesIn = async () => (await dialog()).choices.includes('develop');
+
+step('any folder is asked where agents work; a repository also which branch, and any other folder says it is none yet', async () => {
+  assert.deepEqual({ source: (await dialog()).source, agents: (await dialog()).agents, ok: (await dialog()).ok }, { source: 'A folder on this computer', agents: true, ok: 'Create workspace' });
   await type('cwd', repo.path);
-  await until(async () => (await dialog()).agents, 'the rows for a repository');
+  await until(branchesIn, 'the branches of a repository');
   assert.equal((await dialog()).from, false, 'the branch is asked only for worktrees');
   await pick('Their own worktree');
-  assert.deepEqual((await dialog()).choices, ['The branch checked out (main)', 'develop', 'main']);
+  assert.deepEqual({ choices: (await dialog()).choices, from: (await dialog()).from, noRepo: (await dialog()).noRepo }, { choices: ['The branch checked out (main)', 'develop', 'main'], from: true, noRepo: false });
   await shot('worktree-workspace-folder');
   await type('cwd', repo.root);
-  await until(async () => !(await dialog()).agents, 'no rows for a folder that is no repository');
+  await until(async () => (await dialog()).noRepo, 'the note for a folder that is no repository');
+  assert.deepEqual({ agents: (await dialog()).agents, from: (await dialog()).from }, { agents: true, from: false });
+  await shot('worktree-workspace-no-repo');
 });
 
 step('Clone from Git names the workspace and the folder after the repository, and lists its branches', async () => {
   await pick('Clone from Git');
   assert.deepEqual({ folderRow: (await dialog()).folderRow, ok: (await dialog()).ok }, { folderRow: false, ok: 'Clone and create' });
+  assert.deepEqual({ choices: (await dialog()).choices, from: (await dialog()).from, noRepo: (await dialog()).noRepo }, { choices: ['The default branch'], from: true, noRepo: false });
   await type('url', repo.path);
-  await until(async () => (await dialog()).agents, 'the rows once the address answered');
+  await until(branchesIn, 'the branches once the address answered');
   const d = await dialog();
   assert.equal(d.name, 'work');
   assert.match(d.into, /[\\/]work$/);
@@ -144,7 +150,7 @@ step('an address that cannot be cloned says why, and makes nothing', async () =>
 
 step('the repository is cloned, and the workspace keeps the choices', async () => {
   await type('url', repo.path);
-  await until(async () => (await dialog()).agents, 'the rows again');
+  await until(branchesIn, 'the branches again');
   await pick('Their own worktree');
   await app.eval(() => {
     const select = globalThis.document.querySelector('.dialog [name=from]');

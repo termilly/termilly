@@ -80,6 +80,9 @@ async function setUpAtOpen(tab, made, agent) {
  */
 async function place(tab, ws, agent) {
   const doc = () => tab.view?.el.ownerDocument ?? document;
+  // Picked in New workspace before its folder was a repository: its agents work in the folder until it is one.
+  const folder = await request(PAGE.repoFolder, { folder: ws.cwd });
+  if (folder.ok && !folder.isRepo) return;
   const inUse = new Set([...state.tabs.values()].map(t => t.worktree?.path).filter(Boolean)).size;
   if (atLimit(inUse, state.settings.agents.worktreeLimit)) {
     return void showToast({ text: `${inUse} worktrees are in use, the most Settings allow. This agent works in the folder.` }, doc());
