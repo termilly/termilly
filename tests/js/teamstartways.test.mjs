@@ -1221,6 +1221,7 @@ test('the new run\'s bar holds its name and no workspace: the goal\'s heading na
   const html = startTopHtml();
   assert.match(html, /tm-caption/);
   assert.doesNotMatch(html, /tm-meta|tm-ws-dot/);
+  assert.match(html, /<button class="pane-btn" data-tm-start="cancel" title="Cancel"/, 'a close cross cancels, as the Cancel button does');
 });
 
 // Allow everything on the start page: members run every command without asking.
