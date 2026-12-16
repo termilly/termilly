@@ -86,6 +86,9 @@ async function place(tab, ws, agent, asked = null) {
   const doc = () => tab.view?.el.ownerDocument ?? document;
   const who = agent ? 'This agent' : 'This terminal';
   const base = asked && asked.base !== undefined ? asked.base : ws.worktreesFrom;
+  // Picked in New workspace before its folder was a repository: its agents work in the folder until it is one.
+  const repo = await request(PAGE.repoFolder, { folder: ws.cwd });
+  if (repo.ok && !repo.isRepo) return;
   const inUse = new Set([...state.tabs.values()].map(t => t.worktree?.path).filter(Boolean)).size;
   if (atLimit(inUse, state.settings.agents.worktreeLimit)) {
     return void showToast({ text: `${inUse} worktrees are in use, the most Settings allow. ${who} works in the folder.` }, doc());

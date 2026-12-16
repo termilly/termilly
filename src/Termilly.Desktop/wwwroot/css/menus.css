@@ -280,6 +280,9 @@
 .nw-source { margin-bottom: 2px; }
 .nw-cloning { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; color: var(--muted); font-size: var(--title-size); }
 .nw-cloning[hidden] { display: none; }
+/* Worktrees picked for a folder that is no repository yet. */
+.nw-no-repo { margin: 6px 0 0; color: var(--attention); font-size: var(--body-size); line-height: 1.5; }
+.nw-no-repo[hidden] { display: none; }
 .field-row { display: flex; gap: 8px; }
 .field-row .field { flex: 1; min-width: 0; }
 .field-row .keep-count { flex: 0 0 76px; }

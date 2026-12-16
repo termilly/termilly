@@ -2,7 +2,7 @@
 // A workspace's say on worktrees (rules: js/worksinrules.js): whether its new agents each get a worktree of their own
 // (js/worktreeopen.js makes it as the terminal opens) and the branch those start from. Set in New workspace, changed
 // from the workspace's menu; a mark on its row in the list says it is on. Offered for a workspace whose folder is a
-// repository on this computer.
+// repository on this computer; one that picked worktrees before its folder was a repository can turn them off.
 
 import { PAGE } from './protocol.js';
 import { request } from './host.js';
@@ -27,7 +27,10 @@ const FOLLOWS = 'The branch checked out';
 export const worktreesOn = ws => worksIn(null, ws.agentsWorkIn) === WORKS_IN.worktree;
 
 /** Whether the choice is a workspace's to make: its folder is a repository here, and it isn't a team run's or another computer's. @param {Workspace} ws */
-const offered = ws => !!ws.cwd && !!repoOf(ws.cwd) && !ws.team && !ws.remote && !ws.tmux;
+const offered = ws => !!ws.cwd && !!repoOf(ws.cwd) && local(ws);
+
+/** A workspace of this computer's own folder: not a team run's, another computer's or tmux's. @param {Workspace} ws */
+const local = ws => !ws.team && !ws.remote && !ws.tmux;
 
 /**
  * The mark on a workspace's row, before its To do count: its agents get a worktree each. It only tells.
@@ -84,15 +87,17 @@ function reviewItem(ws) {
  * @returns {import('./popups.js').MenuEntry[]}
  */
 export function worktreeMenuItems(ws, at) {
-  if (!offered(ws)) return [];
   const now = worksIn(null, ws.agentsWorkIn);
+  const workIn = {
+    label: WORK_IN_LABEL, icon: ICONS.git,
+    submenu: () => [WORKS_IN.folder, WORKS_IN.worktree].map(place => ({
+      label: WORKSPACE_WORKS_IN_LABEL[place], picked: place === now, action: () => set(ws, { agentsWorkIn: place === WORKS_IN.worktree ? place : undefined }),
+    })),
+  };
+  // Worktrees picked in New workspace before the folder was a repository: they can be turned off here.
+  if (!offered(ws)) return worktreesOn(ws) && local(ws) ? [workIn] : [];
   return [
-    {
-      label: WORK_IN_LABEL, icon: ICONS.git,
-      submenu: () => [WORKS_IN.folder, WORKS_IN.worktree].map(place => ({
-        label: WORKSPACE_WORKS_IN_LABEL[place], picked: place === now, action: () => set(ws, { agentsWorkIn: place === WORKS_IN.worktree ? place : undefined }),
-      })),
-    },
+    workIn,
     ...(worktreesOn(ws) ? [{ label: FROM_LABEL, hint: escapeHtml(ws.worktreesFrom || FOLLOWS), action: () => pickStart(ws, at) }] : []),
     reviewItem(ws),
   ];
