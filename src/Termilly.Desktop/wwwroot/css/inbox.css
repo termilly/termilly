@@ -79,7 +79,6 @@
 .inbox-where-name { overflow: hidden; min-width: 0; text-overflow: ellipsis; }
 .inbox-where .ws-dot { width: 8px; height: 8px; flex: none; }
 .inbox-where:has(.ws-dot) { min-width: 8px; }
-.inbox-row.seen .inbox-item { opacity: .62; }
 .inbox-seen-note { color: var(--faint); font-size: var(--detail-size); }
 .inbox-day .inbox-group-clear { font-weight: 400; }
 .inbox-group + .inbox-group { margin-top: 4px; }

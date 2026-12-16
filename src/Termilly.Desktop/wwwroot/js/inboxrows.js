@@ -165,7 +165,8 @@ function replyParts(n, tab, ctx) {
 export function noteEntry(n, ctx) {
   const tab = ctx.tabOf ? ctx.tabOf(n) : chatTabOf(n, state.tabs.values());
   const needs = n.status === STATUS.needs;
-  const unread = needs || !n.seen;
+  // Bold until read: one that finished in front of the user arrives seen, so it stays bold until clicked.
+  const unread = needs || !n.seen || (n.watched && !n.opened);
   const dot = statusDot(n.status);
   const from = n.team ? teamFromHtml(n.team.runName, n.team.who) : terminalFromHtml(tab, n.name ?? '', n.wsId);
   // Dimmed only once clicked: a finish the user saw happen, or whose terminal they went to, stays bright here.
