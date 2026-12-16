@@ -11,6 +11,10 @@ import { createWorkspace, nameTaken, nameTakenMessage, MAX_WORKSPACE_NAME } from
 import { moveTab } from './panes.js';
 import { probeFolder, offerLayout, applyLayout } from './layouts.js';
 import { field, find, targetOf } from './dom.js';
+import { swatchesHtml } from './tagpicker.js';
+
+/** The colours offered as swatches: the palette's last (grey) makes room for the colour picker. */
+const SWATCH_COLORS = WORKSPACE_COLORS.slice(0, -1);
 
 /** What a new workspace starts with. */
 const START = Object.freeze({ tab: 'tab', empty: 'empty' });
@@ -48,8 +52,7 @@ function newWorkspaceHtml(color, askStart) {
     </div>` : ''}
     <div class="dialog-actions nw-actions">
       <div class="dialog-field nw-colour">Colour
-        <div class="swatches" role="radiogroup">${WORKSPACE_COLORS.map(c =>
-          `<button class="swatch${c === color ? ' on' : ''}" data-color="${c}" style="background:${c}" role="radio" aria-checked="${c === color}" aria-label="Colour"></button>`).join('')}</div>
+        ${swatchesHtml(color, SWATCH_COLORS)}
       </div>
       <button class="btn" data-cancel data-no-enter>Cancel</button>
       <button class="btn primary" data-ok>${CREATE_LABEL[SOURCE.folder]}</button>
@@ -99,15 +102,7 @@ export function openNewWorkspace({ moveTab: tabToMove } = {}) {
  * @param {NewWorkspaceForm} form
  */
 function wireChoices(dialog, form) {
-  find(dialog, '.swatches').addEventListener('click', e => {
-    const swatch = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-color]'));
-    if (!swatch) return;
-    form.color = /** @type {string} */ (swatch.dataset.color);
-    for (const s of dialog.querySelectorAll('.swatch')) {
-      s.classList.toggle('on', s === swatch);
-      s.setAttribute('aria-checked', String(s === swatch));
-    }
-  });
+  wireSwatches(dialog, form);
   dialog.querySelector('[data-start]')?.addEventListener('click', e => {
     const option = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-value]'));
     if (!option) return;
@@ -116,6 +111,31 @@ function wireChoices(dialog, form) {
     /** @type {HTMLSelectElement} */ (dialog.querySelector('[name=profile]')).disabled = form.startWith !== START.tab;
   });
   wireSource(dialog, form.source);
+}
+
+/**
+ * The palette's swatches and the colour picker after them, which shows the colour picked in it.
+ * @param {HTMLElement} dialog
+ * @param {NewWorkspaceForm} form
+ */
+function wireSwatches(dialog, form) {
+  const swatches = find(dialog, '.swatches');
+  const custom = find(swatches, '.swatch.custom');
+  const pick = (/** @type {Element} */ picked, /** @type {string} */ color) => {
+    form.color = color;
+    for (const s of swatches.querySelectorAll('.swatch')) s.classList.toggle('on', s === picked);
+  };
+  swatches.addEventListener('click', e => {
+    const swatch = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-color]'));
+    if (!swatch) return;
+    custom.style.removeProperty('background');
+    pick(swatch, /** @type {string} */ (swatch.dataset.color));
+  });
+  swatches.addEventListener('input', e => {
+    const color = /** @type {HTMLInputElement} */ (e.target).value;
+    custom.style.background = color;
+    pick(custom, color);
+  });
 }
 
 /**
