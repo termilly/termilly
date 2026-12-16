@@ -69,12 +69,13 @@ function createRowHtml(query, newColor) {
 }
 
 /**
- * The colours a tag can have: the palette's, or any (a colour picker).
+ * The colours a tag (or a workspace) can have: the palette's, or any (a colour picker).
  * @param {string} color the one it has
+ * @param {readonly string[]} [palette]
  */
-export function swatchesHtml(color) {
-  const custom = !TAG_COLORS.includes(color);
-  return `<div class="swatches">${TAG_COLORS.map(c => `<button class="swatch${c === color ? ' on' : ''}" data-color="${c}" style="background:${c}" aria-label="Colour"></button>`).join('')}
+export function swatchesHtml(color, palette = TAG_COLORS) {
+  const custom = !palette.includes(color);
+  return `<div class="swatches">${palette.map(c => `<button class="swatch${c === color ? ' on' : ''}" data-color="${c}" style="background:${c}" aria-label="Colour"></button>`).join('')}
           <label class="swatch custom${custom ? ' on' : ''}" title="Pick any colour"${custom ? ` style="background:${color}"` : ''}>
             <input type="color" value="${color}" aria-label="Pick any colour"></label></div>`;
 }

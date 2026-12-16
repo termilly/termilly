@@ -281,6 +281,8 @@
 /* Colour sits left of Cancel and Create, its swatches on the buttons' line. */
 .nw-actions { align-items: flex-end; }
 .nw-actions .nw-colour { margin: 0 auto 0 0; }
+/* The buttons' bottom meets the picked swatch's ring, which sits 4px below the swatches. */
+.nw-actions > .btn { margin-bottom: -4px; }
 .nw-cloning { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; color: var(--muted); font-size: var(--title-size); }
 .nw-cloning[hidden] { display: none; }
 /* Worktrees picked for a folder that is no repository yet. */
