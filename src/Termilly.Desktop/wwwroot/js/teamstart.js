@@ -86,7 +86,7 @@ function chipsHtml() {
 const pill = (field, icon, value, hint, title) => `<label class="tm-pill${field === FIELD.folder ? ' wide' : ''}" title="${title}">${iconHtml(icon)}<input data-tm-field="${field}" value="${escapeHtml(value)}" placeholder="${hint}" spellcheck="false" aria-label="${title}"></label>`;
 
 /** The page's bar for a new run: the run's name. The goal's heading under it names the workspace. */
-export const startTopHtml = () => `<div class="tm-bar-row"><span class="title-icon">${TEAM_ICON}</span><input class="files-title tm-caption" data-tm-field="${FIELD.caption}" data-draft="${form.draft}" value="${escapeHtml(form.caption)}" placeholder="New team run" aria-label="Run name" title="What the run is called in the sidebar" spellcheck="false"></div>`;
+export const startTopHtml = () => `<div class="tm-bar-row"><span class="title-icon">${TEAM_ICON}</span><input class="files-title tm-caption" data-tm-field="${FIELD.caption}" data-draft="${form.draft}" value="${escapeHtml(form.caption)}" placeholder="New team run" aria-label="Run name" title="What the run is called in the sidebar" spellcheck="false"><span class="files-tools tm-head-tools"><button class="pane-btn" data-tm-start="${ACT.cancel}" title="Cancel" aria-label="Cancel">${ICONS.closeWindow}</button></span></div>`;
 
 /**
  * Draws the page's bar for a new run; for the same draft its caption field stays as it is, so a redraw (a GitHub answer
