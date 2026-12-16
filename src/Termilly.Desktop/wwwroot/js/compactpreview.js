@@ -41,7 +41,7 @@ export function showPreview(menu, name, pick, asked = null, answer = null) {
   const choices = menuKey(menu) ? menu.choices : [];
   const typedKey = choices.length > 0 && answer ? menu.typed ?? '' : '';
   const html = `${headHtml(ask, name)}<div class="ask-body" data-no-enter>${bodyHtml(ask)}</div>`
-    + (choices.length ? choicesHtml(menu.title, choices, defaultChoice(ask, choices)) : '') + (typedKey ? typedHtml(typedKey) : '');
+    + (choices.length ? choicesHtml(menu.title, choices, defaultChoice(ask, choices)) : '') + (typedKey ? typedHtml(typedKey, { value: menu.typedText, checked: menu.typedChecked }) : '');
   /** @type {ReturnType<typeof setInterval> | undefined} */
   let timer;
   /** @type {Document | undefined} */

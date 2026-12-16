@@ -9,7 +9,8 @@ globalThis.window = /** @type {any} */ ({ addEventListener() {}, external: { rec
 globalThis.document = /** @type {any} */ ({ documentElement: { dataset: {} }, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] });
 globalThis.localStorage = /** @type {any} */ ({ getItem: () => null, setItem() {} });
 globalThis.addEventListener = () => {};
-const { readMenu, menuKey, keyedByWhatShows, previewLines, cardHtml, questionMenu, PROMPT_START } = await import('../../src/Termilly.Desktop/wwwroot/js/compactcard.js');
+const { readMenu, menuKey, keyedByWhatShows, previewLines, cardHtml, stepPointedIn, PROMPT_START } = await import('../../src/Termilly.Desktop/wwwroot/js/compactcard.js');
+const { questionMenu } = await import('../../src/Termilly.Desktop/wwwroot/js/compactaskmenu.js');
 
 test('a Claude Code permission prompt: its question, the command, and its three choices', () => {
   const menu = readMenu([
@@ -328,10 +329,10 @@ test('a question\'s "Type something else" row is where an answer is typed, not a
   assert.equal(menu?.typed, '3');
 });
 
-test('a question from the session file: its typed answer comes after its choices; none with several picks', () => {
+test('a question from the session file: its typed answer comes after its choices, with several picks too', () => {
   const options = [{ label: 'Tabs', description: null }, { label: 'Spaces', description: null }];
   assert.equal(questionMenu({ question: 'Tabs or spaces?', header: null, multi: false, options }).typed, '3');
-  assert.equal(questionMenu({ question: 'Which ones?', header: null, multi: true, options }).typed, undefined);
+  assert.equal(questionMenu({ question: 'Which ones?', header: null, multi: true, options }).typed, '3');
 });
 
 test('the card has a box for a typed answer, with the key that starts it', () => {
@@ -374,7 +375,7 @@ const MULTI_SCREEN = [
   '  ←/→ to switch · Space to toggle · Esc to cancel',
 ];
 
-test('a question with several picks: boxes ticked or not, its Next row, no typed answer', async () => {
+test('a question with several picks: boxes ticked or not, its Next row, its row for a typed answer', async () => {
   const menu = readMenu(MULTI_SCREEN);
   assert.equal(menu?.multi, true);
   assert.deepEqual(menu?.choices.map(c => [c.key, c.label, c.detail, c.checked]), [
@@ -383,7 +384,8 @@ test('a question with several picks: boxes ticked or not, its Next row, no typed
     ['3', 'Whole terminal', 'Everything on screen', false],
   ]);
   assert.equal(menu?.step, 'Next');
-  assert.equal(menu?.typed, undefined);
+  assert.equal(menu?.typed, '4');
+  assert.equal(menu?.typedChecked, false);
 });
 
 test('ticking a box makes it another menu, so a card drawn before it can\'t press its keys', () => {
@@ -413,7 +415,8 @@ test('the card for several picks: ticked boxes, and a button for the Next row', 
   assert.match(html, /class="cv-choice picked checked"[^>]*aria-pressed="true"[^>]*data-choice="1"/);
   assert.match(html, /class="cv-choice"[^>]*aria-pressed="false"[^>]*data-choice="2"/);
   assert.match(html, /<button class="cv-choice cv-step" data-step>Next<\/button>/);
-  assert.doesNotMatch(html, /data-choice="4"|cv-typed/);
+  assert.doesNotMatch(html, /data-choice="4"/);
+  assert.match(html, /data-typed="4"/);
 });
 
 test('a single pick question\'s card is as before: no boxes, no step', () => {
@@ -438,4 +441,18 @@ test('a Preview\'s choice doesn\'t press a box ticked or not since it opened', a
   const now = /** @type {any} */ ({ ...readMenu(MULTI_SCREEN.map(row => row.replace('2. [ ]', '2. [✔]'))), asked: 1 });
   assert.ok(!stillAsks(now, opened, '2'));
   assert.ok(stillAsks(now, opened, '3'));
+});
+
+test('the pointer on Next or Submit is found where the rest of the question has scrolled out of a short terminal', () => {
+  assert.ok(stepPointedIn(['           The text you are typing in the input box', '  ❯    Next', ' ↑ 5 more lines']));
+  assert.ok(stepPointedIn(['│ ❯    Submit │']));
+  assert.ok(!stepPointedIn(['       Next', '  ❯ 1. [ ] Apple']));
+  assert.ok(!stepPointedIn(['❯ Next steps for the build']));
+});
+
+test('the card\'s Next is lit with the pointer on it, and its typed box holds the words already in the row', () => {
+  const menu = /** @type {any} */ ({ ...readMenu(MULTI_SCREEN), stepPointed: true, typedText: 'Fig "ripe"', typedChecked: true });
+  const html = cardHtml(menu, 'Claude', { open: 'o', preview: 'p' });
+  assert.match(html, /<button class="cv-choice cv-step picked" data-step>Next<\/button>/);
+  assert.match(html, /<div class="cv-typed checked"[^>]*><kbd>4<\/kbd><input [^>]*value="Fig &quot;ripe&quot;"/);
 });
