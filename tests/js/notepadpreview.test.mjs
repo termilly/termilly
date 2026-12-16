@@ -121,9 +121,10 @@ test('a page that isn\'t Markdown always shows its text, whatever view it kept',
   assert.equal(mdViewOf(null), MD_VIEW.source);
 });
 
-test('the view switch has Source, Split and Preview, each with its icon', () => {
+test('the view switch has Markdown, Split and Source in that order, each with its icon', () => {
   const html = viewSwitchHtml();
-  for (const word of ['Source', 'Split', 'Preview']) assert.match(html, new RegExp(`>${word}</span>`));
+  const words = [...html.matchAll(/>(\w+)<\/span>/g)].map(m => m[1]);
+  assert.deepEqual(words, ['Markdown', 'Split', 'Source']);
   assert.equal(html.match(/<svg /g)?.length, 3);
 });
 

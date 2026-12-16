@@ -22,16 +22,16 @@ const STACKED_CLASS = 'md-stacked';
 const VIEW_ATTR = 'data-md-view';
 
 /**
- * The view switch's buttons, 16px at a 1px line on the pixel grid: a frame with a grid (Source), a frame split down
- * the middle (Split) and a frame with lines of text (Rich). Narrow, the switch shows these instead of its words.
+ * The view switch's buttons, 16px at a 1px line on the pixel grid: a frame with lines of text (Markdown), a frame
+ * split down the middle (Split) and a frame with a grid (Source). Narrow, the switch shows these instead of its words.
  */
 const VIEW_BUTTONS = Object.freeze([
-  { view: MD_VIEW.source, label: 'Source', title: 'Source: the Markdown',
-    icon: '<svg viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11"/><path d="M6.5 4.5v7M9.5 4.5v7M4.5 6.5h7M4.5 9.5h7"/></svg>' },
+  { view: MD_VIEW.rich, label: 'Markdown', title: 'Markdown: the page as it reads',
+    icon: '<svg viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11"/><path d="M3.5 5.5h6M3.5 8.5h9M3.5 10.5h7"/></svg>' },
   { view: MD_VIEW.split, label: 'Split', title: 'Split: the Markdown and the page as it reads',
     icon: '<svg viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11"/><path d="M8.5 2.5v11M3.5 5.5h3M3.5 7.5h3M10.5 5.5h2M10.5 7.5h2"/></svg>' },
-  { view: MD_VIEW.rich, label: 'Preview', title: 'Preview: the page as it reads',
-    icon: '<svg viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11"/><path d="M3.5 5.5h6M3.5 8.5h9M3.5 10.5h7"/></svg>' },
+  { view: MD_VIEW.source, label: 'Source', title: 'Source: the Markdown',
+    icon: '<svg viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11"/><path d="M6.5 4.5v7M9.5 4.5v7M4.5 6.5h7M4.5 9.5h7"/></svg>' },
 ]);
 
 /** The view switch, as mock-up A has it: words, icons when narrow (css/notepadmd.css). */
