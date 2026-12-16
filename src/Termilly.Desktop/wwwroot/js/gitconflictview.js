@@ -26,6 +26,8 @@ const { rightEl } = els;
 const GRID = '.mc-grid';
 /** How long typing pauses before what's settled is written. */
 const SAVE_AFTER_MS = 600;
+/** Space above an agent's suggestion card when it scrolls into view, as its margin in gitmerge.css. */
+const CARD_GAP_PX = 6;
 const CHEVRON_UP = '<svg viewBox="0 0 16 16"><path d="M3.5 10L8 5.5 12.5 10"/></svg>';
 /** The panes, as their data-mc-pane says. */
 const PANE = Object.freeze({ ours: 'ours', theirs: 'theirs', result: 'result' });
@@ -219,9 +221,24 @@ function fit(/** @type {HTMLTextAreaElement} */ box) {
 function scrollToConflict() {
   for (const at of rightEl.querySelectorAll('.mc-at')) {
     const card = at.previousElementSibling;
-    if (card?.classList.contains('mc-sug')) card.scrollIntoView({ block: 'start' });
+    if (card?.classList.contains('mc-sug')) showFromTop(/** @type {HTMLElement} */ (card));
     else at.scrollIntoView({ block: 'center' });
   }
+}
+
+/**
+ * Scrolls only the card's own pane (scrollIntoView also moves the panes around it), and again once the layout has
+ * settled, so the card's header is not left under the pane's top edge.
+ * @param {HTMLElement} card
+ */
+function showFromTop(card) {
+  const pane = /** @type {HTMLElement | null} */ (card.closest('.pv-scroll'));
+  if (!pane) return;
+  const place = () => {
+    pane.scrollTop += card.getBoundingClientRect().top - pane.getBoundingClientRect().top - CARD_GAP_PX;
+  };
+  place();
+  requestAnimationFrame(place);
 }
 
 /**

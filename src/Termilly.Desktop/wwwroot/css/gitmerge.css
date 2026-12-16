@@ -49,7 +49,7 @@
 .mc-edit { display: block; min-width: 0; height: 1.5em; margin: 0; padding: 0; border: 0; outline: 0; resize: none; overflow: hidden; background: transparent; color: inherit; font: inherit; line-height: inherit; white-space: pre; }
 .mc-edit::placeholder { color: var(--attention); opacity: 1; }
 .mc-pane .gw-diff.wrap .mc-edit { white-space: pre-wrap; }
-.mc-sug { position: sticky; left: 0; width: calc(100cqw - 16px); margin: 6px 8px; border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: var(--radius); background: var(--surface); overflow: hidden; scroll-margin-top: 6px; }
+.mc-sug { position: sticky; left: 0; width: calc(100cqw - 16px); margin: 6px 8px; border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
 .mc-sug-h { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--border); font: 600 12px var(--ui-font); color: var(--text); }
 .mc-sug-btns { margin-left: auto; display: flex; gap: 4px; }
 .mc-sug-why { padding: 6px 10px 8px; font: 12px/1.5 var(--ui-font); color: var(--text); white-space: normal; border-bottom: 1px solid var(--border); }
