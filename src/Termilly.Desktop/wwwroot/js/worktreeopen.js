@@ -4,7 +4,9 @@
 // names. Its repository's set-up command runs first; one that fails is noted, and the agent starts all the same (the
 // chat's card with its choices needs an agent running). The branch has a placeholder's name
 // ("agent/task-1") until the first prompt names it. A worktree that can't be made leaves the agent in the folder,
-// with a note. One closed with nothing in it is removed again (js/worktreeclose.js).
+// with a note. One closed with nothing in it is removed again (js/worktreeclose.js). A terminal asked for in a
+// worktree (the + menu's row button, js/newworktree.js) gets one the same way in any workspace, a shell too, on the
+// branch it was given.
 
 import { PAGE } from './protocol.js';
 import { request, send } from './host.js';
@@ -19,6 +21,7 @@ import { sameFolder } from './worktreeplacerules.js';
 
 /** @typedef {import('./worksinrules.js').SavedWorktree} SavedWorktree */
 /** @typedef {import('./worksinrules.js').ReopenedAgent} ReopenedAgent */
+/** @typedef {import('./worksinrules.js').AskedWorktree} AskedWorktree */
 
 /** What git and the host say of a branch or folder that's there already: the next name is tried. */
 const TAKEN = /already exists/i;
@@ -57,7 +60,7 @@ on(EVENTS.tabClosed, closed => {
  * is noted: the agent starts all the same.
  * @param {Tab} tab
  * @param {{ repo: string, path: string, branch: string }} made
- * @param {string} agent the agent that will start
+ * @param {string | null} agent the agent that will start; none for a shell
  * @returns {Promise<boolean>} false when the terminal was closed meanwhile
  */
 async function setUpAtOpen(tab, made, agent) {
@@ -67,7 +70,7 @@ async function setUpAtOpen(tab, made, agent) {
   settingUp.set(tab, made.path);
   const answer = await request(PAGE.worktreeSetup, { path: made.path, command }).finally(() => settingUp.delete(tab));
   if (!state.tabs.has(tab.id)) return false;
-  if (!answer.ok || answer.exitCode !== 0) showToast({ text: `The set-up command failed. ${agentKind(agent).short} starts anyway.` }, tab.view?.el.ownerDocument ?? document);
+  if (!answer.ok || answer.exitCode !== 0) showToast({ text: `The set-up command failed. ${agent ? agentKind(agent).short : 'The terminal'} starts anyway.` }, tab.view?.el.ownerDocument ?? document);
   return true;
 }
 
@@ -76,19 +79,24 @@ async function setUpAtOpen(tab, made, agent) {
  * be made) in the workspace's folder.
  * @param {Tab} tab
  * @param {Workspace} ws
- * @param {string} agent
+ * @param {string | null} agent none for a shell
+ * @param {AskedWorktree | null} [asked] the branch and base it was asked for in
  */
-async function place(tab, ws, agent) {
+async function place(tab, ws, agent, asked = null) {
   const doc = () => tab.view?.el.ownerDocument ?? document;
+  const who = agent ? 'This agent' : 'This terminal';
+  const base = asked && asked.base !== undefined ? asked.base : ws.worktreesFrom;
   const inUse = new Set([...state.tabs.values()].map(t => t.worktree?.path).filter(Boolean)).size;
   if (atLimit(inUse, state.settings.agents.worktreeLimit)) {
-    return void showToast({ text: `${inUse} worktrees are in use, the most Settings allow. This agent works in the folder.` }, doc());
+    return void showToast({ text: `${inUse} worktrees are in use, the most Settings allow. ${who} works in the folder.` }, doc());
   }
-  const made = await makePlaceholder(/** @type {string} */ (ws.cwd), ws.worktreesFrom);
-  if (!made.ok) return void showToast({ text: `The worktree couldn’t be made: ${made.message.replace(/\.$/, '')}. This agent works in the folder.` }, doc());
+  const folder = /** @type {string} */ (ws.cwd);
+  const made = asked?.branch ? await request(PAGE.worktreeCreate, { folder, branch: asked.branch, base: base || null }) : await makePlaceholder(folder, base);
+  if (!made.ok) return void showToast({ text: `The worktree couldn’t be made: ${made.message.replace(/\.$/, '')}. ${who} works in the folder.` }, doc());
   tab.startCwd = made.path;
   markWorktree(tab, made);
-  Object.assign(/** @type {NonNullable<Tab['worktree']>} */ (tab.worktree), { unnamed: true, ...(ws.worktreesFrom ? { base: ws.worktreesFrom } : {}) });
+  // Only an agent's placeholder is named by its first prompt: a shell has none, and a branch given stays.
+  Object.assign(/** @type {NonNullable<Tab['worktree']>} */ (tab.worktree), { ...(agent && !asked?.branch ? { unnamed: true } : {}), ...(base ? { base } : {}) });
   persist();
   if (state.tabs.has(tab.id) && await setUpAtOpen(tab, made, agent)) return;
   // Closed while it was made or set up (js/worktreeclose.js saw none yet, or one its command still wrote in): with
@@ -140,7 +148,7 @@ async function placeReopened(tab, ws, { agent, worktree }) {
 
 // A new terminal, before its shell starts.
 on(EVENTS.placing, placed => {
-  const { tab, plain, reopened } = /** @type {{ tab: Tab, plain: boolean, reopened: ReopenedAgent | null }} */ (placed);
+  const { tab, plain, reopened, asked } = /** @type {{ tab: Tab, plain: boolean, reopened: ReopenedAgent | null, asked: AskedWorktree | null }} */ (placed);
   const ws = wsById(tab.wsId);
   const profile = state.profiles.find(p => p.id === tab.profile);
   const agent = agentOfCommand(profile?.startCommand);
@@ -150,9 +158,9 @@ on(EVENTS.placing, placed => {
     tab.placing = Promise.resolve().then(() => placeReopened(tab, ws, reopened)).catch(() => {}).finally(() => { tab.placing = null; });
     return;
   }
-  if (!placedAtOpen({ workspace: ws.agentsWorkIn, agent, remote: isRemoteProfile(profile), plain })) return;
+  if (!placedAtOpen({ workspace: ws.agentsWorkIn, agent, remote: isRemoteProfile(profile), plain, asked: !!asked })) return;
   // Whatever goes wrong, its shell starts: in the folder then.
-  tab.placing = place(tab, ws, /** @type {string} */ (agent)).catch(() => {}).finally(() => { tab.placing = null; });
+  tab.placing = place(tab, ws, agent, asked).catch(() => {}).finally(() => { tab.placing = null; });
 });
 
 /**

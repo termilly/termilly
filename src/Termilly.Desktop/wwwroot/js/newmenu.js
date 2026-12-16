@@ -5,6 +5,8 @@
 // any of them, hosts included, in the one list.
 // The title bar's + makes things in the workspace in front; the + on a workspace's row in the sidebar, and New terminal
 // here in its right-click menu (this menu opens beside that one), in that one.
+// An agent's or shell's row has a branch button that opens it in a new worktree instead (Alt+Enter on the keyboard),
+// where the workspace is a repository here (js/newworktree.js).
 
 import { state, emit, on, wsById, defaultProfile, installedAgents, EVENTS } from './store.js';
 import { newMenuGroups } from './newkinds.js';
@@ -22,6 +24,7 @@ import { openPopover, closePopover, closeAll, placeAgain, showMenu, isOpen, SEPA
 import { teamRunMenuItems } from './teamrunmenu.js';
 import { addComputer } from './addcomputer.js';
 import { addConnection } from './ssh.js';
+import { offersWorktree, openInWorktree, IN_WORKTREE_TITLE } from './newworktree.js';
 
 /** @typedef {import('./popups.js').MenuEntry} MenuEntry */
 
@@ -146,7 +149,8 @@ function rowHtml({ name, profile, detail, make, icon, submenu }, i, q) {
     ${profile ? badgeHtml(profile) : `<span class="new-glyph">${icon}</span>`}
     <span class="menu-label">${markMatch(name, q, escapeHtml)}${detail ? `<span class="new-detail">${escapeHtml(detail)}</span>` : ''}</span>
     ${profile && profile.id === defaultProfile() ? '<span class="new-note new-default">Default</span>' : ''}
-    ${submenu ? '<span class="new-arrow">›</span>' : ''}</div>`;
+    ${submenu ? '<span class="new-arrow">›</span>' : ''}
+    ${profile && offersWorktree(profile, targetId()) ? `<button class="new-worktree" data-worktree tabindex="-1" title="${IN_WORKTREE_TITLE}" aria-label="${IN_WORKTREE_TITLE}">${ICONS.git}</button>` : ''}</div>`;
 }
 
 /** The groups' rows under their headings; the first heading says which workspace, when it isn't the one in front. @param {Group[]} groups @param {string} q */
@@ -230,13 +234,18 @@ export function makeOther(make, wsId = targetId()) {
   if (make === MAKE.sshHost) return addConnection();
 }
 
-/** Opens what the row at `i` says, or its submenu with the keys in it. @param {number} i */
-function openAt(i) {
+/**
+ * Opens what the row at `i` says, or its submenu with the keys in it.
+ * @param {number} i
+ * @param {boolean} [inWorktree] a profile's terminal in a new worktree, where that's offered
+ */
+function openAt(i, inWorktree = false) {
   const row = list.rows[i];
   if (!row) return;
   if (row.submenu) return openFlyout(i);
   closeAll();
-  if (row.profile) newTab({ profile: row.profile.id, wsId: targetId() });
+  if (row.profile && inWorktree && offersWorktree(row.profile, targetId())) void openInWorktree(row.profile, targetId());
+  else if (row.profile) newTab({ profile: row.profile.id, wsId: targetId() });
   else if (row.make) makeOther(row.make);
 }
 
@@ -290,7 +299,7 @@ input.addEventListener('input', () => {
   draw();
   items.querySelector(`.${SELECTED}`)?.scrollIntoView({ block: 'nearest' });
 });
-walkList({ input, list: items, row: ROW, cursor: () => list.cursor, count: () => list.rows.length, pick, enter: openAt });
+walkList({ input, list: items, row: ROW, cursor: () => list.cursor, count: () => list.rows.length, pick, enter: (i, e) => openAt(i, e.altKey) });
 input.addEventListener('keydown', e => {
   // Ctrl+Shift+digit opens a profile here too (js/main.js leaves the keys typed in a field alone).
   const digit = e.ctrlKey && e.shiftKey && !e.altKey ? DIGIT.exec(e.code)?.[1] : null;
@@ -338,5 +347,5 @@ items.addEventListener('click', e => {
   if (i === null) return;
   // The submenu pointing opened stays, and gets the keys.
   if (flyout && flyoutOpen(i)) flyoutRows(flyout.el)[0]?.focus();
-  else openAt(i);
+  else openAt(i, !!targetOf(e).closest('[data-worktree]'));
 });
