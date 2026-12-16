@@ -16,13 +16,14 @@ import { cardsHtml, showPictures } from './todofileview.js';
 import { isLongPaste, mention, pastedFiles, withMentions, TEXT_FILE } from './todofilenames.js';
 import { toastHere, TOAST } from './toasts.js';
 import { SavedBox, fitBox } from './savedbox.js';
+import { canSave, oneLine, wordsOf } from './todoedits.js';
 
 /** @typedef {import('./todo.js').ListRef} ListRef */
 /** @typedef {import('./todofiles.js').Attachment} Attachment */
 
 /** What its own buttons do (data-td). */
 export const PAGE_ACTION = Object.freeze({
-  back: 'back', attach: 'attach', tick: 'tick', removeStep: 'removeStep', sendBack: 'sendBack', cancelBack: 'cancelBack', sendNow: 'sendNow',
+  back: 'back', attach: 'attach', tick: 'tick', removeStep: 'removeStep', sendBack: 'sendBack', cancelBack: 'cancelBack', sendNow: 'sendNow', save: 'save',
 });
 
 /**
@@ -38,6 +39,7 @@ export const PAGE_ACTION = Object.freeze({
  * @property {(task: TodoTask) => string} notEditable why it can only be read (a team run holds it, or it's done); empty when it can be edited
  * @property {(change: { text?: string, details?: string | undefined }, id: string) => void} save
  * @property {(task: TodoTask, said: { words: string, files: string[] }) => boolean} sendBack
+ * @property {() => boolean} isNew whether the task was just made, so Save needs no change to save it
  * @property {() => boolean} undraft takes a task just made back into the add field, when it's still only that
  * @property {() => void} leave back to the list
  * @property {{ remove: string, more: string, pickTags: string }} actions the panel's own actions on its buttons
@@ -47,6 +49,7 @@ export const PAGE_ACTION = Object.freeze({
 const barButton = (action, title, icon) => `<button type="button" class="pane-btn" data-td="${action}" title="${title}" aria-label="${title}">${icon}</button>`;
 const ATTACH_BUTTON = `<button type="button" class="td-attach" data-td="${PAGE_ACTION.attach}" title="Attach files. Pasting or dropping them works too">${ICONS.clip}Attach</button>`;
 const ATTACH = `[data-td="${PAGE_ACTION.attach}"]`;
+const SAVE = `[data-td="${PAGE_ACTION.save}"]`;
 const CONTROL = '[data-td]';
 const DESCRIPTION = '.td-desc';
 /** The page's classes: shown beside the list, with no task on it, with one that can only be read, and with a done one. */
@@ -69,6 +72,7 @@ const skeleton = actions => `
     <div class="td-choices"></div>
     <div class="td-desc" tabindex="0" title="${CLICK_TO_CHANGE}"></div>
     <textarea class="td-desc td-desc-text" hidden spellcheck="false" placeholder="${DETAILS_HINT}. A line starting [ ] is a step, [x] a step done" aria-label="Details"></textarea>
+    <div class="td-save-row" hidden><button type="button" class="btn small primary" data-td="${PAGE_ACTION.save}" title="Save (Ctrl+Enter)">Save</button></div>
     <div class="td-issue-cards"></div>
     <div class="td-page-steps"></div>
     <div class="td-page-files"></div>
@@ -108,6 +112,9 @@ export class TaskPage {
   #drawn = new Map();
   /** @type {TodoTask | null} */
   #task = null;
+  /** The task's words when editing began, for whether Save has anything to save. */
+  /** @type {import('./todoedits.js').TaskWords | null} */
+  #editFrom = null;
 
   /**
    * @param {HTMLElement} el
@@ -127,7 +134,7 @@ export class TaskPage {
     this.title = /** @type {HTMLTextAreaElement} */ (part('.td-title'));
     const box = /** @type {HTMLTextAreaElement} */ (part('.td-desc-text'));
     this.replyBox = /** @type {HTMLTextAreaElement} */ (part('.td-reply-text'));
-    this.titleSaved = new SavedBox(this.title, text => this.#save({ text: text.replace(/\s*\n\s*/g, ' ').trim() }));
+    this.titleSaved = new SavedBox(this.title, text => this.#save({ text: oneLine(text) }));
     this.details = new SavedBox(box, (text, from) => this.#save({ details: keepTicks(text, from.trim(), (this.#task?.details ?? '').trim()).trim() || undefined }));
     this.#wire();
   }
@@ -152,14 +159,19 @@ export class TaskPage {
       if (view === this.at.desc && !targetOf(e).closest(LINK_SELECTOR)) this.type(this.#caretAt(e));
     });
     el.addEventListener('pointerdown', () => { this.#pressed = true; });
-    // Attach keeps the caret where the file's name goes.
-    el.addEventListener('mousedown', e => { if (targetOf(e).closest(ATTACH)) e.preventDefault(); });
+    // Attach keeps the caret where the file's name goes; Save keeps the box it saves, so the button stays under the click.
+    el.addEventListener('mousedown', e => { if (targetOf(e).closest(`${ATTACH}, ${SAVE}`)) e.preventDefault(); });
     for (const kind of ['pointerup', 'pointercancel']) el.addEventListener(kind, () => {
       this.#pressed = false;
       setTimeout(() => this.#maybeRead());
     });
     box.addEventListener('focusout', () => setTimeout(() => this.#maybeRead()));
-    title.addEventListener('focusout', () => { if (!title.value.trim() && this.#task) title.value = this.#task.text; });
+    title.addEventListener('focusout', () => {
+      if (!title.value.trim() && this.#task) title.value = this.#task.text;
+      setTimeout(() => this.#drawSave());
+    });
+    title.addEventListener('focusin', () => this.#drawSave());
+    for (const typedIn of [title, box]) typedIn.addEventListener('input', () => this.#drawSave());
     replyBox.addEventListener('input', () => {
       const reply = this.#replies.get(this.id ?? '');
       if (reply) reply.words = replyBox.value;
@@ -213,6 +225,7 @@ export class TaskPage {
   #leaveTask() {
     this.flush();
     this.#typing = false;
+    this.#editFrom = null;
     this.title.value = '';
     this.details.box.value = '';
   }
@@ -246,6 +259,26 @@ export class TaskPage {
     this.#put(at.history, historyHtml(task));
     this.#put(at.foot, parts.foot(task));
     at.foot.hidden = !this.#drawn.get(at.foot);
+    this.#drawSave();
+  }
+
+  /** Save shows while the title or description is typed in, and can be pressed once there's something to save. */
+  #drawSave() {
+    const row = find(this.el, '.td-save-row');
+    const task = this.#task;
+    const editing = !!task && !this.parts.notEditable(task) && (this.#typing || this.el.ownerDocument.activeElement === this.title);
+    row.hidden = !editing;
+    if (!editing || !task) return;
+    this.#editFrom ??= wordsOf(task.text, task.details);
+    const typed = wordsOf(this.title.value, this.#typing ? this.details.box.value : task.details);
+    /** @type {HTMLButtonElement} */ (find(row, SAVE)).disabled = !canSave({ isNew: this.parts.isNew(), from: this.#editFrom, typed });
+  }
+
+  /** Saves what's typed and goes back to the list (Save, Ctrl+Enter). */
+  save() {
+    this.read();
+    this.#editFrom = null;
+    this.parts.leave();
   }
 
   /** What its agents said, the files they attached to show it, and the ways on from Review. @param {TodoTask} task */
@@ -362,10 +395,8 @@ export class TaskPage {
     const ctrl = e.ctrlKey || e.metaKey;
     if (e.isComposing) return;
     if (e.key === 'Enter' && target === this.replyBox && ctrl) void this.sendNow();
-    else if (e.key === 'Enter' && ctrl && (target === this.title || target === this.details.box)) {
-      this.read();
-      this.parts.leave();
-    } else if (e.key === 'Enter' && (target === this.title || target === this.at.desc)) this.type();
+    else if (e.key === 'Enter' && ctrl && (target === this.title || target === this.details.box)) this.save();
+    else if (e.key === 'Enter' && (target === this.title || target === this.at.desc)) this.type();
     else if (e.key === 'Escape') {
       if (!this.#escape(target)) return;
       e.stopPropagation();

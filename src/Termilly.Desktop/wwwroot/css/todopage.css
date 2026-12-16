@@ -39,6 +39,9 @@ a.td-link:hover { text-decoration: underline; }
 .td-page.fixed .td-desc { border-color: transparent; cursor: default; }
 .td-desc-text { display: block; width: calc(100% + 16px); min-height: 94px; overflow: hidden; outline: none; resize: none; background: var(--bg); font-family: var(--ui-font); }
 .td-desc-text, .td-desc-text:hover { border-color: var(--accent); }
+/* Save under the title or description being typed in. */
+.td-save-row { display: flex; justify-content: flex-end; margin-top: 6px; }
+.td-save-row[hidden] { display: none; }
 .td-h { display: flex; gap: 6px; align-items: center; min-height: 24px; margin: 14px 0 6px; color: var(--muted); font-size: 11.5px; font-weight: 600; }
 .td-h > .td-attach { margin-left: auto; }
 .td-attach { display: inline-flex; gap: 4px; align-items: center; height: 24px; padding: 0 6px; border: 0; border-radius: 6px; background: none; color: var(--muted); font: 11.5px var(--ui-font); cursor: pointer; }

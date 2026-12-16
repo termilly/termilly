@@ -824,6 +824,7 @@ const page = new TaskPage(pageEl, {
     if (why) showToast({ text: `Not sent back. ${why}`, state: TOAST.failed });
     return !why;
   },
+  isNew: () => drafted !== null && page.id === drafted,
   undraft: () => undraft(),
   leave: () => leavePage(),
   actions: { remove: ACTION.remove, more: ACTION.more, pickTags: ACTION.pickTags },
@@ -1921,6 +1922,7 @@ const ON_TASK = Object.freeze({
   [PAGE_ACTION.sendBack]: () => page.beginReply(),
   [PAGE_ACTION.cancelBack]: () => page.cancelReply(),
   [PAGE_ACTION.sendNow]: () => void page.sendNow(),
+  [PAGE_ACTION.save]: () => page.save(),
   [FILE_ACTION.open]: (control, task) => openAttached(task.id, control.dataset.name ?? '', control.ownerDocument),
   [FILE_ACTION.remove]: control => page.remove(control.dataset.name ?? ''),
 });
