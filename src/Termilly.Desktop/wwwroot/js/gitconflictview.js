@@ -215,8 +215,13 @@ function fit(/** @type {HTMLTextAreaElement} */ box) {
   box.style.width = `${Math.max(box.scrollWidth, /** @type {HTMLElement} */ (box.parentElement).clientWidth - box.offsetLeft)}px`;
 }
 
+/** Centres the conflict in view; under an agent's suggestion the card's top comes first, so its header and buttons show. */
 function scrollToConflict() {
-  for (const at of rightEl.querySelectorAll('.mc-at')) at.scrollIntoView({ block: 'center' });
+  for (const at of rightEl.querySelectorAll('.mc-at')) {
+    const card = at.previousElementSibling;
+    if (card?.classList.contains('mc-sug')) card.scrollIntoView({ block: 'start' });
+    else at.scrollIntoView({ block: 'center' });
+  }
 }
 
 /**
