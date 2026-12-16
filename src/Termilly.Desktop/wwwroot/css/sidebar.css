@@ -264,8 +264,8 @@ button:is(.mc-row, .mc-ws) { width: 100%; text-align: left; }
 /* With no activity mark after it, the background mark keeps that mark's room (the 3px gap and the mark's 11px), so
    the marks of all rows stay in one column. */
 .tab-row .chips > .tasks-mark:last-child { margin-right: 14px; }
-/* The branch mark stands in the activity mark's place instead, centred in its 11px as the lock is. */
-.tab-row .chips > .wt-mark:last-child { margin: 0 -2px 0 -3px; }
+/* The branch mark stands in the activity mark's place instead: its 12px drawing is 11px wide, the mark's room. */
+.tab-row .chips > .wt-mark:last-child { margin: 0 -1px 0 0; }
 /* On a workspace's row: its agents get a worktree each. As near its name as the To do count is. */
 .ws-row > .ws-wt { margin-left: -1px; }
 .ws-row > .ws-wt + .note-mark { margin-left: 2px; }

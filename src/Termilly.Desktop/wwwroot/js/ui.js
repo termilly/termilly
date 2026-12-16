@@ -271,7 +271,7 @@ export const ICONS = {
     '.#..........',
     '............',
   ]),
-  /** The sidebar's git mark on a workspace row, whole pixels at 12px. */
+  /** The sidebar's git mark on a workspace or terminal row, whole pixels at 12px. */
   gitMark: smallPixelIconOfRows([
     '.###........',
     '#...#..###..',
