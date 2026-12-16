@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-const { DONE, DO, stateOf, actionsOf, summary, stateWord, warning, labelOf, rowLine, PROMPT, mergedNote, behindLine, againSummary } = await import('../../src/Termilly.Desktop/wwwroot/js/worktreedonerules.js');
+const { DONE, DO, stateOf, actionsOf, summary, stateWord, warning, labelOf, rowLine, PROMPT, mergedNote, behindLine, againSummary, holdsNew } = await import('../../src/Termilly.Desktop/wwwroot/js/worktreedonerules.js');
 
 /** A branch with two commits and three files, all committed, that merges cleanly. */
 const WORK = { branch: 'agent/move-terminal', base: 'main', from: 'aaa', head: 'bbb', commits: 2, files: [{ path: 'a.js', added: 4, removed: 1 }, { path: 'b.js', added: 1, removed: 0 }, { path: 'c.js', added: 9, removed: 0 }], uncommitted: 0, conflicts: [], exists: true };
@@ -114,4 +114,14 @@ test('a base that moved on says how far, for Update the branch', () => {
   assert.equal(behindLine({ ...WORK, behind: 4 }), 'main has 4 new commits');
   assert.equal(behindLine({ ...WORK, behind: 1 }), 'main has 1 new commit');
   assert.equal(behindLine({ ...WORK, behind: 0 }), '');
+});
+
+test('Keep working stays folded until the branch holds something new', () => {
+  assert.equal(holdsNew(WORK, WORK), false);
+  assert.equal(holdsNew(WORK, { ...WORK }), false);
+  assert.equal(holdsNew(WORK, { ...WORK, head: 'ccc', commits: 3 }), true);
+  assert.equal(holdsNew(WORK, { ...WORK, uncommitted: 1, editedAt: 5 }), true);
+  assert.equal(holdsNew({ ...WORK, uncommitted: 1, editedAt: 5 }, { ...WORK, uncommitted: 1, editedAt: 9 }), true);
+  assert.equal(holdsNew(null, WORK), true);
+  assert.equal(holdsNew(WORK, null), false);
 });

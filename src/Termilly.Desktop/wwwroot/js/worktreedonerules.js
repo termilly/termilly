@@ -53,6 +53,15 @@ export function stateOf({ work, busy, merged, pr }) {
 }
 
 /**
+ * Whether the branch holds something it didn't before: a new commit, or files changed (again) and not committed.
+ * Keep working folds the card until it does.
+ * @param {Work | null} before
+ * @param {Work | null} now
+ */
+export const holdsNew = (before, now) => !!now && (!before || now.head !== before.head
+  || now.uncommitted !== before.uncommitted || (now.editedAt ?? 0) !== (before.editedAt ?? 0));
+
+/**
  * The card's buttons in a state, the suggested one first.
  * @param {string} state
  * @param {Work} work
