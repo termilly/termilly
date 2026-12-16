@@ -6,7 +6,7 @@
 /* The badge at three times its pixels, so they stay square. */
 .badge.start-badge { width: 42px; height: 42px; border-radius: 10px; }
 .badge.start-badge svg { width: 42px; height: 42px; }
-.start-title { color: var(--text-strong); font-size: 14px; font-weight: 500; }
+.start-title { color: var(--text-strong); font-size: 14px; font-weight: 600; }
 .start-hint { color: var(--faint); font-size: var(--body-size); }
 .start-hint kbd { padding: 0 5px; border-radius: 4px; background: var(--hover); color: var(--muted); font: 11px/16px var(--ui-font); }
 .start-slow { color: var(--attention); font-size: var(--title-size); }

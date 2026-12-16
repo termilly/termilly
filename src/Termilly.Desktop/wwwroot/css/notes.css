@@ -52,7 +52,7 @@ textarea.field.note-text { flex: 1; width: 100%; min-height: 120px; resize: none
 .pane.env:not([data-activity="needs"]):not([data-activity="error"]) { border-color: var(--env); box-shadow: 0 0 0 var(--hairline) color-mix(in srgb, var(--env) 55%, transparent); }
 .pane.env .pane-header { background: color-mix(in srgb, var(--env) 14%, var(--header)); }
 .pane.env-tint .pane-body { background: color-mix(in srgb, var(--env) 6%, transparent); }
-.env-chip { flex: none; padding: 0 6px; border-radius: 4px; background: var(--env, #ff5c5c); color: #fff; font-size: 10px; font-weight: 700; letter-spacing: 0.06em; line-height: 16px; }
+.env-chip { flex: none; padding: 0 6px; border-radius: 4px; background: var(--env, #ff5c5c); color: #fff; font-size: 10px; font-weight: 400; letter-spacing: 0.06em; line-height: 16px; }
 .env-chip[hidden] { display: none; }
 .pane.env .env-chip { background: var(--env); }
 /* A straight line in the environment's colour beside the row: in the workspace's tree it lies on the tree's

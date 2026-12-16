@@ -59,7 +59,7 @@ body.detached-window :is(.files-head .np-sep, .pane-header .pane-sep, .pane-head
   margin: 0;
   color: var(--muted);
   font-size: var(--title-size);
-  font-weight: 500;
+  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
   transition: color 0.15s;

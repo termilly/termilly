@@ -24,7 +24,7 @@
 .td-tree-row.dim { color: var(--muted); }
 /* The list shown, as the workspace and terminal you're in are in the sidebar. */
 .td-tree-row.on { color: var(--text-strong); }
-.td-tree-row.on > .td-tree-name { font-weight: 500; }
+.td-tree-row.on > .td-tree-name { font-weight: 400; }
 /* A terminal starts where its workspace's name does. */
 .td-tree-row.depth1 { padding-left: 41px; }
 .td-tree-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -104,7 +104,7 @@
 .menu-icon .td-tick { stroke: var(--raised); }
 /* On Solid's chosen row the circle takes the text colour on the accent; its tick goes the accent's, to stay seen. */
 :root[data-menu-pick="solid"] .menu-row.picked .td-tick { stroke: var(--accent); }
-.td-st-name { font-size: var(--detail-size); font-weight: 500; }
+.td-st-name { font-size: var(--detail-size); font-weight: 400; }
 .td-where { color: var(--muted); font-size: var(--detail-size); }
 .td-text { overflow-wrap: anywhere; line-height: 20px; }
 .td-task.done .td-text { color: var(--muted); text-decoration: line-through; }
@@ -112,7 +112,7 @@
 .td-meta:empty { display: none; }
 .td-gh { margin-left: 4px; padding: 0; border: 0; background: none; color: var(--muted); font: 11px var(--mono); cursor: pointer; }
 .td-gh:hover { color: var(--text); text-decoration: underline; }
-.td-group { display: flex; align-items: center; gap: 4px; margin: 8px 6px 2px; color: var(--muted); font-size: var(--detail-size); font-weight: 500; }
+.td-group { display: flex; align-items: center; gap: 4px; margin: 8px 6px 2px; color: var(--muted); font-size: var(--detail-size); font-weight: 400; }
 .td-agent { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 11.5px; text-align: left; cursor: pointer; }
 button.td-agent:hover { text-decoration: underline; }
 .td-hidden-run { cursor: default; }
@@ -220,7 +220,7 @@ button.td-agent:hover { text-decoration: underline; }
 .tc-keep { display: flex; flex: 1; align-items: center; gap: 7px; color: var(--muted); font-size: var(--title-size); cursor: pointer; }
 .td-step { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: start; gap: 6px; min-height: 22px; color: var(--text); font-size: var(--title-size); }
 /* Over the user's own steps and over the team's tasks, when a task has both (js/todosteps.js). */
-.td-steps-head { margin: 8px 0 2px; color: var(--muted); font-size: var(--detail-size); font-weight: 500; }
+.td-steps-head { margin: 8px 0 2px; color: var(--muted); font-size: var(--detail-size); font-weight: 400; }
 .td-step-mark { display: inline-flex; height: 20px; padding: 0; border: 0; background: none; cursor: pointer; align-items: center; color: var(--muted); }
 .td-step-mark:disabled { cursor: default; }
 .td-step-mark:hover:enabled { color: var(--text); }
@@ -241,7 +241,7 @@ button.td-agent:hover { text-decoration: underline; }
 .td-bulk li:first-child { border-top: 0; }
 .td-bulk .td-chip { cursor: default; }
 .td-bulk-text { flex: 1 1 auto; min-width: 0; margin-right: 4px; overflow-wrap: anywhere; }
-.td-fold { display: flex; flex: 1; align-items: center; gap: 4px; min-width: 0; padding: 5px 6px; border: 0; background: none; color: var(--muted); font: inherit; font-size: var(--detail-size); font-weight: 500; text-align: left; cursor: pointer; }
+.td-fold { display: flex; flex: 1; align-items: center; gap: 4px; min-width: 0; padding: 5px 6px; border: 0; background: none; color: var(--muted); font: inherit; font-size: var(--detail-size); font-weight: 400; text-align: left; cursor: pointer; }
 .td-fold svg { width: 12px; height: 12px; fill: none; stroke: currentColor; }
 .td-fold-count { font-weight: 400; }
 .td-fold:hover { color: var(--text); }

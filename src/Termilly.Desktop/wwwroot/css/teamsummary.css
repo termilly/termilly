@@ -7,7 +7,7 @@
 .tm-sum-left { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .tm-sum-main { flex: 1; min-height: 0; min-width: 0; overflow-y: auto; padding: 16px 20px 20px; }
 .tm-sum-side { width: 320px; flex: none; overflow-y: auto; padding: 16px 18px; border-left: 1px solid var(--border); }
-.tm-sum-lab { margin: 18px 0 8px; color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.tm-sum-lab { margin: 18px 0 8px; color: var(--muted); font-size: 11px; font-weight: 400; letter-spacing: 0.06em; text-transform: uppercase; }
 .tm-sum-side > .tm-sum-lab:first-child { margin-top: 0; }
 .tm-sum-picked { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .tm-sum .ic svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; }
@@ -46,7 +46,7 @@
 
 /* Where the changes are: three places as cards, then the ticks and Finish the run. */
 .tm-fin-where { margin: 0 0 10px; color: var(--muted); font-size: var(--title-size); line-height: 1.45; }
-.tm-fin-where b { color: var(--text-strong); font-weight: 500; }
+.tm-fin-where b { color: var(--text-strong); font-weight: 600; }
 .tm-fin-opt { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 9px; cursor: pointer; }
 .tm-fin-opt:hover { border-color: var(--hover-border); }
 .tm-fin-opt.on { border-color: color-mix(in srgb, var(--accent) 60%, transparent); background: var(--accent-soft); }
@@ -72,7 +72,7 @@
 .tm-sdo-mark { display: grid; place-items: center; width: 18px; height: 18px; flex: none; margin-top: 1px; border: 1px solid var(--border-strong); border-radius: 50%; }
 .tm-sdo-mark svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.5; }
 .tm-sdo-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.tm-sdo-t b { color: var(--text-strong); font-size: var(--title-size); font-weight: 500; }
+.tm-sdo-t b { color: var(--text-strong); font-size: var(--title-size); font-weight: 600; }
 .tm-sdo-t i { color: var(--muted); font-size: 11.5px; font-style: normal; overflow-wrap: anywhere; }
 .tm-sdo.sdo-done .tm-sdo-mark { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok); }
 .tm-sdo.sdo-doing .tm-sdo-mark { border-top-color: var(--team); animation: tm-turn 0.9s linear infinite; }

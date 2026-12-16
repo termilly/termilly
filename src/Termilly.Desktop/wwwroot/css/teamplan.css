@@ -9,7 +9,7 @@
 .tm-panswered b { color: var(--text-strong); font-weight: 600; }
 .tm-plab-n { margin-left: 4px; color: var(--muted); font-weight: 400; letter-spacing: 0; text-transform: none; }
 .tm-pfrom { display: flex; align-items: center; gap: 6px; margin-top: 6px; color: var(--muted); font-size: var(--body-size); }
-.tm-pfrom b { color: var(--text); font-weight: 500; }
+.tm-pfrom b { color: var(--text); font-weight: 600; }
 .tm-pfrom-link { padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }
 .tm-pfrom-link:hover { color: var(--text); }
 /* A plan of one task that is the goal: one line, not the goal again (research/mockups/team-plan-tidy A). */

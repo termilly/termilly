@@ -71,7 +71,7 @@
 .inbox-group.errors .inbox-group-fold .name { color: var(--danger-text); }
 .inbox-group.done .inbox-group-fold .name { color: var(--ok); }
 /* Done or Errors on its own tab: the rows under their days, the first day's line with their Clear. */
-.inbox-day { display: flex; align-items: center; justify-content: space-between; height: 26px; padding-left: 6px; color: var(--muted); font-size: var(--detail-size); font-weight: 500; }
+.inbox-day { display: flex; align-items: center; justify-content: space-between; height: 26px; padding-left: 6px; color: var(--muted); font-size: var(--detail-size); font-weight: 400; }
 /* Where a row is from, after its name: a terminal's workspace, or who in a run. It gives way to the name first and
    ends in "…", so it stays clear of the row's ×. A seen finish or error is dimmed. */
 .inbox-where { display: inline-flex; flex: 0 10 auto; align-items: center; gap: 5px; min-width: 0; color: var(--muted); font-size: var(--detail-size); font-weight: 400; white-space: nowrap; }
@@ -83,7 +83,7 @@
 .inbox-day .inbox-group-clear { font-weight: 400; }
 .inbox-group + .inbox-group { margin-top: 4px; }
 .inbox-group-head { display: flex; align-items: center; gap: 4px; height: 28px; }
-.inbox-group-fold { display: flex; flex: 1; align-items: center; gap: 6px; min-width: 0; height: 100%; padding: 0 6px 0 2px; border-radius: 6px; color: var(--text); font-size: var(--title-size); font-weight: 500; text-align: left; white-space: nowrap; }
+.inbox-group-fold { display: flex; flex: 1; align-items: center; gap: 6px; min-width: 0; height: 100%; padding: 0 6px 0 2px; border-radius: 6px; color: var(--text); font-size: var(--title-size); font-weight: 400; text-align: left; white-space: nowrap; }
 .inbox-group-fold:hover, .inbox-group-fold:focus-visible { background: var(--hover); outline: none; }
 .inbox-group-fold .name { overflow: hidden; min-width: 0; text-overflow: ellipsis; }
 /* The chevron and Schedules' clock, at the size they're drawn for so they stay sharp. */
@@ -139,7 +139,7 @@
 .inbox-edge-tab:hover, .inbox-edge-tab:focus-visible { background: var(--hover); color: var(--text); outline: none; }
 .inbox-edge-tab svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
 .inbox-edge-tab .inbox-dot { width: 7px; height: 7px; margin: 0; box-shadow: none; }
-.inbox-edge-count { color: var(--text); font: 700 10px var(--ui-font); font-variant-numeric: tabular-nums; }
+.inbox-edge-count { color: var(--text); font: 600 10px var(--ui-font); font-variant-numeric: tabular-nums; }
 .inbox-peek {
   display: flex;
   gap: 9px;
@@ -158,7 +158,7 @@
 @media (prefers-reduced-motion: reduce) { .inbox-peek { animation: none; } }
 .inbox-peek-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .inbox-peek-from { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: var(--title-size); }
-.inbox-peek-from .name { overflow: hidden; color: var(--text-strong); font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.inbox-peek-from .name { overflow: hidden; color: var(--text-strong); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .inbox-peek-ws { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: var(--detail-size); white-space: nowrap; }
 .inbox-peek-ws .ws-dot { width: 7px; height: 7px; }
 .inbox-peek-says { display: -webkit-box; overflow: hidden; color: var(--text); font-size: var(--title-size); line-height: 1.4; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
@@ -217,7 +217,7 @@
 .inbox-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
 .inbox-title { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: var(--title-size); }
 .inbox-title .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.inbox-item.unread .inbox-title .name { color: var(--text-strong); font-weight: 500; }
+.inbox-item.unread .inbox-title .name { color: var(--text-strong); font-weight: 600; }
 .inbox-tag { padding: 0 5px; border-radius: 4px; background: var(--hover); color: var(--muted); font-size: var(--detail-size); }
 .inbox-age { margin-left: auto; color: var(--faint); font-size: var(--detail-size); font-variant-numeric: tabular-nums; }
 .inbox-detail {

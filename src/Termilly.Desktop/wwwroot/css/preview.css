@@ -99,7 +99,7 @@
 .hljs-addition { color: var(--ok); }
 .hljs-deletion { color: var(--danger-text); }
 .hljs-emphasis { font-style: italic; }
-.hljs-strong { font-weight: 700; }
+.hljs-strong { font-weight: 600; }
 
 .preview-pane { outline: none; }
 .preview-pane .pv-head { gap: 8px; cursor: default; }
@@ -243,6 +243,6 @@
 /* It stays in sight at the bottom while the ten rows above it scroll. */
 .change-row.change-all {
   position: sticky; bottom: 0; display: block; padding: 8px; border-top: 1px solid var(--border); border-radius: 0 0 8px 8px;
-  background: var(--raised); color: var(--accent); font-size: var(--title-size); font-weight: 600; text-align: center;
+  background: var(--raised); color: var(--accent); font-size: var(--title-size); font-weight: 400; text-align: center;
 }
 .change-row.change-all:hover, .change-row.change-all:focus { background: color-mix(in srgb, var(--accent) 12%, var(--raised)); }

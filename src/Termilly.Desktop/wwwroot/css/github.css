@@ -28,7 +28,7 @@
 .gh-state-icon { display: flex; flex: none; margin-top: 1px; color: var(--ok); }
 .gh-state-icon[data-state="closed"] { color: var(--muted); }
 .gh-row-text { display: flex; flex: 1; flex-direction: column; gap: 5px; min-width: 0; }
-.gh-row-title { display: -webkit-box; overflow: hidden; color: var(--text-strong); font-size: 13px; font-weight: 500; line-height: 1.4; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.gh-row-title { display: -webkit-box; overflow: hidden; color: var(--text-strong); font-size: 13px; font-weight: 600; line-height: 1.4; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
 .gh-row-labels { display: flex; flex-wrap: wrap; gap: 4px; }
 .gh-row-meta { overflow: hidden; color: var(--muted); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
 .gh-row-comments { display: flex; flex: none; align-items: center; gap: 4px; margin-top: 1px; color: var(--muted); font-size: 11.5px; }
@@ -39,7 +39,7 @@
 .gw-pages { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; }
 .gw-page { min-width: 28px; height: 28px; padding: 0 6px; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--text); font: inherit; font-size: var(--title-size); cursor: pointer; }
 .gw-page:hover:not(:disabled) { border-color: var(--border); background: var(--hover); }
-.gw-page.on { border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.gw-page.on { border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 400; }
 .gw-page:disabled { color: var(--faint); cursor: default; }
 .gw-page-gap { min-width: 16px; color: var(--muted); text-align: center; }
 .gw-page-note { margin-top: 6px; color: var(--muted); font-size: 11.5px; text-align: center; }
@@ -50,7 +50,7 @@
 .gh-issue-num { color: var(--muted); font-weight: 400; }
 .gh-issue-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 10px; color: var(--muted); font-size: var(--title-size); }
 .gh-issue-sub b { color: var(--text); font-weight: 600; }
-.gh-state { display: inline-flex; align-items: center; gap: 5px; padding: 3px 12px 3px 9px; border-radius: 14px; background: var(--ok); color: var(--on-accent); font-size: var(--title-size); font-weight: 600; }
+.gh-state { display: inline-flex; align-items: center; gap: 5px; padding: 3px 12px 3px 9px; border-radius: 14px; background: var(--ok); color: var(--on-accent); font-size: var(--title-size); font-weight: 400; }
 .gh-state[data-state="closed"] { background: var(--hover); color: var(--text); }
 .gh-labels { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 .gh-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
@@ -61,7 +61,7 @@
 .gh-post { flex: none; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); }
 .gh-post-head { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-bottom: 1px solid var(--border); border-radius: 8px 8px 0 0; background: var(--surface); color: var(--muted); font-size: var(--title-size); }
 .gh-post-head b { color: var(--text-strong); font-weight: 600; }
-.gh-avatar { display: grid; flex: none; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: hsl(var(--hue) 45% 42%); color: #fff; font-size: 11px; font-weight: 600; }
+.gh-avatar { display: grid; flex: none; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: hsl(var(--hue) 45% 42%); color: #fff; font-size: 11px; font-weight: 400; }
 .gh-badge { margin-left: auto; padding: 0 8px; border: 1px solid var(--border); border-radius: 10px; font-size: 11px; line-height: 18px; }
 .gh-none { color: var(--muted); font-style: italic; }
 

@@ -1,5 +1,6 @@
-// Tests for how bright the app's text is in every theme (css/base.css, js/themes.js): a sidebar name that isn't in use
-// is a step below the text and above details, and the faintest text is still readable on the sidebar and panels.
+// Tests for how bright the app's text is in every theme (css/base.css, js/themes.js): Dark and Light read faint as
+// muted; in every theme a sidebar name that isn’t in use is a step below the text
+// and above details. The faintest text is still readable on the sidebar and panels.
 // Run with: node --test tests/js/textcolors.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -21,17 +22,23 @@ async function baseVars(selector) {
   return Object.fromEntries([...all.slice(at, all.indexOf('\n}', at)).matchAll(/^ {2}(--[\w-]+): (#[0-9a-f]{6});/gm)].map(m => [m[1], m[2]]));
 }
 
-/** @param {string} name @param {Record<string, string>} vars */
-function checkSteps(name, vars) {
-  const ratios = STEPS.map(v => contrast(vars[v], vars['--surface']));
-  const said = `${name}: ${STEPS.map((v, i) => `${v} ${vars[v]} ${ratios[i].toFixed(2)}`).join(', ')}`;
+/** @param {string} name @param {Record<string, string | undefined>} vars @param {string[]} [steps] */
+function checkSteps(name, vars, steps = STEPS) {
+  const ratios = steps.map(v => contrast(String(vars[v]), String(vars['--surface'])));
+  const said = `${name}: ${steps.map((v, i) => `${v} ${vars[v]} ${ratios[i].toFixed(2)}`).join(', ')}`;
   assert.ok(ratios.every(r => r >= READABLE), said);
   assert.ok(ratios.every((r, i) => i === 0 || r < ratios[i - 1]), said);
 }
 
-test('Dark and Light: each kind of text is a step below the one before, and all are readable', async () => {
-  checkSteps('Dark', await baseVars(':root'));
-  checkSteps('Light', await baseVars(':root[data-theme="light"]'));
+/** Dark and Light: faint reads as muted; text, names and details each a readable step below the one before. */
+function checkThreeShades(/** @type {string} */ name, /** @type {Record<string, string>} */ vars) {
+  assert.equal(vars['--faint'], vars['--muted'], `${name}: faint as muted`);
+  checkSteps(name, { ...vars, '--faint': undefined }, ['--text', '--text-name', '--muted']);
+}
+
+test('Dark and Light: faint as muted, the other shades a step apart, and all readable', async () => {
+  checkThreeShades('Dark', await baseVars(':root'));
+  checkThreeShades('Light', await baseVars(':root[data-theme="light"]'));
 });
 
 test('every other theme too', () => {

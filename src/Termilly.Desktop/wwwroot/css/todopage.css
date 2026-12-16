@@ -28,7 +28,7 @@ a.td-link:hover { text-decoration: underline; }
 .td-title { display: block; box-sizing: border-box; width: 100%; padding: 0; border: 0; outline: none; overflow: hidden; resize: none; background: none; color: var(--text-strong); font: 600 16px/1.35 var(--ui-font); }
 .td-props { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0 12px; }
 .td-slot { display: contents; }
-.td-props .td-status { gap: 4px; width: auto; padding: 0 6px 0 2px; font: 600 11.5px var(--ui-font); }
+.td-props .td-status { gap: 4px; width: auto; padding: 0 6px 0 2px; font: 400 11.5px var(--ui-font); }
 .td-props .td-chip { display: inline-flex; gap: 3px; align-items: center; cursor: default; }
 .td-props .td-gh { margin-left: 0; }
 .td-hint { color: var(--muted); font-size: 11.5px; }

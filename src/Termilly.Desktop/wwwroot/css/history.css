@@ -16,8 +16,8 @@
 :root { --history-closed: #8b7bff; --history-earlier: #5aa9ff; --history-snapshot: #f2a33a; --history-commands: #4fbf67; --history-synced: #3fb8c2; }
 .hist-totals { display: flex; gap: 10px; margin-top: 6px; }
 .hist-total { flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
-.hist-lbl { color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; }
-.hist-val { margin-top: 3px; color: var(--text-strong); font-size: 17px; font-weight: 600; }
+.hist-lbl { color: var(--muted); font-size: 11px; font-weight: 400; letter-spacing: 0.05em; text-transform: uppercase; }
+.hist-val { margin-top: 3px; color: var(--text-strong); font-size: 17px; font-weight: 400; }
 .hist-sub { margin-top: 1px; overflow: hidden; color: var(--muted); font-size: var(--body-size); white-space: nowrap; text-overflow: ellipsis; }
 .link-btn { padding: 0; color: var(--accent); font-size: var(--body-size); font-weight: 400; }
 .link-btn:hover { text-decoration: underline; }
@@ -59,7 +59,7 @@
 .hist-pick.on .hist-check { border-color: var(--accent); background: var(--accent); }
 .hist-pick.on .hist-check::after { content: ''; width: 7px; height: 4px; margin-top: -2px; border: solid var(--on-accent); border-width: 0 0 1.5px 1.5px; transform: rotate(-45deg); }
 .hist-num { color: var(--muted); font-size: var(--body-size); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.hist-num b { color: var(--text); font-weight: 500; }
+.hist-num b { color: var(--text); font-weight: 600; }
 .hist-months { height: 24px; margin-left: 6px; }
 .hist-result { margin-top: 14px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); }
 .hist-result b { color: var(--text-strong); }

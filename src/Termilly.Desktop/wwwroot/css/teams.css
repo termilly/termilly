@@ -75,9 +75,9 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .tm-head-tools .btn { height: 28px; }
 /* 2px more padding below than above lifts the words and the bell 1px: the words look centred there, and the bell,
    whose drawing sits low in its box, lines up with them. */
-.tm-chip-needs { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px 2px; border-radius: 12px; background: var(--attention); color: var(--on-attention); font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+.tm-chip-needs { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px 2px; border-radius: 12px; background: var(--attention); color: var(--on-attention); font-size: 11.5px; font-weight: 600; white-space: nowrap; }
 .tm-chip-needs:hover { filter: brightness(1.08); }
-.tm-need, .tm-done, .tm-error { min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--attention); color: var(--on-attention); font-size: 10px; font-weight: 700; display: inline-grid; place-items: center; flex: none; }
+.tm-need, .tm-done, .tm-error { min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--attention); color: var(--on-attention); font-size: 10px; font-weight: 600; display: inline-grid; place-items: center; flex: none; }
 /* What's done: a count (the notification center's Done tab) or a done run's tick, as needs you's but green. */
 .tm-done { background: var(--ok); color: var(--on-ok); }
 .tm-done[role="img"] { width: 16px; padding: 0; }
@@ -160,13 +160,13 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .menu-empty { max-width: 260px; padding: 8px 10px 10px; color: var(--faint); font-size: var(--title-size); }
 
 /* You on the Map, as a square beside the members' agent badges (js/teamviews.js agentBadge). */
-.tm-tnum { color: var(--accent); font: 700 11.5px var(--mono); }
+.tm-tnum { color: var(--accent); font: 600 11.5px var(--mono); }
 .tm-task-after { display: inline-flex; gap: 3px; align-items: center; color: var(--faint); font-size: 11px; }
 
 /* The page's inside: a run, or a new run's form. */
 .tm-main { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
 .tm-main:focus { outline: none; }
-.tm-section { display: flex; align-items: center; justify-content: space-between; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.tm-section { display: flex; align-items: center; justify-content: space-between; color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
 .tm-sub { margin: 0; color: var(--muted); font-size: 13px; }
 .set-teams input[type="number"]::-webkit-inner-spin-button, .set-teams input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .set-teams input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
@@ -252,7 +252,7 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .tm-ask { border: 1px solid var(--ask-border); border-radius: 12px; background: linear-gradient(var(--ask-fill), var(--ask-fill)), var(--surface); padding: 11px 14px 12px; display: flex; flex-direction: column; gap: 7px; }
 .tm-ask-head { display: flex; gap: 8px; align-items: center; font-weight: 600; font-size: 13.5px; color: var(--text-strong); }
 .tm-needs.done { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
-.tm-needs { margin-left: auto; padding: 1px 8px; border-radius: 6px; background: color-mix(in srgb, var(--attention) 18%, transparent); color: var(--attention); font-size: 11px; font-weight: 600; }
+.tm-needs { margin-left: auto; padding: 1px 8px; border-radius: 6px; background: color-mix(in srgb, var(--attention) 18%, transparent); color: var(--attention); font-size: 11px; font-weight: 400; }
 .tm-ask-text { font-size: var(--title-size); color: var(--text); }
 .tm-plan-task { display: flex; gap: 9px; align-items: center; padding: 5px 8px; border-radius: 7px; background: var(--raised); font-size: var(--title-size); color: var(--text); }
 .tm-plan-title { flex: 1; min-width: 0; }

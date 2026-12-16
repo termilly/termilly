@@ -1,5 +1,5 @@
 // Keeps the page's text on one type system (css/base.css): sizes from --title-size, --body-size and --detail-size, the
-// two weights (regular and medium) and the theme's text colours. Each stylesheet's raw sizes, other weights and
+// two weights (regular and semibold) and the theme's text colours. Each stylesheet's raw sizes, other weights and
 // written-out text colours are counted; scripts/baselines/type.json holds the counts when the check began. The check
 // fails when a count grows (new text off the system) and when one shrinks, until the baseline is updated
 // (`node scripts/check-type.mjs --update`), so the baseline only ever comes down. `--report` lists every one found.
@@ -17,7 +17,7 @@ const REPORT = '--report';
 const RULES = Object.freeze({
   size: /(?:^|[;{\s])font-size:\s*[\d.]+(?:px|pt|rem)\b/g,
   shorthand: /(?:^|[;{\s])font:[^;}]*?[\d.]+(?:px|pt|rem)\b/g,
-  weight: /(?:^|[;{\s])(?:font-weight:\s*(?:[6-9]00|[1-3]00|bold|bolder|lighter)\b|font:\s*(?:[6-9]00|[1-3]00|bold)\s)/g,
+  weight: /(?:^|[;{\s])(?:font-weight:\s*(?:500|[7-9]00|[1-3]00|bold|bolder|lighter)\b|font:\s*(?:500|[7-9]00|[1-3]00|bold)\s)/g,
   colour: /(?:^|[;{\s])color:\s*(?:#[\da-f]{3,8}\b|(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\()/gi,
 });
 

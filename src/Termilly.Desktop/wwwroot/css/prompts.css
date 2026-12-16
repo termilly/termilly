@@ -26,7 +26,7 @@
 .step-row.step-is-tool.failed .step-mark { background: var(--danger); }
 .step-text { display: -webkit-box; overflow: hidden; color: var(--text); font-size: var(--title-size); line-height: 1.45; white-space: pre-wrap; word-break: break-word; -webkit-box-orient: vertical; -webkit-line-clamp: 8; }
 .step-row.step-is-tool .step-text { color: var(--muted); font: 12px/1.45 var(--mono); -webkit-line-clamp: 2; }
-.step-tool { color: var(--text); font-weight: 600; }
+.step-tool { color: var(--text); font-weight: 400; }
 .step-last { display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 9px; background: var(--accent-fill); color: var(--text); font: 600 10.5px/16px var(--ui-font); vertical-align: 1px; }
 /* Under a prompt: its steps, indented past the prompt's time. */
 .turn-steps { display: flex; flex-direction: column; margin: -2px 0 6px 34px; padding-left: 8px; border-left: 2px solid var(--border-strong); }

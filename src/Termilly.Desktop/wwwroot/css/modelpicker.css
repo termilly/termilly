@@ -5,7 +5,7 @@
 .effort-slider { outline: none; cursor: pointer; }
 .effort-slider[aria-disabled="true"] { cursor: default; opacity: 0.5; }
 .effort-top { display: flex; align-items: baseline; margin-bottom: 8px; }
-.effort-top b { font-weight: 500; }
+.effort-top b { font-weight: 600; }
 .effort-value { margin-left: auto; color: var(--accent); }
 .effort-track { position: relative; height: 16px; }
 .effort-rail, .effort-fill { position: absolute; left: 0; top: 7px; height: 2px; border-radius: 1px; }
