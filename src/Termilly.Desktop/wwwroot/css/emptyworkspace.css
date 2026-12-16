@@ -47,3 +47,10 @@
 .ew-gap { flex: 1; }
 .ew-link { display: inline-flex; align-items: center; gap: 6px; padding: 2px 0; color: var(--muted); font-size: var(--body-size); }
 .ew-link:hover { color: var(--text); }
+.ew-switch[aria-checked="true"] { color: var(--text); }
+.ew-switch[aria-checked="true"] .switch { background: var(--accent); }
+.ew-switch[aria-checked="true"] .switch span { transform: translateX(14px); }
+.ew-from { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 6px 0 8px; margin-left: -6px; border-radius: 6px; background: var(--chip); color: var(--text); font-size: var(--body-size); }
+.ew-from:hover, .ew-from.open { background: var(--chip-hover); }
+.ew-from span { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ew-from svg { width: 16px; height: 16px; stroke-width: 1; color: var(--muted); }
