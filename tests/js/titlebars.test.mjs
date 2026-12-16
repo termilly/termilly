@@ -109,6 +109,7 @@ test('the sidebar\'s git and To do marks are whole pixels drawn at 12px', async 
   }
   assert.match(read('js/sidebar.js'), /ICONS\.todoMark/);
   assert.match(read('js/workspaceworktrees.js'), /ICONS\.gitMark/);
+  assert.match(read('js/worktreeplace.js'), /ICONS\.gitMark/);
   assert.match(read('css/sidebar.css'), /svg\.px-icon-small\.px-icon-small \{ width: 12px; height: 12px; \}/);
 });
 
