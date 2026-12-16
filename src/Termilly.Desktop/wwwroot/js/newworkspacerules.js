@@ -55,8 +55,31 @@ export const CHECKED_OUT = '';
  */
 export function startChoices({ source, current, branches }) {
   if (source === SOURCE.clone) {
+    // Not answered yet: the clone checks out its default branch, and worktrees follow it.
+    if (!current && !branches.length) return [[CHECKED_OUT, DEFAULT_BRANCH]];
     const rest = branches.filter(b => b !== current);
     return [...(current ? [/** @type {[string, string]} */ ([current, `${current} (the default branch)`])] : []), ...rest.map(b => /** @type {[string, string]} */ ([b, b]))];
   }
   return [[CHECKED_OUT, current ? `The branch checked out (${current})` : 'The branch checked out'], ...branches.map(b => /** @type {[string, string]} */ ([b, b]))];
+}
+
+/** What "Worktrees start from" offers for a repository to clone that hasn't answered yet. */
+const DEFAULT_BRANCH = 'The default branch';
+
+/** What is known of the folder the dialog names: still looked at, a repository, or none. */
+export const REPO_STATE = Object.freeze({ looking: 'looking', repo: 'repo', none: 'none' });
+
+/** Said when worktrees are picked for a folder that is no repository: the workspace keeps the choice. */
+export const NOT_A_REPO_YET = 'Not a Git repository yet: agents work in the folder until it is.';
+
+/**
+ * Which rows under "Agents work in" show (it always does, and worktrees can be picked for any folder). The branch they
+ * start from needs a repository: a folder that is one, or any clone. A folder that is none says what happens instead.
+ * @param {{ source: string, worktree: boolean, repo: string }} at repo: REPO_STATE, of a folder
+ * @returns {{ from: boolean, notARepo: boolean }}
+ */
+export function worktreeRows({ source, worktree, repo }) {
+  if (!worktree) return { from: false, notARepo: false };
+  if (source === SOURCE.clone) return { from: true, notARepo: false };
+  return { from: repo === REPO_STATE.repo, notARepo: repo === REPO_STATE.none };
 }

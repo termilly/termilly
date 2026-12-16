@@ -31,3 +31,22 @@ test('worktrees of a repository to clone start from its default branch, or anoth
   assert.deepEqual(startChoices({ source: SOURCE.clone, current: 'main', branches: ['develop', 'main'] }), [['main', 'main (the default branch)'], ['develop', 'develop']]);
   assert.deepEqual(startChoices({ source: SOURCE.clone, current: null, branches: ['x'] }), [['x', 'x']]);
 });
+
+test('before a repository to clone answers, worktrees start from its default branch, whichever it is', () => {
+  assert.deepEqual(startChoices({ source: SOURCE.clone, current: null, branches: [] }), [[CHECKED_OUT, 'The default branch']]);
+});
+
+test('"Agents work in" can pick worktrees for any folder; the branch row needs a repository, a note says when there is none', async () => {
+  const { worktreeRows, REPO_STATE } = await import('../../src/Termilly.Desktop/wwwroot/js/newworkspacerules.js');
+  const rows = (source, worktree, repo) => worktreeRows({ source, worktree, repo });
+  for (const repo of Object.values(REPO_STATE)) {
+    assert.deepEqual(rows(SOURCE.folder, false, repo), { from: false, notARepo: false });
+    assert.deepEqual(rows(SOURCE.clone, false, repo), { from: false, notARepo: false });
+    // A clone is a repository: its branches show once its address answers, its default branch until then.
+    assert.deepEqual(rows(SOURCE.clone, true, repo), { from: true, notARepo: false });
+  }
+  assert.deepEqual(rows(SOURCE.folder, true, REPO_STATE.repo), { from: true, notARepo: false });
+  assert.deepEqual(rows(SOURCE.folder, true, REPO_STATE.none), { from: false, notARepo: true });
+  // While a typed folder is looked at, neither shows, so neither flickers.
+  assert.deepEqual(rows(SOURCE.folder, true, REPO_STATE.looking), { from: false, notARepo: false });
+});

@@ -1,7 +1,7 @@
 // @ts-check
 // New workspace's folder (rules: js/newworkspacerules.js): one on this computer, or a repository cloned for it
-// (RepoClone.cs: git signs in by itself, Termilly asks for no password). For a repository the dialog also asks where
-// the workspace's agents work, this folder or each in a worktree of their own, and which branch those start from.
+// (RepoClone.cs: git signs in by itself, Termilly asks for no password). The dialog also asks where the workspace's
+// agents work, this folder or each in a worktree of their own, and for a repository which branch those start from.
 
 import { PAGE } from './protocol.js';
 import { request, send } from './host.js';
@@ -11,12 +11,13 @@ import { escapeHtml } from './ui.js';
 import { field, find, targetOf, showError } from './dom.js';
 import { debounce } from './util.js';
 import { WORKS_IN, WORKSPACE_WORKS_IN_LABEL } from './worksinrules.js';
-import { SOURCE, SOURCE_LABEL, CREATE_LABEL, CLONING, repoName, cloneInto, parentOf, startChoices } from './newworkspacerules.js';
+import { SOURCE, SOURCE_LABEL, CREATE_LABEL, CLONING, REPO_STATE, NOT_A_REPO_YET, repoName, cloneInto, parentOf, startChoices, worktreeRows } from './newworkspacerules.js';
 
 /**
- * What the dialog knows of the folder: source: SOURCE; workIn: WORKS_IN; cloning: the folder a clone is going into;
- * parent: where clones go; named: the name the dialog itself gave, which the next address may replace.
- * @typedef {{ source: string, workIn: string, cloning: string | null, parent: string, named: string }} SourceForm
+ * What the dialog knows of the folder: source: SOURCE; workIn: WORKS_IN; repo: REPO_STATE, of the folder or address
+ * named; cloning: the folder a clone is going into; parent: where clones go; named: the name the dialog itself gave,
+ * which the next address may replace.
+ * @typedef {{ source: string, workIn: string, repo: string, cloning: string | null, parent: string, named: string }} SourceForm
  */
 
 /** Where the last clone went: the next one is offered beside it. */
@@ -28,7 +29,7 @@ const ADDRESS_PAUSE_MS = 600;
 const TYPED = 'yes';
 
 /** @returns {SourceForm} */
-export const newSourceForm = () => ({ source: SOURCE.folder, workIn: WORKS_IN.folder, cloning: null, parent: lastParent(), named: '' });
+export const newSourceForm = () => ({ source: SOURCE.folder, workIn: WORKS_IN.folder, repo: REPO_STATE.looking, cloning: null, parent: lastParent(), named: '' });
 
 function lastParent() {
   try { return localStorage.getItem(PARENT_KEY) ?? ''; } catch { return ''; }
@@ -57,11 +58,12 @@ export const sourceHtml = () => `
       </span>
     </label>`;
 
-/** Where the workspace's agents work, shown for a repository; and the branch their worktrees start from. */
+/** Where the workspace's agents work, for any folder; the branch their worktrees start from, for a repository. */
 export const worktreeRowsHtml = () => `
-    <div class="dialog-field" data-agents hidden>Agents work in
+    <div class="dialog-field" data-agents>Agents work in
       <span class="field-row">${segHtml(WORKSPACE_WORKS_IN_LABEL, WORKS_IN.folder, 'data-work-in')}</span>
     </div>
+    <p class="nw-no-repo" data-no-repo hidden>${NOT_A_REPO_YET}</p>
     <label class="dialog-field" data-from hidden>Worktrees start from
       <select class="field" name="from" aria-label="Worktrees start from"></select>
     </label>
@@ -69,23 +71,33 @@ export const worktreeRowsHtml = () => `
     <p class="dialog-error" data-source-error hidden></p>`;
 
 /**
- * Shows the worktree rows for a repository, with its branches; hides them for anything else.
+ * Shows the rows under "Agents work in" for what is known now: the branch choice, or the note of no repository.
  * @param {HTMLElement} dialog
  * @param {SourceForm} form
- * @param {{ current?: string | null, branches: string[] } | null} repo
+ */
+function showRows(dialog, form) {
+  const rows = worktreeRows({ source: form.source, worktree: form.workIn === WORKS_IN.worktree, repo: form.repo });
+  find(dialog, '[data-from]').hidden = !rows.from;
+  find(dialog, '[data-no-repo]').hidden = !rows.notARepo;
+}
+
+/**
+ * What is known of the folder or address named now, with the branches its worktrees can start from. Undefined: it is
+ * still looked at, and what was shown is of the one before, so it is gone until the answer comes.
+ * @param {HTMLElement} dialog
+ * @param {SourceForm} form
+ * @param {{ current?: string | null, branches: string[] } | null | undefined} repo null: no repository
  */
 function showRepo(dialog, form, repo) {
-  find(dialog, '[data-agents]').hidden = !repo;
-  find(dialog, '[data-from]').hidden = !repo || form.workIn !== WORKS_IN.worktree;
-  if (!repo) return;
+  form.repo = repo === undefined ? REPO_STATE.looking : repo ? REPO_STATE.repo : REPO_STATE.none;
+  showRows(dialog, form);
   const select = /** @type {HTMLSelectElement} */ (find(dialog, '[name=from]'));
-  select.innerHTML = startChoices({ source: form.source, ...repo }).map(([value, label]) => `<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`).join('');
+  select.innerHTML = startChoices({ source: form.source, ...(repo ?? { branches: [] }) }).map(([value, label]) => `<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`).join('');
   dropdown(select);
 }
 
 /**
- * Looks at what the dialog names (the folder, or the address to clone) and shows the worktree rows when it is a
- * repository. An answer that comes after the field changed again is dropped.
+ * Looks at what the dialog names (the folder, or the address to clone): whether it is a repository, and its branches. An answer that comes after the field changed again is dropped.
  * @param {HTMLElement} dialog
  * @param {SourceForm} form
  */
@@ -152,7 +164,7 @@ export function wireSource(dialog, form) {
     const path = await pickFolder(cwd.value);
     if (!path) return;
     cwd.value = path;
-    showRepo(dialog, form, null);
+    showRepo(dialog, form, undefined);
     look(dialog, form);
   });
   find(dialog, '[data-browse-into]').addEventListener('click', async () => {
@@ -166,12 +178,12 @@ export function wireSource(dialog, form) {
   // What was shown is of the folder or address before: gone until the new one answers, so it can't be created with.
   const lookAtFolder = debounce(() => look(dialog, form), FOLDER_PAUSE_MS);
   cwd.addEventListener('input', () => {
-    showRepo(dialog, form, null);
+    showRepo(dialog, form, undefined);
     lookAtFolder();
   });
   const lookAtAddress = debounce(() => look(dialog, form), ADDRESS_PAUSE_MS);
   url.addEventListener('input', () => {
-    showRepo(dialog, form, null);
+    showRepo(dialog, form, undefined);
     follow(dialog, form);
     lookAtAddress();
   });
@@ -181,8 +193,10 @@ export function wireSource(dialog, form) {
     if (!place) return;
     form.workIn = place;
     for (const o of dialog.querySelectorAll('[data-work-in] [data-value]')) o.classList.toggle('on', /** @type {HTMLElement} */ (o).dataset.value === place);
-    find(dialog, '[data-from]').hidden = place !== WORKS_IN.worktree;
+    showRows(dialog, form);
   });
+  // The folder the dialog starts on (none: the user's own) is looked at too, so worktrees picked for it say what happens.
+  look(dialog, form);
 }
 
 /**
@@ -233,11 +247,12 @@ export function stopClone(form) {
 
 /**
  * What the dialog says of the workspace's agents: where they work, and the branch their worktrees start from (none:
- * the one checked out). Nothing for a folder that is no repository.
+ * the one checked out). A folder that is no repository keeps the choice: its agents get worktrees once it is one.
  * @param {HTMLElement} dialog
  * @param {SourceForm} form
  */
 export function worktreeChoice(dialog, form) {
-  if (find(dialog, '[data-agents]').hidden || form.workIn !== WORKS_IN.worktree) return {};
-  return { agentsWorkIn: WORKS_IN.worktree, worktreesFrom: /** @type {HTMLSelectElement} */ (find(dialog, '[name=from]')).value || null };
+  if (form.workIn !== WORKS_IN.worktree) return {};
+  const from = find(dialog, '[data-from]').hidden ? null : /** @type {HTMLSelectElement} */ (find(dialog, '[name=from]')).value || null;
+  return { agentsWorkIn: WORKS_IN.worktree, worktreesFrom: from };
 }
