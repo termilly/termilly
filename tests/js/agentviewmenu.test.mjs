@@ -34,11 +34,13 @@ test('the menu: View (Termilly, Native), then Show (Minimal, Full, Custom), then
   assert.deepEqual(picked, [agentView.detailed, agentView.full]);
 });
 
-test('the styles each show the picture Settings has, the one in use picked', () => {
+test('Margin keeps its picture and the other styles use Draft icons', () => {
   const picked = [];
   const styles = menuOf(agentView.minimal, agentView.minimal, picked).find(i => i.label?.startsWith('Style')).submenu();
   assert.deepEqual(styles.map(s => s.label), ['Margin', 'Thread', 'Chapters', 'Small terminals']);
-  for (const s of styles) assert.match(s.icon, /class="style-pic"><svg viewBox="0 0 96 48"/);
+  assert.match(styles[0].icon, /class="style-pic"><svg viewBox="0 0 96 48"/);
+  for (const s of styles.slice(1)) assert.match(s.icon, /class="draft-icon"/);
+  for (const s of styles) assert.match(s.pickHint, /class="draft-icon"/);
   assert.equal(styles.find(s => s.label === 'Small terminals').picked, true);
   styles.find(s => s.label === 'Thread').action();
   assert.deepEqual(picked, [agentStyle.thread]);

@@ -182,6 +182,10 @@
   transition: background 0.12s, color 0.12s, opacity 0.12s;
 }
 .pane:hover .pane-btn, .pane.focused .pane-btn { opacity: 1; }
+/* A terminal's title bar icons are dim until the mouse is over the terminal or it has the focus, then bright like its
+   name. Stop keeps its red, and a hovered or open button its own colours. */
+:is(.pane:hover, .pane.focused) > .pane-header .pane-btn:not(.agent-stop-btn, :hover, .open) { color: var(--text); }
+.pane-header svg.draft-icon { shape-rendering: crispEdges; }
 .pane-btn:hover, .pane-btn.open { background: var(--hover); color: var(--text); opacity: 1; }
 /* Closing a terminal goes red, as the window's Close does (css/inbox.css .window-controls). */
 .pane-btn.close-btn:hover { background: var(--danger); color: #ffffff; }
@@ -197,6 +201,7 @@
 .pane-btn:is(.note-btn, .td-note-btn, .prompts-btn, .view-btn)[hidden] { display: none; }
 /* The agent view button (compact.js): the view's 16px icon and an 8px caret, both drawn for those sizes. */
 .pane-btn.view-btn { grid-auto-flow: column; gap: 1px; width: auto; padding: 0 3px; }
+.pane-btn > svg.draft-icon,
 .pane-btn.view-btn > svg { width: 16px; height: 16px; stroke-width: 1; }
 .view-caret { display: grid; }
 .view-caret svg { width: 8px; height: 8px; stroke-width: 1; }

@@ -53,9 +53,9 @@ const HEADER_HTML = `
       <button class="pane-btn prompts-btn" title="${PROMPTS_TITLE}" hidden>${ICONS.prompts}</button>
       <button class="pane-btn note-btn" hidden>${ICONS.todo}</button>
       <i class="pane-sep"></i>
-      <button class="pane-btn detach-btn" title="${DETACH_LABEL}">${ICONS.detach}</button>
-      <button class="pane-btn aside-btn" title="${SET_ASIDE_LABEL}">${ICONS.setAside}</button>
-      <button class="pane-btn close-btn" title="Close terminal (Ctrl+Shift+W)">${ICONS.closeWindow}</button>
+      <button class="pane-btn detach-btn" title="${DETACH_LABEL}">${ICONS.terminalDetach}</button>
+      <button class="pane-btn aside-btn" title="${SET_ASIDE_LABEL}">${ICONS.terminalAside}</button>
+      <button class="pane-btn close-btn" title="Close terminal (Ctrl+Shift+W)">${ICONS.terminalClose}</button>
     </span>`;
 
 setHeaderBuilder(tab => buildHeader(tab));

@@ -57,7 +57,7 @@ after(async () => { await app?.stop({ failed }); });
 
 step('a new setup starts with the layout switch, Recently closed, Themes and Discovered, in the row at the sidebar\'s foot', async () => {
   assert.deepEqual((await buttons()).saved, ['layout', 'history', 'theme', 'discovered']);
-  assert.deepEqual((await buttons()).names.map(n => n.replace(/:.*/, '')), ['Switch to Minimal', 'Recently closed', 'Themes', 'Discovered']);
+  assert.deepEqual((await buttons()).names.map(n => n.replace(/:.*/, '')), ['Switch to Minimal', 'Recently closed', 'Appearance', 'Discovered']);
 });
 
 step('Recently closed opens the closed list', async () => {
