@@ -34,7 +34,7 @@ import { linesParts, OPEN_TERMINAL, GOTO, CHANGES_BUTTON, COPY_REPLY, showsAgent
 import { picturesOf, takenWords, sendParts } from './pictureline.js';
 import { wirePictures, showPictures, shownPictures, removingPicture } from './compactpictures.js';
 import { lineLinks, clickLink, wireCtrl } from './compactlinks.js';
-import { readMenu, questionMenu, cardHtml, menuKey, stillAsks, keyedByWhatShows, PROMPT_START } from './compactcard.js';
+import { readMenu, questionMenu, cardHtml, menuKey, stillAsks, keyedByWhatShows, picksAnswer, PROMPT_START } from './compactcard.js';
 import { wireInput } from './compactinput.js';
 import { typedByTermilly } from './typedbytermilly.js';
 import { COMPOSER_HTML, INPUT, SEND_BUTTON, showSendOrStop, stopsShown, takesKeyboardOnShow, wireClickToBox } from './compactcomposer.js';
@@ -102,6 +102,8 @@ export const VIEW_BUTTON = '.view-btn';
 const ENTER = '\r';
 /** Esc, as a terminal sends it: stops the agent's turn. */
 const ESCAPE = '\x1b';
+/** Arrow down, as a terminal sends it: moves the agent's pointer down its menu. */
+const ARROW_DOWN = '\x1b[B';
 /** The view's class while its drawer shows the terminal's own rows under it. */
 const DRAWER_CLASS = 'drawer';
 /** The pane's class while it shows the compact view (the terminal is hidden under it). */
@@ -134,6 +136,10 @@ const PROMPT_STARTS = Object.freeze({ [AGENT_KIND.claude]: PROMPT_START.rule, [A
 const CARD = '.cv-card';
 /** A card's choice buttons: data-choice holds the key that picks it. */
 const CHOICE = '[data-choice]';
+/** A card's button for the row that goes on, under a question with several picks (Next, Submit). */
+const STEP = '[data-step]';
+/** The row a step's answers are sent from: the only question's (the others go on to the next question). */
+const SUBMIT_STEP = 'Submit';
 /** A choice picked on a card isn't pressed again on the same menu for this long (the agent takes a moment to move on). */
 const REPICK_MS = 2000;
 /** Within this many pixels of the bottom, the feed counts as following the newest line. */
@@ -574,6 +580,7 @@ function wireFeedClicks(tab, el) {
     const choice = /** @type {HTMLElement | null} */ (target.closest?.(CHOICE));
     const card = /** @type {HTMLElement | null} */ (target.closest?.(CARD));
     if (choice) pick(tab, choice.dataset.choice ?? '', card?.dataset.menu ?? '');
+    if (target.closest?.(STEP)) goOn(tab, card?.dataset.menu ?? '');
     if (target.closest?.(PREVIEW)) preview(tab, card?.dataset.menu ?? '');
     if (target.closest?.(ALLOW_ALL)) emit(EVENTS.allowAll, tab);
     for (const [button, allow] of PERMISSION_ANSWERS) if (target.closest?.(button)) emit(EVENTS.answerPermission, { tab, allow, doc: el.ownerDocument });
@@ -1410,8 +1417,36 @@ export function pick(tab, key, shown, opened = null) {
   const pointed = starting && !!menu.choices.find(choice => choice.key === key)?.picked;
   send(PAGE.input, { id: tab.id, data: pointed ? ENTER : key });
   if (starting && !pointed) confirmOncePointed(tab, key, now);
-  // Answered, as from the keyboard: no longer waiting. Not while Claude Code goes on to its next question or review.
-  if (menu.last !== false) agentInput(tab, key);
+  // Answered, as from the keyboard: no longer waiting. Not while Claude Code goes on to its next question or review,
+  // nor for a box ticked (the question waits for its Next or Submit row).
+  if (menu.last !== false && picksAnswer(menu)) agentInput(tab, key);
+}
+
+/**
+ * Presses a question's row that goes on (Next, Submit), under its choices with several picks, as the user would: the
+ * pointer moved down onto it, then Enter. Only while it's still the question the card showed, and once (as pick).
+ * @param {Tab} tab
+ * @param {string} shown the card's menu, by menuKey
+ */
+function goOn(tab, shown) {
+  if (!waitsForAnswer(tab) || tab.exited) return;
+  const menu = menuOf(tab);
+  const now = menu ? menuKey(menu) : '';
+  if (!menu?.step || !claim(tab, now, now === shown)) return;
+  // The pointer stops at the last row, the step's: more presses than rows are safe.
+  if (!menu.stepPointed) send(PAGE.input, { id: tab.id, data: ARROW_DOWN.repeat(menu.choices.length + 2) });
+  const until = Date.now() + POINTER_WAIT_MS;
+  const check = () => {
+    const at = tab.exited ? null : menuOf(tab);
+    if (!at || menuKey(at) !== now) return;
+    if (!at.stepPointed) {
+      if (Date.now() < until) setTimeout(check, POINTER_CHECK_MS);
+      return;
+    }
+    send(PAGE.input, { id: tab.id, data: ENTER });
+    if (menu.step === SUBMIT_STEP) agentInput(tab, ENTER);
+  };
+  check();
 }
 
 /** How often a start menu is looked at for its pointer to reach the choice picked, and for how long at most (ms). */

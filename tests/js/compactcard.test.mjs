@@ -356,3 +356,86 @@ test('Enter in the typed-answer box is the box\'s, not a dialog\'s (the notifica
   const html = cardHtml(/** @type {any} */ (readMenu(TYPED_ANSWER_SCREEN)), 'Claude', { open: 'o', preview: 'p' });
   assert.match(html, /<div class="cv-typed" data-no-enter>/);
 });
+
+// A question with several picks, as Claude Code 2.1.339 draws it: a box per choice, then a row that goes on to the
+// next question ("Next") or, for its only question, sends the answers ("Submit").
+const MULTI_SCREEN = [
+  '───────────────────────────────────────────────────────────────',
+  '  Ask  Which text ✔   When   Since when   Submit',
+  '  In the Chat view, which text gets dimmer while you type?',
+  '  ❯ 1. [✔] Prompt box text',
+  '           The text you are typing in the input box',
+  '    2. [ ] Chat above',
+  '           The messages already shown above the prompt box',
+  '    3. [ ] Whole terminal',
+  '           Everything on screen',
+  '    4. [ ] Type something else',
+  '       Next',
+  '  ←/→ to switch · Space to toggle · Esc to cancel',
+];
+
+test('a question with several picks: boxes ticked or not, its Next row, no typed answer', async () => {
+  const menu = readMenu(MULTI_SCREEN);
+  assert.equal(menu?.multi, true);
+  assert.deepEqual(menu?.choices.map(c => [c.key, c.label, c.detail, c.checked]), [
+    ['1', 'Prompt box text', 'The text you are typing in the input box', true],
+    ['2', 'Chat above', 'The messages already shown above the prompt box', false],
+    ['3', 'Whole terminal', 'Everything on screen', false],
+  ]);
+  assert.equal(menu?.step, 'Next');
+  assert.equal(menu?.typed, undefined);
+});
+
+test('ticking a box makes it another menu, so a card drawn before it can\'t press its keys', () => {
+  const ticked = MULTI_SCREEN.map(row => row.replace('2. [ ]', '2. [✔]'));
+  assert.notEqual(menuKey(/** @type {any} */ (readMenu(ticked))), menuKey(/** @type {any} */ (readMenu(MULTI_SCREEN))));
+});
+
+test('the only question with several picks: its Submit row, with the pointer on it', () => {
+  const menu = readMenu([
+    '───────────────────────────────────────────────────────────────',
+    '  Ask · Fruits',
+    '  Which fruits do you like?',
+    '    1. [ ] Apple',
+    '    2. [✔] Pear',
+    '    3. [ ] Plum',
+    '    4. [ ] Type something else',
+    '  ❯    Submit',
+    '  ↑/↓ to navigate · Enter to confirm · Esc to cancel',
+  ]);
+  assert.deepEqual(menu?.choices.map(c => c.checked), [false, true, false]);
+  assert.equal(menu?.step, 'Submit');
+  assert.equal(menu?.stepPointed, true);
+});
+
+test('the card for several picks: ticked boxes, and a button for the Next row', () => {
+  const html = cardHtml(/** @type {any} */ (readMenu(MULTI_SCREEN)), 'Claude', { open: 'o', preview: 'p' });
+  assert.match(html, /class="cv-choice picked checked"[^>]*aria-pressed="true"[^>]*data-choice="1"/);
+  assert.match(html, /class="cv-choice"[^>]*aria-pressed="false"[^>]*data-choice="2"/);
+  assert.match(html, /<button class="cv-choice cv-step" data-step>Next<\/button>/);
+  assert.doesNotMatch(html, /data-choice="4"|cv-typed/);
+});
+
+test('a single pick question\'s card is as before: no boxes, no step', () => {
+  const html = cardHtml(/** @type {any} */ (readMenu(TYPED_ANSWER_SCREEN)), 'Claude', { open: 'o', preview: 'p' });
+  assert.doesNotMatch(html, /aria-pressed|data-step/);
+});
+
+test('a pick answers the question unless it only ticks a box', async () => {
+  const { picksAnswer } = await import('../../src/Termilly.Desktop/wwwroot/js/compactcard.js');
+  assert.equal(picksAnswer(/** @type {any} */ (readMenu(MULTI_SCREEN))), false);
+  assert.equal(picksAnswer(/** @type {any} */ (readMenu(TYPED_ANSWER_SCREEN))), true);
+});
+
+test('a box ticked changes the key of a question whose start is off the screen too', () => {
+  const cut = (/** @type {string[]} */ rows) => menuKey(keyedByWhatShows(/** @type {any} */ ({ ...readMenu(rows), whole: null }), ['AskUserQuestion']));
+  assert.notEqual(cut(MULTI_SCREEN.map(row => row.replace('2. [ ]', '2. [✔]'))), cut(MULTI_SCREEN));
+});
+
+test('a Preview\'s choice doesn\'t press a box ticked or not since it opened', async () => {
+  const { stillAsks } = await import('../../src/Termilly.Desktop/wwwroot/js/compactcard.js');
+  const opened = /** @type {any} */ ({ ...readMenu(MULTI_SCREEN), asked: 1 });
+  const now = /** @type {any} */ ({ ...readMenu(MULTI_SCREEN.map(row => row.replace('2. [ ]', '2. [✔]'))), asked: 1 });
+  assert.ok(!stillAsks(now, opened, '2'));
+  assert.ok(stillAsks(now, opened, '3'));
+});

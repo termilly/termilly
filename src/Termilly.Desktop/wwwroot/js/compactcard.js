@@ -67,15 +67,25 @@ const TYPED_ROW = /^Type something(?: else)?\.?$/i;
 const TYPED_PLACEHOLDER = 'Type something else';
 /** Indented at least this much under a choice, a line belongs to it (a description, or its wrapped words). */
 const UNDER_CHOICE = 3;
+/** A box before a choice of a question with several picks ("[ ] Chat above", "[✔] Chat above"): a blank one is not ticked. */
+const CHECKBOX = /^\[(.)\]\s+(.+)$/;
+/**
+ * The row under a question with several picks that goes on: to the next question ("Next"), or sends the answers of
+ * the only one ("Submit"). The pointer may be on it.
+ */
+const STEP_ROW = /^\s*(?:[>❯›]\s*)?(Next|Submit)$/;
 
 /**
- * @typedef {{ key: string, label: string, detail: string, picked: boolean }} MenuChoice
- * @typedef {{ title: string, context: string[], choices: MenuChoice[], whole?: string | null, start?: number, prompt?: string[], cut?: boolean, shortened?: boolean, asked?: number, typed?: string }} Menu
+ * @typedef {{ key: string, label: string, detail: string, picked: boolean, checked?: boolean }} MenuChoice
+ *   checked: its box is ticked, in a question with several picks
+ * @typedef {{ title: string, context: string[], choices: MenuChoice[], whole?: string | null, start?: number, prompt?: string[], cut?: boolean, shortened?: boolean, asked?: number, typed?: string, multi?: boolean, step?: string, stepPointed?: boolean }} Menu
  *   whole: everything the prompt says, from where it starts (not cut for showing), which tells it from another; null
  *   when its start is off the lines read (keyedByWhatShows gives it one); start: the row of the screen the prompt
  *   starts on, -1 when that's off the screen; prompt: its lines above the choices as drawn, uncut, for its preview;
  *   cut: its start is lost, so prompt has only what shows; shortened: the agent drew it with lines left out; asked:
- *   which of the agent's questions it is, when known; typed: the key of its row where an answer is typed (TYPED_ROW)
+ *   which of the agent's questions it is, when known; typed: the key of its row where an answer is typed (TYPED_ROW);
+ *   multi: a question with several picks, whose keys tick boxes; step: the words of its row that goes on (STEP_ROW);
+ *   stepPointed: the pointer is on that row
  */
 
 /** What starts a prompt above its choices: Claude Code's rule, Codex's gap of blank lines, or either (a rule first). */
@@ -86,6 +96,13 @@ export const PROMPT_START = Object.freeze({ either: 'either', rule: 'rule', gap:
  * @param {string} line
  */
 const clean = line => line.replace(BOX, '').trimEnd();
+
+/**
+ * What a choice says, to tell one menu from another: its key, words and description, and its box ticked or not where
+ * it has one.
+ * @param {MenuChoice} c
+ */
+const choiceSays = c => (c.checked === undefined ? [c.key, c.label, c.detail] : [c.key, c.label, c.detail, c.checked]);
 
 /**
  * The menu at the bottom of a screen, or null when there's none: the last run of choices numbered from 1 with the
@@ -102,20 +119,44 @@ export function readMenu(lines, { screenTop = 0, startsAt = PROMPT_START.either 
   const rows = lines.map(clean);
   const first = lastFirstChoice(rows);
   if (first < 0) return null;
-  const { choices, end } = choicesFrom(rows, first);
+  const { choices, end, step } = choicesFrom(rows, first);
   // A menu left in the scrollback isn't the one on the screen.
   if (end < screenTop) return null;
-  // A menu the agent waits on has its pointer on one choice; a numbered list in its words has none.
-  if (choices.length < 2 || !choices.some(c => c.picked)) return null;
+  // A menu the agent waits on has its pointer on one choice (or on the row that goes on); a numbered list in its words has none.
+  if (choices.length < 2 || !(choices.some(c => c.picked) || step?.pointed)) return null;
   // A Codex approval is known by its title; without it (cut off, or one this doesn't know) its start isn't known.
   const codex = startsAt === PROMPT_START.gap ? codexHeader(rows, first) : null;
   const { title, context } = codex ? { title: codex.title, context: bodyAbove(rows, codex.end, first) } : questionAbove(rows, first);
   const start = codex ? codex.start : promptStart(rows, first, startsAt);
-  const whole = start < 0 ? null : JSON.stringify([rows.slice(start, first).map(r => r.trim()), choices.map(c => [c.key, c.label, c.detail])]);
+  const whole = start < 0 ? null : JSON.stringify([rows.slice(start, first).map(r => r.trim()), choices.map(choiceSays)]);
   const prompt = dedent(rows.slice(Math.max(start, 0), first));
-  const typed = choices.find(c => TYPED_ROW.test(c.label))?.key;
-  return { title, context, choices: choices.filter(c => c.key !== typed), ...(typed ? { typed } : {}), whole, start: start < screenTop ? -1 : start - screenTop, prompt, shortened: prompt.some(line => SHORTENED.test(line.trim())) };
+  const multi = choices.every(c => CHECKBOX.test(c.label));
+  const typed = multi ? undefined : choices.find(c => TYPED_ROW.test(c.label))?.key;
+  const picks = multi ? multiParts(choices, step) : { choices: choices.filter(c => c.key !== typed), ...(typed ? { typed } : {}) };
+  return { title, context, ...picks, whole, start: start < screenTop ? -1 : start - screenTop, prompt, shortened: prompt.some(line => SHORTENED.test(line.trim())) };
 }
+
+/**
+ * A question with several picks: its choices without their boxes, each ticked or not, and its row that goes on. Its row
+ * for a typed answer is left out: there the words are typed with the pointer on it, which the card doesn't do.
+ * @param {MenuChoice[]} choices
+ * @param {{ words: string, pointed: boolean } | null} step
+ * @returns {{ choices: MenuChoice[], multi: true, step?: string, stepPointed?: boolean }}
+ */
+function multiParts(choices, step) {
+  const boxed = choices.map(c => {
+    const [, mark, label] = /** @type {RegExpExecArray} */ (CHECKBOX.exec(c.label));
+    return { ...c, label, checked: mark !== ' ' };
+  });
+  return { choices: boxed.filter(c => !TYPED_ROW.test(c.label)), multi: true, ...(step ? { step: step.words, stepPointed: step.pointed } : {}) };
+}
+
+/**
+ * Whether pressing a choice's key answers the menu's question: not in a question with several picks, where it ticks
+ * a box and the question waits for its Next or Submit row.
+ * @param {Menu} menu
+ */
+export const picksAnswer = menu => !menu.multi;
 
 /**
  * The line the last menu's first choice ("1.") is on, without the box it may be drawn in; -1 when there's none.
@@ -148,7 +189,7 @@ export function dedent(lines) {
  */
 export function keyedByWhatShows(menu, about) {
   if (menu.whole !== null) return menu;
-  return { ...menu, cut: true, whole: JSON.stringify([about, menu.prompt ?? menu.context, menu.choices.map(c => [c.key, c.label, c.detail])]) };
+  return { ...menu, cut: true, whole: JSON.stringify([about, menu.prompt ?? menu.context, menu.choices.map(choiceSays)]) };
 }
 
 /** The preview's first line for a prompt whose start wasn't found (further up, or no longer in the terminal). */
@@ -266,7 +307,8 @@ function lastFirstChoice(rows) {
  * draws "Chat about this" under a rule); the menu ends at a hint, or at anything that isn't a choice after them.
  * @param {string[]} rows
  * @param {number} first
- * @returns {{ choices: MenuChoice[], end: number }} end: the last line they take
+ * @returns {{ choices: MenuChoice[], end: number, step: { words: string, pointed: boolean } | null }} end: the last
+ *   line they take; step: the row that goes on, under a question with several picks (STEP_ROW), which ends them
  */
 function choicesFrom(rows, first) {
   /** @type {MenuChoice[]} */
@@ -277,6 +319,8 @@ function choicesFrom(rows, first) {
     const text = row.trim();
     const found = CHOICE.exec(row);
     const last = choices[choices.length - 1];
+    const step = last && CHECKBOX.test(last.label) ? STEP_ROW.exec(row.trimEnd()) : null;
+    if (step) return { choices, end: i, step: { words: step[1], pointed: POINTER.test(row) } };
     if (found && (!last || Number(found[1]) > Number(last.key))) {
       choices.push({ key: found[1], label: found[2], detail: '', picked: POINTER.test(row) });
       end = i;
@@ -289,7 +333,7 @@ function choicesFrom(rows, first) {
       end = i;
     }
   }
-  return { choices, end };
+  return { choices, end, step: null };
 }
 
 /**
@@ -400,7 +444,8 @@ export function cardHtml(menu, name, classes, allowAll = '', permission = false)
  * A choice's button: its number and words, and what it says under them.
  * @param {MenuChoice} choice
  */
-export const choiceHtml = choice => `<button class="cv-choice${choice.picked ? ' picked' : ''}" data-choice="${choice.key}" title="${escapeHtml(choice.detail || choice.label)}">`
+export const choiceHtml = choice => `<button class="cv-choice${choice.picked ? ' picked' : ''}${choice.checked ? ' checked' : ''}"`
+  + `${choice.checked === undefined ? '' : ` aria-pressed="${choice.checked}"`} data-choice="${choice.key}" title="${escapeHtml(choice.detail || choice.label)}">`
   + `<kbd>${choice.key}</kbd>${escapeHtml(choice.label)}${choice.detail ? `<small>${escapeHtml(choice.detail)}</small>` : ''}</button>`;
 
 /**
@@ -417,7 +462,7 @@ export function stillAsks(now, opened, key) {
   if (!now || !is || !was) return false;
   if (menuKey(now) === menuKey(opened)) return true;
   return opened.asked !== undefined && now.asked === opened.asked && asking(now) === asking(opened)
-    && is.label === was.label && is.detail === was.detail;
+    && is.label === was.label && is.detail === was.detail && is.checked === was.checked;
 }
 
 /**
@@ -434,7 +479,7 @@ const asking = menu => JSON.stringify([menu.title, menu.prompt ?? menu.context])
  */
 export function menuKey(menu) {
   if (menu.whole === null) return '';
-  const said = menu.whole ?? JSON.stringify([menu.title, menu.context, menu.choices.map(c => [c.key, c.label, c.detail])]);
+  const said = menu.whole ?? JSON.stringify([menu.title, menu.context, menu.choices.map(choiceSays)]);
   // Which question it is, where that's known: the next one may say the same, and a card left over mustn't answer it.
   const steady = said.replace(TICKING, '');
   const text = menu.asked === undefined ? steady : `${menu.asked}#${steady}`;
@@ -457,10 +502,11 @@ function menuCardHtml(menu, name, classes, allowAll) {
   const key = menuKey(menu);
   const choices = key ? menu.choices.map(choiceHtml).join('') : '';
   const typed = key && menu.typed ? typedHtml(menu.typed) : '';
+  const step = key && menu.step ? `<button class="cv-choice cv-step" data-step>${escapeHtml(menu.step)}</button>` : '';
   const preview = key ? `<button class="${classes.preview}" title="All the prompt says">Preview</button>` : '';
   const tools = `${allowAll}${preview}<button class="${classes.open}">Open terminal</button>`;
   return `<div class="cv-card" data-menu="${key}"><div class="cv-question">${menu.title ? escapeHtml(menu.title) : `${name} asks`}</div>`
-    + `${context ? `<div class="cv-context">${context}</div>` : ''}<div class="cv-choices">${choices}${tools}</div>${typed}</div>`;
+    + `${context ? `<div class="cv-context">${context}</div>` : ''}<div class="cv-choices">${choices}${step}${tools}</div>${typed}</div>`;
 }
 
 /**
