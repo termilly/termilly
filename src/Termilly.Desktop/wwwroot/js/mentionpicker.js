@@ -14,6 +14,8 @@ const TITLE = '.mp-title';
 const PX = 'px';
 const DIALOG = 'dialog';
 const BOX = 'border-box';
+/** What the list says when nothing matches. */
+export const NO_MATCHES = 'No matching items';
 
 /** Mirror the textarea's wrapping up to the caret, including scrolling and the rest of its current word.
  * @param {HTMLTextAreaElement} input
@@ -64,6 +66,8 @@ export class MentionPicker {
   start = 0;
   end = 0;
   typed = '';
+  empty = NO_MATCHES;
+  loading = false;
 
   /** @param {HTMLTextAreaElement} input @param {HTMLElement} view */
   constructor(input, view) {
@@ -141,9 +145,15 @@ export class MentionPicker {
     if (this.dialog.open) place(this.dialog, this.panel.getBoundingClientRect(), true);
   }
 
-  /** @param {string} title @param {Choice[]} rows @param {number} start @param {string} typed */
-  show(title, rows, start, typed) {
+  /**
+   * @param {string} title @param {Choice[]} rows @param {number} start @param {string} typed
+   * @param {string} [empty] what an empty list says
+   * @param {boolean} [loading] whether the rows are still coming (fill brings them): Enter waits for them
+   */
+  show(title, rows, start, typed, empty = NO_MATCHES, loading = false) {
     this.rows = rows;
+    this.empty = empty;
+    this.loading = loading;
     this.start = start;
     this.end = this.input.selectionStart;
     this.typed = typed;
@@ -156,12 +166,22 @@ export class MentionPicker {
     this.render();
   }
 
+  /** Rows that came later (loaded) for the open list; what's typed and filtered stays. @param {Choice[]} rows @param {string} [empty] */
+  fill(rows, empty = NO_MATCHES) {
+    if (!this.panel.matches(OPEN)) return;
+    this.rows = rows;
+    this.empty = empty;
+    this.loading = false;
+    this.render();
+  }
+
   close() {
     this.resize.disconnect();
     if (!this.panel.matches(OPEN) && !this.dialog.open && !this.list.childElementCount) return;
     this.dialog.close();
     if (this.panel.matches(OPEN)) this.panel.hidePopover();
     this.tags.clear();
+    this.loading = false;
     this.search.hidden = true;
     this.search.value = '';
     this.rows = this.matches = [];
@@ -185,7 +205,7 @@ export class MentionPicker {
     clear.textContent = `Clear filters (${tags.size})`;
     list.innerHTML = this.matches.map((p, i) => `<div data-mention="${i}" class="${i ? '' : 'on'}">
       <div>${escapeHtml(p.text)}</div><small>${escapeHtml([p.detail, ...p.tags].filter(Boolean).join(' · '))}</small></div>`).join('')
-      || '<small>No matching items</small>';
+      || `<small>${escapeHtml(this.empty)}</small>`;
     list.scrollTop = 0;
     this.position();
   }
@@ -202,6 +222,8 @@ export class MentionPicker {
     } else if (e.target !== this.input && e.target !== this.search) {
       return false;
     } else if (e.key === 'Enter' && !e.shiftKey) {
+      // Enter while the rows load would send the half-typed prompt.
+      if (this.loading) return true;
       if (!this.matches.length) {
         if (e.target === this.input) this.close();
         return false;

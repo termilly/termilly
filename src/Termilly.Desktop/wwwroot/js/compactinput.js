@@ -15,6 +15,9 @@ import { BACK_TAB } from './compactmoderules.js';
 import { SNIPPET_WORD, promptPicks, usePrompt, taskPicks, taskWordPicks, withTask } from './compactsnippets.js';
 import { TODO_WORD } from './todomention.js';
 import { MentionPicker } from './mentionpicker.js';
+import { ISSUE_WORD } from './issuemention.js';
+import { IssueMentions } from './compactissues.js';
+import { isRemote } from './store.js';
 import { promptHistory } from './prompthistory.js';
 
 /** The keys that go to the agent from an empty box, as its terminal would get them. */
@@ -57,7 +60,7 @@ const COMMANDS = Object.freeze({
 
 /**
  * @typedef {{ value: string, label: string, detail: string }} Pick
- * @typedef {{ tab: Tab, input: HTMLTextAreaElement, mentions: MentionPicker, list: HTMLElement, picks: Pick[], at: number,
+ * @typedef {{ tab: Tab, input: HTMLTextAreaElement, mentions: MentionPicker, issues: IssueMentions, list: HTMLElement, picks: Pick[], at: number,
  *   word: { kind: string, start: number } | null, timer: number, asked: number, leftTodo: boolean,
  *   history: ReturnType<typeof promptHistory>, recalling: boolean }} InputState
  * @typedef {{ submit: () => void, passKey: (data: string) => void, agent: () => string | null, folder: () => string | null,
@@ -74,8 +77,9 @@ const COMMANDS = Object.freeze({
  */
 export function wireInput(tab, el, hooks) {
   const input = /** @type {HTMLTextAreaElement} */ (find(el, INPUT));
+  const mentions = new MentionPicker(input, el);
   /** @type {InputState} */
-  const s = { tab, input, mentions: new MentionPicker(input, el), list: find(el, '.cv-picks'), picks: [], at: 0, word: null, timer: 0, asked: 0, leftTodo: false, history: promptHistory(), recalling: false };
+  const s = { tab, input, mentions, issues: new IssueMentions(mentions), list: find(el, '.cv-picks'), picks: [], at: 0, word: null, timer: 0, asked: 0, leftTodo: false, history: promptHistory(), recalling: false };
   input.addEventListener('keydown', e => onKey(s, e, hooks));
   input.addEventListener('input', () => {
     if (!s.recalling) s.history.typed();
@@ -175,6 +179,13 @@ function listKey(s, e) {
 }
 
 /**
+ * Where a picker's word (todo:, gitissue:) starts: after the space before it.
+ * @param {string} before the text before the caret
+ * @param {RegExpExecArray} word
+ */
+const wordStart = (before, word) => before.length - word[0].length + word[1].length;
+
+/**
  * The word at the caret: a command or a file to offer, or none (the list closes).
  * @param {InputState} s
  * @param {InputHooks} hooks
@@ -185,18 +196,23 @@ function findWord(s, hooks) {
   const file = FILE_WORD.exec(before);
   const snippet = SNIPPET_WORD.exec(before);
   const taskWord = TODO_WORD.exec(before);
+  const issueWord = ISSUE_WORD.exec(before);
   const todo = taskPicks(s.input.value);
   if (!todo.length) s.leftTodo = false;
   const tasks = s.leftTodo ? [] : todo;
   clearTimeout(s.timer);
-  if (!taskWord || snippet) s.mentions.close();
+  if (!issueWord || snippet) s.issues.forget();
+  if (!(taskWord || issueWord) || snippet) s.mentions.close();
   if (snippet) {
     s.word = { kind: WORD.snippet, start: 0 };
     show(s, promptPicks(s.tab, snippet[1]));
   } else if (taskWord) {
     close(s);
-    const start = before.length - taskWord[0].length + taskWord[1].length;
-    s.mentions.show('To do', taskWordPicks(), start, taskWord[2]);
+    s.mentions.show('To do', taskWordPicks(), wordStart(before, taskWord), taskWord[2]);
+  } else if (issueWord) {
+    close(s);
+    // gh runs on this computer: a remote terminal's folder is on its server.
+    s.issues.offer(isRemote(s.tab) ? null : hooks.folder(), wordStart(before, issueWord), issueWord[2]);
   } else if (command) {
     s.word = { kind: WORD.command, start: 0 };
     const typed = `/${command[1]}`.toLowerCase();
