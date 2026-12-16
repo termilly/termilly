@@ -35,7 +35,7 @@ const offered = ws => !!ws.cwd && !!repoOf(ws.cwd) && !ws.team && !ws.remote && 
  */
 export function workspaceWorktreeMarkHtml(ws) {
   if (!worktreesOn(ws) || !offered(ws)) return '';
-  return `<span class="wt-mark ws-wt" title="${escapeHtml(`New agents here get a worktree of their own, from ${ws.worktreesFrom || FOLLOWS.toLowerCase()}`)}">${ICONS.git}</span>`;
+  return `<span class="wt-mark ws-wt" title="${escapeHtml(`New agents here get a worktree of their own, from ${ws.worktreesFrom || FOLLOWS.toLowerCase()}`)}">${ICONS.gitMark}</span>`;
 }
 
 /**

@@ -96,8 +96,20 @@ test('the small To do marks keep the line drawing', async () => {
   await import('./domstub.mjs');
   const { ICONS } = await import(new URL('js/ui.js', root).href);
   assert.ok(!ICONS.todoSmall.includes('px-icon'));
-  assert.match(read('js/sidebar.js'), /ICONS\.todoSmall/);
   assert.ok(!ICONS.agentFont.includes('px-icon'), 'the 13px font tab too');
+});
+
+test('the sidebar\'s git and To do marks are whole pixels drawn at 12px', async () => {
+  await import('./domstub.mjs');
+  const { ICONS } = await import(new URL('js/ui.js', root).href);
+  const { SMALL_PIXEL_ICON_CLASS } = await import(new URL('js/pixelicon.js', root).href);
+  for (const name of ['todoMark', 'gitMark']) {
+    assert.ok(ICONS[name].includes('viewBox="0 0 12 12"') && ICONS[name].includes(`class="${SMALL_PIXEL_ICON_CLASS}"`), name);
+    assert.doesNotMatch(ICONS[name], /\d\.\d|<circle|stroke="currentColor"/, name);
+  }
+  assert.match(read('js/sidebar.js'), /ICONS\.todoMark/);
+  assert.match(read('js/workspaceworktrees.js'), /ICONS\.gitMark/);
+  assert.match(read('css/sidebar.css'), /svg\.px-icon-small\.px-icon-small \{ width: 12px; height: 12px; \}/);
 });
 
 test('the window\'s own Close and the Settings close are the title bars\' close, and the window\'s buttons are whole pixels', async () => {

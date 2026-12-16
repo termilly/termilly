@@ -267,9 +267,11 @@ button:is(.mc-row, .mc-ws) { width: 100%; text-align: left; }
 /* The branch mark stands in the activity mark's place instead, centred in its 11px as the lock is. */
 .tab-row .chips > .wt-mark:last-child { margin: 0 -2px 0 -3px; }
 /* On a workspace's row: its agents get a worktree each. As near its name as the To do count is. */
-.ws-row > .ws-wt { margin-left: -4px; }
-.ws-row > .ws-wt + .note-mark { margin-left: -2px; }
+.ws-row > .ws-wt { margin-left: -1px; }
+.ws-row > .ws-wt + .note-mark { margin-left: 2px; }
 .tab-eye svg, .allow-lock svg, .wt-mark svg, .tasks-mark > svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+/* A 12px whole-pixel mark (js/pixelicon.js) stays at the 12px it was drawn for: any other size blurs it. */
+svg.px-icon-small.px-icon-small { width: 12px; height: 12px; }
 .tasks-chev svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.2; }
 
 /* New output out of sight: grey, so yellow only ever means "needs you". */

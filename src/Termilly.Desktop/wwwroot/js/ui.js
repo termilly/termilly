@@ -7,7 +7,7 @@ import { BADGE_PICTURES, BADGE_VECTORS } from './badgeicons.js';
 import { PROFILE_ICON } from './constants.js';
 import { agentKind } from './agentkinds.js';
 import { RETURN_ICON, DETACH_ICON, CLOSE_ICON } from './windows.js';
-import { pixelIcon, pixelIconOfRows, stair } from './pixelicon.js';
+import { pixelIcon, pixelIconOfRows, smallPixelIconOfRows, stair } from './pixelicon.js';
 
 /** Draft outlines for the terminal title bar and its View picker: 1px lines on pixel middles, kept to about 12px of the
  * 16px box so they are no bigger than the bar's pixel icons. @param {string} path */
@@ -254,8 +254,38 @@ export const ICONS = {
   // Notification center Auto-open: a side panel with chevrons sliding out of it.
   sidePanelOpen: '<svg viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11" rx="1.25"/><path d="M10.5 2.5v11M5.5 6L3.5 8l2 2M8 6L6 8l2 2"/></svg>',
   todo: pixelIcon('2 5 1 1,3 6 1 1,4 5 1 1,5 4 1 1,7 5 6 1,2 10 1 1,3 11 1 1,4 10 1 1,5 9 1 1,7 10 6 1'),
-  /** The list at 12 to 14px (the sidebar's mark, a team's chips), where whole pixels drawn for 16px would blur. */
+  /** The list at 12 to 14px (a team's chips), where whole pixels drawn for 16px would blur. */
   todoSmall: '<svg viewBox="0 0 16 16"><path d="M2.5 5.5l1 1 2-2M2.5 8.5l1 1 2-2M2.5 11.5l1 1 2-2M7.5 5.5h6M7.5 8.5h6M7.5 11.5h6"/></svg>',
+  /** The sidebar's To do mark, whole pixels at 12px (css/notes.css .note-mark). */
+  todoMark: smallPixelIconOfRows([
+    '............',
+    '............',
+    '....#.......',
+    '#..#..######',
+    '.##.........',
+    '.#..........',
+    '............',
+    '....#.......',
+    '#..#..######',
+    '.##.........',
+    '.#..........',
+    '............',
+  ]),
+  /** The sidebar's git mark on a workspace row, whole pixels at 12px. */
+  gitMark: smallPixelIconOfRows([
+    '.###........',
+    '#...#..###..',
+    '#...#.#...#.',
+    '.###..#...#.',
+    '..#....###..',
+    '..#.....#...',
+    '..#....#....',
+    '..######....',
+    '.###........',
+    '#...#.......',
+    '#...#.......',
+    '.###........',
+  ]),
   chevronLeft: '<svg viewBox="0 0 16 16"><path d="M10 3.5L5.5 8l4.5 4.5"/></svg>',
   chevronRight: '<svg viewBox="0 0 16 16"><path d="M6 3.5L10.5 8 6 12.5"/></svg>',
   /** A sidebar row's fold, drawn for its 11px (css/sidebar.css .ws-chev). */

@@ -141,7 +141,7 @@ function applyMode() {
  * @param {string} hover
  * @param {TodoTask[] | undefined} tasks
  */
-const markHtml = (attr, id, hover, tasks) => `<span class="note-mark" ${attr}="${escapeHtml(id)}" title="${escapeHtml(`${hover}\nClick to open`)}">${ICONS.todoSmall}${openCount(tasks) ? `<span>${openCount(tasks)}</span>` : ''}</span>`;
+const markHtml = (attr, id, hover, tasks) => `<span class="note-mark" ${attr}="${escapeHtml(id)}" title="${escapeHtml(`${hover}\nClick to open`)}">${ICONS.todoMark}${openCount(tasks) ? `<span>${openCount(tasks)}</span>` : ''}</span>`;
 
 /**
  * @param {Tab} tab

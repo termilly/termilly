@@ -22,6 +22,17 @@ export const stair = (/** @type {number} */ x, /** @type {number} */ y, /** @typ
 export const pixelIcon = (/** @type {string[]} */ ...lists) =>
   `<svg viewBox="${VIEW_BOX}" class="${PIXEL_ICON_CLASS}">${lists.map(list => `<path d="${boxes(list)}" fill="currentColor" stroke="none"/>`).join('')}</svg>`;
 
+/** The pixels of a picture written as rows of text, '#' a pixel, as a box list. */
+const boxesOfRows = (/** @type {string[]} */ rows) =>
+  rows.flatMap((row, y) => [...row].map((p, x) => (p === ROW_PIXEL ? `${x} ${y} 1 1` : ''))).filter(Boolean).join(',');
+
 /** The icon of a picture written as rows of text, '#' a pixel (js/badgeicons.js), so a badge and an icon share one drawing. */
-export const pixelIconOfRows = (/** @type {string[]} */ rows) =>
-  pixelIcon(rows.flatMap((row, y) => [...row].map((p, x) => (p === ROW_PIXEL ? `${x} ${y} 1 1` : ''))).filter(Boolean).join(','));
+export const pixelIconOfRows = (/** @type {string[]} */ rows) => pixelIcon(boxesOfRows(rows));
+
+/** Marks a whole-pixel icon drawn for 12px (the sidebar's small marks): css/sidebar.css keeps it at 12px. */
+export const SMALL_PIXEL_ICON_CLASS = 'px-icon-small';
+const SMALL_VIEW_BOX = '0 0 12 12';
+
+/** A 12px whole-pixel icon of a picture written as 12 rows of 12: a 16px drawing shrunk to 12px would blur. */
+export const smallPixelIconOfRows = (/** @type {string[]} */ rows) =>
+  `<svg viewBox="${SMALL_VIEW_BOX}" class="${SMALL_PIXEL_ICON_CLASS}"><path d="${boxes(boxesOfRows(rows))}" fill="currentColor" stroke="none"/></svg>`;
