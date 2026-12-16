@@ -27,11 +27,11 @@ export function shownThemes(themes, filter, query) {
 }
 
 /**
- * What a theme says under its name: the scheme it's like, that it's imported, else whether it's dark or light.
+ * What a theme says under its name: the scheme it follows, that it's imported, else whether it's dark or light.
  * @param {ListedTheme} t
  */
 export function themeNote(t) {
-  if (t.like) return `like ${t.like}`;
+  if (t.like) return t.like;
   if (t.imported) return IMPORTED_NOTE;
   return /** @type {Record<string, string>} */ (THEME_FILTER_LABEL)[t.base] ?? '';
 }
