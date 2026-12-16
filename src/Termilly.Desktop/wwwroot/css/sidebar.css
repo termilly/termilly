@@ -171,12 +171,14 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
 
 /* The tree by computer (js/sidebar.js, js/remotepc.js): with a computer paired, This PC and each paired one hold their
    workspaces, under a row with the computer's kind (js/machines.js). An offline one is greyed, with nothing under it. */
-.mc-row { color: var(--text); font-weight: 400; }
+/* Three steps by weight (research/mockups/sidebar-weights, C): a computer 600, a workspace 500, a terminal 400. */
+.mc-row, .mc-row:hover { color: var(--text-strong); font-weight: 600; }
+.ws-row:not(.mc-row) { color: var(--text); font-weight: 500; }
 button:is(.mc-row, .mc-ws) { width: 100%; text-align: left; }
 .mc-name { min-width: 0; }
 .mc-icon { display: grid; flex: none; place-items: center; width: 16px; height: 16px; color: var(--muted); }
 .mc-icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
-.mc-row.offline { color: var(--faint); }
+.mc-row.offline { color: var(--faint); font-weight: 400; }
 .mc-row.offline .ws-chev { visibility: hidden; }
 .mc-off { margin-left: auto; color: var(--faint); font-size: var(--detail-size); font-weight: 400; }
 .mc-tree { margin-left: 19px; }

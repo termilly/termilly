@@ -61,20 +61,23 @@ test('Colour names has each workspace’s own colour to use, here and on other c
   }
 });
 
-test('the selected workspace’s name has the selected terminal’s size, colour and weight', async () => {
+test('the selected workspace’s name has the selected terminal’s size and colour, and keeps its own weight', async () => {
   const sidebar = await readFile(new URL(`${root}css/sidebar.css`, import.meta.url), 'utf8');
   const size = (/** @type {string} */ selector) => sidebar.split(`${selector} {`)[1].split('}')[0].match(/font-size: ([^;]+);/)?.[1];
   assert.equal(size('.ws-row'), size('.tab-row'));
-  // Each rule on the selected terminal's letters is the selected workspace's too.
-  const letters = css.split('}').filter(rule => rule.includes('.tab-row.focused') && /[{;] *(color|font-[a-z]+):/.test(rule));
-  assert.equal(letters.length, 2, 'its colour and its weight');
-  for (const rule of letters) assert.ok(rule.includes('.ws-row.active'), rule);
-  assert.ok(css.includes(':is(.ws-row.active :is(.ws-name, .mc-name), .tab-row.focused .name) { font-weight: 400; }'));
+  // The selected terminal's colour is the selected workspace's too; its weight (400) is a terminal's alone.
+  const colours = css.split('}').filter(rule => rule.includes('.tab-row.focused') && /[{;] *color:/.test(rule));
+  assert.equal(colours.length, 1, 'its colour');
+  assert.ok(colours[0].includes('.ws-row.active'), colours[0]);
+  assert.ok(css.includes('\n.tab-row.focused .name { font-weight: 400; }'));
+  // Nothing sets the selected workspace's own weight: it stays a workspace's 500.
+  for (const sheet of [css, sidebar]) assert.ok(!sheet.split('}').some(rule => rule.includes('.ws-row.active') && rule.includes('font-weight')));
 });
 
-test('a workspace’s name is grey, bright while it’s open or has news, and bolder with news', async () => {
+test('a workspace’s name is in the text shade over grey terminals, bright while it’s open or has news, and bolder with news', async () => {
   const sidebar = await readFile(new URL(`${root}css/sidebar.css`, import.meta.url), 'utf8');
-  assert.match(sidebar.split('.ws-row {')[1].split('}')[0], /[^-]color: var\(--text-name\);/);
+  assert.match(sidebar.split('\n.tab-row {')[1].split('}')[0], /[^-]color: var\(--text-name\);/);
+  assert.ok(sidebar.includes('.ws-row:not(.mc-row) { color: var(--text); font-weight: 500; }'));
   assert.ok(sidebar.includes('.ws-row.unread:not(.active) .ws-name { color: var(--text-strong); font-weight: 600; }'));
   assert.ok(css.includes(':is(.ws-row.active, .tab-row.focused) { color: var(--text-strong); }'));
 });
