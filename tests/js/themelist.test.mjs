@@ -23,8 +23,8 @@ test('the search finds a theme by its name or the scheme it is like, whatever th
   assert.deepEqual(ids(shownThemes(THEMES, THEME_FILTER.dark, 'solarized')), []);
 });
 
-test('under its name a theme says what it is like, that it is imported, or dark or light', () => {
-  assert.deepEqual(THEMES.map(themeNote), ['Dark', 'like Dracula', 'like Solarized Light', 'Imported']);
+test('under its name a theme names the scheme it follows, that it is imported, or dark or light', () => {
+  assert.deepEqual(THEMES.map(themeNote), ['Dark', 'Dracula', 'Solarized Light', 'Imported']);
 });
 
 test('the background changed since the picker opened when any of its settings differs, in whatever order they are', () => {
