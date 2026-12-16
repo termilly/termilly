@@ -11,7 +11,7 @@ const TASK_NAMED = 'To do task';
 const MENTION = new RegExp(`${TASK_NAMED} ([a-z0-9]+)`, 'g');
 
 /** The word in the Chat view's box that offers the open tasks: at the box's start or after a space, then what's typed. */
-export const TODO_WORD = /(^|\s)todo:(\S*)$/i;
+export const TODO_WORD = /(^|\s)todo *:(\S*)$/i;
 
 /**
  * The note at the end of a prompt that names tasks: how the agent reads each one, and finishes it into Review.

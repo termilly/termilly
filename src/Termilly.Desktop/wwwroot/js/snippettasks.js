@@ -12,7 +12,7 @@ import { statusOf, subProgress, TASK_STATUS } from './todolist.js';
 
 /**
  * A task to pick: its id, what it says, where it is, and its sub-items done of all ("2 of 5", empty without any).
- * @typedef {{ id: string, text: string, where: string, items: string, label: string }} TaskChoice
+ * @typedef {{ id: string, text: string, where: string, items: string, label: string, tags: string[] }} TaskChoice
  */
 
 /**
@@ -33,6 +33,6 @@ export function taskChoices(wsId = focusedTab()?.wsId ?? null) {
     const [done, all] = subProgress(task.details);
     const where = nameOf(ref);
     const items = all ? `${done} of ${all}` : '';
-    return { id: task.id, text: task.text, where, items, label: `${task.text} (${[where, items].filter(Boolean).join(', ')})` };
+    return { id: task.id, text: task.text, where, items, tags: task.tags ?? [], label: `${task.text} (${[where, items].filter(Boolean).join(', ')})` };
   });
 }

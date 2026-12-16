@@ -14,6 +14,7 @@ import { INPUT } from './compactcomposer.js';
 import { BACK_TAB } from './compactmoderules.js';
 import { SNIPPET_WORD, promptPicks, usePrompt, taskPicks, taskWordPicks, withTask } from './compactsnippets.js';
 import { TODO_WORD } from './todomention.js';
+import { MentionPicker } from './mentionpicker.js';
 import { promptHistory } from './prompthistory.js';
 
 /** The keys that go to the agent from an empty box, as its terminal would get them. */
@@ -28,7 +29,7 @@ const FILE_WORD = /(^|\s)@(\S*)$/;
 /** A file search waits this long after the last key. */
 const FILE_DELAY_MS = 150;
 /** What the word at the caret is: a command, a file, "snippet:", a {{todo}} in the box, or todo: (a task by its id). */
-const WORD = Object.freeze({ command: 'command', file: 'file', snippet: 'snippet', todo: 'todo', taskWord: 'taskWord' });
+const WORD = Object.freeze({ command: 'command', file: 'file', snippet: 'snippet', todo: 'todo' });
 /** The list's item the keys are on. */
 const ON = 'on';
 /** The list shows at most this many. */
@@ -56,7 +57,7 @@ const COMMANDS = Object.freeze({
 
 /**
  * @typedef {{ value: string, label: string, detail: string }} Pick
- * @typedef {{ tab: Tab, input: HTMLTextAreaElement, list: HTMLElement, picks: Pick[], at: number,
+ * @typedef {{ tab: Tab, input: HTMLTextAreaElement, mentions: MentionPicker, list: HTMLElement, picks: Pick[], at: number,
  *   word: { kind: string, start: number } | null, timer: number, asked: number, leftTodo: boolean,
  *   history: ReturnType<typeof promptHistory>, recalling: boolean }} InputState
  * @typedef {{ submit: () => void, passKey: (data: string) => void, agent: () => string | null, folder: () => string | null,
@@ -74,7 +75,7 @@ const COMMANDS = Object.freeze({
 export function wireInput(tab, el, hooks) {
   const input = /** @type {HTMLTextAreaElement} */ (find(el, INPUT));
   /** @type {InputState} */
-  const s = { tab, input, list: find(el, '.cv-picks'), picks: [], at: 0, word: null, timer: 0, asked: 0, leftTodo: false, history: promptHistory(), recalling: false };
+  const s = { tab, input, mentions: new MentionPicker(input, el), list: find(el, '.cv-picks'), picks: [], at: 0, word: null, timer: 0, asked: 0, leftTodo: false, history: promptHistory(), recalling: false };
   input.addEventListener('keydown', e => onKey(s, e, hooks));
   input.addEventListener('input', () => {
     if (!s.recalling) s.history.typed();
@@ -89,6 +90,7 @@ export function wireInput(tab, el, hooks) {
     e.preventDefault(); // the box keeps the focus
     take(s, Number(item.dataset.pick));
   });
+  return s.mentions;
 }
 
 /**
@@ -98,7 +100,7 @@ export function wireInput(tab, el, hooks) {
  */
 function onKey(s, e, hooks) {
   if (e.isComposing) return;
-  if (s.picks.length && listKey(s, e)) {
+  if (s.mentions.key(e) || (s.picks.length && listKey(s, e))) {
     e.preventDefault();
     return;
   }
@@ -187,14 +189,14 @@ function findWord(s, hooks) {
   if (!todo.length) s.leftTodo = false;
   const tasks = s.leftTodo ? [] : todo;
   clearTimeout(s.timer);
+  if (!taskWord || snippet) s.mentions.close();
   if (snippet) {
     s.word = { kind: WORD.snippet, start: 0 };
     show(s, promptPicks(s.tab, snippet[1]));
   } else if (taskWord) {
-    // It's put in where todo: starts, after the space before it.
-    s.word = { kind: WORD.taskWord, start: before.length - taskWord[0].length + taskWord[1].length };
-    const picks = taskWordPicks(taskWord[2]);
-    show(s, picks, picks.length); // the list scrolls, as {{todo}}'s does
+    close(s);
+    const start = before.length - taskWord[0].length + taskWord[1].length;
+    s.mentions.show('To do', taskWordPicks(), start, taskWord[2]);
   } else if (command) {
     s.word = { kind: WORD.command, start: 0 };
     const typed = `/${command[1]}`.toLowerCase();
