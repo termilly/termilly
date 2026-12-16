@@ -135,6 +135,7 @@ internal static class Composition
         .AddHandler<HistoryManageHandler>()
         .AddHandler<SecurityHandler>()
         .AddHandler<RemoteHandler>()
+        .AddHandler<ScreenApprovalsHandler>()
         .AddHandler<CodexModelsHandler>()
         .AddHandler<CopilotModelsHandler>()
         .AddHandler<AllowEverythingHandler>()

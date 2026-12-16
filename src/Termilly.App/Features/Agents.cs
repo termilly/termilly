@@ -201,6 +201,9 @@ internal sealed class AgentMonitor : IStartable, IDisposable
     /// </summary>
     public void OnRemoteEvent(AgentEvent e) => OnEvent(e, remote: true);
 
+    /// <summary>An approval the page read off a terminal's screen (ScreenApprovals), heard as the agent's own hook would be.</summary>
+    public void OnScreenEvent(AgentEvent e) => OnEvent(e);
+
     /// <summary>
     /// An agent without hooks changed state, as the page read it from its own reports: its token use is followed and the
     /// listener (a team) hears of it, as of a hook's event, and of its moving to another session itself. Only a state

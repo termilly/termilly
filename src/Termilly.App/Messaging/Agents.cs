@@ -86,6 +86,16 @@ internal static partial class FromPage
         public static string Type => "agent:reported";
     }
 
+    /// <summary>
+    /// An agent's approval as the page read it off the terminal's screen, for one that asks with no hook
+    /// (AgentDefinition.AsksOnScreen). Asking: it waits on the approval, with the command it would run when it shows one;
+    /// else the approval it showed has gone, answered, and it works on.
+    /// </summary>
+    internal sealed record ScreenAsked(string Id = "", string Agent = "", string? Session = null, string? Command = null, bool Asking = false) : IPageMessage
+    {
+        public static string Type => "agent:screenAsked";
+    }
+
     /// <summary>The status bar's model picker wants the models GitHub Copilot's account may use.</summary>
     internal sealed record CopilotModelsAsk : IPageMessage
     {

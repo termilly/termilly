@@ -40,6 +40,7 @@ import { toggleInbox, initInbox } from './inboxpanel.js';
 import { askedSince, askedCommand } from './inboxanswered.js';
 import './inboxalert.js';
 import './alloweverything.js';
+import './screenapprovals.js';
 import { applySnapshot, resumeAfterHost } from './snapshot.js';
 import { keepEarlierOfOpen } from './earlier.js';
 import { toggleCaptures, outputSeen } from './triggers.js';

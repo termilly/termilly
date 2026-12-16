@@ -9,6 +9,7 @@ export const PAGE = Object.freeze({
   actionRun: 'action:run',
   agentAllowEverything: 'agent:allowEverything',
   agentReported: 'agent:reported',
+  agentScreenAsked: 'agent:screenAsked',
   agentTaskOutputEarlier: 'agent:taskOutputEarlier',
   agentTaskOutputLatest: 'agent:taskOutputLatest',
   agentTaskOutputWatch: 'agent:taskOutputWatch',
@@ -458,6 +459,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ id?: string|null, selection?: string|null, folder?: string|null, port?: number|null, image?: string|null }} Page_actionRun */
 /** @typedef {{ id?: string, on?: boolean }} Page_agentAllowEverything */
 /** @typedef {{ id?: string, agent?: string, session?: string|null, state?: string, replaced?: boolean }} Page_agentReported */
+/** @typedef {{ id?: string, agent?: string, session?: string|null, command?: string|null, asking?: boolean }} Page_agentScreenAsked */
 /** @typedef {{ path?: string|null, before?: number }} Page_agentTaskOutputEarlier */
 /** @typedef {{ path?: string|null }} Page_agentTaskOutputLatest */
 /** @typedef {{ paths?: Array<string>|null }} Page_agentTaskOutputWatch */
@@ -910,6 +912,7 @@ export const HOST = Object.freeze({
  *   'action:run': Page_actionRun,
  *   'agent:allowEverything': Page_agentAllowEverything,
  *   'agent:reported': Page_agentReported,
+ *   'agent:screenAsked': Page_agentScreenAsked,
  *   'agent:taskOutputEarlier': Page_agentTaskOutputEarlier,
  *   'agent:taskOutputLatest': Page_agentTaskOutputLatest,
  *   'agent:taskOutputWatch': Page_agentTaskOutputWatch,
