@@ -381,7 +381,7 @@ button:is(.mc-row, .mc-ws) { width: 100%; text-align: left; }
 /* ---- Groups under the list (js/sidebargroups.js): a line, a heading that folds with its number, rows as a terminal's ---- */
 .side-list > .sg-group { width: calc(var(--sidebar-width) - 8px - var(--side-right)); margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--border); }
 body[data-panels="joined"]:not([data-layout="minimal"]) .side-list > .sg-group { width: calc(var(--sidebar-width) - 6px - var(--side-right)); }
-.sg-head { display: flex; gap: 6px; align-items: center; width: 100%; height: 24px; padding: 0 8px 0 4px; border-radius: 6px; color: var(--muted); font-size: var(--detail-size); text-align: left; }
+.sg-head { display: flex; gap: 6px; align-items: center; width: 100%; height: 24px; padding: 0 var(--row-end) 0 4px; border-radius: 6px; color: var(--muted); font-size: var(--detail-size); text-align: left; }
 .sg-head:hover { background: var(--hover); color: var(--text); }
 .sg-head.open .ws-chev { transform: rotate(90deg); }
 /* A heading dragged to another place (js/sidebargroupdrag.js): the line where it lands turns the accent colour. */

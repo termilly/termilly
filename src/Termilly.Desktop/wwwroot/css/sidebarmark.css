@@ -25,8 +25,8 @@
 :root[data-workspace-mark="soft"][data-sidebar-mark="block"] .ws-item:has(.tab-row.focused) > .ws-row.active { background: var(--hover); }
 
 /* Full row: from edge to edge of the list, with an accent bar at the sidebar's edge; a row pointed at is as wide, with no
-   bar. --in: how far in the row starts, the list's 6px, a computer's 19px, the tree's 23px, a team run's 20px
-   and a subagent's 29px. The
+   bar. --in: how far in the row starts, the list's 6px, a computer's 19px, the tree's 23px, a team run's 20px,
+   a subagent's 29px and the list's 6px again for the groups below (Coming up, Recently closed). The
    mark is ::after, as a production row's line is ::before. */
 :root[data-sidebar-mark="row"] .side-list { --pc: 0px; isolation: isolate; }
 :root[data-sidebar-mark="row"] .mc-tree { --pc: 19px; }
@@ -34,8 +34,9 @@
 :root[data-sidebar-mark="row"] .side-list .tab-tree .tab-row { --in: calc(29px + var(--pc)); }
 :root[data-sidebar-mark="row"] .side-list .run-members .tab-row { --in: calc(49px + var(--pc)); }
 :root[data-sidebar-mark="row"] .side-list .sub-row { --in: calc(58px + var(--pc)); }
-:root[data-sidebar-mark="row"] .side-list :is(.tab-row:is(.focused, :hover), .ws-row:is(.active, :hover), .sub-row:hover) { position: relative; overflow: visible; background: none; }
-:root[data-sidebar-mark="row"] .side-list :is(.tab-row:is(.focused, :hover), .ws-row:hover, .sub-row:hover, .ws-item:not(:has(.tab-row.focused)) > .ws-row.active)::after {
+:root[data-sidebar-mark="row"] .side-list .sg-group :is(.sg-head, .sg-row) { --in: 6px; }
+:root[data-sidebar-mark="row"] .side-list :is(.tab-row:is(.focused, :hover), .ws-row:is(.active, :hover), .sub-row:hover, .sg-head:hover) { position: relative; overflow: visible; background: none; }
+:root[data-sidebar-mark="row"] .side-list :is(.tab-row:is(.focused, :hover), .ws-row:hover, .sub-row:hover, .sg-head:hover, .ws-item:not(:has(.tab-row.focused)) > .ws-row.active)::after {
   content: ""; position: absolute; inset: 0 calc(-1 * var(--side-right)) 0 calc(-1 * var(--in)); z-index: -1; background: var(--hover);
 }
 :root[data-sidebar-mark="row"] .side-list :is(.tab-row.focused, .ws-item:not(:has(.tab-row.focused)) > .ws-row.active)::after { box-shadow: inset 2px 0 0 var(--accent); }
