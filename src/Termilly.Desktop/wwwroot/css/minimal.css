@@ -59,6 +59,16 @@ body:is([data-layout="minimal"], [data-panels="joined"]) .team-page { border: 0;
 body:is([data-layout="minimal"], [data-panels="joined"]) .pane::after { content: ""; position: absolute; inset: 0; z-index: 5; box-sizing: border-box; border: var(--hairline) solid transparent; pointer-events: none; }
 /* Keep the left edge on the shared divider when present, even with a full outline. */
 body.full-pane-outline .pane.focused::after { border-color: var(--accent); }
+/* A full outline's top, right and bottom sit on the line beside them, where there is one, so the accent replaces the
+   grey line instead of doubling it. The pane clips what it draws, so what holds it draws these three sides. A cell
+   before or after a divider has a line on that side, whatever is nested in it. */
+body.full-pane-outline .split.column > .divider + .cell { --outline-top: var(--hairline); }
+body.full-pane-outline .split.column > .cell:has(+ .divider) { --outline-bottom: var(--hairline); }
+body.full-pane-outline .split.row > .cell:has(+ .divider) { --outline-right: var(--hairline); }
+body.full-pane-outline[data-panels="joined"]:not([data-layout="minimal"]) .ws-layer { --outline-top: var(--hairline); }
+body.full-pane-outline .cell:has(> .pane.focused) { position: relative; }
+body.full-pane-outline :is(.cell, .ws-layer) > .pane.focused:not([data-activity="needs"], [data-activity="error"])::after { border-top-color: transparent; border-right-color: transparent; border-bottom-color: transparent; }
+body.full-pane-outline main:not(:has(> :is(.notepad-panel, .files-panel, .clips-panel, .inbox-panel):focus-within)) :is(.cell, .ws-layer):has(> .pane.focused:not([data-activity="needs"], [data-activity="error"]))::after { content: ""; position: absolute; z-index: 7; pointer-events: none; top: calc(-1 * var(--outline-top, 0px)); right: calc(-1 * var(--outline-right, 0px)); bottom: calc(-1 * var(--outline-bottom, 0px)); left: 0; box-sizing: border-box; border: var(--hairline) solid var(--accent); border-left: 0; }
 body:is([data-layout="minimal"], [data-panels="joined"]) .pane.focused::after { border-left-color: var(--in-use-edge); }
 body:is([data-layout="minimal"], [data-panels="joined"]) .pane[data-activity="needs"]::after { border-color: var(--attention); }
 body:is([data-layout="minimal"], [data-panels="joined"]) .pane[data-activity="error"]::after { border-color: var(--danger); }
