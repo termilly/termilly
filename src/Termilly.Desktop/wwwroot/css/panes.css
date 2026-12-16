@@ -182,9 +182,9 @@
   transition: background 0.12s, color 0.12s, opacity 0.12s;
 }
 .pane:hover .pane-btn, .pane.focused .pane-btn { opacity: 1; }
-/* A terminal's title bar icons are dim until the mouse is over the terminal or it has the focus, then bright like its
-   name. Stop keeps its red, and a hovered or open button its own colours. */
-:is(.pane:hover, .pane.focused) > .pane-header .pane-btn:not(.agent-stop-btn, :hover, .open) { color: var(--text); }
+/* A terminal's title bar icons are dim until the mouse is over the terminal or it has the focus, then the app toolbar's
+   colour (css/titlebar.css .tool). Stop keeps its red, and a hovered or open button its own colours. */
+:is(.pane:hover, .pane.focused) > .pane-header .pane-btn:not(.agent-stop-btn, :hover, .open) { color: color-mix(in srgb, var(--text) var(--tool-icon-strength), var(--muted)); }
 .pane-header svg.draft-icon { shape-rendering: crispEdges; }
 .pane-btn:hover, .pane-btn.open { background: var(--hover); color: var(--text); opacity: 1; }
 /* A terminal's title bar icons look like the app toolbar's (css/titlebar.css .tool) when pressed or open. */
@@ -193,7 +193,7 @@
 .pane-btn.close-btn:hover { background: var(--danger); color: #ffffff; }
 .pane-btn svg { width: 10px; height: 10px; stroke-width: 1.4; }
 /* The terminal header's icons (js/header.js) are drawn for 16px at a 1px line, all in the same 10px-tall box. */
-.pane-btn:is(.menu-btn, .note-btn, .prompts-btn, .aside-btn, .detach-btn) svg { width: 16px; height: 16px; stroke-width: 1; }
+.pane-btn:is(.menu-btn, .note-btn, .prompts-btn, .aside-btn, .detach-btn) svg { width: 16px; height: 16px; stroke-width: var(--tool-icon-stroke); }
 /* Every title bar's close is the window's cross (index.html .window-controls): 12px at a 1.3 line. */
 :is(.pane-btn, .set-close) > svg[viewBox="0 0 12 12"] { width: 12px; height: 12px; stroke-width: 1.3; }
 /* A whole-pixel icon (js/pixelicon.js) stays at the 16px it was drawn for in any button, whatever that button's other
@@ -204,7 +204,7 @@
 /* The agent view button (compact.js): the view's 16px icon and an 8px caret, both drawn for those sizes. */
 .pane-btn.view-btn { grid-auto-flow: column; gap: 1px; width: auto; padding: 0 3px; }
 .pane-btn > svg.draft-icon,
-.pane-btn.view-btn > svg { width: 16px; height: 16px; stroke-width: 1; }
+.pane-btn.view-btn > svg { width: 16px; height: 16px; stroke-width: var(--tool-icon-stroke); }
 .view-caret { display: grid; }
 .view-caret svg { width: 8px; height: 8px; stroke-width: 1; }
 
