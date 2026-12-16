@@ -65,6 +65,8 @@ import { MINUTE_MS } from './util.js';
  *   becomes "#1"), as Codex does; Claude Code counts on through the session
  * @property {boolean} panelsUnderRule whether its "/" commands draw a panel without numbers in its input box's place, under
  *   a rule from the screen's left edge (Claude Code's /config, /mcp), which the views open the terminal on (compactdrawer.js)
+ * @property {boolean} asksOnScreen whether it may ask a permission its hooks don't report (Codex 0.177's code mode), so
+ *   the page reads the approval off its screen (screenapprovals.js)
  */
 
 /** A session id a resume command can carry: Claude Code's and Codex's UUIDs, OpenCode's ses_ ones. */
@@ -81,7 +83,7 @@ const INTERRUPT = Object.freeze({
 const BASICS = Object.freeze({
   resume: null, exit: null, hookAtStart: false, inputMark: null, enterAfterQuiet: false, interrupt: INTERRUPT.esc, status: null,
   usage: null, limits: null, compact: false, suggestsPrompts: false, reprintsOnResize: false, setsColors: false, fills: [], unattended: false, allowsAll: false, drawsOnResume: false, restartsAfterUpdate: false, permissionModes: false, asksUnattended: false, takesPrompt: false, renumbersPictures: false, spacesPictures: false,
-  panelsUnderRule: false,
+  panelsUnderRule: false, asksOnScreen: false,
 });
 
 /** @type {Readonly<Record<string, AgentKind>>} */
@@ -95,7 +97,7 @@ export const AGENTS = Object.freeze({
     limits: { command: '/usage', maxAgeMs: 15 * MINUTE_MS, byAccount: true, plans: 'Pro and Max plans' },
     compact: true, suggestsPrompts: true, reprintsOnResize: true, setsColors: false, fills: [], unattended: true, allowsAll: true, asksUnattended: true, takesPrompt: true,
     drawsOnResume: true, permissionModes: true, restartsAfterUpdate: false,
-    renumbersPictures: false, spacesPictures: false, panelsUnderRule: true,
+    renumbersPictures: false, spacesPictures: false, panelsUnderRule: true, asksOnScreen: false,
   },
   [AGENT_KIND.codex]: {
     name: AGENT_KIND.codexName, short: AGENT_KIND.codexName, icon: PROFILE_ICON.codex, program: AGENT_KIND.codex,
@@ -105,7 +107,7 @@ export const AGENTS = Object.freeze({
     limits: { command: '/status', maxAgeMs: 5 * MINUTE_MS, byAccount: false, plans: '' },
     compact: true, suggestsPrompts: false, reprintsOnResize: false, setsColors: false, fills: [], unattended: true, allowsAll: true, asksUnattended: false, takesPrompt: true,
     restartsAfterUpdate: true, drawsOnResume: false, permissionModes: false,
-    renumbersPictures: true, spacesPictures: true, panelsUnderRule: false,
+    renumbersPictures: true, spacesPictures: true, panelsUnderRule: false, asksOnScreen: true,
   },
   [AGENT_KIND.copilot]: {
     ...BASICS, name: AGENT_KIND.copilotName, short: 'Copilot', icon: PROFILE_ICON.copilot, program: AGENT_KIND.copilot,

@@ -31,6 +31,12 @@ internal sealed record AgentDefinition(string Id, string Name, string ShortName)
     public string? PermissionAllow { get; init; }
 
     /// <summary>
+    /// Whether it may ask a permission with no PermissionRequest hook (Codex 0.177's code mode asks so for a command its
+    /// exec tool runs), so the page reads the approval off its screen and reports it (ScreenApprovals).
+    /// </summary>
+    public bool AsksOnScreen { get; init; }
+
+    /// <summary>
     /// What its hook prints to give it a text to read besides the user's prompt: of the event and the text; null for an
     /// agent without hooks (OpenCode reads a file its config names).
     /// </summary>
@@ -74,6 +80,7 @@ internal static class AgentDefinitions
 
     public static readonly AgentDefinition Codex = new(AgentKinds.Codex, AgentKinds.CodexName, AgentKinds.CodexName)
     {
+        AsksOnScreen = true,
         Context = ContextAnswers.Wrapped,
     };
 

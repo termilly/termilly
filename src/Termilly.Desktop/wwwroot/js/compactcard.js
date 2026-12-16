@@ -290,6 +290,25 @@ function codexHeader(rows, first) {
  */
 const bodyAbove = (rows, from, first) => rows.slice(from, first).map(row => row.trim()).filter(text => text && !DASHES.test(text)).slice(-MAX_CONTEXT);
 
+/** Where Codex shows the command an approval would run: "$ " and the command, wrapped over the rows under it. */
+const COMMAND_MARK = '$ ';
+
+/**
+ * The Codex approval at the bottom of the screen, known by its title, and the command it would run when it fits on its
+ * row; null when there's none. A wrapped command is null: where it broke (mid-word or at a space) can't be told, and
+ * the command is shown as exactly what will run.
+ * @param {string[]} lines the screen's lines, top to bottom
+ * @returns {{ menu: Menu, command: string | null } | null}
+ */
+export function codexApproval(lines) {
+  const menu = readMenu(lines, { startsAt: PROMPT_START.gap });
+  if (!menu || !CODEX_TITLE.test(menu.title)) return null;
+  const rows = (menu.prompt ?? []).map(row => row.trim());
+  const at = rows.findIndex(row => row.startsWith(COMMAND_MARK));
+  const whole = at >= 0 && !rows[at + 1];
+  return { menu, command: whole ? rows[at].slice(COMMAND_MARK.length) : null };
+}
+
 /**
  * Where the last "1." that starts a menu is.
  * @param {string[]} rows
