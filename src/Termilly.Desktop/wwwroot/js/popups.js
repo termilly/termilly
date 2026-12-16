@@ -498,7 +498,7 @@ function menuRow(menu, item, ticksAtEnd) {
   button.innerHTML = `
       <span class="menu-icon${ticksAtEnd ? '' : tick}">${ticksAtEnd ? '' : kind.icon}</span>
       <span class="menu-label"></span>
-      <span class="menu-hint">${item.submenu || item.panel ? CHEVRON : kind.hint}</span>
+      <span class="menu-hint">${item.panel ? `${kind.hint}${CHEVRON}` : item.submenu ? CHEVRON : kind.hint}</span>
       ${ticksAtEnd ? `<span class="menu-end${tick}">${tick ? CHECK : ''}</span>` : ''}`;
   /** @type {HTMLElement} */ (button.querySelector(MENU_LABEL)).textContent = item.label;
   if (item.detail) withDetail(button, item.detail);
