@@ -48,10 +48,20 @@ export function worksIn(picked, workspace) {
 
 /**
  * Whether a terminal that opens gets a worktree first: its workspace's agents work in worktrees, it runs an agent
- * from its start on this computer, and nothing said where or what it runs (`plain`).
- * @param {{ workspace: string | null | undefined, agent: string | null, remote: boolean, plain: boolean }} at
+ * from its start on this computer, and nothing said where or what it runs (`plain`). One asked for in a worktree (the +
+ * menu's row button) gets one whatever its workspace says, a shell too.
+ * @param {{ workspace: string | null | undefined, agent: string | null, remote: boolean, plain: boolean, asked?: boolean }} at
  */
-export const placedAtOpen = at => worksIn(null, at.workspace) === WORKS_IN.worktree && !!at.agent && !at.remote && at.plain;
+export const placedAtOpen = at => !at.remote && at.plain && (!!at.asked || (worksIn(null, at.workspace) === WORKS_IN.worktree && !!at.agent));
+
+/**
+ * Whether the + menu offers to open a terminal in a new worktree: one of this computer's, in a workspace whose folder
+ * is a repository here (not a team run's, a server's or tmux's).
+ * @param {{ inRepo: boolean, remote: boolean, workspaceElsewhere: boolean }} at
+ */
+export const worktreeOffered = at => at.inRepo && !at.remote && !at.workspaceElsewhere;
+
+/** A new worktree asked for as a terminal opens: its branch (none: a placeholder) and base (undefined: the workspace's). @typedef {{ branch?: string | null, base?: string | null }} AskedWorktree */
 
 /** A closed terminal's worktree, kept with it in Recently closed. @typedef {{ repo: string, path: string, branch: string, base: string | null }} SavedWorktree */
 /** The agent a reopened terminal resumes (its kind), and the worktree it worked in. @typedef {{ agent: string, worktree: SavedWorktree | null }} ReopenedAgent */

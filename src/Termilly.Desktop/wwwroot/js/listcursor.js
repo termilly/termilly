@@ -36,7 +36,7 @@ export function markRow(rows, index, mark) {
  * Lets a list with a find box be walked: Up and Down in the box pick the row before or after, Enter acts on the picked
  * one, and the pointer over a row (its data-i) picks it.
  * @param {{ input: HTMLElement, list: HTMLElement, row: string, cursor: () => number, count: () => number,
- *   pick: (i: number) => void, enter: (i: number) => void }} parts
+ *   pick: (i: number) => void, enter: (i: number, e: KeyboardEvent) => void }} parts
  */
 export function walkList({ input, list, row, cursor, count, pick, enter }) {
   input.addEventListener('keydown', e => {
@@ -47,7 +47,7 @@ export function walkList({ input, list, row, cursor, count, pick, enter }) {
     } else if (e.key === 'Enter' && !e.isComposing) {
       // Not while an input method is putting a word together: that Enter is the word's.
       e.preventDefault();
-      enter(cursor());
+      enter(cursor(), e);
     }
   });
   list.addEventListener('mousemove', e => {

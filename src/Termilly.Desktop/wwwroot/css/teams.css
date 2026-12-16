@@ -149,6 +149,11 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .new-row[data-new="teamRun"] .new-glyph { color: var(--team); }
 .new-detail { margin-left: 8px; color: var(--muted); font-size: var(--detail-size); }
 .new-note { flex: none; color: var(--faint); font-size: var(--detail-size); }
+/* Opens the row's terminal in a new worktree: there on the row the pointer or the keys are on, so the menu stays quiet. */
+.new-worktree { display: grid; flex: none; place-items: center; width: 22px; height: 22px; margin: -2px -4px -2px 0; padding: 0; border: 0; border-radius: 5px; background: none; color: var(--muted); visibility: hidden; }
+.new-worktree svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+.new-row.sel .new-worktree { visibility: visible; }
+.new-worktree:hover { background: var(--accent-fill); color: var(--accent); }
 .new-arrow { flex: none; width: 18px; color: var(--muted); font-size: var(--title-size); text-align: center; }
 /* Its hosts' submenu: where each is right after its name, its number at the end. */
 .new-hosts { max-width: 380px; }

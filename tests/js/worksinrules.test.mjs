@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-const { WORKS_IN, offered, worksIn, branchOf, numbered, MOST_TRIES, branchStart, atLimit, placedAtOpen, placeholder, freePlaceholder, reopenedIn, REOPENED_IN } = await import('../../src/Termilly.Desktop/wwwroot/js/worksinrules.js');
+const { WORKS_IN, offered, worksIn, branchOf, numbered, MOST_TRIES, branchStart, atLimit, placedAtOpen, placeholder, freePlaceholder, reopenedIn, REOPENED_IN, worktreeOffered } = await import('../../src/Termilly.Desktop/wwwroot/js/worksinrules.js');
 
 /** An agent that just started in a repository's folder on this computer. */
 const FRESH = { agent: 'claude', remote: false, team: false, worker: false, inWorktree: false, inRepo: true, prompted: false };
@@ -75,6 +75,22 @@ test('a terminal that opens gets a worktree when its workspace says so, it runs 
   assert.equal(placedAtOpen({ ...at, agent: null }), false, 'a shell');
   assert.equal(placedAtOpen({ ...at, remote: true }), false);
   assert.equal(placedAtOpen({ ...at, plain: false }), false, 'a folder or command of its own');
+});
+
+test('one asked for in a worktree gets one whatever its workspace says, a shell too, but only here and when nothing placed it', () => {
+  const at = { workspace: undefined, agent: null, remote: false, plain: true, asked: true };
+  for (const workspace of [undefined, WORKS_IN.folder, WORKS_IN.worktree]) assert.equal(placedAtOpen({ ...at, workspace }), true, String(workspace));
+  assert.equal(placedAtOpen({ ...at, agent: 'codex' }), true, 'an agent');
+  assert.equal(placedAtOpen({ ...at, remote: true }), false);
+  assert.equal(placedAtOpen({ ...at, plain: false }), false);
+});
+
+test('the + menu offers a worktree for a terminal of this computer in a workspace that is a repository here', () => {
+  const at = { inRepo: true, remote: false, workspaceElsewhere: false };
+  assert.equal(worktreeOffered(at), true);
+  for (const change of [{ inRepo: false }, { remote: true }, { workspaceElsewhere: true }]) {
+    assert.equal(worktreeOffered({ ...at, ...change }), false, JSON.stringify(change));
+  }
 });
 
 test('its branch has a placeholder name until the first prompt, the first one free', () => {

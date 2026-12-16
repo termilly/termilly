@@ -99,11 +99,14 @@ const JPEG = 'image/jpeg';
  * What newTab is given: all of it optional. restore is a reopened terminal's saved output; setUp readies the new tab
  * before its shell starts (a reopened terminal's agent session to resume). briefed: its command starts an agent on a prompt
  * of Termilly's, which says all the agent is to know. reopened: the agent a closed terminal resumes and the worktree it
- * worked in (js/worktreeopen.js puts it where its workspace's agents work).
+ * worked in (js/worktreeopen.js puts it where its workspace's agents work). worktree: open it in a new worktree,
+ * whatever its workspace says (the + menu's row button): on the branch given (none: a placeholder the first prompt
+ * names), from the base given (null: the branch checked out; undefined: what the workspace says).
  * @typedef {{ profile?: string | null, wsId?: string | null, dir?: 'row' | 'column', name?: string | null,
  *   tags?: string[], restore?: { lines: string[], closedAt: number }, cwd?: string | null, command?: string | null,
  *   note?: Note | null, tasks?: TodoTask[], briefed?: boolean, virtual?: Tab['virtual'], env?: Record<string, string> | null, team?: Tab['team'],
- *   setUp?: (tab: Tab) => void, reopened?: import('./worksinrules.js').ReopenedAgent }} NewTabOptions
+ *   setUp?: (tab: Tab) => void, reopened?: import('./worksinrules.js').ReopenedAgent, worktree?: AskedWorktree }} NewTabOptions
+ * @typedef {import('./worksinrules.js').AskedWorktree} AskedWorktree
  */
 
 /**
@@ -227,7 +230,7 @@ export function createView(tab, { draggable = true } = {}) {
  * focused tab. dir 'row' puts it to the right, 'column' below; with no dir, it splits along the longer side.
  * @param {NewTabOptions} [options]
  */
-export function newTab({ profile = defaultProfile(), wsId = state.activeId, dir, name = null, tags = [], restore, cwd = null, command = null, note = null, tasks, virtual = null, env = null, team = undefined, briefed = false, setUp, reopened } = {}) {
+export function newTab({ profile = defaultProfile(), wsId = state.activeId, dir, name = null, tags = [], restore, cwd = null, command = null, note = null, tasks, virtual = null, env = null, team = undefined, briefed = false, setUp, reopened, worktree } = {}) {
   const ws = /** @type {Workspace} */ (wsById(wsId) ?? activeWorkspace());
   // A fresh terminal starts with its profile's tags (an SSH host to production gets "prod").
   if (!restore && !tags.length) tags = state.profiles.find(p => p.id === profile)?.tags ?? [];
@@ -238,7 +241,7 @@ export function newTab({ profile = defaultProfile(), wsId = state.activeId, dir,
   });
   if (!restore) tab.compactView = openingView(tab);
   // Before its view starts its shell: a workspace whose agents get a worktree each holds the start for it.
-  emit(EVENTS.placing, { tab, plain: !restore && !cwd && !command && !virtual && !team && !env && !setUp, reopened: reopened ?? null });
+  emit(EVENTS.placing, { tab, plain: !restore && !cwd && !command && !virtual && !team && !env && !setUp, reopened: reopened ?? null, asked: worktree ?? null });
   // A reopened terminal's output; a command from the API (termilly open), or the profile's own (Claude Code: claude).
   prepareStart(tab, { output: restore ?? null, command: command ?? (restore ? null : state.profiles.find(p => p.id === profile)?.startCommand ?? null) });
   setUp?.(tab);
