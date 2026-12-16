@@ -31,23 +31,32 @@ test('names are one size wherever they show', async () => {
   for (const [file, selector] of NAMES) assert.ok((await rule(file, selector)).includes('font-size: var(--title-size);'), selector);
 });
 
-/** Two weights: titles and one with news are 600; computers, groups and the one in use are 400 (shade sets them apart). */
+/** Titles, computers and one with news are 600; groups and the one in use are 400 (shade sets them apart). */
 const BOLD = [
-  ['panes.css', '.pane-title'], ['sidebar.css', '.side-head'], ['sidebar.css', '.tab-row.unread .name'], ['inbox.css', '.inbox-item.unread .inbox-title .name'],
+  ['panes.css', '.pane-title'], ['sidebar.css', '.side-head'], ['sidebar.css', '.mc-row, .mc-row:hover'], ['sidebar.css', '.tab-row.unread .name'],
+  ['inbox.css', '.inbox-item.unread .inbox-title .name'],
 ];
-const REGULAR = [['sidebar.css', '.mc-row'], ['inbox.css', '.inbox-group-fold'], ['todo.css', '.td-tree-row.on > .td-tree-name']];
+const REGULAR = [['sidebar.css', '.mc-row.offline'], ['inbox.css', '.inbox-group-fold'], ['todo.css', '.td-tree-row.on > .td-tree-name']];
 
-test('titles and news are 600, computers, groups and the one in use 400', async () => {
+test('titles, computers and news are 600, an offline computer, groups and the one in use 400', async () => {
   for (const [file, selector] of BOLD) assert.ok((await rule(file, selector)).includes('font-weight: 600;'), selector);
   for (const [file, selector] of REGULAR) assert.ok((await rule(file, selector)).includes('font-weight: 400;'), selector);
 });
 
-test('no weight but 400 and 600 is drawn anywhere', async () => {
+/** The one place a third weight is drawn: a workspace, between its computer (600) and its terminals (400). */
+const WORKSPACE = '.ws-row:not(.mc-row) { color: var(--text); font-weight: 500; }';
+
+test('a workspace is 500, between its computer and its terminals', async () => {
+  assert.ok((await readFile(new URL('sidebar.css', root), 'utf8')).includes(`\n${WORKSPACE}`));
+});
+
+test('no weight but 400 and 600 is drawn anywhere else', async () => {
   const { readdir, readFile } = await import('node:fs/promises');
   const dir = new URL('../../src/Termilly.Desktop/wwwroot/css/', import.meta.url);
   for (const file of (await readdir(dir)).filter(f => f.endsWith('.css'))) {
     // Written as font-weight, or as the font shorthand's leading number (font: 600 12px ...).
-    const odd = (await readFile(new URL(file, dir), 'utf8'))
+    const text = await readFile(new URL(file, dir), 'utf8');
+    const odd = (file === 'sidebar.css' ? text.replace(WORKSPACE, '') : text)
       .match(/font-weight:\s*(?!\s|400\b|600\b|inherit\b|normal\b)[^;}]+|font:\s*(?:bold\b|(?!400\b|600\b)\d00\b)/g);
     assert.equal(odd, null, file);
   }

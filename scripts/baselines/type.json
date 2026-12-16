@@ -106,7 +106,8 @@
   },
   "css/sidebar.css": {
     "size": 4,
-    "shorthand": 1
+    "shorthand": 1,
+    "weight": 1
   },
   "css/snippets.css": {
     "size": 9,
