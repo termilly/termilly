@@ -37,7 +37,23 @@ internal static class MacObjC
         public const string SetAutoresizingMask = "setAutoresizingMask:";
         public const string Release = "release";
         public const string Retain = "retain";
+        public const string Zoom = "zoom:";
+        public const string IsZoomed = "isZoomed";
+        public const string Miniaturize = "miniaturize:";
+        public const string StyleMask = "styleMask";
+        public const string StandardWindowButton = "standardWindowButton:";
+        public const string Superview = "superview";
+        public const string SetTarget = "setTarget:";
+        public const string NotificationCenter = "NSNotificationCenter";
+        public const string DefaultCenter = "defaultCenter";
+        public const string AddObserver = "addObserver:selector:name:object:";
     }
+
+    /// <summary>The app's saved settings (NSUserDefaults' standard ones).</summary>
+    public static IntPtr UserDefaults => Send(Class("NSUserDefaults"), "standardUserDefaults");
+
+    /// <summary>The app's notification center (NSNotificationCenter's default one).</summary>
+    public static IntPtr Notifications => Send(Class(Cocoa.NotificationCenter), Cocoa.DefaultCenter);
 
     /// <summary>Loads AppKit and WebKit, whose classes are looked up by name.</summary>
     public static void Load()
@@ -101,6 +117,15 @@ internal static class MacObjC
         }
     }
 
+    /// <summary>An NSSize (two doubles, passed as two doubles are on arm64 and x86_64 alike): setMinSize:.</summary>
+    public static void Send(IntPtr target, string selector, double width, double height)
+    {
+        if (target != IntPtr.Zero)
+        {
+            msgSend_size(target, Sel(selector), width, height);
+        }
+    }
+
     public static bool SendBool(IntPtr target, string selector) => target != IntPtr.Zero && msgSend_getBool(target, Sel(selector)) != 0;
 
     public static bool SendBool(IntPtr target, string selector, IntPtr argument) =>
@@ -125,6 +150,15 @@ internal static class MacObjC
 
     /// <summary>setFrame:display:.</summary>
     public static void SetFrame(IntPtr window, Rect frame) => msgSend_rectBool(window, Sel("setFrame:display:"), frame, 1);
+
+    /// <summary>A view's setFrame:, in its superview's points.</summary>
+    public static void SetViewFrame(IntPtr view, Rect frame)
+    {
+        if (view != IntPtr.Zero)
+        {
+            msgSend_rect(view, Sel("setFrame:"), frame);
+        }
+    }
 
     /// <summary>initWithFrame:configuration: (WKWebView), initWithFrame: when there's no configuration.</summary>
     public static IntPtr InitWithFrame(IntPtr allocated, Rect frame, IntPtr configuration) => configuration == IntPtr.Zero
@@ -177,6 +211,7 @@ internal static class MacObjC
     [DllImport(LibObjC, EntryPoint = "objc_msgSend")] private static extern void msgSend_bool(IntPtr target, IntPtr selector, byte argument);
     [DllImport(LibObjC, EntryPoint = "objc_msgSend")] private static extern void msgSend_boolPtr(IntPtr target, IntPtr selector, byte value, IntPtr argument);
     [DllImport(LibObjC, EntryPoint = "objc_msgSend")] private static extern void msgSend_double(IntPtr target, IntPtr selector, double argument);
+    [DllImport(LibObjC, EntryPoint = "objc_msgSend")] private static extern void msgSend_size(IntPtr target, IntPtr selector, double width, double height);
     [DllImport(LibObjC, EntryPoint = "objc_msgSend")] private static extern byte msgSend_getBool(IntPtr target, IntPtr selector);
     [DllImport(LibObjC, EntryPoint = "objc_msgSend")] private static extern byte msgSend_getBoolWith(IntPtr target, IntPtr selector, IntPtr argument);
     [DllImport(LibObjC, EntryPoint = "objc_msgSend")] private static extern double msgSend_getDouble(IntPtr target, IntPtr selector);

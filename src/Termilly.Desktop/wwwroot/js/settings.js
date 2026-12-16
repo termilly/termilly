@@ -10,6 +10,8 @@ import { applyTextBrightness } from './textbrightness.js';
 import { cssString, escapeHtml } from './ui.js';
 import { compileTriggers } from './triggers.js';
 import { applyBackdrop } from './backgrounds.js';
+import { zoomOf } from './zoomrules.js';
+
 import { applyCountCentre, watchCountCircles } from './countcircles.js';
 import { updateSettings, setSetting, saveSoon, onApply } from './preferences.js';
 import { layer, body, button, page, setRedraw, closeSettings } from './settings/page.js';
@@ -19,6 +21,9 @@ import { SETTING_VALUES, PRODUCT } from './constants.js';
 import { send } from './host.js';
 import { PAGE } from './protocol.js';
 import { byId, field, find, targetOf } from './dom.js';
+
+/** The CSS variable with the app's zoom in percent. */
+const APP_ZOOM_VAR = '--app-zoom';
 
 /** The choices of the settings used here (C#'s SettingValues). */
 const { textSmoothing, theme } = SETTING_VALUES;
@@ -70,6 +75,8 @@ export function applySettings() {
   // The change preview shows code in the terminals' font and size.
   root.style.setProperty(TERM_FONT_VAR, `"${cssString(state.settings.terminal.fontFamily)}", var(--mono)`);
   root.style.setProperty('--term-font-size', `${state.settings.terminal.fontSize}px`);
+  // The app's zoom in percent: macOS keeps the system's traffic lights' room the same size at any zoom (platform.css).
+  root.style.setProperty(APP_ZOOM_VAR, String(zoomOf(state.settings)));
   applyCountCentre(document); // the circles' numbers, centred in the app font just set
   applyBackdrop(); // before the terminals: whether they draw a background of their own
   applyTerminalSettings();

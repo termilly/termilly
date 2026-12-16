@@ -1,0 +1,208 @@
+using System.Runtime.Versioning;
+using static Termilly.Linux.MacObjC;
+
+namespace Termilly.Linux;
+
+/// <summary>
+/// A macOS window frame for Termilly's windows: a titled window whose title bar is see-through and lies over the page,
+/// so the page's own title bar stays where it is and the system's traffic lights sit in it. That brings what Mac users
+/// expect from the green button (full screen in a Space of its own, Option-click to zoom, the tiling menu), the
+/// system's shadow, corners and edges. The lights are moved to the middle of the page's title bar, whose height
+/// follows the app's zoom, each time macOS lays them out again. The red light closes the window as the page's Close
+/// does (asking first while something runs), not as the system would. Everything here runs on the main thread.
+/// </summary>
+[SupportedOSPlatform("macos")]
+internal static class MacTitleBar
+{
+    /// <summary>NSWindowStyleMask: titled, closable, miniaturizable, resizable, and content under the title bar.</summary>
+    private const nuint TitledStyle = 1 | 2 | 4 | 8 | (1 << 15);
+    /// <summary>NSWindowStyleMaskFullScreen: the window is in full screen (the system shows its lights itself then).</summary>
+    private const nuint FullScreenStyle = 1 << 14;
+    /// <summary>NSWindowCollectionBehaviorFullScreenPrimary: the green button takes the window to full screen.</summary>
+    private const nuint FullScreenPrimary = 1 << 7;
+    /// <summary>NSWindowTitleHidden.</summary>
+    private const nint TitleHidden = 1;
+    /// <summary>NSWindowButton: close, miniaturize, zoom, in the order they stand.</summary>
+    private static readonly nint[] Lights = [0, 1, 2];
+    private const nint CloseLight = 0;
+
+    /// <summary>Where the first light starts from the window's left, and from one light's start to the next, in points.</summary>
+    private const double LightsLeft = 19;
+    private const double LightsStep = 20;
+
+    /// <summary>The page's title bar heights, in page pixels: the main window's (titlebar.css) and a detached window's header.</summary>
+    public const double MainTitleBarHeight = 42;
+    public const double DetachedTitleBarHeight = 30;
+
+    /// <summary>The page's Close light (hidden behind the system's), which the red light clicks.</summary>
+    private const string ClickClose = "document.querySelector('.mac-lights [data-window=\"close\"]')?.click()";
+
+    private const string LayoutSelector = "termillyLayOutLights:";
+    private const string CloseSelector = "termillyCloseWindow:";
+    /// <summary>The notifications after which macOS may have put the lights back where it keeps them, or the window moved.</summary>
+    private static readonly string[] LayoutNotifications =
+    [
+        "NSWindowDidResizeNotification", "NSWindowDidMoveNotification", "NSWindowDidEnterFullScreenNotification", "NSWindowDidExitFullScreenNotification",
+        "NSWindowDidBecomeKeyNotification", "NSWindowDidResignKeyNotification",
+    ];
+
+    private delegate void WithSender(IntPtr self, IntPtr selector, IntPtr sender);
+    // Kept alive as long as the app runs: AppKit calls them.
+    private static readonly WithSender OnLayout = LaidOut;
+    private static readonly WithSender OnClose = CloseClicked;
+
+    /// <summary>Each framed window, its web view and how tall its page's title bar is (page pixels).</summary>
+    private static readonly Dictionary<IntPtr, (IntPtr View, double TitleBarHeight)> Framed = [];
+    /// <summary>The object that hears the notifications and the red light: Photino's UI delegate, given the methods.</summary>
+    private static IntPtr _target;
+    private static Func<double> _zoom = () => 1;
+
+    /// <summary>A framed window's place or full screen changed (it was zoomed, tiled, entered or left full screen).</summary>
+    public static Action<IntPtr>? Changed { get; set; }
+
+    /// <summary>
+    /// Gives <paramref name="target"/> (Photino's UI delegate, which lives as long as the app) the methods the windows'
+    /// notifications and red lights call; <paramref name="zoom"/> is the app's zoom now (1 is as designed).
+    /// </summary>
+    public static void Hook(IntPtr target, Func<double> zoom)
+    {
+        _target = target;
+        _zoom = zoom;
+        var cls = ClassOf(target);
+        AddMethod(cls, LayoutSelector, OnLayout, VoidWithObject);
+        AddMethod(cls, CloseSelector, OnClose, VoidWithObject);
+    }
+
+    /// <summary>The window gets the frame, its lights in the middle of a page title bar <paramref name="titleBarHeight"/> tall.</summary>
+    public static void Frame(IntPtr window, IntPtr view, double titleBarHeight)
+    {
+        if (window == IntPtr.Zero || _target == IntPtr.Zero)
+        {
+            return;
+        }
+        Send(window, "setStyleMask:", (IntPtr)(nint)((nuint)Send(window, Cocoa.StyleMask) | TitledStyle));
+        Send(window, "setTitlebarAppearsTransparent:", true);
+        Send(window, "setTitleVisibility:", (IntPtr)TitleHidden);
+        Send(window, "setCollectionBehavior:", (IntPtr)(nint)((nuint)Send(window, "collectionBehavior") | FullScreenPrimary));
+        var close = Send(window, Cocoa.StandardWindowButton, (IntPtr)CloseLight);
+        Send(close, Cocoa.SetTarget, _target);
+        Send(close, "setAction:", Sel(CloseSelector));
+        Framed[window] = (view, titleBarHeight);
+        var center = Notifications;
+        foreach (var name in LayoutNotifications)
+        {
+            Send(center, Cocoa.AddObserver, _target, Sel(LayoutSelector), NsString(name), window);
+        }
+        LayOut(window);
+    }
+
+    /// <summary>The window closed: it's forgotten, and no longer heard.</summary>
+    public static void Forget(IntPtr window)
+    {
+        if (Framed.Remove(window))
+        {
+            Send(Notifications, "removeObserver:name:object:", _target, IntPtr.Zero, window);
+        }
+    }
+
+    /// <summary>The app's zoom changed: the page's title bars are another height, so the lights move with them.</summary>
+    public static void ZoomChanged()
+    {
+        foreach (var window in Framed.Keys)
+        {
+            LayOut(window);
+        }
+    }
+
+    /// <summary>The corners' radius, in points: app.css's --radius.</summary>
+    private const double CornerRadius = 10;
+
+    /// <summary>
+    /// The window's corners round (or square, maximized): it's see-through, its content clipped to the rounded shape,
+    /// and its shadow follows that shape.
+    /// </summary>
+    public static void Round(IntPtr window, bool round)
+    {
+        var content = Send(window, Cocoa.ContentView);
+        Send(content, "setWantsLayer:", true);
+        var layer = Send(content, "layer");
+        Send(layer, "setCornerRadius:", round ? CornerRadius : 0);
+        Send(layer, "setMasksToBounds:", true);
+        Send(window, "setOpaque:", false);
+        Send(window, "setBackgroundColor:", Send(Class("NSColor"), "clearColor"));
+        Send(window, "setHasShadow:", true);
+        Send(window, "invalidateShadow");
+    }
+
+    public static bool IsFullScreen(IntPtr window) => window != IntPtr.Zero && ((nuint)Send(window, Cocoa.StyleMask) & FullScreenStyle) != 0;
+
+    /// <summary>What System Settings › Desktop &amp; Dock says a title bar's double-click does.</summary>
+    private const string DoubleClickAction = "AppleActionOnDoubleClick";
+    private const string DoubleClickMinimizes = "Minimize";
+    private const string DoubleClickDoesNothing = "None";
+
+    /// <summary>
+    /// The page's title bar was double-clicked: the window zooms (fills its screen but the Dock and the menu bar, or
+    /// goes back), is minimized, or nothing, as System Settings says for every app.
+    /// </summary>
+    public static void DoubleClicked(IntPtr window)
+    {
+        switch (Text(Send(UserDefaults, "stringForKey:", NsString(DoubleClickAction))))
+        {
+            case DoubleClickMinimizes:
+                Send(window, Cocoa.Miniaturize, IntPtr.Zero);
+                break;
+            case DoubleClickDoesNothing:
+                break;
+            default:
+                Send(window, Cocoa.Zoom, IntPtr.Zero);
+                break;
+        }
+    }
+
+    /// <summary>
+    /// The lights in the middle of the page's title bar, from the left as the page leaves room for them (platform.css).
+    /// Not in full screen: macOS shows them in the bar that slides down there.
+    /// </summary>
+    private static void LayOut(IntPtr window)
+    {
+        if (!Framed.TryGetValue(window, out var framed) || IsFullScreen(window))
+        {
+            return;
+        }
+        var close = Send(window, Cocoa.StandardWindowButton, (IntPtr)CloseLight);
+        var container = Send(Send(close, Cocoa.Superview), Cocoa.Superview);
+        if (container == IntPtr.Zero)
+        {
+            return;
+        }
+        var height = Math.Round(framed.TitleBarHeight * _zoom());
+        var windowFrame = SendRect(window, Cocoa.Frame);
+        var bar = SendRect(container, Cocoa.Frame);
+        SetViewFrame(container, bar with { Y = windowFrame.Height - height, Height = height });
+        foreach (var kind in Lights)
+        {
+            var light = Send(window, Cocoa.StandardWindowButton, (IntPtr)kind);
+            var size = SendRect(light, Cocoa.Frame);
+            SetViewFrame(light, size with { X = LightsLeft + kind * LightsStep, Y = Math.Round((height - size.Height) / 2) });
+        }
+    }
+
+    /// <summary>A notification about a framed window (its object): the lights where they belong, and whoever listens told.</summary>
+    private static void LaidOut(IntPtr self, IntPtr selector, IntPtr notification)
+    {
+        var window = Send(notification, "object");
+        LayOut(window);
+        Changed?.Invoke(window);
+    }
+
+    /// <summary>The red light: the page's Close, as clicking it did before (it asks first while something runs).</summary>
+    private static void CloseClicked(IntPtr self, IntPtr selector, IntPtr light)
+    {
+        var window = Send(light, "window");
+        if (Framed.TryGetValue(window, out var framed))
+        {
+            Send(framed.View, "evaluateJavaScript:completionHandler:", NsString(ClickClose), IntPtr.Zero);
+        }
+    }
+}

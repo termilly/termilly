@@ -59,8 +59,8 @@
   "css/inbox.css": {
     "size": 9,
     "shorthand": 1,
-    "colour": 1,
-    "weight": 1
+    "weight": 1,
+    "colour": 1
   },
   "css/menus.css": {
     "size": 6,
@@ -85,9 +85,6 @@
   "css/panes.css": {
     "size": 5,
     "colour": 3
-  },
-  "css/platform.css": {
-    "colour": 1
   },
   "css/preview.css": {
     "size": 4,

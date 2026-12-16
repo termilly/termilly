@@ -346,7 +346,7 @@ function addChrome(d, doc) {
     back.addEventListener('click', () => closeWindow(d.key));
     controls.append(back);
   }
-  // macOS: the traffic lights at the start of the header, as the main window's; Return and the pin stay at the end.
+  // macOS: room for the system's traffic lights (the red one clicks Close); Return and the pin stay at the end.
   const lights = mac ? doc.createElement('div') : controls;
   if (mac) {
     lights.className = `window-controls ${MAC_LIGHTS}`;

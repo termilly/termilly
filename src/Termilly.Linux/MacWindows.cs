@@ -5,10 +5,9 @@ using static Termilly.Linux.MacObjC;
 namespace Termilly.Linux;
 
 /// <summary>
-/// Termilly's windows on macOS, past what Photino does: rounded corners with the system's shadow (the window is
-/// see-through and its content clipped round, square while maximized), maximize and restore (Photino fills the screen
-/// but never says it did, so Restore never came), and the page's own windows (js/windows.js), as DetachedWindows does
-/// on Linux. Photino's web view has no answer to window.open, so its UI delegate gets one: for an empty page (the page's
+/// Termilly's windows on macOS, past what Photino does: the system's frame and traffic lights (<see cref="MacTitleBar"/>),
+/// rounded corners (the window is see-through and its content clipped round, square in full screen), the title bar's
+/// double-click as System Settings says, and the page's own windows (js/windows.js), as DetachedWindows does on Linux. Photino's web view has no answer to window.open, so its UI delegate gets one: for an empty page (the page's
 /// own windows open about:blank) a web view of the same configuration (same process, so window.opener works) in a
 /// window with no title bar; the page then names it (<see cref="Named"/>) and asks for moves, sizes, minimize and
 /// maximize by that name (<see cref="Act"/>). window.close() in its page closes it. Everything here runs on the main
@@ -17,9 +16,7 @@ namespace Termilly.Linux;
 [SupportedOSPlatform("macos")]
 internal static class MacWindows
 {
-    /// <summary>The corners' radius, in points: app.css's --radius.</summary>
-    private const double CornerRadius = 10;
-    /// <summary>NSWindowStyleMask: borderless, closable, miniaturizable, resizable.</summary>
+    /// <summary>NSWindowStyleMask: closable, miniaturizable, resizable (MacTitleBar adds the title bar).</summary>
     private const nuint DetachedStyle = 2 | 4 | 8;
     /// <summary>NSViewWidthSizable | NSViewHeightSizable.</summary>
     private const nuint FillParent = 2 | 16;
@@ -51,8 +48,10 @@ internal static class MacWindows
     }
 
     private static readonly List<Opened> Open = [];
-    /// <summary>The frames maximized windows had before, to restore them.</summary>
-    private static readonly Dictionary<IntPtr, Rect> Restore = [];
+    /// <summary>Each window's last frame while neither zoomed nor in full screen: the main one's is the one kept.</summary>
+    private static readonly Dictionary<IntPtr, Rect> Normal = [];
+    /// <summary>Whether the main window was in full screen when the page last heard.</summary>
+    private static bool _mainFullScreen;
 
     // The methods added to Photino's UI delegate: kept here so they're never collected.
     private static readonly CreateWebView OnCreate = Create;
@@ -82,6 +81,9 @@ internal static class MacWindows
     /// </summary>
     public static Action<string, double, double, double, double>? Placed { get; set; }
 
+    /// <summary>The main window went into full screen or came out of it: the page is told (its corners, its lights' room).</summary>
+    public static Action? MainStateChanged { get; set; }
+
     /// <summary>
     /// Finds the main window and its web view (the window's thread, once Photino made them): its corners rounded, and
     /// its page may open windows of its own. <paramref name="onMain"/> runs an action on the main thread.
@@ -102,16 +104,23 @@ internal static class MacWindows
                 _mainView = view;
                 Zoom(view, _zoom);
                 MacWindowDrag.TakeFirstClickOnTitleBar(() => _zoom);
-                Round(window, true);
+                MacTitleBar.Round(window, true);
                 MacBackdrop.Apply(window, view);
-                MacPlacement.Restore(window);
                 var preferences = Send(Send(view, "configuration"), "preferences");
                 // The page reopens its windows as it starts (where they were before a restart): without a click first.
                 Send(preferences, "setJavaScriptCanOpenWindowsAutomatically:", true);
                 var uiDelegate = Send(view, "UIDelegate");
                 var cls = ClassOf(uiDelegate);
-                if (cls != IntPtr.Zero)
+                if (cls == IntPtr.Zero)
                 {
+                    MacPlacement.Restore(window);
+                }
+                else
+                {
+                    MacTitleBar.Hook(uiDelegate, () => _zoom);
+                    MacTitleBar.Changed = FrameChanged;
+                    MacTitleBar.Frame(window, view, MacTitleBar.MainTitleBarHeight);
+                    MacPlacement.Restore(window); // framed first: zoom: needs the system's frame
                     AddMethod(cls, "webView:createWebViewWithConfiguration:forNavigationAction:windowFeatures:", OnCreate, "@@:@@@@");
                     AddMethod(cls, "webViewDidClose:", OnClose, VoidWithObject);
                     // WebKit looks at what its delegate answers only when it's set: set again, it sees the new methods.
@@ -121,7 +130,7 @@ internal static class MacWindows
                     // However the main window goes (its Close, which may skip the closing handler, or the system's),
                     // the page's windows go with it: else the app runs on, with them, after its window is gone.
                     AddMethod(cls, MainClosingSelector, OnMainClosing, VoidWithObject);
-                    Send(Send(Class("NSNotificationCenter"), "defaultCenter"), "addObserver:selector:name:object:",
+                    Send(Notifications, Cocoa.AddObserver,
                         uiDelegate, Sel(MainClosingSelector), NsString("NSWindowWillCloseNotification"), window);
                 }
             }
@@ -145,23 +154,6 @@ internal static class MacWindows
         return IntPtr.Zero;
     }
 
-    /// <summary>
-    /// The window's corners round (or square, maximized): it's see-through, its content clipped to the rounded shape,
-    /// and its shadow follows that shape.
-    /// </summary>
-    private static void Round(IntPtr window, bool round)
-    {
-        var content = Send(window, Cocoa.ContentView);
-        Send(content, "setWantsLayer:", true);
-        var layer = Send(content, "layer");
-        Send(layer, "setCornerRadius:", round ? CornerRadius : 0);
-        Send(layer, "setMasksToBounds:", true);
-        Send(window, "setOpaque:", false);
-        Send(window, "setBackgroundColor:", Send(Class("NSColor"), "clearColor"));
-        Send(window, "setHasShadow:", true);
-        Send(window, "invalidateShadow");
-    }
-
     /// <summary>Every window open and its web view: the main one, then the page's own.</summary>
     public static IEnumerable<(IntPtr Window, IntPtr View)> All => [(Main, _mainView), .. Open.Select(o => (o.Window, o.View))];
 
@@ -174,6 +166,7 @@ internal static class MacWindows
         {
             Zoom(opened.View, factor);
         }
+        MacTitleBar.ZoomChanged();
     }
 
     /// <summary>
@@ -197,37 +190,27 @@ internal static class MacWindows
         }
     }
 
-    // ---- Maximize ----
+    // ---- Zoom and full screen ----
 
-    public static bool IsMaximized(IntPtr window) => Restore.ContainsKey(window);
-
-    /// <summary>Maximized: the frame it had before comes back; else it fills its screen but the Dock and the menu bar.</summary>
-    public static void ToggleMaximized(IntPtr window)
-    {
-        if (window == IntPtr.Zero)
-        {
-            return;
-        }
-        if (Restore.Remove(window, out var before))
-        {
-            SetFrame(window, before);
-            Round(window, true);
-            return;
-        }
-        Restore[window] = SendRect(window, Cocoa.Frame);
-        SetFrame(window, MacPlacement.UsableArea(window));
-        Round(window, false);
-    }
+    /// <summary>In full screen: what the page calls maximized (square corners, no room kept for the lights).</summary>
+    public static bool IsMaximized(IntPtr window) => MacTitleBar.IsFullScreen(window);
 
     /// <summary>
-    /// A maximized window moved by its title bar: it's no longer maximized (Restore would jump it back), keeping its
-    /// size.
+    /// A window moved, resized, zoomed or went into full screen: its corners follow, its normal frame is kept, and the
+    /// page hears when the main window's full screen changed.
     /// </summary>
-    public static void Unmaximized(IntPtr window)
+    private static void FrameChanged(IntPtr window)
     {
-        if (Restore.Remove(window))
+        var fullScreen = MacTitleBar.IsFullScreen(window);
+        MacTitleBar.Round(window, !fullScreen);
+        if (!fullScreen && !SendBool(window, Cocoa.IsZoomed))
         {
-            Round(window, true);
+            Normal[window] = SendRect(window, Cocoa.Frame);
+        }
+        if (window == Main && fullScreen != _mainFullScreen)
+        {
+            _mainFullScreen = fullScreen;
+            MainStateChanged?.Invoke();
         }
     }
 
@@ -256,8 +239,10 @@ internal static class MacWindows
             Send(view, SetUIDelegate, self);
             Send(view, "setNavigationDelegate:", Send(webView, "navigationDelegate"));
             Zoom(view, _zoom);
-            Round(window, true);
+            MacTitleBar.Round(window, true);
+            Send(window, "setMinSize:", DetachedMinSize.Width, DetachedMinSize.Height);
             Open.Add(new Opened(window, view));
+            MacTitleBar.Frame(window, view, MacTitleBar.DetachedTitleBarHeight);
             MacBackdrop.Apply(window, view);
             Send(window, Cocoa.MakeKeyAndOrderFront, IntPtr.Zero);
             return view;
@@ -310,7 +295,8 @@ internal static class MacWindows
         if (Open.Find(o => o.View == webView) is { } opened)
         {
             Open.Remove(opened);
-            Restore.Remove(opened.Window);
+            Normal.Remove(opened.Window);
+            MacTitleBar.Forget(opened.Window);
             MacBackdrop.Forget(opened.Window);
             Send(opened.Window, Cocoa.Close);
         }
@@ -322,7 +308,9 @@ internal static class MacWindows
     /// </summary>
     private static void MainClosing(IntPtr self, IntPtr selector, IntPtr notification)
     {
-        MacPlacement.Save(Main, Restore.TryGetValue(Main, out var before) ? before : null);
+        var maximized = SendBool(Main, Cocoa.IsZoomed) || MacTitleBar.IsFullScreen(Main);
+        MacPlacement.Save(Main, Normal.TryGetValue(Main, out var normal) ? normal : null, maximized);
+        MacTitleBar.Forget(Main);
         CloseAll();
     }
 
@@ -341,6 +329,7 @@ internal static class MacWindows
     {
         foreach (var opened in Open.ToList())
         {
+            MacTitleBar.Forget(opened.Window);
             Send(opened.Window, Cocoa.Close);
         }
         Open.Clear();
@@ -354,9 +343,10 @@ internal static class MacWindows
 
     /// <summary>
     /// What a window's title bar (the page's header) asks for the window window.open named <paramref name="name"/>:
-    /// minimize, maximize or restore, move, resize from an edge, come to the front, stay on top, see-through or grow.
+    /// minimize, the title bar's double-click, move, come to the front, stay on top, see-through or grow (the system's
+    /// frame resizes it from its edges).
     /// </summary>
-    public static void Act(string name, string? action, string? edge, double? by)
+    public static void Act(string name, string? action, double? by)
     {
         if (action == WindowActions.Opened)
         {
@@ -372,17 +362,13 @@ internal static class MacWindows
         switch (action)
         {
             case WindowActions.Minimize:
-                Send(window, "miniaturize:", IntPtr.Zero);
+                Send(window, Cocoa.Miniaturize, IntPtr.Zero);
                 break;
             case WindowActions.Maximize:
-                ToggleMaximized(window);
+                MacTitleBar.DoubleClicked(window);
                 break;
             case WindowActions.Drag:
-                Unmaximized(window);
                 MacWindowDrag.BeginMove(window, onMain, ReportPlace);
-                break;
-            case WindowActions.Resize when edge is not null && !IsMaximized(window):
-                MacWindowDrag.BeginResize(window, edge, DetachedMinSize, onMain, ReportPlace);
                 break;
             case WindowActions.Focus:
                 Send(App, "activateIgnoringOtherApps:", true);

@@ -15,30 +15,20 @@
 :root[data-corners="round"] body:not(.maximized) { border-radius: var(--radius); contain: paint; }
 :root[data-corners="round"] body:not(.maximized)::after { border-radius: var(--radius); }
 
-/* macOS: the host rounds the windows' corners (MacWindows; square while maximized), and the 1px frame follows them. */
+/* macOS: the host rounds the windows' corners (MacWindows; square in full screen), and the 1px frame follows them. */
 :root[data-os="mac"] body:not(.maximized)::after { border-radius: var(--radius); }
 
-/* macOS: the traffic lights (js/macwindow.js) at the start of the title bar and of a detached window's header: red,
-   yellow and green circles whose signs show while the pointer is over them, grey while the window isn't in front. */
-:root[data-os="mac"] .mac-lights { align-items: center; gap: 8px; }
-:root[data-os="mac"] #titlebar .mac-lights { margin: 0 14px 0 12px; }
+/* macOS: the system's traffic lights sit over the start of the title bar and of a detached window's header (the host's
+   MacTitleBar puts them 20pt in, whatever the zoom); the page's own buttons stay there unseen, for the red light to
+   click (js/macwindow.js). Their room ends 72pt from the window's left, past the 8px padding before it. In full screen
+   the lights show in the bar that slides down instead, so no room is kept. The system's frame resizes the windows. */
+:root[data-os="mac"] .mac-lights { flex: none; width: calc(72px * 100 / var(--app-zoom, 100) - 8px); }
+:root[data-os="mac"] .mac-lights button { display: none; }
+:root[data-os="mac"] #titlebar .mac-lights { margin: 0 14px 0 0; }
+:root[data-os="mac"] body.maximized #titlebar .mac-lights { display: none; }
 :root[data-os="mac"] #titlebar .tb-right > .separator:last-child { display: none; }
-:root[data-os="mac"] .detached-window .mac-lights { flex: none; margin: 0 10px 0 4px; }
-:root[data-os="mac"] .mac-lights button {
-  width: 12px; height: 12px; padding: 0; border-radius: 50%;
-  box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.2); color: transparent; transition: none;
-}
-:root[data-os="mac"] .mac-lights button[data-window="close"],
-:root[data-os="mac"] .mac-lights button[data-window="close"]:hover { background: #ff5f57; }
-:root[data-os="mac"] .mac-lights button[data-window="minimize"],
-:root[data-os="mac"] .mac-lights button[data-window="minimize"]:hover { background: #febc2e; }
-:root[data-os="mac"] .mac-lights button[data-window="maximize"],
-:root[data-os="mac"] .mac-lights button[data-window="maximize"]:hover { background: #28c840; }
-:root[data-os="mac"] .mac-lights:hover button { color: rgb(0 0 0 / 0.55); }
-:root[data-os="mac"] .mac-lights button:active { filter: brightness(0.82); }
-:root[data-os="mac"] body.window-inactive .mac-lights:not(:hover) button { background: var(--border-strong); box-shadow: none; }
-:root[data-os="mac"] .mac-lights svg { width: 12px; height: 12px; stroke-width: 1.2; }
-:root[data-os="mac"] .mac-lights svg .fill { fill: currentColor; stroke: none; }
+:root[data-os="mac"] .detached-window .mac-lights { margin: 0 10px 0 0; }
+:root[data-os="mac"] .edge { display: none; }
 
 /* Start-up loader (Linux and macOS; js/loader.js). Matches the one the Windows window draws: the logo over a short
    line that fills as the start gets on, on the page's background. */
