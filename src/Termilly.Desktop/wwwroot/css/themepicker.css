@@ -49,7 +49,13 @@
 .thp-opt + .thp-opt { border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent); }
 .thp-opt-name { flex: none; width: 92px; font-size: var(--title-size); font-weight: 400; }
 .thp-opt-ctl { display: flex; flex: 1; flex-wrap: wrap; align-items: center; justify-content: flex-end; min-width: 0; }
-.thp-opt-ctl .size-control { flex: 1; }
+/* A stepper is one fixed-width field at the right edge, so a longer value ("Stronger 3") never moves its +. */
+.thp-opt-ctl .size-control { gap: 0; width: 132px; height: 26px; overflow: hidden; border: var(--hairline) solid var(--field-border);
+  border-radius: 7px; background: color-mix(in srgb, var(--text) 4%, transparent); }
+.thp-opt-ctl .size-control:hover { border-color: var(--border-strong); }
+.thp-opt-ctl .size-control button { width: 26px; height: 100%; border: 0; border-radius: 0; }
+.thp-opt-ctl .size-control .font-step-value,
+.thp-opt-ctl .size-control button.zoom-value { flex: 1; width: auto; min-width: 0; color: var(--text-strong); text-align: center; white-space: nowrap; }
 .thp-opt-ctl .seg:not(.swatch-choice) { --seg-gap: 10px; }
 .thp-opt-ctl .bg-thumb { width: 44px; height: 28px; }
 .thp-opt-ctl .bg-error { flex-basis: 100%; }
