@@ -81,6 +81,14 @@ const promptsKept = new Map();
  */
 const lastAsked = new Map();
 let asks = 0;
+/** Who waits for the agent's name for a session's last prompt (agentTaskName), by key(). @type {Map<string, ((name: string | null) => void)[]>} */
+const waiting = new Map();
+
+/** Ends the waits for a session's name. @param {string} at key() @param {string | null} name */
+function endWaits(at, name) {
+  for (const done of waiting.get(at) ?? []) done(name);
+  waiting.delete(at);
+}
 
 /** @param {Tab} tab @param {string | null} session */
 const key = (tab, session) => `${tab.id}\n${session ?? ''}`;
@@ -88,6 +96,7 @@ const key = (tab, session) => `${tab.id}\n${session ?? ''}`;
 // A closed terminal's prompts go with it.
 on(EVENTS.tabClosed, (/** @type {Tab | undefined} */ tab) => {
   if (!tab) return;
+  for (const at of [...waiting.keys()]) if (at.startsWith(`${tab.id}\n`)) endWaits(at, null);
   for (const map of [promptsKept, lastAsked]) for (const at of map.keys()) if (at.startsWith(`${tab.id}\n`)) map.delete(at);
 });
 
@@ -148,7 +157,32 @@ onHost(HOST.tasknameNamed, m => {
   const name = shortName(m.name);
   if (!tab || !task || !name || lastAsked.get(key(tab, m.session)) !== m.request || !namedByTask(tab)) return;
   if (name !== task.name) setTaskName(tab, { ...task, name });
+  endWaits(key(tab, m.session), name);
 });
+
+/**
+ * The name the agent gives the topic of its session's last prompt, once it comes (a worktree's branch waits for it,
+ * js/worktreeopen.js); null at once when it wasn't asked, or when none comes within `ms`.
+ * @param {Tab} tab
+ * @param {number} ms
+ * @returns {Promise<string | null>}
+ */
+export function agentTaskName(tab, ms) {
+  const at = key(tab, sessionOf(tab));
+  if (!lastAsked.has(at)) return Promise.resolve(null);
+  return new Promise(resolve => {
+    /** @param {string | null} name */
+    const finish = name => {
+      clearTimeout(timer);
+      resolve(name);
+    };
+    const timer = setTimeout(() => {
+      waiting.set(at, (waiting.get(at) ?? []).filter(done => done !== finish));
+      resolve(null);
+    }, ms);
+    waiting.set(at, [...(waiting.get(at) ?? []), finish]);
+  });
+}
 
 /**
  * The terminal menu's switch for naming this terminal by its task, while an agent runs in it and Settings name them.

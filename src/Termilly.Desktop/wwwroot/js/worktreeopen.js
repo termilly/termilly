@@ -18,6 +18,7 @@ import { setupCommand } from './worktreesetup.js';
 import { HOOK_EVENT } from './constants.js';
 import { MOST_TRIES, MOST_PLACEHOLDERS, REOPENED_IN, placedAtOpen, reopenedIn, placeholder, freePlaceholder, branchOf, numbered, atLimit } from './worksinrules.js';
 import { sameFolder } from './worktreeplacerules.js';
+import { agentTaskName } from './taskname.js';
 
 /** @typedef {import('./worksinrules.js').SavedWorktree} SavedWorktree */
 /** @typedef {import('./worksinrules.js').ReopenedAgent} ReopenedAgent */
@@ -25,6 +26,8 @@ import { sameFolder } from './worktreeplacerules.js';
 
 /** What git and the host say of a branch or folder that's there already: the next name is tried. */
 const TAKEN = /already exists/i;
+/** How long a branch waits for its agent's name for the first prompt's task before it takes the prompt's first words. */
+const TASK_NAME_WAIT_MS = 30_000;
 /** How the terminal itself says what goes on before its shell starts, where no chat shows it: dimmed. */
 const dim = (/** @type {string} */ text) => `\x1b[2m${text}\x1b[0m\r\n`;
 
@@ -167,7 +170,9 @@ on(EVENTS.placing, placed => {
 });
 
 /**
- * An agent's report (main.js): the first prompt names the branch of a worktree made as the terminal opened.
+ * An agent's report (main.js): the first prompt names the branch of a worktree made as the terminal opened, by the name
+ * its agent gives the task when that comes (js/taskname.js, as the terminal is named), else by the prompt's first words.
+ * Main.js reports the prompt to taskname.js first, so its question is out already.
  * @param {Tab} tab
  * @param {{ event?: string, prompt?: string | null }} m
  */
@@ -176,7 +181,9 @@ export async function nameWorktree(tab, m) {
   if (m.event !== HOOK_EVENT.userPromptSubmit || !m.prompt || !wt?.unnamed) return;
   delete wt.unnamed;
   persist();
-  const wanted = branchOf(m.prompt, state.settings.agents.branchNames);
+  const task = await agentTaskName(tab, TASK_NAME_WAIT_MS);
+  if (tab.worktree !== wt) return;
+  const wanted = branchOf(task ?? m.prompt, state.settings.agents.branchNames);
   let named = await request(PAGE.worktreeRename, { repo: wt.repo, branch: wt.branch, to: wanted });
   for (let n = 2; !named.ok && TAKEN.test(named.message) && n <= MOST_TRIES; n++) {
     named = await request(PAGE.worktreeRename, { repo: wt.repo, branch: wt.branch, to: numbered(wanted, n) });

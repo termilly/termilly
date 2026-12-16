@@ -1,13 +1,13 @@
 // Tests for agent terminals named by their task (src/Termilly.Desktop/wwwroot/js/taskname.js): a session's first prompt's
 // first words at once, then after every prompt its agent's name for the session's topic; never over the user's own name.
 // Run with: node --test tests/js/taskname.test.mjs
-import { test, beforeEach } from 'node:test';
+import { test, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { sentToHost } from './domstub.mjs';
 
 const js = '../../src/Termilly.Desktop/wwwroot/js';
 const { state, tabTitle, nameToKeep, saveNow } = await import(`${js}/store.js`);
-const { shortName, firstWords, taskNameReport, taskNameItems } = await import(`${js}/taskname.js`);
+const { shortName, firstWords, taskNameReport, taskNameItems, agentTaskName } = await import(`${js}/taskname.js`);
 const { PAGE, HOST } = await import(`${js}/protocol.js`);
 const { receiveFromHost } = await import(`${js}/host.js`);
 const { programReported } = await import(`${js}/agentstatus.js`);
@@ -303,4 +303,25 @@ test('Copilot is named as Claude Code is: its prompt hook reports, its agent is 
   prompted(tab);
   assert.equal(tabTitle(tab), 'Fix the login');
   assert.equal(asked(tab).at(-1)?.agent, 'copilot');
+});
+
+test('a wait for the agent’s name for a prompt gets it once it comes', async () => {
+  const tab = agentTab(AGENT_KIND.claude);
+  prompted(tab, 's1', 'image 1 can we add a branch menu');
+  const waiting = agentTaskName(tab, 1000);
+  named(tab, 'Branch dropdown menu mockup');
+  assert.equal(await waiting, 'Branch dropdown menu mockup');
+});
+
+test('a wait for the agent’s name ends with none when no one was asked, or no name comes in time', async () => {
+  state.settings.agents.nameByTask = false;
+  const off = agentTab(AGENT_KIND.claude);
+  prompted(off);
+  assert.equal(await agentTaskName(off, 1000), null);
+  state.settings.agents.nameByTask = true;
+  const slow = agentTab(AGENT_KIND.claude);
+  prompted(slow);
+  const late = agentTaskName(slow, 10);
+  mock.timers.tick(10);
+  assert.equal(await late, null);
 });
