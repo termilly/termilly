@@ -4,7 +4,7 @@
 
 import { state, persist } from './store.js';
 import { HOOK_EVENT } from './constants.js';
-import { tasksNamed } from './snippetknown.js';
+import { tasksNamed } from './todomention.js';
 import { findTask, setStatus } from './todo.js';
 import { TASK_STATUS } from './todolist.js';
 import { runHoldingTask } from './todolock.js';

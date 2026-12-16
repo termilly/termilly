@@ -5,7 +5,6 @@ import assert from 'node:assert/strict';
 import {
   knownIn, isKnown, isTodo, todoValues, itemsText, lastLines, today, hasTodo, fillTodo, NAME,
 } from '../../src/Termilly.Desktop/wwwroot/js/snippetknown.js';
-import { finishWords } from '../../src/Termilly.Desktop/wwwroot/js/todolist.js';
 import { isPrompt, kindOf, fillsKnown, kindFor, kindFields, SNIPPET_KIND } from '../../src/Termilly.Desktop/wwwroot/js/snippetkinds.js';
 
 const PROMPT = { fills: true, prompt: true };
@@ -34,22 +33,15 @@ test('the task and its parts, nothing that only starts like it', () => {
   for (const name of ['todos', 'todoText', 'repo']) assert.ok(!isTodo(name), name);
 });
 
-test('a task as {{todo}} says its text, notes, sub-items and id; each part alone too', () => {
+test('a task as {{todo}} is named by its id alone (the agent reads the rest); each part alone too', () => {
   const values = todoValues({ id: 'kmx1', text: 'Fix the login' }, { notes: ['Only on Linux'], items: [{ text: 'Repro', done: true }, { text: 'Fix', done: false }] });
-  assert.equal(values.todo, `Fix the login\n\nOnly on Linux\n\n[x] Repro\n[ ] Fix\n\nTo do task kmx1. ${finishWords('kmx1')}`);
+  assert.equal(values.todo, 'To do task kmx1');
   assert.equal(values['todo.text'], 'Fix the login');
   assert.equal(values['todo.items'], '[x] Repro\n[ ] Fix');
   assert.equal(values['todo.id'], 'kmx1');
 });
 
-test('{{todo}} asks the agent to finish the task with finish_task, as Implement does, so it waits in Review', () => {
-  const whole = todoValues({ id: 'kmx1', text: 'Fix the login' }, { notes: [], items: [] }).todo;
-  assert.match(whole, /finish_task/);
-  assert.match(whole, /termilly tasks done kmx1 /);
-});
-
-test('a task with no notes or sub-items has no empty lines for them', () => {
-  assert.equal(todoValues({ id: 'a', text: 'Ship it' }, { notes: [], items: [] }).todo, `Ship it\n\nTo do task a. ${finishWords('a')}`);
+test('a task with no sub-items has none to say', () => {
   assert.equal(itemsText([]), '');
 });
 
@@ -104,7 +96,8 @@ test('what is kept of the kind: nothing for a command that never said whether to
 });
 
 test('a prompt names the tasks its {{todo}}s were filled with, on one line with guides after it too', async () => {
-  const { tasksNamed, todoValues } = await import('../../src/Termilly.Desktop/wwwroot/js/snippetknown.js');
+  const { todoValues } = await import('../../src/Termilly.Desktop/wwwroot/js/snippetknown.js');
+  const { tasksNamed } = await import('../../src/Termilly.Desktop/wwwroot/js/todomention.js');
   const filled = todoValues(/** @type {any} */ ({ id: 'kmxgv0hun3', text: 'Fix the login' }), { notes: ['It loops'], items: [] }).todo;
   assert.deepEqual(tasksNamed(`Implement ${filled}`), ['kmxgv0hun3']);
   assert.deepEqual(tasksNamed('Fix it To do task aa1 When you finish, commit. To do task bb2. To do task aa1'), ['aa1', 'bb2']);

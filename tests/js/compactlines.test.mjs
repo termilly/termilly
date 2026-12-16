@@ -305,3 +305,10 @@ test('a footer\'s changed files open the Git window: the agent\'s own when a lis
   // Outside a repository the window has the agent's changes alone.
   assert.equal(showsAgentChanges({ kept: false, inRepo: false }), true);
 });
+
+test('a prompt naming a To do task shows without the note sent after it, the task a link that opens it', async () => {
+  const { withTasksNote } = await import('../../src/Termilly.Desktop/wwwroot/js/todomention.js');
+  const html = linesHtml([line('p1', 'prompt', withTasksNote('first this, then To do task kmx1 and the tests'))], NONE);
+  assert.doesNotMatch(html, /get_task/);
+  assert.match(html, /first this, then <span class="cv-link" data-link="To do task kmx1" data-task="kmx1"[^>]*>To do task kmx1<\/span> and the tests/);
+});

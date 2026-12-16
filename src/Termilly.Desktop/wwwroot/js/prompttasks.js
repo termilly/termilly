@@ -4,7 +4,7 @@
 // to accept; closing the terminal first puts it back to Open (todo.js releaseClosed).
 
 import { HOOK_EVENT } from './constants.js';
-import { tasksNamed } from './snippetknown.js';
+import { tasksNamed } from './todomention.js';
 import { findTask, setStatus } from './todo.js';
 import { statusOf, TASK_STATUS } from './todolist.js';
 import { runHoldingTask } from './todolock.js';

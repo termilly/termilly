@@ -48,6 +48,7 @@ import { firstGuides, typesGuides } from './guides.js';
 import { typedWithGuides } from './guiderules.js';
 import { linkTasks } from './worktreetasks.js';
 import { startPromptTasks } from './prompttasks.js';
+import { withTasksNote } from './todomention.js';
 import { workersHtml, wireWorkers } from './workercards.js';
 import { questionsHtml, waitingIn, wireQuestions, questionKey } from './compactquestions.js';
 import { watchQuestions } from './questions.js';
@@ -902,9 +903,11 @@ async function submitToWorktree(tab, input, text) {
  * Types a prompt into the agent and presses Enter, as the user would (Claude Code and Codex both take a prompt while
  * they work, and queue it). Checked again before each part: the agent may have left, or asked something, meanwhile.
  * @param {Tab} tab
- * @param {string} text
+ * @param {string} typed
  */
-async function typePrompt(tab, text) {
+async function typePrompt(tab, typed) {
+  // The To do tasks it names get the note on how to read and finish them; the view shows the prompt without it.
+  const text = withTasksNote(typed);
   // Pictures alone gone meanwhile (a Send pressed twice): no bare Enter.
   if (!canSend(tab) || (!text && !pictureLine(tab))) return;
   // The prompt sits in the agent's input line until the agent takes it: words there, which the drawer opens for when

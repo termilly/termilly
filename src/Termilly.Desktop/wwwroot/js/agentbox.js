@@ -6,6 +6,7 @@
 import { PAGE } from './protocol.js';
 import { send } from './host.js';
 import { startPromptTasks } from './prompttasks.js';
+import { withTasksNote } from './todomention.js';
 
 /**
  * The Chat view's box: whether it shows in a terminal, and how it takes a prompt (true when it took it); `apart` keeps
@@ -46,11 +47,13 @@ const ENTER_AFTER_MS = 200;
 /**
  * Puts a prompt in an agent's input: the Chat view's box, or its own line. With `sendNow`, Enter sends it too.
  * @param {Tab} tab
- * @param {string} text
+ * @param {string} typed
  * @param {boolean} sendNow
  */
-export function putPrompt(tab, text, sendNow) {
-  if (box.put(tab, text, sendNow)) return;
+export function putPrompt(tab, typed, sendNow) {
+  if (box.put(tab, typed, sendNow)) return;
+  // The Chat view's box adds the note on the To do tasks it names as it sends; the agent's own line gets it here.
+  const text = withTasksNote(typed);
   send(PAGE.input, { id: tab.id, data: `${PASTE_START}${text}${PASTE_END}` });
   if (sendNow) {
     setTimeout(() => send(PAGE.input, { id: tab.id, data: '\r' }), ENTER_AFTER_MS);

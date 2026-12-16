@@ -6,13 +6,14 @@
 
 import { PAGE } from './protocol.js';
 import { send } from './host.js';
-import { state, wsById, isRemote } from './store.js';
+import { state, wsById, isRemote, emit, EVENTS } from './store.js';
+import { findTask } from './todo.js';
 import { COMPACT_KIND } from './constants.js';
 import { resolveIn, realPathsBy, openResolved } from './changes.js';
 import { plainClick } from './weblinks.js';
 import { COPY_HINT } from './termlinks.js';
 import { linesOf } from './util.js';
-import { LINK_CLASS, WEB_ATTR } from './compactlines.js';
+import { LINK_CLASS, WEB_ATTR, TASK_ATTR } from './compactlines.js';
 
 /** @typedef {import('./compactlines.js').CompactLine} CompactLine */
 /** @typedef {import('./compactlines.js').TextLink} TextLink */
@@ -92,7 +93,8 @@ export function lineLinks(tab, lines, redraw) {
 
 /**
  * Opens a link clicked in the view, as the terminal would: a web address in the browser, a path's file in the change
- * preview, a folder in the file manager, a web page in the browser. A click that ended a selection opens nothing.
+ * preview, a folder in the file manager, a web page in the browser; a To do task (a plain click) in To do. A click that
+ * ended a selection opens nothing.
  * @param {Tab} tab
  * @param {MouseEvent} e
  * @returns {boolean} whether the click was on a link
@@ -103,6 +105,12 @@ export function clickLink(tab, e) {
   const selection = link.ownerDocument.getSelection();
   if (selection && !selection.isCollapsed) return true;
   const text = link.dataset.link ?? '';
+  const task = link.getAttribute(TASK_ATTR);
+  if (task) {
+    const found = findTask(task);
+    if (found) emit(EVENTS.openTodo, { ref: found.ref, taskId: task });
+    return true;
+  }
   if (link.hasAttribute(WEB_ATTR)) {
     if (e.ctrlKey || plainClick()) send(PAGE.openUrl, { url: text });
     return true;

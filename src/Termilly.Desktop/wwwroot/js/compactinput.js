@@ -12,7 +12,8 @@ import { find } from './dom.js';
 import { AGENT_KIND } from './constants.js';
 import { INPUT } from './compactcomposer.js';
 import { BACK_TAB } from './compactmoderules.js';
-import { SNIPPET_WORD, promptPicks, usePrompt, taskPicks, withTask } from './compactsnippets.js';
+import { SNIPPET_WORD, promptPicks, usePrompt, taskPicks, taskWordPicks, withTask } from './compactsnippets.js';
+import { TODO_WORD } from './todomention.js';
 import { promptHistory } from './prompthistory.js';
 
 /** The keys that go to the agent from an empty box, as its terminal would get them. */
@@ -26,8 +27,8 @@ const COMMAND_WORD = /^\/(\S*)$/;
 const FILE_WORD = /(^|\s)@(\S*)$/;
 /** A file search waits this long after the last key. */
 const FILE_DELAY_MS = 150;
-/** What the word at the caret is: a command, or a file. */
-const WORD = Object.freeze({ command: 'command', file: 'file', snippet: 'snippet', todo: 'todo' });
+/** What the word at the caret is: a command, a file, "snippet:", a {{todo}} in the box, or todo: (a task by its id). */
+const WORD = Object.freeze({ command: 'command', file: 'file', snippet: 'snippet', todo: 'todo', taskWord: 'taskWord' });
 /** The list's item the keys are on. */
 const ON = 'on';
 /** The list shows at most this many. */
@@ -181,6 +182,7 @@ function findWord(s, hooks) {
   const command = COMMAND_WORD.exec(before);
   const file = FILE_WORD.exec(before);
   const snippet = SNIPPET_WORD.exec(before);
+  const taskWord = TODO_WORD.exec(before);
   const todo = taskPicks(s.input.value);
   if (!todo.length) s.leftTodo = false;
   const tasks = s.leftTodo ? [] : todo;
@@ -188,6 +190,11 @@ function findWord(s, hooks) {
   if (snippet) {
     s.word = { kind: WORD.snippet, start: 0 };
     show(s, promptPicks(s.tab, snippet[1]));
+  } else if (taskWord) {
+    // It's put in where todo: starts, after the space before it.
+    s.word = { kind: WORD.taskWord, start: before.length - taskWord[0].length + taskWord[1].length };
+    const picks = taskWordPicks(taskWord[2]);
+    show(s, picks, picks.length); // the list scrolls, as {{todo}}'s does
   } else if (command) {
     s.word = { kind: WORD.command, start: 0 };
     const typed = `/${command[1]}`.toLowerCase();

@@ -9,6 +9,7 @@
 import { withoutSettingTurns } from './settingturns.js';
 import { escapeHtml, ICONS } from './ui.js';
 import { findWebLinks } from './webaddress.js';
+import { mentionsIn, withoutTasksNote } from './todomention.js';
 import { COMPACT_KIND, COMPACT_VERB, SETTING_VALUES } from './constants.js';
 import { showsSteps } from './agentview.js';
 import { shownLines } from './compactshown.js';
@@ -110,9 +111,9 @@ export function turnChanges(turn) {
 }
 
 /**
- * A link in a line's text, by character offset: a web address, or a path that leads somewhere (js/compactlinks.js
- * finds those), with its tooltip.
- * @typedef {{ start: number, end: number, text: string, title?: string, web?: boolean }} TextLink
+ * A link in a line's text, by character offset: a web address, a To do task (task: its id), or a path that leads
+ * somewhere (js/compactlinks.js finds those), with its tooltip.
+ * @typedef {{ start: number, end: number, text: string, title?: string, web?: boolean, task?: string }} TextLink
  */
 /**
  * What the lines' links are: the paths found in a line so far, and how a web address is opened.
@@ -122,6 +123,9 @@ export function turnChanges(turn) {
 export const LINK_CLASS = 'cv-link';
 /** A link's attribute when it's a web address. */
 export const WEB_ATTR = 'data-web';
+/** A link's attribute when it's a To do task: its id. */
+export const TASK_ATTR = 'data-task';
+const TASK_TITLE = 'Click to open it in To do';
 /** Stands in a text for its link while the rest is escaped and marked up: a character no text holds. */
 const HOLDER = '';
 const HOLDERS = new RegExp(`${HOLDER}(\\d+)${HOLDER}`, 'g');
@@ -136,7 +140,9 @@ const NO_LINKS = Object.freeze({ paths: () => [], plainClick: false });
  */
 function linksIn(text, paths) {
   const web = findWebLinks(text).map(w => ({ ...w, web: true }));
-  return [...web, ...paths.filter(p => !web.some(w => p.start < w.end && p.end > w.start))].sort((a, b) => a.start - b.start);
+  const tasks = mentionsIn(text).map(m => ({ start: m.start, end: m.end, text: text.slice(m.start, m.end), task: m.id, title: TASK_TITLE }));
+  const found = [...web, ...tasks];
+  return [...found, ...paths.filter(p => !found.some(w => p.start < w.end && p.end > w.start))].sort((a, b) => a.start - b.start);
 }
 
 /**
@@ -148,7 +154,7 @@ function linksIn(text, paths) {
 function linkHtml(shown, link, plainClick) {
   const plain = link.web && plainClick;
   const title = link.title ?? `${link.text}\n${plain ? 'Click' : 'Ctrl+click'} to open in your browser`;
-  return `<span class="${LINK_CLASS}" data-link="${escapeHtml(link.text)}"${link.web ? ` ${WEB_ATTR}` : ''}${plain ? ' data-plain' : ''}`
+  return `<span class="${LINK_CLASS}" data-link="${escapeHtml(link.text)}"${link.task ? ` ${TASK_ATTR}="${escapeHtml(link.task)}"` : ''}${link.web ? ` ${WEB_ATTR}` : ''}${plain ? ' data-plain' : ''}`
     + ` title="${escapeHtml(title)}">${escapeHtml(shown)}</span>`;
 }
 
@@ -303,6 +309,16 @@ const gotoHtml = place => `<span class="cv-gotos">`
   + `<button class="cv-goto" data-goto="${GOTO.after}" title="Next prompt"${place.last ? ' disabled' : ''}>${ICONS.chevronDown}</button></span>`;
 
 /**
+ * A prompt as the user wrote it: without the note sent after the To do tasks it names (js/todomention.js).
+ * @param {CompactLine} line
+ * @param {LineLinks} links
+ */
+function promptHtml(line, links) {
+  const text = withoutTasksNote(line.text);
+  return linkedHtml(text, links.paths(line).filter(p => p.end <= text.length), { plainClick: links.plainClick });
+}
+
+/**
  * One line as HTML.
  * @param {CompactLine & { more?: number }} line
  * @param {CompactLine[]} turn the lines of its turn before it, for a footer, which sums them up
@@ -312,7 +328,7 @@ const gotoHtml = place => `<span class="cv-gotos">`
  */
 function lineHtml(line, turn, links, how, place) {
   switch (line.kind) {
-    case COMPACT_KIND.prompt: return `<div class="cv-prompt">${linkedHtml(line.text, links.paths(line), { plainClick: links.plainClick })}<span class="cv-meta">${timeHtml(line, how)}${gotoHtml(place)}</span></div>${cutHtml(line)}`;
+    case COMPACT_KIND.prompt: return `<div class="cv-prompt">${promptHtml(line, links)}<span class="cv-meta">${timeHtml(line, how)}${gotoHtml(place)}</span></div>${cutHtml(line)}`;
     case COMPACT_KIND.reply: return `<div class="cv-reply">${replyHtml(line.text, links.paths(line), (text, paths) => wordsHtml(text, paths, links.plainClick))}${timeHtml(line, how)}</div>${line === place.reply ? copyReplyHtml(line) : ''}${cutHtml(line)}`;
     case COMPACT_KIND.thinking: return `<div class="cv-thinking">${escapeHtml(line.text)}</div>`;
     case COMPACT_KIND.tool: return toolHtml(line, links, how);
