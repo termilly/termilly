@@ -5,8 +5,9 @@
 // any of them, hosts included, in the one list.
 // The title bar's + makes things in the workspace in front; the + on a workspace's row in the sidebar, and New terminal
 // here in its right-click menu (this menu opens beside that one), in that one.
-// An agent's or shell's row has a branch button that opens it in a new worktree instead (Alt+Enter on the keyboard),
-// where the workspace is a repository here (js/newworktree.js).
+// An agent's or shell's row has two worktree buttons, where the workspace is a repository here (js/newworktree.js): one
+// opens it in a new worktree from the workspace's branch (Alt+Enter), the other first lists the branches to start from
+// (Alt+Shift+Enter, or Right).
 
 import { state, emit, on, wsById, defaultProfile, installedAgents, EVENTS } from './store.js';
 import { newMenuGroups } from './newkinds.js';
@@ -17,14 +18,14 @@ import { byId, targetOf } from './dom.js';
 import { fuzzyMatch, markMatch } from './fuzzy.js';
 import { walkList, markRow } from './listcursor.js';
 import { newTab } from './panes.js';
-import { NEW_MENU_ICONS } from './newmenuicons.js';
+import { NEW_MENU_ICONS, WORKTREE_ICONS } from './newmenuicons.js';
 import { switchTeam } from './teamswitch.js';
 import { SECTION } from './settings/page.js';
 import { openPopover, closePopover, closeAll, placeAgain, showMenu, isOpen, SEPARATOR, SIDE } from './popups.js';
 import { teamRunMenuItems } from './teamrunmenu.js';
 import { addComputer } from './addcomputer.js';
 import { addConnection } from './ssh.js';
-import { offersWorktree, openInWorktree, IN_WORKTREE_TITLE } from './newworktree.js';
+import { offersWorktree, openInWorktree, pickBranchFor, worktreeTitles } from './newworktree.js';
 
 /** @typedef {import('./popups.js').MenuEntry} MenuEntry */
 
@@ -34,6 +35,8 @@ const ROW_ID = 'new-row-';
 /** A digit key, as Ctrl+Shift+digit opens that profile. */
 const DIGIT = /^Digit([1-9])$/;
 const SELECTED = 'sel';
+/** A row's worktree buttons, by their data-worktree: from the workspace's branch, or from one picked in a list. */
+const WORKTREE = Object.freeze({ here: 'here', pick: 'pick' });
 /** What an entry that isn't a profile does, by its data-new; ssh and devices only open their submenus. */
 export const MAKE = Object.freeze({ teamRun: 'teamRun', team: 'team', refresh: 'refresh', computer: 'computer', sshHost: 'sshHost', ssh: 'ssh', devices: 'devices' });
 const LABEL = Object.freeze({
@@ -65,7 +68,7 @@ let flyout = null;
 let drawn = '';
 
 /** All the list depends on besides what's typed. */
-const drawnFrom = () => JSON.stringify([state.profiles, defaultProfile(), findsContainers(), target, state.activeId, target ? wsById(target)?.name : '']);
+const drawnFrom = () => JSON.stringify([state.profiles, defaultProfile(), findsContainers(), target, state.activeId, target ? wsById(target)?.name : '', worktreeTitles(targetId()).here]);
 
 /** Whether containers and pods are looked for, so looking again makes sense. */
 const findsContainers = () => state.settings.shells.dynamicSources !== false;
@@ -150,7 +153,13 @@ function rowHtml({ name, profile, detail, make, icon, submenu }, i, q) {
     <span class="menu-label">${markMatch(name, q, escapeHtml)}${detail ? `<span class="new-detail">${escapeHtml(detail)}</span>` : ''}</span>
     ${profile && profile.id === defaultProfile() ? '<span class="new-note new-default">Default</span>' : ''}
     ${submenu ? '<span class="new-arrow">›</span>' : ''}
-    ${profile && offersWorktree(profile, targetId()) ? `<button class="new-worktree" data-worktree tabindex="-1" title="${IN_WORKTREE_TITLE}" aria-label="${IN_WORKTREE_TITLE}">${ICONS.git}</button>` : ''}</div>`;
+    ${profile && offersWorktree(profile, targetId()) ? worktreeButtons() : ''}</div>`;
+}
+
+/** A row's two worktree buttons, each saying which branch it starts from. */
+function worktreeButtons() {
+  const titles = worktreeTitles(targetId());
+  return Object.values(WORKTREE).map(kind => `<button class="new-worktree" data-worktree="${kind}" tabindex="-1" title="${escapeHtml(titles[kind])}" aria-label="${escapeHtml(titles[kind])}">${WORKTREE_ICONS[kind]}</button>`).join('');
 }
 
 /** The groups' rows under their headings; the first heading says which workspace, when it isn't the one in front. @param {Group[]} groups @param {string} q */
@@ -249,6 +258,21 @@ function openAt(i, inWorktree = false) {
   else if (row.make) makeOther(row.make);
 }
 
+/**
+ * The branch list beside the row at `i`: the branch picked opens its terminal in a new worktree from there. The + menu
+ * stays open under it, and has the keys back when it closes.
+ * @param {number} i
+ */
+function openBranchesAt(i) {
+  const row = list.rows[i];
+  const anchor = /** @type {HTMLElement | null} */ (items.querySelector(`[data-i="${i}"]`));
+  if (!row?.profile || !anchor || !offersWorktree(row.profile, targetId())) return;
+  closeFlyout();
+  pick(i);
+  const el = pickBranchFor(row.profile, targetId(), anchor, () => { if (!menu.hidden) input.focus(); });
+  if (el) flyout = { el, i, byPointer: false };
+}
+
 /** @param {number} i */
 function pick(i) {
   if (flyout && flyout.i !== i) closeFlyout();
@@ -299,7 +323,8 @@ input.addEventListener('input', () => {
   draw();
   items.querySelector(`.${SELECTED}`)?.scrollIntoView({ block: 'nearest' });
 });
-walkList({ input, list: items, row: ROW, cursor: () => list.cursor, count: () => list.rows.length, pick, enter: (i, e) => openAt(i, e.altKey) });
+walkList({ input, list: items, row: ROW, cursor: () => list.cursor, count: () => list.rows.length, pick,
+  enter: (i, e) => (e.altKey && e.shiftKey ? openBranchesAt(i) : openAt(i, e.altKey)) });
 input.addEventListener('keydown', e => {
   // Ctrl+Shift+digit opens a profile here too (js/main.js leaves the keys typed in a field alone).
   const digit = e.ctrlKey && e.shiftKey && !e.altKey ? DIGIT.exec(e.code)?.[1] : null;
@@ -315,10 +340,13 @@ input.addEventListener('keydown', e => {
     closePopover(menu);
     return;
   }
-  // Right at the end of what's typed opens the picked row's submenu; inside it, it moves the caret.
-  if (e.key !== 'ArrowRight' || input.selectionStart !== input.value.length || !list.rows[list.cursor]?.submenu) return;
+  // Right at the end of what's typed opens the picked row's submenu, or its branch list; inside it, it moves the caret.
+  if (e.key !== 'ArrowRight' || input.selectionStart !== input.value.length) return;
+  const row = list.rows[list.cursor];
+  if (row?.submenu) openFlyout(list.cursor);
+  else if (row?.profile && offersWorktree(row.profile, targetId())) openBranchesAt(list.cursor);
+  else return;
   e.preventDefault();
-  openFlyout(list.cursor);
 });
 
 /** The row an event is on, by its place in the list; null when it's on none. @param {Event} e */
@@ -345,7 +373,9 @@ items.addEventListener('mousedown', e => e.preventDefault());
 items.addEventListener('click', e => {
   const i = rowAt(e);
   if (i === null) return;
+  const button = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-worktree]'))?.dataset.worktree;
+  if (button === WORKTREE.pick) openBranchesAt(i);
   // The submenu pointing opened stays, and gets the keys.
-  if (flyout && flyoutOpen(i)) flyoutRows(flyout.el)[0]?.focus();
-  else openAt(i, !!targetOf(e).closest('[data-worktree]'));
+  else if (flyout && flyoutOpen(i) && list.rows[i]?.submenu) flyoutRows(flyout.el)[0]?.focus();
+  else openAt(i, button === WORKTREE.here);
 });

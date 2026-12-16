@@ -4,17 +4,15 @@
 // from the workspace's menu; a mark on its row in the list says it is on. Offered for a workspace whose folder is a
 // repository on this computer; one that picked worktrees before its folder was a repository can turn them off.
 
-import { PAGE } from './protocol.js';
-import { request } from './host.js';
 import { persist, emit, installedAgents, EVENTS } from './store.js';
 import { agentKind } from './agentkinds.js';
 import { WORKER_AGENTS } from './workerrules.js';
 import { ICONS, escapeHtml } from './ui.js';
-import { showMenu } from './popups.js';
-import { showToast } from './toasts.js';
+import { closeAll } from './popups.js';
 import { repoOf } from './gitstatus.js';
 import { WORKS_IN, WORKSPACE_WORKS_IN_LABEL, worksIn } from './worksinrules.js';
-import { CHECKED_OUT, SOURCE, startChoices } from './newworkspacerules.js';
+import { CHECKED_OUT } from './newworkspacerules.js';
+import { openBranchList } from './branchlist.js';
 
 const WORK_IN_LABEL = 'Agents work in';
 const FROM_LABEL = 'Worktrees start from';
@@ -52,18 +50,15 @@ function set(ws, change) {
 }
 
 /**
- * Asks which branch a workspace's worktrees start from: the one checked out, or one of the repository's.
+ * The branch list a workspace's worktrees start from (js/branchlist.js), beside its menu row: the branch checked out, or
+ * one of the repository's, local or remote.
  * @param {Workspace} ws
- * @param {import('./popups.js').Anchor} at
+ * @returns {import('./popups.js').MenuItem['panel']}
  */
-async function pickStart(ws, at) {
-  const found = await request(PAGE.repoFolder, { folder: ws.cwd });
-  if (!found.ok || !found.isRepo) return void showToast({ text: 'The workspace’s folder is not a git repository.' });
-  const now = ws.worktreesFrom || CHECKED_OUT;
-  showMenu([{ label: FROM_LABEL, heading: true }, ...startChoices({ source: SOURCE.folder, current: found.current, branches: found.branches }).map(([value, label]) => ({
-    label, picked: value === now, action: () => set(ws, { worktreesFrom: value || null }),
-  }))], at);
-}
+const startPanel = ws => (row, beside) => void openBranchList(row, {
+  root: repoOf(ws.cwd ?? '')?.root || ws.cwd || '', picked: ws.worktreesFrom || CHECKED_OUT, side: beside.side, onClose: beside.onClose,
+  onPick: value => { closeAll(); set(ws, { worktreesFrom: value || null }); },
+});
 
 /**
  * Which agent reviews a worker's branch here when its starter names none (js/workerreview.js): off, or one installed.
@@ -83,10 +78,9 @@ function reviewItem(ws) {
 /**
  * The rows of a workspace's menu; none where the choice isn't offered.
  * @param {Workspace} ws
- * @param {import('./popups.js').Anchor} at where the menu opened: the branches open there
  * @returns {import('./popups.js').MenuEntry[]}
  */
-export function worktreeMenuItems(ws, at) {
+export function worktreeMenuItems(ws) {
   const now = worksIn(null, ws.agentsWorkIn);
   const workIn = {
     label: WORK_IN_LABEL, icon: ICONS.git,
@@ -98,7 +92,7 @@ export function worktreeMenuItems(ws, at) {
   if (!offered(ws)) return worktreesOn(ws) && local(ws) ? [workIn] : [];
   return [
     workIn,
-    ...(worktreesOn(ws) ? [{ label: FROM_LABEL, hint: escapeHtml(ws.worktreesFrom || FOLLOWS), action: () => pickStart(ws, at) }] : []),
+    ...(worktreesOn(ws) ? [{ label: FROM_LABEL, hint: escapeHtml(ws.worktreesFrom || FOLLOWS), panel: startPanel(ws) }] : []),
     reviewItem(ws),
   ];
 }
