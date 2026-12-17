@@ -20,7 +20,7 @@ import { openCleanup } from './worktree.js';
 import { commandFor, withCommand } from './worktreesetuprules.js';
 import { DONE, DO, PROMPT, holdsNew, stateOf, actionsOf, summary, stateWord, warning, labelOf, rowLine, mergedNote, againSummary, behindLine } from './worktreedonerules.js';
 import { ROUTE, KIND_WORD, routesOf, suggestedRoute } from './worktreeroutes.js';
-import { CARD, CARD_DO, PICK, topHtml, askingHtml, progressHtml, allFilesListHtml } from './worktreedonecard.js';
+import { CARD, CARD_DO, PICK, topHtml, askingHtml, progressHtml, allFilesListHtml, failedHtml } from './worktreedonecard.js';
 import { merge, mergeSteps, undoMerge, updateBranch, resolveInGit, seeChanges, mergeTargets } from './worktreedoneacts.js';
 import { openRequest, REQUEST_RESULT } from './worktreerequest.js';
 import { askAfterLook, passedAsk } from './worktreeaskrules.js';
@@ -50,10 +50,10 @@ import { rowOf, afterMergeOf } from './worktreeroutes.js';
  * and the one it is at; the card shows them in place of its ways. ended: the turn that ended and wasn't asked about yet
  * (js/worktreeaskrules.js); turns: the terminal's turns so far as it ended, so a later one is the user's next prompt;
  * passed: that prompt came before git said what the turn left. waitsSince: when the turn ended whose background tasks
- * the card waits for.
+ * the card waits for. failed: why the last button's work couldn't be done, said on the card until the next one.
  * @typedef {{ work: Work | null, pr: PullRequest | null, asked: boolean, again: boolean, acting: boolean, github: boolean,
  *   route: string | null, allFiles: boolean, filter: string, folded: Set<string>, into: string | null, kind: string | null, resting: boolean, restingOn: Work | null,
- *   unpushed: number, poll: ReturnType<typeof setTimeout> | null, progress: { steps: string[], at: number } | null,
+ *   unpushed: number, poll: ReturnType<typeof setTimeout> | null, progress: { steps: string[], at: number } | null, failed: string | null,
  *   ended: import('./worktreeaskrules.js').TurnEnd | null, turns: number,
  *   passed: import('./worktreeaskrules.js').TurnEnd | null, waitsSince: number | null }} Known
  */
@@ -76,7 +76,7 @@ const REQUEST_REFRESH_MS = 60_000;
 const knownOf = tab => {
   let k = known.get(tab);
   if (!k) {
-    k = { work: null, pr: null, asked: false, again: false, acting: false, github: false, route: null, allFiles: false, filter: '', folded: new Set(), into: null, kind: null, resting: false, restingOn: null, unpushed: 0, poll: null, progress: null, ended: null, turns: 0, passed: null, waitsSince: null };
+    k = { work: null, pr: null, asked: false, again: false, acting: false, github: false, route: null, allFiles: false, filter: '', folded: new Set(), into: null, kind: null, resting: false, restingOn: null, unpushed: 0, poll: null, progress: null, failed: null, ended: null, turns: 0, passed: null, waitsSince: null };
     known.set(tab, k);
   }
   return k;
@@ -301,13 +301,13 @@ function routeOf(tab, routes) {
  */
 function plainHtml(tab, now) {
   const k = knownOf(tab);
-  if (now === DONE.pr && k.pr) return requestCardHtml({ pr: k.pr, unpushed: k.unpushed, acting: k.acting });
+  if (now === DONE.pr && k.pr) return requestCardHtml({ pr: k.pr, unpushed: k.unpushed, acting: k.acting, failed: k.failed });
   const merged = tab.worktree?.merged;
   const base = merged?.base ?? k.work?.base ?? '';
   const agent = agentKind(runningAgent(tab) ?? '').short;
   const work = /** @type {Work} */ (k.work ?? { commits: 0, files: [], uncommitted: 0, conflicts: [], base, baseOnRemote: true });
   const buttons = actionsOf(now, work).map((action, i) => `<button class="btn small${i === 0 && action !== DO.undo && action !== DO.openPr ? ' primary' : ''}" ${CARD.action}="${action}"${k.acting ? ' disabled' : ''}>${escapeHtml(labelOf(action, { state: now, base, agent, commits: work.commits }))}</button>`).join('');
-  return `<div class="cv-done ${now}">${plainTopHtml(tab, now, work)}${plainNoteHtml(tab, now, work)}${buttons ? `<div class="cv-done-acts">${buttons}</div>` : ''}</div>`;
+  return `<div class="cv-done ${now}">${plainTopHtml(tab, now, work)}${plainNoteHtml(tab, now, work)}${failedHtml(k.failed)}${buttons ? `<div class="cv-done-acts">${buttons}</div>` : ''}</div>`;
 }
 
 /**
@@ -386,7 +386,7 @@ function cardHtml(tab) {
   const routes = work ? routesOf(now, work).filter(r => BUILT.has(r)) : [];
   if (!routes.length) return plainHtml(tab, now);
   return askingHtml({
-    state: now, work, branch: tab.worktree?.branch ?? '', agent: agentKind(runningAgent(tab) ?? '').short, acting: k.acting, warn: warning(now, work),
+    state: now, work, branch: tab.worktree?.branch ?? '', agent: agentKind(runningAgent(tab) ?? '').short, acting: k.acting, failed: k.failed, warn: warning(now, work),
     behind: now === DONE.conflicts ? '' : behindLine(work),
     routes, route: routeOf(tab, routes), allFiles: k.allFiles, filter: k.filter, folded: k.folded, into: k.into ?? work.base, kind: k.kind ?? state.settings.agents.mergeKind,
     reviewer: pickLabel(reviewerOf(tab)),
@@ -420,7 +420,7 @@ async function mergeShown(tab, wt, into, doc, { kind, close } = {}) {
     k.progress = { steps: mergeSteps(into, after), at };
     redrawOf(tab)();
   };
-  await merge(tab, wt, { into, kind: kind ?? k.kind ?? state.settings.agents.mergeKind, after }, doc, shown);
+  await merge(tab, wt, { into, kind: kind ?? k.kind ?? state.settings.agents.mergeKind, after }, doc, shown, failedOn(tab));
 }
 
 /**
@@ -491,7 +491,7 @@ function tellRoute(tab, choice) {
 async function startRequest(tab, wt, doc, pushOnly) {
   const k = knownOf(tab);
   if (!k.work) return;
-  const ended = await openRequest(tab, wt, k.work, doc, { pushOnly });
+  const ended = await openRequest(tab, wt, k.work, doc, { pushOnly, failed: failedOn(tab) });
   if (ended === REQUEST_RESULT.done) answerWork(tab, k.work);
   if (ended !== REQUEST_RESULT.mergeHere) return;
   k.route = ROUTE.merge;
@@ -515,9 +515,10 @@ async function act(tab, action) {
     return void redrawOf(tab)();
   }
   k.acting = true;
+  k.failed = null;
   redrawOf(tab)();
   try {
-    if (!(await requestAct(tab, action, { pr: k.pr, work: k.work, doc }))) await cardAct(tab, wt, action, doc);
+    if (!(await requestAct(tab, action, { pr: k.pr, work: k.work, doc, failed: failedOn(tab) }))) await cardAct(tab, wt, action, doc);
   } finally {
     k.acting = false;
     k.progress = null;
@@ -527,6 +528,13 @@ async function act(tab, action) {
   redrawOf(tab)();
   await lookAtWork(tab);
 }
+
+/**
+ * Takes why a button's work failed, for the card to say (drawn once the work ends).
+ * @param {Tab} tab
+ * @returns {(message: string) => void}
+ */
+const failedOn = tab => message => { knownOf(tab).failed = message; };
 
 /**
  * Does what one of the card's own buttons says (the request card's are js/worktreerequestcard.js's).
@@ -543,13 +551,13 @@ async function cardAct(tab, wt, action, doc) {
   else if (action === DO.commit) await typerOf(tab)(PROMPT.commit);
   else if (action === DO.update) await typerOf(tab)(PROMPT.update(k.work?.base ?? ''));
   else if (action === DO.pr) await startRequest(tab, wt, doc, false);
-  else if (action === DO.undo) await undoMerge(wt, doc);
+  else if (action === DO.undo) await undoMerge(wt, doc, failedOn(tab));
   else if (action === DO.keep) keepWorking(tab);
   else if ((action === DO.mergeNew || action === DO.mergeNewClose) && wt.merged) {
     await mergeShown(tab, wt, wt.merged.base, doc, { kind: state.settings.agents.mergeKind, close: action === DO.mergeNewClose });
   }
-  else if (action === DO.updateBranch && k.work && !(await updateBranch(wt, k.work.base, doc))) await typerOf(tab)(PROMPT.update(k.work.base));
-  else if (action === DO.resolve && k.work) await resolveInGit(wt, k.work.base, doc);
+  else if (action === DO.updateBranch && k.work && !(await updateBranch(wt, k.work.base, doc, failedOn(tab)))) await typerOf(tab)(PROMPT.update(k.work.base));
+  else if (action === DO.resolve && k.work) await resolveInGit(wt, k.work.base, doc, failedOn(tab));
   else if (action === DO.discard || action === DO.cleanup) await openCleanup(tab);
 }
 

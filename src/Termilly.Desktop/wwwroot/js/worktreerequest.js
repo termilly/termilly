@@ -131,11 +131,11 @@ async function lookUp(tab, wt, work, pushOnly) {
  * @param {Worktree} wt
  * @param {Work} work
  * @param {Document} doc
- * @param {{ pushOnly: boolean }} how
+ * @param {{ pushOnly: boolean, failed?: (message: string) => void }} how failed: told why it can't be offered (the card says it)
  */
-export async function openRequest(tab, wt, work, doc, { pushOnly }) {
+export async function openRequest(tab, wt, work, doc, { pushOnly, failed = message => showToast({ text: message }, doc) }) {
   if (publishing.has(wt.path)) {
-    showToast({ text: `${wt.branch} is being pushed.` }, doc);
+    failed(`${wt.branch} is being pushed.`);
     return null;
   }
   /** @type {Awaited<ReturnType<typeof lookUp>>} */
@@ -144,12 +144,12 @@ export async function openRequest(tab, wt, work, doc, { pushOnly }) {
     found = await lookUp(tab, wt, work, pushOnly);
   } catch (e) {
     // Without what would be pushed, nothing is offered: a guess could publish more than the agent's work.
-    showToast({ text: /** @type {Error} */ (e).message }, doc);
+    failed(/** @type {Error} */ (e).message);
     return null;
   }
   const { github, publish, view, asItIs } = found;
   if (!pushOnly && !github.available) {
-    showToast({ text: whyNoGitHub(github) }, doc);
+    failed(whyNoGitHub(github));
     return null;
   }
   return modal(FORM_DIALOG, dialogHtml(view), (dialog, close) => {

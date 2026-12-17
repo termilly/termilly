@@ -140,6 +140,10 @@ internal sealed class WorktreeMerger(LocalGit git)
         {
             throw new IOException($"{file} in the repository's folder isn't in git and would be overwritten. Nothing was merged.");
         }
+        if (WorktreeWork.ChangedInTheWaySays(WorktreeWork.ChangedInTheWay(git, folder, into, branch)) is { } changed)
+        {
+            throw new IOException(changed);
+        }
         var squash = kind == SettingValues.MergeKind.Squash;
         try
         {
@@ -185,6 +189,10 @@ internal sealed class WorktreeMerger(LocalGit git)
         if (here && InTheMiddle(repo))
         {
             throw new IOException($"The repository's folder {Busy}");
+        }
+        if (here && WorktreeWork.ChangedInTheWaySays(WorktreeWork.ChangedInTheWay(git, repo, into, branch)) is { } changed)
+        {
+            throw new IOException(changed);
         }
         try
         {

@@ -153,6 +153,35 @@ public sealed class WorktreeWorkTests : IDisposable
     }
 
     [Fact]
+    public void AMergeOverTheUsersUncommittedChangesIsRefusedAndNamesTheFile()
+    {
+        Commit(Tree, "a.txt", "one\ntwo\nthree\n", "there");
+        Commit(Tree, "b.txt", "new\n", "another");
+        File.WriteAllText(Path.Combine(Repo, "a.txt"), "mine\n");
+        var before = Git(Repo, "rev-parse", "HEAD");
+
+        var said = Assert.Throws<IOException>(() => Merge("main")).Message;
+
+        Assert.Equal("a.txt has changes that aren't committed in the repository's folder, and the merge changes it too. Commit or stash them there, then merge. Nothing was merged.", said);
+        Assert.Equal(before, Git(Repo, "rev-parse", "HEAD"));
+        Assert.Equal("mine\n", File.ReadAllText(Path.Combine(Repo, "a.txt")));
+        Assert.False(File.Exists(Path.Combine(Repo, "b.txt")));
+    }
+
+    [Fact]
+    public void UncommittedChangesToFilesTheMergeLeavesAloneAreNotInItsWay()
+    {
+        Commit(Repo, "mine.txt", "one\n", "mine");
+        Commit(Tree, "b.txt", "new\n", "another");
+        File.WriteAllText(Path.Combine(Repo, "mine.txt"), "edited\n");
+
+        Merge("main");
+
+        Assert.True(File.Exists(Path.Combine(Repo, "b.txt")));
+        Assert.Equal("edited\n", File.ReadAllText(Path.Combine(Repo, "mine.txt")));
+    }
+
+    [Fact]
     public void AMergeThatConflictsIsRefusedAndLeavesTheRepositoryAsItWas()
     {
         Commit(Tree, "a.txt", "one\nTWO here\n", "there");

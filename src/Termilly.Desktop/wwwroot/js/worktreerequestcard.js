@@ -11,7 +11,7 @@ import { askOn } from './gitwindowstate.js';
 import { openCleanup } from './worktree.js';
 import { setAside } from './worktreeaside.js';
 import { stateWord, DONE } from './worktreedonerules.js';
-import { topHtml, CARD } from './worktreedonecard.js';
+import { topHtml, failedHtml, CARD } from './worktreedonecard.js';
 import { REQUEST_DO, REQUEST_STATE, requestLine, requestJob, requestActions } from './worktreerequestrules.js';
 
 /** @typedef {import('./worktreerequestrules.js').Request} Request */
@@ -51,31 +51,31 @@ function labelOf(action, pr) {
 
 /**
  * The request card.
- * @param {{ pr: Request, unpushed: number, acting: boolean }} v
+ * @param {{ pr: Request, unpushed: number, acting: boolean, failed?: string | null }} v failed: why its last button couldn't do what it says
  */
-export function requestCardHtml({ pr, unpushed, acting }) {
+export function requestCardHtml({ pr, unpushed, acting, failed = null }) {
   const merged = pr.state === REQUEST_STATE.merged;
   const top = topHtml(merged ? ICONS.tick : ICONS.git, `Pull request #${pr.number}`, requestJob(pr, unpushed), stateWord(DONE.pr, pr));
   const line = requestLine(pr);
   const buttons = requestActions(pr, unpushed).map((action, i) =>
     `<button class="btn small${i === 0 ? ' primary' : ''}" ${CARD.action}="${action}"${acting ? ' disabled' : ''}>${escapeHtml(labelOf(action, pr))}</button>`).join('');
-  return `<div class="cv-done ${DONE.pr}">${top}${line ? `<div class="cv-done-note">${escapeHtml(line)}</div>` : ''}<div class="cv-done-acts">${buttons}</div></div>`;
+  return `<div class="cv-done ${DONE.pr}">${top}${line ? `<div class="cv-done-note">${escapeHtml(line)}</div>` : ''}${failedHtml(failed)}<div class="cv-done-acts">${buttons}</div></div>`;
 }
 
 /**
  * Does a request card's button; false for one that isn't the request card's own.
  * @param {Tab} tab
  * @param {string} action
- * @param {{ pr: Request | null, work: import('./worktreedonerules.js').Work | null, doc: Document }} at
+ * @param {{ pr: Request | null, work: import('./worktreedonerules.js').Work | null, doc: Document, failed?: (message: string) => void }} at
  */
-export async function requestAct(tab, action, { pr, work, doc }) {
+export async function requestAct(tab, action, { pr, work, doc, failed = message => showToast({ text: message }, doc) }) {
   const wt = tab.worktree;
   if (!wt || !pr) return false;
   switch (action) {
     case REQUEST_DO.open: send(PAGE.openUrl, { url: pr.url }); return true;
     case REQUEST_DO.aside: setAside(tab, work); return true;
-    case REQUEST_DO.push: await pushToRequest(wt, pr, doc); return true;
-    case REQUEST_DO.pullAndClean: await pullAndClean(tab, wt, pr, doc); return true;
+    case REQUEST_DO.push: await pushToRequest(wt, pr, doc, failed); return true;
+    case REQUEST_DO.pullAndClean: await pullAndClean(tab, wt, pr, failed); return true;
     default: return false;
   }
 }
@@ -85,13 +85,14 @@ export async function requestAct(tab, action, { pr, work, doc }) {
  * @param {Worktree} wt
  * @param {Request} pr
  * @param {Document} doc
+ * @param {(message: string) => void} failed
  */
-async function pushToRequest(wt, pr, doc) {
+async function pushToRequest(wt, pr, doc, failed) {
   try {
     await askOn(null, PAGE.gitviewPush, { root: wt.path });
     showToast({ text: `Pushed to pull request #${pr.number}` }, doc);
   } catch (e) {
-    showToast({ text: /** @type {Error} */ (e).message }, doc);
+    failed(/** @type {Error} */ (e).message);
   }
 }
 
@@ -100,10 +101,10 @@ async function pushToRequest(wt, pr, doc) {
  * @param {Tab} tab
  * @param {Worktree} wt
  * @param {Request} pr
- * @param {Document} doc
+ * @param {(message: string) => void} failed
  */
-async function pullAndClean(tab, wt, pr, doc) {
+async function pullAndClean(tab, wt, pr, failed) {
   const pulled = await request(PAGE.worktreePullBase, { repo: wt.repo, branch: pr.base ?? '' });
-  if (!pulled.ok) return void showToast({ text: pulled.message }, doc);
+  if (!pulled.ok) return void failed(pulled.message);
   await openCleanup(tab);
 }

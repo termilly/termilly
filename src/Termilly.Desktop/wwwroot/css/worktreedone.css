@@ -53,3 +53,5 @@
 .wt-req-filter .field { flex: 1; }
 .wt-req-all { height: 180px; }
 .wt-req-steps { display: grid; gap: 4px; margin-top: 8px; color: var(--text); }
+/* Why a button's work failed, in git's own words: its lines kept, and the text can be selected to copy. */
+.cv-done-failed { margin: 6px 0 2px; color: var(--danger-text); white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }

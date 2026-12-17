@@ -165,6 +165,37 @@ internal sealed partial class WorktreeWork(LocalGit git)
         return there.FirstOrDefault(p => !tracked.Contains(p));
     }
 
+    /// <summary>
+    /// The files with changes that aren't committed in a folder which merging the branch would change too: git refuses
+    /// such a merge, in words that name no way out. Empty when nothing is in the way.
+    /// </summary>
+    internal static IReadOnlyList<string> ChangedInTheWay(LocalGit git, string folder, string into, string branch)
+    {
+        var mine = Names(git.Text(folder, Diff, GitCommands.NameOnly, GitCommands.Head));
+        if (mine.Count == 0)
+        {
+            return [];
+        }
+        var theirs = Names(git.Text(folder, Diff, GitCommands.NameOnly, LocalOrAsIs(git, folder, into) + SinceParting + Heads(branch))).ToHashSet(StringComparer.Ordinal);
+        return mine.Where(theirs.Contains).ToList();
+    }
+
+    /// <summary>Why a merge is refused over them, for the card; null when there are none.</summary>
+    internal static string? ChangedInTheWaySays(IReadOnlyList<string> files)
+    {
+        const string WayOut = "Commit or stash them there, then merge. Nothing was merged.";
+        return files.Count switch
+        {
+            0 => null,
+            1 => $"{files[0]} has changes that aren't committed in the repository's folder, and the merge changes it too. {WayOut}",
+            _ => $"{files[0]} and {CompactCount(files.Count - 1)} have changes that aren't committed in the repository's folder, and the merge changes them too. {WayOut}",
+        };
+    }
+
+    private static string CompactCount(int more) => $"{more.ToString(System.Globalization.CultureInfo.InvariantCulture)} more {(more == 1 ? "file" : "files")}";
+
+    private static List<string> Names(string lines) => lines.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(p => p.TrimEnd('\r')).ToList();
+
     /// <summary>A local branch by its full name: a tag named like it is never what is meant.</summary>
     internal static string Heads(string branch) => GitCommands.Refs.HeadsPrefix + branch;
 

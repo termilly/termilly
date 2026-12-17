@@ -38,9 +38,16 @@ export const PICK = Object.freeze({ into: 'into', kind: 'kind', reviewer: 'revie
  * What the card is drawn from. route: the way picked; allFiles: Show all is open, with its filter and the folders
  * folded; into, kind: the merge's target and kind; behind: how far the base moved on, for Update the branch; reviewer:
  * the reviewer picked, in words.
- * @typedef {{ state: string, work: Work, branch: string, agent: string, acting: boolean, warn: string, behind?: string,
+ * @typedef {{ state: string, work: Work, branch: string, agent: string, acting: boolean, warn: string, behind?: string, failed?: string | null,
  *   routes: string[], route: string, allFiles: boolean, filter: string, folded: Set<string>, into: string, kind: string, reviewer: string }} CardView
  */
+
+/**
+ * Why the card's last button couldn't do what it says (git's or GitHub's own words): on the card, over its buttons,
+ * until the next one is pressed.
+ * @param {string | null | undefined} failed
+ */
+export const failedHtml = failed => (failed ? `<div class="cv-done-failed" role="alert">${escapeHtml(failed.trim())}</div>` : '');
 
 /**
  * The card's first line: the mark, who, what, and how it stands.
@@ -161,5 +168,5 @@ export function askingHtml(v) {
   const warn = v.warn ? `<div class="cv-done-warn"><span>${escapeHtml(v.warn)}</span>${resolve}</div>` : '';
   const behind = v.behind ? `<div class="cv-done-behind">${escapeHtml(v.behind)}${link(DO.updateBranch)}</div>` : '';
   const routes = v.routes.length ? `<div class="cv-done-ask">Where does the work go?</div><div class="cv-routes">${v.routes.map(r => routeHtml(v, r)).join('')}</div>` : '';
-  return `<div class="cv-done ${v.state}">${top}${files}${warn}${behind}${routes}${buttonsHtml(v)}</div>`;
+  return `<div class="cv-done ${v.state}">${top}${files}${warn}${behind}${routes}${failedHtml(v.failed)}${buttonsHtml(v)}</div>`;
 }

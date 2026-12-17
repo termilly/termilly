@@ -14,11 +14,15 @@ import { SETTING_VALUES } from './constants.js';
 
 /** @typedef {import('./worktreedonerules.js').Work} Work */
 /** @typedef {NonNullable<Tab['worktree']>} Worktree */
+/** Told why what a button asked for couldn't be done: the card says it, under its ways. @typedef {(message: string) => void} Failed */
 
 const AFTER = SETTING_VALUES.afterMerge;
 
 /** What each way a merge got there says, after "Merged into main.". @type {Record<string, string>} */
 const PLACE_NOTE = { moved: 'The branch was moved ahead; no folder was touched.', aside: 'Done in a worktree made for it, removed after.' };
+
+/** Where a failure goes when no card takes it: a note in that window. @param {Document} doc @returns {Failed} */
+export const toastIn = doc => message => showToast({ text: message }, doc);
 
 /** The steps of a merge the card shows while it runs, by their place in mergeSteps' list. */
 export const MERGE_STEP = Object.freeze({ merge: 0, close: 1, remove: 2 });
@@ -44,11 +48,12 @@ export function mergeSteps(into, after = state.settings.agents.afterMerge) {
  * @param {{ into: string, kind: string, after?: string | null }} how
  * @param {Document} doc
  * @param {(step: number) => void} [shown]
+ * @param {Failed} [failed]
  */
-export async function merge(tab, wt, { into, kind, after = state.settings.agents.afterMerge }, doc, shown) {
+export async function merge(tab, wt, { into, kind, after = state.settings.agents.afterMerge }, doc, shown, failed = toastIn(doc)) {
   shown?.(MERGE_STEP.merge);
   const merged = await request(PAGE.worktreeMerge, { repo: wt.repo, path: wt.path, branch: wt.branch, into, kind, message: tabTitle(tab) });
-  if (!merged.ok) return void showToast({ text: merged.message }, doc);
+  if (!merged.ok) return void failed(merged.message);
   // Before the terminal may close: a task in its own list goes with it.
   const tasks = finishTasks(wt, doc);
   wt.merged = { commit: merged.commit, base: merged.base, commits: merged.commits, before: merged.before, place: merged.place, head: merged.head, ...(tasks.length ? { tasks } : {}) };
@@ -79,10 +84,11 @@ async function removeMerged(wt, base, deleteBranch, doc, onRemoving) {
  * Takes the card's merge out again.
  * @param {Worktree} wt
  * @param {Document} doc
+ * @param {Failed} [failed]
  */
-export async function undoMerge(wt, doc) {
+export async function undoMerge(wt, doc, failed = toastIn(doc)) {
   const undone = await request(PAGE.worktreeUndoMerge, { repo: wt.repo, commit: wt.merged?.commit, into: wt.merged?.base, before: wt.merged?.before ?? null });
-  if (!undone.ok) return void showToast({ text: undone.message }, doc);
+  if (!undone.ok) return void failed(undone.message);
   const tasks = wt.merged?.tasks ?? [];
   reopenTasks(tasks);
   // The next merge finishes them again.
@@ -98,11 +104,12 @@ export async function undoMerge(wt, doc) {
  * @param {Worktree} wt
  * @param {string} base
  * @param {Document} doc
+ * @param {Failed} [failed]
  */
-export async function updateBranch(wt, base, doc) {
+export async function updateBranch(wt, base, doc, failed = toastIn(doc)) {
   const done = await request(PAGE.worktreeUpdate, { path: wt.path, into: base });
   if (!done.ok) {
-    showToast({ text: done.message }, doc);
+    failed(done.message);
     return true;
   }
   if (done.updated) emit(EVENTS.gitChanged);
@@ -115,10 +122,11 @@ export async function updateBranch(wt, base, doc) {
  * @param {Worktree} wt
  * @param {string} base
  * @param {Document} doc
+ * @param {Failed} [failed]
  */
-export async function resolveInGit(wt, base, doc) {
+export async function resolveInGit(wt, base, doc, failed = toastIn(doc)) {
   const done = await request(PAGE.worktreeUpdate, { path: wt.path, into: base, keepConflicts: true });
-  if (!done.ok) return void showToast({ text: done.message }, doc);
+  if (!done.ok) return void failed(done.message);
   emit(EVENTS.gitChanged);
   if (!done.updated) emit(EVENTS.openGit, { folder: wt.path, show: GIT_TAB.changes });
 }
