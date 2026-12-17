@@ -310,3 +310,5 @@
 .pane-body .xterm .xterm-rows { position: relative; z-index: 2; }
 /* No scrollbar while there's nothing to scroll (js/terminals.js marks the body .scrollable). */
 .pane-body:not(.scrollable) .xterm .scrollbar.vertical { display: none; }
+/* xterm fades its scrollbar out a moment after the last scroll; under the mouse it stays, so a terminal's scrollback is seen. */
+.pane-body.scrollable:hover .xterm .scrollbar.vertical { opacity: 1 !important; pointer-events: auto !important; transition: opacity 100ms linear; }
