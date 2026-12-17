@@ -5,7 +5,7 @@
 
 ::-webkit-scrollbar { width: var(--scroll-width); height: var(--scroll-width); background: transparent; }
 ::-webkit-scrollbar-thumb { background: transparent; }
-:is(:hover, .scrolling)::-webkit-scrollbar-thumb { background: var(--term-scroll-thumb, color-mix(in srgb, var(--text) 12%, transparent)); }
+:is(:hover, .scrolling, .pointed)::-webkit-scrollbar-thumb { background: var(--term-scroll-thumb, color-mix(in srgb, var(--text) 12%, transparent)); }
 ::-webkit-scrollbar-thumb:hover { background: var(--term-scroll-hover, color-mix(in srgb, var(--text) 20%, transparent)); }
 ::-webkit-scrollbar-thumb:active { background: var(--term-scroll-active, color-mix(in srgb, var(--text) 28%, transparent)); }
 ::-webkit-scrollbar-corner { background: transparent; }
