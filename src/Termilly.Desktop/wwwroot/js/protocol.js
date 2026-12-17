@@ -34,6 +34,7 @@ export const PAGE = Object.freeze({
   clipPin: 'clip:pin',
   clipRead: 'clip:read',
   clipTake: 'clip:take',
+  codexModelPicked: 'codex:model-picked',
   codexModels: 'codex:models',
   compactFiles: 'compact:files',
   compactWatch: 'compact:watch',
@@ -484,6 +485,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ id?: string, pinned?: boolean }} Page_clipPin */
 /** @typedef {{ requestId?: string|null }} Page_clipRead */
 /** @typedef {{ requestId?: string|null, id?: string, as?: string }} Page_clipTake */
+/** @typedef {{ model?: string, effort?: string|null }} Page_codexModelPicked */
 /** @typedef {{  }} Page_codexModels */
 /** @typedef {{ requestId?: string|null, dir?: string|null, text?: string|null, id?: string|null }} Page_compactFiles */
 /** @typedef {{ id?: string, session?: string|null, agent?: string|null }} Page_compactWatch */
@@ -937,6 +939,7 @@ export const HOST = Object.freeze({
  *   'clip:pin': Page_clipPin,
  *   'clip:read': Page_clipRead,
  *   'clip:take': Page_clipTake,
+ *   'codex:model-picked': Page_codexModelPicked,
  *   'codex:models': Page_codexModels,
  *   'compact:files': Page_compactFiles,
  *   'compact:watch': Page_compactWatch,

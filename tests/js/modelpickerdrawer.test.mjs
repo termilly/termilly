@@ -20,3 +20,14 @@ test('typing with the drawer shut holds it until the agent has taken the command
   assert.match(body, /c\.sendingNow = \(c\.sendingNow \?\? 0\) \+ 1/);
   assert.match(body.slice(0, body.indexOf('\n}\n')), /doneWhenTaken\(tab\)/);
 });
+
+// Codex's "/model <model>" changes the session only ("for this session only"), so every new Codex started at its
+// default model and effort. A pick is also handed to the host, which saves it where Codex's own /model list does.
+test('a Codex pick on this computer is kept for new sessions, a model\'s and an effort\'s alike', () => {
+  const picker = read('modelpicker.js');
+  const pick = picker.slice(picker.indexOf('function codexPick('), picker.indexOf('async function typeCodexModel('));
+  assert.match(pick, /if \(!isRemoteAgent\(tab\)\) keepCodexPick\(model\.slug, effort\)/);
+  assert.match(picker, /typeModel\(tab, model\.slug, model\.name, codexPick\(tab, model, level\)\)/);
+  assert.match(picker.slice(picker.indexOf('function typeCodexEffort(')), /const options = codexPick\(tab, model, level\)/);
+  assert.match(read('codexmodels.js'), /keepCodexPick = \(model, effort\) => send\(PAGE\.codexModelPicked, \{ model, effort \}\)/);
+});

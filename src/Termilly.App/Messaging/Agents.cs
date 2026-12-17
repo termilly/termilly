@@ -77,6 +77,15 @@ internal static partial class FromPage
     }
 
     /// <summary>
+    /// A model was picked for Codex on this computer in the status bar's picker, with its effort (null: the model's
+    /// own): new sessions start with them too, as after a pick in Codex's own /model list.
+    /// </summary>
+    internal sealed record CodexModelPicked(string Model = "", string? Effort = null) : IPageMessage
+    {
+        public static string Type => "codex:model-picked";
+    }
+
+    /// <summary>
     /// An agent that reports without hooks (OpenCode) changed state in a terminal (AgentStates), in its session when
     /// known: heard as a hook's event is, for a team member's turns and its token use. Replaced: its own /new moved it on
     /// from the session it was in.

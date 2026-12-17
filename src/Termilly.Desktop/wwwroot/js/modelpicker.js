@@ -7,7 +7,8 @@
 import { emit, EVENTS, runningAgent } from './store.js';
 import { showMenu, SIDE, CHEVRON } from './popups.js';
 import { usageOf } from './claudeusage.js';
-import { freshCodexModels, codexStartModel, codexModels, codexStartEffort } from './codexmodels.js';
+import { freshCodexModels, codexStartModel, codexModels, codexStartEffort, keepCodexPick } from './codexmodels.js';
+import { isRemoteAgent } from './planchoice.js';
 import { freshCopilotModels } from './copilotmodels.js';
 import { typeWithDrawerShut } from './compact.js';
 import { isAgentWorking } from './agentline.js';
@@ -118,7 +119,7 @@ function codexShownEffort(tab) {
  */
 export const shownEffortOf = (tab, kind) => EFFORT_OF[kind]?.(tab) ?? null;
 
-/** Where each agent's effort is known: Claude Code's status line, Codex's pick or config. @type {Readonly<Record<string, (tab: Tab) => string | null>>} */
+/** Where each agent's effort is known: Claude Code's status line, Codex's pick or files. @type {Readonly<Record<string, (tab: Tab) => string | null>>} */
 const EFFORT_OF = Object.freeze({ [AGENT_KIND.claude]: tab => shownEffort(tab), [AGENT_KIND.codex]: tab => codexShownEffort(tab) });
 
 /**
@@ -186,15 +187,28 @@ export function codexModelCommand(model, level) {
 }
 
 /**
+ * A pick for a terminal's Codex: what its /model takes for it. Codex's /model with a model after it changes the session
+ * only, so a pick on this computer is kept for new sessions too, as one in Codex's own list is (Claude Code's /model
+ * and /effort keep theirs themselves).
+ * @param {Tab} tab
+ * @param {import('./codexmodels.js').CodexModel} model
+ * @param {string | null} level
+ */
+function codexPick(tab, model, level) {
+  const { options, effort } = codexModelCommand(model, level);
+  codexEffort.set(tab.id, { level: effort, session: tab.agent?.session ?? null });
+  if (!isRemoteAgent(tab)) keepCodexPick(model.slug, effort);
+  return options;
+}
+
+/**
  * Switches Codex's model, keeping its effort where the new model takes it.
  * @param {Tab} tab
  * @param {import('./codexmodels.js').CodexModel} model
  * @param {string | null} level
  */
 async function typeCodexModel(tab, model, level) {
-  const { options, effort } = codexModelCommand(model, level);
-  codexEffort.set(tab.id, { level: effort, session: tab.agent?.session ?? null });
-  await typeModel(tab, model.slug, model.name, options);
+  await typeModel(tab, model.slug, model.name, codexPick(tab, model, level));
 }
 
 /**
@@ -204,8 +218,7 @@ async function typeCodexModel(tab, model, level) {
  * @param {string} level
  */
 function typeCodexEffort(tab, model, level) {
-  const { options, effort } = codexModelCommand(model, level);
-  codexEffort.set(tab.id, { level: effort, session: tab.agent?.session ?? null });
+  const options = codexPick(tab, model, level);
   emit(EVENTS.claudeUsage, tab);
   return typeInTurn(tab, `${MODEL_COMMAND} ${model.slug}${options}`);
 }

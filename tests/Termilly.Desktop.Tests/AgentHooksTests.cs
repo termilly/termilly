@@ -257,6 +257,33 @@ public sealed class AgentHooksTests : IDisposable
         Assert.Equal("# ours\nline=2\n" + trusted, File.ReadAllText(path));
     }
 
+    [Fact]
+    public void Termillys_file_in_Codexs_folder_keeps_the_model_and_effort_Codex_saved()
+    {
+        Directory.CreateDirectory(_dir);
+        var path = Path.Combine(_dir, "termilly.config.toml");
+        var install = new CodexInstall();
+        Assert.True(install.Write(path, "# ours\nline=1\ngone=1\n"));
+        // What Codex's /model adds when its pick is saved as the default: values after Termilly's lines, before its tables.
+        const string saved = "tui.screen_reader_detection_done = true\nmodel = \"gpt-6.2-astra\"\nmodel_reasoning_effort = \"high\"\n";
+        const string trusted = "\n[hooks.state]\ntrusted_hash = \"sha256:44ce\"\n";
+        File.AppendAllText(path, saved + trusted);
+
+        // A line Termilly no longer writes goes; Codex's stay, through a start that changes nothing too.
+        Assert.True(install.Write(path, "# ours\nline=2\n"));
+        Assert.Equal("# ours\nline=2\n" + saved + trusted, File.ReadAllText(path));
+        Assert.True(install.Write(path, "# ours\nline=2\n"));
+        Assert.Equal("# ours\nline=2\n" + saved + trusted, File.ReadAllText(path));
+    }
+
+    [Fact]
+    public void Termillys_file_in_Codexs_folder_has_each_value_once()
+    {
+        // A value of Termilly's that Codex wrote again in its own form would be there twice, and Codex reads no such file.
+        Assert.Equal("# ours\nline=2\nmodel = \"m\"\n", CodexInstall.WithCodexsOwn("# ours\nline=1\nline = 1\nmodel = \"m\"\n", "# ours\nline=2\n"));
+        Assert.Equal("# ours\nline=2\n", CodexInstall.WithCodexsOwn("# ours\nline=1\n", "# ours\nline=2\n"));
+    }
+
     // ---- The hooks Termilly adds to Claude Code ----
 
     [Fact]

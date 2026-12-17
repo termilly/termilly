@@ -1,6 +1,5 @@
 using System.IO;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using Termilly.Desktop.Services;
 
 namespace Termilly.Desktop;
@@ -34,59 +33,19 @@ internal static class CodexFiles
 internal sealed record CodexModel(string Slug, string Name, string? Description, IReadOnlyList<string> Efforts, string? DefaultEffort);
 
 /// <summary>Codex's models, from its cache of what the account may use (the ones its own /model lists).</summary>
-internal static partial class CodexModels
+internal static class CodexModels
 {
     private const string Listed = "list";
-    private const string Config = "config.toml";
 
     /// <summary>
-    /// The model a new Codex session starts with: config.toml's own <c>model</c> (a line before its first [table]),
-    /// else the first Codex lists. A session tells which it runs only with its first reply; till then this is it.
+    /// The model a new Codex session starts with: the one its files say (CodexStartSettings), else the first Codex
+    /// lists. A session tells which it runs only with its first reply; till then this is it.
     /// </summary>
-    public static string? Default(IReadOnlyList<CodexModel> models, string? home = null)
-    {
-        try
-        {
-            foreach (var line in File.ReadLines(Path.Combine(home ?? CodexFiles.Home(), Config)))
-            {
-                if (line.TrimStart().StartsWith('['))
-                {
-                    break;
-                }
-                if (ModelLine().Match(line) is { Success: true } m)
-                {
-                    return m.Groups[1].Value;
-                }
-            }
-        }
-        catch (Exception e) when (Storage.IsFileError(e))
-        {
-            // No config: Codex's own default.
-        }
-        return models.Count > 0 ? models[0].Slug : null;
-    }
+    public static string? Default(IReadOnlyList<CodexModel> models, string? home = null) =>
+        CodexStartSettings.Read(CodexStartSettings.Model, home) ?? (models.Count > 0 ? models[0].Slug : null);
 
-    [GeneratedRegex("""^\s*model\s*=\s*["']([^"']+)["']""")]
-    private static partial Regex ModelLine();
-
-    /// <summary>The reasoning effort config.toml sets for every session (a line before its first [table]); null when none.</summary>
-    public static string? DefaultEffort(string? home = null)
-    {
-        try
-        {
-            return File.ReadLines(Path.Combine(home ?? CodexFiles.Home(), Config))
-                .TakeWhile(line => !line.TrimStart().StartsWith('['))
-                .Select(line => EffortLine().Match(line))
-                .FirstOrDefault(m => m.Success)?.Groups[1].Value;
-        }
-        catch (Exception e) when (Storage.IsFileError(e))
-        {
-            return null; // no config: each model's own default
-        }
-    }
-
-    [GeneratedRegex("""^\s*model_reasoning_effort\s*=\s*["']([^"']+)["']""")]
-    private static partial Regex EffortLine();
+    /// <summary>The reasoning effort Codex's files set for every session; null when none: each model's own default.</summary>
+    public static string? DefaultEffort(string? home = null) => CodexStartSettings.Read(CodexStartSettings.Effort, home);
 
     public static IReadOnlyList<CodexModel> Read(string? home = null)
     {

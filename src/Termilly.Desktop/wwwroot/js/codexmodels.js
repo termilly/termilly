@@ -56,14 +56,22 @@ export function freshCodexModels() {
   return answered.then(() => models);
 }
 
-/** The model a new Codex session starts with (config.toml's, else the first listed), or null before the answer. */
+/**
+ * Keeps a model picked on this computer, and its effort (null: the model's own), for new sessions: the host saves them
+ * where Codex's own /model list does (CodexStartSettings.cs), and answers with what sessions start with now.
+ * @param {string} model
+ * @param {string | null} effort
+ */
+export const keepCodexPick = (model, effort) => send(PAGE.codexModelPicked, { model, effort });
+
+/** The model a new Codex session starts with (its files', else the first listed), or null before the answer. */
 export const codexStartModel = () => {
   codexModels();
   return startModel;
 };
 
 /**
- * The effort a new Codex session runs a model at: config.toml's, when that model takes it, else the model's own.
+ * The effort a new Codex session runs a model at: its files', when that model takes it, else the model's own.
  * @param {CodexModel | undefined} model
  */
 export const codexStartEffort = model => (startEffort && model?.efforts?.includes(startEffort) ? startEffort : model?.defaultEffort ?? null);

@@ -16,10 +16,6 @@ internal sealed class CodexStarter(ICodexInstall install) : IAgentStarter
     private const string ProfileOption = "-p";
     private const string ProfileLongOption = "--profile";
 
-    /// <summary>Termilly's profile: its file, termilly.config.toml, holds the same settings the -c values give.</summary>
-    internal const string ProfileName = "termilly";
-    private const string ProfileFileEnd = ".config.toml";
-
     /// <summary>The first Codex that reads -p as a profile file, and drops hooks given with -c.</summary>
     private static readonly Version ProfilesSince = new(0, 175, 0);
 
@@ -54,9 +50,9 @@ internal sealed class CodexStarter(ICodexInstall install) : IAgentStarter
         var values = ConfigValues(launch);
         var own = launch.UserArguments ?? [];
         if (launch.Agent is { } codex && TakesProfile(own) && !HasOwnProfile(own) && install.VersionOf(codex) >= ProfilesSince
-            && install.Write(Path.Combine(install.Home, ProfileName + ProfileFileEnd), string.Join('\n', [ProfileHeader, .. values]) + '\n'))
+            && install.Write(Path.Combine(install.Home, CodexProfile.File), string.Join('\n', [ProfileHeader, .. values]) + '\n'))
         {
-            return [ProfileOption, ProfileName];
+            return [ProfileOption, CodexProfile.Name];
         }
         return [.. values.SelectMany(value => new[] { ConfigOption, value })];
     }
