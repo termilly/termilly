@@ -246,11 +246,14 @@ function nearestGap(rows, first) {
 /**
  * The titles Codex (0.167: approval_overlay.rs, mcp_tool_call.rs) gives its approvals, word for word once a wrapped
  * one's rows are joined: running a command, typing into a terminal, permissions, edits, network access, an MCP tool,
- * an MCP server asking.
+ * an MCP server asking, an app's tool ("Allow Codex to use Termilly?", under a "Field 1/1" line).
  */
 const CODEX_TITLE = new RegExp('^(?:Would you like to (?:run the following command|make the following edits|grant these permissions'
   + '|send input to the existing terminal|send input to terminal \\S+)\\?|Do you want to approve network access to ".+"\\?'
-  + '|Allow the .+ MCP server to run tool ".+"\\?|.+ needs your approval\\.)$');
+  + '|Allow the .+ MCP server to run tool ".+"\\?|Allow Codex to use .+\\?|.+ needs your approval\\.)$');
+
+/** The "Field 1/1" line Codex draws over an app's question: which of its questions this is, not part of the title. */
+const FIELD_STEP = /^Field \d+\/\d+$/;
 
 /** A line that starts indented. */
 const INDENTED = /^\s/;
@@ -273,7 +276,7 @@ function codexHeader(rows, first) {
     const margin = !!row.trim() && !INDENTED.test(row);
     if (row.trim() && !margin) continue;
     // A blank line, the margin or the top: the paragraph below it is whole.
-    const lines = rows.slice(i + 1, bottom).map(line => line.trim());
+    const lines = rows.slice(i + 1, bottom).map(line => line.trim()).filter(line => !FIELD_STEP.test(line));
     const title = lines.join(' ');
     if (lines.length && CODEX_TITLE.test(title)) found.push({ start: i + 1, end: bottom, title });
     if (margin) break;

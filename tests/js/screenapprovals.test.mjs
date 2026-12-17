@@ -54,6 +54,26 @@ test('a wrapped command is not guessed at: where it broke can not be told', () =
   assert.equal(found?.command, null);
 });
 
+test('Codex asking to use an app (an MCP server) is an approval too, with the app named', () => {
+  const found = codexApproval([
+    '• Inspecting the live panes',
+    '',
+    '',
+    '  Field 1/1',
+    '  Allow Codex to use Termilly?',
+    '',
+    '  App: Termilly',
+    '',
+    '› 1. Allow                   Run the tool and continue',
+    '  2. Allow for this session  Run the tool and remember this choice for this session',
+    '  3. Always allow            Run the tool and remember this choice for future tool calls',
+    '  4. Cancel                  Cancel this tool call',
+    '  enter to submit | esc to cancel',
+  ]);
+  assert.equal(found?.menu.title, 'Allow Codex to use Termilly?');
+  assert.deepEqual(found?.menu.choices.map(c => c.label.split(/\s{2,}/)[0]), ['Allow', 'Allow for this session', 'Always allow', 'Cancel']);
+});
+
 test('a numbered list without an approval title is no approval', () => {
   assert.equal(codexApproval(['  Which one?', '', '› 1. This', '  2. That']), null);
   assert.equal(codexApproval(WORKING), null);
