@@ -35,6 +35,7 @@ import { picturesOf, takenWords, sendParts } from './pictureline.js';
 import { wirePictures, showPictures, shownPictures, removingPicture } from './compactpictures.js';
 import { lineLinks, clickLink, wireCtrl } from './compactlinks.js';
 import { collect, paged, wholeDialog, asksYes } from './copilotdialog.js';
+import { takenStep, TAKEN } from './commandtaken.js';
 import { readMenu, copilotMenu, questionMenu, cardHtml, menuKey, stillAsks, keyedByWhatShows, picksAnswer, PROMPT_START } from './compactcard.js';
 import { wireInput } from './compactinput.js';
 import { typedByTermilly } from './typedbytermilly.js';
@@ -998,47 +999,59 @@ export async function typeWithDrawerShut(tab, command, confirms) {
     send(PAGE.input, { id: tab.id, data: '\r' });
     entered = true;
   } finally {
-    if (entered) doneWhenTaken(tab, confirms);
-    else doneSending(tab);
+    if (!entered) doneSending(tab);
   }
+  const taken = doneWhenTaken(tab, confirms);
+  // A command that may be asked about is over only once that's answered: the next one would be typed into its question.
+  if (confirms) await taken;
 }
 
 /** How long after its Enter a prompt keeps the drawer shut, at most, waiting for the agent to take it. */
 const TAKEN_MAX_MS = 1000;
+/** The same for a command the agent may ask about (a server's agent draws its question late), and how long after it
+ *  took the command its question may still come. */
+const ASKED_MAX_MS = 4000;
+const ASK_SETTLE_MS = 400;
 
 /**
  * Ends a prompt's sending once the agent has taken it: no words left in its input line (it works, or a list of its
- * own shows), at the latest after TAKEN_MAX_MS. Not waited for: the next prompt goes on meanwhile. A list that asks
- * about the command itself gets its yes once, and the wait goes on until that list is gone.
+ * own shows), at the latest after TAKEN_MAX_MS. Not waited for by a prompt: the next one goes on meanwhile. A question
+ * about the command itself gets its yes once, and the sending ends when that question is gone (js/commandtaken.js).
  * @param {Tab} tab
  * @param {(menu: import('./compactcard.js').Menu) => string | null} [confirms]
+ * @returns {Promise<void>} over once the sending ended
  */
 function doneWhenTaken(tab, confirms) {
   const term = tab.view?.term;
   if (!term) {
     doneSending(tab);
-    return;
+    return Promise.resolve();
   }
-  const done = () => {
-    clearTimeout(cap);
-    writes.dispose();
-    doneSending(tab);
-  };
-  let confirmed = false;
-  const writes = term.onWriteParsed(() => {
-    const live = liveRow(tab);
-    const menu = live.menu && confirms ? readMenu(screenRows(term)) : null;
-    const key = menu ? confirms?.(menu) ?? null : null;
-    // Its question still shows after the yes, until the agent draws again: the drawer stays shut over it.
-    if (key && confirmed) return;
-    if (key) {
-      confirmed = true;
-      send(PAGE.input, { id: tab.id, data: key });
+  return new Promise(resolve => {
+    let pressed = false;
+    /** @type {ReturnType<typeof setTimeout> | undefined} */
+    let settle;
+    const done = () => {
       clearTimeout(cap);
-      cap = setTimeout(done, TAKEN_MAX_MS);
-    } else if (live.row < 0 || live.menu) done();
+      clearTimeout(settle);
+      writes.dispose();
+      doneSending(tab);
+      resolve();
+    };
+    const writes = term.onWriteParsed(() => {
+      const live = liveRow(tab);
+      const menu = live.menu && confirms ? readMenu(screenRows(term)) : null;
+      const key = menu ? confirms?.(menu) ?? null : null;
+      const step = takenStep({ asks: !!confirms, key, pressed, taken: live.row < 0 || live.menu, clear: live.row < 0 });
+      if (step === TAKEN.done) done();
+      else if (step === TAKEN.settle) settle ??= setTimeout(done, ASK_SETTLE_MS);
+      if (step !== TAKEN.press) return;
+      pressed = true;
+      clearTimeout(settle);
+      send(PAGE.input, { id: tab.id, data: /** @type {string} */ (key) });
+    });
+    const cap = setTimeout(done, confirms ? ASKED_MAX_MS : TAKEN_MAX_MS);
   });
-  let cap = setTimeout(done, TAKEN_MAX_MS);
 }
 
 /**

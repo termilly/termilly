@@ -159,6 +159,14 @@ function typeEffort(tab, level) {
 const commandName = command => command.split(' ', 1)[0];
 
 /**
+ * How the agent's own question about a command is answered: only Claude Code's "Switch model?" about its /model. A
+ * question another command or agent finds on the screen is the user's own.
+ * @param {Tab} tab
+ * @param {string} command
+ */
+const confirmsOf = (tab, command) => (runningAgent(tab) === AGENT_KIND.claude && commandName(command) === MODEL_COMMAND ? switchConfirmKey : undefined);
+
+/**
  * Types one of the picker's commands, after the one on its way if there is one.
  * @param {Tab} tab
  * @param {string} command
@@ -171,7 +179,7 @@ async function typeInTurn(tab, command) {
   }
   waitingCommands.set(tab.id, []);
   try {
-    for (let next = /** @type {string | undefined} */ (command); next; next = waitingCommands.get(tab.id)?.shift()) await typeWithDrawerShut(tab, next, switchConfirmKey);
+    for (let next = /** @type {string | undefined} */ (command); next; next = waitingCommands.get(tab.id)?.shift()) await typeWithDrawerShut(tab, next, confirmsOf(tab, next));
   } finally {
     waitingCommands.delete(tab.id);
   }
