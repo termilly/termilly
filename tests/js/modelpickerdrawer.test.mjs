@@ -10,7 +10,8 @@ const read = name => fs.readFileSync(new URL(`../../src/Termilly.Desktop/wwwroot
 
 test('the model picker types its commands with the Chat view\'s drawer held shut', () => {
   const picker = read('modelpicker.js');
-  assert.match(picker, /typeWithDrawerShut\(tab, next\)/);
+  // Claude Code's "Switch model?" about the command is answered there too, the drawer still shut (modelswitchask.js).
+  assert.match(picker, /typeWithDrawerShut\(tab, next, switchConfirmKey\)/);
   assert.doesNotMatch(picker, /send\(PAGE\.input/);
 });
 
@@ -18,7 +19,7 @@ test('typing with the drawer shut holds it until the agent has taken the command
   const compact = read('compact.js');
   const body = compact.slice(compact.indexOf('export async function typeWithDrawerShut'));
   assert.match(body, /c\.sendingNow = \(c\.sendingNow \?\? 0\) \+ 1/);
-  assert.match(body.slice(0, body.indexOf('\n}\n')), /doneWhenTaken\(tab\)/);
+  assert.match(body.slice(0, body.indexOf('\n}\n')), /doneWhenTaken\(tab, confirms\)/);
 });
 
 // Codex's "/model <model>" changes the session only ("for this session only"), so every new Codex started at its

@@ -11,6 +11,7 @@ import { freshCodexModels, codexStartModel, codexModels, codexStartEffort, keepC
 import { isRemoteAgent } from './planchoice.js';
 import { freshCopilotModels } from './copilotmodels.js';
 import { typeWithDrawerShut } from './compact.js';
+import { switchConfirmKey } from './modelswitchask.js';
 import { isAgentWorking } from './agentline.js';
 import { agentKind } from './agentkinds.js';
 import { AGENT_KIND } from './constants.js';
@@ -170,7 +171,7 @@ async function typeInTurn(tab, command) {
   }
   waitingCommands.set(tab.id, []);
   try {
-    for (let next = /** @type {string | undefined} */ (command); next; next = waitingCommands.get(tab.id)?.shift()) await typeWithDrawerShut(tab, next);
+    for (let next = /** @type {string | undefined} */ (command); next; next = waitingCommands.get(tab.id)?.shift()) await typeWithDrawerShut(tab, next, switchConfirmKey);
   } finally {
     waitingCommands.delete(tab.id);
   }

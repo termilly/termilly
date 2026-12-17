@@ -981,10 +981,14 @@ async function typePrompt(tab, typed) {
  * Types one of Termilly's own commands into the agent (the model picker's /model opus) and presses Enter once the
  * agent has taken it in. The drawer stays shut meanwhile, as for a prompt from the box: words in the agent's input
  * line it opens for are the user's, and opened for these it showed the terminal, or kept it with the keyboard.
+ * A question the agent asks about the command itself (Claude Code's "Switch model?") is answered here too, the drawer
+ * still shut: the user already said what they want where they picked it.
  * @param {Tab} tab
  * @param {string} command
+ * @param {(menu: import('./compactcard.js').Menu) => string | null} [confirms] the key that says yes to the agent's
+ *   own question about the command; null for any other list it shows
  */
-export async function typeWithDrawerShut(tab, command) {
+export async function typeWithDrawerShut(tab, command, confirms) {
   const c = compactOf(tab);
   c.sendingNow = (c.sendingNow ?? 0) + 1;
   let entered = false;
@@ -994,7 +998,7 @@ export async function typeWithDrawerShut(tab, command) {
     send(PAGE.input, { id: tab.id, data: '\r' });
     entered = true;
   } finally {
-    if (entered) doneWhenTaken(tab);
+    if (entered) doneWhenTaken(tab, confirms);
     else doneSending(tab);
   }
 }
@@ -1004,10 +1008,12 @@ const TAKEN_MAX_MS = 1000;
 
 /**
  * Ends a prompt's sending once the agent has taken it: no words left in its input line (it works, or a list of its
- * own shows), at the latest after TAKEN_MAX_MS. Not waited for: the next prompt goes on meanwhile.
+ * own shows), at the latest after TAKEN_MAX_MS. Not waited for: the next prompt goes on meanwhile. A list that asks
+ * about the command itself gets its yes once, and the wait goes on until that list is gone.
  * @param {Tab} tab
+ * @param {(menu: import('./compactcard.js').Menu) => string | null} [confirms]
  */
-function doneWhenTaken(tab) {
+function doneWhenTaken(tab, confirms) {
   const term = tab.view?.term;
   if (!term) {
     doneSending(tab);
@@ -1018,11 +1024,21 @@ function doneWhenTaken(tab) {
     writes.dispose();
     doneSending(tab);
   };
+  let confirmed = false;
   const writes = term.onWriteParsed(() => {
     const live = liveRow(tab);
-    if (live.row < 0 || live.menu) done();
+    const menu = live.menu && confirms ? readMenu(screenRows(term)) : null;
+    const key = menu ? confirms?.(menu) ?? null : null;
+    // Its question still shows after the yes, until the agent draws again: the drawer stays shut over it.
+    if (key && confirmed) return;
+    if (key) {
+      confirmed = true;
+      send(PAGE.input, { id: tab.id, data: key });
+      clearTimeout(cap);
+      cap = setTimeout(done, TAKEN_MAX_MS);
+    } else if (live.row < 0 || live.menu) done();
   });
-  const cap = setTimeout(done, TAKEN_MAX_MS);
+  let cap = setTimeout(done, TAKEN_MAX_MS);
 }
 
 /**
