@@ -78,7 +78,7 @@ const STEP_ROW = /^\s*(?:[>❯›]\s*)?(Next|Submit)$/;
 /**
  * @typedef {{ key: string, label: string, detail: string, picked: boolean, checked?: boolean }} MenuChoice
  *   checked: its box is ticked, in a question with several picks
- * @typedef {{ title: string, context: string[], choices: MenuChoice[], whole?: string | null, start?: number, prompt?: string[], cut?: boolean, shortened?: boolean, asked?: number, typed?: string, multi?: boolean, step?: string, stepPointed?: boolean }} Menu
+ * @typedef {{ title: string, context: string[], choices: MenuChoice[], whole?: string | null, start?: number, prompt?: string[], cut?: boolean, shortened?: boolean, blocked?: boolean, asked?: number, typed?: string, multi?: boolean, step?: string, stepPointed?: boolean }} Menu
  *   whole: everything the prompt says, from where it starts (not cut for showing), which tells it from another; null
  *   when its start is off the lines read (keyedByWhatShows gives it one); start: the row of the screen the prompt
  *   starts on, -1 when that's off the screen; prompt: its lines above the choices as drawn, uncut, for its preview;
@@ -310,6 +310,39 @@ export function codexApproval(lines) {
   const at = rows.findIndex(row => row.startsWith(COMMAND_MARK));
   const whole = at >= 0 && !rows[at + 1];
   return { menu, command: whole ? rows[at].slice(COMMAND_MARK.length) : null };
+}
+
+/** Copilot's line under a dialog too tall to show whole: Enter does nothing until the rest was paged through. */
+const COPILOT_UNSEEN = /more lines? below.*to view before approving/;
+
+/**
+ * Read Copilot's active selector independently of hook state or question
+ * wording. Nested frames hold commands, paths or previews.
+ * @param {string[]} lines
+ * @returns {Menu | null}
+ */
+export function copilotMenu(lines) {
+  const bottom = lines.findLastIndex(line => line.trim());
+  if (bottom < 0 || !/^╰─+╯$/.test(lines[bottom].trim())) return null;
+  const start = lines.findLastIndex(line => /^╭─+╮$/.test(line.trim()));
+  if (start < 0) return null;
+  const panel = lines.slice(start + 1, bottom).filter(line => line.trim());
+  if (!panel.every(line => /^│.*│$/.test(line.trim()))) return null;
+  const rows = panel.map(line => clean(line.trim())).filter(row => row.trim());
+  const footer = rows.findLastIndex(row => /↑\/↓\s+to navigate/i.test(row));
+  if (footer < 0 || !/enter to select\s+·\s+esc to cancel$/i.test(rows.slice(footer).join(' ').trim())) return null;
+  const content = rows.slice(0, footer);
+  const first = content.findLastIndex(row => CHOICE.exec(row)?.[1] === '1');
+  if (first < 1) return null;
+  const { choices, end } = choicesFrom(content, first);
+  if (end !== content.length - 1 || choices.filter(choice => choice.picked).length !== 1 ||
+      choices.some((choice, i) => Number(choice.key) !== i + 1)) return null;
+  const title = content[0].trim();
+  const context = content.slice(1, first).map(row => clean(row).trim())
+    .filter(row => row && !/^[╭╮╰╯─]+$/.test(row));
+  // Copilot takes no answer while part of what it asks is out of sight: it says so under what shows.
+  const blocked = content.some(row => COPILOT_UNSEEN.test(row));
+  return { title, context, prompt: context, choices, start, ...(blocked ? { blocked } : {}) };
 }
 
 /**
