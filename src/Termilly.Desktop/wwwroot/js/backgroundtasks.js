@@ -6,7 +6,7 @@
 
 import { PAGE, HOST } from './protocol.js';
 import { send, onHost } from './host.js';
-import { state, activityChanged, runningTasks, tasksEnded, on, emit, EVENTS } from './store.js';
+import { state, activityChanged, runningTasks, runningAgents, counted, backgroundEnded, on, emit, EVENTS } from './store.js';
 import { STOP_ATTR, STOP_TAB_ATTR } from './taskrows.js';
 
 const barShown = () => state.settings.agents.tasksInBar !== false;
@@ -17,9 +17,10 @@ const barShown = () => state.settings.agents.tasksInBar !== false;
  * @param {HTMLElement} chip
  */
 export function showTaskChip(tab, chip) {
-  const running = barShown() ? runningTasks(tab) : 0;
-  chip.hidden = !running;
-  if (running) chip.innerHTML = `<span class="sub-spin"></span>${running} task${running === 1 ? '' : 's'}`;
+  const agents = barShown() ? runningAgents(tab) : 0, tasks = barShown() ? runningTasks(tab) : 0;
+  const says = [agents ? counted(agents, 'agent') : '', tasks ? counted(tasks, 'task') : ''].filter(Boolean).join(' · ');
+  chip.hidden = !says;
+  if (says) chip.innerHTML = `<span class="sub-spin"></span>${says}`;
 }
 
 /**
@@ -48,7 +49,7 @@ onHost(HOST.agentTasks, m => {
   activityChanged(tab, true);
   // Only a new count, not each line a task says; before the held "done", so who waits for the tasks knows they ended.
   if (runningTasks(tab) !== before) emit(EVENTS.tasks, tab);
-  if (!m.gone && !runningTasks(tab)) tasksEnded(tab);
+  if (!m.gone && !runningTasks(tab)) backgroundEnded(tab);
 });
 
 on(EVENTS.tabClosed, tab => { if (tab) tab.shellTasks = []; });

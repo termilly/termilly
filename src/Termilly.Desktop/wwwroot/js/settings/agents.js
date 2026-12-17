@@ -53,7 +53,7 @@ const finishRows = () => row('When an agent is done, suggest', 'The card picks t
   + row('Pull requests start as drafts', '', toggle('agents.draftPullRequests'), { keywords: 'agent worktree pull request draft github' });
 
 /** An agent's subagents and background tasks: where they're listed, and where one shows live. */
-const backgroundTaskRows = () => row('Where to show background tasks', '',
+const backgroundTaskRows = () => row('Where to show background tasks and agents', '',
   flags([['agents.tasksInSidebar', 'Workspace'], ['agents.tasksInBar', 'Terminal bar']]), { keywords: 'background task agent command running review test server sidebar chip bar' })
   + row('Show a task', '', seg('agents.taskView', [[taskView.beside, 'Beside the terminal'], [taskView.below, 'Below the terminal']]),
     { keywords: 'background task subagent live output viewer beside below split' });
@@ -66,7 +66,7 @@ const AGENTS = {
     + group('What agents may do', mayRows())
     + group('Guides', guidesHtml())
     + group('Worktrees', worktreeRows())
-    + group('Background tasks', backgroundTaskRows()),
+    + group('Background tasks and agents', backgroundTaskRows()),
   // Not on shown: that follows every redraw, and this redraws.
   refresh: refreshGuides,
   opened: refreshGuides,

@@ -172,7 +172,7 @@ test('Agents has a page of its own, between Terminal and Teams', () => {
   const order = navOrder();
   assert.equal(order.indexOf('agents'), order.indexOf('terminal') + 1, order.join(', '));
   assert.equal(order.indexOf('teams'), order.indexOf('agents') + 1, order.join(', '));
-  for (const heading of ['General', 'What agents may do', 'Worktrees', 'Background tasks']) {
+  for (const heading of ['General', 'What agents may do', 'Worktrees', 'Background tasks and agents']) {
     assert.match(source('agents.js'), new RegExp(`group\\('${heading}'`), heading);
   }
 });

@@ -6,11 +6,12 @@
 
 import { HOST } from './protocol.js';
 import { onHost } from './host.js';
-import { state, on, activityChanged, EVENTS, TURN_ENDS } from './store.js';
+import { state, on, emit, activityChanged, runningAgents, backgroundEnded, EVENTS, TURN_ENDS } from './store.js';
 import { escapeHtml } from './ui.js';
 import { activityLine } from './agentline.js';
 import { dollars, costMode } from './cost.js';
 import { AGENT_STATE, CLAUDE_TOOL, HOOK_EVENT, SETTING_VALUES } from './constants.js';
+import { SUBAGENT_STATE } from './subagentstate.js';
 import { SECOND_MS, MINUTE_S, HOUR_S } from './util.js';
 import { subagentKey, rowParts } from './taskkeys.js';
 
@@ -51,8 +52,8 @@ export const SHOW_DONE_MS = 4 * SECOND_MS;
 /** How often the running times tick. */
 const TICK_MS = SECOND_MS;
 
-/** A subagent row's state (also its class): running, done, or not known to have finished (the session ended). */
-export const ROW_STATE = Object.freeze({ running: 'running', done: 'done', unknown: 'unknown' });
+/** A subagent row's state (also its class). */
+export const ROW_STATE = SUBAGENT_STATE;
 
 /**
  * A terminal's subagents (tab.subagents): the rows by agent id, the Agent calls waiting for their ids, and the ids
@@ -124,9 +125,33 @@ export function addStep(row, event, tool, line) {
   if (open) open.done = true;
 }
 
+/**
+ * Runs a change to a terminal's subagents; when it changes how many run in the background, those waiting for them
+ * hear it (EVENTS.tasks, as for background tasks), and once none runs a held "done" comes through. Not when they
+ * went with their session (release false): a "done" of a session that ended is no news.
+ * @param {Tab} tab
+ * @param {() => void} change
+ * @param {boolean} [release]
+ */
+function countChange(tab, change, release = true) {
+  const before = runningAgents(tab);
+  change();
+  const now = runningAgents(tab);
+  if (now === before) return;
+  emit(EVENTS.tasks, tab);
+  if (!now && release) backgroundEnded(tab);
+}
+
 onHost(HOST.subagent, m => {
   const tab = state.tabs.get(m.id);
-  if (!tab) return;
+  if (tab) countChange(tab, () => onSubagent(tab, m));
+});
+
+/**
+ * @param {Tab} tab
+ * @param {import('./protocol.js').HostMessages['subagent']} m
+ */
+function onSubagent(tab, m) {
   if (m.event === HOOK_EVENT.subagentStop && m.agentId) {
     const row = upsert(tab, m.agentId, { type: m.agentType });
     if (!row) return;
@@ -158,7 +183,7 @@ onHost(HOST.subagent, m => {
     return;
   }
   activityChanged(tab, true);
-});
+}
 
 // The main conversation's turn ended (Stop, StopFailure) or a new one began: a foreground subagent still listed as
 // running missed its SubagentStop, so it's done. Background ones may still be at work. The session ended: none of
@@ -171,11 +196,14 @@ onHost(HOST.agent, m => {
   if (!tab.subagents.rows.size) return;
   const turnOver = TURN_ENDS.has(m.state) || /** @type {{ event?: string }} */ (m).event === HOOK_EVENT.userPromptSubmit;
   if (!exited && !turnOver) return;
-  for (const row of tab.subagents.rows.values()) {
-    if (row.state !== ROW_STATE.running) continue;
-    if (exited) finish(tab, row, ROW_STATE.unknown);
-    else if (!row.background) finish(tab, row, ROW_STATE.done);
-  }
+  const rows = tab.subagents.rows;
+  countChange(tab, () => {
+    for (const row of rows.values()) {
+      if (row.state !== ROW_STATE.running) continue;
+      if (exited) finish(tab, row, ROW_STATE.unknown);
+      else if (!row.background) finish(tab, row, ROW_STATE.done);
+    }
+  }, !exited);
   activityChanged(tab, true);
 });
 
@@ -199,7 +227,7 @@ const ICON = { running: '<span class="sub-spin"></span>', done: '✓', unknown: 
  * @param {Tab} tab
  * @returns {SubagentRow[]}
  */
-export const subagentsListed = tab => [...(tab.subagents?.rows.values() ?? [])];
+export const subagentsListed = tab => (state.settings.agents.tasksInSidebar === false ? [] : [...(tab.subagents?.rows.values() ?? [])]);
 
 /**
  * A terminal's subagents in the sidebar, a row each.

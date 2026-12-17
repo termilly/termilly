@@ -73,12 +73,12 @@ test('folded, its colour says that one needs you, failed or runs', () => {
   assert.equal(attr(backgroundMarkHtml(tabWith([{ needsYou: true }, {}])), 'title'), '2 agents running, 1 needs you');
 });
 
-test('no mark with nothing to list; tasks turned off in Settings leave the subagents', () => {
+test('no mark with nothing to list; turned off in Settings, neither tasks nor subagents are listed', () => {
   assert.equal(backgroundMarkHtml({ id: 't1' }), '');
   state.settings.agents.tasksInSidebar = false;
   assert.equal(backgroundMarkHtml(tabWith([], [TASK_STATE.running])), '');
   const tab = { ...tabWith([{}], [TASK_STATE.running]), tasksOpen: true };
-  assert.equal(count(backgroundMarkHtml(tab)), '1');
-  assert.doesNotMatch(backgroundRowsHtml(tab), /task-row/);
+  assert.equal(backgroundMarkHtml(tab), '');
+  assert.equal(backgroundRowsHtml(tab), '');
   delete state.settings.agents.tasksInSidebar;
 });

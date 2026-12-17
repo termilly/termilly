@@ -45,7 +45,7 @@ const HEADER_HTML = `
     <span class="access-mark" hidden></span>
     ${ALLOW_MARK_HTML}
     <button class="bc-toggle" hidden></button>
-    <button class="tasks-chip" title="Background tasks: show them live" hidden></button>
+    <button class="tasks-chip" title="Background agents and tasks: show them live" hidden></button>
     <span class="pane-actions">
       <button class="pane-btn agent-stop-btn" title="Stop the agent (Esc)" aria-label="Stop" hidden>${ICONS.stopSquare}</button>
       <button class="pane-btn menu-btn" title="Terminal menu">${ICONS.more}</button>

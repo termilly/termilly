@@ -10,6 +10,7 @@
 import { PAGE } from './protocol.js';
 import { send, platform, PLATFORM } from './host.js';
 import { PROFILE_SOURCE, AGENT_STATE, PROFILE_ICON, AGENT_SOURCE, AGENT_KIND, CLAUDE_TOOL, TASK_STATE } from './constants.js';
+import { SUBAGENT_STATE } from './subagentstate.js';
 import { debounce } from './util.js';
 import { windowInFront } from './windowshown.js';
 import { agentKind, agentOfProgram, agentOfCommand, AGENTS, AGENT_PROGRAMS } from './agentkinds.js';
@@ -531,12 +532,36 @@ const AGENT_ACTIVITY = {
 export const runningTasks = tab => (tab.shellTasks ?? []).filter(t => t.state === TASK_STATE.running).length;
 
 /**
- * What a terminal's agent waits for after its turn: its background tasks.
- * @param {number} count
+ * How many agents a terminal's agent started in the background (js/subagents.js) still run. A foreground one ends
+ * with the agent's turn, so it isn't waited for.
+ * @param {Tab} tab
  */
-export const waitingForTasks = count => `Waiting for ${count} background task${count === 1 ? '' : 's'}`;
+export const runningAgents = tab => [...(tab.subagents?.rows.values() ?? [])].filter(r => r.background && r.state === SUBAGENT_STATE.running).length;
 
-/** States the agent's own look wins over its background tasks: it works, needs you, or failed. @type {Set<string>} */
+/**
+ * How many of a terminal's background tasks and background agents still run.
+ * @param {Tab} tab
+ */
+export const runningBackground = tab => runningTasks(tab) + runningAgents(tab);
+
+/**
+ * "1 agent", "2 tasks": a count and its word.
+ * @param {number} count
+ * @param {string} word
+ */
+export const counted = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
+
+/**
+ * What a terminal's agent waits for after its turn: its background agents and tasks.
+ * @param {Tab} tab
+ */
+export function waitingFor(tab) {
+  const agents = runningAgents(tab), tasks = runningTasks(tab);
+  const what = [agents ? counted(agents, 'agent') : '', tasks ? counted(tasks, 'background task') : ''].filter(Boolean);
+  return `Waiting for ${what.join(' and ')}`;
+}
+
+/** States the agent's own look wins over its background work: it works, needs you, or failed. @type {Set<string>} */
 const OVER_TASKS = new Set([AGENT_STATE.needsInput, AGENT_STATE.error, AGENT_STATE.working]);
 
 /**
@@ -546,9 +571,8 @@ const OVER_TASKS = new Set([AGENT_STATE.needsInput, AGENT_STATE.error, AGENT_STA
  * @returns {Activity | null}
  */
 function agentActivity(tab) {
-  const tasks = runningTasks(tab);
-  if (tasks && !OVER_TASKS.has(tab.agent?.state ?? '')) {
-    return state.settings.interface.showActivity === false ? null : { kind: ACTIVITY.spin, title: waitingForTasks(tasks) };
+  if (runningBackground(tab) && !OVER_TASKS.has(tab.agent?.state ?? '')) {
+    return state.settings.interface.showActivity === false ? null : { kind: ACTIVITY.spin, title: waitingFor(tab) };
   }
   const show = tab.agent && AGENT_ACTIVITY[tab.agent.state];
   if (!show || !tab.agent) return null;
@@ -668,11 +692,12 @@ export const installedAgents = () => Object.keys(AGENTS).filter(kind => state.pr
 export const TURN_ENDS = new Set([AGENT_STATE.done, AGENT_STATE.error]);
 
 /**
- * A terminal's background tasks have all ended: a "done" held back for them is news now, with its notifications.
+ * Some of a terminal's background work ended: once none runs, a "done" held back for it is news now, with its
+ * notifications.
  * @param {Tab} tab
  */
-export function tasksEnded(tab) {
-  if (!tab.agent?.heldDone || tab.agent.state !== AGENT_STATE.done) return;
+export function backgroundEnded(tab) {
+  if (!tab.agent?.heldDone || tab.agent.state !== AGENT_STATE.done || runningBackground(tab)) return;
   tab.agent.at = Date.now();
   agentChanged(tab);
 }
@@ -685,8 +710,8 @@ export function tasksEnded(tab) {
  */
 export function agentChanged(tab) {
   if (!tab.agent || TURN_ENDS.has(tab.agent.state)) tab.progress = null;
-  // A turn that ended while background tasks run isn't news yet: "done" waits for them (tasksEnded).
-  if (tab.agent?.state === AGENT_STATE.done && runningTasks(tab)) {
+  // A turn that ended while background tasks or agents run isn't news yet: "done" waits for them (backgroundEnded).
+  if (tab.agent?.state === AGENT_STATE.done && runningBackground(tab)) {
     tab.agent.heldDone = true;
     tab.agent.unread = false;
     activityChanged(tab, true);

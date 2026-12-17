@@ -2,7 +2,7 @@
 // Whether an agent in a worktree is still at it, so its done card (js/worktreedone.js) and its Needs you row
 // (js/worktreeasks.js) ask nothing yet: it works, its background tasks run, or they just ended and it may go on.
 
-import { runningTasks } from './store.js';
+import { runningBackground } from './store.js';
 import { isAgentWorking } from './agentline.js';
 import { SECOND_MS } from './util.js';
 
@@ -16,7 +16,7 @@ const mayGoOn = new WeakMap();
 export const isWaitingToGoOn = tab => mayGoOn.has(tab);
 
 /** @param {Tab} tab */
-export const isBusy = tab => isAgentWorking(tab) || runningTasks(tab) > 0 || isWaitingToGoOn(tab);
+export const isBusy = tab => isAgentWorking(tab) || runningBackground(tab) > 0 || isWaitingToGoOn(tab);
 
 /** Its agent went on, or its tasks run again: the wait is over. @param {Tab} tab */
 export function stopWaiting(tab) {

@@ -214,7 +214,7 @@ function noteOf(tab, status) {
  */
 function take(tab) {
   // Its terminal is gone already (its agent said its last word as it closed): no note for it.
-  // A finish held back for background tasks isn't news yet (store.js tasksEnded).
+  // A finish held back for background tasks or agents isn't news yet (store.js backgroundEnded).
   if (!state.tabs.has(tab.id) || !tab.agent || tab.agent.heldDone) return;
   const status = statusOf(tab.agent.state, !!tab.team);
   const key = noteKey(tab);

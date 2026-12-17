@@ -7,7 +7,7 @@
 
 import { PAGE } from './protocol.js';
 import { request, send } from './host.js';
-import { state, runningAgent, runningTasks, waitingForTasks, isRemote, on, emit, persist, EVENTS, GROUPS } from './store.js';
+import { state, runningAgent, runningBackground, waitingFor, isRemote, on, emit, persist, EVENTS, GROUPS } from './store.js';
 import { updateSettings } from './preferences.js';
 import { isAgentWorking } from './agentline.js';
 import { isBusy, isWaitingToGoOn, stopWaiting, waitToGoOn } from './worktreebusy.js';
@@ -255,7 +255,7 @@ on(EVENTS.tasks, tab => {
   const t = /** @type {Tab} */ (tab);
   if (!has(t) || isAgentWorking(t)) return;
   const k = knownOf(t);
-  if (runningTasks(t)) {
+  if (runningBackground(t)) {
     stopWaiting(t);
     // Git is asked once per finish; another number of tasks only changes the card's words.
     const finish = t.agent?.at ?? 0;
@@ -323,8 +323,8 @@ function plainTopHtml(tab, now, work) {
   if (now === DONE.merged && merged) return topHtml(ICONS.tick, `Merged into ${merged.base}`, `${merged.commits} commit${merged.commits === 1 ? '' : 's'}`, stateWord(now));
   if (now === DONE.again && merged) return topHtml(ICONS.git, branch, againSummary(work, merged.base), stateWord(now));
   if (now === DONE.pr && k.pr) return topHtml(ICONS.git, `Pull request #${k.pr.number}`, branch, stateWord(now, k.pr));
-  const tasks = isAgentWorking(tab) ? 0 : runningTasks(tab);
-  return topHtml(ICONS.git, branch, k.work ? summary(k.work) : '', tasks ? waitingForTasks(tasks) : stateWord(now));
+  const waits = !isAgentWorking(tab) && runningBackground(tab) > 0;
+  return topHtml(ICONS.git, branch, k.work ? summary(k.work) : '', waits ? waitingFor(tab) : stateWord(now));
 }
 
 /**
