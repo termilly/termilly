@@ -2,21 +2,23 @@ using System.Windows;
 
 namespace Termilly.Desktop.Tests;
 
-/// <summary>Low memory's browser arguments and when a window's WebView2 may give memory back.</summary>
+/// <summary>The browser's arguments (timers while minimized, Low memory) and when a window's WebView2 may give memory back.</summary>
 public sealed class MemoryTests
 {
+    private const string TimersKeepTime = "--disable-background-timer-throttling";
+
     [Fact]
-    public void Low_memory_starts_the_browser_without_the_gpu()
+    public void The_page_keeps_its_timers_while_minimized()
     {
-        Assert.Equal("--disable-gpu", BrowserArguments.For(lowMemory: true, devToolsPort: null));
-        Assert.Equal("--remote-debugging-port=9301 --disable-gpu", BrowserArguments.For(lowMemory: true, devToolsPort: 9301));
+        Assert.Equal(TimersKeepTime, BrowserArguments.For(lowMemory: false, devToolsPort: null));
+        Assert.Equal($"--remote-debugging-port=9301 {TimersKeepTime}", BrowserArguments.For(lowMemory: false, devToolsPort: 9301));
     }
 
     [Fact]
-    public void Without_low_memory_the_browser_starts_as_before()
+    public void Low_memory_starts_the_browser_without_the_gpu()
     {
-        Assert.Null(BrowserArguments.For(lowMemory: false, devToolsPort: null));
-        Assert.Equal("--remote-debugging-port=9301", BrowserArguments.For(lowMemory: false, devToolsPort: 9301));
+        Assert.Equal($"{TimersKeepTime} --disable-gpu", BrowserArguments.For(lowMemory: true, devToolsPort: null));
+        Assert.Equal($"--remote-debugging-port=9301 {TimersKeepTime} --disable-gpu", BrowserArguments.For(lowMemory: true, devToolsPort: 9301));
     }
 
     [Theory]
