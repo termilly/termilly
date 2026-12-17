@@ -81,7 +81,6 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
 }
 /* In use (the keys are in it), as a terminal or a tool is. */
 #sidebar:focus-within { border-color: var(--border-strong); box-shadow: 0 0 0 var(--hairline) var(--accent-soft); }
-#sidebar:focus-within .side-head { color: var(--text); }
 /* An odd 23px button around a 13px icon: the icons' middle lines (the + and the funnel's stem) sit on the button's
    middle pixel, and the button lands on whole pixels in the header's 29px. */
 .side-actions { display: flex; gap: 2px; }
