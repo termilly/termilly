@@ -62,13 +62,8 @@ export function wireListDrag(list, { item, attribute, handle, type, move }) {
   const itemAt = e => (!e.dataTransfer?.types.includes(type) || e.dataTransfer.types.includes(FILES) ? null : /** @type {HTMLElement | null} */ (targetOf(e).closest?.(item) ?? null));
   /** @param {Element | null} el */
   const isDragged = el => !!el && el.matches(item) && el.getAttribute(attribute) === dragged;
-  /** @param {HTMLElement} over @param {DragEvent} e */
-  const placeOf = (over, e) => dropPlace(over, e, item);
   const clearLines = () => clearDropLines(list);
-  const done = () => {
-    dragged = null;
-    clearLines();
-  };
+  const done = () => void (dragged = null, clearLines());
   // On the document: a handle the list redrew away mid-drag still ends it, and any other drag starts afresh.
   document.addEventListener('dragstart', e => {
     const held = list.contains(targetOf(e)) ? /** @type {HTMLElement | null} */ (targetOf(e).closest?.(handle) ?? null) : null;
@@ -86,7 +81,7 @@ export function wireListDrag(list, { item, attribute, handle, type, move }) {
     if (!over) return void clearLines();
     e.preventDefault();
     if (e.dataTransfer) e.dataTransfer.dropEffect = MOVE;
-    const place = placeOf(over, e);
+    const place = dropPlace(over, e, item);
     clearLines();
     if (staysPut(over, place, isDragged)) return;
     place.before?.classList.add(DROP_BEFORE);
@@ -96,10 +91,10 @@ export function wireListDrag(list, { item, attribute, handle, type, move }) {
     const over = dragged ? itemAt(e) : null;
     if (!dragged || !over) return;
     e.preventDefault();
-    const place = placeOf(over, e);
-    const id = dragged, stays = staysPut(over, place, isDragged);
+    const place = dropPlace(over, e, item);
+    const id = staysPut(over, place, isDragged) ? null : dragged;
     done();
-    if (!stays) move(id, place.before?.getAttribute(attribute) ?? null);
+    if (id) move(id, place.before?.getAttribute(attribute) ?? null);
   });
   // Off the list altogether: no line, as a drop there does nothing.
   list.addEventListener('dragleave', e => {
