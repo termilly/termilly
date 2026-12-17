@@ -113,6 +113,8 @@ const SHOWN_CLASS = 'compact-on';
 /** The prompt box. */
 /** The feed: the lines, and the card for a question. */
 const FEED = '.cv-feed';
+/** The feed's class while the mouse is over the view: its scrollbar thumb shows (css/scrollbars.css). */
+const POINTED = 'pointed';
 const FEED_WRAP = '.cv-feed-wrap';
 /** The user's prompts in the feed. */
 const PROMPT = '.cv-prompt';
@@ -600,6 +602,10 @@ function build(tab) {
   el.className = 'compact-view';
   el.innerHTML = VIEW_HTML;
   view.body.append(el);
+  // The feed's thumb shows with the mouse anywhere on the view, over the prompt box too, not only over the feed.
+  const feed = find(el, FEED);
+  el.addEventListener('pointerenter', () => feed.classList.add(POINTED));
+  el.addEventListener('pointerleave', () => feed.classList.remove(POINTED));
   sizeText(el);
   const input = /** @type {HTMLTextAreaElement} */ (find(el, INPUT));
   const sendOrStop = () => showSendOrStopFollowing(tab, el);
