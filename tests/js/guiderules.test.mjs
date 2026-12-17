@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 const js = new URL('../../src/Termilly.Desktop/wwwroot/js', import.meta.url).href;
-const { GUIDE, GUIDE_STATE, DEFAULTS, guideState, guideText, withGuides, typedWithGuides, guidesText, worktreeLine, editOf } = await import(`${js}/guiderules.js`);
+const { GUIDE, GUIDE_STATE, DEFAULTS, guideState, guideText, withGuides, typedWithGuides, isAgentCommand, guidesText, worktreeLine, editOf } = await import(`${js}/guiderules.js`);
 
 test('a guide is the repository\'s own, else the user\'s, else ours', () => {
   const kind = GUIDE.worktree;
@@ -53,4 +53,13 @@ test('typed into an agent, guides go on the prompt\'s last line, their own lines
 test('a guide holds no keys for the agent: control characters become spaces, its lines stay lines', () => {
   const kind = GUIDE.worker;
   assert.equal(guideText({ kind, repo: 'One\r\nTwo\rthree\x1b[A\tfour\x03.' }), 'One\nTwo three [A four .');
+});
+
+test('an agent\'s own command (/model opus) stays as typed: no guides after it, no worktree for it', () => {
+  assert.ok(isAgentCommand('/model opus'));
+  assert.ok(isAgentCommand('/model gpt-6.1-sol --reasoning=high'));
+  assert.ok(isAgentCommand('/effort high'));
+  assert.ok(!isAgentCommand('Fix /src/app.js'));
+  assert.ok(!isAgentCommand('/'));
+  assert.ok(!isAgentCommand('/ not a command'));
 });
