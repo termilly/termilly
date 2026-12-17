@@ -100,6 +100,19 @@ export const titleIconHtml = button => `<span class="title-icon">${/** @type {El
 export const find = (root, selector) => /** @type {HTMLElement} */ (root.querySelector(selector));
 
 /**
+ * Brings a list's row into sight by scrolling the list alone. scrollIntoView also scrolls every box around it, even
+ * ones with overflow hidden: a list taller than the room above the Chat box moved the whole window up.
+ * @param {Pick<HTMLElement, 'scrollTop' | 'getBoundingClientRect'>} list
+ * @param {Pick<Element, 'getBoundingClientRect'>} row
+ */
+export function scrollIntoList(list, row) {
+  const box = list.getBoundingClientRect();
+  const at = row.getBoundingClientRect();
+  if (at.top < box.top) list.scrollTop -= box.top - at.top;
+  else if (at.bottom > box.bottom) list.scrollTop += at.bottom - box.bottom;
+}
+
+/**
  * The form field (an input) a selector finds in `root`, for its value or checked state.
  * @param {ParentNode} root
  * @param {string} selector

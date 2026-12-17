@@ -8,7 +8,7 @@
 import { PAGE } from './protocol.js';
 import { request } from './host.js';
 import { escapeHtml } from './ui.js';
-import { find } from './dom.js';
+import { find, scrollIntoList } from './dom.js';
 import { AGENT_KIND } from './constants.js';
 import { INPUT } from './compactcomposer.js';
 import { BACK_TAB } from './compactmoderules.js';
@@ -258,7 +258,8 @@ function draw(s) {
   s.list.hidden = !s.picks.length;
   s.list.innerHTML = s.picks.map((p, i) => `<div class="cv-pick${i === s.at ? ` ${ON}` : ''}" data-pick="${i}">`
     + `<span>${escapeHtml(p.label)}</span>${p.detail ? `<small>${escapeHtml(p.detail)}</small>` : ''}</div>`).join('');
-  s.list.querySelector(`.${ON}`)?.scrollIntoView({ block: 'nearest' });
+  const on = s.list.querySelector(`.${ON}`);
+  if (on) scrollIntoList(s.list, on);
 }
 
 /** @param {InputState} s */

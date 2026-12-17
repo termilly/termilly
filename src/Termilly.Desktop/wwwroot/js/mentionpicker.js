@@ -1,7 +1,7 @@
 // @ts-check
 // A manual popover keeps the picker in the chat view's focus scope but outside pane clipping.
 import { ICONS, escapeHtml } from './ui.js';
-import { find } from './dom.js';
+import { find, scrollIntoList } from './dom.js';
 import { matchingChoices } from './todomention.js';
 
 /** @typedef {{text: string, detail: string, value: string, tags: string[]}} Choice */
@@ -242,7 +242,7 @@ export class MentionPicker {
       this.at = (this.at + (e.key === 'ArrowDown' ? 1 : -1) + n) % n;
       const row = this.list.children[this.at];
       row.classList.add('on');
-      row.scrollIntoView({ block: 'nearest' });
+      scrollIntoList(this.list, row);
     } else return false;
     return true;
   }
