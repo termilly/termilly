@@ -77,6 +77,16 @@ export function editOf(kind, text) {
  */
 export const withGuides = (prompt, guides) => [prompt, guidesText(guides)].filter(Boolean).join('\n\n');
 
+/** An agent's own command: a slash and its name first. */
+const AGENT_COMMAND = /^\/\S/;
+
+/**
+ * Whether a prompt is one of the agent's own commands (/model opus): the agent runs it, so it stays as typed. Words
+ * after it would be its arguments (Claude Code: "Model 'opusKeeprepliesshort.' not found").
+ * @param {string} prompt
+ */
+export const isAgentCommand = prompt => AGENT_COMMAND.test(prompt);
+
 /**
  * A prompt typed into an agent's input line, with its guides after it on the same line: a line break there would be
  * Enter to an agent that doesn't take pastes, so their own lines are joined too.

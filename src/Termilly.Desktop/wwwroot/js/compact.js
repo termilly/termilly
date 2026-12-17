@@ -45,7 +45,7 @@ import { copyTable } from './tablecopy.js';
 import { asksPermission } from './inboxanswered.js';
 import { wireWorksIn, showWorksIn, startsInWorktree, sendToWorktree, isMoving } from './worksin.js';
 import { firstGuides, typesGuides } from './guides.js';
-import { typedWithGuides } from './guiderules.js';
+import { typedWithGuides, isAgentCommand } from './guiderules.js';
 import { linkTasks } from './worktreetasks.js';
 import { startPromptTasks } from './prompttasks.js';
 import { withTasksNote } from './todomention.js';
@@ -859,11 +859,13 @@ function submit(tab, input) {
   const c = compactOf(tab);
   // Pictures alone can be sent too.
   if ((!text && !(c.el && shownPictures(c.el).length)) || !canSend(tab) || (c.el && removingPicture(c.el)) || isMoving(tab)) return;
-  if (startsInWorktree(tab, hasPrompt(tab))) return void submitToWorktree(tab, input, text);
+  // The agent's own command (/model opus) is no first prompt: it stays here, as typed, and the next prompt is the first.
+  const command = isAgentCommand(text);
+  if (!command && startsInWorktree(tab, hasPrompt(tab))) return void submitToWorktree(tab, input, text);
   input.value = '';
   if (c.el) fitInput(input, find(c.el, FEED));
   // Where the agent can't get its guides as it starts, the first prompt takes them after it (Settings › Agents › Guides).
-  const first = !hasPrompt(tab) && typesGuides(tab);
+  const first = !command && !hasPrompt(tab) && typesGuides(tab);
   c.sending = c.sending.then(async () => typePrompt(tab, first ? typedWithGuides(text, await firstGuides(tab)) : text));
 }
 
