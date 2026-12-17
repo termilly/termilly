@@ -24,6 +24,8 @@ const COPILOT_EFFORTS = Object.freeze(['low', 'medium', 'high']);
 /** The picker's class (css/modelpicker.css), and its top's. */
 const PICKER_CLASS = 'agent-picker';
 const HEADER_CLASS = 'agent-pick-top';
+/** The top's role: not one of the menu's rows, as its tabs and button say what they are. */
+const NOT_A_ROW = 'presentation';
 /** The keys that go to the next agent's tab, and which way. @type {Readonly<Record<string, number>>} */
 const TAB_KEYS = Object.freeze({ ArrowLeft: -1, ArrowRight: 1 });
 /** Where the keys go once the picker is drawn again: its first row, the slider just moved, or the tab just opened. */
@@ -81,7 +83,7 @@ function effortFooter(slider, onPick) {
 function pickerHeader(view, title, does) {
   const header = document.createElement('div');
   header.className = HEADER_CLASS;
-  header.setAttribute('role', 'presentation');
+  header.setAttribute('role', NOT_A_ROW);
   header.innerHTML = pickerHeaderHtml(view, title);
   header.addEventListener('click', e => {
     const target = /** @type {HTMLElement} */ (e.target);
@@ -126,7 +128,7 @@ export async function openAgentPicker(anchor, pick, onPick, { title, own = null,
   const draw = (now, shown, keys = KEYS_ON.rows) => {
     const at = anchor.isConnected ? anchor : place;
     const view = pickerView({ models, pick: now, shown, own, here, hereOnly });
-    const picks = (/** @type {AgentPick} */ next, keysOn = KEYS_ON.rows) => {
+    const picks = (/** @type {AgentPick} */ next, /** @type {string} */ keysOn = KEYS_ON.rows) => {
       onPick(next);
       draw(next, next.agent, keysOn);
     };
