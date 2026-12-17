@@ -66,10 +66,9 @@
 /* The tabs (js/inboxtabs.js): Needs you's count in amber, Done's in green, Errors' in red. */
 .inbox-tabs { margin: 2px 12px 6px; --seg-gap: 18px; }
 .inbox-tabs button { padding: 7px 0 8px; font-size: var(--title-size); }
-/* A tab with a count: the circle makes its line taller, which lifts its label over the other tabs'. The label goes
-   down a pixel to theirs; the circle stays where it was. */
-.inbox-tabs button:has(> :is(.tm-need, .tm-done, .tm-error)) { padding: 8px 0 7px; }
-.inbox-tabs button > :is(.tm-need, .tm-done, .tm-error) { position: relative; top: -1px; }
+/* A tab's count: the circle is taller than the label's line, and left to it made that line taller, which moved the
+   whole row of tabs down when the first count came. Its margins take that height back, so the row stays put. */
+.inbox-tabs button > :is(.tm-need, .tm-done, .tm-error) { margin-block: -2px; position: relative; top: -1px; }
 /* A group by status: its name in its colour, at a workspace's 500 over its rows' 400 (css/sidebar.css); its head folds
    it away; its Clear clears what it shows. */
 .inbox-group.needs .inbox-group-fold .name { color: var(--attention); }
