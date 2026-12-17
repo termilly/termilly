@@ -35,6 +35,14 @@ function dropPlace(over, e, item) {
   return next ? { before: next, last: null } : { before: null, last: over };
 }
 
+/**
+ * Whether a drop there leaves the dragged item where it shows: on itself, or on the half of a neighbour that faces it.
+ * Nothing is moved then: among items a filter hides, a move to "before the next one shown" would change their order.
+ * @param {HTMLElement} over @param {{ before: HTMLElement | null, last: HTMLElement | null }} place
+ * @param {(el: Element | null) => boolean} isDragged
+ */
+const staysPut = (over, { before, last }, isDragged) => isDragged(over) || isDragged(last) || isDragged(before) || isDragged(before?.previousElementSibling ?? null);
+
 /** @param {HTMLElement} list */
 function clearDropLines(list) {
   for (const el of list.querySelectorAll(`.${DROP_BEFORE}, .${DROP_AFTER}`)) el.classList.remove(DROP_BEFORE, DROP_AFTER);
@@ -48,8 +56,12 @@ function clearDropLines(list) {
 export function wireListDrag(list, { item, attribute, handle, type, move }) {
   /** The item being dragged. @type {string | null} */
   let dragged = null;
+  // Only this list's own drag: one that ended unseen (its item redrawn away) must not be taken up by text or files
+  // dragged in later.
   /** @param {DragEvent} e */
-  const itemAt = e => (e.dataTransfer?.types.includes(FILES) ? null : /** @type {HTMLElement | null} */ (targetOf(e).closest?.(item) ?? null));
+  const itemAt = e => (!e.dataTransfer?.types.includes(type) || e.dataTransfer.types.includes(FILES) ? null : /** @type {HTMLElement | null} */ (targetOf(e).closest?.(item) ?? null));
+  /** @param {Element | null} el */
+  const isDragged = el => !!el && el.matches(item) && el.getAttribute(attribute) === dragged;
   /** @param {HTMLElement} over @param {DragEvent} e */
   const placeOf = (over, e) => dropPlace(over, e, item);
   const clearLines = () => clearDropLines(list);
@@ -61,7 +73,7 @@ export function wireListDrag(list, { item, attribute, handle, type, move }) {
   document.addEventListener('dragstart', e => {
     const held = list.contains(targetOf(e)) ? /** @type {HTMLElement | null} */ (targetOf(e).closest?.(handle) ?? null) : null;
     if (held?.querySelector(TYPING)) return void e.preventDefault();
-    dragged = held ? itemAt(e)?.getAttribute(attribute) ?? null : null;
+    dragged = held?.closest(item)?.getAttribute(attribute) ?? null;
     if (dragged && e.dataTransfer) {
       e.dataTransfer.effectAllowed = MOVE;
       e.dataTransfer.setData(type, dragged);
@@ -74,19 +86,20 @@ export function wireListDrag(list, { item, attribute, handle, type, move }) {
     if (!over) return void clearLines();
     e.preventDefault();
     if (e.dataTransfer) e.dataTransfer.dropEffect = MOVE;
-    const { before, last } = placeOf(over, e);
+    const place = placeOf(over, e);
     clearLines();
-    before?.classList.add(DROP_BEFORE);
-    last?.classList.add(DROP_AFTER);
+    if (staysPut(over, place, isDragged)) return;
+    place.before?.classList.add(DROP_BEFORE);
+    place.last?.classList.add(DROP_AFTER);
   });
   list.addEventListener('drop', e => {
     const over = dragged ? itemAt(e) : null;
     if (!dragged || !over) return;
     e.preventDefault();
-    const { before } = placeOf(over, e);
-    const id = dragged;
+    const place = placeOf(over, e);
+    const id = dragged, stays = staysPut(over, place, isDragged);
     done();
-    move(id, before?.getAttribute(attribute) ?? null);
+    if (!stays) move(id, place.before?.getAttribute(attribute) ?? null);
   });
   // Off the list altogether: no line, as a drop there does nothing.
   list.addEventListener('dragleave', e => {
