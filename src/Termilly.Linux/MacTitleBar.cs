@@ -8,8 +8,8 @@ namespace Termilly.Linux;
 /// so the page's own title bar stays where it is and the system's traffic lights sit in it. That brings what Mac users
 /// expect from the green button (full screen in a Space of its own, Option-click to zoom, the tiling menu), the
 /// system's shadow, corners and edges. The lights are moved to the middle of the page's title bar, whose height
-/// follows the app's zoom, each time macOS lays them out again. The red light closes the window as the page's Close
-/// does (asking first while something runs), not as the system would. Everything here runs on the main thread.
+/// follows the app's zoom, each time macOS lays them out again. Closing (the red light, Close in the menu) is the
+/// page's Close (asking first while something runs), never the system's own. Everything here runs on the main thread.
 /// </summary>
 [SupportedOSPlatform("macos")]
 internal static class MacTitleBar
@@ -34,11 +34,11 @@ internal static class MacTitleBar
     public const double MainTitleBarHeight = 42;
     public const double DetachedTitleBarHeight = 30;
 
-    /// <summary>The page's Close light (hidden behind the system's), which the red light clicks.</summary>
+    /// <summary>The page's Close button (unseen, behind the system's lights), clicked when the window is asked to close.</summary>
     private const string ClickClose = "document.querySelector('.mac-lights [data-window=\"close\"]')?.click()";
 
     private const string LayoutSelector = "termillyLayOutLights:";
-    private const string CloseSelector = "termillyCloseWindow:";
+    private const string ShouldCloseSelector = "windowShouldClose:";
     /// <summary>The notifications after which macOS may have put the lights back where it keeps them, or the window moved.</summary>
     private static readonly string[] LayoutNotifications =
     [
@@ -49,11 +49,14 @@ internal static class MacTitleBar
     private delegate void WithSender(IntPtr self, IntPtr selector, IntPtr sender);
     // Kept alive as long as the app runs: AppKit calls them.
     private static readonly WithSender OnLayout = LaidOut;
-    private static readonly WithSender OnClose = CloseClicked;
+    private static readonly ShouldClose OnShouldClose = ClosingAsked;
+
+    /// <summary>windowShouldClose:'s shape: answers a BOOL.</summary>
+    private delegate byte ShouldClose(IntPtr self, IntPtr selector, IntPtr window);
 
     /// <summary>Each framed window, its web view and how tall its page's title bar is (page pixels).</summary>
     private static readonly Dictionary<IntPtr, (IntPtr View, double TitleBarHeight)> Framed = [];
-    /// <summary>The object that hears the notifications and the red light: Photino's UI delegate, given the methods.</summary>
+    /// <summary>The object that hears the notifications (Photino's UI delegate, given the method), and the detached windows' delegate.</summary>
     private static IntPtr _target;
     private static Func<double> _zoom = () => 1;
 
@@ -62,7 +65,7 @@ internal static class MacTitleBar
 
     /// <summary>
     /// Gives <paramref name="target"/> (Photino's UI delegate, which lives as long as the app) the methods the windows'
-    /// notifications and red lights call; <paramref name="zoom"/> is the app's zoom now (1 is as designed).
+    /// notifications call; <paramref name="zoom"/> is the app's zoom now (1 is as designed).
     /// </summary>
     public static void Hook(IntPtr target, Func<double> zoom)
     {
@@ -70,7 +73,6 @@ internal static class MacTitleBar
         _zoom = zoom;
         var cls = ClassOf(target);
         AddMethod(cls, LayoutSelector, OnLayout, VoidWithObject);
-        AddMethod(cls, CloseSelector, OnClose, VoidWithObject);
     }
 
     /// <summary>The window gets the frame, its lights in the middle of a page title bar <paramref name="titleBarHeight"/> tall.</summary>
@@ -84,9 +86,15 @@ internal static class MacTitleBar
         Send(window, "setTitlebarAppearsTransparent:", true);
         Send(window, "setTitleVisibility:", (IntPtr)TitleHidden);
         Send(window, "setCollectionBehavior:", (IntPtr)(nint)((nuint)Send(window, "collectionBehavior") | FullScreenPrimary));
-        var close = Send(window, Cocoa.StandardWindowButton, (IntPtr)CloseLight);
-        Send(close, Cocoa.SetTarget, _target);
-        Send(close, "setAction:", Sel(CloseSelector));
+        // Asked to close (the red light, performClose:), the window asks its delegate first: Photino's for the main
+        // window, the UI delegate for the page's own windows (which have none).
+        var windowDelegate = Send(window, "delegate");
+        if (windowDelegate == IntPtr.Zero)
+        {
+            windowDelegate = _target;
+            Send(window, "setDelegate:", windowDelegate);
+        }
+        AddMethod(ClassOf(windowDelegate), ShouldCloseSelector, OnShouldClose, BoolWithObject);
         Framed[window] = (view, titleBarHeight);
         var center = Notifications;
         foreach (var name in LayoutNotifications)
@@ -196,13 +204,18 @@ internal static class MacTitleBar
         Changed?.Invoke(window);
     }
 
-    /// <summary>The red light: the page's Close, as clicking it did before (it asks first while something runs).</summary>
-    private static void CloseClicked(IntPtr self, IntPtr selector, IntPtr light)
+    /// <summary>
+    /// A framed window is asked to close: not by the system, but by the page's Close, as clicking it did before (it
+    /// asks first while something runs, and closes the window itself).
+    /// </summary>
+    private static byte ClosingAsked(IntPtr self, IntPtr selector, IntPtr window)
     {
-        var window = Send(light, "window");
-        if (Framed.TryGetValue(window, out var framed))
+        if (!Framed.TryGetValue(window, out var framed))
         {
-            Send(framed.View, "evaluateJavaScript:completionHandler:", NsString(ClickClose), IntPtr.Zero);
+            return 1;
         }
+        Console.Error.WriteLine("TEMP-DIAG windowShouldClose");
+        Send(framed.View, "evaluateJavaScript:completionHandler:", NsString(ClickClose), IntPtr.Zero);
+        return 0;
     }
 }

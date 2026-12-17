@@ -19,18 +19,19 @@ export const SETTLE_MS = 150;
  * new height: the width, which wraps it again, waits.
  * @param {Tab} tab
  * @param {boolean} live
+ * @param {{ cols: number, rows: number } | null} size
  */
-export function fitTerminal(tab, live) {
+export function fitTerminal(tab, live, size = tab.view?.fit?.proposeDimensions() ?? null) {
   const view = tab.view;
   const term = view?.term;
-  const size = view?.fit?.proposeDimensions();
   if (!term || !size || Number.isNaN(size.cols) || Number.isNaN(size.rows)) return;
   const keepWidth = live && size.cols !== term.cols && term.buffer.active.length > LIVE_REWRAP_LINES;
   const cols = keepWidth ? term.cols : size.cols;
   if (cols === term.cols && size.rows === term.rows) return;
   const shown = keepTermScroll(term);
-  if (keepWidth) term.resize(cols, size.rows);
-  else view.fit.fit();
+  // Same clear as FitAddon.fit, without reading computed dimensions a second time.
+  if (!keepWidth) term._core?._renderService?.clear();
+  term.resize(cols, size.rows);
   shown();
 }
 
@@ -39,7 +40,7 @@ export function fitTerminal(tab, live) {
  *   tabs: () => Iterable<Tab>,
  *   inSight: (tab: Tab) => boolean,
  *   waits: (tab: Tab) => boolean,
- *   fit: (tab: Tab, live: boolean) => void,
+ *   fit: typeof fitTerminal,
  *   frame: (f: () => void) => number,
  *   cancelFrame: (n: number) => void,
  *   later: (f: () => void, ms: number) => number,
@@ -51,14 +52,21 @@ export function fitTerminal(tab, live) {
 /**
  * The function that asks for a fit: many calls in a frame fit once.
  * @param {FitParts} parts
- * @returns {() => void}
+ * @returns {(scope?: Set<string>) => void}
  */
 export function fitScheduler({ tabs, inSight, waits, fit, frame, cancelFrame, later, cancelLater, now }) {
-  let frameId = 0;
+  let queued = false;
   let settleId = 0;
   let restId = 0;
   let fittedAt = -Infinity;
-  const shown = () => [...tabs()].filter(inSight);
+  /** @type {Set<string> | undefined} */
+  let pending;
+  // Read every pane's dimensions before resizing any terminal invalidates layout.
+  /** @param {Tab[]} group @param {boolean} live */
+  const fitGroup = (group, live) => {
+    const sizes = group.map(tab => tab.view?.fit?.proposeDimensions() ?? null);
+    group.forEach((tab, i) => fit(tab, live, sizes[i]));
+  };
   /** @param {Tab[]} queue */
   const fitRest = queue => {
     const tab = queue.shift();
@@ -68,20 +76,32 @@ export function fitScheduler({ tabs, inSight, waits, fit, frame, cancelFrame, la
     restId = frame(() => fitRest(queue));
   };
   const settle = () => {
-    for (const tab of shown()) fit(tab, false);
-    const rest = [...tabs()].filter(tab => !inSight(tab));
+    const all = [...tabs()];
+    const visible = new Set(all.filter(inSight));
+    const rest = all.filter(tab => !visible.has(tab));
+    fitGroup([...visible], false);
     restId = frame(() => fitRest(rest));
   };
-  return () => {
-    cancelFrame(frameId);
+  return scope => {
     cancelFrame(restId);
     cancelLater(settleId);
+    settleId = later(settle, SETTLE_MS);
+    // A full request wins over a divider drag in the same frame.
+    if (queued) {
+      if (!scope) pending = undefined;
+      else if (pending && pending !== scope) pending = new Set([...pending, ...scope]);
+      return;
+    }
+    pending = scope;
     // Calls before the first frame are still one change; once a frame has fitted, more are the size going on changing.
     const live = now() - fittedAt < SETTLE_MS;
-    frameId = frame(() => {
+    queued = true;
+    frame(() => {
+      queued = false;
       fittedAt = now();
-      for (const tab of shown()) if (!waits(tab)) fit(tab, live);
+      const group = [...tabs()].filter(tab => (!pending || pending.has(tab.id)) && inSight(tab) && !waits(tab));
+      pending = undefined;
+      fitGroup(group, live);
     });
-    settleId = later(settle, SETTLE_MS);
   };
 }

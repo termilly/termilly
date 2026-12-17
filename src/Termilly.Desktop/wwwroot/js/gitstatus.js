@@ -65,6 +65,16 @@ const FIRST_LOOK_MS = 2 * SECOND_MS;
 
 const askGit = debounce(force => {
   const list = folders();
+  // Shells can visit thousands of directories. Retain the last known branch for
+  // collapsed workspaces too, but forget folders that no open terminal uses.
+  if (byFolder.size > list.length) {
+    const used = new Set(list);
+    for (const tab of state.tabs.values()) {
+      const folder = tabFolder(tab);
+      if (folder) used.add(folder);
+    }
+    for (const folder of byFolder.keys()) if (!used.has(folder)) byFolder.delete(folder);
+  }
   if (list.length) send(PAGE.gitStatus, { folders: list, force });
 }, GIT_DELAY);
 /** Asks the host for the visible folders' repositories (soon, once, however many things ask). */
@@ -73,6 +83,7 @@ export function refreshGit(force = false) {
 }
 
 const askPorts = debounce(() => send(PAGE.portsTerminals), PORTS_DELAY);
+on(EVENTS.tabClosed, tab => { if (tab) portsByTab.delete(tab.id); });
 export function refreshPorts() {
   if (portsOn()) askPorts();
 }

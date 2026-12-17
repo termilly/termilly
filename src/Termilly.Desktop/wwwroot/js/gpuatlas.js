@@ -10,6 +10,8 @@
 export const ATLAS_PAGE_PX = 512;
 /** The pages an atlas may fill here. The add-on merges at a page a texture unit (32 at most), and WebGL 2 has 16 at least. */
 export const ATLAS_PAGES = 16;
+/** Give the last scroll or resize a chance to paint. A second page allocation forces an immediate reset. */
+const RESET_PAUSE_MS = 100;
 
 /** A page of an atlas, as far as it matters here. @typedef {{ width: number }} AtlasPage */
 /** @typedef {{ dispose(): void }} Watching */
@@ -26,19 +28,31 @@ export const ATLAS_PAGES = 16;
  * merge sooner than expected) a merged one. Once however many terminals share the atlas (each reports the same page),
  * and after the frame that added the page, never inside it.
  * @param {() => void} startAfresh
+ * @param {() => boolean} interacting
  * @returns {(addon: AtlasOwner) => Watching} watches an add-on; the result stops that
  */
-export function atlasWatcher(startAfresh) {
+export function atlasWatcher(startAfresh, interacting = () => false) {
   // An atlas's pages, under its first one: a terminal that joins a shared atlas late is told of the first page only.
   /** @type {WeakMap<AtlasPage, Set<AtlasPage>>} */
   const pagesOf = new WeakMap();
   let due = false;
-  const full = () => {
+  let timer = /** @type {ReturnType<typeof setTimeout> | undefined} */ (undefined);
+  let urgent = false;
+  const reset = () => {
+    clearTimeout(timer);
+    timer = undefined;
+    urgent = false;
+    startAfresh();
+  };
+  /** @param {boolean} overflow */
+  const full = overflow => {
+    urgent ||= overflow;
     if (due) return;
     due = true;
     queueMicrotask(() => {
       due = false;
-      startAfresh();
+      if (urgent || !interacting()) reset();
+      else timer ??= setTimeout(reset, RESET_PAUSE_MS);
     });
   };
   return addon => {
@@ -50,7 +64,9 @@ export function atlasWatcher(startAfresh) {
     });
     const added = addon.onAddTextureAtlasCanvas(page => {
       pages?.add(page);
-      if (page.width > ATLAS_PAGE_PX || (pages?.size ?? 0) >= ATLAS_PAGES) full();
+      const count = pages?.size ?? 0;
+      if (page.width > ATLAS_PAGE_PX || count > ATLAS_PAGES) full(true);
+      else if (count === ATLAS_PAGES) full(false);
     });
     return { dispose: () => { changed.dispose(); added.dispose(); } };
   };

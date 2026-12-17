@@ -112,3 +112,26 @@ test('an add-on no longer watched starts nothing', async () => {
   await afterTask();
   assert.equal(count.started, 0);
 });
+
+test('scrolling defers the reset briefly, but another allocation forces it immediately', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let resets = 0;
+  const watch = atlasWatcher(() => resets++, () => true);
+  const addon = fakeAddon();
+  watch(addon);
+  for (const overflow of [true, false]) {
+    const atlas = fakeAtlas();
+    atlas.take(addon);
+    atlas.fill();
+    await Promise.resolve();
+    assert.equal(resets, 0);
+    if (overflow) {
+      atlas.addPage();
+      await Promise.resolve();
+      assert.equal(resets, 1);
+    }
+    t.mock.timers.tick(200);
+    assert.equal(resets, 1);
+    resets = 0;
+  }
+});

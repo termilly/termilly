@@ -33,6 +33,13 @@ const { costDisplay } = SETTING_VALUES;
 
 /** How many of a subagent's steps are kept: the latest. */
 const MAX_STEPS = 200;
+// Keep recent ids for out-of-order hooks, even when a session runs for days.
+export const MAX_HOOK_IDS = 1024;
+
+/** @param {Set<string> | Map<string, Launch>} ids */
+function trimIds(ids) {
+  if (ids.size > MAX_HOOK_IDS) ids.delete(/** @type {string} */ (ids.keys().next().value));
+}
 
 /**
  * An Agent call waiting for its subagent's id.
@@ -90,6 +97,7 @@ function upsert(tab, agentId, fields) {
 function finish(tab, row, how, fields = {}) {
   Object.assign(row, fields, { state: how, endedAt: Date.now(), tool: null, line: null, needsYou: false });
   subagentsOf(tab).finished.add(row.id);
+  trimIds(subagentsOf(tab).finished);
   setTimeout(() => {
     if (listOf(tab).get(row.id) !== row) return;
     listOf(tab).delete(row.id);
@@ -126,6 +134,7 @@ onHost(HOST.subagent, m => {
   } else if (m.event === HOOK_EVENT.preToolUse && !m.agentId && m.toolUseId) {
     // The main conversation starts one: what it is, until the call says which id it got.
     launchesOf(tab).set(m.toolUseId, { description: m.description, type: m.subagentType, background: m.background });
+    trimIds(launchesOf(tab));
   } else if (m.event === HOOK_EVENT.postToolUse && !m.agentId && m.toolUseId && m.launchedId) {
     const launch = /** @type {Partial<Launch>} */ (launchesOf(tab).get(m.toolUseId) ?? {});
     launchesOf(tab).delete(m.toolUseId);
@@ -156,8 +165,10 @@ onHost(HOST.subagent, m => {
 // those still listed said they finished.
 onHost(HOST.agent, m => {
   const tab = state.tabs.get(m.id);
-  if (!tab?.subagents?.rows.size) return;
+  if (!tab?.subagents) return;
   const exited = m.state === AGENT_STATE.exited;
+  if (exited) tab.subagents.launches.clear();
+  if (!tab.subagents.rows.size) return;
   const turnOver = TURN_ENDS.has(m.state) || /** @type {{ event?: string }} */ (m).event === HOOK_EVENT.userPromptSubmit;
   if (!exited && !turnOver) return;
   for (const row of tab.subagents.rows.values()) {
@@ -165,7 +176,6 @@ onHost(HOST.agent, m => {
     if (exited) finish(tab, row, ROW_STATE.unknown);
     else if (!row.background) finish(tab, row, ROW_STATE.done);
   }
-  if (exited) tab.subagents.launches.clear();
   activityChanged(tab, true);
 });
 
@@ -224,7 +234,10 @@ setInterval(() => {
 on(EVENTS.tabClosed, tab => tab?.subagents?.rows.clear());
 // A new session: its subagents' ids are new too.
 onHost(HOST.agent, m => {
-  if (/** @type {{ event?: string }} */ (m).event === HOOK_EVENT.sessionStart) state.tabs.get(m.id)?.subagents?.finished.clear();
+  if (/** @type {{ event?: string }} */ (m).event !== HOOK_EVENT.sessionStart) return;
+  const tracked = state.tabs.get(m.id)?.subagents;
+  tracked?.finished.clear();
+  tracked?.launches.clear();
 });
 
 // What a subagent has cost, from its own transcript.

@@ -449,9 +449,11 @@ onHost(HOST.windowState, m => {
 
 onHost(HOST.output, m => {
   const tab = state.tabs.get(m.id);
-  if (!tab?.view?.term) return;
+  const { id, sequence } = m;
+  const parsed = () => send(PAGE.parsed, { id, sequence });
+  if (!tab?.view?.term) return parsed();
   outputArrived(tab);
-  tab.view.term.write(consoleDefaults(m.data));
+  tab.view.term.write(consoleDefaults(m.data), parsed);
   noteOutput(tab);
   // The first prompt is on screen: let it paint, then show. Only until then: one timer per output piles up thousands
   // during a flood, and WebKit re-times every pending timer for each message the host sends (macOS froze for minutes).

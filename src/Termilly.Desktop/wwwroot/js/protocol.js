@@ -129,6 +129,7 @@ export const PAGE = Object.freeze({
   openPath: 'open:path',
   openUrl: 'open:url',
   pageError: 'page:error',
+  parsed: 'parsed',
   pcAdd: 'pc:add',
   pcInput: 'pc:input',
   pcList: 'pc:list',
@@ -580,6 +581,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ path?: string|null }} Page_openPath */
 /** @typedef {{ url?: string|null }} Page_openUrl */
 /** @typedef {{ message?: string|null, where?: string|null }} Page_pageError */
+/** @typedef {{ id?: string, sequence?: number }} Page_parsed */
 /** @typedef {{ requestId?: string|null, address?: string, code?: string }} Page_pcAdd */
 /** @typedef {{ tab?: string, data?: string }} Page_pcInput */
 /** @typedef {{  }} Page_pcList */
@@ -796,7 +798,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ id: string }} Host_menuCommand */
 /** @typedef {{ requestId: string|null, path: string|null, text?: string|null, error?: string|null }} Host_notepadOpened */
 /** @typedef {{ requestId: string|null, path: string|null, error?: string|null }} Host_notepadSaved */
-/** @typedef {{ id: string, data: string }} Host_output */
+/** @typedef {{ id: string, data: string, sequence: number }} Host_output */
 /** @typedef {{ requestId: string|null, error: string|null }} Host_pcAdded */
 /** @typedef {{ items: Array<PcView> }} Host_pcList */
 /** @typedef {{ tab: string, error: string }} Host_pcLost */
@@ -1034,6 +1036,7 @@ export const HOST = Object.freeze({
  *   'open:path': Page_openPath,
  *   'open:url': Page_openUrl,
  *   'page:error': Page_pageError,
+ *   'parsed': Page_parsed,
  *   'pc:add': Page_pcAdd,
  *   'pc:input': Page_pcInput,
  *   'pc:list': Page_pcList,

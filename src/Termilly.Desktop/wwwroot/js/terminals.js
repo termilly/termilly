@@ -42,7 +42,7 @@ import { clipboardKey, wireClipboard, PASTE_LABEL } from './termclipboard.js';
 import { selectionKey, isCmdA } from './keyselect.js';
 import { hoverMarkedLink, COPY_HINT } from './termlinks.js';
 import { cleanWebAddress } from './webaddress.js';
-import { wireGpu, dropGpu, applyGpu } from './gpu.js';
+import { wireGpu, dropGpu, applyGpu, noteGpuInteraction } from './gpu.js';
 import { wireLineInfo, resetLineInfo } from './lineinfo.js';
 import { wireScrollToEnd } from './scrolltoend.js';
 import { systemClipboard } from './sysclipboard.js';
@@ -1358,18 +1358,22 @@ export function scheduleFit() {
   fitSoon();
 }
 // Made on first use, once the page has its window and state.
-let fitter = /** @type {(() => void) | null} */ (null);
-const fitSoon = () => (fitter ??= fitScheduler({
-  tabs: () => [...state.tabs.values()].filter(tab => !tab.phoneSize),
-  inSight: shownNow,
-  waits: isCovered,
-  fit: fitTerminal,
-  frame: f => requestAnimationFrame(f),
-  cancelFrame: n => cancelAnimationFrame(n),
-  later: (f, ms) => window.setTimeout(f, ms),
-  cancelLater: n => clearTimeout(n),
-  now: () => performance.now(),
-}))();
+let fitter = /** @type {ReturnType<typeof fitScheduler> | null} */ (null);
+/** @param {Set<string>} [scope] Only the panes under the divider while dragging. */
+export function fitSoon(scope) {
+  noteGpuInteraction();
+  (fitter ??= fitScheduler({
+    tabs: () => [...state.tabs.values()].filter(tab => !tab.phoneSize),
+    inSight: shownNow,
+    waits: isCovered,
+    fit: fitTerminal,
+    frame: f => requestAnimationFrame(f),
+    cancelFrame: n => cancelAnimationFrame(n),
+    later: (f, ms) => window.setTimeout(f, ms),
+    cancelLater: n => clearTimeout(n),
+    now: () => performance.now(),
+  }))(scope);
+}
 
 /**
  * Whether a terminal shows: in the workspace in front, in a window of its own, or on a team run's page.

@@ -22,7 +22,7 @@ globalThis.addEventListener = () => {};
 mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
 const js = '../../src/Termilly.Desktop/wwwroot/js/';
 const { state, agentChanged, activityOf, isInView, ACTIVITY } = await import(`${js}store.js`);
-const { subagentRowsHtml, SHOW_DONE_MS, ROW_STATE } = await import(`${js}subagents.js`);
+const { subagentRowsHtml, SHOW_DONE_MS, ROW_STATE, MAX_HOOK_IDS } = await import(`${js}subagents.js`);
 const { setWindowState } = await import(`${js}windowshown.js`);
 
 const host = m => deliver(JSON.stringify(m));
@@ -38,6 +38,23 @@ function newTab(id) {
 }
 const rows = tab => [...(tab.subagents?.rows.values() ?? [])];
 const running = tab => rows(tab).filter(r => r.state === ROW_STATE.running).length;
+
+test('long sessions bound unmatched launches and finished ids while ignoring recent late hooks', () => {
+  const tab = newTab('long');
+  for (let i = 0; i <= MAX_HOOK_IDS; i++) {
+    subagent(tab.id, 'PreToolUse', { toolUseId: String(i) });
+    subagent(tab.id, 'SubagentStop', { agentId: String(i) });
+  }
+  mock.timers.tick(SHOW_DONE_MS);
+  for (const ids of [tab.subagents.finished, tab.subagents.launches]) {
+    assert.equal(ids.size, MAX_HOOK_IDS);
+    assert.equal(ids.has('0'), false);
+  }
+  subagent(tab.id, 'SubagentStart', { agentId: String(MAX_HOOK_IDS) });
+  assert.equal(rows(tab).length, 0);
+  agent(tab.id, 'exited', 'SessionEnd');
+  assert.equal(tab.subagents.launches.size, 0);
+});
 
 test('a finished subagent shows its tick for a moment, then leaves the list', () => {
   const tab = newTab('t1');

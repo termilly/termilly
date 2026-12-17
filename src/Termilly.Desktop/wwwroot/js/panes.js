@@ -14,7 +14,7 @@ import {
 } from './store.js';
 import { ICONS, tabBadgeHtml, activityHtml } from './ui.js';
 import { closingLines } from './scrollback.js';
-import { openTerminal, disposeTerminal, scheduleFit, prepareStart, holdBack, isHeld } from './terminals.js';
+import { openTerminal, disposeTerminal, scheduleFit, fitSoon, prepareStart, holdBack, isHeld } from './terminals.js';
 import { savedWhenClosed } from './agentoutput.js';
 import { wake, restAside } from './hibernate.js';
 import { byId, find, targetOf, WORKSPACE_ID, CANVAS_2D, dragPointer, onMiddleClick, opensMenu, keepingSelectionIn, fullNameWhenCut } from './dom.js';
@@ -1084,12 +1084,15 @@ function renderNode(node) {
   divider.addEventListener('pointerdown', e => {
     e.preventDefault();
     divider.classList.add('dragging');
+    const affected = new Set([...leaves(node)].map(leaf => leaf.tabId));
     dragPointer(divider, e, ev => {
       const r = split.getBoundingClientRect();
       const ratio = node.dir === SPLIT.row ? (ev.clientX - r.left) / r.width : (ev.clientY - r.top) / r.height;
-      node.ratio = Math.min(MAX_RATIO, Math.max(MIN_RATIO, ratio));
+      const next = Math.min(MAX_RATIO, Math.max(MIN_RATIO, ratio));
+      if (node.ratio === next) return;
+      node.ratio = next;
       setSizes();
-      scheduleFit();
+      fitSoon(affected);
     }, () => {
       divider.classList.remove('dragging');
       persist();

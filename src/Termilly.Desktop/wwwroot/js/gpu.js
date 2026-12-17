@@ -124,7 +124,25 @@ function startAtlasAfresh() {
   for (const g of using) g.term.options[ATLAS_OPTION] = was.get(g);
 }
 
-const watchAtlas = atlasWatcher(startAtlasAfresh);
+const INTERACTION_MS = 100;
+let lastInteraction = -Infinity;
+export function noteGpuInteraction() {
+  lastInteraction = performance.now();
+}
+const watchAtlas = atlasWatcher(startAtlasAfresh, () => performance.now() - lastInteraction < INTERACTION_MS);
+
+// A fast GPU restart never fires the add-on's onContextLoss (it waits three
+// seconds). xterm rejoins an atlas still owned by other panes, even if its
+// canvas lost the pixels. Rebuild after xterm's own restoration handlers run.
+let recovering = false;
+function restored() {
+  if (recovering) return;
+  recovering = true;
+  setTimeout(() => {
+    recovering = false;
+    startAtlasAfresh();
+  }, 0);
+}
 
 /** Makes room under the cap: the terminal hidden longest gives its context up. */
 function makeRoom() {
@@ -167,9 +185,15 @@ function attach(g) {
  */
 export function wireGpu(tab, term, fit) {
   if (lowMemory() || !canDraw()) return;
+  term.onScroll(() => {
+    const buffer = term.buffer.active;
+    if (buffer.viewportY < buffer.baseY) noteGpuInteraction();
+  });
   const body = /** @type {TabView} */ (tab.view).body;
   /** @type {Gpu} */
   const g = { term, fit, addon: null, visible: false, timer: 0, losses: 0, shownAt: 0, stop: () => {} };
+  // Context events don't bubble. The terminal element follows its canvas into detached windows.
+  term.element.addEventListener('webglcontextrestored', restored, true);
   watch(g, body);
   gpus.set(tab.id, g);
 }
@@ -217,6 +241,7 @@ export function dropGpu(tab) {
   if (!g) return;
   g.stop();
   g.visible = false;
+  g.term.element?.removeEventListener('webglcontextrestored', restored, true);
   release(g);
   gpus.delete(tab.id);
 }

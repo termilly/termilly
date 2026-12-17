@@ -19,6 +19,9 @@ namespace Termilly.Desktop.Phone;
 /// nothing: another computer's terminal that isn't on its screen), or when the PC takes it back (<see cref="TakeBack"/>:
 /// the phone is told, <see cref="Kinds.Released"/>, and has it again only by sending its size anew). One phone gives
 /// it its size at a time: another sending its size takes it, and the one before is told the same way, with who has it.
+/// A phone on a slow connection holds back only itself, and only so much (<see cref="Limits"/>): one message of output
+/// is on its way at a time, what the terminal prints meanwhile waits in order, and past the limit it's dropped for what
+/// the terminal shows then. A connection that takes nothing for too long is closed (the phone connects again).
 /// </summary>
 internal sealed class PhoneLive : IDisposable
 {
@@ -52,6 +55,20 @@ internal sealed class PhoneLive : IDisposable
     /// <summary>How often a watched terminal's new output goes out (a busy build prints thousands of times a second).</summary>
     private static readonly TimeSpan OutputEvery = TimeSpan.FromMilliseconds(40);
 
+    /// <summary>The output kept for a phone that is behind, in characters: more than a full screen with its scrollback.</summary>
+    private const int DefaultMaxPending = 1024 * 1024;
+    /// <summary>How long one message may take to leave: a big screen on a poor mobile connection still makes it.</summary>
+    private static readonly TimeSpan DefaultSendTimeout = TimeSpan.FromSeconds(60);
+
+    /// <summary>
+    /// How far behind a phone may fall: the output kept for it (characters) before it gets what the terminal shows
+    /// instead, and how long one message may take to leave before its connection is closed.
+    /// </summary>
+    public sealed record Limits(int MaxPending, TimeSpan SendTimeout)
+    {
+        public static Limits Default { get; } = new(DefaultMaxPending, DefaultSendTimeout);
+    }
+
     /// <summary>
     /// A connected phone: one send at a time, the terminal it watches, and what that printed since the last flush. That
     /// waits while the phone gets what the terminal shows (<see cref="Ready"/> false), so it comes after it.
@@ -61,9 +78,20 @@ internal sealed class PhoneLive : IDisposable
         public string Device => device;
         public string Address => address;
         public SemaphoreSlim Gate { get; } = new(1, 1);
+        /// <summary>Cancelled when the phone went away: nothing waits to send to it any more.</summary>
+        public CancellationTokenSource Gone { get; } = new();
         public volatile string? Watching;
         public volatile bool Ready;
+        /// <summary>Also the lock for <see cref="Sending"/> and <see cref="Behind"/>.</summary>
         public StringBuilder Pending { get; } = new();
+        /// <summary>Output (or the screen that replaces it) is on its way: the next waits for it, so they stay in order.</summary>
+        public bool Sending;
+        /// <summary>More was printed than is kept for it: it gets what the terminal shows instead.</summary>
+        public bool Behind;
+        /// <summary>Counts the screens asked for: only the last one asked is sent, and says when output follows.</summary>
+        public int Screens;
+        /// <summary>1 while a state message waits to be sent: it takes the newest state then, so no second one waits.</summary>
+        public int StateQueued;
         /// <summary>The size it asked for the terminal it watches, if it did.</summary>
         public volatile GridSize? Size;
         /// <summary>The app is on the phone's screen (connected means open, until it says it went to the background).</summary>
@@ -96,9 +124,19 @@ internal sealed class PhoneLive : IDisposable
 
     private readonly ConcurrentDictionary<WebSocket, Phone> _phones = new();
     private readonly Timer _flush;
-    private string _state = "{}";
+    private readonly Limits _limits;
+    private volatile string _state = "{}";
+    private volatile bool _disposed;
 
-    public PhoneLive() => _flush = new Timer(_ => Flush(), null, OutputEvery, OutputEvery);
+    public PhoneLive() : this(Limits.Default)
+    {
+    }
+
+    public PhoneLive(Limits limits)
+    {
+        _limits = limits;
+        _flush = new Timer(_ => Flush(), null, OutputEvery, OutputEvery);
+    }
 
     /// <summary>
     /// What a terminal shows now, with its scrollback, as output that draws it again (js/phone.js), once it has taken
@@ -109,37 +147,92 @@ internal sealed class PhoneLive : IDisposable
     /// <summary>A terminal printed something: it goes to the phones watching it with the next flush.</summary>
     public void Output(string pane, string data)
     {
+        if (_disposed)
+        {
+            return;
+        }
         foreach (var phone in _phones.Values)
         {
             if (phone.Watching == pane)
             {
-                lock (phone.Pending)
-                {
-                    phone.Pending.Append(data);
-                }
+                Keep(phone, data);
             }
+        }
+    }
+
+    /// <summary>Keeps output for a phone until it can go; past the limit it's dropped, for the screen instead.</summary>
+    private void Keep(Phone phone, string data)
+    {
+        lock (phone.Pending)
+        {
+            if (phone.Behind)
+            {
+                return;
+            }
+            if (phone.Pending.Length + data.Length > _limits.MaxPending)
+            {
+                phone.Pending.Clear();
+                phone.Behind = true;
+                return;
+            }
+            phone.Pending.Append(data);
         }
     }
 
     private void Flush()
     {
+        if (_disposed)
+        {
+            return;
+        }
         foreach (var (socket, phone) in _phones)
         {
             if (!phone.Ready || phone.Watching is not { } pane)
             {
                 continue;
             }
-            string data;
+            string? data = null; // none: it is behind, and gets the screen
             lock (phone.Pending)
             {
-                if (phone.Pending.Length == 0)
+                if (phone.Sending || (!phone.Behind && phone.Pending.Length == 0))
                 {
                     continue;
                 }
-                data = phone.Pending.ToString();
-                phone.Pending.Clear();
+                if (!phone.Behind)
+                {
+                    data = phone.Pending.ToString();
+                    phone.Pending.Clear();
+                }
+                phone.Sending = true;
             }
-            _ = SendAsync(socket, new JsonObject { [TypeField] = Kinds.Output, [PaneField] = pane, [DataField] = data }.ToJsonString());
+            _ = StreamAsync(socket, phone, pane, data);
+        }
+    }
+
+    /// <summary>Sends a phone its terminal's new output, or (no data: it fell behind) what the terminal shows now.</summary>
+    private async Task StreamAsync(WebSocket socket, Phone phone, string pane, string? data)
+    {
+        try
+        {
+            if (data is null)
+            {
+                await SendScreenAsync(socket, phone, pane).ConfigureAwait(false);
+            }
+            else
+            {
+                await SendAsync(socket, new JsonObject { [TypeField] = Kinds.Output, [PaneField] = pane, [DataField] = data }.ToJsonString()).ConfigureAwait(false);
+            }
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            CrashLog.Caught(e); // a bug: written down, as nothing awaits this
+        }
+        finally
+        {
+            lock (phone.Pending)
+            {
+                phone.Sending = false;
+            }
         }
     }
 
@@ -152,12 +245,29 @@ internal sealed class PhoneLive : IDisposable
     /// <summary>The page's new picture of the terminals, for every phone.</summary>
     public void SetState(string stateJson)
     {
-        _state = stateJson;
-        var message = StateMessage();
-        foreach (var phone in _phones.Keys)
+        if (_disposed)
         {
-            _ = SendAsync(phone, message);
+            return;
         }
+        _state = stateJson;
+        foreach (var (socket, phone) in _phones)
+        {
+            _ = SendStateAsync(socket, phone);
+        }
+    }
+
+    /// <summary>Sends a phone the state as it is when its turn comes; while one waits, a newer state adds no second.</summary>
+    private Task SendStateAsync(WebSocket socket, Phone phone)
+    {
+        if (Interlocked.Exchange(ref phone.StateQueued, 1) == 1)
+        {
+            return Task.CompletedTask;
+        }
+        return SendAsync(socket, () =>
+        {
+            Volatile.Write(ref phone.StateQueued, 0); // before reading it: a state set from here on is sent anew
+            return StateMessage();
+        });
     }
 
     /// <summary>The state, with this computer's name: another Termilly computer lists it by that, not by its address.</summary>
@@ -182,7 +292,11 @@ internal sealed class PhoneLive : IDisposable
         _phones[socket] = me;
         try
         {
-            await SendAsync(socket, StateMessage()).ConfigureAwait(false);
+            if (_disposed)
+            {
+                return;
+            }
+            await SendStateAsync(socket, me).ConfigureAwait(false);
             while (socket.State == WebSocketState.Open && !stop.IsCancellationRequested)
             {
                 var text = await LiveMessages.ReceiveAsync(socket, MaxMessage, stop).ConfigureAwait(false);
@@ -205,6 +319,8 @@ internal sealed class PhoneLive : IDisposable
             Leave(me);
             _phones.TryRemove(socket, out var gone);
             Tell(me.Watching);
+            me.Gone.Cancel(); // what still waits to send to it gives up
+            me.Gone.Dispose();
             gone?.Gate.Dispose();
             socket.Abort();
             socket.Dispose();
@@ -287,10 +403,12 @@ internal sealed class PhoneLive : IDisposable
     /// </summary>
     private async Task SendScreenAsync(WebSocket socket, Phone phone, string pane)
     {
+        var asked = Interlocked.Increment(ref phone.Screens);
         phone.Ready = false;
         lock (phone.Pending)
         {
             phone.Pending.Clear(); // what the screen below has already
+            phone.Behind = false;
         }
         string data;
         try
@@ -301,8 +419,15 @@ internal sealed class PhoneLive : IDisposable
         {
             data = ""; // the window didn't answer: the phone starts empty, and gets what's printed from now
         }
+        if (asked != Volatile.Read(ref phone.Screens))
+        {
+            return; // asked again meanwhile: that newer screen is the one to send
+        }
         await SendAsync(socket, new JsonObject { [TypeField] = Kinds.Screen, [PaneField] = pane, [DataField] = data }.ToJsonString()).ConfigureAwait(false);
-        phone.Ready = phone.Watching == pane;
+        if (asked == Volatile.Read(ref phone.Screens))
+        {
+            phone.Ready = phone.Watching == pane;
+        }
     }
 
     /// <summary>
@@ -382,6 +507,11 @@ internal sealed class PhoneLive : IDisposable
 
     public void Dispose()
     {
+        if (_disposed)
+        {
+            return;
+        }
+        _disposed = true;
         _flush.Dispose();
         CloseAll();
     }
@@ -395,7 +525,10 @@ internal sealed class PhoneLive : IDisposable
         }
     }
 
-    private async Task SendAsync(WebSocket socket, string text)
+    private Task SendAsync(WebSocket socket, string text) => SendAsync(socket, () => text);
+
+    /// <summary>Sends a phone one message, made when its turn comes; a phone that went away gets nothing.</summary>
+    private async Task SendAsync(WebSocket socket, Func<string> text)
     {
         if (!_phones.TryGetValue(socket, out var phone))
         {
@@ -403,18 +536,34 @@ internal sealed class PhoneLive : IDisposable
         }
         try
         {
-            await phone.Gate.WaitAsync().ConfigureAwait(false);
+            await phone.Gate.WaitAsync(phone.Gone.Token).ConfigureAwait(false);
             try
             {
-                await socket.SendAsync(Encoding.UTF8.GetBytes(text), WebSocketMessageType.Text, true, CancellationToken.None).ConfigureAwait(false);
+                await SendInTimeAsync(socket, phone, text()).ConfigureAwait(false);
             }
             finally
             {
                 phone.Gate.Release();
             }
         }
-        catch (Exception e) when (e is WebSocketException or ObjectDisposedException or IOException)
+        catch (Exception e) when (e is WebSocketException or ObjectDisposedException or IOException or OperationCanceledException)
         {
+        }
+    }
+
+    /// <summary>One message out; a connection that doesn't take it in time is closed, so nothing queues behind it.</summary>
+    private async Task SendInTimeAsync(WebSocket socket, Phone phone, string text)
+    {
+        using var stalled = CancellationTokenSource.CreateLinkedTokenSource(phone.Gone.Token);
+        stalled.CancelAfter(_limits.SendTimeout);
+        try
+        {
+            await socket.SendAsync(Encoding.UTF8.GetBytes(text), WebSocketMessageType.Text, true, stalled.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            socket.Abort(); // its receive ends with this, and so does the phone's connection (RunAsync)
+            throw;
         }
     }
 }

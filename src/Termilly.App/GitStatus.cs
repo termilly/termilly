@@ -120,7 +120,19 @@ internal sealed class GitStatus(LocalGit git)
         {
             state = null; // git missing, or the folder isn't readable
         }
-        _cache[root] = (DateTime.UtcNow, state);
+        var now = DateTime.UtcNow;
+        if (_cache.Count >= MaxFolders * 2)
+        {
+            // Only remove the sampled value: a concurrent lookup may have refreshed it.
+            foreach (var entry in _cache)
+            {
+                if (now - entry.Value.At >= Fresh)
+                {
+                    _cache.TryRemove(entry);
+                }
+            }
+        }
+        _cache[root] = (now, state);
         return state;
     }
 

@@ -144,9 +144,11 @@ export function updateStatusBar(tab) {
   const shown = terminalBarsShown(state.settings) && !tab.virtual;
   const [left, right] = shown ? [agentHtml(tab), changesHtml(tab) + gitHtml(tab)] : ['', ''];
   // Nothing of its own to say (a shell in the workspace's folder): no bar, the window's says the rest.
-  bar.hidden = !left && !right;
+  const hidden = !left && !right;
+  if (bar.hidden !== hidden) bar.hidden = hidden;
   if (bar.hidden) return;
-  bar.dataset.state = barState(tab) ?? '';
+  const colour = barState(tab) ?? '';
+  if (bar.dataset.state !== colour) bar.dataset.state = colour;
   setHtmlIfChanged(bar, `${left}<span class="sb-fill"></span>${right}`);
 }
 
@@ -192,12 +194,27 @@ setStatusBuilder(tab => {
   return bar;
 });
 
-const updateAll = () => { for (const tab of state.tabs.values()) updateStatusBar(tab); };
+// A plan change also emits usage for each agent. Build each bar once before
+// layout, including detached windows whose parent may have paused its frames.
+/** @type {Set<Tab>} */
+const pending = new Set();
+function flushBars() {
+  const tabs = [...pending];
+  pending.clear();
+  for (const tab of tabs) if (state.tabs.get(tab.id) === tab) updateStatusBar(tab);
+}
+/** @param {Tab} tab */
+function queueBar(tab) {
+  if (!tab?.view?.status) return;
+  if (!pending.size) queueMicrotask(flushBars);
+  pending.add(tab);
+}
+const updateAll = () => { for (const tab of state.tabs.values()) queueBar(tab); };
 
-on(EVENTS.tab, updateStatusBar);
-on(EVENTS.cwd, updateStatusBar); // the shell moved: in or out of the workspace's folder
-on(EVENTS.changes, updateStatusBar);
-on(EVENTS.claudeUsage, updateStatusBar);
+on(EVENTS.tab, queueBar);
+on(EVENTS.cwd, queueBar); // the shell moved: in or out of the workspace's folder
+on(EVENTS.changes, queueBar);
+on(EVENTS.claudeUsage, queueBar);
 on(EVENTS.workspaces, updateAll); // a repository's state came, or the terminals moved
 on(EVENTS.focus, updateAll); // the window's bar follows the terminal in use into its worktree: the others say what differs
 on(EVENTS.planChanged, updateAll);

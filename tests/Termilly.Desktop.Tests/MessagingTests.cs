@@ -71,7 +71,7 @@ public sealed class MessagingTests
     [Fact]
     public void The_host_writes_the_type_first_then_the_fields_by_their_page_names()
     {
-        Assert.Equal("""{"type":"output","id":"t1","data":"hi"}""", HostMessage.Json(new ToPage.Output("t1", "hi"), Options));
+        Assert.Equal("""{"type":"output","id":"t1","data":"hi","sequence":1}""", HostMessage.Json(new ToPage.Output("t1", "hi", 1), Options));
         Assert.Equal("""{"type":"agents:next"}""", HostMessage.Json(new ToPage.AgentsNext(), Options));
         Assert.Equal("""{"type":"busy","id":"t1","busy":true,"name":"npm","interactive":false}""",
             HostMessage.Json(new ToPage.Busy("t1", true, "npm", false), Options));

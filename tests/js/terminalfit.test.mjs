@@ -159,3 +159,36 @@ test('a single change fits a covered terminal once the size settles, not before'
   h.settle();
   assert.deepEqual(h.fitted, ['b']);
 });
+
+test('a divider only measures its panes and a concurrent full resize takes precedence', () => {
+  const tabs = ['a', 'b', 'c'].map(id => ({ id, shown: true }));
+  const h = harness(tabs);
+  h.schedule(new Set(['a']));
+  h.schedule(new Set(['b']));
+  h.runFrames();
+  assert.deepEqual(h.fitted, ['a', 'b']);
+  h.fitted.length = 0;
+  h.schedule(new Set(['a']));
+  h.schedule();
+  h.schedule(new Set(['b']));
+  h.runFrames();
+  assert.deepEqual(h.fitted, ['a live', 'b live', 'c live']);
+});
+
+test('reads each pane once before any terminal writes, and clears only a changed size', () => {
+  const events = [];
+  const tabs = [75, 80, 90].map(cols => {
+    const tab = termOf(cols, 24, 10, { cols: 80, rows: 24 });
+    tab.view.fit.proposeDimensions = () => { events.push('read'); return { cols: 80, rows: 24 }; };
+    tab.view.term._core = { _renderService: { clear: () => events.push('clear') } };
+    return tab;
+  });
+  let draw;
+  const schedule = fitScheduler({
+    tabs: () => tabs, inSight: () => true, waits: () => false, fit: fitTerminal,
+    frame: f => { draw = f; return 1; }, cancelFrame() {}, later: () => 1, cancelLater() {}, now: () => 0,
+  });
+  schedule();
+  draw();
+  assert.deepEqual(events, ['read', 'read', 'read', 'clear', 'clear']);
+});
