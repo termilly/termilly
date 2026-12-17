@@ -12,7 +12,7 @@ import { request } from './host.js';
 import { state, runningAgent, isRemote, wsById } from './store.js';
 import { ICONS } from './ui.js';
 import { find } from './dom.js';
-import { showMenu, SIDE } from './popups.js';
+import { showMenu, SIDE, HINT_CHECK } from './popups.js';
 import { showToast } from './toasts.js';
 import { newTab, closeTab } from './panes.js';
 import { AGENTS, agentOfCommand } from './agentkinds.js';
@@ -28,8 +28,6 @@ import { WORKS_IN, WORKS_IN_LABEL, WORKS_IN_DETAIL, MOST_TRIES, offered, worksIn
 
 /** The button beside the box (js/compactcomposer.js). */
 export const WHERE_BUTTON = '[data-cv-tool="where"]';
-/** The picked row's mark, at its end; its icon stays. */
-const NOW = '•';
 /** What the menu says of a repository with no set-up command. */
 const NO_COMMAND = 'None';
 /** What git and the host say of a branch or folder that's there already: the next name is tried. */
@@ -110,7 +108,7 @@ export function wireWorksIn(tab, el, changed) {
   button.addEventListener('click', () => {
     const now = placeOf(tab);
     const rows = [WORKS_IN.folder, WORKS_IN.worktree].map(place => ({
-      label: WORKS_IN_LABEL[place], detail: WORKS_IN_DETAIL[place], icon: iconOf(place), picked: place === now, pickHint: NOW,
+      label: WORKS_IN_LABEL[place], detail: WORKS_IN_DETAIL[place], icon: iconOf(place), picked: place === now, pickHint: HINT_CHECK,
       action: () => {
         if (place === WORKS_IN.folder && awaitsName(tab)) return void toFolder(tab);
         tab.worksIn = place;
