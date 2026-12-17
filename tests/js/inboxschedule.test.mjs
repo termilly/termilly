@@ -94,3 +94,18 @@ test('outputs of rows that are gone are forgotten', async () => {
   outputs.get('r1');
   assert.equal(reads, 2);
 });
+
+const bold = row => row.includes('inbox-item unread');
+
+test('a new run is bold, and a click marks it opened', () => {
+  const row = html({ style: lastLine });
+  assert.ok(bold(row));
+  assert.match(row, /data-opened="r1"/);
+  assert.equal(scheduleEntry(NOTE, { style: lastLine, open: false, output: undefined }).unread, true);
+});
+
+test('an opened run is read: not bold', () => {
+  const opened = { ...NOTE, opened: true };
+  assert.ok(!bold(html({ style: lastLine }, opened)));
+  assert.equal(scheduleEntry(opened, { style: lastLine, open: false, output: undefined }).unread, false);
+});

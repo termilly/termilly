@@ -61,7 +61,7 @@ function items(everything = false) {
     ...notes.filter(n => everything || n.status === STATUS.needs || !n.seen).map(n => ({ key: n.key, dot: statusDot(n.status), tabId: n.tabId,
       name: n.team ? [n.team.runName, n.team.who].filter(Boolean).join(' · ') : n.name ?? '', text: n.detail, at: n.at,
       finishedAt: n.team ? finishedAt(n, runById(n.team.run)) : null, taken: !n.tabId && !!n.team && !n.team.item })),
-    ...scheduleNotes.map(n => ({ key: n.id, dot: n.failed ? DOT.error : DOT.schedule, tabId: null, name: n.title, text: n.detail, at: n.at, finishedAt: null })),
+    ...scheduleNotes.filter(n => everything || !n.opened).map(n => ({ key: n.id, dot: n.failed ? DOT.error : DOT.schedule, tabId: null, name: n.title, text: n.detail, at: n.at, finishedAt: null })),
     ...questions.filter(q => everything || questionUnread(q)).map(q => ({ key: q.id, dot: questionDot(q), tabId: q.tabId, name: AGENT_NAME, text: q.title, at: q.at, finishedAt: null })),
     ...teamAsks().map(({ run, item }) => ({ key: teamAskKey(run.id, item.id), dot: DOT.ask, tabId: null, name: `${run.name} · ${whoOf(run, item, nameOf)}`,
       text: item.text, at: Date.parse(item.at) || 0, finishedAt: null })),

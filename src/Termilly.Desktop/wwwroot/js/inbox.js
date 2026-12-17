@@ -33,8 +33,9 @@ import { closedAgentSessionOf } from './agentsession.js';
  */
 /** An entry in the notification center: one event, as it was then. @typedef {import('./inboxhistory.js').HistoryRow} Note */
 /**
- * What schedules said (js/schedules.js): a run needs no terminal, so these have none. A click opens its report.
- * @typedef {{ id: string, title: string, detail: string, failed: boolean, at: number, ran?: boolean }} ScheduleNote
+ * What schedules said (js/schedules.js): a run needs no terminal, so these have none. A click opens its report and
+ * marks it opened (read).
+ * @typedef {{ id: string, title: string, detail: string, failed: boolean, at: number, ran?: boolean, opened?: boolean }} ScheduleNote
  */
 
 /** What needs the user from terminals, newest first: kept in memory, as the agents say it again after a restart. @type {Note[]} */
@@ -312,6 +313,7 @@ export function markOpened(key) {
   const opened = openedWhere(history, n => n.key === key);
   const seen = seenWhere(opened.rows, n => n.key === key && !goalWaiting(n));
   if (opened.changed || seen.changed) keep(seen.rows);
+  scheduleNotes = scheduleNotes.map(n => (n.id === key && !n.opened ? { ...n, opened: true } : n));
   refresh();
 }
 

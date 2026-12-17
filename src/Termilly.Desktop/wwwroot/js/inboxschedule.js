@@ -84,7 +84,7 @@ function lastLinesParts(id, n, view) {
 const detailHtml = n => `<span class="inbox-detail">${plainWordsHtml(n.detail)}</span>`;
 
 /**
- * A schedule's run: a click opens its report. A failed one has a red dot: its group has both kinds.
+ * A schedule's run: a click opens its report and marks it read. A failed one has a red dot: its group has both kinds.
  * @param {import('./inbox.js').ScheduleNote} n
  * @param {ScheduleRowView} view
  * @returns {import('./inboxgroups.js').Entry}
@@ -94,9 +94,10 @@ export function scheduleEntry(n, view) {
   const dot = n.failed ? DOT.error : DOT.schedule;
   const lines = view.style === SETTING_VALUES.scheduleOutput.lastLines;
   const { inside, side, below } = lines ? lastLinesParts(id, n, view) : lastLineParts(id, n, view);
-  const html = `<div class="inbox-row inbox-run${side ? ' has-expand' : ''}"><button class="inbox-item unread" data-run="${id}" data-f="${id}:i">
+  const unread = !n.opened;
+  const html = `<div class="inbox-row inbox-run${side ? ' has-expand' : ''}"><button class="inbox-item${unread ? ' unread' : ''}" data-run="${id}" data-opened="${id}" data-f="${id}:i">
     ${n.failed ? dotHtml(dot) : ''}
     <span class="inbox-text">${titleLineHtml(null, n.title, n.at)}${inside}</span>
   </button>${side}${clearHtml(n.id)}${below ? `<div class="inbox-run-output${n.failed ? ' dotted' : ''}">${below}</div>` : ''}</div>`;
-  return { at: n.at, html, key: n.id, status: STATUS.schedule, tabId: null, dot, unread: true, waiting: false };
+  return { at: n.at, html, key: n.id, status: STATUS.schedule, tabId: null, dot, unread, waiting: false };
 }
