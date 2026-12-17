@@ -61,8 +61,8 @@ test('the designer has a tab for all agents and one for each agent installed tha
   const { state } = await import(`${js}/store.js`);
   const { customViewHtml } = await import(`${js}/settings/customviewpick.js`);
   const tabs = () => [...customViewHtml().matchAll(/data-vd-tab="(\w+)"/g)].map(m => m[1]);
-  state.profiles = [{ id: 'bash', startCommand: null }, { id: 'a', startCommand: 'claude' }, { id: 'b', startCommand: 'codex --yolo' }, { id: 'c', startCommand: 'copilot' }];
-  assert.deepEqual(tabs(), [ALL_AGENTS, 'claude', 'codex'], 'Copilot has no Chat view, so no tab');
+  state.profiles = [{ id: 'bash', startCommand: null }, { id: 'a', startCommand: 'claude' }, { id: 'b', startCommand: 'codex --yolo' }, { id: 'c', startCommand: 'copilot' }, { id: 'd', startCommand: 'opencode' }];
+  assert.deepEqual(tabs(), [ALL_AGENTS, 'claude', 'codex', 'copilot'], 'OpenCode has no Chat view, so no tab');
   const html = customViewHtml();
   assert.deepEqual([...html.matchAll(/data-vd-pick="(\w+)"/g)].map(m => m[1]), Object.values(PICK), 'a tick for every kind of line');
   assert.equal([...html.matchAll(/checked disabled/g)].length, 2, 'your prompts and the final answer are always shown');

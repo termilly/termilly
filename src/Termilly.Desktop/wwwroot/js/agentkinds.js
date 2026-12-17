@@ -118,6 +118,8 @@ export const AGENTS = Object.freeze({
     usage: { setting: 'copilotUsage', statusLine: false, cacheWritten: true, turns: 'Requests' },
     // copilot -p runs it out of sight (copilotcli.js); -i starts a session on a prompt (teamagentwords.js).
     unattended: true, takesPrompt: true, allowsAll: true,
+    // Its events.jsonl is read for the Chat view (CompactCopilot.cs).
+    compact: true,
     // Its GitHub theme's, on a dark background and on a light one.
     setsColors: true, fills: [0x141b22, 0xe8e9eb], interrupt: INTERRUPT.ctrlC, status: { idleEndsTurn: false, saysExit: false, recordsSession: false, untitled: null },
   },

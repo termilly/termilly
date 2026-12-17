@@ -56,6 +56,7 @@ internal sealed class AgentSessionReaders(IReadOnlyList<AgentSessions> all)
         },
         new AgentSessions(AgentDefinitions.Copilot)
         {
+            Compact = new CompactFileSource(session => CopilotFiles.FindEvents(CopilotFiles.SessionsDirectory(), session), () => new CompactCopilot()),
             Usage = new AgentUsage(s => s.CopilotUsage, _ => CopilotFiles.Source(CopilotFiles.SessionsDirectory())),
         },
         new AgentSessions(AgentDefinitions.OpenCode)
