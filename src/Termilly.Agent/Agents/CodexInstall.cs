@@ -15,8 +15,9 @@ internal interface ICodexInstall
 
     /// <summary>
     /// Writes a file there, unless it already holds this text; false when it can't be written, or a file there isn't
-    /// one this wrote (its first line isn't the text's). What Codex added to the file since (its tables after the
-    /// text: the hooks the user told it to trust) stays, or Codex would ask to review them at every start.
+    /// one this wrote (its first line isn't the text's). What Codex added to the file since stays: its tables (the
+    /// hooks the user told it to trust, or Codex would ask to review them at every start) and its own values (the model
+    /// and effort the user picked as the default, or every start would go back to Codex's own).
     /// </summary>
     bool Write(string path, string text);
 }
@@ -74,6 +75,36 @@ internal sealed partial class CodexInstall : ICodexInstall
     /// <summary>Where a table starts in a TOML file: Termilly's own lines are values, with no table among them.</summary>
     private const string TableStart = "\n[";
 
+    /// <summary>
+    /// A value's line: its key, and the space before the "=". Termilly writes its own without one (key=value, as its -c
+    /// values are); Codex writes key = value.
+    /// </summary>
+    [GeneratedRegex(@"^([^\s=#\[]+)(\s*)=")]
+    private static partial Regex ValueLine();
+
+    /// <summary>
+    /// <paramref name="text"/> with what Codex added to the file <paramref name="there"/>: its own values (the model and
+    /// effort its /model saved as the default, what it noted about the terminal), then its tables from the blank line
+    /// before the first. Termilly's old lines go, and so does a value the new text sets: twice in a file, Codex reads none of it.
+    /// </summary>
+    internal static string WithCodexsOwn(string there, string text)
+    {
+        var tables = there.IndexOf(TableStart, StringComparison.Ordinal);
+        var ours = text.Split('\n').Select(line => ValueLine().Match(line)).Where(m => m.Success).Select(m => m.Groups[1].Value).ToHashSet(StringComparer.Ordinal);
+        var kept = false;
+        foreach (var line in (tables >= 0 ? there[..tables] : there).Split('\n'))
+        {
+            if (line.Length == 0 || line.StartsWith('#'))
+            {
+                continue;
+            }
+            // A line that starts no value goes on with the one before it (an array over several lines).
+            kept = ValueLine().Match(line) is { Success: true } value ? value.Groups[2].Length > 0 && !ours.Contains(value.Groups[1].Value) : kept;
+            text += kept ? line + '\n' : "";
+        }
+        return text + (tables > 0 && there[tables - 1] == '\n' ? there[tables..] : tables >= 0 ? there[(tables + 1)..] : "");
+    }
+
     public bool Write(string path, string text)
     {
         try
@@ -85,9 +116,7 @@ internal sealed partial class CodexInstall : ICodexInstall
                 {
                     return false;
                 }
-                // Codex's tables, from the blank line before the first.
-                var tables = there.IndexOf(TableStart, StringComparison.Ordinal);
-                text += tables > 0 && there[tables - 1] == '\n' ? there[tables..] : tables >= 0 ? there[(tables + 1)..] : "";
+                text = WithCodexsOwn(there, text);
                 if (there == text)
                 {
                     return true;

@@ -398,15 +398,30 @@ internal sealed class AgentMonitor : IStartable, IDisposable
     }
 }
 
-/// <summary>The models Codex offers, for the status bar's model picker (read from its cache when asked).</summary>
+/// <summary>
+/// The models Codex offers, for the status bar's model picker (read from its cache when asked), and the one picked
+/// there, kept for new sessions.
+/// </summary>
 internal sealed class CodexModelsHandler(PageChannel page) : IMessageHandler
 {
-    public void Register(MessageRouter router) =>
-        router.On<FromPage.CodexModelsAsk>(_ => Task.Run(() =>
+    public void Register(MessageRouter router)
+    {
+        router.On<FromPage.CodexModelsAsk>(_ => Task.Run(Send));
+        router.On<FromPage.CodexModelPicked>(m => Task.Run(() =>
         {
-            var models = CodexModels.Read();
-            page.Post(new ToPage.CodexModelList(models, CodexModels.Default(models), CodexModels.DefaultEffort()));
+            // The page hears what new sessions start with now, for the terminals that haven't said their model yet.
+            if (CodexStartSettings.Save(m.Model, m.Effort))
+            {
+                Send();
+            }
         }));
+    }
+
+    private void Send()
+    {
+        var models = CodexModels.Read();
+        page.Post(new ToPage.CodexModelList(models, CodexModels.Default(models), CodexModels.DefaultEffort()));
+    }
 }
 
 /// <summary>The models GitHub Copilot's account may use, for the status bar's model picker (read from its sessions when asked).</summary>
