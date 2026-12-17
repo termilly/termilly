@@ -2,6 +2,8 @@
 // The groups under the workspace list (after the last workspace and "Add a computer"): which there are, which show,
 // which are folded. Rules only: their rows are js/sidebargrouprows.js, the list and the menu js/sidebargroups.js.
 
+import { movedBefore } from './listorder.js';
+
 /** The groups, by what they list. */
 export const GROUP = Object.freeze({ waiting: 'waiting', coming: 'coming', runs: 'runs', ports: 'ports', changes: 'changes', closed: 'closed' });
 /** Their order on a new install, in the menu and under the list; the user moves them by dragging a heading. */
@@ -59,11 +61,8 @@ export const withFolded = (groups, id) => ({ ...groups, folded: toggled(groups, 
  */
 export function withMoved(groups, id, beforeId) {
   const order = cleanedOrder(groups.order);
-  if (id === beforeId || !order.includes(id)) return groups;
-  const rest = order.filter(x => x !== id);
-  const at = beforeId === null ? -1 : rest.indexOf(beforeId);
-  rest.splice(at < 0 ? rest.length : at, 0, id);
-  return { ...groups, order: rest, shown: known(groups.shown, rest), folded: known(groups.folded, rest) };
+  const rest = movedBefore(order, id, beforeId);
+  return rest === order ? groups : { ...groups, order: rest, shown: known(groups.shown, rest), folded: known(groups.folded, rest) };
 }
 
 /** Whether every shown group is folded (Fold all is ticked). @param {SidebarGroups} groups */

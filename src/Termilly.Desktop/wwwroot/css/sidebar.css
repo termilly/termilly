@@ -391,6 +391,10 @@ body[data-panels="joined"]:not([data-layout="minimal"]) .side-list > .sg-group {
 .sg-head.open .ws-chev { transform: rotate(90deg); }
 /* A heading dragged to another place (js/sidebargroupdrag.js): the line where it lands turns the accent colour. */
 .side-list > .sg-group.drop-before { border-top-color: var(--accent); }
+/* A workspace dragged to another place (js/workspacedrag.js): the same line, over the row or tile it lands before, or
+   under the last. Drawn inside, so nothing moves. */
+:is(.ws-item, .rail-tile).drop-before { box-shadow: inset 0 2px 0 var(--accent); }
+:is(.ws-item, .rail-tile).drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
 .side-list > .sg-group.drop-after::after { content: ""; display: block; margin-top: calc(-1 * var(--hairline)); border-top: var(--hairline) solid var(--accent); }
 .sg-head i { margin-left: auto; color: var(--faint); font-style: normal; font-variant-numeric: tabular-nums; }
 .tab-row.sg-row { padding-left: 25px; }

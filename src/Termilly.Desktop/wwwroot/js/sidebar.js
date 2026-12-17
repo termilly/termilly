@@ -54,6 +54,7 @@ import { isFiltering, keepsRuns } from './sidebarfilterrules.js';
 import { listActivityOf } from './listactivity.js';
 import { groupsHtml, onGroupClick, onGroupMenu } from './sidebargroups.js';
 import { wireGroupDrag } from './sidebargroupdrag.js';
+import { wireWorkspaceDrag } from './workspacedrag.js';
 import { drawSidebarBar } from './sidebarbar.js';
 
 /** The + on a workspace's row: drawn at its own 13px, an odd size, so its lines are on whole pixels and in the middle. */
@@ -76,6 +77,7 @@ const sidebar = byId('sidebar');
 const list = byId(WORKSPACE_LIST_ID);
 wireGroupDrag(list);
 const rail = byId('ws-rail');
+wireWorkspaceDrag(list, rail);
 const flyout = byId('ws-flyout');
 // In the sidebar header, and atop the icon rail.
 const toggles = /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('.sidebar-toggle'));
@@ -270,7 +272,7 @@ function workspaceHtml(ws, i) {
   const unread = unreadCount(ws);
   const waiting = open ? 0 : waitingIn(ws);
   return `<div class="ws-item" data-ws="${escapeHtml(ws.id)}">
-      <div class="ws-row${active ? ' active' : ''}${open ? ' open' : ''}${unread ? ' unread' : ''}" data-ws="${escapeHtml(ws.id)}" style="--ws-color:${cssColor(ws.color)}" role="button" tabindex="-1"${i < 9 ? ` title="Ctrl+Alt+${i + 1}"` : ''}>
+      <div class="ws-row${active ? ' active' : ''}${open ? ' open' : ''}${unread ? ' unread' : ''}" data-ws="${escapeHtml(ws.id)}" style="--ws-color:${cssColor(ws.color)}" role="button" tabindex="-1" draggable="true"${i < 9 ? ` title="Ctrl+Alt+${i + 1}"` : ''}>
         <button class="ws-chev" data-collapse="${escapeHtml(ws.id)}" title="${open ? 'Hide tabs' : 'Show tabs'}" tabindex="-1">${CHEVRON}</button>
         <span class="ws-dot" style="background:${cssColor(ws.color)}"></span>
         <span class="ws-name">${escapeHtml(ws.name)}</span>${workspaceWorktreeMarkHtml(ws)}${isMarked(workspaceList(ws)) ? markHtml('data-note-ws', ws.id, workspaceHover(ws), ws.tasks) : ''}
@@ -286,7 +288,7 @@ function workspaceHtml(ws, i) {
 function renderRail() {
   const letters = workspaceLetters(state.workspaces.map(ws => ws.name));
   patchHtml(rail, state.workspaces.map((ws, i) => `
-    <button class="rail-tile${ws.id === state.activeId ? ' active' : ''}${unreadCount(ws) ? ' unread' : ''}" data-ws="${escapeHtml(ws.id)}" style="--c:${cssColor(ws.color)}" aria-label="${escapeHtml(ws.name)}${unreadCount(ws) ? `, ${unreadCount(ws)} unread` : ''}">
+    <button class="rail-tile${ws.id === state.activeId ? ' active' : ''}${unreadCount(ws) ? ' unread' : ''}" data-ws="${escapeHtml(ws.id)}" draggable="true" style="--c:${cssColor(ws.color)}" aria-label="${escapeHtml(ws.name)}${unreadCount(ws) ? `, ${unreadCount(ws)} unread` : ''}">
       ${escapeHtml(letters[i])}
       ${wsActivityHtml(ws, 'rail-activity')}${hasAttention(ws) ? '<span class="attn"></span>' : ''}
     </button>`).join('') + `<button class="rail-add" title="New workspace (Ctrl+Shift+N)">${RAIL_PLUS}</button>`);
