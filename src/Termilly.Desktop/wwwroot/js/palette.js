@@ -923,6 +923,11 @@ function renderPreview(q = parseQuery(input.value)) {
     if (isOpen && !r.lines.length && !lineCache.has(r.tab.id)) r.lines = lastLines(r.tab, PREVIEW_LINES);
     const chat = chatShown(r);
     const missing = isOpen ? null : missingChat(r);
+    // Nothing is drawn until the conversation is read: a "Loading…" note would pull the buttons up and back down.
+    if (chat && !chat.known && !chat.missing) {
+      previewEl.innerHTML = '';
+      return;
+    }
     const title = isOpen ? tabTitle(r.tab) : r.entry.name;
     const tags = isOpen ? r.tab.tags : r.entry.tags ?? [];
     const profile = isOpen ? profileOf(r.tab) : r.profile;
