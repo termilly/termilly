@@ -15,6 +15,13 @@
 :root[data-corners="round"] body:not(.maximized) { border-radius: var(--radius); contain: paint; }
 :root[data-corners="round"] body:not(.maximized)::after { border-radius: var(--radius); }
 
+/* macOS: the system's own font smoothing, as native apps have: it thickens strokes onto whole pixels, which keeps
+   small text sharp on 1x screens (antialiased draws it thin and grey there). */
+:root[data-os="mac"] body { -webkit-font-smoothing: auto; }
+/* macOS doesn't fit letters to pixels: whole-pixel sizes keep their edges on the grid, and a step up reads as
+   Windows' does at the smaller size. */
+:root[data-os="mac"] { --title-size: 13px; --detail-size: 11px; }
+
 /* macOS: the host rounds the windows' corners (MacWindows; square in full screen), and the 1px frame follows them. */
 :root[data-os="mac"] body:not(.maximized)::after { border-radius: var(--radius); }
 

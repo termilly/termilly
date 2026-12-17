@@ -10,6 +10,8 @@ export const BRIGHTNESS = SETTING_VALUES.textBrightness;
 const SHARE_PER_STEP = 15;
 /** Normal is one step dimmer than the theme's own colours: the themes' text read too bright. */
 const NORMAL_STEP = -1;
+/** macOS draws small text softer than Windows on a 1x screen: its text one step brighter (the theme's own colours at Normal). */
+export const MAC_TEXT_STEP = 1;
 /** The steps from the theme's own colours that a chosen level shows. @param {number} level */
 const stepsOf = level => level + NORMAL_STEP;
 const PERCENT = 100;

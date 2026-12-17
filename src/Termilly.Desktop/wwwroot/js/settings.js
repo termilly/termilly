@@ -6,7 +6,7 @@ import { state, on, emit, getSetting, GROUPS, EVENTS } from './store.js';
 import { closeAll, dropdown } from './popups.js';
 import { applyTerminalSettings, isLight, onSystemThemeChange } from './terminals.js';
 import { THEME_VARIABLES, currentTheme, TERM_FONT_VAR } from './themes.js';
-import { applyTextBrightness } from './textbrightness.js';
+import { applyTextBrightness, MAC_TEXT_STEP } from './textbrightness.js';
 import { cssString, escapeHtml } from './ui.js';
 import { compileTriggers } from './triggers.js';
 import { applyBackdrop } from './backgrounds.js';
@@ -18,7 +18,7 @@ import { layer, body, button, page, setRedraw, closeSettings } from './settings/
 import { SECTIONS } from './settings/sections.js';
 import { syncBound, greyByNeeds, boundClick, boundInput } from './settings/bound.js';
 import { SETTING_VALUES, PRODUCT } from './constants.js';
-import { send } from './host.js';
+import { send, mac } from './host.js';
 import { PAGE } from './protocol.js';
 import { byId, field, find, targetOf } from './dom.js';
 
@@ -60,7 +60,7 @@ export function applySettings() {
     if (current.vars[name]) root.style.setProperty(name, current.vars[name]);
     else root.style.removeProperty(name);
   }
-  applyTextBrightness(root, { app: state.settings.interface.textBrightness ?? 0, agents: state.settings.agents.textBrightness ?? 0, light: current.base === theme.light });
+  applyTextBrightness(root, { app: (state.settings.interface.textBrightness ?? 0) + (mac ? MAC_TEXT_STEP : 0), agents: state.settings.agents.textBrightness ?? 0, light: current.base === theme.light });
   // The host colours its window and start-up loader with these before the page draws (saved with the settings).
   const windowColors = { ...current.window, light: current.base === theme.light, id: current.id };
   if (JSON.stringify(state.settings.uiState.windowColors) !== JSON.stringify(windowColors)) {

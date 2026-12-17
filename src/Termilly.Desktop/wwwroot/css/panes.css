@@ -296,7 +296,8 @@
 /* Greyscale anti-aliasing for terminal text (Settings › Appearance › Text smoothing). Chromium smooths text
    with ClearType unless it sits on its own compositing layer; ClearType's coloured fringes make coloured text
    (prompts, ls --color, ssh sessions) look blurry on the dark background. */
-:root[data-smoothing="grayscale"] .xterm .xterm-rows { will-change: transform; }
+:root[data-smoothing="grayscale"]:not([data-os="mac"]) .xterm .xterm-rows { will-change: transform; }
+/* macOS has no ClearType; its own layer would only cost the rows macOS's font smoothing and whole-pixel edges. */
 
 /* xterm paints its viewport with the theme background; keep it flush with the pane. */
 .pane-body .xterm, .pane-body .xterm-viewport { background: var(--term-surface, var(--surface)) !important; }
