@@ -336,12 +336,13 @@ function menuLayout(items) {
  * submenu: () => items }, or 'separator'. Arrow keys move, Enter/Space run, Right opens a submenu. keepFocus leaves the
  * keyboard focus where it is (a text box keeps showing its selection), and refocus says where it goes on closing. alone: picking
  * from it closes only it, not the popover it was opened over (a card it picks for stays put instead of closing and opening again).
- * onClose runs as it closes. footer goes under the rows: a control of its own (the model picker's effort slider).
+ * onClose runs as it closes. footer goes under the rows: a control of its own (the model picker's effort slider);
+ * header above them (the agent picker's tabs).
  * @param {MenuEntry[]} items
  * @param {Anchor} anchor
- * @param {{ side?: 'below' | 'right' | 'left' | 'above', nested?: boolean, alone?: boolean, className?: string, keepFocus?: boolean, refocus?: () => void, onClose?: () => void, footer?: HTMLElement }} [options]
+ * @param {{ side?: 'below' | 'right' | 'left' | 'above', nested?: boolean, alone?: boolean, className?: string, keepFocus?: boolean, refocus?: () => void, onClose?: () => void, footer?: HTMLElement, header?: HTMLElement }} [options]
  */
-export function showMenu(items, anchor, { side = SIDE.below, nested = false, alone = false, className = '', keepFocus = false, refocus, onClose, footer } = {}) {
+export function showMenu(items, anchor, { side = SIDE.below, nested = false, alone = false, className = '', keepFocus = false, refocus, onClose, footer, header } = {}) {
   const menu = document.createElement('div');
   if (alone) menu.dataset.alone = '1';
   const { noIcons, ticksAtEnd } = menuLayout(items);
@@ -350,6 +351,7 @@ export function showMenu(items, anchor, { side = SIDE.below, nested = false, alo
   menu.hidden = true;
   menu.append(...menuEntries(menu, items, ticksAtEnd));
   if (footer) menu.append(footer);
+  if (header) menu.prepend(header);
 
   // Picking from a menu that leaves the focus where it is doesn't take it either: a name being edited would lose it,
   // and end, before the pick (Paste, Select all) could act on it.

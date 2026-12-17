@@ -110,3 +110,8 @@ test('a drag cancelled before the agent said its effort goes back to no level sh
   assert.equal(slider.parts['.effort-value'].textContent, '');
   assert.doesNotMatch(slider.parts['.effort-track'].innerHTML, /effort-knob/);
 });
+
+test('a slider that sets one model among several says which, after its name', () => {
+  assert.match(effortSliderHtml({ levels: LEVELS, current: 'high', disabled: false, of: 'Sonnet 5.5' }),
+    /<b>Effort<\/b><span class="effort-of">for Sonnet 5\.5<\/span><span class="effort-value">High<\/span>/);
+});

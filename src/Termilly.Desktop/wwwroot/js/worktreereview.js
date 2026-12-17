@@ -41,6 +41,8 @@ export const REVIEW_DO = Object.freeze({ open: 'review-open', fix: 'review-fix',
 const reviews = new Map();
 /** The reviewer picked on a terminal's card, until its review starts. @type {Map<string, AgentPick>} */
 const picked = new Map();
+/** What each picker says it picks, on its top line. */
+const PICK_TITLE = Object.freeze({ reviewer: 'Reviewer', fixer: 'Fixes them' });
 /** The reviewer's job, as its terminal is named. */
 const REVIEW_JOB = 'review';
 /** The lines of the notes the card shows; Open the review has them all. */
@@ -94,11 +96,11 @@ export function openReviewPick(tab, pick, field, redraw) {
     void openAgentPicker(field, reviewerOf(tab), p => {
       picked.set(tab.id, p);
       redraw();
-    });
+    }, { title: PICK_TITLE.reviewer, own: firstReviewer(null, runningAgent(tab) ?? '', pickableAgents()) });
     return true;
   }
   if (pick !== PICK.fixer || !review) return false;
-  void openAgentPicker(field, review.fixer, p => pickFixer(tab, p), { here: runningAgent(tab), hereOnly: true });
+  void openAgentPicker(field, review.fixer, p => pickFixer(tab, p), { title: PICK_TITLE.fixer, here: runningAgent(tab), hereOnly: true });
   return true;
 }
 

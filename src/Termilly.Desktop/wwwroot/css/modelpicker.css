@@ -1,5 +1,15 @@
 /* The status bar's model picker (js/modelpicker.js): names only, narrow; Claude Code's effort slider under the models. */
 .context-menu.model-picker { width: 220px; min-width: 0; }
+/* The agent picker (js/agentpicker.js): who is picked on top, the agents as tabs, one agent's models under them. */
+.context-menu.agent-picker { width: 320px; min-width: 0; }
+.agent-pick-top { margin-bottom: 5px; }
+.agent-pick-who { display: flex; align-items: baseline; gap: 6px; padding: 4px 9px 2px; font-size: var(--title-size); white-space: nowrap; }
+.agent-pick-who b { font-weight: 600; }
+.agent-pick-title { color: var(--faint); }
+.agent-pick-parts { overflow: hidden; color: var(--muted); text-overflow: ellipsis; }
+.agent-pick-back { margin-left: auto; padding-left: 6px; color: var(--faint); font-size: var(--title-size); }
+.agent-pick-back.link-btn { color: var(--accent); }
+.agent-pick-top .seg { --seg-gap: 0; }
 .sb-effort { color: var(--muted); }
 .menu-footer { margin: 5px -5px -5px; padding: 8px 14px 6px; border-top: 1px solid var(--border); }
 .effort-slider { outline: none; cursor: pointer; }
@@ -7,6 +17,7 @@
 .effort-top { display: flex; align-items: baseline; margin-bottom: 8px; }
 .effort-top b { font-weight: 600; }
 .effort-value { margin-left: auto; color: var(--accent); }
+.effort-of { margin-left: 6px; color: var(--muted); }
 .effort-track { position: relative; height: 16px; }
 .effort-rail, .effort-fill { position: absolute; left: 0; top: 7px; height: 2px; border-radius: 1px; }
 .effort-rail { right: 0; background: var(--border-strong); }

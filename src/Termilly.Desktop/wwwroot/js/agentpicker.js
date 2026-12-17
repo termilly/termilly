@@ -1,12 +1,13 @@
 // @ts-check
 // One agent picker for each place an agent is picked to start later (the done card's reviewer and fixer,
-// research/mockups/worktrees-finish 1B): the agents installed here, each with its models, and under them the effort
-// slider of the model picked, with that model's own stops (as the status bar's model picker has them). Agents whose
-// effort can't be given at the start (OpenCode) have no slider.
+// research/mockups/reviewer-picker A): a line on top says who is picked, the agents installed here are tabs with one
+// agent's models under them, and under those the effort slider of the model picked, named after it, with that model's
+// own stops. Agents whose effort can't be given at the start (OpenCode) have no slider. It stays open while agent,
+// model and effort are picked; what it shows is js/agentpickrules.js.
 
 import { installedAgents } from './store.js';
 import { showMenu, SIDE } from './popups.js';
-import { agentKind } from './agentkinds.js';
+import { pickerView, pickerHeaderHtml, PICKER } from './agentpickrules.js';
 import { AGENT_KIND } from './constants.js';
 import { STARTED_AGENTS } from './teamagentwords.js';
 import { CLAUDE_MODELS, CLAUDE_OLDER_MODELS, CLAUDE_EFFORTS, DEFAULT_MODEL_LABEL } from './agentmodels.js';
@@ -15,12 +16,14 @@ import { freshCopilotModels } from './copilotmodels.js';
 import { effortSliderHtml, wireEffortSlider, effortFooterBox, EFFORT_SLIDER } from './effortslider.js';
 
 /** @typedef {import('./worktreereviewrules.js').AgentPick} AgentPick */
-/** @typedef {{ id: string, name: string, efforts: readonly string[] }} PickModel id: '' for the agent's own */
+/** @typedef {import('./agentpickrules.js').PickModel} PickModel */
+/** @typedef {import('./agentpickrules.js').PickerView} PickerView */
 
 /** The efforts Copilot takes at its start (--reasoning-effort): its models that think take these. */
 const COPILOT_EFFORTS = Object.freeze(['low', 'medium', 'high']);
-/** What the menu adds to the agent already in the terminal. */
-const HERE = ' · in this terminal';
+/** The picker's class (css/modelpicker.css), and its top's. */
+const PICKER_CLASS = 'agent-picker';
+const HEADER_CLASS = 'agent-pick-top';
 
 /** The agent's own model, its first row. @param {readonly string[]} efforts */
 const ownModel = efforts => ({ id: '', name: DEFAULT_MODEL_LABEL, efforts });
@@ -54,25 +57,35 @@ const NAME_OF = Object.freeze({
 
 /**
  * The effort slider under the models, for the model picked; null when it takes none.
- * @param {PickModel | undefined} model
- * @param {AgentPick} pick
- * @param {(pick: AgentPick) => void} onPick
+ * @param {PickerView['slider']} slider
+ * @param {(level: string) => void} onPick
  */
-function effortFooter(model, pick, onPick) {
-  if (!model?.efforts.length) return null;
-  const levels = model.efforts;
+function effortFooter(slider, onPick) {
+  if (!slider) return null;
   const footer = effortFooterBox();
-  const draw = (/** @type {string} */ current, focus = false) => {
-    footer.innerHTML = effortSliderHtml({ levels, current: current || null, disabled: false, title: `Effort for ${model.name}` });
-    const slider = /** @type {HTMLElement} */ (footer.querySelector(EFFORT_SLIDER));
-    wireEffortSlider(slider, { levels, current: current || null, onPick: level => {
-      onPick({ ...pick, effort: level });
-      draw(level, true);
-    } });
-    if (focus) slider.focus();
-  };
-  draw(levels.includes(pick.effort) ? pick.effort : '');
+  footer.innerHTML = effortSliderHtml({ levels: slider.levels, current: slider.current || null, disabled: false, of: slider.of });
+  wireEffortSlider(/** @type {HTMLElement} */ (footer.querySelector(EFFORT_SLIDER)), { levels: slider.levels, current: slider.current || null, onPick });
   return footer;
+}
+
+/**
+ * The picker's top: who is picked with Reset, and the agents' tabs.
+ * @param {PickerView} view
+ * @param {string} title
+ * @param {{ reset: () => void, show: (agent: string) => void }} does
+ */
+function pickerHeader(view, title, does) {
+  const header = document.createElement('div');
+  header.className = HEADER_CLASS;
+  header.setAttribute('role', 'presentation');
+  header.innerHTML = pickerHeaderHtml(view, title);
+  header.addEventListener('click', e => {
+    const target = /** @type {HTMLElement} */ (e.target);
+    const tab = /** @type {HTMLElement | null} */ (target.closest(`[${PICKER.agent}]`));
+    if (target.closest(`[${PICKER.reset}]`)) does.reset();
+    else if (tab) does.show(tab.getAttribute(PICKER.agent) ?? '');
+  });
+  return header;
 }
 
 /**
@@ -80,25 +93,36 @@ function effortFooter(model, pick, onPick) {
  * @param {HTMLElement} anchor
  * @param {AgentPick} pick the one picked now
  * @param {(pick: AgentPick) => void} onPick
- * @param {{ here?: string | null, hereOnly?: boolean }} [options] here: the agent in this terminal, named so;
- *   hereOnly: it is one row (it goes on in its own session, with its own model)
+ * @param {{ title: string, own?: AgentPick | null, here?: string | null, hereOnly?: boolean }} options title: what is
+ *   picked ("Reviewer"); own: the pick Termilly makes itself, which Reset goes back to; here: the agent in this
+ *   terminal; hereOnly: it is one row (it goes on in its own session, with its own model)
  */
-export async function openAgentPicker(anchor, pick, onPick, { here = null, hereOnly = false } = {}) {
+export async function openAgentPicker(anchor, pick, onPick, { title, own = null, here = null, hereOnly = false }) {
   const agents = pickableAgents();
   const lists = await Promise.all(agents.map(kind => MODELS[kind]?.() ?? Promise.resolve([ownModel([])])));
   if (!anchor.isConnected) return;
-  /** @type {import('./popups.js').MenuEntry[]} */
-  const items = agents.flatMap((kind, i) => {
-    const heading = { label: `${agentKind(kind).name}${kind === here ? HERE : ''}`, heading: true };
-    if (kind === here && hereOnly) {
-      return [heading, { label: agentKind(kind).short, picked: pick.agent === kind, action: () => onPick({ agent: kind, model: '', effort: '' }) }];
-    }
-    return [heading, ...lists[i].map(m => ({
-      label: m.name, picked: pick.agent === kind && pick.model === m.id,
-      action: () => onPick({ agent: kind, model: m.id, effort: m.efforts.includes(pick.effort) ? pick.effort : '' }),
-    }))];
-  });
-  const at = agents.indexOf(pick.agent);
-  const model = at < 0 || (pick.agent === here && hereOnly) ? undefined : lists[at].find(m => m.id === pick.model);
-  showMenu(items, anchor, { side: SIDE.below, footer: effortFooter(model, pick, onPick) ?? undefined });
+  const models = Object.fromEntries(agents.map((kind, i) => [kind, lists[i]]));
+  // A pick draws the card again, with a new field in the old one's place: the picker stays where it opened.
+  const place = anchor.getBoundingClientRect();
+  /**
+   * Draws the picker for what's picked now: it stays open while agent, model and effort are picked.
+   * @param {AgentPick} now
+   * @param {string} shown the agent whose tab is open
+   * @param {boolean} [onSlider] the keys stay on the slider just moved
+   */
+  const draw = (now, shown, onSlider = false) => {
+    const at = anchor.isConnected ? anchor : place;
+    const view = pickerView({ models, pick: now, shown, own, here, hereOnly });
+    const picks = (/** @type {AgentPick} */ next, focusSlider = false) => {
+      onPick(next);
+      draw(next, next.agent, focusSlider);
+    };
+    const menu = showMenu(view.rows.map(row => ({ label: row.label, picked: row.picked, action: () => picks(row.pick) })), at, {
+      side: SIDE.below, className: PICKER_CLASS,
+      header: pickerHeader(view, title, { reset: () => { if (own) picks(own); }, show: agent => draw(now, agent) }),
+      footer: effortFooter(view.slider, level => picks({ ...now, effort: level }, true)) ?? undefined,
+    });
+    if (onSlider) /** @type {HTMLElement | null} */ (menu.querySelector(EFFORT_SLIDER))?.focus();
+  };
+  draw(pick, agents.includes(pick.agent) ? pick.agent : agents[0] ?? pick.agent);
 }

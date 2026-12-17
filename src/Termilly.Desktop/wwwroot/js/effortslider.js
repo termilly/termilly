@@ -29,15 +29,16 @@ const at = (i, count) => `${(i / (count - 1)) * 100}%`;
 
 /**
  * The slider's markup.
- * @param {{ levels: readonly string[], current: string | null, disabled: boolean, title?: string }} options the agent's
- *   levels least first, the one it runs at (null before it says), and whether it can be moved now (not while it works)
+ * @param {{ levels: readonly string[], current: string | null, disabled: boolean, title?: string, of?: string }} options the agent's
+ *   levels least first, the one it runs at (null before it says), whether it can be moved now (not while it works), and
+ *   of: the model it sets, named where the picker has several agents' models (js/agentpicker.js)
  */
-export function effortSliderHtml({ levels, current, disabled, title = '' }) {
+export function effortSliderHtml({ levels, current, disabled, title = '', of = '' }) {
   const now = current ? levels.indexOf(current) : -1;
   return `<div class="effort-slider" role="slider" tabindex="0" aria-label="Effort" aria-valuemin="0" aria-valuemax="${levels.length - 1}"`
     + `${now >= 0 ? ` aria-valuenow="${now}" aria-valuetext="${escapeHtml(named(levels[now]))}"` : ''}`
     + `${disabled ? ` ${DISABLED_ATTR}="true"` : ''}${title ? ` title="${escapeHtml(title)}"` : ''}>`
-    + `<div class="effort-top"><b>Effort</b><span class="effort-value">${escapeHtml(current ? named(current) : '')}</span></div>`
+    + `<div class="effort-top"><b>Effort</b>${of ? `<span class="effort-of">for ${escapeHtml(of)}</span>` : ''}<span class="effort-value">${escapeHtml(current ? named(current) : '')}</span></div>`
     + `<div class="effort-track">${trackHtml(levels, now)}</div>`
     + `<div class="effort-labels">${labelsHtml(levels, now)}</div></div>`;
 }
