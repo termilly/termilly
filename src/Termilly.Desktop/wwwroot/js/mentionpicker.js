@@ -68,6 +68,8 @@ export class MentionPicker {
   typed = '';
   empty = NO_MATCHES;
   loading = false;
+  /** What the list says is still coming, or went wrong, under the rows. */
+  note = '';
 
   /** @param {HTMLTextAreaElement} input @param {HTMLElement} view */
   constructor(input, view) {
@@ -149,9 +151,11 @@ export class MentionPicker {
    * @param {string} title @param {Choice[]} rows @param {number} start @param {string} typed
    * @param {string} [empty] what an empty list says
    * @param {boolean} [loading] whether the rows are still coming (fill brings them): Enter waits for them
+   * @param {string} [note] under the rows
    */
-  show(title, rows, start, typed, empty = NO_MATCHES, loading = false) {
+  show(title, rows, start, typed, empty = NO_MATCHES, loading = false, note = '') {
     this.rows = rows;
+    this.note = note;
     this.empty = empty;
     this.loading = loading;
     this.start = start;
@@ -166,10 +170,11 @@ export class MentionPicker {
     this.render();
   }
 
-  /** Rows that came later (loaded) for the open list; what's typed and filtered stays. @param {Choice[]} rows @param {string} [empty] */
-  fill(rows, empty = NO_MATCHES) {
+  /** Rows that came later (loaded) for the open list; what's typed and filtered stays. @param {Choice[]} rows @param {string} [empty] @param {string} [note] */
+  fill(rows, empty = NO_MATCHES, note = '') {
     if (!this.panel.matches(OPEN)) return;
     this.rows = rows;
+    this.note = note;
     this.empty = empty;
     this.loading = false;
     this.render();
@@ -206,6 +211,7 @@ export class MentionPicker {
     list.innerHTML = this.matches.map((p, i) => `<div data-mention="${i}" class="${i ? '' : 'on'}">
       <div>${escapeHtml(p.text)}</div><small>${escapeHtml([p.detail, ...p.tags].filter(Boolean).join(' · '))}</small></div>`).join('')
       || `<small>${escapeHtml(this.empty)}</small>`;
+    if (this.note) list.insertAdjacentHTML('beforeend', `<small class="mp-note">${escapeHtml(this.note)}</small>`);
     list.scrollTop = 0;
     this.position();
   }

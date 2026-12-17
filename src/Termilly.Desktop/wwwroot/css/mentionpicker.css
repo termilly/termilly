@@ -19,6 +19,7 @@
 .mp-list [data-mention], .mp-list > small { display: block; padding: 9px 10px; border-radius: var(--radius); cursor: default; }
 .mp-list [data-mention] div, .mp-list small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mp-list small { margin-top: 3px; }
+.mp-list .mp-note { color: var(--accent); }
 .mp-foot, .mp-actions { border-top: 1px solid var(--border); }
 .mp-dialog::backdrop { background: rgb(0 0 0 / 24%); }
 .mp-dialog .mp-title { padding: 14px; }
