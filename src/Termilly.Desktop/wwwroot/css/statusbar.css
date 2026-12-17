@@ -323,8 +323,9 @@ button.sb-item:hover, button.sb-item.open { background: var(--hover); color: var
 .cv-choice.keyed { border-color: var(--accent); background: var(--accent-fill); }
 .cv-choices:has(.keyed) .cv-choice.picked:not(.keyed) { border-color: var(--border-strong); }
 .cv-choice kbd { color: var(--muted); font: .91em var(--cv-font); }
-/* Centred in the button, the smaller words sit 1px high next to the label. */
-.cv-choice small { position: relative; top: 1px; color: var(--faint); font-size: .91em; }
+/* The smaller words share the label's baseline, so title and description read as one line. */
+.cv-choice:has(small) { align-items: baseline; }
+.cv-choice small { color: var(--faint); font-size: .91em; }
 /* A question with several picks: a ticked choice's number is lit and marked, as the agent's box is. */
 .cv-choice.checked kbd { color: var(--accent); }
 .cv-choice.checked kbd::before { content: '✓ '; }
