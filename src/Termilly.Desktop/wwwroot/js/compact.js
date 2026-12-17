@@ -34,7 +34,8 @@ import { linesParts, OPEN_TERMINAL, GOTO, CHANGES_BUTTON, COPY_REPLY, showsAgent
 import { picturesOf, takenWords, sendParts } from './pictureline.js';
 import { wirePictures, showPictures, shownPictures, removingPicture } from './compactpictures.js';
 import { lineLinks, clickLink, wireCtrl } from './compactlinks.js';
-import { readMenu, questionMenu, cardHtml, menuKey, stillAsks, keyedByWhatShows, picksAnswer, PROMPT_START } from './compactcard.js';
+import { collect, paged, wholeDialog } from './copilotdialog.js';
+import { readMenu, copilotMenu, questionMenu, cardHtml, menuKey, stillAsks, keyedByWhatShows, picksAnswer, PROMPT_START } from './compactcard.js';
 import { wireInput } from './compactinput.js';
 import { typedByTermilly } from './typedbytermilly.js';
 import { COMPOSER_HTML, INPUT, SEND_BUTTON, showSendOrStop, stopsShown, takesKeyboardOnShow, wireClickToBox } from './compactcomposer.js';
@@ -163,9 +164,9 @@ const VIEW_HTML = `
  * @typedef {{ lines: CompactLine[], session: string | null, el: HTMLElement | null, frame: number, frameWin: Window | null, sending: Promise<void>, writes: { dispose(): void } | null,
  *   picked?: { menu: string, at: number }, ready?: boolean, drawer?: boolean, drawerFrame?: number, settleTimer?: number, drawerWin?: Window,
  *   resizes?: { dispose(): void }, mentions?: { close(): void }, drawerRow?: number, drawerMenu?: boolean, started?: boolean, runningSince?: number, sendingNow?: number, sentAt?: number, asked?: number, askedBy?: object | null, waiting?: boolean,
- *   keys?: import('./compacttyped.js').TypedKeys, keysTerm?: object, suggestion?: string | null, takeLater?: number, toggled?: Map<string, boolean>, counting?: number,
+ *   keys?: import('./compacttyped.js').TypedKeys, keysTerm?: object, suggestion?: string | null, takeLater?: number, toggled?: Map<string, boolean>, counting?: number, copilot?: import('./copilotdialog.js').Collected | null, copilotPaging?: number,
  *   made: import('./linecache.js').LineCache, waits?: boolean }} CompactState
- *   drawerMenu: whether a list of the agent's own opened the drawer; started: whether the agent has shown its input line since it started; sendingNow: how many prompts the prompt box is typing into the agent; asked: how many questions the agent has asked; askedBy: the report that asked the last one; keys: the keys typed into keysTerm since its last Enter; suggestion: the prompt the agent suggests, which the empty box shows; takeLater: the timer that moves typed words into the box once an Enter has settled; toggled: what the user opened or closed in the feed; counting: the timer that counts a running step's time; made: the lines' HTML as last drawn; waits: whether it's drawn once its workspace shows
+ *   drawerMenu: whether a list of the agent's own opened the drawer; started: whether the agent has shown its input line since it started; sendingNow: how many prompts the prompt box is typing into the agent; asked: how many questions the agent has asked; askedBy: the report that asked the last one; keys: the keys typed into keysTerm since its last Enter; suggestion: the prompt the agent suggests, which the empty box shows; takeLater: the timer that moves typed words into the box once an Enter has settled; toggled: what the user opened or closed in the feed; counting: the timer that counts a running step's time; copilot: what was read of the Copilot dialog on the screen, page by page; copilotPaging: the timer that pages it down; made: the lines' HTML as last drawn; waits: whether it's drawn once its workspace shows
  */
 
 /**
@@ -421,9 +422,10 @@ function onScreen(tab) {
   noteStarted(tab);
   if (!isCompact(tab)) return;
   const c = compactOf(tab);
-  const ready = atPrompt(tab);
+  const waiting = waitsForAnswer(tab);
+  const ready = !waiting && atPrompt(tab);
   // While it starts, anything it draws may be a menu of its own (a trust question): drawn as it comes.
-  if (waitsForAnswer(tab) || !ready || ready !== c.ready) render(tab);
+  if (waiting || !ready || ready !== c.ready) render(tab);
   c.ready = ready;
   placeDrawerSoon(tab);
 }
@@ -566,7 +568,15 @@ function passKey(tab, data) {
   if (tab.exited || !runningAgent(tab)) return;
   // Enter picks: only what a card shows (the user sees what it picks), never a question the view can't show. Nor one
   // cut off at the top: Enter takes whatever the agent's pointer is on, which its card can't vouch for there.
-  if (data === ENTER && (shownMenu(tab)?.cut ?? true)) return;
+  if (data === ENTER) {
+    const shown = shownMenu(tab);
+    if (!shown || shown.cut) return;
+    if (copilotDialog(tab)) {
+      const selected = shown.choices.find(choice => choice.picked);
+      if (selected) pick(tab, selected.key, menuKey(shown));
+      return;
+    }
+  }
   send(PAGE.input, { id: tab.id, data });
   agentInput(tab, data);
 }
@@ -766,7 +776,36 @@ setPromptBox({ shows: tab => isCompact(tab) && !!compactOf(tab).el, put: putInBo
  * prompt box waits too, and the feed shows the question as a card.
  * @param {Tab} tab
  */
-const waitsForAnswer = tab => tab.agent?.state === AGENT_STATE.needsInput;
+const waitsForAnswer = tab => tab.agent?.state === AGENT_STATE.needsInput || !!copilotDialog(tab);
+
+/**
+ * The dialog Copilot shows, with all it says: one too tall for its box is paged down while the Chat shows, and what
+ * each page showed is kept (js/copilotdialog.js), so its card says all of it and Copilot takes its answer.
+ * @param {Tab} tab
+ */
+function copilotDialog(tab) {
+  const term = tab.view?.term;
+  if (tab.exited || tab.replaying || runningAgent(tab) !== AGENT_KIND.copilot || !term) return null;
+  const c = compactOf(tab);
+  const seen = copilotMenu(screenRows(term));
+  c.copilot = seen ? collect(c.copilot ?? null, seen) : null;
+  if (!seen) return null;
+  // Only under the Chat: in the terminal the dialog is the user's to scroll.
+  if (c.copilot?.more && c.el && !c.el.hidden) pageDownSoon(tab);
+  return wholeDialog(c.copilot, seen);
+}
+
+/** Pages the Copilot dialog down once, a moment from now: the screen it draws then is read as the next page. @param {Tab} tab */
+function pageDownSoon(tab) {
+  const c = compactOf(tab);
+  if (c.copilotPaging) return;
+  c.copilotPaging = window.setTimeout(() => {
+    c.copilotPaging = 0;
+    if (tab.exited || !c.copilot?.more) return;
+    c.copilot = paged(c.copilot);
+    send(PAGE.input, { id: tab.id, data: PAGE_DOWN });
+  }, POINTER_CHECK_MS);
+}
 
 /**
  * Whether the agent is at its own prompt, so what's typed is a prompt: its hooks have reported (Claude Code's do as it
@@ -1399,6 +1438,8 @@ export function menuOf(tab) {
  * @returns {import('./compactcard.js').Menu & { last?: boolean } | null}
  */
 function questionOf(tab) {
+  const dialog = copilotDialog(tab);
+  if (dialog) return dialog;
   const screen = screenMenu(tab);
   // A plan up for approval: its choices from the screen, the plan itself from its file (the screen has room for neither).
   const plan = pendingPlan(tab);
@@ -1426,6 +1467,24 @@ function questionOf(tab) {
  * @param {import('./compactcard.js').Menu | null} [opened] the menu a Preview showed
  */
 export function pick(tab, key, shown, opened = null) {
+  const dialog = copilotDialog(tab);
+  if (dialog) {
+    const now = menuKey({ ...dialog, asked: compactOf(tab).asked ?? 0 });
+    const target = dialog.choices.findIndex(choice => choice.key === key);
+    if (!claim(tab, now, target >= 0 && now === (opened ? menuKey(opened) : shown))) return;
+    if (dialog.blocked) {
+      viewThenPick(tab, dialog.title, key, Date.now() + COPILOT_VIEW_MS);
+      return;
+    }
+    const delta = target - dialog.choices.findIndex(choice => choice.picked);
+    if (!delta) {
+      send(PAGE.input, { id: tab.id, data: ENTER });
+      return;
+    }
+    send(PAGE.input, { id: tab.id, data: (delta > 0 ? ARROW_DOWN : '\x1b[A').repeat(Math.abs(delta)) });
+    confirmOncePointed(tab, key, now, true);
+    return;
+  }
   if (!(waitsForAnswer(tab) || !atPrompt(tab)) || tab.exited) return;
   const menu = menuOf(tab);
   const now = menu ? menuKey(menu) : '';
@@ -1469,21 +1528,47 @@ function goOn(tab, shown) {
   check();
 }
 
+/** The key that pages a Copilot dialog down, and how long paging to its end may take (ms). */
+const PAGE_DOWN = '\x1b[6~';
+const COPILOT_VIEW_MS = 4000;
+
+/**
+ * Pages a Copilot dialog down to its end, then picks the choice: Copilot takes no answer while part of what it asks
+ * is out of sight ("to view before approving"), so the card's button would do nothing. Stops when the dialog is gone
+ * or another took its place.
+ * @param {Tab} tab
+ * @param {string} title the dialog's title
+ * @param {string} key the choice's number
+ * @param {number} until when to give up (ms)
+ */
+function viewThenPick(tab, title, key, until) {
+  const dialog = copilotDialog(tab);
+  if (!dialog || dialog.title !== title) return;
+  if (!dialog.blocked) {
+    pick(tab, key, menuKey({ ...dialog, asked: compactOf(tab).asked ?? 0 }));
+    return;
+  }
+  if (Date.now() > until) return;
+  send(PAGE.input, { id: tab.id, data: PAGE_DOWN });
+  setTimeout(() => viewThenPick(tab, title, key, until), POINTER_CHECK_MS);
+}
+
 /** How often a start menu is looked at for its pointer to reach the choice picked, and for how long at most (ms). */
 const POINTER_CHECK_MS = 100;
 const POINTER_WAIT_MS = 1500;
 
 /**
- * Presses Enter once a start menu's pointer is on the choice whose number was pressed: only while it's still the
+ * Presses Enter once the pointer reaches the requested choice: only while it's still the
  * menu the card showed (a number that took the choice at once has moved the screen on, and gets no Enter).
  * @param {Tab} tab
  * @param {string} key the choice's number
  * @param {string} shown the menu, by menuKey
+ * @param {boolean} [copilot]
  */
-function confirmOncePointed(tab, key, shown) {
+function confirmOncePointed(tab, key, shown, copilot = false) {
   const until = Date.now() + POINTER_WAIT_MS;
   const check = () => {
-    const menu = tab.exited ? null : startMenu(tab);
+    const menu = tab.exited ? null : copilot ? menuOf(tab) : startMenu(tab);
     if (!menu || menuKey(menu) !== shown) return;
     if (menu.choices.find(choice => choice.key === key)?.picked) send(PAGE.input, { id: tab.id, data: ENTER });
     else if (Date.now() < until) setTimeout(check, POINTER_CHECK_MS);
@@ -1545,7 +1630,7 @@ export async function answerTyped(tab, key, text, shown) {
  * @param {string} name the agent's short name, escaped
  */
 const cardOf = (tab, name) => cardHtml(menuOf(tab), name, CARD_BUTTONS,
-  offersAllowAll(tab) ? allowAllHtml(ALLOW_ALL.slice(1)) : '', asksPermission(tab.agent));
+  !copilotDialog(tab) && offersAllowAll(tab) ? allowAllHtml(ALLOW_ALL.slice(1)) : '', asksPermission(tab.agent));
 
 /**
  * Shows all the question on a card says, with its choices: only while the agent still shows the menu the card did.
@@ -1772,6 +1857,7 @@ on(EVENTS.tabClosed, tab => {
   tab.compact?.resizes?.dispose();
   tab.compact?.keys?.dispose();
   clearTimeout(tab.compact?.counting);
+  clearTimeout(tab.compact?.copilotPaging);
   clearTimeout(tab.compact?.takeLater); // a closed terminal gets no words moved out of it
   if (tab.compact?.session) send(PAGE.compactWatch, { id: tab.id, session: null });
 });

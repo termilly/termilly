@@ -9,7 +9,61 @@ globalThis.window = /** @type {any} */ ({ addEventListener() {}, external: { rec
 globalThis.document = /** @type {any} */ ({ documentElement: { dataset: {} }, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] });
 globalThis.localStorage = /** @type {any} */ ({ getItem: () => null, setItem() {} });
 globalThis.addEventListener = () => {};
-const { readMenu, menuKey, keyedByWhatShows, previewLines, cardHtml, questionMenu, PROMPT_START } = await import('../../src/Termilly.Desktop/wwwroot/js/compactcard.js');
+const { readMenu, copilotMenu, menuKey, keyedByWhatShows, previewLines, cardHtml, questionMenu, PROMPT_START } = await import('../../src/Termilly.Desktop/wwwroot/js/compactcard.js');
+
+test('Copilot path access displays its single selected choice and keys it to the requested path', () => {
+  const path = 'D:\\Development\\termilly';
+  const rows = [
+    ' ┃Path confirmation (1 remaining)', '', '╭────────────────╮',
+    '│ Allow path access │', '│ ──────────────── │',
+    '│ This action may read the following path outside the paths currently allowed for this session. │',
+    '│ ╭────────────────╮ │', `│ │ ${path} │ │`, '│ ╰────────────────╯ │',
+    '│ Read access covers this directory and its descendants: │',
+    `│ │ ${path} │ │`, '│ Do you want to allow this? │', '',
+    '│ ❯ 1. Yes │',
+    '│ ↑/↓ to navigate · pgup/pgdn to scroll · enter to select · esc to cancel │',
+    '╰────────────────╯', '',
+  ];
+  const menu = copilotMenu(rows);
+  assert.equal(menu.title, 'Allow path access');
+  assert.deepEqual(menu.choices, [{ key: '1', label: 'Yes', detail: '', picked: true }]);
+  assert.ok(menu.context.includes(path));
+  assert.notEqual(menuKey(menu), menuKey(copilotMenu(rows.map(row => row.replace(path, 'C:\\other')))));
+  assert.equal(copilotMenu(rows.map(row => row.replace('❯ 1.', '1.'))), null);
+  assert.equal(copilotMenu([...rows, '❯ ']), null);
+  assert.equal(copilotMenu(['Other menu', '> 1. Yes', 'enter to select · esc to cancel']), null);
+});
+
+test('a Copilot dialog too tall to show whole says it takes no answer yet; paged to its end, it does', () => {
+  const rows = more => [
+    '╭────╮', '│ Allow path access │', '│ Check worktree and recent commits │', '│ │ D:/Development/termilly │ │',
+    ...(more ? [`│ ↓ ${more} below · pgdn/space to view before approving │`] : ['│ │ D:/other │ │']),
+    '│ Do you want to allow this? │', '│ ❯ 1. Yes │', '│   2. Yes, and remember these paths for this session │', '│   3. No (Esc) │',
+    '│ ↑/↓ to navigate · pgup/pgdn to scroll · enter to select · esc to cancel │', '╰────╯',
+  ];
+  assert.equal(copilotMenu(rows('3 more lines'))?.blocked, true);
+  assert.equal(copilotMenu(rows('1 more line'))?.blocked, true);
+  assert.equal(copilotMenu(rows(''))?.blocked, undefined);
+  assert.deepEqual(copilotMenu(rows('3 more lines'))?.choices.map(c => c.label), ['Yes', 'Yes, and remember these paths for this session', 'No (Esc)']);
+});
+
+test('Copilot keys arbitrary dialogs to their contents, independent of pointer movement', () => {
+  const rows = [
+    '╭────╮', '│ Inspect repository │', '│ Full-script review required │',
+    '│ ╭────╮ │', '│ │ Get-ChildItem | Select-Object Name │ │', '│ ╰────╯ │',
+    '│ Run this? │', '│ ❯ 1. Yes │', '│   2. No, and tell Copilot │',
+    '│      what to do differently │', '│ ↑/↓ to navigate · enter to select · esc to cancel │', '╰────╯',
+  ];
+  const menu = copilotMenu(rows);
+  assert.deepEqual(menu.context, ['Full-script review required', 'Get-ChildItem | Select-Object Name', 'Run this?']);
+  assert.equal(menu.choices[1].detail, 'what to do differently');
+  const move = rows.map(row => row.replace('❯ 1.', '  1.').replace('  2.', '❯ 2.'));
+  assert.equal(menuKey(menu), menuKey(copilotMenu(move)));
+  assert.notEqual(menuKey(menu), menuKey(copilotMenu(move.map(row => row.replace('Name', 'Mode')))));
+  assert.equal(copilotMenu(rows.slice(1)), null);
+  assert.equal(copilotMenu(rows.slice(0, -1)), null);
+  assert.equal(copilotMenu(rows.map(row => row.replace('2.', '3.'))), null);
+});
 
 test('a Claude Code permission prompt: its question, the command, and its three choices', () => {
   const menu = readMenu([
