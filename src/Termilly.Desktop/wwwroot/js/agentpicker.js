@@ -24,6 +24,10 @@ const COPILOT_EFFORTS = Object.freeze(['low', 'medium', 'high']);
 /** The picker's class (css/modelpicker.css), and its top's. */
 const PICKER_CLASS = 'agent-picker';
 const HEADER_CLASS = 'agent-pick-top';
+/** The keys that go to the next agent's tab, and which way. @type {Readonly<Record<string, number>>} */
+const TAB_KEYS = Object.freeze({ ArrowLeft: -1, ArrowRight: 1 });
+/** Where the keys go once the picker is drawn again: its first row, the slider just moved, or the tab just opened. */
+const KEYS_ON = Object.freeze({ rows: 'rows', slider: 'slider', tab: 'tab' });
 
 /** The agent's own model, its first row. @param {readonly string[]} efforts */
 const ownModel = efforts => ({ id: '', name: DEFAULT_MODEL_LABEL, efforts });
@@ -85,6 +89,15 @@ function pickerHeader(view, title, does) {
     if (target.closest(`[${PICKER.reset}]`)) does.reset();
     else if (tab) does.show(tab.getAttribute(PICKER.agent) ?? '');
   });
+  // Left and Right go from tab to tab, as in a row of tabs anywhere.
+  header.addEventListener('keydown', e => {
+    const step = TAB_KEYS[/** @type {KeyboardEvent} */ (e).key];
+    const at = view.tabs.findIndex(tab => tab.on);
+    if (!step || !(/** @type {HTMLElement} */ (e.target)).closest(`[${PICKER.agent}]`)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    does.show(view.tabs[(at + step + view.tabs.length) % view.tabs.length].kind);
+  });
   return header;
 }
 
@@ -108,21 +121,22 @@ export async function openAgentPicker(anchor, pick, onPick, { title, own = null,
    * Draws the picker for what's picked now: it stays open while agent, model and effort are picked.
    * @param {AgentPick} now
    * @param {string} shown the agent whose tab is open
-   * @param {boolean} [onSlider] the keys stay on the slider just moved
+   * @param {string} [keys] where the keys go, one of KEYS_ON
    */
-  const draw = (now, shown, onSlider = false) => {
+  const draw = (now, shown, keys = KEYS_ON.rows) => {
     const at = anchor.isConnected ? anchor : place;
     const view = pickerView({ models, pick: now, shown, own, here, hereOnly });
-    const picks = (/** @type {AgentPick} */ next, focusSlider = false) => {
+    const picks = (/** @type {AgentPick} */ next, keysOn = KEYS_ON.rows) => {
       onPick(next);
-      draw(next, next.agent, focusSlider);
+      draw(next, next.agent, keysOn);
     };
     const menu = showMenu(view.rows.map(row => ({ label: row.label, picked: row.picked, action: () => picks(row.pick) })), at, {
       side: SIDE.below, className: PICKER_CLASS,
-      header: pickerHeader(view, title, { reset: () => { if (own) picks(own); }, show: agent => draw(now, agent) }),
-      footer: effortFooter(view.slider, level => picks({ ...now, effort: level }, true)) ?? undefined,
+      header: pickerHeader(view, title, { reset: () => { if (own) picks(own); }, show: agent => draw(now, agent, KEYS_ON.tab) }),
+      footer: effortFooter(view.slider, level => picks({ ...now, effort: level }, KEYS_ON.slider)) ?? undefined,
     });
-    if (onSlider) /** @type {HTMLElement | null} */ (menu.querySelector(EFFORT_SLIDER))?.focus();
+    const focused = keys === KEYS_ON.slider ? EFFORT_SLIDER : keys === KEYS_ON.tab ? `[${PICKER.agent}].on` : null;
+    if (focused) /** @type {HTMLElement | null} */ (menu.querySelector(focused))?.focus();
   };
   draw(pick, agents.includes(pick.agent) ? pick.agent : agents[0] ?? pick.agent);
 }
