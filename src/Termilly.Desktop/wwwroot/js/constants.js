@@ -584,6 +584,11 @@ export const CLAUDE_TOOL = Object.freeze({
   watchedTools: Object.freeze(['Bash', 'PowerShell', 'apply_patch']),
 });
 
+/** C#: CopilotTools (../Shared/ClaudeTools.cs). */
+export const COPILOT_TOOL = Object.freeze({
+  askUser: 'ask_user',
+});
+
 /** C#: QuestionKinds (../Shared/Questions.cs). */
 export const QUESTION_KIND = Object.freeze({
   options: 'options',

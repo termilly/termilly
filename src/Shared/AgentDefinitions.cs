@@ -32,7 +32,8 @@ internal sealed record AgentDefinition(string Id, string Name, string ShortName)
 
     /// <summary>
     /// Whether it may ask a permission with no PermissionRequest hook (Codex 0.177's code mode asks so for a command its
-    /// exec tool runs), so the page reads the approval off its screen and reports it (ScreenApprovals).
+    /// exec tool runs, Copilot for a path outside its folders), so the page reads the approval off its screen and
+    /// reports it (ScreenApprovals).
     /// </summary>
     public bool AsksOnScreen { get; init; }
 
@@ -88,6 +89,8 @@ internal static class AgentDefinitions
     {
         QuestionTool = CopilotTools.AskUser,
         PermissionAllow = PermissionAnswers.CopilotAllow,
+        // A path outside its folders is asked for in a dialog, with no PermissionRequest (Copilot 1.0.128).
+        AsksOnScreen = true,
         Context = ContextAnswers.Plain,
     };
 

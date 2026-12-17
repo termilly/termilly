@@ -5,7 +5,8 @@
 
 import { PAGE } from './protocol.js';
 import { send } from './host.js';
-import { state, on, EVENTS } from './store.js';
+import { state, on, runningAgent, EVENTS } from './store.js';
+import { agentKind } from './agentkinds.js';
 import { showToast } from './toasts.js';
 import { AGENT_STATE } from './constants.js';
 import { asksPermission } from './inboxanswered.js';
@@ -99,11 +100,27 @@ export async function answerAgent({ pane, choice, text }) {
     return { answered: choice };
   }
   if (!awaitsPermission(tab)) throw new Error(NOT_ANSWERED.noLongerAsks);
+  if (choice === ANSWER.approve && await approvedInDialog(tab)) return { answered: choice };
   const key = choice === ANSWER.always ? alwaysKey(tab) : /** @type {Record<string, string>} */ (KEYS)[choice ?? ''];
   if (!key) throw new Error(choice === ANSWER.always ? 'This prompt has no "don\'t ask again". Nothing was typed.' : 'Not an answer.');
   send(PAGE.input, { id: tab.id, data: key });
   agentInput(tab, key); // answered, as from the keyboard here: no longer waiting
   return { answered: choice };
+}
+
+/**
+ * Allows what an agent asks in a dialog of its own (AgentKind.asksInDialog): Enter alone takes the row its pointer is
+ * on, and nothing while part of the dialog is out of sight, so the Chat's reading of it gives the Yes. False for an
+ * agent that asks no such way, or shows no such dialog now.
+ * @param {Tab} tab
+ */
+async function approvedInDialog(tab) {
+  if (!agentKind(runningAgent(tab)).asksInDialog) return false;
+  // The view only when it's needed, as for a reply.
+  const { approveDialog } = await import('./compact.js');
+  if (!approveDialog(tab)) return false;
+  agentInput(tab, KEYS.approve); // answered, as from the keyboard here: no longer waiting
+  return true;
 }
 
 // Allow or Deny on a Chat card (js/compact.js), answered as the notification center answers it; what stops it is said

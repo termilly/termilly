@@ -71,6 +71,7 @@ const SOURCES = [
   { file: 'Teams/TeamWords.cs', cls: 'TeamAgents', js: 'TEAM_AGENT' },
   { file: '../Shared/ClaudeTools.cs', cls: 'CodexTools', js: 'CODEX_TOOL' },
   { file: '../Shared/ClaudeTools.cs', cls: 'ClaudeTools', js: 'CLAUDE_TOOL' },
+  { file: '../Shared/ClaudeTools.cs', cls: 'CopilotTools', js: 'COPILOT_TOOL' },
   { file: '../Shared/Questions.cs', cls: 'QuestionKinds', js: 'QUESTION_KIND' },
   { file: '../Shared/Questions.cs', cls: 'QuestionFields', js: 'QUESTION_FIELD' },
   { file: '../Shared/Questions.cs', cls: 'QuestionLimits', js: 'QUESTION_LIMIT' },

@@ -18,7 +18,7 @@ const { noteEntry } = await import(`${js}/inboxrows.js`);
 const { noteKey } = await import(`${js}/inboxanswered.js`);
 const { STATUS } = await import(`${js}/inboxhistory.js`);
 const { PAGE } = await import(`${js}/protocol.js`);
-const { AGENT_STATE, CLAUDE_TOOL } = await import(`${js}/constants.js`);
+const { AGENT_STATE, CLAUDE_TOOL, COPILOT_TOOL } = await import(`${js}/constants.js`);
 
 /** Enter: "Yes" on a permission prompt (agentanswer.js). */
 const YES = '\r';
@@ -52,6 +52,8 @@ test('a permission prompt offers it; questions, plans, team members and a termin
   assert.equal(offersAllowAll(tabAsking()), true);
   assert.equal(offersAllowAll(tabAsking({}, { tool: CLAUDE_TOOL.askUserQuestion })), false);
   assert.equal(offersAllowAll(tabAsking({}, { tool: CLAUDE_TOOL.exitPlanMode })), false);
+  // Copilot's own question (ask_user) is the user's to answer, as Claude Code's is.
+  assert.equal(offersAllowAll(tabAsking({}, { tool: COPILOT_TOOL.askUser })), false);
   assert.equal(offersAllowAll(tabAsking({ team: { run: 'r1', member: 'b1' } })), false);
   assert.equal(offersAllowAll(tabAsking({ allowEverything: true })), false);
   assert.equal(offersAllowAll(tabAsking({}, { state: AGENT_STATE.working })), false);

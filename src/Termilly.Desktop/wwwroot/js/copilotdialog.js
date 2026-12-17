@@ -57,6 +57,28 @@ function joined(rows, page) {
 }
 
 /**
+ * Which dialog it is, whatever part of it shows: its title and choices.
+ * @param {{ title: string, choices: { key: string, label: string }[] }} menu
+ */
+const asksOf = menu => JSON.stringify([menu.title, menu.choices.map(c => [c.key, c.label])]);
+
+/** A permission's first choice: Copilot's say Yes there (a list to pick from, or its own question, doesn't). */
+const YES = /^Yes\b/;
+
+/**
+ * Whether a dialog asks a permission: Yes is its first choice.
+ * @param {{ choices: { label: string }[] }} menu
+ */
+export const asksYes = menu => YES.test(menu.choices[0]?.label ?? '');
+
+/**
+ * What tells one dialog from the next: all it says, or for one too tall to show whole its title and choices alone,
+ * as what it says changes with each page.
+ * @param {{ title: string, context: string[], choices: { key: string, label: string }[] }} menu
+ */
+export const dialogId = menu => (pageOf(menu.context) ? asksOf(menu) : JSON.stringify([asksOf(menu), menu.context]));
+
+/**
  * What's read of the dialog on the screen, given what was read before: the same dialog a page further down adds its
  * rows; another dialog (other title or choices, or one at its top that doesn't start as the kept one does) starts over.
  * Null for a dialog shown whole.
@@ -67,7 +89,7 @@ function joined(rows, page) {
 export function collect(kept, menu) {
   const page = pageOf(menu.context);
   if (!page) return null;
-  const asks = JSON.stringify([menu.title, menu.choices.map(c => [c.key, c.label])]);
+  const asks = asksOf(menu);
   const same = !!kept && kept.asks === asks && (page.above || startsWith(kept.body, page.body));
   if (!kept || !same) return { asks, body: page.body, tail: page.tail, more: page.below, ended: !page.below, pages: 0 };
   const body = holds(kept.body, page.body) ? kept.body : joined(kept.body, page.body);

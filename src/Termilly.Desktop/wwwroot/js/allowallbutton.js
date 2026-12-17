@@ -4,7 +4,7 @@
 // flag on, which answers the prompt Yes now. Kept apart from that module, which answers prompts, so the card's module
 // doesn't import what imports it.
 
-import { CLAUDE_TOOL } from './constants.js';
+import { CLAUDE_TOOL, COPILOT_TOOL } from './constants.js';
 import { asksPermission } from './inboxanswered.js';
 import { ICONS } from './ui.js';
 
@@ -22,7 +22,7 @@ export const LOCK_CLASS = 'allow-lock';
 export const ALLOW_LOCK_HTML = `<span class="${LOCK_CLASS}" title="${MARK_TEXT}">${ICONS.unlock}</span>`;
 
 /** Tools whose prompt is a choice for the user, not a permission: allowing everything never answers them. */
-export const NOT_PERMISSIONS = new Set(/** @type {string[]} */ ([CLAUDE_TOOL.askUserQuestion, CLAUDE_TOOL.exitPlanMode]));
+export const NOT_PERMISSIONS = new Set(/** @type {string[]} */ ([CLAUDE_TOOL.askUserQuestion, CLAUDE_TOOL.exitPlanMode, COPILOT_TOOL.askUser]));
 
 /**
  * Whether the terminal's agent runs every command without asking.

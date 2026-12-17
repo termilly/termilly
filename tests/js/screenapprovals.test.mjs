@@ -95,8 +95,8 @@ test('what is news: an approval while working is asked; the one reported, once g
   assert.equal(screenReport({ state: AGENT_STATE.done, shows: null, reported: 'a' }), SCREEN_REPORT.forget);
 });
 
-/** A Codex terminal whose screen shows `rows`, with its writes to fire. */
-function codexTab(rows) {
+/** A Codex terminal (or another agent's) whose screen shows `rows`, with its writes to fire. */
+function codexTab(rows, kind = AGENT_KIND.codex) {
   /** @type {Array<() => void>} */
   const writes = [];
   const screen = { rows };
@@ -105,7 +105,7 @@ function codexTab(rows) {
     buffer: { active: { baseY: 0, get length() { return screen.rows.length; }, getLine: (/** @type {number} */ y) => ({ translateToString: () => screen.rows[y] }) } },
   };
   const tab = /** @type {any} */ ({ id: `sa${state.tabs.size + 1}`, wsId: 'w1', tags: [], view: { term },
-    agent: { state: AGENT_STATE.working, kind: AGENT_KIND.codex, source: AGENT_SOURCE.hooks, session: 's1', at: Date.now() } });
+    agent: { state: AGENT_STATE.working, kind, source: AGENT_SOURCE.hooks, session: 's1', at: Date.now() } });
   state.tabs.set(tab.id, tab);
   emit(EVENTS.terminalOpened, tab);
   return { tab, screen, write: () => writes.forEach(f => f()) };
@@ -137,6 +137,77 @@ test('an approval Codex shows with no hook is reported asking, then gone once an
   write();
   settle();
   assert.deepEqual(reports().slice(1).map(r => [r.id, r.asking, r.command]), [[tab.id, false, null]]);
+});
+
+// GitHub Copilot asks for a path outside its folders with no PermissionRequest hook (Copilot 1.0.128): read the same way.
+const box = rows => ['', '╭────╮', ...rows.map(row => `│ ${row} │`), '╰────╯', ''];
+const YES_NO = ['❯ 1. Yes', '  2. Yes, and remember these paths for this session', '  3. No (Esc)'];
+const FOOTER = '↑/↓ to navigate · pgup/pgdn to scroll · enter to select · esc to cancel';
+const pathDialog = path => box(['Allow path access', 'This action may read the following path outside the paths currently allowed for this session.',
+  `│ ${path} │`, 'Do you want to allow this?', ...YES_NO, FOOTER]);
+const COPILOT_WORKING = ['● Reading the folder', '', '❯ '];
+
+test('a path Copilot asks for with no hook is reported asking, then gone once answered', () => {
+  const { tab, screen, write } = codexTab(COPILOT_WORKING, AGENT_KIND.copilot);
+  screen.rows = pathDialog('D:\\Development\\termilly');
+  write();
+  settle();
+  assert.deepEqual(reports().map(r => [r.id, r.agent, r.command, r.asking]), [[tab.id, AGENT_KIND.copilot, null, true]]);
+  screen.rows = COPILOT_WORKING;
+  write();
+  settle();
+  assert.deepEqual(reports().map(r => r.asking), [true, false]);
+});
+
+test('the next path Copilot asks for, right after one answered, is asked too', () => {
+  const { tab, screen, write } = codexTab(pathDialog('D:\\one'), AGENT_KIND.copilot);
+  write();
+  settle();
+  // Answered here: the page says working at once, and Copilot draws the next path in the same dialog.
+  tab.agent = { ...tab.agent, state: AGENT_STATE.working };
+  screen.rows = pathDialog('D:\\two');
+  write();
+  settle();
+  write();
+  settle();
+  assert.deepEqual(reports().map(r => r.asking), [true, false, true]);
+});
+
+test('a Copilot dialog paged through is the same one all the way: asked once', () => {
+  const page = unseen => box(['Allow path access', '│ D:\\one │', unseen, 'Do you want to allow this?', ...YES_NO, FOOTER]);
+  const { tab, screen, write } = codexTab(page('↓ 3 more lines below · pgdn/space to view before approving'), AGENT_KIND.copilot);
+  write();
+  settle();
+  tab.agent = { ...tab.agent, state: AGENT_STATE.needsInput };
+  screen.rows = page('↑ 3 lines above · pgup to scroll up').map(row => row.replace('D:\\one', 'D:\\four'));
+  write();
+  settle();
+  assert.deepEqual(reports().map(r => r.asking), [true]);
+});
+
+test("a permission Copilot's own hook reported is not asked again while it still shows, answered; the next one is", () => {
+  const { tab, screen, write } = codexTab(pathDialog('D:\\one'), AGENT_KIND.copilot);
+  tab.agent = { ...tab.agent, state: AGENT_STATE.needsInput };
+  emit(EVENTS.agent, tab);
+  settle();
+  // Allow on its card: the page says working at once, while the pointer still moves to Yes.
+  tab.agent = { ...tab.agent, state: AGENT_STATE.working };
+  emit(EVENTS.agent, tab);
+  write();
+  settle();
+  assert.deepEqual(reports(), []);
+  screen.rows = pathDialog('D:\\two');
+  write();
+  settle();
+  assert.deepEqual(reports().map(r => r.asking), [true]);
+});
+
+test('a Copilot dialog that asks no yes or no (a list to pick from) is no approval', () => {
+  const { screen, write } = codexTab(COPILOT_WORKING, AGENT_KIND.copilot);
+  screen.rows = box(['Select model', '❯ 1. Claude Sonnet', '  2. GPT', FOOTER]);
+  write();
+  settle();
+  assert.deepEqual(reports(), []);
 });
 
 test('an approval its hook reported is left to the hook', () => {

@@ -27,9 +27,20 @@ public sealed class ScreenApprovalsTests
         Assert.Equal(AgentStates.Working, AgentHooks.StateFor(e));
     }
 
+    /// <summary>Copilot asks for a path outside its folders in a dialog, with no hook: heard the same way.</summary>
+    [Fact]
+    public void A_dialog_Copilot_shows_is_heard_as_its_hook_would_be()
+    {
+        var e = ScreenApprovals.EventOf(new FromPage.ScreenAsked("pane-1", AgentKinds.Copilot, "s1", null, Asking: true));
+
+        Assert.NotNull(e);
+        Assert.Equal((HookEvents.PermissionRequest, AgentKinds.Copilot), (e.Event, e.Agent));
+        Assert.Equal(AgentStates.NeedsInput, AgentHooks.StateFor(e));
+    }
+
     [Theory]
     [InlineData(AgentKinds.Claude)]
-    [InlineData(AgentKinds.Copilot)]
+    [InlineData(AgentKinds.OpenCode)]
     [InlineData("")]
     [InlineData("someone")]
     public void An_agent_whose_hooks_report_approvals_is_never_spoken_for(string agent) =>

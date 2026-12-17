@@ -34,7 +34,7 @@ import { linesParts, OPEN_TERMINAL, GOTO, CHANGES_BUTTON, COPY_REPLY, showsAgent
 import { picturesOf, takenWords, sendParts } from './pictureline.js';
 import { wirePictures, showPictures, shownPictures, removingPicture } from './compactpictures.js';
 import { lineLinks, clickLink, wireCtrl } from './compactlinks.js';
-import { collect, paged, wholeDialog } from './copilotdialog.js';
+import { collect, paged, wholeDialog, asksYes } from './copilotdialog.js';
 import { readMenu, copilotMenu, questionMenu, cardHtml, menuKey, stillAsks, keyedByWhatShows, picksAnswer, PROMPT_START } from './compactcard.js';
 import { wireInput } from './compactinput.js';
 import { typedByTermilly } from './typedbytermilly.js';
@@ -1528,6 +1528,18 @@ function goOn(tab, shown) {
   check();
 }
 
+/**
+ * Answers Yes to the permission Copilot asks in its dialog: its first row, wherever the pointer is, once all of it was
+ * paged through. False when its screen shows no dialog that asks one.
+ * @param {Tab} tab
+ */
+export function approveDialog(tab) {
+  const dialog = copilotDialog(tab);
+  if (!dialog || !asksYes(dialog)) return false;
+  pick(tab, dialog.choices[0].key, menuKey({ ...dialog, asked: compactOf(tab).asked ?? 0 }));
+  return true;
+}
+
 /** The key that pages a Copilot dialog down, and how long paging to its end may take (ms). */
 const PAGE_DOWN = '\x1b[6~';
 const COPILOT_VIEW_MS = 4000;
@@ -1629,8 +1641,12 @@ export async function answerTyped(tab, key, text, shown) {
  * @param {Tab} tab
  * @param {string} name the agent's short name, escaped
  */
-const cardOf = (tab, name) => cardHtml(menuOf(tab), name, CARD_BUTTONS,
-  !copilotDialog(tab) && offersAllowAll(tab) ? allowAllHtml(ALLOW_ALL.slice(1)) : '', asksPermission(tab.agent));
+function cardOf(tab, name) {
+  // A Copilot dialog gets it when it asks a permission: its Yes is what the button gives from then on.
+  const dialog = copilotDialog(tab);
+  const allowAll = (!dialog || asksYes(dialog)) && offersAllowAll(tab);
+  return cardHtml(menuOf(tab), name, CARD_BUTTONS, allowAll ? allowAllHtml(ALLOW_ALL.slice(1)) : '', asksPermission(tab.agent));
+}
 
 /**
  * Shows all the question on a card says, with its choices: only while the agent still shows the menu the card did.

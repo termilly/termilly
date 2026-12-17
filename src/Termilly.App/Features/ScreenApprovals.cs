@@ -3,7 +3,7 @@ using Termilly.Desktop.Messaging;
 namespace Termilly.Desktop.Features;
 
 /// <summary>
-/// Approvals an agent asks with no hook (AgentDefinition.AsksOnScreen: Codex 0.177's code mode), as the page reads them
+/// Approvals an agent asks with no hook (AgentDefinition.AsksOnScreen: Codex 0.177's code mode, Copilot's path access), as the page reads them
 /// off the terminal's screen: heard as the PermissionRequest its hook would have sent, then as its work going on once
 /// the approval has gone, so the Chat card, the notification center and "Allow everything" follow them as they do a hook's.
 /// </summary>
