@@ -24,6 +24,15 @@ internal sealed record AgentDefinition(string Id, string Name, string ShortName)
     /// <summary>The tool it asks the user a question with: it needs them then, though no permission is asked.</summary>
     public string QuestionTool { get; init; } = ClaudeTools.AskUserQuestion;
 
+    /// <summary>The tool it puts a plan up for the user's approval with; null for one without.</summary>
+    public string? PlanTool { get; init; }
+
+    /// <summary>
+    /// Whether a tool's prompt is a choice for the user (a question, a plan), not a permission: allowing everything
+    /// never answers it. The page's are NOT_PERMISSIONS (js/allowallbutton.js).
+    /// </summary>
+    public bool AsksUser(string? tool) => tool is not null && (tool == QuestionTool || tool == PlanTool);
+
     /// <summary>
     /// What its PermissionRequest hook prints to run the command without asking, in a terminal that allows everything;
     /// null for one whose hooks can't be answered so (Codex's approvals are answered elsewhere).
@@ -75,6 +84,7 @@ internal static class AgentDefinitions
     {
         MarksBackgroundCommands = true,
         SaysLimitReached = true,
+        PlanTool = ClaudeTools.ExitPlanMode,
         PermissionAllow = PermissionAnswers.ClaudeAllow,
         Context = ContextAnswers.Wrapped,
     };
