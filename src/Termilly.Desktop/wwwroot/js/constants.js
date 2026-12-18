@@ -756,7 +756,7 @@ export const UPDATE_STATE = Object.freeze({
   byHand: 'byHand',
 });
 
-/** C#: SettingValues (Settings/SettingValues.cs, Settings/SettingValues.Changes.cs, Settings/SettingValues.Agents.cs, Settings/SettingValues.Logo.cs, Settings/SettingValues.Notifications.cs). */
+/** C#: SettingValues (Settings/SettingValues.cs, Settings/SettingValues.Changes.cs, Settings/SettingValues.Agents.cs, Settings/SettingValues.Logo.cs, Settings/SettingValues.Notifications.cs, Settings/SettingValues.Workspaces.cs). */
 export const SETTING_VALUES = Object.freeze({
   theme: Object.freeze({
     dark: 'dark',
@@ -1148,6 +1148,14 @@ export const SETTING_VALUES = Object.freeze({
     min: 0,
     max: 100,
     default: 60,
+  }),
+  workspaceTransition: Object.freeze({
+    slide: 'slide',
+    sideways: 'sideways',
+    zoom: 'zoom',
+    fade: 'fade',
+    default: 'slide',
+    all: Object.freeze(['slide', 'sideways', 'zoom', 'fade']),
   }),
 });
 

@@ -22,16 +22,21 @@
 .ws-layer.active { visibility: visible; animation: layer-in var(--layer-time) var(--ease); }
 /* Going to another workspace (js/workspacelayer.js): it slides in from where it is in the list, below or above, and
    the one left fades away the same way, out of the mouse's reach. Only opacity and transform move, so the terminals
-   aren't drawn again for it. A workspace shown with none left (the first, one behind a page) just rises a little. */
+   aren't drawn again for it. A workspace shown with none left (the first, one behind a page) just rises a little.
+   Settings has other ways, and off (js/workspaceswitch.js). */
 .ws-layer.leaving { visibility: visible; pointer-events: none; animation: layer-out var(--layer-time) var(--ease) forwards; }
 @media (prefers-reduced-motion: no-preference) {
-  .ws-layer { --layer-shift: 3px; }
-  .ws-layer[data-from="below"] { --layer-shift: 20px; }
+  .ws-layer { --layer-start: translateY(3px); }
+  .ws-layer[data-from] { --layer-shift: 20px; --layer-start: translateY(var(--layer-shift)); --layer-end: translateY(calc(-1 * var(--layer-shift))); }
   .ws-layer[data-from="above"] { --layer-shift: -20px; }
+  :root[data-workspace-switch="sideways"] .ws-layer[data-from] { --layer-start: translateX(var(--layer-shift)); --layer-end: translateX(calc(-1 * var(--layer-shift))); }
+  :root[data-workspace-switch="zoom"] .ws-layer[data-from] { --layer-start: scale(0.96); --layer-end: none; }
+  :root[data-workspace-switch="fade"] .ws-layer { --layer-start: none; --layer-end: none; }
 }
+:root[data-workspace-switch="off"] .ws-layer { animation: none; }
 /* With reduced motion nothing moves: one fades in over the other. */
-@keyframes layer-in { from { opacity: 0; transform: translateY(var(--layer-shift, 0px)); } to { opacity: 1; transform: none; } }
-@keyframes layer-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(calc(-1 * var(--layer-shift, 0px))); } }
+@keyframes layer-in { from { opacity: 0; transform: var(--layer-start, none); } to { opacity: 1; transform: none; } }
+@keyframes layer-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: var(--layer-end, none); } }
 
 .split, .cell {
   display: flex;
