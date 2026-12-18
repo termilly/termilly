@@ -23,6 +23,10 @@ $Corner = 26 / 124.0
 $GlyphInset = 20 / $Master
 $SquareColor = [System.Drawing.Color]::FromArgb(255, 0x11, 0x11, 0x11)
 $GlyphColor = [System.Drawing.Color]::White
+# The phone app: a full black square (the Home Screen rounds it itself); the maskable one keeps the glyph in the safe circle.
+$PhoneColor = [System.Drawing.Color]::Black
+$PhoneGlyphInset = 0.2
+$MaskableGlyphInset = 0.25
 # The glyph's square box in its path coordinates (glyph spans 40.5..549.5 by 27..540).
 $Box = @{ X = 38.5; Y = 27.0; Size = 513.0 }
 
@@ -33,6 +37,9 @@ $HicolorSizes = 16, 24, 32, 48, 64, 96, 128, 256
 $WebSizes = 20, 30, 40
 $MacSizes = 512, 1024
 $DocsSize = 128
+$PhoneIcons = @{ 'apple-touch-icon.png' = 180; 'icon-192.png' = 192; 'icon-512.png' = 512 }
+$MaskableIcon = 'icon-maskable-512.png'
+$MaskableSize = 512
 
 function Get-Commands([string]$svg) {
     $paths = [regex]::Matches($svg, ' d="([^"]+)"') | ForEach-Object { $_.Groups[1].Value }
@@ -87,7 +94,7 @@ function New-RoundRect([single]$x, [single]$y, [single]$w, [single]$h, [single]$
     return $path
 }
 
-function Render-Icon([int]$size, $glyphs) {
+function Render-Icon([int]$size, $glyphs, [bool]$fullBleed = $false, $squareColor = $SquareColor, [double]$glyphInset = $GlyphInset) {
     $bmp = New-Object System.Drawing.Bitmap $size, $size, ([System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
     $g = [System.Drawing.Graphics]::FromImage($bmp)
     $g.Clear([System.Drawing.Color]::Transparent)
@@ -95,11 +102,15 @@ function Render-Icon([int]$size, $glyphs) {
     $g.PixelOffsetMode = 'Half'
     $g.SmoothingMode = 'AntiAlias'
 
-    $inset = [Math]::Round($size * $SquareInset)
-    $side = $size - 2 * $inset
-    $g.FillPath((New-Object System.Drawing.SolidBrush $SquareColor), (New-RoundRect $inset $inset $side $side ($side * $Corner)))
+    $squareBrush = New-Object System.Drawing.SolidBrush $squareColor
+    if ($fullBleed) { $g.FillRectangle($squareBrush, 0, 0, $size, $size) }
+    else {
+        $inset = [Math]::Round($size * $SquareInset)
+        $side = $size - 2 * $inset
+        $g.FillPath($squareBrush, (New-RoundRect $inset $inset $side $side ($side * $Corner)))
+    }
 
-    $margin = [Math]::Round($size * $GlyphInset)
+    $margin = [Math]::Round($size * $glyphInset)
     $scale = ($size - 2 * $margin) / $Box.Size
     $brush = New-Object System.Drawing.SolidBrush $GlyphColor
     foreach ($commands in $glyphs) { $g.FillPath($brush, (New-GlyphPath $commands $scale $margin)) }
@@ -108,9 +119,9 @@ function Render-Icon([int]$size, $glyphs) {
     return $bmp
 }
 
-function Save-Png([int]$size, [string]$file) {
+function Save-Png([int]$size, [string]$file, [bool]$fullBleed = $false, $squareColor = $SquareColor, [double]$glyphInset = $GlyphInset) {
     New-Item -ItemType Directory -Force (Split-Path $file) | Out-Null
-    $bmp = Render-Icon $size $Glyphs
+    $bmp = Render-Icon $size $Glyphs $fullBleed $squareColor $glyphInset
     $bmp.Save($file, [System.Drawing.Imaging.ImageFormat]::Png)
     $bmp.Dispose()
 }
@@ -149,4 +160,7 @@ foreach ($size in $HicolorSizes) { Save-Png $size (Join-Path $Repo "src/Termilly
 Copy-Item $Source (Join-Path $Repo 'src/Termilly.Linux/icons/hicolor/scalable/apps/termilly.svg')
 foreach ($size in $MacSizes) { Save-Png $size (Join-Path $Repo "installer/mac/icons/termilly-$size.png") }
 Save-Png $DocsSize (Join-Path $Repo "docs/images/mark-$DocsSize.png")
+$PhoneDir = Join-Path $Repo 'src/Termilly.Desktop/wwwroot/phone'
+foreach ($name in $PhoneIcons.Keys) { Save-Png $PhoneIcons[$name] (Join-Path $PhoneDir $name) $true $PhoneColor $PhoneGlyphInset }
+Save-Png $MaskableSize (Join-Path $PhoneDir $MaskableIcon) $true $PhoneColor $MaskableGlyphInset
 Write-Output 'Wrote the app icon at every size.'
