@@ -935,6 +935,8 @@ function submit(tab, input) {
   if (!command && startsInWorktree(tab, hasPrompt(tab))) return void submitToWorktree(tab, input, text);
   input.value = '';
   if (c.el) fitInput(input, find(c.el, FEED));
+  // An agent whose commands are screens of its own (Copilot) shows them, and what they print, in its terminal.
+  if (command && tab.view?.term && agentKind(runningAgent(tab)).listsCommands) showCommands(tab, tab.view.term, Date.now, true);
   // Where the agent can't get its guides as it starts, the first prompt takes them after it (Settings › Agents › Guides).
   const first = !command && !hasPrompt(tab) && typesGuides(tab);
   c.sending = c.sending.then(async () => typePrompt(tab, first ? typedWithGuides(text, await firstGuides(tab)) : text));

@@ -42,3 +42,16 @@ test('a panel of its own keeps it, and a command that starts a turn ends it', ()
   tab.agent.state = 'working';
   assert.equal(commandsShown(tab, false, now), false);
 });
+
+test('a whole command sent from the box keeps what it printed till a key, though no Enter was pressed in the terminal', () => {
+  let listener = null;
+  const clock = { now: 1000 };
+  const tab = { agent: { state: 'idle' } };
+  const now = () => clock.now;
+  showCommands(tab, { onData: l => { listener = l; return { dispose() {} }; } }, now, true);
+  clock.now += 2000;
+  assert.equal(commandsShown(tab, true, now), true);
+  clock.now += 10;
+  listener('\x1b');
+  assert.equal(commandsShown(tab, true, now), false);
+});

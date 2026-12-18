@@ -2,7 +2,8 @@
 // An agent whose "/" commands are its own screens (Copilot's lists, panels, pickers, and what a command prints): "/"
 // in the Chat view shows its terminal whole, with the keyboard, until the user is done and it's back at its empty
 // prompt. Done is left without running a command (Esc, Backspace), or a key pressed after the last command ran: what a
-// command printed (/changelog) stays to be read till then. A command that starts a turn goes back to the feed.
+// command printed (/changelog) stays to be read till then. A command that starts a turn goes back to the feed. A whole
+// command sent from the prompt box shows the terminal too: its session's events never hold what it prints.
 
 import { AGENT_STATE } from './constants.js';
 
@@ -25,10 +26,12 @@ const shown = new WeakMap();
  * @param {Tab} tab
  * @param {{ onData(listener: (data: string) => void): { dispose(): void } }} term xterm's Terminal
  * @param {() => number} now
+ * @param {boolean} [ran] a whole command was sent from the prompt box (/changelog): what it prints stays till a key
  */
-export function showCommands(tab, term, now) {
+export function showCommands(tab, term, now, ran = false) {
   shown.get(tab)?.keys.dispose();
-  const s = /** @type {Shown} */ ({ since: now(), entered: 0, keyed: 0 });
+  const since = now();
+  const s = /** @type {Shown} */ ({ since, entered: ran ? since : 0, keyed: 0 });
   s.keys = term.onData(data => {
     s.keyed = now();
     if (data.includes(ENTER)) s.entered = s.keyed;
