@@ -34,7 +34,10 @@ internal sealed class TranscriptUsage : IUsageReader
     /// <summary>In the requested model's name, the 1M-token context ("claude-opus-5-5[1m]").</summary>
     private const string LongContextMark = "[1m]";
     private const long DefaultContextWindow = 200_000;
+    private const long MidContextWindow = 400_000;
     private const long LongContextWindow = 1_000_000;
+    /// <summary>The windows Claude's models come in, smallest first: what a context past the guessed one is measured against.</summary>
+    private static readonly long[] ContextWindows = [DefaultContextWindow, MidContextWindow, LongContextWindow];
 
     private static readonly byte[] AssistantMark = "\"type\":\"assistant\""u8.ToArray();
     private static readonly byte[] CompactMark = "\"compact_boundary\""u8.ToArray();
@@ -141,11 +144,11 @@ internal sealed class TranscriptUsage : IUsageReader
         {
             _window = requested.Contains(LongContextMark, StringComparison.OrdinalIgnoreCase) ? LongContextWindow : DefaultContextWindow;
         }
-        // More than the guessed window: the model has the larger one, as Opus 5.5 does without "[1m]" in its name. Taking
-        // the context itself as the window would show it full.
+        // More than the guessed window: the model has a larger one, the next size up (Opus 5.5 has 400k without "[1m]" in
+        // its name). Taking the context itself as the window would show it full.
         if (_context > _window)
         {
-            _window = Math.Max(LongContextWindow, _context);
+            _window = ContextWindows.FirstOrDefault(size => size >= _context, _context);
         }
         _version = Str(root, Fields.Version) ?? _version;
         // Not the transcript's gitBranch: Claude Code writes "HEAD" for a folder that isn't a repo.
