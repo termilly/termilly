@@ -50,6 +50,18 @@ test('each ring keeps its hole', () => {
   }
 });
 
+test('the drawing fits its box whole at every scale, with no ring cut off at an edge', () => {
+  for (const scale of SCALES) for (const drawing of Object.values(BRANCH_ICON)) {
+    const marks = Object.keys(drawing.marks);
+    for (const mark of marks) {
+      const px = branchPixels(drawing, mark, scale);
+      const wide = branchPixels(drawing, mark, scale, 4);
+      const count = p => p.on.reduce((a, b) => a + b, 0);
+      assert.equal(count(px), count(wide), `${drawing.grid}px ${mark} at ${scale}`);
+    }
+  }
+});
+
 test('the + menu marks add to the corner, the branch stays as it is', () => {
   for (const scale of SCALES) {
     const plain = branchPixels(BRANCH_ICON.menu, BRANCH_MARK.none, scale);

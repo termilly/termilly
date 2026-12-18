@@ -39,9 +39,9 @@ const MENU = Object.freeze(/** @type {Drawing} */ ({
 const MARK = Object.freeze(/** @type {Drawing} */ ({
   grid: 12,
   shapes: [
-    { line: [[2, 1], [2, 10]] },
+    { line: [[2, 1], [2, 9]] },
     { line: [[9, 1], [9, 4], [8, 5], [4, 5], [2, 7]] },
-    { ring: [2, 1] }, { ring: [9, 1] }, { ring: [2, 10] },
+    { ring: [2, 1] }, { ring: [9, 1] }, { ring: [2, 9] },
   ],
   marks: { [BRANCH_MARK.none]: [] },
   cls: SMALL_PIXEL_ICON_CLASS,
@@ -52,6 +52,9 @@ export const BRANCH_ICON = Object.freeze({ menu: MENU, mark: MARK });
 
 /** The window's scale: screen pixels to a CSS pixel. */
 export const screenScale = () => globalThis.devicePixelRatio || 1;
+
+/** The scale of the window an element is in (a detached window may be on another screen), the main one's without it. */
+export const scaleOf = (/** @type {Element | undefined} */ el) => el?.ownerDocument.defaultView?.devicePixelRatio || screenScale();
 
 /** A line's width in screen pixels: one up to 175%, then two. */
 const lineWidthAt = (/** @type {number} */ scale) => Math.max(1, Math.floor(scale + 0.25));
@@ -66,6 +69,17 @@ class Pixels {
     for (let row = Math.max(0, y); row < Math.min(this.n, y + h); row++) {
       for (let col = Math.max(0, x); col < Math.min(this.n, x + w); col++) this.on[row * this.n + col] = lit ? 1 : 0;
     }
+  }
+
+  /** The first and last lit column and row: [x0, x1, y0, y1]. */
+  bounds() {
+    const b = [this.n, -1, this.n, -1];
+    for (let i = 0; i < this.on.length; i++) {
+      if (!this.on[i]) continue;
+      const x = i % this.n, y = Math.floor(i / this.n);
+      b[0] = Math.min(b[0], x); b[1] = Math.max(b[1], x); b[2] = Math.min(b[2], y); b[3] = Math.max(b[3], y);
+    }
+    return b;
   }
 
   /** Each row's runs of lit pixels, as one path of boxes. */
@@ -107,13 +121,13 @@ function drawRun(/** @type {Pixels} */ px, /** @type {Point} */ [x0, y0], /** @t
 }
 
 /**
- * The lit screen pixels of a drawing at a scale. Lines go from the rings' middles and the rings go on top, cutting
- * their holes, so a line meets a ring's edge at every scale.
- * @param {Drawing} drawing @param {string} mark @param {number} scale
+ * A drawing's lit screen pixels where its grid puts them, in a box `room` pixels bigger on each side. Lines go from
+ * the rings' middles and the rings go on top, cutting their holes, so a line meets a ring's edge at every scale.
+ * @param {Drawing} drawing @param {string} mark @param {number} scale @param {number} room
  */
-export function branchPixels(drawing, mark, scale) {
-  const n = Math.round(drawing.grid * scale), w = lineWidthAt(scale);
-  const at = (/** @type {number} */ v) => Math.round(v * scale);
+function drawAt(drawing, mark, scale, room) {
+  const n = Math.round(drawing.grid * scale) + 2 * room, w = lineWidthAt(scale);
+  const at = (/** @type {number} */ v) => Math.round(v * scale) + room;
   const px = new Pixels(n);
   const shapes = [...drawing.shapes, ...(drawing.marks[mark] ?? [])];
   for (const shape of shapes) {
@@ -128,6 +142,26 @@ export function branchPixels(drawing, mark, scale) {
     px.set(x, y, size, size, true);
     px.set(x + w, y + w, size - 2 * w, size - 2 * w, false);
   }
+  return px;
+}
+
+/** How far to move a run of lit pixels from `low` to `high` so it sits inside 0 to n, the least it takes. */
+const shiftInto = (/** @type {number} */ low, /** @type {number} */ high, /** @type {number} */ n) =>
+  (high >= n ? n - 1 - high : 0) + (low < 0 ? -low : 0);
+
+/**
+ * The lit screen pixels of a drawing at a scale, in its box. Rounding at some scales (12px at 175%) pushes a ring past
+ * the edge: then the whole drawing moves back in, by the same amount with every mark, so a mark never moves the branch.
+ * @param {Drawing} drawing @param {string} mark @param {number} scale
+ * @param {number} [room] screen pixels of box to add on each side (tests: what would be cut off)
+ */
+export function branchPixels(drawing, mark, scale, room = 0) {
+  const n = Math.round(drawing.grid * scale) + 2 * room, spare = n;
+  const [x0, x1, y0, y1] = Object.keys(drawing.marks).map(m => drawAt(drawing, m, scale, room + spare).bounds())
+    .reduce((a, b) => [Math.min(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.max(a[3], b[3])]);
+  const dx = shiftInto(x0 - spare, x1 - spare, n), dy = shiftInto(y0 - spare, y1 - spare, n);
+  const wide = drawAt(drawing, mark, scale, room + spare), px = new Pixels(n);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) px.on[y * n + x] = wide.on[(y + spare - dy) * wide.n + x + spare - dx];
   return px;
 }
 
