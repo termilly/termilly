@@ -13,7 +13,7 @@ export const BRANCH_MARK = Object.freeze({ none: 'none', check: 'check', list: '
  * A drawing on its grid. A point names a pixel, so [3, 3] is the 4th across and down.
  * @typedef {[number, number]} Point
  * @typedef {{ line: Point[] } | { ring: Point }} Shape
- * @typedef {{ grid: number, shapes: Shape[], marks: Record<string, Shape[]>, cls: string }} Drawing
+ * @typedef {{ grid: number, shapes: Shape[], marks: Record<string, Shape[]>, cls: string, shift?: number }} Drawing
  */
 
 /** A ring's size on the grid: a 3 pixel box with a 1 pixel hole at 100%. */
@@ -35,6 +35,16 @@ const MENU = Object.freeze(/** @type {Drawing} */ ({
   cls: PIXEL_ICON_CLASS,
 }));
 
+/** Where the terminal menu draws the branch: it has no corner mark there, so it sits nearer the middle of its box. */
+const TERMINAL_MENU_SHIFT = 2;
+
+/**
+ * A drawing moved right and down by CSS pixels, without its corner marks. It moves in whole screen pixels after it's
+ * drawn, so its shape stays the one it has where it isn't moved.
+ * @param {Drawing} drawing @param {number} by
+ */
+const shifted = (drawing, by) => Object.freeze(/** @type {Drawing} */ ({ ...drawing, marks: { [BRANCH_MARK.none]: [] }, shift: by }));
+
 /** The 12px mark on the sidebar's workspace and terminal rows. */
 const MARK = Object.freeze(/** @type {Drawing} */ ({
   grid: 12,
@@ -48,7 +58,7 @@ const MARK = Object.freeze(/** @type {Drawing} */ ({
 }));
 
 /** The sizes the icon comes in. */
-export const BRANCH_ICON = Object.freeze({ menu: MENU, mark: MARK });
+export const BRANCH_ICON = Object.freeze({ menu: MENU, terminalMenu: shifted(MENU, TERMINAL_MENU_SHIFT), mark: MARK });
 
 /** The window's scale: screen pixels to a CSS pixel. */
 export const screenScale = () => globalThis.devicePixelRatio || 1;
@@ -159,7 +169,8 @@ export function branchPixels(drawing, mark, scale, room = 0) {
   const n = Math.round(drawing.grid * scale) + 2 * room, spare = n;
   const [x0, x1, y0, y1] = Object.keys(drawing.marks).map(m => drawAt(drawing, m, scale, room + spare).bounds())
     .reduce((a, b) => [Math.min(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.max(a[3], b[3])]);
-  const dx = shiftInto(x0 - spare, x1 - spare, n), dy = shiftInto(y0 - spare, y1 - spare, n);
+  const by = Math.round((drawing.shift ?? 0) * scale);
+  const dx = by + shiftInto(x0 - spare + by, x1 - spare + by, n), dy = by + shiftInto(y0 - spare + by, y1 - spare + by, n);
   const wide = drawAt(drawing, mark, scale, room + spare), px = new Pixels(n);
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) px.on[y * n + x] = wide.on[(y + spare - dy) * wide.n + x + spare - dx];
   return px;

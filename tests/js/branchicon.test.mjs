@@ -72,3 +72,16 @@ test('the + menu marks add to the corner, the branch stays as it is', () => {
     }
   }
 });
+
+test('the terminal menu draws the same branch, 2 pixels right and 2 down, in whole screen pixels', () => {
+  for (const scale of SCALES) {
+    const menu = branchPixels(BRANCH_ICON.menu, BRANCH_MARK.none, scale);
+    const moved = branchPixels(BRANCH_ICON.terminalMenu, BRANCH_MARK.none, scale);
+    const d = Math.round(2 * scale);
+    assert.equal(moved.n, menu.n);
+    for (let y = 0; y < menu.n; y++) for (let x = 0; x < menu.n; x++) {
+      const was = x - d >= 0 && y - d >= 0 && lit(menu, x - d, y - d);
+      assert.equal(lit(moved, x, y), was, `${x},${y} at ${scale}`);
+    }
+  }
+});
