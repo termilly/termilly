@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Termilly.Desktop;
 
 /// <summary>
@@ -15,9 +17,14 @@ internal static class BrowserArguments
     private const string TimersKeepTime = "--disable-background-timer-throttling";
     private const string NoGpu = "--disable-gpu";
     private const string DevToolsPort = "--remote-debugging-port=";
+    /// <summary>The card to draw on, as "high,low" in decimal (other forms leave the page without WebGL).</summary>
+    private const string Adapter = "--use-adapter-luid=";
 
-    /// <summary>The arguments; <paramref name="devToolsPort"/> only in Debug builds' live tests.</summary>
-    public static string For(bool lowMemory, int? devToolsPort)
+    /// <summary>
+    /// The arguments; <paramref name="devToolsPort"/> only in Debug builds' live tests, <paramref name="card"/> when
+    /// <see cref="DrawingCard"/> asks for one.
+    /// </summary>
+    public static string For(bool lowMemory, int? devToolsPort, GraphicsCardId? card = null)
     {
         var args = new List<string>();
         if (devToolsPort is { } port)
@@ -28,6 +35,10 @@ internal static class BrowserArguments
         if (lowMemory)
         {
             args.Add(NoGpu);
+        }
+        else if (card is { } id)
+        {
+            args.Add(string.Create(CultureInfo.InvariantCulture, $"{Adapter}{id.HighPart},{id.LowPart}"));
         }
         return string.Join(' ', args);
     }

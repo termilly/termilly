@@ -61,6 +61,7 @@ public partial class MainWindow : Window
             .AddSingleton<IFontCatalog, WindowsFonts>()
             .AddSingleton<IAudioOutputs, WindowsAudio>()
             .AddSingleton<IUpdateInstaller, WindowsUpdateInstaller>()
+            .AddSingleton<IGraphicsCards, WindowsGraphicsCards>()
             .AddSingleton<IClipboardWatch>(new WindowsClipboard(this))
             .BuildServiceProvider();
         _settings = _services.GetRequiredService<ISettingsStore>();
@@ -201,7 +202,13 @@ public partial class MainWindow : Window
             }
 #endif
             // Detached windows share this environment, so Low memory reaches them too (it applies at the next start).
-            var options = PageCrashes.Options(BrowserArguments.For(Settings.Terminal.LowMemory, devtools));
+            var lowMemory = Settings.Terminal.LowMemory; // no graphics card at all, so none to pick
+            var card = lowMemory ? null : DrawingCard.Pick(_services.GetRequiredService<IGraphicsCards>());
+            if (card is { } picked)
+            {
+                StartupLog.Mark($"Remote Desktop: drawing on the screens' card ({picked.HighPart},{picked.LowPart})");
+            }
+            var options = PageCrashes.Options(BrowserArguments.For(lowMemory, devtools, card));
             var env = await CoreWebView2Environment.CreateAsync(
                 userDataFolder: Path.Combine(AppPaths.DataDirectory, WebViewFolder), options: options);
             StartupLog.Mark("WebView2 environment created");
