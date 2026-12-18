@@ -61,8 +61,15 @@ public sealed class AgentDefinitionsTests
         var folder = Path.Combine("data", "agent");
         var args = new CopilotStarter(_ => true).Arguments(CopilotLaunch with { UserArguments = ["--model", "gpt-5.5"] });
         Assert.Equal(["--plugin-dir", Path.Combine(folder, "copilot-plugin"), "--additional-mcp-config", "@" + Path.Combine(folder, "copilot-mcp.json"),
-            "--allow-tool", "termilly"], args);
+            "--allow-tool", "termilly", "--no-ask-user"], args);
         Assert.Empty(((IAgentStarter)new CopilotStarter(_ => true)).Variables(CopilotLaunch));
+    }
+
+    [Fact]
+    public void Copilot_asks_through_notify_user_and_its_own_switch_is_not_given_twice()
+    {
+        var args = new CopilotStarter(_ => true).Arguments(CopilotLaunch with { UserArguments = ["--no-ask-user"] });
+        Assert.DoesNotContain("--no-ask-user", args);
     }
 
     [Fact]
