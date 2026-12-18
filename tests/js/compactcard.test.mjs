@@ -510,3 +510,20 @@ test('the card\'s Next is lit with the pointer on it, and its typed box holds th
   assert.match(html, /<button class="cv-choice cv-step picked" data-step>Next<\/button>/);
   assert.match(html, /<div class="cv-typed checked"[^>]*><kbd>4<\/kbd><input [^>]*value="Fig &quot;ripe&quot;"/);
 });
+
+test('a Copilot choice wrapped onto a row of its own, at the choices\' indent, is still that choice', () => {
+  const rows = [
+    '╭────╮', '│ Run JavaScript and repository quality checks │', '│ ──────── │',
+    '│ ╭────╮ │', '│ │ npm run check │ │', '│ ╰────╯ │', '│ │',
+    '│ Do you want to run this command? │', '│ │',
+    '│ ❯ 1. Yes │', '│   2. Yes, and don\'t ask again for `npm run` in this repo │', '│   (D:\\Development\\termilly) │',
+    '│   3. No, and tell Copilot what to do differently (Esc to stop) │', '│ │',
+    '│ ↑/↓ to navigate · enter to select · esc to cancel │', '╰────╯',
+  ];
+  const menu = copilotMenu(rows);
+  assert.deepEqual(menu?.choices.map(c => c.label), [
+    'Yes', 'Yes, and don\'t ask again for `npm run` in this repo (D:\\Development\\termilly)',
+    'No, and tell Copilot what to do differently (Esc to stop)',
+  ]);
+  assert.deepEqual(menu?.context, ['npm run check', 'Do you want to run this command?']);
+});

@@ -343,9 +343,10 @@ export function copilotMenu(lines) {
   const rows = panel.map(line => clean(line.trim())).filter(row => row.trim());
   const footer = rows.findLastIndex(row => /↑\/↓\s+to navigate/i.test(row));
   if (footer < 0 || !/enter to select\s+·\s+esc to cancel$/i.test(rows.slice(footer).join(' ').trim())) return null;
-  const content = rows.slice(0, footer);
-  const first = content.findLastIndex(row => CHOICE.exec(row)?.[1] === '1');
+  const before = rows.slice(0, footer);
+  const first = before.findLastIndex(row => CHOICE.exec(row)?.[1] === '1');
   if (first < 1) return null;
+  const content = [...before.slice(0, first), ...wrappedJoined(before.slice(first))];
   const { choices, end } = choicesFrom(content, first);
   if (end !== content.length - 1 || choices.filter(choice => choice.picked).length !== 1 ||
       choices.some((choice, i) => Number(choice.key) !== i + 1)) return null;
@@ -355,6 +356,23 @@ export function copilotMenu(lines) {
   // Copilot takes no answer while part of what it asks is out of sight: it says so under what shows.
   const blocked = content.some(row => COPILOT_UNSEEN.test(row));
   return { title, context, prompt: context, choices, start, ...(blocked ? { blocked } : {}) };
+}
+
+/**
+ * Copilot's choices with a label too long for its row joined back up: it wraps one at the choices' own indent
+ * ("  (D:\Development\termilly)" under "  2. Yes, and don't ask again"), where a line under a choice would be indented
+ * further (UNDER_CHOICE), so the row would end the list.
+ * @param {string[]} rows the choices' rows, the first choice first
+ */
+function wrappedJoined(rows) {
+  /** @type {string[]} */
+  const joined = [];
+  for (const row of rows) {
+    const wraps = joined.length && !CHOICE.test(row) && row.length - row.trimStart().length < UNDER_CHOICE;
+    if (wraps) joined[joined.length - 1] += ` ${row.trim()}`;
+    else joined.push(row);
+  }
+  return joined;
 }
 
 /**
