@@ -87,7 +87,7 @@ const SOURCES = [
   { file: 'Messaging/Window.cs', cls: 'QuitAnswers', js: 'QUIT_ANSWER' },
   { file: 'Messaging/Window.cs', cls: 'DetachedWindowNames', js: 'DETACHED_WINDOW' },
   { file: 'UpdateInstall.cs', cls: 'UpdateStates', js: 'UPDATE_STATE' },
-  { file: ['Settings/SettingValues.cs', 'Settings/SettingValues.Changes.cs', 'Settings/SettingValues.Agents.cs', 'Settings/SettingValues.Logo.cs', 'Settings/SettingValues.Notifications.cs', 'Settings/SettingValues.Workspaces.cs'], cls: 'SettingValues', js: 'SETTING_VALUES' },
+  { file: ['Settings/SettingValues.cs', 'Settings/SettingValues.Changes.cs', 'Settings/SettingValues.Agents.cs', 'Settings/SettingValues.Logo.cs', 'Settings/SettingValues.Notifications.cs'], cls: 'SettingValues', js: 'SETTING_VALUES' },
   { file: 'Settings/SettingGroups.cs', cls: 'TerminalSettings', js: 'TERMINAL_SETTINGS' },
   { file: 'Settings/SettingGroups.cs', cls: 'InterfaceSettings', js: 'INTERFACE_SETTINGS' },
   { file: 'Actions.cs', cls: 'ActionPlaceholders', js: 'ACTION_PLACEHOLDER' },

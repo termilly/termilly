@@ -24,7 +24,7 @@ import { followGpu } from './gpu.js';
 import { openingView } from './agentview.js';
 import { closedAgentSessionOf } from './agentsession.js';
 import { savedWorktreeOf } from './worksinrules.js';
-import { WS_LAYER, ACTIVE_LAYER, bringToFront, stopLeaving, switchDirection } from './workspacelayer.js';
+import { WS_LAYER, ACTIVE_LAYER, bringToFront, stopLeaving } from './workspacelayer.js';
 import { animatesSwitch } from './workspaceswitch.js';
 
 /** A pane's drop zones: beside it on a side, in it as a tab (center), or out into a window of its own. */
@@ -790,7 +790,7 @@ export function switchWorkspace(id) {
   // A team run's terminals are shown on its page, never as a workspace (js/teampage.js).
   if (!ws || ws.team) return;
   // Nothing fades away from under a page that covered it: the workspace left wasn't in sight. Nor with the animation off.
-  const direction = front || !animatesSwitch() ? '' : switchDirection([...state.workspaces, ...state.remoteSpaces].map(w => w.id), state.activeId ?? '', id);
+  const animated = !front && animatesSwitch();
   front?.leave();
   state.activeId = id;
   // Its terminals on screen now have had their new output seen, not just the focused one: not one set aside or in a
@@ -799,7 +799,7 @@ export function switchWorkspace(id) {
     shown.attention = false;
     emit(EVENTS.tab, shown);
   }
-  bringToFront(layers, id, direction);
+  bringToFront(layers, id, animated);
   emit(EVENTS.workspaces);
   emit(EVENTS.layerShown);
   persist();

@@ -149,10 +149,8 @@ internal sealed record InterfaceSettings
     public string SidebarMark { get; init; } = SettingValues.SidebarMark.Default;
     /// <summary>How the sidebar marks the open workspace (<see cref="SettingValues.WorkspaceMark"/>).</summary>
     public string WorkspaceMark { get; init; } = SettingValues.WorkspaceMark.Default;
-    /// <summary>Going to another workspace is animated; off, it's there at once.</summary>
+    /// <summary>Going to another workspace is animated (js/workspaceswitch.js); off, it's there at once.</summary>
     public bool WorkspaceAnimation { get; init; } = true;
-    /// <summary>How it moves while it's animated (<see cref="SettingValues.WorkspaceTransition"/>).</summary>
-    public string WorkspaceTransition { get; init; } = SettingValues.WorkspaceTransition.Default;
     /// <summary>How menus that pick one of several mark the chosen one (<see cref="SettingValues.MenuPick"/>).</summary>
     public string MenuPick { get; init; } = SettingValues.MenuPick.Default;
     /// <summary>The app's font; null: the system's.</summary>
@@ -213,7 +211,6 @@ internal sealed record InterfaceSettings
         RecentlyClosedRows = SettingChecks.OneOf(RecentlyClosedRows, SettingValues.RecentlyClosedRows.All, SettingValues.RecentlyClosedRows.Default),
         SidebarMark = SettingChecks.OneOf(SidebarMark, SettingValues.SidebarMark.All, SettingValues.SidebarMark.Default),
         WorkspaceMark = SettingChecks.OneOf(WorkspaceMark, SettingValues.WorkspaceMark.All, SettingValues.WorkspaceMark.Default),
-        WorkspaceTransition = SettingChecks.OneOf(WorkspaceTransition, SettingValues.WorkspaceTransition.All, SettingValues.WorkspaceTransition.Default),
         MenuPick = SettingChecks.OneOf(MenuPick, SettingValues.MenuPick.All, SettingValues.MenuPick.Default),
         MinimizeTo = SettingChecks.OneOf(MinimizeTo, SettingValues.MinimizeTo.All, SettingValues.MinimizeTo.Default),
         CloseAction = SettingChecks.OneOf(CloseAction, SettingValues.CloseAction.All, SettingValues.CloseAction.Default),

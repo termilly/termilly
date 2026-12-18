@@ -131,10 +131,8 @@ interface InterfaceSettings {
   sidebarMark: string;
   /** How the sidebar marks the open workspace (). */
   workspaceMark: string;
-  /** Going to another workspace is animated; off, it's there at once. */
+  /** Going to another workspace is animated (js/workspaceswitch.js); off, it's there at once. */
   workspaceAnimation: boolean;
-  /** How it moves while it's animated (). */
-  workspaceTransition: string;
   /** How menus that pick one of several mark the chosen one (). */
   menuPick: string;
   /** The app's font; null: the system's. */

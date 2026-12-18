@@ -11,7 +11,7 @@ import { SETTING_VALUES } from '../constants.js';
 import { LAYOUT_SETTING } from '../panebar.js';
 
 /** The choices of the settings used here (C#'s SettingValues). */
-const { layout, paneNames, menuPick, tabMark, minimalButtons, fileIcons, sidebarMark, workspaceMark, workspaceTransition, logoColors, recentlyClosedRows } = SETTING_VALUES;
+const { layout, paneNames, menuPick, tabMark, minimalButtons, fileIcons, sidebarMark, workspaceMark, logoColors, recentlyClosedRows } = SETTING_VALUES;
 
 /** Linux, not macOS (the same build, and the same page's 'linux'). */
 const onLinux = sys.name === SYSTEM_NAME.linux && !/Mac/.test(navigator.platform);
@@ -47,9 +47,7 @@ const LAYOUT = {
         pictureChoice('interface.sidebarMark', [[sidebarMark.terminal, 'Terminal'], [sidebarMark.row, 'Full row'], [sidebarMark.block, 'Block'], [sidebarMark.bar, 'Bar']]), { stack: true, keywords: 'workspace terminal active selected current focused highlight accent background sidebar bar block row' })
       + row('Workspace highlight', 'How the sidebar marks the open workspace.',
         pictureChoice('interface.workspaceMark', [[workspaceMark.soft, 'Softer mark'], [workspaceMark.name, 'Accent colour'], [workspaceMark.normal, 'Normal']]), { stack: true, keywords: 'workspace active selected current open highlight accent soft name color colour normal plain bold sidebar' })
-      + row('Animate switching', 'The new workspace moves in while the one you left fades.', toggle('interface.workspaceAnimation'), { keywords: 'workspace switch change animation transition motion effect' })
-      + row('Switching style', 'Slide: up or down, as in the list. Sideways: from the right or left.',
-        seg('interface.workspaceTransition', [[workspaceTransition.slide, 'Slide'], [workspaceTransition.sideways, 'Sideways'], [workspaceTransition.zoom, 'Zoom'], [workspaceTransition.fade, 'Fade']]), { needs: 'interface.workspaceAnimation', keywords: 'workspace switch change animation transition motion effect slide sideways zoom fade' })
+      + row('Animate switching', 'The new workspace grows into place while the one you left fades.', toggle('interface.workspaceAnimation'), { keywords: 'workspace switch change animation transition motion effect zoom' })
       + row('Recently closed Agents', 'How many the sidebar lists. Show all opens the rest in search.',
         seg('interface.recentlyClosedRows', choices(recentlyClosedRows.all, String)), { keywords: 'recently closed agents history reopen rows count how many sidebar group' }))
     + group('Files',
