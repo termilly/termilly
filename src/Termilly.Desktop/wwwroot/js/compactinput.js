@@ -19,6 +19,7 @@ import { ISSUE_WORD } from './issuemention.js';
 import { IssueMentions } from './compactissues.js';
 import { isRemote } from './store.js';
 import { promptHistory } from './prompthistory.js';
+import { BOX_KEY } from './compactkeyrules.js';
 
 /** The keys that go to the agent from an empty box, as its terminal would get them. */
 const PASS_KEYS = Object.freeze({ Escape: '\x1b', ArrowUp: '\x1b[A', ArrowDown: '\x1b[B', Enter: '\r' });
@@ -65,8 +66,9 @@ const COMMANDS = Object.freeze({
  *   history: ReturnType<typeof promptHistory>, recalling: boolean }} InputState
  * @typedef {{ submit: () => void, passKey: (data: string) => void, agent: () => string | null, folder: () => string | null,
  *   cardKey: (e: KeyboardEvent) => boolean, suggestion: () => string | null, hasPictures: () => boolean,
- *   prompts: () => string[], ownScreen: () => boolean }} InputHooks
- *   prompts: the prompts sent so far, oldest first; ownScreen: whether the agent's own screen shows (a menu, a panel)
+ *   prompts: () => string[], ownScreen: () => boolean, listsCommands: () => boolean }} InputHooks
+ *   prompts: the prompts sent so far, oldest first; ownScreen: whether the agent's own screen shows (a menu, a panel);
+ *   listsCommands: whether the agent lists its "/" commands on its own screen (agentkinds.js)
  */
 
 /**
@@ -125,6 +127,10 @@ function onKey(s, e, hooks) {
     s.input.value = suggestion;
     s.input.setSelectionRange(suggestion.length, suggestion.length);
     s.input.dispatchEvent(new Event('input')); // the box fits its text
+  } else if (empty && e.key === BOX_KEY.command && !e.ctrlKey && !e.altKey && !e.metaKey && hooks.listsCommands()) {
+    // The agent lists its commands on its own screen, which the drawer then shows: the "/" goes to its input line.
+    e.preventDefault();
+    hooks.passKey(BOX_KEY.command);
   } else if (e.key === 'Tab' && e.shiftKey && empty) {
     e.preventDefault();
     hooks.passKey(BACK_TAB);

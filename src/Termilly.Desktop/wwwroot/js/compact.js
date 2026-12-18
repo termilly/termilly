@@ -637,7 +637,7 @@ function build(tab) {
   });
   find(el, SEND_BUTTON).addEventListener('click', () => (stopsShown(el) ? passKey(tab, ESCAPE) : sendNow()));
   wireFeedClicks(tab, el);
-  wireTools(tab, el);
+  wireTools(tab, el, data => passKey(tab, data));
   wireMode(tab, el, data => passKey(tab, data));
   wireWorksIn(tab, el, () => showWorksIn(tab, el, hasPrompt(tab)));
   wireCards(tab, el);
@@ -676,6 +676,7 @@ function wireBox(tab, el, input, sendNow) {
     // The user's own: not the lines Termilly typed into the agent (a worker's report, a team member's note).
     prompts: () => compactOf(tab).lines.filter(line => line.kind === COMPACT_KIND.prompt && !typedByTermilly(tab, line.text) && !isSettingCommand(line.text)).map(line => line.text),
     ownScreen: () => !!compactOf(tab).drawer,
+    listsCommands: () => agentKind(runningAgent(tab)).listsCommands,
   });
   wirePictures({
     el, input,

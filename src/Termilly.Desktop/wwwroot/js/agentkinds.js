@@ -65,6 +65,8 @@ import { MINUTE_MS } from './util.js';
  *   becomes "#1"), as Codex does; Claude Code counts on through the session
  * @property {boolean} panelsUnderRule whether its "/" commands draw a panel without numbers in its input box's place, under
  *   a rule from the screen's left edge (Claude Code's /config, /mcp), which the views open the terminal on (compactdrawer.js)
+ * @property {boolean} listsCommands whether "/" typed into its input line lists its commands on its own screen, which
+ *   the Chat view shows in its drawer rather than a list of its own (commandlist.js)
  * @property {boolean} asksOnScreen whether it may ask a permission its hooks don't report (Codex 0.177's code mode,
  *   Copilot for a path outside its folders), so the page reads the approval off its screen (screenapprovals.js)
  * @property {boolean} asksInDialog whether it asks in a dialog that takes its Yes only on that row, and once all of it
@@ -85,7 +87,7 @@ const INTERRUPT = Object.freeze({
 const BASICS = Object.freeze({
   resume: null, exit: null, hookAtStart: false, inputMark: null, enterAfterQuiet: false, interrupt: INTERRUPT.esc, status: null,
   usage: null, limits: null, compact: false, suggestsPrompts: false, reprintsOnResize: false, setsColors: false, fills: [], unattended: false, allowsAll: false, drawsOnResume: false, restartsAfterUpdate: false, permissionModes: false, asksUnattended: false, takesPrompt: false, renumbersPictures: false, spacesPictures: false,
-  panelsUnderRule: false, asksOnScreen: false, asksInDialog: false,
+  panelsUnderRule: false, listsCommands: false, asksOnScreen: false, asksInDialog: false,
 });
 
 /** @type {Readonly<Record<string, AgentKind>>} */
@@ -99,7 +101,7 @@ export const AGENTS = Object.freeze({
     limits: { command: '/usage', maxAgeMs: 15 * MINUTE_MS, byAccount: true, plans: 'Pro and Max plans' },
     compact: true, suggestsPrompts: true, reprintsOnResize: true, setsColors: false, fills: [], unattended: true, allowsAll: true, asksUnattended: true, takesPrompt: true,
     drawsOnResume: true, permissionModes: true, restartsAfterUpdate: false,
-    renumbersPictures: false, spacesPictures: false, panelsUnderRule: true, asksOnScreen: false, asksInDialog: false,
+    renumbersPictures: false, spacesPictures: false, panelsUnderRule: true, listsCommands: false, asksOnScreen: false, asksInDialog: false,
   },
   [AGENT_KIND.codex]: {
     name: AGENT_KIND.codexName, short: AGENT_KIND.codexName, icon: PROFILE_ICON.codex, program: AGENT_KIND.codex,
@@ -109,7 +111,7 @@ export const AGENTS = Object.freeze({
     limits: { command: '/status', maxAgeMs: 5 * MINUTE_MS, byAccount: false, plans: '' },
     compact: true, suggestsPrompts: false, reprintsOnResize: false, setsColors: false, fills: [], unattended: true, allowsAll: true, asksUnattended: false, takesPrompt: true,
     restartsAfterUpdate: true, drawsOnResume: false, permissionModes: false,
-    renumbersPictures: true, spacesPictures: true, panelsUnderRule: false, asksOnScreen: true, asksInDialog: false,
+    renumbersPictures: true, spacesPictures: true, panelsUnderRule: false, listsCommands: false, asksOnScreen: true, asksInDialog: false,
   },
   [AGENT_KIND.copilot]: {
     ...BASICS, name: AGENT_KIND.copilotName, short: 'Copilot', icon: PROFILE_ICON.copilot, program: AGENT_KIND.copilot,
@@ -122,6 +124,8 @@ export const AGENTS = Object.freeze({
     unattended: true, takesPrompt: true, allowsAll: true,
     // A path outside its folders is asked for in a dialog, with no hook to say so (Copilot 1.0.128).
     asksOnScreen: true, asksInDialog: true,
+    // "/" lists its commands by its input line: the Chat view shows its screen there.
+    listsCommands: true,
     // Its events.jsonl is read for the Chat view (CompactCopilot.cs).
     compact: true,
     // Its GitHub theme's, on a dark background and on a light one.
