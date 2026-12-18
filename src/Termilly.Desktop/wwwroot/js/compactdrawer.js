@@ -9,7 +9,6 @@ import { AGENT_STATE } from './constants.js';
 import { runningAgent } from './store.js';
 import { agentKind } from './agentkinds.js';
 import { onlyPictures, picturesOf } from './pictureline.js';
-import { commandListRow } from './commandlist.js';
 import { bottomFrame } from './framedpanel.js';
 
 /** A picture at the start of the input line, as both agents show one. */
@@ -87,13 +86,10 @@ export function liveRow(tab, starting = false) {
   // A panel with no rule above it (Codex's /status, Copilot's /mcp): from the blank row above its title.
   const keyed = keyedPanelRow(screenRows(term));
   if (keyed >= 0) return { row: keyed, menu: true };
-  // Its "/" commands listed by its input line (Copilot's): from the row above the list.
-  const buffer = term.buffer.active;
-  const commands = agentKind(runningAgent(tab)).listsCommands ? commandListRow(screenRows(term), buffer.cursorY) : -1;
-  if (commands >= 0) return { row: commands, menu: true };
   // Words in its input line, as the user typed them (not the hint an empty one shows): from the line above. Not for
   // pictures alone: the prompt box shows those (compactpictures.js). Nor, as the agent starts, for a menu's pointer
   // drawn before the rest of its menu (Codex's hooks review): open for that, the drawer would stay over the menu's card.
+  const buffer = term.buffer.active;
   if (starting && isMenuPointer(buffer.getLine(buffer.baseY + buffer.cursorY)?.translateToString(true) ?? '')) return NO_DRAWER;
   return typedAt(buffer) && !picturesAlone(term) ? { row: Math.max(0, buffer.cursorY - 1), menu: false } : NO_DRAWER;
 }
@@ -127,7 +123,7 @@ export function drawerHolds(term, row) {
  * doesn't show (the agent is half way through drawing it).
  * @param {any} term xterm's Terminal
  */
-function inputEmpty(term) {
+export function inputEmpty(term) {
   const area = inputArea(term);
   return !!area && area.end >= area.top && (area.dim || !area.lines.some(line => line));
 }

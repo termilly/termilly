@@ -66,7 +66,7 @@ import { MINUTE_MS } from './util.js';
  * @property {boolean} panelsUnderRule whether its "/" commands draw a panel without numbers in its input box's place, under
  *   a rule from the screen's left edge (Claude Code's /config, /mcp), which the views open the terminal on (compactdrawer.js)
  * @property {boolean} listsCommands whether "/" typed into its input line lists its commands on its own screen, which
- *   the Chat view shows in its drawer rather than a list of its own (commandlist.js)
+ *   with its own screens after: the Chat view shows its terminal for them (nativecommands.js)
  * @property {boolean} asksOnScreen whether it may ask a permission its hooks don't report (Codex 0.177's code mode,
  *   Copilot for a path outside its folders), so the page reads the approval off its screen (screenapprovals.js)
  * @property {boolean} asksInDialog whether it asks in a dialog that takes its Yes only on that row, and once all of it
@@ -124,7 +124,7 @@ export const AGENTS = Object.freeze({
     unattended: true, takesPrompt: true, allowsAll: true,
     // A path outside its folders is asked for in a dialog, with no hook to say so (Copilot 1.0.128).
     asksOnScreen: true, asksInDialog: true,
-    // "/" lists its commands by its input line: the Chat view shows its screen there.
+    // "/" lists its commands on its own screen, and they open screens of its own: the Chat view shows its terminal.
     listsCommands: true,
     // Its events.jsonl is read for the Chat view (CompactCopilot.cs).
     compact: true,

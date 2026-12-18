@@ -63,7 +63,9 @@ import { wireTypedAnswer, focusTyped, typedDraft, keepTypedDraft } from './compa
 import { stoppedNow } from './compactstop.js';
 import { wireViewMenu, setSelectAll } from './termclipboard.js';
 import { selectWhole, selectFeed, selectInView } from './termselect.js';
-import { liveRow, typedPrompt, inputLine, inputRow, inputShown, suggestedPrompt, screenRows, rowsWithScrollback, drawerHolds, coverTerminal, isMenuPointer, NO_DRAWER } from './compactdrawer.js';
+import { liveRow, typedPrompt, inputLine, inputRow, inputShown, suggestedPrompt, screenRows, rowsWithScrollback, drawerHolds, coverTerminal, isMenuPointer, inputEmpty, NO_DRAWER } from './compactdrawer.js';
+import { showCommands, commandsShown } from './nativecommands.js';
+import { BOX_KEY } from './compactkeyrules.js';
 import { settling } from './sizesettling.js';
 import { setCovered } from './terminalcover.js';
 import { followOnResize } from './feedfollow.js';
@@ -472,7 +474,9 @@ function placeDrawer(tab) {
   const stays = !!c.drawer && !c.drawerMenu && !card && view.term.element?.contains(view.body.ownerDocument.activeElement) && !tab.exited
     && tab.agent?.state !== AGENT_STATE.working && tab.agent?.state !== AGENT_STATE.needsInput
     && drawerHolds(view.term, c.drawerRow ?? -1);
-  const live = isCompact(tab) && !c.sendingNow && !card ? liveRow(tab, isStarting(tab)) : NO_DRAWER;
+  // The agent's "/" commands, screens of its own: its whole terminal till the user is done (nativecommands.js).
+  const own = isCompact(tab) && commandsShown(tab, inputEmpty(view.term), Date.now);
+  const live = own ? WHOLE_SCREEN : isCompact(tab) && !c.sendingNow && !card ? liveRow(tab, isStarting(tab)) : NO_DRAWER;
   const read = live.row < 0 && showsOwnScreen(tab) ? OWN_SCREEN : live;
   // While the size settles the drawer stays as it is, open or closed: what the screen says then isn't to be trusted.
   const changes = (read.row >= 0) !== !!c.drawer;
@@ -522,6 +526,21 @@ function readLater(tab) {
 
 /** The drawer for a screen of the agent's own: all of it but its first row (blank on Codex's), as a list's. */
 const OWN_SCREEN = Object.freeze({ row: 1, menu: true });
+/** The drawer over all of the terminal. */
+const WHOLE_SCREEN = Object.freeze({ row: 0, menu: true });
+
+/**
+ * "/" for an agent whose commands are screens of its own (Copilot): typed into it, and its terminal shown, with the
+ * keyboard, till the user is done with them.
+ * @param {Tab} tab
+ */
+function openCommands(tab) {
+  const term = tab.view?.term;
+  if (!term || tab.exited || !runningAgent(tab)) return;
+  showCommands(tab, term, Date.now);
+  passKey(tab, BOX_KEY.command);
+  placeDrawerSoon(tab);
+}
 
 /**
  * Whether an agent with no hooks at start (Codex), before its first report, shows a screen of its own that no card
@@ -637,7 +656,7 @@ function build(tab) {
   });
   find(el, SEND_BUTTON).addEventListener('click', () => (stopsShown(el) ? passKey(tab, ESCAPE) : sendNow()));
   wireFeedClicks(tab, el);
-  wireTools(tab, el, data => passKey(tab, data));
+  wireTools(tab, el, () => openCommands(tab));
   wireMode(tab, el, data => passKey(tab, data));
   wireWorksIn(tab, el, () => showWorksIn(tab, el, hasPrompt(tab)));
   wireCards(tab, el);
@@ -677,6 +696,7 @@ function wireBox(tab, el, input, sendNow) {
     prompts: () => compactOf(tab).lines.filter(line => line.kind === COMPACT_KIND.prompt && !typedByTermilly(tab, line.text) && !isSettingCommand(line.text)).map(line => line.text),
     ownScreen: () => !!compactOf(tab).drawer,
     listsCommands: () => agentKind(runningAgent(tab)).listsCommands,
+    openCommands: () => openCommands(tab),
   });
   wirePictures({
     el, input,

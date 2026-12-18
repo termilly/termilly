@@ -59,10 +59,10 @@ async function pickedFiles(tab, el, input, caret) {
  * Wires the small buttons of a view.
  * @param {Tab} tab
  * @param {HTMLElement} el the view
- * @param {(key: string) => void} passKey types a key into the agent: "/" for one that lists its commands on its own
- *   screen (agentkinds.js listsCommands), which the drawer shows
+ * @param {() => void} openCommands for an agent whose "/" commands are its own screens (agentkinds.js listsCommands):
+ *   "/" typed into it, its terminal shown (nativecommands.js)
  */
-export function wireTools(tab, el, passKey) {
+export function wireTools(tab, el, openCommands) {
   const input = /** @type {HTMLTextAreaElement} */ (find(el, INPUT));
   const prompts = find(el, PROMPTS_BUTTON);
   prompts.addEventListener('click', () => {
@@ -79,7 +79,7 @@ export function wireTools(tab, el, passKey) {
       if (input.readOnly) return;
       const key = button.dataset.key ?? '';
       if (key === BOX_KEY.command && !input.value.trim() && agentKind(runningAgent(tab)).listsCommands) {
-        passKey(key);
+        openCommands();
         return;
       }
       const caret = () => input.selectionStart ?? input.value.length;
