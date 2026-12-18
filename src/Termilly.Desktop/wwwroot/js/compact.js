@@ -35,6 +35,7 @@ import { picturesOf, takenWords, sendParts } from './pictureline.js';
 import { wirePictures, showPictures, shownPictures, removingPicture } from './compactpictures.js';
 import { lineLinks, clickLink, wireCtrl } from './compactlinks.js';
 import { collect, paged, wholeDialog, asksYes } from './copilotdialog.js';
+import { copilotForm } from './copilotform.js';
 import { takenStep, TAKEN } from './commandtaken.js';
 import { readMenu, copilotMenu, cardHtml, menuKey, stillAsks, keyedByWhatShows, picksAnswer, stepPointedIn, PROMPT_START } from './compactcard.js';
 import { questionMenu } from './compactaskmenu.js';
@@ -789,7 +790,9 @@ function copilotDialog(tab) {
   const term = tab.view?.term;
   if (tab.exited || tab.replaying || runningAgent(tab) !== AGENT_KIND.copilot || !term) return null;
   const c = compactOf(tab);
-  const seen = copilotMenu(screenRows(term));
+  const rows = screenRows(term);
+  // Its permission dialogs, or its question with choices (ask_user), which draws no box.
+  const seen = copilotMenu(rows) ?? copilotForm(rows);
   c.copilot = seen ? collect(c.copilot ?? null, seen) : null;
   if (!seen) return null;
   // Only under the Chat: in the terminal the dialog is the user's to scroll.
@@ -1506,12 +1509,12 @@ export function pick(tab, key, shown, opened = null) {
       viewThenPick(tab, dialog.title, key, Date.now() + COPILOT_VIEW_MS);
       return;
     }
-    const delta = target - dialog.choices.findIndex(choice => choice.picked);
+    const delta = Number(key) - pointerOf(dialog);
     if (!delta) {
       send(PAGE.input, { id: tab.id, data: ENTER });
       return;
     }
-    send(PAGE.input, { id: tab.id, data: (delta > 0 ? ARROW_DOWN : '\x1b[A').repeat(Math.abs(delta)) });
+    send(PAGE.input, { id: tab.id, data: arrowsTo(delta) });
     confirmOncePointed(tab, key, now, true);
     return;
   }
@@ -1594,6 +1597,15 @@ function viewThenPick(tab, title, key, until) {
   send(PAGE.input, { id: tab.id, data: PAGE_DOWN });
   setTimeout(() => viewThenPick(tab, title, key, until), POINTER_CHECK_MS);
 }
+
+/**
+ * The row of a Copilot dialog the pointer is on, by its key: its question with choices says it, the typed row too.
+ * @param {import('./compactcard.js').Menu} dialog
+ */
+const pointerOf = dialog => Number(dialog.pointer ?? dialog.choices.find(choice => choice.picked)?.key);
+
+/** The arrow presses that move a pointer that many rows down (up when less than 0). @param {number} rows */
+const arrowsTo = rows => (rows > 0 ? ARROW_DOWN : ARROW_UP).repeat(Math.abs(rows));
 
 /**
  * The arrow presses that take a question's pointer to its last row (the step's): more than it has rows, since the
@@ -1752,7 +1764,9 @@ function goOnOnce(tab, menu) {
 async function typeAnswer(tab, menu, key, text) {
   // Its key changes as the words replace the row's label; which question it is doesn't.
   const stillThis = () => sameQuestion(tab, menu);
-  send(PAGE.input, { id: tab.id, data: picksAnswer(menu) ? key : toLastRow(menu) + ARROW_UP });
+  // Copilot's question with choices has no numbers: its pointer moved onto the row opens the box for the words.
+  const toRow = menu.form ? arrowsTo(Number(key) - pointerOf(menu)) : picksAnswer(menu) ? key : toLastRow(menu) + ARROW_UP;
+  send(PAGE.input, { id: tab.id, data: toRow });
   // Esc meanwhile (the question dismissed), another question, or the agent gone: the rest would go there.
   await new Promise(resolve => setTimeout(resolve, TYPED_ROW_MS));
   if (!stillThis()) return false;

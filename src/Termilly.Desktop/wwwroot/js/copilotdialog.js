@@ -66,10 +66,10 @@ const asksOf = menu => JSON.stringify([menu.title, menu.choices.map(c => [c.key,
 const YES = /^Yes\b/;
 
 /**
- * Whether a dialog asks a permission: Yes is its first choice.
- * @param {{ choices: { label: string }[] }} menu
+ * Whether a dialog asks a permission: Yes is its first choice. Its question with choices (a form) never does.
+ * @param {{ choices: { label: string }[], form?: boolean }} menu
  */
-export const asksYes = menu => YES.test(menu.choices[0]?.label ?? '');
+export const asksYes = menu => !menu.form && YES.test(menu.choices[0]?.label ?? '');
 
 /**
  * What tells one dialog from the next: all it says, or for one too tall to show whole its title and choices alone,

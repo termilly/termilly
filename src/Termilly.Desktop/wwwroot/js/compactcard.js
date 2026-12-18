@@ -78,7 +78,7 @@ const STEP_ROW = /^\s*(?:[>❯›]\s*)?(Next|Submit)$/;
 /**
  * @typedef {{ key: string, label: string, detail: string, picked: boolean, checked?: boolean }} MenuChoice
  *   checked: its box is ticked, in a question with several picks
- * @typedef {{ title: string, context: string[], choices: MenuChoice[], whole?: string | null, start?: number, prompt?: string[], cut?: boolean, shortened?: boolean, blocked?: boolean, asked?: number, typed?: string, typedText?: string, typedChecked?: boolean, multi?: boolean, step?: string, stepPointed?: boolean }} Menu
+ * @typedef {{ title: string, context: string[], choices: MenuChoice[], whole?: string | null, start?: number, prompt?: string[], cut?: boolean, shortened?: boolean, blocked?: boolean, asked?: number, typed?: string, typedText?: string, typedChecked?: boolean, multi?: boolean, step?: string, stepPointed?: boolean, form?: boolean, pointer?: string }} Menu
  *   whole: everything the prompt says, from where it starts (not cut for showing), which tells it from another; null
  *   when its start is off the lines read (keyedByWhatShows gives it one); start: the row of the screen the prompt
  *   starts on, -1 when that's off the screen; prompt: its lines above the choices as drawn, uncut, for its preview;
@@ -86,7 +86,8 @@ const STEP_ROW = /^\s*(?:[>❯›]\s*)?(Next|Submit)$/;
  *   which of the agent's questions it is, when known; typed: the key of its row where an answer is typed (TYPED_ROW);
  *   multi: a question with several picks, whose keys tick boxes; step: the words of its row that goes on (STEP_ROW);
  *   stepPointed: the pointer is on that row; typedText, typedChecked: the words in the row for a typed answer of a
- *   question with several picks, and its box ticked or not
+ *   question with several picks, and its box ticked or not; form: Copilot's question with choices,
+ *   which has no numbers; pointer: the key of the row its pointer is on
  */
 
 /** What starts a prompt above its choices: Claude Code's rule, Codex's gap of blank lines, or either (a rule first). */
