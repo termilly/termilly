@@ -17,9 +17,21 @@
   inset: calc(var(--notepad-dock-top, 0px) + var(--todo-dock-top, 0px)) calc(var(--files-dock, 0px) + var(--notepad-dock, 0px) + var(--todo-dock, 0px) + var(--clips-dock, 0px) + var(--inbox-dock, 0px)) calc(var(--notepad-dock-bottom, 0px) + var(--todo-dock-bottom, 0px)) calc(var(--notepad-dock-left, 0px) + var(--todo-dock-left, 0px));
   display: flex;
   visibility: hidden;
+  --layer-time: 0.18s;
 }
-.ws-layer.active { visibility: visible; animation: layer-in 0.16s var(--ease); }
-@keyframes layer-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+.ws-layer.active { visibility: visible; animation: layer-in var(--layer-time) var(--ease); }
+/* Going to another workspace (js/workspacelayer.js): it slides in from where it is in the list, below or above, and
+   the one left fades away the same way, out of the mouse's reach. Only opacity and transform move, so the terminals
+   aren't drawn again for it. A workspace shown with none left (the first, one behind a page) just rises a little. */
+.ws-layer.leaving { visibility: visible; pointer-events: none; animation: layer-out var(--layer-time) var(--ease) forwards; }
+@media (prefers-reduced-motion: no-preference) {
+  .ws-layer { --layer-shift: 3px; }
+  .ws-layer[data-from="below"] { --layer-shift: 20px; }
+  .ws-layer[data-from="above"] { --layer-shift: -20px; }
+}
+/* With reduced motion nothing moves: one fades in over the other. */
+@keyframes layer-in { from { opacity: 0; transform: translateY(var(--layer-shift, 0px)); } to { opacity: 1; transform: none; } }
+@keyframes layer-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(calc(-1 * var(--layer-shift, 0px))); } }
 
 .split, .cell {
   display: flex;
