@@ -78,14 +78,15 @@ const STEP_ROW = /^\s*(?:[>❯›]\s*)?(Next|Submit)$/;
 /**
  * @typedef {{ key: string, label: string, detail: string, picked: boolean, checked?: boolean }} MenuChoice
  *   checked: its box is ticked, in a question with several picks
- * @typedef {{ title: string, context: string[], choices: MenuChoice[], whole?: string | null, start?: number, prompt?: string[], cut?: boolean, shortened?: boolean, blocked?: boolean, asked?: number, typed?: string, multi?: boolean, step?: string, stepPointed?: boolean }} Menu
+ * @typedef {{ title: string, context: string[], choices: MenuChoice[], whole?: string | null, start?: number, prompt?: string[], cut?: boolean, shortened?: boolean, blocked?: boolean, asked?: number, typed?: string, typedText?: string, typedChecked?: boolean, multi?: boolean, step?: string, stepPointed?: boolean }} Menu
  *   whole: everything the prompt says, from where it starts (not cut for showing), which tells it from another; null
  *   when its start is off the lines read (keyedByWhatShows gives it one); start: the row of the screen the prompt
  *   starts on, -1 when that's off the screen; prompt: its lines above the choices as drawn, uncut, for its preview;
  *   cut: its start is lost, so prompt has only what shows; shortened: the agent drew it with lines left out; asked:
  *   which of the agent's questions it is, when known; typed: the key of its row where an answer is typed (TYPED_ROW);
  *   multi: a question with several picks, whose keys tick boxes; step: the words of its row that goes on (STEP_ROW);
- *   stepPointed: the pointer is on that row
+ *   stepPointed: the pointer is on that row; typedText, typedChecked: the words in the row for a typed answer of a
+ *   question with several picks, and its box ticked or not
  */
 
 /** What starts a prompt above its choices: Claude Code's rule, Codex's gap of blank lines, or either (a rule first). */
@@ -137,19 +138,29 @@ export function readMenu(lines, { screenTop = 0, startsAt = PROMPT_START.either 
 }
 
 /**
- * A question with several picks: its choices without their boxes, each ticked or not, and its row that goes on. Its row
- * for a typed answer is left out: there the words are typed with the pointer on it, which the card doesn't do.
+ * A question with several picks: its choices without their boxes, each ticked or not, its row for a typed answer while
+ * it has no words (with words it reads as a choice; the session file tells it apart, compactaskmenu.js), and its row
+ * that goes on.
  * @param {MenuChoice[]} choices
  * @param {{ words: string, pointed: boolean } | null} step
- * @returns {{ choices: MenuChoice[], multi: true, step?: string, stepPointed?: boolean }}
+ * @returns {{ choices: MenuChoice[], multi: true, typed?: string, typedChecked?: boolean, step?: string, stepPointed?: boolean }}
  */
 function multiParts(choices, step) {
   const boxed = choices.map(c => {
     const [, mark, label] = /** @type {RegExpExecArray} */ (CHECKBOX.exec(c.label));
     return { ...c, label, checked: mark !== ' ' };
   });
-  return { choices: boxed.filter(c => !TYPED_ROW.test(c.label)), multi: true, ...(step ? { step: step.words, stepPointed: step.pointed } : {}) };
+  const typed = boxed.find(c => TYPED_ROW.test(c.label));
+  return { choices: boxed.filter(c => c !== typed), multi: true, ...(typed ? { typed: typed.key, typedChecked: !!typed.checked } : {}),
+    ...(step ? { step: step.words, stepPointed: step.pointed } : {}) };
 }
+
+/**
+ * Whether the screen shows the agent's pointer on a question's row that goes on (Next, Submit): also where the rest of
+ * its menu has scrolled out of sight, in a short terminal.
+ * @param {string[]} rows
+ */
+export const stepPointedIn = rows => rows.some(row => POINTER.test(clean(row)) && STEP_ROW.test(clean(row)));
 
 /**
  * Whether pressing a choice's key answers the menu's question: not in a question with several picks, where it ticks
@@ -462,22 +473,6 @@ function skipBlank(rows, from) {
 }
 
 /**
- * One of Claude Code's questions (AskUserQuestion) as a menu: its choices are numbered from 1 in the order it asked
- * them, as its screen numbers them.
- * @param {import('./protocol.js').CompactQuestion} question
- * @returns {Menu}
- */
-export function questionMenu(question) {
-  return {
-    title: question.question,
-    context: [],
-    choices: question.options.map((o, i) => ({ key: String(i + 1), label: o.label, detail: o.description ?? '', picked: false })),
-    // Its row for a typed answer comes right after its choices; a question with several picks is read off the screen.
-    ...(question.multi ? {} : { typed: String(question.options.length + 1) }),
-  };
-}
-
-/**
  * The card for a question: the question, what it's about, a button per choice that carries its key and words (to
  * check them again before pressing it), Preview for all the prompt says, and the terminal for what the card can't show.
  * @param {Menu | null} menu
@@ -534,7 +529,9 @@ const asking = menu => JSON.stringify([menu.title, menu.prompt ?? menu.context])
  */
 export function menuKey(menu) {
   if (menu.whole === null) return '';
-  const said = menu.whole ?? JSON.stringify([menu.title, menu.context, menu.choices.map(choiceSays)]);
+  // Words typed in a question's own row, and its box, are part of it: a card drawn before them shows other words.
+  const typedNow = menu.typedText === undefined && menu.typedChecked === undefined ? [] : [menu.typedText ?? '', !!menu.typedChecked];
+  const said = menu.whole ?? JSON.stringify([menu.title, menu.context, menu.choices.map(choiceSays), ...typedNow]);
   // Which question it is, where that's known: the next one may say the same, and a card left over mustn't answer it.
   const steady = said.replace(TICKING, '');
   const text = menu.asked === undefined ? steady : `${menu.asked}#${steady}`;
@@ -556,8 +553,8 @@ function menuCardHtml(menu, name, classes, allowAll) {
   // the terminal answers it.
   const key = menuKey(menu);
   const choices = key ? menu.choices.map(choiceHtml).join('') : '';
-  const typed = key && menu.typed ? typedHtml(menu.typed) : '';
-  const step = key && menu.step ? `<button class="cv-choice cv-step" data-step>${escapeHtml(menu.step)}</button>` : '';
+  const typed = key && menu.typed ? typedHtml(menu.typed, { value: menu.typedText, checked: menu.typedChecked }) : '';
+  const step = key && menu.step ? `<button class="cv-choice cv-step${menu.stepPointed ? ' picked' : ''}" data-step>${escapeHtml(menu.step)}</button>` : '';
   const preview = key ? `<button class="${classes.preview}" title="All the prompt says">Preview</button>` : '';
   const tools = `${allowAll}${preview}<button class="${classes.open}">Open terminal</button>`;
   return `<div class="cv-card" data-menu="${key}"><div class="cv-question">${menu.title ? escapeHtml(menu.title) : `${name} asks`}</div>`
@@ -568,6 +565,9 @@ function menuCardHtml(menu, name, classes, allowAll) {
  * The box where the user types an answer of their own, like the agent's own row for it: its key, then the words. Also
  * in the Preview dialog (compactpreview.js), whose Enter would close it: Enter here is the box's (data-no-enter).
  * @param {string} key
+ * @param {{ value?: string, checked?: boolean }} [now] the words already in the agent's row, and its box ticked (a
+ *   question with several picks)
  */
-export const typedHtml = key => `<div class="cv-typed" data-no-enter><kbd>${key}</kbd><input class="cv-typed-input" type="text" data-typed="${key}" placeholder="${TYPED_PLACEHOLDER}" spellcheck="false">`
+export const typedHtml = (key, { value = '', checked = false } = {}) => `<div class="cv-typed${checked ? ' checked' : ''}" data-no-enter><kbd>${key}</kbd>`
+  + `<input class="cv-typed-input" type="text" data-typed="${key}" placeholder="${TYPED_PLACEHOLDER}" spellcheck="false"${value ? ` value="${escapeHtml(value)}"` : ''}>`
   + `<button class="cv-typed-send" title="Send this answer">${ICONS.send}</button></div>`;

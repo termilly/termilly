@@ -82,10 +82,10 @@ export async function answerAgent({ pane, choice, text }) {
     // A question with a row for words of the user's own gets them there: typed over its choices, words that start
     // with a choice's number would pick that choice.
     // The view only when it's needed: it brings the whole page with it (the phone's and the panel's tests load this).
-    const { menuOf, answerTyped } = await import('./compact.js');
+    const { menuOf, replyInWords } = await import('./compact.js');
     const question = tab.agent?.state === AGENT_STATE.needsInput ? menuOf(tab) : null;
     if (question?.typed) {
-      if (!await answerTyped(tab, question.typed, text.trim(), menuKey(question))) throw new Error(CHANGED);
+      if (!await replyInWords(tab, question.typed, text.trim(), menuKey(question))) throw new Error(CHANGED);
       return { answered: choice };
     }
     // A permission prompt first gets "No, tell Claude what to do instead" (Esc); then the words, then Enter.

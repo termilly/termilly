@@ -36,7 +36,8 @@ import { wirePictures, showPictures, shownPictures, removingPicture } from './co
 import { lineLinks, clickLink, wireCtrl } from './compactlinks.js';
 import { collect, paged, wholeDialog, asksYes } from './copilotdialog.js';
 import { takenStep, TAKEN } from './commandtaken.js';
-import { readMenu, copilotMenu, questionMenu, cardHtml, menuKey, stillAsks, keyedByWhatShows, picksAnswer, PROMPT_START } from './compactcard.js';
+import { readMenu, copilotMenu, cardHtml, menuKey, stillAsks, keyedByWhatShows, picksAnswer, stepPointedIn, PROMPT_START } from './compactcard.js';
+import { questionMenu } from './compactaskmenu.js';
 import { wireInput } from './compactinput.js';
 import { typedByTermilly } from './typedbytermilly.js';
 import { COMPOSER_HTML, INPUT, SEND_BUTTON, showSendOrStop, stopsShown, takesKeyboardOnShow, wireClickToBox } from './compactcomposer.js';
@@ -164,7 +165,7 @@ const VIEW_HTML = `
  * A terminal's compact view: what the host sent of its session, the elements showing it, and the prompt being typed.
  * @typedef {{ lines: CompactLine[], session: string | null, el: HTMLElement | null, frame: number, frameWin: Window | null, sending: Promise<void>, writes: { dispose(): void } | null,
  *   picked?: { menu: string, at: number }, ready?: boolean, drawer?: boolean, drawerFrame?: number, settleTimer?: number, drawerWin?: Window,
- *   resizes?: { dispose(): void }, mentions?: { close(): void }, drawerRow?: number, drawerMenu?: boolean, started?: boolean, runningSince?: number, sendingNow?: number, sentAt?: number, asked?: number, askedBy?: object | null, waiting?: boolean,
+ *   resizes?: { dispose(): void }, mentions?: { close(): void }, drawerRow?: number, drawerMenu?: boolean, started?: boolean, runningSince?: number, sendingNow?: number, sentAt?: number, typing?: boolean, asked?: number, askedBy?: object | null, waiting?: boolean,
  *   keys?: import('./compacttyped.js').TypedKeys, keysTerm?: object, suggestion?: string | null, takeLater?: number, toggled?: Map<string, boolean>, counting?: number, copilot?: import('./copilotdialog.js').Collected | null, copilotPaging?: number,
  *   made: import('./linecache.js').LineCache, waits?: boolean }} CompactState
  *   drawerMenu: whether a list of the agent's own opened the drawer; started: whether the agent has shown its input line since it started; sendingNow: how many prompts the prompt box is typing into the agent; asked: how many questions the agent has asked; askedBy: the report that asked the last one; keys: the keys typed into keysTerm since its last Enter; suggestion: the prompt the agent suggests, which the empty box shows; takeLater: the timer that moves typed words into the box once an Enter has settled; toggled: what the user opened or closed in the feed; counting: the timer that counts a running step's time; copilot: what was read of the Copilot dialog on the screen, page by page; copilotPaging: the timer that pages it down; made: the lines' HTML as last drawn; waits: whether it's drawn once its workspace shows
@@ -668,7 +669,7 @@ function wireBox(tab, el, input, sendNow) {
     passKey: data => passKey(tab, data),
     agent: () => runningAgent(tab),
     folder: () => agentFolder(tab),
-    cardKey: e => cardKey(el, e, (key, menu) => pick(tab, key, menu), key => focusTyped(el, key)) || questionKey(el, e),
+    cardKey: e => cardKey(el, e, (key, menu) => pick(tab, key, menu), key => focusTyped(el, key), menu => goOn(tab, menu)) || questionKey(el, e),
     suggestion: () => compactOf(tab).suggestion ?? null,
     hasPictures: () => shownPictures(el).length > 0,
     // The user's own: not the lines Termilly typed into the agent (a worker's report, a team member's note).
@@ -1450,9 +1451,9 @@ function pendingPlan(tab) {
 /**
  * The question the agent waits on, as the card shows it. Claude Code's own questions come from the session file, as
  * the agent asked them, since a short terminal scrolls their choices out of sight: the one whose title the screen
- * shows, or the only one there is. Questions with several picks, a question the screen doesn't name, the review
- * after the last question, and everything else (permissions, plan approval's choices, Codex's approvals) are read
- * off the screen.
+ * shows, or the only one there is; the screen adds only how it stands (ticked boxes, the pointer). A question the
+ * screen doesn't name, the review after the last question, and everything else (permissions, plan approval's
+ * choices, Codex's approvals) are read off the screen.
  * @param {Tab} tab
  * @returns {import('./compactcard.js').Menu & { last?: boolean } | null}
  */
@@ -1480,9 +1481,9 @@ function questionOf(tab) {
   // A screen that asks another question than these (the next AskUserQuestion, before its line is here) wins.
   if (!named && screen?.title.endsWith('?')) return screen;
   const question = named ?? only;
-  if (!question || question.multi) return screen;
+  if (!question) return screen;
   // Claude Code goes on to its next question, or to its review of them, after this one; the last one is answered.
-  return { ...questionMenu(question), last: question === only };
+  return { ...questionMenu(question, { screen: named ? screen : null, only: !!only }), last: question === only };
 }
 
 /**
@@ -1518,7 +1519,7 @@ export function pick(tab, key, shown, opened = null) {
   const menu = menuOf(tab);
   const now = menu ? menuKey(menu) : '';
   const same = opened ? stillAsks(menu, opened, key) : now === shown && menu?.choices.some(choice => choice.key === key);
-  if (!menu || !claim(tab, now, !!same)) return;
+  if (!menu || !claim(tab, now, !!same, !picksAnswer(menu))) return;
   // A menu as the agent starts: its number may only move the pointer there (Codex's hooks review, where Enter
   // confirms), so Enter takes the choice the pointer is on, now or once the number has moved it there.
   const starting = !waitsForAnswer(tab);
@@ -1541,13 +1542,13 @@ function goOn(tab, shown) {
   const menu = menuOf(tab);
   const now = menu ? menuKey(menu) : '';
   if (!menu?.step || !claim(tab, now, now === shown)) return;
-  // The pointer stops at the last row, the step's: more presses than rows are safe.
-  if (!menu.stepPointed) send(PAGE.input, { id: tab.id, data: ARROW_DOWN.repeat(menu.choices.length + 2) });
+  if (!menu.stepPointed) send(PAGE.input, { id: tab.id, data: toLastRow(menu) });
+  // Read off the screen's rows, not the menu: in a short terminal the step's row shows while the rest has scrolled away.
   const until = Date.now() + POINTER_WAIT_MS;
   const check = () => {
-    const at = tab.exited ? null : menuOf(tab);
-    if (!at || menuKey(at) !== now) return;
-    if (!at.stepPointed) {
+    const term = tab.view?.term;
+    if (!term || !sameQuestion(tab, menu)) return;
+    if (!stepPointedIn(screenRows(term))) {
       if (Date.now() < until) setTimeout(check, POINTER_CHECK_MS);
       return;
     }
@@ -1594,6 +1595,27 @@ function viewThenPick(tab, title, key, until) {
   setTimeout(() => viewThenPick(tab, title, key, until), POINTER_CHECK_MS);
 }
 
+/**
+ * The arrow presses that take a question's pointer to its last row (the step's): more than it has rows, since the
+ * pointer stops there.
+ * @param {import('./compactcard.js').Menu} menu
+ */
+const toLastRow = menu => ARROW_DOWN.repeat(menu.choices.length + 2);
+
+/**
+ * Whether the agent still waits on the same question as a menu read before: the same words, the same count of questions
+ * asked (a key may change meanwhile, as boxes are ticked or words typed).
+ * @param {Tab} tab
+ * @param {import('./compactcard.js').Menu} menu
+ */
+function sameQuestion(tab, menu) {
+  if (!waitsForAnswer(tab) || tab.exited) return false;
+  const now = menuOf(tab);
+  // Not read at all (one of several questions, its title scrolled out of a short terminal): still the same while no
+  // other has been asked since.
+  return now ? now.title === menu.title && now.asked === menu.asked : (compactOf(tab).asked ?? 0) === menu.asked;
+}
+
 /** How often a start menu is looked at for its pointer to reach the choice picked, and for how long at most (ms). */
 const POINTER_CHECK_MS = 100;
 const POINTER_WAIT_MS = 1500;
@@ -1623,23 +1645,31 @@ function confirmOncePointed(tab, key, shown, copilot = false) {
  * @param {Tab} tab
  * @param {string} now the menu it asks now, by menuKey
  * @param {boolean} same whether that's the one the card showed, and it has what was picked
+ * @param {boolean} [stays] the press doesn't move the agent on (a box ticked, words typed in its row): it may come again
  */
-function claim(tab, now, same) {
+function claim(tab, now, same, stays = false) {
   const c = compactOf(tab);
-  if (!now || !same || (c.picked?.menu === now && Date.now() - c.picked.at < REPICK_MS)) {
+  // Not while words are typed in: a key now would land among them.
+  if (!now || !same || c.typing || (!stays && c.picked?.menu === now && Date.now() - c.picked.at < REPICK_MS)) {
     render(tab);
     return false;
   }
-  c.picked = { menu: now, at: Date.now() };
+  if (!stays) c.picked = { menu: now, at: Date.now() };
   return true;
 }
 
 /** After its row's key, the agent takes a moment to move there before words typed take its place. */
 const TYPED_ROW_MS = 200;
+/** Ctrl+U: clears the words already in a row for a typed answer, so new ones replace them. */
+const CLEAR_LINE = '';
+/** Arrow up, as a terminal sends it. */
+const ARROW_UP = '[A';
 
 /**
  * Answers the question the agent waits on in the user's own words, as they would: the key of its row for a typed
- * answer, the words, then Enter. Only while it still asks what the card showed, and once per menu (as pick).
+ * answer, the words, then Enter. Only while it still asks what the card showed, and once per menu (as pick). With
+ * several picks the row's key would tick it instead: the pointer goes there (the last row, then one up), the words
+ * replace what it had, and Enter keeps them and leaves the question waiting, its pointer on Next or Submit.
  * @param {Tab} tab
  * @param {string} key the row's key
  * @param {string} text
@@ -1647,21 +1677,90 @@ const TYPED_ROW_MS = 200;
  * @returns {Promise<boolean>} whether it was all typed (not when the question changed or was dismissed meanwhile)
  */
 export async function answerTyped(tab, key, text, shown) {
-  if (!waitsForAnswer(tab) || tab.exited) return false;
+  const c = compactOf(tab);
+  // One at a time: a second one's keys would land among the first's (its Enter on Next or Submit).
+  if (!waitsForAnswer(tab) || tab.exited || c.typing) return false;
   const menu = menuOf(tab);
+  // Several picks but no Next or Submit read: its last row, where the words go, is unknown.
+  if (menu && !picksAnswer(menu) && !menu.step) return false;
   const now = menu ? menuKey(menu) : '';
-  if (!menu || !claim(tab, now, now === shown && menu.typed === key)) return false;
+  if (!menu || !claim(tab, now, now === shown && menu.typed === key, !picksAnswer(menu))) return false;
+  c.typing = true;
+  try {
+    return await typeAnswer(tab, menu, key, text);
+  } finally {
+    c.typing = false;
+  }
+}
+
+/**
+ * Answers the question in the user's own words, from where there's no card to press Next or Submit on (the phone, the
+ * notification center): as answerTyped, then a question with several picks goes on too, its words being the answer.
+ * @param {Tab} tab
+ * @param {string} key the row's key
+ * @param {string} text
+ * @param {string} shown the question's menu, by menuKey
+ * @returns {Promise<boolean>} whether it was all typed, and the question went on where it has a step
+ */
+export async function replyInWords(tab, key, text, shown) {
+  const menu = menuOf(tab);
+  if (!await answerTyped(tab, key, text, shown)) return false;
+  if (!menu || picksAnswer(menu)) return true;
+  // Another answer waits until this one went on: its keys would land on the step.
+  const c = compactOf(tab);
+  c.typing = true;
+  try {
+    return await goOnOnce(tab, menu);
+  } finally {
+    c.typing = false;
+  }
+}
+
+/**
+ * Presses the step (Next, Submit) of a question once the words typed in it have settled: their Enter moves the pointer
+ * there. Not claimed by its menu, as the typed words already claimed this question.
+ * @param {Tab} tab
+ * @param {import('./compactcard.js').Menu} menu
+ * @returns {Promise<boolean>} whether it was pressed (not when the pointer never got there, or the question changed)
+ */
+function goOnOnce(tab, menu) {
+  let looks = Math.ceil(POINTER_WAIT_MS / POINTER_CHECK_MS);
+  return new Promise(resolve => {
+    const check = () => {
+      const term = tab.view?.term;
+      if (!term || !sameQuestion(tab, menu)) return resolve(false);
+      if (!stepPointedIn(screenRows(term))) {
+        if (--looks > 0) setTimeout(check, POINTER_CHECK_MS);
+        else resolve(false);
+        return;
+      }
+      send(PAGE.input, { id: tab.id, data: ENTER });
+      if (menu.step === SUBMIT_STEP) agentInput(tab, ENTER);
+      resolve(true);
+    };
+    setTimeout(check, POINTER_CHECK_MS);
+  });
+}
+
+/**
+ * Types an answer in the user's own words into the question's row (answerTyped), while it's still the same question.
+ * @param {Tab} tab
+ * @param {import('./compactcard.js').Menu & { last?: boolean }} menu
+ * @param {string} key the row's key
+ * @param {string} text
+ */
+async function typeAnswer(tab, menu, key, text) {
   // Its key changes as the words replace the row's label; which question it is doesn't.
-  const stillThis = () => waitsForAnswer(tab) && !tab.exited && menuOf(tab)?.title === menu.title && menuOf(tab)?.asked === menu.asked;
-  send(PAGE.input, { id: tab.id, data: key });
+  const stillThis = () => sameQuestion(tab, menu);
+  send(PAGE.input, { id: tab.id, data: picksAnswer(menu) ? key : toLastRow(menu) + ARROW_UP });
   // Esc meanwhile (the question dismissed), another question, or the agent gone: the rest would go there.
   await new Promise(resolve => setTimeout(resolve, TYPED_ROW_MS));
   if (!stillThis()) return false;
-  send(PAGE.input, { id: tab.id, data: asTyped(text) });
+  send(PAGE.input, { id: tab.id, data: (picksAnswer(menu) ? '' : CLEAR_LINE) + asTyped(text) });
   await beforeEnter(tab, true, true);
   if (!stillThis()) return false;
   send(PAGE.input, { id: tab.id, data: ENTER });
-  if (menu.last !== false) agentInput(tab, ENTER);
+  if (menu.last !== false && picksAnswer(menu)) agentInput(tab, ENTER);
   return true;
 }
 
