@@ -327,8 +327,8 @@ button.sb-item:hover, button.sb-item.open { background: var(--hover); color: var
 .cv-choice:has(small) { align-items: baseline; }
 .cv-choice small { color: var(--faint); font-size: .91em; }
 /* A question with several picks: a ticked choice's number is lit and marked, as the agent's box is. */
-.cv-choice.checked kbd { color: var(--accent); }
-.cv-choice.checked kbd::before { content: '✓ '; }
+.cv-choice.checked kbd, .cv-typed.checked kbd { color: var(--accent); }
+.cv-choice.checked kbd::before, .cv-typed.checked kbd::before { content: '✓ '; }
 .cv-card .cv-open-terminal { border-color: transparent; color: var(--muted); }
 .cv-empty .cv-open-terminal { margin-top: 10px; height: 24px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 6px; color: var(--text); }
 .cv-empty .cv-open-terminal:hover { background: var(--hover); }

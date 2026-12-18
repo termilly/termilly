@@ -1,5 +1,6 @@
 using System.IO;
 using System.Windows;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Web.WebView2.Core;
 using Termilly.Desktop.Messaging;
 
@@ -54,6 +55,8 @@ public partial class MainWindow
         window.Moved += OnDetachedMoved;
         window.Placed += (w, r) => _channel.Post(new ToPage.WindowPlaced(w.PageWindowName, r.X, r.Y, r.Width, r.Height));
         e.NewWindow = await window.StartAsync(Web.CoreWebView2.Environment, HostName);
+        var motion = _services.GetRequiredService<MotionFollower>().Track(new WebViewMotion(e.NewWindow, window.Dispatcher));
+        window.Closed += (_, _) => motion.Dispose();
         window.Zoom(Zoom);
         e.Handled = true;
     }

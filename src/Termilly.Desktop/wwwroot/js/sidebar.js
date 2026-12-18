@@ -56,6 +56,7 @@ import { groupsHtml, onGroupClick, onGroupMenu } from './sidebargroups.js';
 import { wireGroupDrag } from './sidebargroupdrag.js';
 import { wireWorkspaceDrag } from './workspacedrag.js';
 import { drawSidebarBar } from './sidebarbar.js';
+import { onScaleChange } from './scalewatch.js';
 
 /** The + on a workspace's row: drawn at its own 13px, an odd size, so its lines are on whole pixels and in the middle. */
 const ROW_PLUS = '<svg viewBox="0 0 13 13"><path d="M6.5 2v9M2 6.5h9"/></svg>';
@@ -651,4 +652,6 @@ export function initSidebar() {
   applyMode();
   applyWidth();
   render();
+  // Its branch marks are drawn in screen pixels: another scale needs them drawn again.
+  onScaleChange(globalThis, render);
 }

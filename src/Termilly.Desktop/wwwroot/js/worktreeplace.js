@@ -5,7 +5,8 @@
 
 import { state, isRemote, wsById } from './store.js';
 import { tabRepo, workspaceRepo } from './gitstatus.js';
-import { escapeHtml, ICONS } from './ui.js';
+import { escapeHtml } from './ui.js';
+import { BRANCH_ICON, branchIcon } from './branchicon.js';
 import { doneOnRow } from './worktreedone.js';
 import { shortBranch, newsLine, sameFolder } from './worktreeplacerules.js';
 import { branchStart } from './worksinrules.js';
@@ -42,7 +43,7 @@ export function worktreeMarkHtml(tab) {
   if (!inWorktree) return '';
   const done = doneOnRow(tab);
   const says = [branch ? hover(branch) : NO_BRANCH, done?.line ?? newsLine({ changed: repo?.changed, ahead: repo?.ahead })].filter(Boolean).join('\n');
-  return `<span class="wt-mark${done?.ready ? ' ready' : ''}" title="${escapeHtml(says)}">${ICONS.gitMark}</span>`;
+  return `<span class="wt-mark${done?.ready ? ' ready' : ''}" title="${escapeHtml(says)}">${branchIcon(BRANCH_ICON.mark)}</span>`;
 }
 
 /** What Termilly's branches start with, as Settings name them: a title bar leaves it out. */

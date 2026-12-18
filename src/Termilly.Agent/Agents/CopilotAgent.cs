@@ -16,6 +16,8 @@ internal sealed class CopilotStarter(Func<string, bool> exists) : IAgentStarter
     /// <summary>Copilot reads the MCP option's value from a file when it starts with this.</summary>
     private const string FileMark = "@";
     private const string AllowOption = "--allow-tool";
+    /// <summary>Turns off Copilot's own ask_user (Copilot 1.0.128): it asks with Termilly's notify_user instead.</summary>
+    private const string NoAskUser = "--no-ask-user";
 
     /// <summary>The name Termilly's MCP server has in Copilot's config, which also allows all of its tools as a rule.</summary>
     internal const string McpServer = "termilly";
@@ -47,6 +49,12 @@ internal sealed class CopilotStarter(Func<string, bool> exists) : IAgentStarter
         if (exists(mcp))
         {
             args.AddRange([McpOption, FileMark + mcp, AllowOption, McpServer]);
+            // Its questions go through Termilly's notify_user, so the Chat, the notification center and the phone
+            // get them whole, however Copilot would draw its own. The Chat still reads a form on the screen.
+            if (!(launch.UserArguments ?? []).Contains(NoAskUser))
+            {
+                args.Add(NoAskUser);
+            }
         }
         return args;
     }
@@ -73,7 +81,30 @@ internal sealed class CopilotEvents : IAgentEvents
         {
             return null;
         }
-        return new(hookEvent, hookEvent == HookEvents.PermissionRequest ? ClaudeFields(payload) : payload);
+        if (hookEvent != HookEvents.PermissionRequest)
+        {
+            return new(hookEvent, payload);
+        }
+        var fields = ClaudeFields(payload);
+        return IsTermillysTool(fields) ? null : new(hookEvent, fields);
+    }
+
+    /// <summary>
+    /// Whether a PermissionRequest is for one of Termilly's own MCP tools. Copilot runs the hook even for tools it may use
+    /// without asking, and never asks for these, so passing it on would show an Allow card beside each question.
+    /// </summary>
+    private static bool IsTermillysTool(string? payload)
+    {
+        try
+        {
+            return payload is not null && JsonNode.Parse(payload) is JsonObject fields
+                && fields["tool_name"] is JsonValue name && name.TryGetValue(out string? tool)
+                && tool.StartsWith(CopilotStarter.McpServer + "/", StringComparison.Ordinal);
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
     }
 
     /// <summary>A PermissionRequest's payload with Claude Code's fields in place of Copilot's; as it came when it isn't JSON.</summary>

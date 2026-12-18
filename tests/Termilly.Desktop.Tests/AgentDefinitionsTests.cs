@@ -61,8 +61,15 @@ public sealed class AgentDefinitionsTests
         var folder = Path.Combine("data", "agent");
         var args = new CopilotStarter(_ => true).Arguments(CopilotLaunch with { UserArguments = ["--model", "gpt-5.5"] });
         Assert.Equal(["--plugin-dir", Path.Combine(folder, "copilot-plugin"), "--additional-mcp-config", "@" + Path.Combine(folder, "copilot-mcp.json"),
-            "--allow-tool", "termilly"], args);
+            "--allow-tool", "termilly", "--no-ask-user"], args);
         Assert.Empty(((IAgentStarter)new CopilotStarter(_ => true)).Variables(CopilotLaunch));
+    }
+
+    [Fact]
+    public void Copilot_asks_through_notify_user_and_its_own_switch_is_not_given_twice()
+    {
+        var args = new CopilotStarter(_ => true).Arguments(CopilotLaunch with { UserArguments = ["--no-ask-user"] });
+        Assert.DoesNotContain("--no-ask-user", args);
     }
 
     [Fact]
@@ -92,6 +99,11 @@ public sealed class AgentDefinitionsTests
         Assert.Equal("PermissionRequest", (string?)fields["hook_event_name"]);
         Assert.Null(fields["sessionId"]);
     }
+
+    [Fact]
+    public void Copilots_permission_request_for_termillys_own_tools_is_left_out() =>
+        Assert.Null(new CopilotEvents().Read("PermissionRequest",
+            """{"sessionId":"s1","toolName":"termilly/notify_user","toolInput":{"question":"Go on?"}}"""));
 
     [Fact]
     public void Copilots_other_events_pass_as_they_come_and_a_subagents_are_left_out()

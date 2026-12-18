@@ -271,21 +271,6 @@ export const ICONS = {
     '.#..........',
     '............',
   ]),
-  /** The sidebar's git mark on a workspace or terminal row, whole pixels at 12px. */
-  gitMark: smallPixelIconOfRows([
-    '.###........',
-    '#...#..###..',
-    '#...#.#...#.',
-    '.###..#...#.',
-    '..#....###..',
-    '..#.....#...',
-    '..#....#....',
-    '..######....',
-    '.###........',
-    '#...#.......',
-    '#...#.......',
-    '.###........',
-  ]),
   chevronLeft: '<svg viewBox="0 0 16 16"><path d="M10 3.5L5.5 8l4.5 4.5"/></svg>',
   chevronRight: '<svg viewBox="0 0 16 16"><path d="M6 3.5L10.5 8 6 12.5"/></svg>',
   /** A sidebar row's fold, drawn for its 11px (css/sidebar.css .ws-chev). */

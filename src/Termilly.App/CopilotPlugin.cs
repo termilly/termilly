@@ -41,6 +41,8 @@ internal static class CopilotPlugin
         public const string Matcher = "matcher";
         /// <summary>The tools of a server Copilot may use: all of them.</summary>
         public const string Tools = "tools";
+        /// <summary>How long a server's tool call may take, in ms.</summary>
+        public const string ToolTimeout = "timeout";
     }
 
     /// <summary>The plugin's version; Copilot shows it with the plugin's name.</summary>
@@ -84,13 +86,18 @@ internal static class CopilotPlugin
         return new JsonObject { [Keys.Version] = HooksVersion, [Keys.Hooks] = hooks };
     }
 
-    /// <summary>Claude Code's MCP config, which Copilot reads too, with all of the server's tools given to it.</summary>
+    /// <summary>
+    /// Claude Code's MCP config, which Copilot reads too, with all of the server's tools given to it. Copilot asks the
+    /// user through notify_user (its ask_user is off, CopilotStarter), which waits for them far longer than Copilot's
+    /// own limit on a tool call.
+    /// </summary>
     internal static JsonObject Mcp()
     {
         var config = ClaudeMcpConfig.Of();
         foreach (var (_, server) in config[ClaudeMcpConfig.ServersKey]!.AsObject())
         {
             server![Keys.Tools] = new JsonArray("*");
+            server[Keys.ToolTimeout] = (long)PipeTimeouts.QuestionTool.TotalMilliseconds;
         }
         return config;
     }

@@ -68,7 +68,7 @@
 .inbox-tabs button { padding: 7px 0 8px; font-size: var(--title-size); }
 /* A tab's count: the circle is taller than the label's line, and left to it made that line taller, which moved the
    whole row of tabs down when the first count came. Its margins take that height back, so the row stays put. */
-.inbox-tabs button > :is(.tm-need, .tm-done, .tm-error) { margin-block: -2px; position: relative; top: -1px; }
+.inbox-tabs button > :is(.tm-need, .tm-done, .tm-error) { margin-block: -2px; }
 /* A group by status: its name in its colour, at a workspace's 500 over its rows' 400 (css/sidebar.css); its head folds
    it away; its Clear clears what it shows. */
 .inbox-group.needs .inbox-group-fold .name { color: var(--attention); }
@@ -80,6 +80,9 @@
    ends in "…", so it stays clear of the row's ×. A seen finish or error is dimmed. */
 .inbox-where { display: inline-flex; flex: 0 10 auto; align-items: center; gap: 5px; min-width: 0; color: var(--muted); font-size: var(--detail-size); font-weight: 400; white-space: nowrap; }
 .inbox-where-name { overflow: hidden; min-width: 0; text-overflow: ellipsis; }
+/* The workspace's name on the title's baseline: centred, its smaller text landed between two pixels and rounded up on
+   one row and down on the next. The rest of the title line stays centred (its icons). */
+.inbox-title > :is(.name, .inbox-where), .inbox-where > .inbox-where-name { align-self: baseline; }
 .inbox-where .ws-dot { width: 8px; height: 8px; flex: none; }
 .inbox-where:has(.ws-dot) { min-width: 8px; }
 .inbox-seen-note { color: var(--faint); font-size: var(--detail-size); }
@@ -93,7 +96,7 @@
 .inbox-group-fold > svg, .inbox-group-fold .title-icon svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1; color: var(--muted); }
 .inbox-group-fold .title-icon { margin: 0; color: var(--muted); }
 /* Its smaller text centres high beside the name; 1px down sits it on the name's line. */
-.inbox-group-count { position: relative; top: 1px; color: var(--faint); font-size: var(--detail-size); font-weight: 400; font-variant-numeric: tabular-nums; }
+.inbox-group-count { position: relative; top: 0; color: var(--faint); font-size: var(--detail-size); font-weight: 400; font-variant-numeric: tabular-nums; }
 .inbox-group-clear { flex: none; height: 22px; padding: 0 8px; border-radius: 6px; color: var(--muted); font-size: var(--detail-size); }
 .inbox-group-clear:hover, .inbox-group-clear:focus-visible { background: var(--hover); color: var(--text); outline: none; }
 /* Normal, the center closed (js/inboxalert.js): the pane's flash (panes.css) kept within the button, a thin ring and a

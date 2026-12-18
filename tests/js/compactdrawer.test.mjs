@@ -9,7 +9,7 @@ globalThis.window = /** @type {any} */ ({ addEventListener() {}, external: { rec
 globalThis.document = /** @type {any} */ ({ documentElement: { dataset: {} }, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] });
 globalThis.localStorage = /** @type {any} */ ({ getItem: () => null, setItem() {} });
 globalThis.addEventListener = () => {};
-const { drawerHolds, liveRow, typedPrompt, suggestedPrompt, inputLine, inputRow, isMenuPointer } = await import('../../src/Termilly.Desktop/wwwroot/js/compactdrawer.js');
+const { drawerHolds, liveRow, typedPrompt, suggestedPrompt, inputLine, inputRow, isMenuPointer, keyedPanelRow } = await import('../../src/Termilly.Desktop/wwwroot/js/compactdrawer.js');
 
 /**
  * A terminal showing these rows, with no scrollback, and its cursor on a row.
@@ -270,6 +270,46 @@ test('a panel whose rule scrolled just above the screen opens the drawer on the 
   assert.deepEqual(liveRow(/** @type {any} */ ({ view: { term }, agent: { state: 'idle', kind: 'claude', source: 'hooks' } })), { row: 0, menu: true });
 });
 
+// Codex 0.178's /status: a panel with no rule above it, ended by a footer of keys (as on the user's screen).
+const STATUS = ['  Worked for 1m 18s • 07:09', '', '• Model changed to gpt-6.2-astra medium for this session only', '', '',
+  '  >_ Session status                                       v0.178.0', '', '   Overview   Configuration   Session', '',
+  '  Model:               GPT-6.2-Astra (reasoning medium, summaries auto)', '  5h limit:            [███░] 98% left', '', '',
+  '  ←/→ tabs · ↑/↓/j/k select · c copy all · u usage settings · esc close'];
+// Copilot's /mcp: a panel on the whole screen.
+const COPILOT_MCP = [' MCP', ' [Installed (0)]  Online', ' / Filter by name, description, or source…', '', '   +  Add MCP server…',
+  '      Configure a new MCP server', '', '', '', ' ←/→ switch view · ↑/↓ select row · / search · enter add · r refresh · esc close'];
+
+test("a / command's panel with no rule opens the drawer from the blank row above its title, as a list", () => {
+  assert.deepEqual(idleOn(STATUS, 13, 'idle', 'codex'), { row: 4, menu: true });
+  assert.deepEqual(idleOn(COPILOT_MCP, 2, 'idle', 'copilot'), { row: 0, menu: true });
+});
+
+test("Copilot's panels: one between rules over its timeline, one whose footer wraps onto a second row", () => {
+  const agents = [' ● MCP Servers reloaded: 0 servers connected', '', '', '', W, '', ' Custom Agents', '',
+    ' No custom agents found in this workspace yet.', '', '', ' n new agent · ? learn more · esc cancel', '', W];
+  assert.deepEqual(idleOn(agents, 7, 'idle', 'copilot'), { row: 3, menu: true });
+  const sessions = ['  Current  [Sessions]  Issues   Pull requests   Gists', '', ' Source: [All]  Local   Remote', '',
+    '   ❯ ● Session 1                       just now', '', '', ' / search · ↑/↓ navigate · enter open · n new session · e',
+    ' environments · esc cancel'];
+  assert.deepEqual(idleOn(sessions, 8, 'idle', 'copilot'), { row: 0, menu: true });
+});
+
+test("Copilot's plain screen, its prompt between rules, is no panel", () => {
+  const plain = [' ● MCP Servers reloaded', '', '', W, '❯ ', W, ' ← open sidebar · Interactive · / commands · ? help · tab next tab'];
+  assert.deepEqual(idleOn(plain, 4, 'idle', 'copilot'), { row: -1, menu: false });
+});
+
+test("a footer that doesn't say Esc leaves, or the agent's prompt above it, is no panel", () => {
+  const idle = ['• Fixed the date check.', '', '', '› Ask Codex to do anything', '', '  ← for agents · ? for shortcuts'];
+  assert.deepEqual(idleOn(idle, 3, 'idle', 'codex'), { row: -1, menu: false });
+  const working = ['• Working (5s • esc to interrupt)', '', '', '› ', '', '  gpt-5.5 · 80% left'];
+  assert.deepEqual(idleOn(working, 3, 'idle', 'codex'), { row: -1, menu: false });
+  const prompt = ['• Done.', '', '', '› ', '', '  esc to go back'];
+  assert.deepEqual(idleOn(prompt, 3, 'idle', 'codex'), { row: -1, menu: false });
+  const typed = ['• Done.', '', '', '› How does esc close the panel · in Codex?'];
+  assert.deepEqual(idleOn(typed, 3, 'idle', 'codex'), { row: -1, menu: false }, 'words typed at the prompt');
+});
+
 test("Codex drawing a menu a row at a time: its pointer on the first choice, whole or cut off, isn't its input line, though it starts with the same mark", () => {
   assert.equal(isMenuPointer('› 1. Review hooks'), true);
   assert.equal(isMenuPointer('  › 2. Trust all and continue'), true);
@@ -277,4 +317,30 @@ test("Codex drawing a menu a row at a time: its pointer on the first choice, who
   assert.equal(isMenuPointer('›'), true, 'drawn up to its mark');
   assert.equal(isMenuPointer('› 1.'), true, 'drawn up to its number');
   assert.equal(isMenuPointer('› 12 files changed'), false);
+});
+
+/** Copilot's /tasks: a panel in a frame of its own, its keys in the frame's last row (Copilot 1.0.128). */
+const TASKS = [
+  '┃ All five ran successfully.',
+  '',
+  '╭──────────────────────────────────────────╮',
+  '│ Tasks                                    │',
+  '│ ──────────────────────────────────────── │',
+  '│ Subagents                                │',
+  '│  No subagents                            │',
+  '│                                          │',
+  '│ a levels:all · f finished:hidden · esc close │',
+  '╰──────────────────────────────────────────╯',
+];
+
+test('a panel in a frame of its own opens the drawer from the row above the frame, a subscreen too', () => {
+  assert.equal(keyedPanelRow(TASKS), 1);
+  const detail = [...TASKS.slice(0, 8), '│ ↑↓ select · enter open · esc back │', TASKS[9], '', ''];
+  assert.equal(keyedPanelRow(detail), 1);
+  // Its top off the screen: from the screen's top.
+  assert.equal(keyedPanelRow(TASKS.slice(4)), 0);
+});
+
+test('a frame with no keys that leave it is no panel to open on (a welcome box)', () => {
+  assert.equal(keyedPanelRow(['╭──────────╮', '│ Welcome  │', '│ Tips: /help │', '╰──────────╯']), -1);
 });

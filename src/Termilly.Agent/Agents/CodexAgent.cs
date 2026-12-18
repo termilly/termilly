@@ -29,7 +29,7 @@ internal sealed class CodexStarter(ICodexInstall install) : IAgentStarter
     private const int CodexHookTimeoutSeconds = 3;
 
     /// <summary>How long a termilly tool may take: a question for the user (notify_user) waits the longest.</summary>
-    private static readonly int CodexToolTimeoutSeconds = (int)PipeTimeouts.Question.TotalSeconds + 10;
+    private static readonly int CodexToolTimeoutSeconds = (int)PipeTimeouts.QuestionTool.TotalSeconds;
 
     /// <summary>
     /// The -c values that add Termilly's hooks and MCP server to Codex for this run: a hook for each event Termilly

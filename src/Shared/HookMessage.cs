@@ -166,6 +166,8 @@ internal static class PipeTimeouts
     public static readonly TimeSpan Asking = TimeSpan.FromHours(1);
     /// <summary>An agent's question in the notification center waits for the user a working day.</summary>
     public static readonly TimeSpan Question = TimeSpan.FromHours(8);
+    /// <summary>An agent lets a call to Termilly's MCP server take this long: a question outlasts its own wait a little.</summary>
+    public static readonly TimeSpan QuestionTool = Question + TimeSpan.FromSeconds(10);
 
     /// <summary>How long a call to <paramref name="method"/> may take.</summary>
     public static TimeSpan ForApi(string? method) => method switch

@@ -90,3 +90,11 @@ export function inputRowStart(buffer, mark) {
   }
   return text;
 }
+
+/**
+ * Whether an agent's input line is up: the row its input starts on (inputRowStart) starts with its mark. An agent
+ * with no mark always counts as showing it.
+ * @param {any} buffer xterm's active buffer, or none (its terminal not open)
+ * @param {string | null} mark
+ */
+export const showsInputMark = (buffer, mark) => !mark || (buffer ? inputRowStart(buffer, mark) : '').trimStart().startsWith(mark);

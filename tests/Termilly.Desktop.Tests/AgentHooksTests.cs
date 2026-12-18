@@ -80,6 +80,8 @@ public sealed class AgentHooksTests : IDisposable
         Assert.Null(stop["matcher"]);
         Assert.Equal(".*", (string?)hooks["PreToolUse"]![0]!["matcher"]);
         Assert.Equal("*", (string?)CopilotPlugin.Mcp()["mcpServers"]!["termilly"]!["tools"]![0]);
+        // A question for the user (notify_user) waits for them as long as Termilly lets it.
+        Assert.Equal((long)PipeTimeouts.QuestionTool.TotalMilliseconds, (long?)CopilotPlugin.Mcp()["mcpServers"]!["termilly"]!["timeout"]);
     }
 
     // ---- Codex ----

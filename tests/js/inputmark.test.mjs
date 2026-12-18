@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 globalThis.window = /** @type {any} */ ({ addEventListener() {}, external: { receiveMessage() {}, sendMessage() {} } });
 globalThis.document = /** @type {any} */ ({ documentElement: { dataset: {} }, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] });
-const { inputRowStart } = await import('../../src/Termilly.Desktop/wwwroot/js/buffer.js');
+const { inputRowStart, showsInputMark } = await import('../../src/Termilly.Desktop/wwwroot/js/buffer.js');
 
 /** A terminal's buffer showing these rows (wrapped: the row runs on from the one above), its cursor on a row. */
 const bufferOf = (rows, cursorY, wrapped = []) => ({
@@ -36,4 +36,11 @@ test('an indented input line under a row of other text is the input itself', () 
 test('a prompt of many rows is followed back to its first, however long', () => {
   const rows = ['', '› start', ...Array.from({ length: 60 }, () => 'more of the long prompt')];
   assert.equal(inputRowStart(bufferOf(rows, rows.length - 1, rows.map((_, i) => i).slice(2)), '›'), '› start');
+});
+
+test('the input line is up once the cursor row starts with the mark; an agent with no mark always has it', () => {
+  // Copilot resuming: its banner and the session loading, then its input line.
+  assert.equal(showsInputMark(bufferOf(['GitHub Copilot v1.0.128', '', '● Loading session'], 2), '❯'), false);
+  assert.equal(showsInputMark(bufferOf(['GitHub Copilot v1.0.128', '', '❯ '], 2), '❯'), true);
+  assert.equal(showsInputMark(bufferOf(['anything'], 0), null), true);
 });
