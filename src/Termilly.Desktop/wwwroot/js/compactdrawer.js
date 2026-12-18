@@ -63,15 +63,14 @@ function rowsFrom(term, from) {
 }
 
 /** The drawer's row when the view needs none. */
-export const NO_DRAWER = Object.freeze(/** @type {{ row: number, menu: boolean, commands?: boolean }} */ ({ row: -1, menu: false }));
+export const NO_DRAWER = Object.freeze({ row: -1, menu: false });
 
 /**
  * The screen row the drawer opens from (-1 when the view needs none: the agent is working or waits on a question,
- * which the feed and its card show, or it's at its plain empty prompt), whether a list of its own opened it, and
- * whether that's its "/" commands' (printedcommands.js reads what the one picked prints).
+ * which the feed and its card show, or it's at its plain empty prompt), and whether a list of its own opened it.
  * @param {Tab} tab
  * @param {boolean} [starting] the agent hasn't shown its input line yet since it started
- * @returns {{ row: number, menu: boolean, commands?: boolean }}
+ * @returns {{ row: number, menu: boolean }}
  */
 export function liveRow(tab, starting = false) {
   const term = tab.view?.term;
@@ -91,7 +90,7 @@ export function liveRow(tab, starting = false) {
   // Its "/" commands listed by its input line (Copilot's): from the row above the list.
   const buffer = term.buffer.active;
   const commands = agentKind(runningAgent(tab)).listsCommands ? commandListRow(screenRows(term), buffer.cursorY) : -1;
-  if (commands >= 0) return { row: commands, menu: true, commands: true };
+  if (commands >= 0) return { row: commands, menu: true };
   // Words in its input line, as the user typed them (not the hint an empty one shows): from the line above. Not for
   // pictures alone: the prompt box shows those (compactpictures.js). Nor, as the agent starts, for a menu's pointer
   // drawn before the rest of its menu (Codex's hooks review): open for that, the drawer would stay over the menu's card.
