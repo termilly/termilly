@@ -79,8 +79,9 @@
 /* Where a row is from, after its name: a terminal's workspace, or who in a run. It gives way to the name first and
    ends in "…", so it stays clear of the row's ×. A seen finish or error is dimmed. */
 .inbox-where { display: inline-flex; flex: 0 10 auto; align-items: center; gap: 5px; min-width: 0; color: var(--muted); font-size: var(--detail-size); font-weight: 400; white-space: nowrap; }
-/* 1px lower, level with the title beside it. */
-.inbox-where-name { position: relative; top: 1px; overflow: hidden; min-width: 0; text-overflow: ellipsis; }
+.inbox-where-name { overflow: hidden; min-width: 0; text-overflow: ellipsis; }
+/* A workspace's name: 1px lower, level with the title beside it. */
+.ws-dot + .inbox-where-name { position: relative; top: 1px; }
 .inbox-where .ws-dot { width: 8px; height: 8px; flex: none; }
 .inbox-where:has(.ws-dot) { min-width: 8px; }
 .inbox-seen-note { color: var(--faint); font-size: var(--detail-size); }
