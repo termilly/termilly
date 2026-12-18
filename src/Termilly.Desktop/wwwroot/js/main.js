@@ -2,7 +2,7 @@
 // Start-up, host messages, shortcuts, the shell menu and window chrome.
 
 import { PAGE, HOST } from './protocol.js';
-import { send, onHost } from './host.js';
+import { send, onHost, mac } from './host.js';
 import './macwindow.js';
 import './browsermenu.js';
 import './workspacelook.js';
@@ -163,6 +163,13 @@ const MINUS_KEYS = ['Minus', 'NumpadSubtract'];
  * @type {Readonly<Record<string, string>>}
  */
 const ARROWS = Object.freeze({ ArrowLeft: DIRECTION.left, ArrowRight: DIRECTION.right, ArrowUp: DIRECTION.up, ArrowDown: DIRECTION.down });
+/**
+ * Whether a key moves the focus to the pane on that side: Alt+arrows. On macOS Option+Left/Right move a word (as in
+ * any text there), so Cmd+Option+Left/Right move between panes; Option+Up/Down still do too.
+ * @param {KeyboardEvent} e
+ */
+const movesFocus = e => !!ARROWS[e.key] && e.altKey && !e.ctrlKey && !e.shiftKey
+  && (!mac || e.metaKey || e.key === 'ArrowUp' || e.key === 'ArrowDown');
 /** The maximize button's title while the window is maximized. */
 const RESTORE_LABEL = 'Restore';
 /** How long the palette keeps its list of settings before building it again. */
@@ -353,7 +360,6 @@ initMenuBar(runKeyCommand, {
  */
 function runShortcut(e) {
   const altGr = e.getModifierState?.('AltGraph'); // AltGr arrives as Ctrl+Alt; it types characters
-  const alt = e.altKey && !e.ctrlKey;
   const ctrl = e.ctrlKey && !e.shiftKey && !e.altKey;
   const ctrlShift = e.ctrlKey && e.shiftKey && !e.altKey;
   const ctrlAlt = e.ctrlKey && e.altKey && !e.shiftKey && !altGr;
@@ -361,7 +367,7 @@ function runShortcut(e) {
   // The keymap's shortcuts first (Settings › Keyboard); AltGr types characters, so it runs none.
   const id = altGr ? null : commandOf(chordOf(e));
   if (id && runKeyCommand(id, e.target) !== false) return true;
-  if (alt && !e.shiftKey && ARROWS[e.key]) moveFocus(ARROWS[e.key]);
+  if (movesFocus(e)) moveFocus(ARROWS[e.key]);
   // The digit is text; subtracting makes it a number.
   else if (ctrlShift && /^Digit[1-9]$/.test(e.code) && state.profiles[/** @type {any} */ (e.code.slice(DIGIT_CODE.length)) - 1]) {
     newTab({ profile: state.profiles[/** @type {any} */ (e.code.slice(DIGIT_CODE.length)) - 1].id });
