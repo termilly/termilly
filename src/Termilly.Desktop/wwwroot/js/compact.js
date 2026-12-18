@@ -63,6 +63,7 @@ import { wireTypedAnswer, focusTyped, typedDraft, keepTypedDraft } from './compa
 import { stoppedNow } from './compactstop.js';
 import { wireViewMenu, setSelectAll } from './termclipboard.js';
 import { selectWhole, selectFeed, selectInView } from './termselect.js';
+import { followCommands, withPrinted } from './printedcommands.js';
 import { liveRow, typedPrompt, inputLine, inputRow, inputShown, suggestedPrompt, screenRows, rowsWithScrollback, drawerHolds, coverTerminal, isMenuPointer, NO_DRAWER } from './compactdrawer.js';
 import { settling } from './sizesettling.js';
 import { setCovered } from './terminalcover.js';
@@ -81,6 +82,8 @@ import { inHiddenWorkspace } from './workspacelayer.js';
 /** The feed's lines a jump from My prompts can land on (a tool's whole text is its title). */
 /** Who copied a reply, as Clipboard shows it. */
 const REPLY_SOURCE = 'Chat';
+/** How far up the scrollback a block a command printed is read: a long changelog runs off the screen. */
+const PRINTED_ROWS = 200;
 const FINDABLE = '.cv-prompt, .cv-reply, .cv-tool, .cv-thinking';
 const TITLED = '.cv-tool';
 /** How many of its first characters a line is matched by, and how long the one found stays marked (ms). */
@@ -473,6 +476,9 @@ function placeDrawer(tab) {
     && tab.agent?.state !== AGENT_STATE.working && tab.agent?.state !== AGENT_STATE.needsInput
     && drawerHolds(view.term, c.drawerRow ?? -1);
   const live = isCompact(tab) && !c.sendingNow && !card ? liveRow(tab, isStarting(tab)) : NO_DRAWER;
+  // What a command picked from the agent's own "/" list prints, which its session's events don't hold, joins the feed.
+  const printed = () => rowsWithScrollback(view.term, PRINTED_ROWS).rows;
+  if (followCommands(tab, c, printed, live.commands === true, () => placeDrawerSoon(tab))) render(tab);
   const read = live.row < 0 && showsOwnScreen(tab) ? OWN_SCREEN : live;
   // While the size settles the drawer stays as it is, open or closed: what the screen says then isn't to be trusted.
   const changes = (read.row >= 0) !== !!c.drawer;
@@ -1944,12 +1950,13 @@ export function openViewMenu(tab, anchor) {
 /**
  * The host's lines: all of them (the view was switched on, or the session is new), or what changed since. The view
  * keeps as many as the host does, so it shows the same ones when it's switched on again.
+ * @param {Tab} tab
  * @param {CompactState} c
  * @param {import('./protocol.js').Host_compactLines} m
  */
-function takeLines(c, m) {
+function takeLines(tab, c, m) {
   if (m.reset) {
-    c.lines = [...m.lines];
+    c.lines = withPrinted(tab, c.session, m.lines);
     return;
   }
   const at = new Map(c.lines.map((line, i) => [line.key, i]));
@@ -1968,7 +1975,7 @@ onHost(HOST.compactLines, m => {
   if (m.session !== c.session) return; // an answer for a session the view has left
   // Asked before the lines are taken in: they join the ones known.
   const stop = !m.reset && stoppedNow(c.lines, m.lines);
-  takeLines(c, m);
+  takeLines(tab, c, m);
   if (stop) stopped(tab);
   render(tab);
 });
