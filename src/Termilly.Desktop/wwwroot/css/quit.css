@@ -1,0 +1,12 @@
+/* The quit question while terminals still run (js/quit.js, js/quitlist.js): each under its workspace, with what it
+   does and Show. */
+.dialog.confirm.quit { width: 520px; }
+.qt-list { max-height: 260px; margin: 8px 0 4px; padding: 4px 0; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); list-style: none; }
+.qt-row { display: flex; gap: 8px; align-items: center; min-height: 30px; padding: 0 10px; }
+.qt-name { flex: 1; min-width: 0; overflow: hidden; color: var(--text); text-overflow: ellipsis; white-space: nowrap; }
+.qt-what { flex: none; color: var(--muted); white-space: nowrap; }
+.qt-what code { font-family: var(--mono); font-size: var(--detail-size); }
+.qt-waits { color: var(--attention); }
+.qt-show { flex: none; margin-left: 4px; }
+.qt-group { padding: 6px 10px 2px; color: var(--muted); font-size: var(--detail-size); }
+.qt-group:not(:first-child) { margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--border); }
