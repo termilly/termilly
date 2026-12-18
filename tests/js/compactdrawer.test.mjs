@@ -284,6 +284,21 @@ test("a / command's panel with no rule opens the drawer from the blank row above
   assert.deepEqual(idleOn(COPILOT_MCP, 2, 'idle', 'copilot'), { row: 0, menu: true });
 });
 
+test("Copilot's panels: one between rules over its timeline, one whose footer wraps onto a second row", () => {
+  const agents = [' ● MCP Servers reloaded: 0 servers connected', '', '', '', W, '', ' Custom Agents', '',
+    ' No custom agents found in this workspace yet.', '', '', ' n new agent · ? learn more · esc cancel', '', W];
+  assert.deepEqual(idleOn(agents, 7, 'idle', 'copilot'), { row: 3, menu: true });
+  const sessions = ['  Current  [Sessions]  Issues   Pull requests   Gists', '', ' Source: [All]  Local   Remote', '',
+    '   ❯ ● Session 1                       just now', '', '', ' / search · ↑/↓ navigate · enter open · n new session · e',
+    ' environments · esc cancel'];
+  assert.deepEqual(idleOn(sessions, 8, 'idle', 'copilot'), { row: 0, menu: true });
+});
+
+test("Copilot's plain screen, its prompt between rules, is no panel", () => {
+  const plain = [' ● MCP Servers reloaded', '', '', W, '❯ ', W, ' ← open sidebar · Interactive · / commands · ? help · tab next tab'];
+  assert.deepEqual(idleOn(plain, 4, 'idle', 'copilot'), { row: -1, menu: false });
+});
+
 test("a footer that doesn't say Esc leaves, or the agent's prompt above it, is no panel", () => {
   const idle = ['• Fixed the date check.', '', '', '› Ask Codex to do anything', '', '  ← for agents · ? for shortcuts'];
   assert.deepEqual(idleOn(idle, 3, 'idle', 'codex'), { row: -1, menu: false });

@@ -187,15 +187,19 @@ const NUMBERED_POINTER = /^[>›❯]\s*\d+\./;
  */
 export function keyedPanelRow(rows) {
   let footer = rows.length - 1;
-  while (footer >= 0 && !rows[footer].trim()) footer--;
+  // Under a rule that closes it, as Copilot draws its /agent panel.
+  while (footer >= 0 && (!rows[footer].trim() || isRule(rows[footer]))) footer--;
   if (footer < 0 || !LEAVE_KEY.test(rows[footer]) || !rows[footer].includes(KEY_PARTING)) return -1;
-  let top = footer;
+  // The footer may wrap onto more rows; the blank rows between it and the panel's body don't part them.
+  let keys = footer;
+  while (keys > 0 && rows[keys - 1].trim()) keys--;
+  let top = keys;
   let blanks = 0;
-  for (let y = footer - 1; y >= 0 && blanks < PANEL_GAP_ROWS; y--) {
+  for (let y = keys - 1; y >= 0 && blanks < PANEL_GAP_ROWS; y--) {
     if (rows[y].trim()) {
       top = y;
       blanks = 0;
-    } else if (top < footer) blanks++;
+    } else if (top < keys) blanks++;
   }
   if (rows.slice(top, footer + 1).some(row => MARK_AND_SPACE.test(row) && !NUMBERED_POINTER.test(row))) return -1;
   return Math.max(0, top - 1);
