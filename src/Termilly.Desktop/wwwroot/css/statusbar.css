@@ -226,6 +226,9 @@ button.sb-item:hover, button.sb-item.open { background: var(--hover); color: var
 .cv-done.reviewed .cv-done-state, .cv-done.reviewing.asks .cv-done-state { color: var(--attention); }
 .cv-done-said { color: var(--text); }
 .cv-done-notes { max-height: 12em; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* The agent stopped with an error, and why (js/compactstopped.js). */
+.cv-stopped { margin: 8px 0 4px; color: var(--danger-text); font-size: .92em; overflow-wrap: anywhere; }
+.cv-stopped .cv-open-terminal { font-size: inherit; }
 .cv-working { display: flex; align-items: center; gap: 8px; margin: 8px 0 4px; color: var(--accent); font-size: .92em; }
 .cv-working i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--accent-fill); animation: cv-pulse 1.4s infinite; }
 /* The prompt box and the status bar under it are one floor: no box, one hairline over it, and how the agent is

@@ -8,6 +8,7 @@ import { agentNamedTask } from './taskname.js';
 import { recordReport } from './agentturns.js';
 import { askedSince } from './inboxanswered.js';
 import { PROGRAM_STATE, readProgramStatus } from './programstatus.js';
+import { errorOnScreen } from './agenterror.js';
 import { agentChanged, emit, EVENTS, runsClaude } from './store.js';
 import { send } from './host.js';
 import { PAGE } from './protocol.js';
@@ -20,6 +21,14 @@ const STATE_OF = Object.freeze({
   [PROGRAM_STATE.done]: AGENT_STATE.done,
   [PROGRAM_STATE.error]: AGENT_STATE.error,
 });
+
+/**
+ * How long an error reported with no reason waits for the agent to print it, in milliseconds: the report comes as the
+ * agent draws, before the line that says why.
+ */
+const ERROR_READ_MS = 300;
+/** @type {WeakMap<Tab, number>} each terminal's error report waiting for its reason (a later report drops it) */
+const errorsWaiting = new WeakMap();
 
 /**
  * An agent reported in. The first report after it starts takes back the dot its own start drew: a resumed Claude Code
@@ -58,6 +67,33 @@ export function programReported(tab, data) {
   const status = readProgramStatus(data);
   if (!status) return;
   if (status.id !== null) return sessionRecorded(tab, status);
+  errorsWaiting.delete(tab);
+  // An error with no reason (Copilot's): the reason it prints goes with it, to the notification and the Chat view.
+  if (status.state === PROGRAM_STATE.error && !status.message && tab.view?.term) return readReasonFirst(tab, status);
+  stateReported(tab, status);
+}
+
+/**
+ * Reports the error once the agent has printed why, as its message (or with none, when no error line shows).
+ * @param {Tab} tab
+ * @param {import('./programstatus.js').ProgramStatus} status
+ */
+function readReasonFirst(tab, status) {
+  const waiting = (errorsWaiting.get(tab) ?? 0) + 1;
+  errorsWaiting.set(tab, waiting);
+  setTimeout(() => {
+    if (errorsWaiting.get(tab) !== waiting || othersSpeak(tab) || !tab.view?.term) return;
+    errorsWaiting.delete(tab);
+    stateReported(tab, { ...status, message: errorOnScreen(tab.view.term) });
+  }, ERROR_READ_MS);
+}
+
+/**
+ * The program's own state, as it reported it.
+ * @param {Tab} tab
+ * @param {import('./programstatus.js').ProgramStatus} status
+ */
+function stateReported(tab, status) {
   if (status.state === PROGRAM_STATE.clear) return programLeft(tab);
   const agent = status.app ? AGENTS[status.app] : null;
   if (!status.app || !agent?.status || !leavingShows(tab, status.app)) return;

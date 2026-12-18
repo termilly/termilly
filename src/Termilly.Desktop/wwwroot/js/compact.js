@@ -57,6 +57,7 @@ import { workersHtml, wireWorkers } from './workercards.js';
 import { questionsHtml, waitingIn, wireQuestions, questionKey } from './compactquestions.js';
 import { watchQuestions } from './questions.js';
 import { setupHtml, wireSetup } from './worktreesetup.js';
+import { stoppedHtml } from './compactstopped.js';
 import { doneHtml, wireDone } from './worktreedone.js';
 import { cardKey } from './compactcardkeys.js';
 import { wireTypedAnswer, focusTyped, typedDraft, keepTypedDraft } from './compactanswer.js';
@@ -1192,8 +1193,8 @@ function draw(tab) {
   const following = isFollowing(feed);
   const parts = c.lines.length || waitsForAnswer(tab) ? linesParts(c.lines, lineLinks(tab, c.lines, () => render(tab)), howDrawn(tab), c.made) : null;
   const rest = parts
-    ? `${workersHtml(tab)}${setupHtml(tab)}${doneHtml(tab)}${workingHtml(tab)}${askedHtml(tab)}`
-    : `${setupHtml(tab) || emptyHtml(tab)}${workersHtml(tab)}${doneHtml(tab)}${askedHtml(tab)}`;
+    ? `${workersHtml(tab)}${setupHtml(tab)}${doneHtml(tab)}${workingHtml(tab)}${askedHtml(tab)}${stoppedNote(tab)}`
+    : `${setupHtml(tab) || emptyHtml(tab)}${workersHtml(tab)}${doneHtml(tab)}${askedHtml(tab)}${stoppedNote(tab)}`;
   // Drawn again only when it changed: new elements under a pressed mouse button would lose its click (a press on a
   // card moves the focus about, which draws the view again), and a selection in the feed would be lost.
   if (feedDiffers(feed, parts, rest)) {
@@ -1890,6 +1891,9 @@ function workingHtml(tab) {
   // note that what it shows is in the terminal (an update it runs).
   return startMenu(tab) || isStarting(tab) ? startingHtml(tab, name) : '';
 }
+
+/** @param {Tab} tab */
+const stoppedNote = tab => stoppedHtml(tab, escapeHtml(agentKind(runningAgent(tab)).short));
 
 /**
  * The feed before the session has anything in it.
