@@ -44,9 +44,9 @@ const DARK_TERMINAL = {
   cursor: '#e6e6e6',
   cursorAccent: '#0a0a0a',
   selectionBackground: 'rgba(139, 123, 255, 0.32)',
-  scrollbarSliderBackground: 'rgba(255, 255, 255, 0.10)',
-  scrollbarSliderHoverBackground: 'rgba(255, 255, 255, 0.18)',
-  scrollbarSliderActiveBackground: 'rgba(255, 255, 255, 0.24)',
+  scrollbarSliderBackground: 'rgba(255, 255, 255, 0.35)',
+  scrollbarSliderHoverBackground: 'rgba(255, 255, 255, 0.5)',
+  scrollbarSliderActiveBackground: 'rgba(255, 255, 255, 0.6)',
   overviewRulerBorder: 'rgba(0, 0, 0, 0)', // the strip of marks needs no edge line (xterm doesn't parse 'transparent')
   black: '#0a0a0a', red: '#ff7b72', green: '#7ee787', yellow: '#f2cc60',
   blue: '#79c0ff', magenta: '#d2a8ff', cyan: '#76e3ea', white: '#d9d9d9',
@@ -61,9 +61,9 @@ const LIGHT_TERMINAL = {
   cursor: '#1f2328',
   cursorAccent: '#ffffff',
   selectionBackground: 'rgba(109, 92, 240, 0.22)',
-  scrollbarSliderBackground: 'rgba(0, 0, 0, 0.12)',
-  scrollbarSliderHoverBackground: 'rgba(0, 0, 0, 0.2)',
-  scrollbarSliderActiveBackground: 'rgba(0, 0, 0, 0.28)',
+  scrollbarSliderBackground: 'rgba(0, 0, 0, 0.35)',
+  scrollbarSliderHoverBackground: 'rgba(0, 0, 0, 0.5)',
+  scrollbarSliderActiveBackground: 'rgba(0, 0, 0, 0.6)',
   overviewRulerBorder: 'rgba(0, 0, 0, 0)',
   black: '#24292f', red: '#cf222e', green: '#116329', yellow: '#8a5d00',
   blue: '#0969da', magenta: '#8250df', cyan: '#1b7c83', white: '#6e7781',
@@ -198,9 +198,9 @@ const ALPHA = Object.freeze({
   mark: 0.3,
   hit: 0.1,
   selection: { dark: 0.32, light: 0.22 },
-  scrollbar: 0.12,
-  scrollbarHover: 0.2,
-  scrollbarActive: 0.28,
+  scrollbar: 0.35, // fainter, the thumb can't be told from a light theme's background
+  scrollbarHover: 0.5,
+  scrollbarActive: 0.6,
 });
 
 /** @param {string} hex @param {number} a */
