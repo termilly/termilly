@@ -20,8 +20,6 @@ public partial class OptionsPage : UserControl
         PathCommand.IsChecked = options.PathCommand;
         Agent.IsChecked = options.AgentIntegration;
         SignIn.IsChecked = options.BackgroundAtSignIn;
-        Download.IsChecked = !options.PreferIncluded;
-        Included.IsChecked = options.PreferIncluded;
 
         void Scope(bool all)
         {
@@ -60,6 +58,5 @@ public partial class OptionsPage : UserControl
         options.PathCommand = PathCommand.IsChecked == true;
         options.AgentIntegration = Agent.IsChecked == true;
         options.BackgroundAtSignIn = SignIn.IsChecked == true;
-        options.PreferIncluded = Included.IsChecked == true;
     }
 }

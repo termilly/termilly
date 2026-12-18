@@ -53,25 +53,14 @@
             </Border>
             <Border Style="{StaticResource Row}">
                 <DockPanel>
-                    <CheckBox x:Name="Agent" DockPanel.Dock="Right" Style="{StaticResource Switch}" AutomationProperties.Name="Claude Code integration" />
-                    <TextBlock Style="{StaticResource Name}" Text="Claude Code integration" VerticalAlignment="Center" />
-                </DockPanel>
-            </Border>
-            <Border Style="{StaticResource Row}">
-                <DockPanel>
-                    <CheckBox x:Name="SignIn" DockPanel.Dock="Right" Style="{StaticResource Switch}" AutomationProperties.Name="Keep shells running at sign-in" />
-                    <TextBlock Style="{StaticResource Name}" Text="Keep shells running at sign-in" VerticalAlignment="Center" />
+                    <CheckBox x:Name="Agent" DockPanel.Dock="Right" Style="{StaticResource Switch}" AutomationProperties.Name="Agent integration" />
+                    <TextBlock Style="{StaticResource Name}" Text="Agent integration" VerticalAlignment="Center" />
                 </DockPanel>
             </Border>
             <Border Style="{StaticResource Row}" BorderThickness="0">
                 <DockPanel>
-                    <Border Style="{StaticResource SegBox}" DockPanel.Dock="Right">
-                        <StackPanel Orientation="Horizontal">
-                            <RadioButton x:Name="Download" Style="{StaticResource Seg}" GroupName="Prereq" Content="Download" />
-                            <RadioButton x:Name="Included" Style="{StaticResource Seg}" GroupName="Prereq" Content="Included" />
-                        </StackPanel>
-                    </Border>
-                    <TextBlock Style="{StaticResource Name}" Text=".NET and WebView2, if missing" VerticalAlignment="Center" />
+                    <CheckBox x:Name="SignIn" DockPanel.Dock="Right" Style="{StaticResource Switch}" AutomationProperties.Name="Keep shells running at sign-in" />
+                    <TextBlock Style="{StaticResource Name}" Text="Keep shells running at sign-in" VerticalAlignment="Center" />
                 </DockPanel>
             </Border>
 
