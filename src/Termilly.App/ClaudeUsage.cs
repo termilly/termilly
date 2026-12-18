@@ -141,7 +141,12 @@ internal sealed class TranscriptUsage : IUsageReader
         {
             _window = requested.Contains(LongContextMark, StringComparison.OrdinalIgnoreCase) ? LongContextWindow : DefaultContextWindow;
         }
-        _window = Math.Max(_window, _context); // a window we guessed too small
+        // More than the guessed window: the model has the larger one, as Opus 5.5 does without "[1m]" in its name. Taking
+        // the context itself as the window would show it full.
+        if (_context > _window)
+        {
+            _window = Math.Max(LongContextWindow, _context);
+        }
         _version = Str(root, Fields.Version) ?? _version;
         // Not the transcript's gitBranch: Claude Code writes "HEAD" for a folder that isn't a repo.
         _cwd = Str(root, Fields.Cwd) ?? _cwd;

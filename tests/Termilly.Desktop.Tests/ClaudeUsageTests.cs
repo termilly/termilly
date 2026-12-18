@@ -40,6 +40,11 @@ public sealed class ClaudeUsageTests : IDisposable
     public void A_1m_model_has_the_larger_context_window() =>
         Assert.Equal(1_000_000, Read(Reply("m1", 1, 1, 1, 1, "claude-opus-5-5[1m]")).ContextWindow);
 
+    // Opus 5.5 has the 1M window without "[1m]" in its name: more context than 200k means the larger window, not a full one.
+    [Fact]
+    public void More_context_than_the_guessed_window_means_the_1m_window() =>
+        Assert.Equal(1_000_000, Read(Reply("m1", 10, 10_000, 250_000, 5)).ContextWindow);
+
     [Fact]
     public void Subagent_replies_are_left_out() =>
         Assert.Equal(5, Read(Reply("m1", 1, 1, 1, 5), Reply("m2", 1, 1, 1, 500, side: true)).Output);
