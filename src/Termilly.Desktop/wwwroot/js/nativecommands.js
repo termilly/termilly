@@ -18,6 +18,21 @@ const ENTER = '\r';
  * key was; keys: the terminal's key listener
  */
 
+/** Copilot's input box: its top edge (▄▄▄, after the bar's end ╻), its line behind the bar ┃, its bottom edge. */
+const BOX_TOP = /^\s*╻?▄{4,}/;
+const EMPTY_LINE = /^\s*┃\s*$/;
+const BOX_BOTTOM = /^\s*╹?▀{4,}/;
+
+/**
+ * Whether the screen ends with Copilot's input box, nothing in its line: it has no "❯" there to read it by
+ * (compactdrawer.js inputEmpty), only the bar down its left.
+ * @param {string[]} rows the screen's rows
+ */
+export function emptyInputBox(rows) {
+  const bottom = rows.findLastIndex(row => BOX_BOTTOM.test(row));
+  return bottom >= 2 && EMPTY_LINE.test(rows[bottom - 1]) && BOX_TOP.test(rows[bottom - 2]);
+}
+
 /** @type {WeakMap<Tab, Shown>} */
 const shown = new WeakMap();
 

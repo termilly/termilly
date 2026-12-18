@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-const { showCommands, commandsShown } = await import('../../src/Termilly.Desktop/wwwroot/js/nativecommands.js');
+const { showCommands, commandsShown, emptyInputBox } = await import('../../src/Termilly.Desktop/wwwroot/js/nativecommands.js');
 
 /** A terminal whose keys the test presses, and a clock it moves. */
 function setUp() {
@@ -54,4 +54,12 @@ test('a whole command sent from the box keeps what it printed till a key, though
   clock.now += 10;
   listener('\x1b');
   assert.equal(commandsShown(tab, true, now), false);
+});
+
+test('Copilot\'s empty input box is read by its edges and bar', () => {
+  const box = line => ['┃ ● Changelog for v1.0.128', '', ' ~        Session: 4.48 AIC used', '╻▄▄▄▄▄▄▄▄▄▄', line, '╹▀▀▀▀▀▀▀▀▀▀ / commands · ? help'];
+  assert.equal(emptyInputBox(box('┃ ')), true);
+  assert.equal(emptyInputBox(box('┃ /changelog')), false);
+  // A panel in the box's place (/tasks).
+  assert.equal(emptyInputBox(['╭──────╮', '│ Tasks │', '│ esc close │', '╰──────╯']), false);
 });

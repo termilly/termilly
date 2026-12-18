@@ -64,7 +64,7 @@ import { stoppedNow } from './compactstop.js';
 import { wireViewMenu, setSelectAll } from './termclipboard.js';
 import { selectWhole, selectFeed, selectInView } from './termselect.js';
 import { liveRow, typedPrompt, inputLine, inputRow, inputShown, suggestedPrompt, screenRows, rowsWithScrollback, drawerHolds, coverTerminal, isMenuPointer, inputEmpty, NO_DRAWER } from './compactdrawer.js';
-import { showCommands, commandsShown } from './nativecommands.js';
+import { showCommands, commandsShown, emptyInputBox } from './nativecommands.js';
 import { BOX_KEY } from './compactkeyrules.js';
 import { settling } from './sizesettling.js';
 import { setCovered } from './terminalcover.js';
@@ -475,7 +475,7 @@ function placeDrawer(tab) {
     && tab.agent?.state !== AGENT_STATE.working && tab.agent?.state !== AGENT_STATE.needsInput
     && drawerHolds(view.term, c.drawerRow ?? -1);
   // The agent's "/" commands, screens of its own: its whole terminal till the user is done (nativecommands.js).
-  const own = isCompact(tab) && commandsShown(tab, inputEmpty(view.term), Date.now);
+  const own = isCompact(tab) && commandsShown(tab, inputEmpty(view.term) || emptyInputBox(screenRows(view.term)), Date.now);
   const live = own ? WHOLE_SCREEN : isCompact(tab) && !c.sendingNow && !card ? liveRow(tab, isStarting(tab)) : NO_DRAWER;
   const read = live.row < 0 && showsOwnScreen(tab) ? OWN_SCREEN : live;
   // While the size settles the drawer stays as it is, open or closed: what the screen says then isn't to be trusted.
