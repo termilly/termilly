@@ -11,7 +11,7 @@ import { PAGE } from './protocol.js';
 import { state, on, emit, runningAgent, EVENTS } from './store.js';
 import { agentKind } from './agentkinds.js';
 import { startingAgent, coverTitle, drawCover, removeCover, showDidntStart } from './agentstart.js';
-import { atPrompt } from './buffer.js';
+import { atPrompt, showsInputMark } from './buffer.js';
 import { resumeStep } from './startuplog.js';
 
 /** Typed this long ago and still at a prompt: once more. */
@@ -320,8 +320,9 @@ const MAX_SETTLE_MS = 20_000;
 const settling = new WeakMap();
 
 /**
- * Ends the resume once the agent's screen has been still for a moment (or after MAX_SETTLE_MS), after it has changed
- * from what it showed as the resume command began: an agent that loads silently first isn't taken for one that's back.
+ * Ends the resume once the agent's screen has been still for a moment with its input line up (or after MAX_SETTLE_MS),
+ * after it has changed from what it showed as the resume command began: an agent that loads silently first isn't taken
+ * for one that's back.
  * anyScreen: it changed nothing for long already, so the quiet alone counts.
  * @param {Tab} tab
  * @param {{ anyScreen?: boolean }} [how]
@@ -344,14 +345,21 @@ function settle(tab, { anyScreen = false } = {}) {
     stop();
     done(tab, true);
   };
+  // An agent with an input line is back once that shows: Copilot goes quiet for seconds while it loads a session, and
+  // a prompt typed then is spoiled. One that never shows it is let go at MAX_SETTLE_MS, as before.
+  const mark = tab.resuming ? agentKind(tab.resuming.kind).inputMark : null;
+  const ready = () => showsInputMark(term.buffer.active, mark);
+  const quietThenBack = () => {
+    if (ready()) back();
+  };
   const before = startScreens.get(tab);
   const drawn = () => anyScreen || before === undefined || changedSince(term, before);
   const writes = term.onWriteParsed(() => {
     clearTimeout(quiet);
-    if (drawn()) quiet = window.setTimeout(back, QUIET_MS);
+    if (drawn()) quiet = window.setTimeout(quietThenBack, QUIET_MS);
   });
   const cap = window.setTimeout(back, MAX_SETTLE_MS);
-  if (drawn()) quiet = window.setTimeout(back, QUIET_MS);
+  if (drawn()) quiet = window.setTimeout(quietThenBack, QUIET_MS);
   settling.set(tab, stop);
 }
 
