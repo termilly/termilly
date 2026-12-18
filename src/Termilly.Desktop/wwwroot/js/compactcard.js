@@ -350,8 +350,11 @@ export function copilotMenu(lines) {
   const { choices, end } = choicesFrom(content, first);
   if (end !== content.length - 1 || choices.filter(choice => choice.picked).length !== 1 ||
       choices.some((choice, i) => Number(choice.key) !== i + 1)) return null;
-  const title = content[0].trim();
-  const context = content.slice(1, first).map(row => clean(row).trim())
+  // A narrow terminal wraps the title: it's every row down to the rule Copilot draws under it.
+  const rule = content.slice(0, first).findIndex(row => /^─+$/.test(row.trim()));
+  const titleRows = rule > 0 ? rule : 1;
+  const title = content.slice(0, titleRows).map(row => row.trim()).join(' ');
+  const context = content.slice(titleRows, first).map(row => clean(row).trim())
     .filter(row => row && !/^[╭╮╰╯─]+$/.test(row));
   // Copilot takes no answer while part of what it asks is out of sight: it says so under what shows.
   const blocked = content.some(row => COPILOT_UNSEEN.test(row));

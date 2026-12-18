@@ -527,3 +527,15 @@ test('a Copilot choice wrapped onto a row of its own, at the choices\' indent, i
   ]);
   assert.deepEqual(menu?.context, ['npm run check', 'Do you want to run this command?']);
 });
+
+test('in a narrow terminal a Copilot title wrapped over rows is whole, up to the rule under it', () => {
+  const rows = ['╭────╮', '│ Run JavaScript and repository quality │', '│ checks │', '│ ──────────── │', '│ │',
+    '│ ╭────╮ │', '│ │ npm run check │ │', '│ ╰────╯ │', '│ Do you want to run this command? │',
+    '│ ❯ 1. Yes │', '│   2. Yes, and don\'t ask again for │', '│   `npm run` in this repo │',
+    '│   3. No, and tell Copilot what to do │', '│   differently (Esc to stop) │',
+    '│ ↑/↓ to navigate · enter to select · │', '│ esc to cancel │', '╰────╯'];
+  const menu = copilotMenu(rows);
+  assert.equal(menu?.title, 'Run JavaScript and repository quality checks');
+  assert.deepEqual(menu?.context, ['npm run check', 'Do you want to run this command?']);
+  assert.equal(menu?.choices[1].label, 'Yes, and don\'t ask again for `npm run` in this repo');
+});
