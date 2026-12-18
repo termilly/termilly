@@ -37,10 +37,10 @@
 :root[data-os="mac"] .detached-window .mac-lights { margin: 0 10px 0 0; }
 :root[data-os="mac"] .edge { display: none; }
 
-/* macOS: the title bars look like the system's. Its toolbars set groups of buttons apart with space, not lines: the
-   dividers keep their room and lose their line. */
-:root[data-os="mac"] :is(#titlebar .separator, .detached-controls > .separator),
-:root[data-os="mac"] :is(.tool-group + .toolbar:not(.tool-group), .toolbar:not(.tool-group) + .tool-group)::before { background: none; }
+/* macOS: the title bars look like the system's, whose toolbars have no lines between buttons: the dividers go, and
+   the buttons they set apart stand together. */
+:root[data-os="mac"] :is(#titlebar .separator, .detached-controls > .separator) { display: none; }
+:root[data-os="mac"] :is(.tool-group + .toolbar:not(.tool-group), .toolbar:not(.tool-group) + .tool-group)::before { width: 0; height: 0; margin: 0; background: none; }
 /* A window not in use greys its title bar's buttons and icons, as the system greys its lights (js/macwindow.js marks
    the main window, js/windows.js a window of its own). Its title already dims. */
 :root[data-os="mac"] #titlebar :is(.tool, .searchbox, .crumb, .brand),
