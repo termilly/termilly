@@ -9,7 +9,7 @@ globalThis.window = /** @type {any} */ ({ addEventListener() {}, external: { rec
 globalThis.document = /** @type {any} */ ({ documentElement: { dataset: {} }, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] });
 globalThis.localStorage = /** @type {any} */ ({ getItem: () => null, setItem() {} });
 globalThis.addEventListener = () => {};
-const { drawerHolds, liveRow, typedPrompt, suggestedPrompt, inputLine, inputRow, isMenuPointer } = await import('../../src/Termilly.Desktop/wwwroot/js/compactdrawer.js');
+const { drawerHolds, liveRow, typedPrompt, suggestedPrompt, inputLine, inputRow, isMenuPointer, keyedPanelRow } = await import('../../src/Termilly.Desktop/wwwroot/js/compactdrawer.js');
 
 /**
  * A terminal showing these rows, with no scrollback, and its cursor on a row.
@@ -317,4 +317,30 @@ test("Codex drawing a menu a row at a time: its pointer on the first choice, who
   assert.equal(isMenuPointer('›'), true, 'drawn up to its mark');
   assert.equal(isMenuPointer('› 1.'), true, 'drawn up to its number');
   assert.equal(isMenuPointer('› 12 files changed'), false);
+});
+
+/** Copilot's /tasks: a panel in a frame of its own, its keys in the frame's last row (Copilot 1.0.128). */
+const TASKS = [
+  '┃ All five ran successfully.',
+  '',
+  '╭──────────────────────────────────────────╮',
+  '│ Tasks                                    │',
+  '│ ──────────────────────────────────────── │',
+  '│ Subagents                                │',
+  '│  No subagents                            │',
+  '│                                          │',
+  '│ a levels:all · f finished:hidden · esc close │',
+  '╰──────────────────────────────────────────╯',
+];
+
+test('a panel in a frame of its own opens the drawer from the row above the frame, a subscreen too', () => {
+  assert.equal(keyedPanelRow(TASKS), 1);
+  const detail = [...TASKS.slice(0, 8), '│ ↑↓ select · enter open · esc back │', TASKS[9], '', ''];
+  assert.equal(keyedPanelRow(detail), 1);
+  // Its top off the screen: from the screen's top.
+  assert.equal(keyedPanelRow(TASKS.slice(4)), 0);
+});
+
+test('a frame with no keys that leave it is no panel to open on (a welcome box)', () => {
+  assert.equal(keyedPanelRow(['╭──────────╮', '│ Welcome  │', '│ Tips: /help │', '╰──────────╯']), -1);
 });

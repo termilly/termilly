@@ -10,6 +10,7 @@ import { runningAgent } from './store.js';
 import { agentKind } from './agentkinds.js';
 import { onlyPictures, picturesOf } from './pictureline.js';
 import { commandListRow } from './commandlist.js';
+import { bottomFrame } from './framedpanel.js';
 
 /** A picture at the start of the input line, as both agents show one. */
 const PICTURE_START = /^\[Image #\d+\]/;
@@ -190,6 +191,12 @@ const NUMBERED_POINTER = /^[>›❯]\s*\d+\./;
  * @param {string[]} rows the screen's rows
  */
 export function keyedPanelRow(rows) {
+  // In a frame of its own (Copilot's /tasks, the screens its menus open): from the row above the frame's top.
+  const frame = bottomFrame(rows);
+  if (frame) {
+    const keys = frame.inner.findLast(row => row.trim()) ?? '';
+    return LEAVE_KEY.test(keys) && keys.includes(KEY_PARTING) ? Math.max(0, frame.top - 1) : -1;
+  }
   let footer = rows.length - 1;
   // Under a rule that closes it, as Copilot draws its /agent panel.
   while (footer >= 0 && (!rows[footer].trim() || isRule(rows[footer]))) footer--;
