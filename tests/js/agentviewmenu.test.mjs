@@ -18,15 +18,19 @@ test('the view picker is in one place, the title bar: the message line has none'
   assert.match(source('header.js'), /class="pane-btn view-btn"/);
 });
 
-const menuOf = (shown, amount, picked = []) => viewMenuItems({ shown, amount, style: agentStyle.terminals, onView: v => picked.push(v), onStyle: st => picked.push(st) });
+const menuOf = (shown, amount, picked = []) => viewMenuItems({ shown, amount, style: agentStyle.terminals, onView: v => picked.push(v), onStyle: st => picked.push(st), onEditOutput: () => picked.push('edit') });
 const rowsOf = items => items.filter(item => typeof item === 'object' && item.label);
 
-test('the menu: View (Termilly, Native), then Show (Minimal, Full, Custom), then the style, the ones on picked', () => {
+test('the menu: View (Termilly, Native), then Show (Minimal, Full, Custom), Modify agent output, then the style, the ones on picked', () => {
   const picked = [];
   const items = menuOf(agentView.custom, agentView.custom, picked);
-  assert.deepEqual(rowsOf(items).map(i => i.label), ['View', 'Chat', 'Native', 'Show', 'Minimal', 'Full', 'Custom', 'Style: Small terminals']);
+  assert.deepEqual(rowsOf(items).map(i => i.label), ['View', 'Chat', 'Native', 'Show', 'Minimal', 'Full', 'Custom', 'Modify agent output', 'Style: Small terminals']);
   assert.deepEqual(rowsOf(items).filter(i => i.heading).map(i => i.label), ['View', 'Show']);
   const row = label => items.find(i => i.label === label);
+  const at = label => items.findIndex(i => i.label === label);
+  assert.equal(items[at('Custom') + 1], items[at('Native') + 1], 'a line between Custom and Modify agent output');
+  row('Modify agent output').action();
+  assert.deepEqual(picked.splice(0), ['edit']);
   assert.deepEqual(['Chat', 'Native', 'Minimal', 'Full', 'Custom'].map(l => row(l).picked), [true, false, false, false, true]);
   assert.ok(['Minimal', 'Full', 'Custom'].every(l => !row(l).disabled));
   row('Full').action();
@@ -34,12 +38,11 @@ test('the menu: View (Termilly, Native), then Show (Minimal, Full, Custom), then
   assert.deepEqual(picked, [agentView.detailed, agentView.full]);
 });
 
-test('Margin keeps its picture and the other styles use Draft icons', () => {
+test('every style shows its picture from Settings', () => {
   const picked = [];
   const styles = menuOf(agentView.minimal, agentView.minimal, picked).find(i => i.label?.startsWith('Style')).submenu();
   assert.deepEqual(styles.map(s => s.label), ['Margin', 'Thread', 'Chapters', 'Small terminals']);
-  assert.match(styles[0].icon, /class="style-pic"><svg viewBox="0 0 96 48"/);
-  for (const s of styles.slice(1)) assert.match(s.icon, /class="draft-icon"/);
+  for (const s of styles) assert.match(s.icon, /class="style-pic"><svg viewBox="0 0 96 48"/);
   for (const s of styles) assert.match(s.pickHint, /class="draft-icon"/);
   assert.equal(styles.find(s => s.label === 'Small terminals').picked, true);
   styles.find(s => s.label === 'Thread').action();
@@ -54,6 +57,7 @@ test('on Native: Show is greyed with the amount Termilly comes back in, no Style
   assert.ok(['Minimal', 'Full', 'Custom'].every(l => row(l).disabled));
   assert.equal(row('Full').picked, true);
   assert.equal(items.some(i => i.label?.startsWith('Style')), false);
+  assert.ok(row('Modify agent output'), 'agent output can be changed from Native too');
   assert.notEqual(items.at(-1), 'separator', 'the menu does not end in a line');
   row('Chat').action();
   assert.deepEqual(picked, [agentView.detailed]);

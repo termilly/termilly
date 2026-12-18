@@ -343,9 +343,6 @@ export const ICONS = {
   viewMinimal: draftIcon('M2.5 4.5H13.5V12.5H2.5Z M4.5 8.5H11.5'),
   viewDetailed: draftIcon('M2.5 4.5H13.5V12.5H2.5Z M4.5 6.5H11.5 M4.5 8.5H11.5 M4.5 10.5H9.5'),
   viewCustom: draftIcon('M2.5 4.5H13.5V12.5H2.5Z M4.5 6.5H11.5 M9.5 5.5V7.5 M4.5 10.5H11.5 M6.5 9.5V11.5'),
-  viewThread: draftIcon('M2 2H6V6H2Z M4 6V12H8 M8 10H12V14H8Z M9 4H14'),
-  viewChapters: draftIcon('M1.5 2H14.5V6.5H1.5Z M1.5 9.5H14.5V14H1.5Z M4 4.5H7 M4 11.5H9'),
-  viewTerminals: draftIcon('M1.5 1.5H14.5V7H1.5Z M1.5 9H14.5V14.5H1.5Z M4 3L5.25 4.25 4 5.5 M4 10.5L5.25 11.75 4 13'),
   viewTick: draftIcon('M2.5 8L6 11.5 13.5 4'),
   /** The Agents tab among the 13px font tabs (Settings, Appearance): Full's view in lines, as whole pixels would blur there. */
   agentFont: '<svg viewBox="0 0 16 16"><path d="M2.5 3.5h11v9h-11z"/><rect x="4" y="5" width="1" height="1" fill="currentColor" stroke="none"/><path d="M6.5 5.5h5"/><rect x="6" y="7" width="6" height="4" fill="currentColor" stroke="none"/></svg>',

@@ -19,6 +19,7 @@ import { viewMenuItems } from './agentviewmenu.js';
 import { workingGlyphHtml } from './agentworking.js';
 import { setSetting } from './preferences.js';
 import { STYLE_SETTING } from './settings/agentstyles.js';
+import { SECTION } from './settings/page.js';
 import { repoOf } from './gitstatus.js';
 import { GIT_TAB } from './gitwindowstate.js';
 import { find } from './dom.js';
@@ -1959,7 +1960,8 @@ export function updateSwitch(tab) {
  * @param {HTMLElement} anchor
  */
 export function openViewMenu(tab, anchor) {
-  const items = viewMenuItems({ shown: shownView(tab), amount: amountFor(tab), style: styleNow(), onView: view => setView(tab, view), onStyle: style => setSetting(STYLE_SETTING, style) });
+  const items = viewMenuItems({ shown: shownView(tab), amount: amountFor(tab), style: styleNow(), onView: view => setView(tab, view), onStyle: style => setSetting(STYLE_SETTING, style),
+    onEditOutput: () => emit(EVENTS.openSettings, SECTION.appearanceAgents) });
   showMenu(items, anchor);
 }
 
