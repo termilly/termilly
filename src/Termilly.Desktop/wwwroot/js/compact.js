@@ -67,7 +67,7 @@ import { liveRow, typedPrompt, inputLine, inputRow, inputShown, suggestedPrompt,
 import { showCommands, commandsShown, emptyInputBox } from './nativecommands.js';
 import { BOX_KEY } from './compactkeyrules.js';
 import { settling } from './sizesettling.js';
-import { setup, setupOnScreen } from './compactsetup.js';
+import { setup, setupOnScreen, signIn, pickerOnScreen } from './compactsetup.js';
 import { setCovered } from './terminalcover.js';
 import { followOnResize } from './feedfollow.js';
 import { showPreview } from './compactpreview.js';
@@ -567,14 +567,28 @@ function inSetup(tab) {
 }
 
 /**
+ * Whether Copilot is signing in (js/compactsetup.js): its picker in its input box's place, which it shows while it
+ * says it works, so neither a card nor the drawer would show it, and what follows till its input box is back. Not a
+ * picker the feed shows as a card (a question it waits on, a menu as it starts).
+ * @param {Tab} tab
+ */
+function inSignIn(tab) {
+  const term = tab.view?.term;
+  if (!term || !isCompact(tab) || tab.exited || tab.replaying || runningAgent(tab) !== AGENT_KIND.copilot) return signIn.shows(tab, false, true);
+  const rows = screenRows(term);
+  const picker = pickerOnScreen(rows) && !waitsForAnswer(tab) && !startMenu(tab);
+  return signIn.shows(tab, picker, inputEmpty(term) || emptyInputBox(rows));
+}
+
+/**
  * Whether an agent, before its first report, shows a screen of its own that no card can show: its setup, or, for one
  * with no hooks at start (Codex), its hooks table after "Review hooks" or a picker without numbers: its input line
- * showed, and the cursor is off it now. The drawer's: the feed has nothing to say of it. Not anything else as it starts
+ * showed, and the cursor is off it now; or Copilot's sign-in, at any time. The drawer's: the feed has nothing to say of it. Not anything else as it starts
  * (the feed's note, with the terminal a click away), nor while a prompt from the box is on its way.
  * @param {Tab} tab
  */
 function showsOwnScreen(tab) {
-  if (inSetup(tab)) return true;
+  if (inSetup(tab) || inSignIn(tab)) return true;
   const c = compactOf(tab);
   const kind = agentKind(runningAgent(tab));
   if (!isCompact(tab) || c.sendingNow || tab.exited || tab.agent || !runningAgent(tab) || kind.hookAtStart || !kind.inputMark) return false;

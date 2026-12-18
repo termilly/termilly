@@ -9,7 +9,7 @@ globalThis.window = /** @type {any} */ ({ addEventListener() {}, external: { rec
 globalThis.document = /** @type {any} */ ({ documentElement: { dataset: {} }, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] });
 globalThis.localStorage = /** @type {any} */ ({ getItem: () => null, setItem() {} });
 globalThis.addEventListener = () => {};
-const { setupOnScreen, setupWatch, SETUP_AFTER_MS } = await import('../../src/Termilly.Desktop/wwwroot/js/compactsetup.js');
+const { setupOnScreen, setupWatch, SETUP_AFTER_MS, pickerOnScreen, signInWatch } = await import('../../src/Termilly.Desktop/wwwroot/js/compactsetup.js');
 const { liveRow } = await import('../../src/Termilly.Desktop/wwwroot/js/compactdrawer.js');
 
 /**
@@ -89,4 +89,29 @@ test("the agent's prompt ends it at once, and the next setup waits again", () =>
   tick(SETUP_AFTER_MS);
   assert.equal(watch.msLeft(tab, false), null);
   assert.equal(watch.msLeft(tab, true), SETUP_AFTER_MS);
+});
+
+// Copilot 1.0.129, started signed out: the picker stands where its input box does.
+const signInPicker = ['  Current   Sessions   Issues   Pull requests   Gists', '', ' ● MCP Servers reloaded: 1 server connected', '',
+  ' How do you want to sign in?', '', ' ❯ 1. Sign in with your browser (recommended)', '   2. Sign in with a device code', '',
+  ' ↑/↓ to navigate · enter to select', ''];
+const copilotPrompt = [' ● MCP Servers reloaded: 1 server connected', '', '╻▄▄▄▄▄▄▄▄▄▄', '┃ ', '╹▀▀▀▀▀▀▀▀▀▀ / commands · ? help'];
+const permission = ['╭──────────────────────────────╮', '│ Run this command?            │', '│ ❯ 1. Yes                     │', '│   2. No                      │',
+  '│ ↑/↓ to navigate · enter to select · esc to cancel │', '╰──────────────────────────────╯'];
+
+test("Copilot's sign-in picker is one of its own; its input box, a permission's box and a list in its words are not", () => {
+  assert.equal(pickerOnScreen(signInPicker), true);
+  assert.equal(pickerOnScreen(copilotPrompt), false);
+  assert.equal(pickerOnScreen(permission), false);
+  assert.equal(pickerOnScreen([' Two ways:', '', ' ❯ 1. One', '   2. Two', '', ...copilotPrompt]), false);
+  assert.equal(pickerOnScreen([' Press ↑/↓ to navigate · enter to select']), false, 'no choices above its keys');
+});
+
+test('a sign-in shows from its picker till the input box is back, through the screens between', () => {
+  const watch = signInWatch(), tab = {};
+  assert.equal(watch.shows(tab, false, false), false, 'the agent working, as ever');
+  assert.equal(watch.shows(tab, true, false), true);
+  assert.equal(watch.shows(tab, false, false), true, 'its device code, the wait for the browser');
+  assert.equal(watch.shows(tab, false, true), false);
+  assert.equal(watch.shows(tab, false, false), false);
 });
