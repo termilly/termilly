@@ -81,7 +81,30 @@ internal sealed class CopilotEvents : IAgentEvents
         {
             return null;
         }
-        return new(hookEvent, hookEvent == HookEvents.PermissionRequest ? ClaudeFields(payload) : payload);
+        if (hookEvent != HookEvents.PermissionRequest)
+        {
+            return new(hookEvent, payload);
+        }
+        var fields = ClaudeFields(payload);
+        return IsTermillysTool(fields) ? null : new(hookEvent, fields);
+    }
+
+    /// <summary>
+    /// Whether a PermissionRequest is for one of Termilly's own MCP tools. Copilot runs the hook even for tools it may use
+    /// without asking, and never asks for these, so passing it on would show an Allow card beside each question.
+    /// </summary>
+    private static bool IsTermillysTool(string? payload)
+    {
+        try
+        {
+            return payload is not null && JsonNode.Parse(payload) is JsonObject fields
+                && fields["tool_name"] is JsonValue name && name.TryGetValue(out string? tool)
+                && tool.StartsWith(CopilotStarter.McpServer + "/", StringComparison.Ordinal);
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
     }
 
     /// <summary>A PermissionRequest's payload with Claude Code's fields in place of Copilot's; as it came when it isn't JSON.</summary>

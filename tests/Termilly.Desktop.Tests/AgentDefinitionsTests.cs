@@ -101,6 +101,11 @@ public sealed class AgentDefinitionsTests
     }
 
     [Fact]
+    public void Copilots_permission_request_for_termillys_own_tools_is_left_out() =>
+        Assert.Null(new CopilotEvents().Read("PermissionRequest",
+            """{"sessionId":"s1","toolName":"termilly/notify_user","toolInput":{"question":"Go on?"}}"""));
+
+    [Fact]
     public void Copilots_other_events_pass_as_they_come_and_a_subagents_are_left_out()
     {
         const string Stop = """{"hook_event_name":"Stop","session_id":"s1"}""";
