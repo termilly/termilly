@@ -239,14 +239,6 @@ public sealed class SettingsMigrationTests : IDisposable
         Assert.Equal(look, new AppSettings().WithGroup("interface", JsonElement.Parse(saved)).Interface.FileIcons);
     }
 
-    [Theory]
-    [InlineData("""{ }""", SettingValues.LogoColors.Original)]
-    [InlineData("""{ "logoColors": "raised-text" }""", SettingValues.LogoColors.RaisedText)]
-    [InlineData("""{ "logoColors": "rainbow" }""", SettingValues.LogoColors.Original)]
-    public void Title_bar_logo_keeps_known_colours_and_starts_as_drawn(string saved, string colors)
-    {
-        Assert.Equal(colors, new AppSettings().WithGroup("interface", JsonElement.Parse(saved)).Interface.LogoColors);
-    }
 
     [Theory]
     [InlineData("""{ }""", SettingValues.NewTerminals.Split)]

@@ -111,8 +111,6 @@ interface InterfaceSettings {
   tabMark: string;
   /** The Files panel's icons in colour or grey (). */
   fileIcons: string;
-  /** The title bar logo's colours (). */
-  logoColors: string;
   /** Space and rounded corners between the sidebar, terminals and docked panels (Normal layout); off, they meet on a line. */
   panelGaps: boolean;
   /** With gaps off, outline the focused pane on all four sides. */
@@ -340,8 +338,6 @@ interface AgentSettings {
   customView: CustomView;
   /** How the Chat view draws an agent's steps. */
   viewStyle: string;
-  /** What shows beside "is working" in the Chat view (js/agentworking.js). */
-  working: string;
   /** The Chat view's font (js/agentfont.js); null: the terminals'. */
   font: string | null;
   /** The Chat view's text size in pixels; null: the terminals'. */

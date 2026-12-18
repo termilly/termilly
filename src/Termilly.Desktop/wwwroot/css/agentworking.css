@@ -1,18 +1,3 @@
-/* Termilly's T: beside "is working" in the Chat view (js/agentworking.js): its frames stacked, each shown in turn
-   for its share of the round with no in-between, so the pixels stay on the grid. */
-/* In the line's own colour, so it follows the theme; a pixel up to sit level with the words. */
-/* The dot and the marks take the same 16px box, so the words after them start at the same place. */
+/* The dot beside "is working" in the Chat view (js/agentworking.js), in the line's own colour so it follows the theme.
+   Its 16px box keeps the words after it in one place. */
 .cv-glyph { display: inline-grid; flex: none; place-items: center; width: 16px; height: 16px; color: inherit; }
-.cv-glyph svg { display: block; overflow: hidden; position: relative; top: -1px; }
-.cv-mark-frames rect { fill: currentColor; stroke: none; }
-.seg.pictures .cv-mark-frames { color: var(--accent); }
-.cv-mark-frames g { visibility: hidden; animation: var(--glyph-round) step-end infinite; }
-.cv-mark-frames[data-frames="4"] g { animation-name: cv-frame-of-4; }
-.cv-mark-frames[data-frames="12"] g { animation-name: cv-frame-of-12; }
-@keyframes cv-frame-of-4 { 0% { visibility: visible; } 25%, 100% { visibility: hidden; } }
-@keyframes cv-frame-of-12 { 0% { visibility: visible; } 8.3334%, 100% { visibility: hidden; } }
-@media (prefers-reduced-motion: reduce) {
-  .cv-mark-frames g { animation: none; }
-  .cv-mark-frames g:first-child { visibility: visible; }
-}
-.seg.pictures svg.cv-mark-frames { width: 16px; height: 16px; border-radius: 0; background: none; }

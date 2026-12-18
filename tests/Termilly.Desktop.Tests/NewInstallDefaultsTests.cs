@@ -24,12 +24,12 @@ public sealed class NewInstallDefaultsTests : IDisposable
     }
 
     [Fact]
-    public void The_window_starts_in_Graphite_with_joined_panels_and_the_logo_in_the_accent()
+    public void The_window_starts_in_Graphite_with_joined_panels()
     {
         var look = SettingsFile.Load(SettingsPath).Interface;
         Assert.Equal(
-            (NewInstallDefaults.WindowsTheme, SettingValues.PaneNames.Hover, SettingValues.TabMark.Joined, SettingValues.LogoColors.Accent, false, SettingValues.MinimizeTo.Tray),
-            (look.Theme, look.PaneNames, look.TabMark, look.LogoColors, look.PanelGaps, look.MinimizeTo));
+            (NewInstallDefaults.WindowsTheme, SettingValues.PaneNames.Hover, SettingValues.TabMark.Joined, false, SettingValues.MinimizeTo.Tray),
+            (look.Theme, look.PaneNames, look.TabMark, look.PanelGaps, look.MinimizeTo));
     }
 
     [Fact]
@@ -57,8 +57,8 @@ public sealed class NewInstallDefaultsTests : IDisposable
         Assert.Equal((SettingValues.AgentView.Custom, ViewPicks.WithoutSteps), (agents.OpenIn, agents.CustomView.All));
         Assert.Equal((NewInstallDefaults.AgentFont, null), (agents.Font, agents.FontSize));
         Assert.Equal(
-            (SettingValues.AgentLine.Off, SettingValues.CostDisplay.Off, SettingValues.AfterMerge.RemoveBranch, SettingValues.AskView.Steps, SettingValues.AgentWorking.Dot),
-            (agents.Line, agents.CostDisplay, agents.AfterMerge, agents.AskView, agents.Working));
+            (SettingValues.AgentLine.Off, SettingValues.CostDisplay.Off, SettingValues.AfterMerge.RemoveBranch, SettingValues.AskView.Steps),
+            (agents.Line, agents.CostDisplay, agents.AfterMerge, agents.AskView));
     }
 
     [Fact]
@@ -95,7 +95,7 @@ public sealed class NewInstallDefaultsTests : IDisposable
         File.WriteAllText(SettingsPath, """{ "version": 2, "interface": { "layout": "normal" } }""");
         var older = SettingsFile.Load(SettingsPath);
         Assert.Equal(
-            (13.0, SettingValues.TextSmoothing.Grayscale, true, SettingValues.LogoColors.Original, SettingValues.AgentLine.On, false),
-            (older.Terminal.FontSize, older.Terminal.TextSmoothing, older.Interface.PanelGaps, older.Interface.LogoColors, older.Agents.Line, older.Notifications.OpenCenter));
+            (13.0, SettingValues.TextSmoothing.Grayscale, true, SettingValues.AgentLine.On, false),
+            (older.Terminal.FontSize, older.Terminal.TextSmoothing, older.Interface.PanelGaps, older.Agents.Line, older.Notifications.OpenCenter));
     }
 }

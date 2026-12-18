@@ -41,18 +41,6 @@ internal static partial class SettingValues
         public static readonly IReadOnlyList<string> All = [Margin, Thread, Chapters, Terminals];
     }
 
-    /// <summary>
-    /// What shows beside "is working" in the Chat view (css/agentworking.css): a pulsing dot, Termilly's T: with its
-    /// colon blinking, or with a dot going round it.
-    /// </summary>
-    public static class AgentWorking
-    {
-        public const string Dot = "dot";
-        public const string Blink = "blink";
-        public const string Orbit = "orbit";
-        public const string Default = Dot;
-        public static readonly IReadOnlyList<string> All = [Dot, Blink, Orbit];
-    }
 
     /// <summary>
     /// The agent guides (js/guiderules.js): what Termilly tells the agents it starts, as text the user can edit, for this

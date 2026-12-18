@@ -17,8 +17,9 @@ const EDIT_OUTPUT_LABEL = 'Modify agent output';
 
 /**
  * The menu's entries: the view, Chat or Native; how much Chat shows (greyed on Native, with the amount it comes
- * back in); then, while Termilly shows, its styles in a submenu, each with its picture. The ones on are picked.
- * @param {{ shown: string, amount: string, style: string, onView: (view: string) => void, onStyle: (style: string) => void }} now
+ * back in); the entry to Settings for agent output; then, while Termilly shows, its styles in a submenu, each with its
+ * picture as Settings draws it. The ones on are picked.
+ * @param {{ shown: string, amount: string, style: string, onView: (view: string) => void, onStyle: (style: string) => void, onEditOutput: () => void }} now
  *   shown: the view on; amount: the amount Termilly shows, or comes back in
  * @returns {import('./popups.js').MenuEntry[]}
  */

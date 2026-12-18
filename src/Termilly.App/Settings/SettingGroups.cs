@@ -129,8 +129,6 @@ internal sealed record InterfaceSettings
     public string TabMark { get; init; } = SettingValues.TabMark.Default;
     /// <summary>The Files panel's icons in colour or grey (<see cref="SettingValues.FileIcons"/>).</summary>
     public string FileIcons { get; init; } = SettingValues.FileIcons.Default;
-    /// <summary>The title bar logo's colours (<see cref="SettingValues.LogoColors"/>).</summary>
-    public string LogoColors { get; init; } = SettingValues.LogoColors.Default;
     /// <summary>Space and rounded corners between the sidebar, terminals and docked panels (Normal layout); off, they meet on a line.</summary>
     public bool PanelGaps { get; init; } = true;
     /// <summary>With gaps off, outline the focused pane on all four sides.</summary>
@@ -205,7 +203,6 @@ internal sealed record InterfaceSettings
         PaneNames = SettingChecks.OneOf(PaneNames, SettingValues.PaneNames.All, SettingValues.PaneNames.Default),
         TabMark = SettingChecks.OneOf(TabMark, SettingValues.TabMark.All, SettingValues.TabMark.Default),
         FileIcons = SettingChecks.OneOf(FileIcons, SettingValues.FileIcons.All, SettingValues.FileIcons.Default),
-        LogoColors = SettingChecks.OneOf(LogoColors, SettingValues.LogoColors.All, SettingValues.LogoColors.Default),
         RecentlyClosedRows = SettingChecks.OneOf(RecentlyClosedRows, SettingValues.RecentlyClosedRows.All, SettingValues.RecentlyClosedRows.Default),
         SidebarMark = SettingChecks.OneOf(SidebarMark, SettingValues.SidebarMark.All, SettingValues.SidebarMark.Default),
         WorkspaceMark = SettingChecks.OneOf(WorkspaceMark, SettingValues.WorkspaceMark.All, SettingValues.WorkspaceMark.Default),
@@ -573,8 +570,6 @@ internal sealed record AgentSettings
     public CustomView CustomView { get; init; } = new();
     /// <summary>How the Chat view draws an agent's steps.</summary>
     public string ViewStyle { get; init; } = SettingValues.AgentStyle.Default;
-    /// <summary>What shows beside "is working" in the Chat view (js/agentworking.js).</summary>
-    public string Working { get; init; } = SettingValues.AgentWorking.Default;
     /// <summary>The Chat view's font (js/agentfont.js); null: the terminals'.</summary>
     public string? Font { get; init; }
     /// <summary>The Chat view's text size in pixels; null: the terminals'.</summary>
@@ -603,7 +598,6 @@ internal sealed record AgentSettings
             : SettingChecks.OneOf(OpenIn, SettingValues.AgentView.All, SettingValues.AgentView.Default),
         CustomView = (OpenIn == OldMessages && CustomIsUnset ? new CustomView { All = ViewPicks.WithoutSteps } : CustomView ?? new()).Normalize(),
         ViewStyle = SettingChecks.OneOf(ViewStyle, SettingValues.AgentStyle.All, SettingValues.AgentStyle.Default),
-        Working = SettingChecks.OneOf(Working, SettingValues.AgentWorking.All, SettingValues.AgentWorking.Default),
         Font = SettingChecks.Trimmed(Font),
         FontSize = FontSize is { } size ? TerminalSettings.AllowedFontSize(size) : null,
         TextBrightness = Math.Clamp(TextBrightness, SettingValues.TextBrightness.Min, SettingValues.TextBrightness.Max),

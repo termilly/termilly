@@ -756,7 +756,7 @@ export const UPDATE_STATE = Object.freeze({
   byHand: 'byHand',
 });
 
-/** C#: SettingValues (Settings/SettingValues.cs, Settings/SettingValues.Changes.cs, Settings/SettingValues.Agents.cs, Settings/SettingValues.Logo.cs, Settings/SettingValues.Notifications.cs). */
+/** C#: SettingValues (Settings/SettingValues.cs, Settings/SettingValues.Changes.cs, Settings/SettingValues.Agents.cs, Settings/SettingValues.Notifications.cs). */
 export const SETTING_VALUES = Object.freeze({
   theme: Object.freeze({
     dark: 'dark',
@@ -1046,13 +1046,6 @@ export const SETTING_VALUES = Object.freeze({
     default: 'margin',
     all: Object.freeze(['margin', 'thread', 'chapters', 'terminals']),
   }),
-  agentWorking: Object.freeze({
-    dot: 'dot',
-    blink: 'blink',
-    orbit: 'orbit',
-    default: 'dot',
-    all: Object.freeze(['dot', 'blink', 'orbit']),
-  }),
   guideKind: Object.freeze({
     every: 'every',
     worktree: 'worktree',
@@ -1106,16 +1099,6 @@ export const SETTING_VALUES = Object.freeze({
   agentWorktreeLimit: Object.freeze({
     default: 6,
     all: Object.freeze([0, 2, 4, 6, 8, 12]),
-  }),
-  logoColors: Object.freeze({
-    original: 'original',
-    accent: 'accent',
-    text: 'text',
-    muted: 'muted',
-    raisedAccent: 'raised-accent',
-    raisedText: 'raised-text',
-    default: 'original',
-    all: Object.freeze(['original', 'accent', 'text', 'muted', 'raised-accent', 'raised-text']),
   }),
   centerWhen: Object.freeze({
     always: 'always',

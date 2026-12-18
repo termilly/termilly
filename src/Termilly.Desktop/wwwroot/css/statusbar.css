@@ -14,17 +14,9 @@
    icons are drawn with lines and the logo is filled shapes with no outline. */
 .sb-item.sb-app { padding: 0 4px; }
 .pane-statusbar .sb-item.sb-app .sb-logo { width: 14px; height: 14px; stroke: none; }
-/* Its colours are its own, or two of the theme's, the square's and the letters' (Settings › Appearance › Layout;
-   js/titlebarlogo.js). A trial: once one is picked, the others go. */
+/* In its own colours, whatever the theme. */
 .logo-square { fill: #111111; }
 .logo-letters { fill: #ffffff; }
-:root[data-logo-colors="accent"] .logo-square { fill: var(--accent); }
-:root[data-logo-colors="text"] .logo-square { fill: var(--text); }
-:root[data-logo-colors="muted"] .logo-square { fill: var(--muted); }
-:root:is([data-logo-colors="accent"], [data-logo-colors="text"], [data-logo-colors="muted"]) .logo-letters { fill: var(--bg); }
-:root:is([data-logo-colors="raised-accent"], [data-logo-colors="raised-text"]) .logo-square { fill: var(--border-strong); }
-:root[data-logo-colors="raised-accent"] .logo-letters { fill: var(--accent); }
-:root[data-logo-colors="raised-text"] .logo-letters { fill: var(--text); }
 .sb-item.sb-version { color: var(--faint); }
 .sb-item.sb-who { padding-right: 0; color: var(--faint); }
 .sb-limits { display: inline-flex; flex: none; align-items: center; gap: 1px; }

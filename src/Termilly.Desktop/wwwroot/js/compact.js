@@ -16,7 +16,7 @@ import { escapeHtml, ICONS, COPIED } from './ui.js';
 import { copyOut } from './textmenu.js';
 import { showMenu, closeAnchoredIn } from './popups.js';
 import { viewMenuItems } from './agentviewmenu.js';
-import { workingGlyphHtml } from './agentworking.js';
+import { WORKING_DOT } from './agentworking.js';
 import { setSetting } from './preferences.js';
 import { STYLE_SETTING } from './settings/agentstyles.js';
 import { SECTION } from './settings/page.js';
@@ -1847,7 +1847,7 @@ function workingHtml(tab) {
   if (waitsForAnswer(tab)) return cardOf(tab, name);
   // It waits for an answer to its own question, whose card says so.
   if (waitingIn(tab) || stepRuns(tab)) return '';
-  if (tab.agent?.state === AGENT_STATE.working) return `<div class="cv-working">${workingGlyphHtml(state.settings.agents.working)}${name} is working</div>`;
+  if (tab.agent?.state === AGENT_STATE.working) return `<div class="cv-working">${WORKING_DOT}${name} is working</div>`;
   // Started again on a session the feed already shows (a resume): a menu it shows first comes under it, or else the
   // note that what it shows is in the terminal (an update it runs).
   return startMenu(tab) || isStarting(tab) ? startingHtml(tab, name) : '';
