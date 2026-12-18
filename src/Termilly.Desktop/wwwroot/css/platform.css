@@ -37,6 +37,17 @@
 :root[data-os="mac"] .detached-window .mac-lights { margin: 0 10px 0 0; }
 :root[data-os="mac"] .edge { display: none; }
 
+/* macOS: the title bars look like the system's. Its toolbars set groups of buttons apart with space, not lines: the
+   dividers keep their room and lose their line. */
+:root[data-os="mac"] :is(#titlebar .separator, .detached-controls > .separator),
+:root[data-os="mac"] :is(.tool-group + .toolbar:not(.tool-group), .toolbar:not(.tool-group) + .tool-group)::before { background: none; }
+/* A window not in use greys its title bar's buttons and icons, as the system greys its lights (js/macwindow.js marks
+   the main window, js/windows.js a window of its own). Its title already dims. */
+:root[data-os="mac"] #titlebar :is(.tool, .searchbox, .crumb, .brand),
+:root[data-os="mac"] body.detached-window :is(.pane-header, .files-head, .set-head) :is(button, .title-icon, .cw-sub) { transition: opacity 0.12s; }
+:root[data-os="mac"] body.window-inactive #titlebar :is(.tool, .searchbox, .crumb, .brand),
+:root[data-os="mac"] body.detached-window:not(.window-active) :is(.pane-header, .files-head, .set-head) :is(button, .title-icon, .cw-sub) { opacity: 0.5; }
+
 /* Start-up loader (Linux and macOS; js/loader.js). Matches the one the Windows window draws: the logo over a short
    line that fills as the start gets on, on the page's background. */
 #loader {
