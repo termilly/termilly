@@ -223,6 +223,12 @@ export function inputShown(term) {
 }
 
 /**
+ * The screen row the agent's input line starts on, wherever the cursor is under it; -1 when it shows none.
+ * @param {any} term xterm's Terminal
+ */
+export const inputTopRow = term => inputArea(term)?.top ?? -1;
+
+/**
  * The input line as inputLine reads it, when it fits on one row: only then are its steps known for keys that delete or
  * move in it (pictureline.js), as where a wrapped one breaks (a space, a new line or none) is a guess.
  * @param {any} term xterm's Terminal

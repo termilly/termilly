@@ -63,6 +63,7 @@ import { wireViewMenu, setSelectAll } from './termclipboard.js';
 import { selectWhole, selectFeed, selectInView } from './termselect.js';
 import { liveRow, typedPrompt, inputLine, inputRow, inputShown, suggestedPrompt, screenRows, rowsWithScrollback, drawerHolds, coverTerminal, isMenuPointer, NO_DRAWER } from './compactdrawer.js';
 import { settling } from './sizesettling.js';
+import { setup, setupOnScreen } from './compactsetup.js';
 import { setCovered } from './terminalcover.js';
 import { followOnResize } from './feedfollow.js';
 import { showPreview } from './compactpreview.js';
@@ -163,7 +164,7 @@ const VIEW_HTML = `
 /**
  * A terminal's compact view: what the host sent of its session, the elements showing it, and the prompt being typed.
  * @typedef {{ lines: CompactLine[], session: string | null, el: HTMLElement | null, frame: number, frameWin: Window | null, sending: Promise<void>, writes: { dispose(): void } | null,
- *   picked?: { menu: string, at: number }, ready?: boolean, drawer?: boolean, drawerFrame?: number, settleTimer?: number, drawerWin?: Window,
+ *   picked?: { menu: string, at: number }, ready?: boolean, drawer?: boolean, drawerFrame?: number, settleTimer?: number, setupTimer?: number, drawerWin?: Window,
  *   resizes?: { dispose(): void }, mentions?: { close(): void }, drawerRow?: number, drawerMenu?: boolean, started?: boolean, runningSince?: number, sendingNow?: number, sentAt?: number, asked?: number, askedBy?: object | null, waiting?: boolean,
  *   keys?: import('./compacttyped.js').TypedKeys, keysTerm?: object, suggestion?: string | null, takeLater?: number, toggled?: Map<string, boolean>, counting?: number, copilot?: import('./copilotdialog.js').Collected | null, copilotPaging?: number,
  *   made: import('./linecache.js').LineCache, waits?: boolean }} CompactState
@@ -522,13 +523,37 @@ function readLater(tab) {
 const OWN_SCREEN = Object.freeze({ row: 1, menu: true });
 
 /**
- * Whether an agent with no hooks at start (Codex), before its first report, shows a screen of its own that no card
- * can show (its hooks table after "Review hooks", a picker without numbers): its input line showed, and the cursor is
- * off it now. The drawer's: the feed has nothing to say of it. Not as it starts (the feed's note, with the terminal a
- * click away), nor while a prompt from the box is on its way.
+ * Whether the agent, before its first report, is in its setup (a first run: Claude Code's theme, Codex's API key), on a
+ * screen no card can show (js/compactsetup.js). One that just came is looked at again once it has stayed long enough.
+ * @param {Tab} tab
+ */
+function inSetup(tab) {
+  const term = tab.view?.term;
+  const c = compactOf(tab);
+  const { hookAtStart, inputMark } = agentKind(runningAgent(tab));
+  // Codex's input line showed: past its setup (showsOwnScreen has its screens from then on).
+  const before = !!term && isCompact(tab) && !c.sendingNow && !tab.exited && !runsClaude(tab) && (hookAtStart || !c.started) && !startMenu(tab);
+  const left = setup.msLeft(tab, before && setupOnScreen(term, { running: tab.running, fullScreenOnly: !hookAtStart, mark: inputMark }));
+  if (left && !c.setupTimer) {
+    c.setupTimer = window.setTimeout(() => {
+      c.setupTimer = 0;
+      if (state.tabs.get(tab.id) !== tab || !isCompact(tab)) return; // closed, or left the view, meanwhile
+      render(tab);
+      placeDrawerSoon(tab);
+    }, left);
+  }
+  return left === 0;
+}
+
+/**
+ * Whether an agent, before its first report, shows a screen of its own that no card can show: its setup, or, for one
+ * with no hooks at start (Codex), its hooks table after "Review hooks" or a picker without numbers: its input line
+ * showed, and the cursor is off it now. The drawer's: the feed has nothing to say of it. Not anything else as it starts
+ * (the feed's note, with the terminal a click away), nor while a prompt from the box is on its way.
  * @param {Tab} tab
  */
 function showsOwnScreen(tab) {
+  if (inSetup(tab)) return true;
   const c = compactOf(tab);
   const kind = agentKind(runningAgent(tab));
   if (!isCompact(tab) || c.sendingNow || tab.exited || tab.agent || !runningAgent(tab) || kind.hookAtStart || !kind.inputMark) return false;
