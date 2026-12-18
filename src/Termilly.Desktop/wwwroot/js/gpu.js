@@ -14,6 +14,7 @@ import { atlasWatcher } from './gpuatlas.js';
 import { observeVisibility } from './gpuvisibility.js';
 import { state } from './store.js';
 import { clearTerminals } from './backgrounds.js';
+import { onScaleChange } from './scalewatch.js';
 
 /** A hidden terminal keeps its context this long (switching back and forth needn't rebuild it). */
 const RELEASE_AFTER_MS = 10_000;
@@ -256,10 +257,7 @@ export function applyGpu() {
 }
 
 // Moved to a screen with another scale: the whole pixels are other ones.
-matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener('change', function rescaled() {
-  for (const g of gpus.values()) fitWidth(g);
-  matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener('change', rescaled, { once: true });
-}, { once: true });
+onScaleChange(globalThis, () => { for (const g of gpus.values()) fitWidth(g); });
 
 /** Whether a terminal draws on the GPU now (tests, and the setting's note). @param {Tab} tab */
 export const onGpu = tab => !!gpus.get(tab.id)?.addon;

@@ -7,6 +7,7 @@
 
 import { inEachDocument } from './windows.js';
 import { STYLE } from './htmlinline.js';
+import { onScaleChange } from './scalewatch.js';
 
 /**
  * A 1px border's width at a display scale, in CSS pixels: the device pixels Chromium gives it (whole ones, at least
@@ -33,13 +34,8 @@ function follow(doc) {
   const sheet = doc.createElement(STYLE);
   doc.head.append(sheet);
   const set = () => { sheet.textContent = hairlineRule(win.devicePixelRatio); };
-  // A resolution query matches only the scale it names: a new one is asked for after each change.
-  const watch = () => win.matchMedia(`(resolution: ${win.devicePixelRatio}dppx)`).addEventListener('change', () => {
-    set();
-    watch();
-  }, { once: true });
   set();
-  watch();
+  onScaleChange(win, set);
 }
 
 inEachDocument(follow);
