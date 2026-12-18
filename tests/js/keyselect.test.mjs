@@ -20,6 +20,24 @@ test('Arrows without Shift, Alt+Shift and other keys stay the shell\'s', () => {
   assert.equal(selectStep(key('ArrowUp', { shiftKey: true })), null);
 });
 
+test('On macOS Option+Shift+arrows select a word and Cmd+Shift+arrows to the line\'s start or end; elsewhere they don\'t', () => {
+  assert.deepEqual(selectStep(key('ArrowLeft', { shiftKey: true, altKey: true }), true), { dir: -1, word: true });
+  assert.deepEqual(selectStep(key('ArrowRight', { shiftKey: true, metaKey: true }), true), { dir: 1, word: false, line: true });
+  assert.deepEqual(selectStep(key('ArrowRight', { shiftKey: true, ctrlKey: true }), true), { dir: 1, word: true }, 'Ctrl+Shift still works');
+  assert.equal(selectStep(key('ArrowLeft', { shiftKey: true, metaKey: true })), null);
+  assert.equal(selectStep(key('ArrowLeft', { shiftKey: true, altKey: true, metaKey: true }), true), null);
+});
+
+test('A line step goes to the row\'s start, or to the end of its last character', () => {
+  // Two rows of 6 cells: "ab cd " and "ef    ".
+  const text = 'ab cd ef    ';
+  assert.equal(moveSelectionEnd(4, { dir: -1, word: false, line: true }, cells(text), 12, undefined, 6), 0);
+  assert.equal(moveSelectionEnd(1, { dir: 1, word: false, line: true }, cells(text), 12, undefined, 6), 5);
+  assert.equal(moveSelectionEnd(7, { dir: 1, word: false, line: true }, cells(text), 12, undefined, 6), 8);
+  assert.equal(moveSelectionEnd(6, { dir: -1, word: false, line: true }, cells(text), 12, undefined, 6), 0, 'an end just past a row is on that row');
+  assert.equal(moveSelectionEnd(10, { dir: 1, word: false, line: true }, cells(text), 12, undefined, 6), 10, 'already past the text: it stays');
+});
+
 test('Cmd+A alone is Select All in the menu bar', () => {
   assert.ok(isCmdA(key('a', { metaKey: true })));
   assert.ok(isCmdA(key('A', { metaKey: true })), 'with Caps Lock on');

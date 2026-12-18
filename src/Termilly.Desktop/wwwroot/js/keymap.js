@@ -7,6 +7,7 @@
 import { MENU_COMMAND } from './constants.js';
 import { state } from './store.js';
 import { keysHtml } from './ui.js';
+import { mac } from './host.js';
 
 /** Keys as the settings keep them: modifiers in this order, then the key, joined by +. */
 const CTRL = 'Ctrl';
@@ -72,7 +73,12 @@ export const FIXED = Object.freeze([
   ['Switch to workspace 1–9', 'Ctrl Alt 1–9', /^Ctrl\+Alt\+[1-9]$/],
   ['Next / previous workspace', 'Ctrl Tab / Ctrl Shift Tab', /^Ctrl\+(Shift\+)?Tab$/],
   ['Next / previous tab in a group', 'Ctrl PageDown / Ctrl PageUp', /^Ctrl\+Page(Up|Down)$/],
-  ['Move focus between panes', 'Alt ←↑→↓', /^Alt\+(Left|Right|Up|Down)$/],
+  ['Move focus between panes', mac ? 'Cmd Alt ←→ / Alt ↑↓' : 'Alt ←↑→↓', /^Alt\+(Left|Right|Up|Down)$/],
+  ...(mac ? /** @type {const} */ ([
+    ['A word back / forward, select with Shift', 'Alt ← / Alt →', /^$/],
+    ['The line\'s start / end, select with Shift', 'Cmd ← / Cmd →', /^$/],
+    ['Delete the word / the line before the cursor', 'Alt Backspace / Cmd Backspace', /^$/],
+  ]) : []),
   ['Copy / paste', 'Ctrl C / Ctrl V / Ctrl Shift C / Ctrl Shift V', /^Ctrl\+(Shift\+)?[CV]$|^(Ctrl|Shift)\+Insert$/],
   ['Bigger / smaller text, reset', 'Ctrl + / Ctrl - / Ctrl 0', /^Ctrl\+[=\-0]$/],
   ['Next terminal that needs you, from any app (turn on in Notifications)', 'Ctrl Alt J', /^Ctrl\+Alt\+J$/],
