@@ -38,6 +38,13 @@ internal static class MacTitleBar
     private const string ClickClose = "document.querySelector('.mac-lights [data-window=\"close\"]')?.click()";
 
     private const string LayoutSelector = "termillyLayOutLights:";
+    private const string MovedSelector = "termillyLightsMoved:";
+    private const string PlaceSelector = "termillyPlaceLights:";
+    /// <summary>
+    /// Posted when the lights or the bar holding them move. macOS lays the title bar out again on its own (just after a
+    /// window first shows, for one) and tells no window notification, so this is how the lights are put back.
+    /// </summary>
+    private const string ViewMoved = "NSViewFrameDidChangeNotification";
     private const string ShouldCloseSelector = "windowShouldClose:";
     /// <summary>The notifications after which macOS may have put the lights back where it keeps them, or the window moved.</summary>
     private static readonly string[] LayoutNotifications =
@@ -49,6 +56,8 @@ internal static class MacTitleBar
     private delegate void WithSender(IntPtr self, IntPtr selector, IntPtr sender);
     // Kept alive as long as the app runs: AppKit calls them.
     private static readonly WithSender OnLayout = LaidOut;
+    private static readonly WithSender OnMoved = Moved;
+    private static readonly WithSender OnPlace = Place;
     private static readonly ShouldClose OnShouldClose = ClosingAsked;
 
     /// <summary>windowShouldClose:'s shape: answers a BOOL.</summary>
@@ -73,6 +82,8 @@ internal static class MacTitleBar
         _zoom = zoom;
         var cls = ClassOf(target);
         AddMethod(cls, LayoutSelector, OnLayout, VoidWithObject);
+        AddMethod(cls, MovedSelector, OnMoved, VoidWithObject);
+        AddMethod(cls, PlaceSelector, OnPlace, VoidWithObject);
     }
 
     /// <summary>The window gets the frame, its lights in the middle of a page title bar <paramref name="titleBarHeight"/> tall.</summary>
@@ -101,15 +112,32 @@ internal static class MacTitleBar
         {
             Send(center, Cocoa.AddObserver, _target, Sel(LayoutSelector), NsString(name), window);
         }
+        foreach (var moving in LightViews(window))
+        {
+            Send(moving, "setPostsFrameChangedNotifications:", true);
+            Send(center, Cocoa.AddObserver, _target, Sel(MovedSelector), NsString(ViewMoved), moving);
+        }
         LayOut(window);
+    }
+
+    /// <summary>The close light and the bar the lights are in: what macOS moves when it lays the title bar out.</summary>
+    private static IntPtr[] LightViews(IntPtr window)
+    {
+        var close = Send(window, Cocoa.StandardWindowButton, (IntPtr)CloseLight);
+        var container = Send(Send(close, Cocoa.Superview), Cocoa.Superview);
+        return [.. new[] { close, container }.Where(view => view != IntPtr.Zero)];
     }
 
     /// <summary>The window closed: it's forgotten, and no longer heard.</summary>
     public static void Forget(IntPtr window)
     {
+        Moving.Remove(window);
         if (Framed.Remove(window))
         {
-            Send(Notifications, "removeObserver:name:object:", _target, IntPtr.Zero, window);
+            foreach (var observed in LightViews(window).Prepend(window))
+            {
+                Send(Notifications, "removeObserver:name:object:", _target, IntPtr.Zero, observed);
+            }
         }
     }
 
@@ -184,7 +212,20 @@ internal static class MacTitleBar
         {
             return;
         }
-        var height = Math.Round(framed.TitleBarHeight * _zoom());
+        _placing = true;
+        try
+        {
+            SetFrames(window, container, framed.TitleBarHeight);
+        }
+        finally
+        {
+            _placing = false;
+        }
+    }
+
+    private static void SetFrames(IntPtr window, IntPtr container, double titleBarHeight)
+    {
+        var height = Math.Round(titleBarHeight * _zoom());
         var windowFrame = SendRect(window, Cocoa.Frame);
         var bar = SendRect(container, Cocoa.Frame);
         SetViewFrame(container, bar with { Y = windowFrame.Height - height, Height = height });
@@ -202,6 +243,32 @@ internal static class MacTitleBar
         var window = Send(notification, "object");
         LayOut(window);
         Changed?.Invoke(window);
+    }
+
+    /// <summary>True while the lights are being put in place, which moves the very views whose moves are heard.</summary>
+    private static bool _placing;
+    /// <summary>The windows whose lights go back in place once macOS has finished laying out their title bars.</summary>
+    private static readonly HashSet<IntPtr> Moving = [];
+
+    /// <summary>
+    /// macOS moved the lights or their bar (the notification's object), in the middle of laying out the title bar: once
+    /// it's done (the next turn of the main loop), they go back to the middle of the page's title bar.
+    /// </summary>
+    private static void Moved(IntPtr self, IntPtr selector, IntPtr notification)
+    {
+        var window = Send(Send(notification, "object"), "window");
+        if (!_placing && Framed.ContainsKey(window) && Moving.Add(window))
+        {
+            Send(_target, "performSelectorOnMainThread:withObject:waitUntilDone:", Sel(PlaceSelector), window, IntPtr.Zero);
+        }
+    }
+
+    private static void Place(IntPtr self, IntPtr selector, IntPtr window)
+    {
+        if (Moving.Remove(window))
+        {
+            LayOut(window);
+        }
     }
 
     /// <summary>
