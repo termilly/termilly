@@ -154,7 +154,10 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .new-worktree svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
 .new-row.sel .new-worktree { visibility: visible; }
 .new-worktree:hover { background: var(--accent-fill); color: var(--accent); }
-.new-worktree:last-child { margin-right: -4px; }
+/* The two side by side, a line between (research/mockups/worktree-branch-icons). */
+.new-worktrees { display: flex; flex: none; align-items: center; gap: 2px; margin-right: -4px; }
+.new-worktree-line { flex: none; width: var(--hairline); height: 12px; background: color-mix(in srgb, var(--muted) 45%, transparent); visibility: hidden; }
+.new-row.sel .new-worktree-line { visibility: visible; }
 .new-arrow { flex: none; width: 18px; color: var(--muted); font-size: var(--title-size); text-align: center; }
 /* Its hosts' submenu: where each is right after its name, its number at the end. */
 .new-hosts { max-width: 380px; }

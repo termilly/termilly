@@ -5,6 +5,7 @@
 
 import { state, tabsOf, ACTIVITY, DEFAULT_TAB_TITLE } from './store.js';
 import { tabBadgeHtml, badgeHtml, escapeHtml, activityHtml, formatWhen, ICONS, MINI_ACTIVITY } from './ui.js';
+import { BRANCH_ICON, branchIcon } from './branchicon.js';
 import { shownName } from './rename.js';
 import { schedules } from './schedules.js';
 import { describeAt } from './schedulerules.js';
@@ -81,7 +82,7 @@ function changeRows() {
     const repo = workspaceRepo(ws);
     if (!repo?.changed || seen.has(repo.root)) return [];
     seen.add(repo.root);
-    return [{ go: GO.repo, id: /** @type {string} */ (ws.cwd), icon: iconHtml(ICONS.git), name: ws.name, what: repo.detached ? DETACHED_LABEL : repo.branch ?? '',
+    return [{ go: GO.repo, id: /** @type {string} */ (ws.cwd), icon: iconHtml(branchIcon(BRANCH_ICON.menu)), name: ws.name, what: repo.detached ? DETACHED_LABEL : repo.branch ?? '',
       end: endHtml(`${repo.changed} file${repo.changed === 1 ? '' : 's'}`) }];
   });
 }

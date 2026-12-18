@@ -8,6 +8,7 @@ import { persist, emit, installedAgents, EVENTS } from './store.js';
 import { agentKind } from './agentkinds.js';
 import { WORKER_AGENTS } from './workerrules.js';
 import { ICONS, escapeHtml } from './ui.js';
+import { BRANCH_ICON, branchIcon } from './branchicon.js';
 import { closeAll, SIDE } from './popups.js';
 import { repoOf } from './gitstatus.js';
 import { WORKS_IN, WORKSPACE_WORKS_IN_LABEL, worksIn } from './worksinrules.js';
@@ -36,7 +37,7 @@ const local = ws => !ws.team && !ws.remote && !ws.tmux;
  */
 export function workspaceWorktreeMarkHtml(ws) {
   if (!worktreesOn(ws) || !offered(ws)) return '';
-  return `<span class="wt-mark ws-wt" title="${escapeHtml(`New agents here get a worktree of their own, from ${ws.worktreesFrom || FOLLOWS.toLowerCase()}`)}">${ICONS.gitMark}</span>`;
+  return `<span class="wt-mark ws-wt" title="${escapeHtml(`New agents here get a worktree of their own, from ${ws.worktreesFrom || FOLLOWS.toLowerCase()}`)}">${branchIcon(BRANCH_ICON.mark)}</span>`;
 }
 
 /**

@@ -18,7 +18,7 @@ import { byId, targetOf } from './dom.js';
 import { fuzzyMatch, markMatch } from './fuzzy.js';
 import { walkList, markRow } from './listcursor.js';
 import { newTab } from './panes.js';
-import { NEW_MENU_ICONS, WORKTREE_ICONS } from './newmenuicons.js';
+import { NEW_MENU_ICONS, worktreeIcon } from './newmenuicons.js';
 import { switchTeam } from './teamswitch.js';
 import { SECTION } from './settings/page.js';
 import { openPopover, closePopover, closeAll, placeAgain, showMenu, isOpen, SEPARATOR, SIDE } from './popups.js';
@@ -156,10 +156,11 @@ function rowHtml({ name, profile, detail, make, icon, submenu }, i, q) {
     ${profile && offersWorktree(profile, targetId()) ? worktreeButtons() : ''}</div>`;
 }
 
-/** A row's two worktree buttons, each saying which branch it starts from. */
+/** A row's two worktree buttons, each saying which branch it starts from, side by side with a line between. */
 function worktreeButtons() {
   const titles = worktreeTitles(targetId());
-  return Object.values(WORKTREE).map(kind => `<button class="new-worktree" data-worktree="${kind}" tabindex="-1" title="${escapeHtml(titles[kind])}" aria-label="${escapeHtml(titles[kind])}">${WORKTREE_ICONS[kind]}</button>`).join('');
+  const buttons = Object.values(WORKTREE).map(kind => `<button class="new-worktree" data-worktree="${kind}" tabindex="-1" title="${escapeHtml(titles[kind])}" aria-label="${escapeHtml(titles[kind])}">${worktreeIcon(kind)}</button>`);
+  return `<span class="new-worktrees">${buttons.join('<span class="new-worktree-line"></span>')}</span>`;
 }
 
 /** The groups' rows under their headings; the first heading says which workspace, when it isn't the one in front. @param {Group[]} groups @param {string} q */
