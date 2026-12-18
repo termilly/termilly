@@ -5,6 +5,7 @@
 // terminal, which closes once the agent is at its prompt.
 
 import { inputTopRow, screenRows } from './compactdrawer.js';
+import { readMenu } from './compactcard.js';
 
 /**
  * How long a screen without the agent's input line stays before it's taken for setup, in milliseconds: an agent that
@@ -71,3 +72,44 @@ export function setupWatch(now) {
 
 /** The app's own, on the page's clock. */
 export const setup = setupWatch(() => performance.now());
+
+/**
+ * The keys under a picker Copilot draws with no box, in its input box's place: its permission dialogs have theirs
+ * inside their box (compactcard.js copilotMenu), and its question with choices names others (copilotform.js).
+ */
+const PICKER_KEYS = /↑\/↓\s+to navigate\b.*\benter to select\b/i;
+
+/**
+ * Whether the screen ends with a picker of Copilot's own: "How do you want to sign in?", which Copilot 1.0.129 shows
+ * as it starts signed out, or once its sign-in has run out, while it says it works (its own report, agentstatus.js).
+ * @param {string[]} rows the screen's rows
+ */
+export function pickerOnScreen(rows) {
+  const last = rows.findLast(row => row.trim());
+  return !!last && PICKER_KEYS.test(last) && !!readMenu(rows);
+}
+
+/**
+ * Keeps which terminals show their agent signing in: from its picker to its input box, as the screens between them
+ * (a device code to type in the browser, the wait for it) are the terminal's to show too.
+ */
+export function signInWatch() {
+  /** @type {WeakSet<object>} */
+  const open = new WeakSet();
+  return {
+    /**
+     * Whether the terminal shows a sign-in now.
+     * @param {object} tab
+     * @param {boolean} picker its picker is on the screen
+     * @param {boolean} atInput the agent shows its empty input box, or has left
+     */
+    shows(tab, picker, atInput) {
+      if (picker) open.add(tab);
+      else if (atInput) open.delete(tab);
+      return open.has(tab);
+    },
+  };
+}
+
+/** The app's own. */
+export const signIn = signInWatch();
