@@ -82,6 +82,9 @@ export function liveRow(tab, starting = false) {
   // draws rules from the left edge between its turns ("─ Worked for 12s ───").
   const panel = agentKind(runningAgent(tab)).panelsUnderRule ? panelOnScreen(term) : -1;
   if (panel >= 0) return { row: panel, menu: true };
+  // A panel with no rule above it (Codex's /status, Copilot's /mcp): from the blank row above its title.
+  const keyed = keyedPanelRow(screenRows(term));
+  if (keyed >= 0) return { row: keyed, menu: true };
   // Words in its input line, as the user typed them (not the hint an empty one shows): from the line above. Not for
   // pictures alone: the prompt box shows those (compactpictures.js). Nor, as the agent starts, for a menu's pointer
   // drawn before the rest of its menu (Codex's hooks review): open for that, the drawer would stay over the menu's card.
@@ -161,6 +164,41 @@ function panelRow(rows, cursor) {
   if (rule < 0 || MARK_AND_SPACE.test(rows[rule + 1] ?? '')) return -1;
   const above = rows.slice(0, rule).findLastIndex(isInputRule);
   return above >= 0 && MARK_AND_SPACE.test(rows[above + 1] ?? '') ? -1 : rule;
+}
+
+/**
+ * A panel's footer of keys that says Esc leaves it: Codex's "esc close" and "esc back", Copilot's "esc close",
+ * Claude Code's "Esc to go back". Not "esc to interrupt", which a working agent shows.
+ */
+const LEAVE_KEY = /\besc\s+(to\s+)?(close|back|go back|exit|cancel|skip)\b/i;
+/** Blank rows in a row that part a panel from what the agent printed above it (one blank row parts its own sections). */
+const PANEL_GAP_ROWS = 2;
+/** What parts one key from the next in a panel's footer, in all three agents: not in words typed at a prompt. */
+const KEY_PARTING = ' · ';
+/** A list's pointer on a numbered choice ("› 1. Ask for approval"): unlike an empty input line, part of a panel. */
+const NUMBERED_POINTER = /^[>›❯]\s*\d+\./;
+
+/**
+ * The row a panel of the agent's own starts at when no rule marks it, read from its footer up: the blank row above
+ * its title (the screen's top when it fills the screen), or -1. A panel's footer, the last row with words, names Esc as
+ * the key that leaves it; the panel runs up to where two blank rows part it from what came before. Not with an input
+ * line in it: that's the agent's prompt, under whatever the footer belongs to.
+ * @param {string[]} rows the screen's rows
+ */
+export function keyedPanelRow(rows) {
+  let footer = rows.length - 1;
+  while (footer >= 0 && !rows[footer].trim()) footer--;
+  if (footer < 0 || !LEAVE_KEY.test(rows[footer]) || !rows[footer].includes(KEY_PARTING)) return -1;
+  let top = footer;
+  let blanks = 0;
+  for (let y = footer - 1; y >= 0 && blanks < PANEL_GAP_ROWS; y--) {
+    if (rows[y].trim()) {
+      top = y;
+      blanks = 0;
+    } else if (top < footer) blanks++;
+  }
+  if (rows.slice(top, footer + 1).some(row => MARK_AND_SPACE.test(row) && !NUMBERED_POINTER.test(row))) return -1;
+  return Math.max(0, top - 1);
 }
 
 /** What Claude Code's rules start with. */

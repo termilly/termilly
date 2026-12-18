@@ -270,6 +270,31 @@ test('a panel whose rule scrolled just above the screen opens the drawer on the 
   assert.deepEqual(liveRow(/** @type {any} */ ({ view: { term }, agent: { state: 'idle', kind: 'claude', source: 'hooks' } })), { row: 0, menu: true });
 });
 
+// Codex 0.178's /status: a panel with no rule above it, ended by a footer of keys (as on the user's screen).
+const STATUS = ['  Worked for 1m 18s • 07:09', '', '• Model changed to gpt-6.2-astra medium for this session only', '', '',
+  '  >_ Session status                                       v0.178.0', '', '   Overview   Configuration   Session', '',
+  '  Model:               GPT-6.2-Astra (reasoning medium, summaries auto)', '  5h limit:            [███░] 98% left', '', '',
+  '  ←/→ tabs · ↑/↓/j/k select · c copy all · u usage settings · esc close'];
+// Copilot's /mcp: a panel on the whole screen.
+const COPILOT_MCP = [' MCP', ' [Installed (0)]  Online', ' / Filter by name, description, or source…', '', '   +  Add MCP server…',
+  '      Configure a new MCP server', '', '', '', ' ←/→ switch view · ↑/↓ select row · / search · enter add · r refresh · esc close'];
+
+test("a / command's panel with no rule opens the drawer from the blank row above its title, as a list", () => {
+  assert.deepEqual(idleOn(STATUS, 13, 'idle', 'codex'), { row: 4, menu: true });
+  assert.deepEqual(idleOn(COPILOT_MCP, 2, 'idle', 'copilot'), { row: 0, menu: true });
+});
+
+test("a footer that doesn't say Esc leaves, or the agent's prompt above it, is no panel", () => {
+  const idle = ['• Fixed the date check.', '', '', '› Ask Codex to do anything', '', '  ← for agents · ? for shortcuts'];
+  assert.deepEqual(idleOn(idle, 3, 'idle', 'codex'), { row: -1, menu: false });
+  const working = ['• Working (5s • esc to interrupt)', '', '', '› ', '', '  gpt-5.5 · 80% left'];
+  assert.deepEqual(idleOn(working, 3, 'idle', 'codex'), { row: -1, menu: false });
+  const prompt = ['• Done.', '', '', '› ', '', '  esc to go back'];
+  assert.deepEqual(idleOn(prompt, 3, 'idle', 'codex'), { row: -1, menu: false });
+  const typed = ['• Done.', '', '', '› How does esc close the panel · in Codex?'];
+  assert.deepEqual(idleOn(typed, 3, 'idle', 'codex'), { row: -1, menu: false }, 'words typed at the prompt');
+});
+
 test("Codex drawing a menu a row at a time: its pointer on the first choice, whole or cut off, isn't its input line, though it starts with the same mark", () => {
   assert.equal(isMenuPointer('› 1. Review hooks'), true);
   assert.equal(isMenuPointer('  › 2. Trust all and continue'), true);
