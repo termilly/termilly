@@ -80,8 +80,9 @@
    ends in "…", so it stays clear of the row's ×. A seen finish or error is dimmed. */
 .inbox-where { display: inline-flex; flex: 0 10 auto; align-items: center; gap: 5px; min-width: 0; color: var(--muted); font-size: var(--detail-size); font-weight: 400; white-space: nowrap; }
 .inbox-where-name { overflow: hidden; min-width: 0; text-overflow: ellipsis; }
-/* A workspace's name: 1px lower, level with the title beside it. */
-.ws-dot + .inbox-where-name { position: relative; top: 1px; }
+/* The workspace's name on the title's baseline: centred, its smaller text landed between two pixels and rounded up on
+   one row and down on the next. The rest of the title line stays centred (its icons). */
+.inbox-title > :is(.name, .inbox-where), .inbox-where > .inbox-where-name { align-self: baseline; }
 .inbox-where .ws-dot { width: 8px; height: 8px; flex: none; }
 .inbox-where:has(.ws-dot) { min-width: 8px; }
 .inbox-seen-note { color: var(--faint); font-size: var(--detail-size); }
