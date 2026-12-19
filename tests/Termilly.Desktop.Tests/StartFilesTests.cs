@@ -58,7 +58,7 @@ public sealed class StartFilesTests : IDisposable
     private JsonElement Found()
     {
         Assert.True(_sink.Sent.TryDequeue(out var json));
-        var message = JsonDocument.Parse(json).RootElement;
+        var message = JsonElement.Parse(json);
         Assert.Equal("startFiles:found", message.GetProperty("type").GetString());
         return message;
     }

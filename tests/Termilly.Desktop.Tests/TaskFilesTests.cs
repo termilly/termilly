@@ -156,7 +156,7 @@ public sealed class TaskFilesTests : IDisposable
         var sink = new RecordingSink();
         var handler = new TaskFilesHandler(new PageChannel(sink), _store, new TodoLists(Vault.Open(Path.Combine(_dir, "data"))), null!, null!);
         handler.Add("r1", TaskId, [Original("a.txt"), Path.Combine(_dir, "missing.txt"), Original("b.txt")]);
-        var answer = JsonDocument.Parse(sink.Sent.Single()).RootElement;
+        var answer = JsonElement.Parse(sink.Sent.Single());
         Assert.Equal(["a.txt", "b.txt"], answer.GetProperty("files").EnumerateArray().Select(f => f.GetProperty("name").GetString()!));
         Assert.Contains("missing.txt", answer.GetProperty("error").GetString(), StringComparison.Ordinal);
     }
