@@ -30,29 +30,47 @@ Termilly brings terminals and AI agents together in a unified workspace where yo
   <a href="https://www.reddit.com/r/termilly/"><img src="https://img.shields.io/badge/r%2Ftermilly-Join-FF4500?logo=reddit&logoColor=white" alt="Join r/termilly on Reddit"></a>
 </p>
 
-<p align="center"><a href="https://termilly.com"><img src="docs/images/tour.gif" alt="A tour of Termilly: agents working together, To do, Files, Notepad, Clipboard, Snippets and customizing it"></a></p>
+<p align="center"><a href="https://termilly.com"><img src="docs/images/shots/01-workspaces.webp" alt="Termilly with workspaces, terminals and agents side by side"></a></p>
 
 ## What it does
 
-- **Workspaces.** Terminals grouped by project, each with its own folder, shells and layout: tabs, splits and docked panes.
-- **Comes back after a restart.** Workspaces, terminals and their scrollback return as you left them, encrypted on disk. With "Keep shells running" on, closing or updating the window doesn't end the shells at all.
-- **Coding agents in view.** Claude Code's and Codex's state (working, waiting for you, done) shows in the sidebar and the title bar, with a notification when one needs you. A status bar under each terminal has the model, usage, cost and git branch.
-- **Views for agents.** Follow an agent one line per step, or see only your prompts and its answers. Set a terminal aside without closing it.
-- **Change preview.** Every file an agent edits, with its diff, while it works.
-- **To do.** Task lists for workspaces, terminals and SSH hosts. An agent implements a task, another reviews it, and it comes back to you for review.
-- **Schedules.** Commands, snippets and agent prompts on a schedule, with reports and notifications.
-- **Remote.** Your workspaces, terminals and agents from your phone or another computer.
-- **The Git window.** Changes, history and branches for the folder you're in, with one search across changed files, commits and the code they added.
-- **One search for everything.** Terminals, command history and output, from one box.
+### Terminals
+
+- **Workspaces.** Terminals grouped by project, with tabs, splits and docked panes. They come back after a restart, scrollback included.
 - **Every shell.** PowerShell, cmd, Git Bash, WSL, SSH (with your `~/.ssh/config`), serial ports and network consoles, side by side.
-- **Snippets, tags and production guards.** Saved commands with optional variables, and a red frame around terminals tagged prod.
-- **Scriptable.** A `termilly` command and an MCP server, so scripts and agents can use your terminals, To do, schedules and Notepad.
+- **Files.** Explore, search, preview and copy files, here or on a server.
+- **Remote.** Your workspaces, terminals and agents from your phone or another computer.
+
+### Agents
+
+- **See which agent needs you.** Claude Code, Codex, GitHub Copilot and OpenCode show their state in the sidebar, with a notification when one needs you.
+- **Chat view.** Answer an agent's questions in place and drop pictures into the prompt.
+- **Team runs and workers.** Give one goal to a team, or let an agent hand part of its job to workers and wait for their reports.
+- **Worktree per agent.** Each agent works on a branch of its own; you pick where its work goes.
+- **Agent guides.** One guide for all your agents, per computer or per repository.
 
 <p align="center">
-  <img src="docs/images/agents.gif" width="32%" alt="Agents in the sidebar: one working, one waiting for an answer">
-  <img src="docs/images/change-preview.gif" width="32%" alt="The change preview showing an agent's edit as a diff">
-  <img src="docs/images/git.gif" width="32%" alt="The Git window searching changed files and commits">
+  <img src="docs/images/shots/02-teams.webp" width="49%" alt="A team run: builders side by side and a reviewer">
+  <img src="docs/images/shots/12-worktrees.webp" width="49%" alt="An agent's worktree and where its work goes">
 </p>
+
+### Git
+
+- **The Git window.** Changes, history with a branch graph, and branches. Resolve merge conflicts yourself, or let an agent do it.
+- **Issues to agents.** Type `gitissue:` in the Chat and pick one of the repository's open GitHub issues.
+
+### Find and reuse
+
+- **One search for everything.** Terminals, command history and output, even from a terminal you closed.
+- **To do, Notepad and schedules.** Agents fill your To do list and write summaries to the Notepad; schedules run commands and prompts on time.
+- **Snippets and Clipboard.** Saved commands with fill-in values, saved prompts, and everything you copied.
+- **Scriptable.** A `termilly` command and an MCP server, so scripts and agents can use your terminals.
+
+### Make it yours
+
+- **Themes, fonts and backgrounds,** down to the smallest details.
+
+See every feature on the [Features page](https://termilly.com/features/).
 
 ## Download
 
