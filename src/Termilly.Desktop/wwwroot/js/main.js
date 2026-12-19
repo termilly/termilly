@@ -16,7 +16,7 @@ import {
   state, restore, newId, emit, saveNow, WORKSPACE_COLORS, agentChanged, markSeen, GROUPS, EVENTS, SPLIT, runsClaude, wsById,
 } from './store.js';
 import { setWindowState } from './windowshown.js';
-import { scriptsLoaded } from './startuplog.js';
+import { scriptsLoaded, startupStep } from './startuplog.js';
 import { showStartupLine, endStartupScreen } from './startupline.js';
 import { setFocusRestorer } from './popups.js';
 import { setKeyHandler, scheduleFit, clearActivity, keptRunning, holdOpening, openHeld } from './terminals.js';
@@ -446,6 +446,9 @@ onHost(HOST.windowState, m => {
 
 // ---- Terminal output ----
 
+/** How much of the output that gave a terminal its dot startup.log shows. */
+const DOT_LOG_CHARS = 120;
+
 onHost(HOST.output, m => {
   const tab = state.tabs.get(m.id);
   const { id, sequence } = m;
@@ -453,7 +456,10 @@ onHost(HOST.output, m => {
   if (!tab?.view?.term) return parsed();
   outputArrived(tab);
   tab.view.term.write(consoleDefaults(m.data), parsed);
+  const dotBefore = tab.attention;
   noteOutput(tab);
+  // In a start's first minute, startup.log says what gave a terminal its new-output dot (a prompt that came late?).
+  if (!dotBefore && tab.attention) startupStep(`new-output dot ${tab.id}, ${Date.now() - (tab.startedAt ?? 0)} ms after its start: ${JSON.stringify(m.data.slice(0, DOT_LOG_CHARS))}`);
   // The first prompt is on screen: let it paint, then show. Only until then: one timer per output piles up thousands
   // during a flood, and WebKit re-times every pending timer for each message the host sends (macOS froze for minutes).
   if (!readySent && tab === focusedTab()) setTimeout(signalReady, READY_PAINT_MS);
