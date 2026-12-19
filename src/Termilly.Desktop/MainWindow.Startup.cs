@@ -27,6 +27,9 @@ public partial class MainWindow
         return timer;
     }
 
+    /// <summary>The start-up screen's line fills to a step of the start (StartupLinePercent). From any thread.</summary>
+    internal void ShowStartupLine(int percent) => Dispatcher.BeginInvoke(() => _line.Show(percent));
+
     /// <summary>The start-up screen is painted: an update window waiting for it (Setup's UpdateWindow) may close now.</summary>
     private void OnStartupScreenPainted(object? sender, EventArgs e)
     {

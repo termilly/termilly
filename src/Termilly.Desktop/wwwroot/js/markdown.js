@@ -10,6 +10,7 @@
 import { escapeHtml } from './ui.js';
 import { findWebLinks } from './webaddress.js';
 import { highlightLines, languageOf } from './highlight.js';
+import { isTable, tableAt, tableHtml } from './mdtable.js';
 
 /** The attribute a link keeps its address in. */
 export const LINK_HREF = 'data-href';
@@ -22,12 +23,8 @@ const HEADING = /^ {0,3}(#{1,6})\s+(.*?)(?:\s+#+)?\s*$/;
 const RULE = /^ {0,3}([-*_])(?:\s*\1){2,}\s*$/;
 const QUOTE = /^ {0,3}> ?/;
 const ITEM = /^( *)([-*+]|(\d{1,9})[.)])(?:\s+(.*))?$/;
-const TABLE_LINE = /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$/;
 const TASK = /^\[([ xX])\]\s+/;
 const HEADING_TAGS = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'];
-/** A table column's alignment, from the line under its head: ":--:" centres it, "--:" puts it right. */
-const CENTRE = 'center';
-const RIGHT = 'right';
 /** Tags left out quietly, keeping what they hold. */
 const LAYOUT_TAGS = /<\/?(?:details|summary|p|div|span|sub|sup|kbd|picture|source|center|b|strong|i|em|ins|code)\b[^>]*>/gi;
 const IMG_TAG = /<img\b[^>]*?\bsrc=["']([^"']+)["'][^>]*>/gi;
@@ -35,7 +32,12 @@ const ALT = /\balt=["']([^"']*)["']/i;
 const A_TAG = /<a\b[^>]*?\bhref=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
 const BR_TAG = /<br\s*\/?>/gi;
 const COMMENT = /<!--[\s\S]*?(?:-->|$)/g;
-const SAFE_ADDRESS = /^(?:https?:\/\/|mailto:)/i;
+const COMMENT_OPEN = '<!--';
+const COMMENT_CLOSE = '-->';
+/** The addresses a link may open: on the web, or mail. */
+export const SAFE_ADDRESS = /^(?:https?:\/\/|mailto:)/i;
+/** The attribute a code block keeps its fence's language in. */
+export const CODE_LANG = 'data-lang';
 
 /**
  * The text as HTML, safe to put in the page.
@@ -57,19 +59,82 @@ function blocksHtml(lines) {
   const out = [];
   let at = 0;
   while (at < lines.length) {
-    const line = lines[at];
-    if (!line.trim()) { at++; continue; }
-    const read = FENCE.test(line) ? codeBlock(lines, at)
-      : HEADING.test(line) ? heading(line, at)
-      : RULE.test(line) ? { html: '<hr>', next: at + 1 }
-      : QUOTE.test(line) ? quote(lines, at)
-      : ITEM.test(line) ? list(lines, at)
-      : isTable(lines, at) ? table(lines, at)
-      : paragraph(lines, at);
+    if (!lines[at].trim()) { at++; continue; }
+    const read = readBlock(lines, at);
     out.push(read.html);
     at = read.next;
   }
   return out.join('');
+}
+
+/** The block starting at a line that isn't blank. @param {string[]} lines @param {number} at @returns {Read} */
+function readBlock(lines, at) {
+  const line = lines[at];
+  return FENCE.test(line) ? codeBlock(lines, at)
+    : HEADING.test(line) ? heading(line, at)
+    : RULE.test(line) ? { html: '<hr>', next: at + 1 }
+    : QUOTE.test(line) ? quote(lines, at)
+    : ITEM.test(line) ? list(lines, at)
+    : isTable(lines, at) ? table(lines, at)
+    : paragraph(lines, at);
+}
+
+/**
+ * One of the page's blocks at the top (a heading, a paragraph, a whole list...): its Markdown, where that is in the
+ * text, what comes before it (the blank lines between blocks, or the page's start) and its HTML.
+ * @typedef {{ source: string, from: number, to: number, before: string, html: string }} MdChunk
+ */
+
+/**
+ * The text's blocks at the top, each drawn on its own (the Notepad's Rich view edits them one by one,
+ * js/notepadrich.js), and what follows the last one. Lines end in LF.
+ * @param {string} text
+ * @returns {{ chunks: MdChunk[], tail: string }}
+ */
+export function markdownChunks(text) {
+  const { blocks, tail } = markdownBlocks(text);
+  return { chunks: blocks.map(block => ({ ...block, html: markdownHtml(block.source) })), tail };
+}
+
+/**
+ * The text's blocks at the top, as markdownChunks reads them, without drawing each on its own: where each is, to see
+ * which an edit changed.
+ * @param {string} text
+ * @returns {{ blocks: Omit<MdChunk, 'html'>[], tail: string }}
+ */
+export function markdownBlocks(text) {
+  const lines = text.split('\n');
+  const starts = [0];
+  for (const line of lines) starts.push(starts[starts.length - 1] + line.length + 1);
+  /** @type {Omit<MdChunk, 'html'>[]} */
+  const blocks = [];
+  let at = 0;
+  let end = 0;
+  while (at < lines.length) {
+    if (!lines[at].trim()) { at++; continue; }
+    const next = closingComments(lines, at, Math.min(lines.length, readBlock(lines, at).next));
+    const from = starts[at];
+    const to = starts[next] - 1;
+    blocks.push({ source: text.slice(from, to), from, to, before: text.slice(end, from) });
+    end = to;
+    at = next;
+  }
+  return { blocks, tail: text.slice(end) };
+}
+
+/**
+ * Where a block ends once a comment opened in it is closed: the whole page drops a comment before reading its blocks,
+ * so a block that opens one runs on to the line that closes it (or the page's end), and what's inside never shows.
+ * @param {string[]} lines @param {number} at the block's first line @param {number} next the line after it
+ */
+function closingComments(lines, at, next) {
+  let end = next;
+  for (;;) {
+    const block = lines.slice(at, end).join('\n');
+    const open = block.lastIndexOf(COMMENT_OPEN);
+    if (open < 0 || block.indexOf(COMMENT_CLOSE, open) >= 0 || end >= lines.length) return end;
+    end++;
+  }
 }
 
 /** @typedef {{ html: string, next: number }} Read */
@@ -81,7 +146,9 @@ function codeBlock(lines, at) {
   while (end < lines.length && !lines[end].trim().startsWith(fence)) end++;
   const code = lines.slice(at + 1, end).join('\n');
   const { lines: html } = highlightLines(code, info ? languageOf(`code.${info.toLowerCase()}`) : null);
-  return { html: `<pre class="md-code"><code>${html.join('\n')}</code></pre>`, next: end + 1 };
+  // Its language kept on it, for the Rich view to write the fence back with (js/htmlmarkdown.js).
+  const lang = info ? ` ${CODE_LANG}="${escapeHtml(info)}"` : '';
+  return { html: `<pre class="md-code"${lang}><code>${html.join('\n')}</code></pre>`, next: end + 1 };
 }
 
 /** @param {string} line @param {number} at @returns {Read} */
@@ -152,21 +219,10 @@ function itemHtml(body) {
   return `<li${task ? ' class="md-task"' : ''}>${box}${html}</li>`;
 }
 
-/** @param {string[]} lines @param {number} at */
-const isTable = (lines, at) => lines[at].includes('|') && at + 1 < lines.length && TABLE_LINE.test(lines[at + 1]) && lines[at + 1].includes('-');
-
-/** @param {string} line */
-const cells = line => line.trim().replace(/^\|/, '').replace(/(?<!\\)\|$/, '').split(/(?<!\\)\|/).map(c => c.trim());
-
 /** @param {string[]} lines @param {number} at @returns {Read} */
 function table(lines, at) {
-  const aligns = cells(lines[at + 1]).map(c => (c.startsWith(':') && c.endsWith(':') ? CENTRE : c.endsWith(':') ? RIGHT : ''));
-  const row = (/** @type {string} */ line, /** @type {string} */ tag) => `<tr>${cells(line).map((c, i) =>
-    `<${tag}${aligns[i] ? ` style="text-align:${aligns[i]}"` : ''}>${inlineHtml(c)}</${tag}>`).join('')}</tr>`;
-  let end = at + 2;
-  const body = [];
-  while (end < lines.length && lines[end].trim() && lines[end].includes('|')) body.push(row(lines[end++], 'td'));
-  return { html: `<div class="md-table"><table><thead>${row(lines[at], 'th')}</thead><tbody>${body.join('')}</tbody></table></div>`, next: end };
+  const read = tableAt(lines, at);
+  return { html: tableHtml(read, cell => inlineHtml(cell.text)), next: read.next };
 }
 
 /** Lines up to a blank one or another block's start, their breaks kept. @param {string[]} lines @param {number} at @returns {Read} */
@@ -197,6 +253,15 @@ export function inlineHtml(text) {
   s = emphasis(escapeHtml(s));
   return s.replace(HELD, (whole, i) => held[Number(i)] ?? whole);
 }
+
+/** The "## " a heading's line starts with. */
+const HEADING_MARKS = /^ {0,3}#{1,6}[ \t]+/gm;
+
+/**
+ * The words alone, escaped: without the marks for headings, bold, code and links, where they aren't drawn.
+ * @param {string} text
+ */
+export const plainWordsHtml = text => inlineHtml(text.replace(HEADING_MARKS, '')).replace(/<[^>]*>/g, '');
 
 /**
  * Bare web addresses, as links.

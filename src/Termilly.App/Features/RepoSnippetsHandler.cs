@@ -76,12 +76,13 @@ internal sealed class RepoSnippetsHandler(PageChannel page) : IMessageHandler, I
 
     /// <summary>
     /// The repository's folder (its .termilly.yml and workspace files, and .termilly or .vscode made or removed) and those two folders.
-    /// Not the whole tree: a build writes thousands of files a second.
+    /// Not the whole tree: a build writes thousands of files a second. For a worktree, its main checkout's too: it may list those.
     /// </summary>
     private List<FileSystemWatcher> Watchers(string root)
     {
         var list = new List<FileSystemWatcher>();
-        foreach (var folder in new[] { root, Path.Combine(root, RepoSnippets.Folder), Path.Combine(root, VsCodeTasks.Folder) })
+        var checkouts = new[] { root, RepoSnippets.TryMainRootOf(root) ?? root }.Distinct(ChangePaths.Comparer);
+        foreach (var folder in checkouts.SelectMany(c => new[] { c, Path.Combine(c, RepoSnippets.Folder), Path.Combine(c, VsCodeTasks.Folder) }))
         {
             if (!Directory.Exists(folder))
             {

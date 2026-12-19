@@ -1,6 +1,5 @@
 using System.IO;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using Termilly.Desktop.Services;
 
 namespace Termilly.Desktop;
@@ -20,51 +19,33 @@ internal static class CodexFiles
             ? set
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Folder);
 
+    /// <summary>A session's rollout file, or null while it isn't written.</summary>
+    public static string? FindRollout(string sessions, string session) => UsageTracker.FindFile(sessions, session, $"rollout-*-{session}.jsonl");
+
     /// <summary>Codex's rollout files under a sessions folder.</summary>
     public static UsageSource Source(string sessions, Action<PlanLimits> limits) =>
-        new(session => UsageTracker.FindFile(sessions, session, $"rollout-*-{session}.jsonl"), (path, session) => new CodexRollout(path, session, limits));
+        new(session => FindRollout(sessions, session), (path, session) => new CodexRollout(path, session, limits));
 
     public static string SessionsDirectory() => Path.Combine(Home(), Sessions);
 }
 
-/// <summary>A model Codex offers in its /model list.</summary>
-internal sealed record CodexModel(string Slug, string Name, string? Description);
+/// <summary>A model Codex offers in its /model list, with the reasoning efforts it takes (least first) and its own default.</summary>
+internal sealed record CodexModel(string Slug, string Name, string? Description, IReadOnlyList<string> Efforts, string? DefaultEffort);
 
 /// <summary>Codex's models, from its cache of what the account may use (the ones its own /model lists).</summary>
-internal static partial class CodexModels
+internal static class CodexModels
 {
     private const string Listed = "list";
-    private const string Config = "config.toml";
 
     /// <summary>
-    /// The model a new Codex session starts with: config.toml's own <c>model</c> (a line before its first [table]),
-    /// else the first Codex lists. A session tells which it runs only with its first reply; till then this is it.
+    /// The model a new Codex session starts with: the one its files say (CodexStartSettings), else the first Codex
+    /// lists. A session tells which it runs only with its first reply; till then this is it.
     /// </summary>
-    public static string? Default(IReadOnlyList<CodexModel> models, string? home = null)
-    {
-        try
-        {
-            foreach (var line in File.ReadLines(Path.Combine(home ?? CodexFiles.Home(), Config)))
-            {
-                if (line.TrimStart().StartsWith('['))
-                {
-                    break;
-                }
-                if (ModelLine().Match(line) is { Success: true } m)
-                {
-                    return m.Groups[1].Value;
-                }
-            }
-        }
-        catch (Exception e) when (Storage.IsFileError(e))
-        {
-            // No config: Codex's own default.
-        }
-        return models.Count > 0 ? models[0].Slug : null;
-    }
+    public static string? Default(IReadOnlyList<CodexModel> models, string? home = null) =>
+        CodexStartSettings.Read(CodexStartSettings.Model, home) ?? (models.Count > 0 ? models[0].Slug : null);
 
-    [GeneratedRegex("""^\s*model\s*=\s*["']([^"']+)["']""")]
-    private static partial Regex ModelLine();
+    /// <summary>The reasoning effort Codex's files set for every session; null when none: each model's own default.</summary>
+    public static string? DefaultEffort(string? home = null) => CodexStartSettings.Read(CodexStartSettings.Effort, home);
 
     public static IReadOnlyList<CodexModel> Read(string? home = null)
     {
@@ -85,8 +66,15 @@ internal static partial class CodexModels
         models.EnumerateArray()
             .Where(m => m.ValueKind == JsonValueKind.Object && Json.Str(m, Fields.Visibility) == Listed && Json.Str(m, Fields.Slug) is not null)
             .OrderBy(m => Json.Num(m, Fields.Priority))
-            .Select(m => new CodexModel(Json.Str(m, Fields.Slug)!, Json.Str(m, Fields.DisplayName) ?? Json.Str(m, Fields.Slug)!, Json.Str(m, Fields.Description)))
+            .Select(m => new CodexModel(Json.Str(m, Fields.Slug)!, Json.Str(m, Fields.DisplayName) ?? Json.Str(m, Fields.Slug)!, Json.Str(m, Fields.Description),
+                Efforts(m), Json.Str(m, Fields.DefaultEffort)))
             .ToList();
+
+    /// <summary>A model's reasoning efforts, as Codex lists them (least first).</summary>
+    private static List<string> Efforts(JsonElement model) =>
+        model.TryGetProperty(Fields.Efforts, out var levels) && levels.ValueKind == JsonValueKind.Array
+            ? levels.EnumerateArray().Where(l => l.ValueKind == JsonValueKind.Object).Select(l => Json.Str(l, Fields.Effort)).OfType<string>().ToList()
+            : [];
 
     private static class Fields
     {
@@ -96,6 +84,9 @@ internal static partial class CodexModels
         public const string Description = "description";
         public const string Visibility = "visibility";
         public const string Priority = "priority";
+        public const string Efforts = "supported_reasoning_levels";
+        public const string Effort = "effort";
+        public const string DefaultEffort = "default_reasoning_level";
     }
 }
 
@@ -144,26 +135,12 @@ internal sealed class CodexRollout(string path, string session, Action<PlanLimit
         {
             return false;
         }
-        try
+        return EventLine.Read(line, Fields.Payload, (type, payload, at) => type switch
         {
-            using var doc = JsonDocument.Parse(line.ToArray());
-            var root = doc.RootElement;
-            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty(Fields.Payload, out var payload) || payload.ValueKind != JsonValueKind.Object)
-            {
-                return false;
-            }
-            var at = Json.Str(root, Fields.Timestamp) is { } stamp && DateTimeOffset.TryParse(stamp, out var when) ? when : (DateTimeOffset?)null;
-            return Json.Str(root, Fields.Type) switch
-            {
-                SessionMeta => Meta(payload, at),
-                TurnContext => Turn(payload),
-                _ => Json.Str(payload, Fields.Type) == TokenCount && Count(payload, at),
-            };
-        }
-        catch (JsonException)
-        {
-            return false; // a line still being written, or not JSON
-        }
+            SessionMeta => Meta(payload, at),
+            TurnContext => Turn(payload),
+            _ => Json.Str(payload, Fields.Type) == TokenCount && Count(payload, at),
+        });
     }
 
     private bool Meta(JsonElement payload, DateTimeOffset? at)
@@ -235,7 +212,6 @@ internal sealed class CodexRollout(string path, string session, Action<PlanLimit
     /// <summary>The rollout fields read.</summary>
     private static class Fields
     {
-        public const string Timestamp = "timestamp";
         public const string Type = "type";
         public const string Payload = "payload";
         public const string Cwd = "cwd";
@@ -255,6 +231,36 @@ internal sealed class CodexRollout(string path, string session, Action<PlanLimit
         public const string UsedPercent = "used_percent";
         public const string WindowMinutes = "window_minutes";
         public const string ResetsAt = "resets_at";
+    }
+}
+
+/// <summary>
+/// One line of an agent's session events (Codex's rollouts, Copilot's events): an object with its type, its time and a
+/// body. A line still being written, or not JSON, says nothing.
+/// </summary>
+internal static class EventLine
+{
+    private const string Type = "type";
+    private const string Timestamp = "timestamp";
+
+    /// <summary>Hands <paramref name="handle"/> the line's type, its <paramref name="body"/> object and its time.</summary>
+    public static bool Read(ReadOnlySpan<byte> line, string body, Func<string?, JsonElement, DateTimeOffset?, bool> handle)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(line.ToArray());
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty(body, out var element) || element.ValueKind != JsonValueKind.Object)
+            {
+                return false;
+            }
+            var at = Json.Str(root, Timestamp) is { } stamp && DateTimeOffset.TryParse(stamp, out var when) ? when : (DateTimeOffset?)null;
+            return handle(Json.Str(root, Type), element, at);
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
     }
 }
 

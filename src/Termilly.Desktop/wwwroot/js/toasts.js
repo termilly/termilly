@@ -4,7 +4,7 @@
 // closes by itself a few seconds later (or with its own ×). A note can carry one button, such as "Show".
 
 import { escapeHtml, ICONS } from './ui.js';
-import { targetOf, announce } from './dom.js';
+import { targetOf, announce, POINTER_ENTER, POINTER_LEAVE } from './dom.js';
 import { hereDoc } from './windows.js';
 
 /** How long a finished note stays, in milliseconds. */
@@ -85,8 +85,8 @@ export function showToast(content, doc = document) {
     }
   });
   // Pointing at a finished note keeps it while it's read.
-  el.addEventListener('pointerenter', () => { if (el.dataset.state !== TOAST.running) clearTimeout(timer); });
-  el.addEventListener('pointerleave', () => { if (el.dataset.state !== TOAST.running && !stays) timer = window.setTimeout(close, SHOWN_MS); });
+  el.addEventListener(POINTER_ENTER, () => { if (el.dataset.state !== TOAST.running) clearTimeout(timer); });
+  el.addEventListener(POINTER_LEAVE, () => { if (el.dataset.state !== TOAST.running && !stays) timer = window.setTimeout(close, SHOWN_MS); });
   update(content);
   area.append(el);
   while (area.children.length > MOST) area.firstElementChild?.remove();

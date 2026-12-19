@@ -80,16 +80,6 @@ public partial class InstallingPage : UserControl
 
     internal void Report(Progress p)
     {
-        Now.Text = p.Text;
-        if (p.Fraction < 0)
-        {
-            Bar.IsIndeterminate = true;
-        }
-        else
-        {
-            Bar.IsIndeterminate = false;
-            Bar.Value = p.Fraction;
-        }
         if (p.Step != _current)
         {
             Set(_current, TaskState.Done);

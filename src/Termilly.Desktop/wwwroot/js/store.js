@@ -10,10 +10,13 @@
 import { PAGE } from './protocol.js';
 import { send, platform, PLATFORM } from './host.js';
 import { PROFILE_SOURCE, AGENT_STATE, PROFILE_ICON, AGENT_SOURCE, AGENT_KIND, CLAUDE_TOOL, TASK_STATE } from './constants.js';
+import { SUBAGENT_STATE } from './subagentstate.js';
 import { debounce } from './util.js';
 import { windowInFront } from './windowshown.js';
-import { agentKind, agentOfProgram, AGENTS, AGENT_PROGRAMS } from './agentkinds.js';
+import { agentKind, agentOfProgram, agentOfCommand, AGENTS, AGENT_PROGRAMS } from './agentkinds.js';
 import { keepPlaces, keepPins, whenHostCloses } from './windows.js';
+import { sourceOf } from './newkinds.js';
+import { FRESH_PLACE, TERMINAL_GROUP } from './barplace.js';
 
 /** The kinds of node in a workspace's layout tree (see the top of this file). */
 export const NODE = Object.freeze({ leaf: 'leaf', split: 'split', tabs: 'tabs', preview: 'preview' });
@@ -30,19 +33,11 @@ const SUGGESTED_TAGS = [['prod', '#ff7b72'], ['staging', '#f2cc60'], ['dev', '#7
 
 /** Short marks drawn in each shell profile's badge. */
 export const BADGES = {
-  [PROFILE_ICON.powerShell]: 'PS', [PROFILE_ICON.cmd]: 'C:\\', [PROFILE_ICON.bash]: '$_', [PROFILE_ICON.wsl]: '~$', [PROFILE_ICON.ssh]: '@',
+  [PROFILE_ICON.powerShell]: 'PS', [PROFILE_ICON.pwsh]: 'PS', [PROFILE_ICON.cmd]: 'C:\\', [PROFILE_ICON.bash]: '$_', [PROFILE_ICON.wsl]: '~$', [PROFILE_ICON.ssh]: '@',
   [PROFILE_ICON.custom]: '>_', [PROFILE_ICON.docker]: 'Dk', [PROFILE_ICON.kubernetes]: 'K8', [PROFILE_ICON.serial]: 'IO',
 };
-
-/** Where profiles come from, in menu order (the host lists them in this order too). */
-export const PROFILE_SOURCES = [[PROFILE_SOURCE.local, 'Shells'], [PROFILE_SOURCE.wsl, 'WSL'], [PROFILE_SOURCE.custom, 'Your profiles'], [PROFILE_SOURCE.ssh, 'SSH hosts'],
-  [PROFILE_SOURCE.docker, 'Containers'], [PROFILE_SOURCE.kubernetes, 'Kubernetes pods'], [PROFILE_SOURCE.serial, 'Serial & consoles']];
-
-/**
- * Where a profile comes from: the host says, and the shells it found say nothing.
- * @param {SessionProfile | null | undefined} profile
- */
-export const sourceOf = profile => profile?.source ?? PROFILE_SOURCE.local;
+// Where profiles come from and the kinds they are listed under: one list for the + menu and the empty workspace page.
+export { PROFILE_SOURCES, sourceOf } from './newkinds.js';
 
 /** AppSettings' groups, as the host names them (Settings/AppSettings.cs; a Desktop test checks they match). */
 export const GROUPS = Object.freeze({
@@ -54,8 +49,6 @@ export const GROUPS = Object.freeze({
   notifications: 'notifications',
   session: 'session',
   safety: 'safety',
-  logging: 'logging',
-  recording: 'recording',
   ssh: 'ssh',
   agents: 'agents',
   changes: 'changes',
@@ -78,24 +71,50 @@ export const getSetting = path => {
 };
 
 /**
- * The sidebar: open or closed (and what it shows then), its width, and whether its Remote section is folded.
- * and which of the Remote section's groups (Termilly computers, Discovered) are folded.
- * @typedef {{ open: boolean, width?: number, remoteFolded?: boolean, remoteHeight?: number, remoteGroups?: Record<string, boolean> }} SidebarState
+ * What kind each computer is (js/machines.js), by its id: the kinds picked by hand, and the last each paired one said.
+ * @typedef {{ picks: Record<string, string>, seen: Record<string, string> }} MachinesState
+ */
+
+/** What a Quick bar button can be (js/quickbar.js). */
+export const QUICK_KIND = Object.freeze({ tool: 'tool', profile: 'profile', history: 'history', discovered: 'discovered', layout: 'layout', theme: 'theme' });
+
+/**
+ * One of the Quick bar's buttons (js/quickbar.js): what it is (QUICK_KIND), which one (a profile's id, a title
+ * bar button's key), and for a new terminal the workspace it always opens in.
+ * @typedef {{ kind: string, id?: string, ws?: string }} QuickButton
+ */
+/** @type {Set<unknown>} */
+const QUICK_KINDS = new Set(Object.values(QUICK_KIND));
+/**
+ * What a Quick bar starts with, in order: a new setup's, and one from before the Quick bar (below 1.11.0) as it
+ * upgrades. One saved since is the user's and is never filled again.
+ */
+const NEW_SETUP_QUICK_BAR = [QUICK_KIND.layout, QUICK_KIND.history, QUICK_KIND.theme, QUICK_KIND.discovered];
+/** @param {string[]} kinds @returns {QuickButton[]} */
+const quickButtons = kinds => kinds.map(kind => ({ kind }));
+
+/**
+ * The sidebar: open or closed (and what it shows then), its width, whether This PC is folded in it, the filter on
+ * its list (js/sidebarfilter.js) and the groups under it (js/sidebargroups.js).
+ * @typedef {{ open: boolean, width?: number, localFolded?: boolean, filter?: import('./sidebarfilterrules.js').SidebarFilter,
+ *   groups?: import('./sidebargrouprules.js').SidebarGroups }} SidebarState
  */
 
 /**
  * A Notepad page (js/notepad.js): its name, text, the file it was opened from or saved to, and the text as that file
  * holds it (to tell unsaved changes), whether the file has Windows line ends, and where it was left: scrolled to and
  * the caret (or the selection), to come back there after a restart, and its view switches (js/notepad.js: links, word
- * wrap, line numbers, the caret's line marked; unset, the Notepad's own or their defaults).
+ * wrap, line numbers, the caret's line marked, Markdown; unset, the Notepad's own or their defaults). Markdown pages
+ * keep their Markdown source in text, and show it as Source, Split or Rich (mdView, js/notepadviews.js).
  * @typedef {{ id: string, name: string, text: string, path?: string | null, saved?: string | null, crlf?: boolean,
  *   scroll?: number, caret?: number, caretEnd?: number,
- *   links?: boolean, wrap?: boolean, numbers?: boolean, highlight?: boolean }} NotepadPage
+ *   links?: boolean, wrap?: boolean, numbers?: boolean, highlight?: boolean, markdown?: boolean, mdView?: string }} NotepadPage
  */
 /**
- * The notification center (js/inboxpanel.js) as it was left: open or closed, its width, its filter and the groups
- * folded away (js/inboxgroups.js).
- * @typedef {{ open: boolean, width?: number, filter?: string, folded?: string[] }} InboxState
+ * The notification center (js/inboxpanel.js) as it was left: open or closed, its width, its tab, the groups folded
+ * away (js/inboxgroups.js), and what's kept until cleared: Done and Errors, and the keys cleared (js/inbox.js).
+ * @typedef {{ open: boolean, width?: number, folded?: string[], tab?: string,
+ *   history?: import('./inboxhistory.js').HistoryRow[], cleared?: string[] }} InboxState
  */
 /**
  * The Clipboard panel (js/clipboard.js) as it was left: open or closed, its width, what its search box held, the
@@ -124,11 +143,7 @@ export const getSetting = path => {
  *   detached?: boolean, numbers?: boolean, highlight?: boolean, fontSize?: number, side?: string, height?: number }} NotepadState
  */
 
-/**
- * The title bar's buttons (js/toolbar.js): the edge of the window they're docked on (top unless moved), and where along
- * it, from 0 at its start (left or top) to 1 at its end; on the top edge, which side of the search box (right unless moved).
- * @typedef {{ side?: string, at?: number, beside?: string }} ToolbarState
- */
+/** A group of the title bar's buttons as saved (js/toolbar.js, js/barplace.js). @typedef {import('./barplace.js').ToolbarState} ToolbarState */
 
 /**
  * Minimal's floating dock (js/dock.js): the edge it floats on (top unless moved), and whether it hides to a line
@@ -146,12 +161,24 @@ export const getSetting = path => {
  * @typedef {{ id: string, name: string, light?: boolean, colors: Record<string, string> }} PluginTheme
  */
 
+/**
+ * How a team run's page is folded (js/teamfolds.js): Tasks and Activity open or not; whether a terminal was shown when
+ * last looked, and whether Tasks folded by itself for it.
+ * @typedef {{ tasks: boolean, activity: boolean, shown: boolean, auto: boolean }} TeamFold
+ */
+
+/** A run's page nobody has folded: Tasks open, Activity folded. */
+export const TEAM_FOLD_USUAL = Object.freeze(/** @type {TeamFold} */ ({ tasks: true, activity: false, shown: false, auto: false }));
+
 export const state = {
   /** @type {Workspace[]} */
   workspaces: [],
   /** Other Termilly computers' terminals open here, a workspace per computer (js/remotepc.js): not listed, never saved. */
   /** @type {Workspace[]} */
   remoteSpaces: [],
+  /** Agent team runs' workspaces (js/teamterminals.js): shown on the run's page, never in the sidebar, never saved. */
+  /** @type {Workspace[]} */
+  teamSpaces: [],
   /** @type {Map<string, Tab>} */
   tabs: new Map(),
   /** @type {Tag[]} */
@@ -172,6 +199,14 @@ export const state = {
   files: { open: false },
   /** @type {ToolbarState} */
   toolbar: {},
+  /** What kind each computer is (js/machines.js): the kinds picked by hand, and the last each paired one said, by id. @type {MachinesState} */
+  machines: { picks: {}, seen: {} },
+  /** The Quick bar's buttons, in order (js/quickbar.js), until the user picks others. @type {QuickButton[]} */
+  quickBar: quickButtons(NEW_SETUP_QUICK_BAR),
+  /** New terminal with the two splits, which dock together on their own, by name: where the rest were until moved (js/toolbar.js). @type {Record<string, ToolbarState>} */
+  toolPlaces: {},
+  /** The groups of the title bar's buttons by name, in the order they sit when kept at the same place (js/toolbar.js). @type {string[]} */
+  toolOrder: [],
   /** @type {DockState} */
   dock: {},
   /** @type {PaneBarState} */
@@ -180,9 +215,22 @@ export const state = {
    * Schedules, their runs, and whether their window is open (js/schedules.js).
    * @type {SchedulesState}
    */
-  schedules: { open: false, list: [], runs: [] },
+  schedules: { open: false, list: [], runs: [], boxHeights: {} },
   /** Whether the Snippets window is open (it opens again after a restart). */
   snippetsWindow: { open: false },
+  /** Team runs in the sidebar (js/teamrows.js): the ones unfolded to their members. */
+  /** @type {{ unfolded: string[] }} */
+  teamRows: { unfolded: [] },
+  /** The heights dragged on a team run's page (js/teamsizes.js), the same for every run; a part without one has its usual height. @type {Record<string, number>} */
+  teamSizes: {},
+  /** What's folded on each team run's page, by run (js/teamfolds.js). @type {Record<string, TeamFold>} */
+  teamFolds: {},
+  /**
+   * What the team page shows (js/teampage.js), for the sidebar to mark: a run, or a new run being started in a
+   * workspace; away while the page is out in a window of its own. Not saved.
+   * @type {{ run?: string, start?: string, away: boolean } | null}
+   */
+  teamPage: null,
   /**
    * Where the Notepad's and the Snippets window's own windows were last, by window (js/windows.js), so they open there.
    * @type {Record<string, import('./windows.js').WindowPlace>}
@@ -228,6 +276,10 @@ export const newId = prefix => `${prefix}${Date.now().toString(36)}${(counter++)
 /** The page's events (on, emit): what changed, or what a module asks another to do. */
 export const EVENTS = Object.freeze({
   agent: 'agent',
+  /** "Allow all from now on" pressed on a terminal's prompt (its tab): js/alloweverything.js turns the flag on. */
+  allowAll: 'allowAll',
+  /** Allow or Deny pressed on a Chat card's permission prompt ({ tab, allow, doc }): js/agentanswer.js answers it. */
+  answerPermission: 'answerPermission',
   /** The window's background changed whether the terminals draw one of their own (js/backgrounds.js). */
   backdrop: 'backdrop',
   changes: 'changes',
@@ -255,6 +307,12 @@ export const EVENTS = Object.freeze({
   openGit: 'openGit',
   openSettings: 'openSettings',
   schedules: 'schedules',
+  /** A computer's kind changed (js/machines.js): its icon is drawn again, and the paired computers told. */
+  machines: 'machines',
+  /** Terminals may have come into sight (a workspace shown, a terminal moved; js/panes.js): what waited to be drawn in them is. */
+  layerShown: 'layerShown',
+  /** The paired computers or what they show changed, or one was folded (js/remotepc.js): the sidebar draws them again. */
+  computers: 'computers',
   /** The schedules' clock ticked: when things run next reads differently, though nothing changed. */
   scheduleClock: 'scheduleClock',
   openSchedules: 'openSchedules',
@@ -262,6 +320,8 @@ export const EVENTS = Object.freeze({
   openInbox: 'openInbox',
   openSnippets: 'openSnippets',
   opened: 'opened',
+  /** A new terminal is about to get its view: { tab, plain } (plain: nothing said where or what it runs). js/worktreeopen.js may hold its start. */
+  placing: 'placing',
   planChanged: 'planChanged',
   plugins: 'plugins',
   previewDropped: 'previewDropped',
@@ -277,7 +337,23 @@ export const EVENTS = Object.freeze({
   sidebar: 'sidebar',
   snippets: 'snippets',
   tab: 'tab',
+  /** Another number of a terminal's background tasks run, or its agent's finish now waits for them (agentChanged). */
+  tasks: 'tasks',
   tabClosed: 'tabClosed',
+  /** Agent teams or a run changed (js/teamstate.js): the run, when it's one. */
+  teams: 'teams',
+  /** An agent's workers changed (js/workers.js): the terminal of the agent that started them. */
+  workers: 'workers',
+  /** The saved goals came or changed (js/savedgoals.js). */
+  savedGoals: 'savedGoals',
+  /** A team member's terminal was gone to (a notification, the palette, a click): its run's page shows it (js/teampage.js). */
+  teamTab: 'teamTab',
+  /** A run's page is asked for (its id), from where the page can't be reached (js/teampage.js opens it). */
+  openRun: 'openRun',
+  /** A new run is asked for in a workspace (its id): the start page opens (js/teampage.js). */
+  startRun: 'startRun',
+  /** What the team page shows changed (a run, the start page, nothing): the sidebar marks its row. */
+  teamPage: 'teamPage',
   tags: 'tags',
   terminalOpened: 'terminalOpened',
   /** A To do list or a note changed: what shows it draws it again (js/todopanel.js). */
@@ -311,7 +387,7 @@ export function emit(event, arg) {
 // ---- Lookups ----
 
 /** @param {string | null | undefined} id */
-export const wsById = id => state.workspaces.find(w => w.id === id) ?? state.remoteSpaces.find(w => w.id === id);
+export const wsById = id => state.workspaces.find(w => w.id === id) ?? state.remoteSpaces.find(w => w.id === id) ?? state.teamSpaces.find(w => w.id === id);
 export const activeWs = () => wsById(state.activeId);
 /**
  * A terminal's profile (the first one when its own is gone).
@@ -359,10 +435,63 @@ export const defaultProfile = () =>
 export const DEFAULT_TAB_TITLE = 'Terminal';
 
 /**
- * The name shown for a tab: what the user named it, else its shell's name.
+ * A terminal's name whatever runs in it: what the user named it, else its shell's name ("claude in PowerShell").
  * @param {Tab} tab
  */
-export const tabTitle = tab => tab.name || profileOf(tab)?.name || DEFAULT_TAB_TITLE;
+export const shellTitle = tab => tab.name || profileOf(tab)?.name || DEFAULT_TAB_TITLE;
+
+/**
+ * The profiles whose names are only a shell's. A server's says where the terminal is, and the user named their own: those stay.
+ * @type {readonly string[]}
+ */
+const SHELL_SOURCES = [PROFILE_SOURCE.local, PROFILE_SOURCE.wsl];
+
+/**
+ * The name of the task its agent's session works on (js/taskname.js), while names by task are on, or null. A new session
+ * has none until its first prompt; one resumed has its own again.
+ * @param {Tab} tab
+ */
+function taskTitle(tab) {
+  const session = tab.agent?.session ?? null;
+  const task = tab.taskNames?.find(t => t.session === session);
+  return task && state.settings.agents.nameByTask && !tab.taskNameOff ? task.name : null;
+}
+
+/**
+ * Whether a terminal shows its agent's name (or its task's) while one runs: its shell is local or WSL's, not a server's
+ * or one the user named.
+ * @param {Tab} tab
+ */
+export function showsAgentName(tab) {
+  const profile = profileOf(tab);
+  return !!profile && SHELL_SOURCES.includes(sourceOf(profile));
+}
+
+/**
+ * The agent's name, for a terminal called after its shell while one runs in it (as its badge shows), or null: its task's
+ * when it has one.
+ * @param {Tab} tab
+ */
+function agentTitle(tab) {
+  const agent = tab.virtual ? null : runningAgent(tab);
+  return agent && showsAgentName(tab) ? taskTitle(tab) ?? agentKind(agent).name : null;
+}
+
+/**
+ * The name shown for a tab: what the user named it, else the agent's while one runs in it, else its shell's.
+ * @param {Tab} tab
+ */
+export const tabTitle = tab => tab.name || agentTitle(tab) || shellTitle(tab);
+
+/**
+ * What a rename leaves as a terminal's own name: null, following its shell and agent, for an empty name or one of theirs.
+ * @param {Tab} tab
+ * @param {string} typed
+ */
+export function nameToKeep(tab, typed) {
+  const name = typed.trim();
+  return name && name !== profileOf(tab)?.name && name !== agentTitle(tab) ? name : null;
+}
 
 /**
  * What a terminal is doing, as the indicator next to its title shows it.
@@ -404,12 +533,39 @@ const AGENT_ACTIVITY = {
 export const runningTasks = tab => (tab.shellTasks ?? []).filter(t => t.state === TASK_STATE.running).length;
 
 /**
- * What a terminal's agent waits for after its turn: its background tasks.
- * @param {number} count
+ * How many agents a terminal's agent started in the background (js/subagents.js) still run. A foreground one ends
+ * with the agent's turn, so it isn't waited for.
+ * @param {Tab} tab
  */
-export const waitingForTasks = count => `Waiting for ${count} background task${count === 1 ? '' : 's'}`;
+export const runningAgents = tab => [...(tab.subagents?.rows.values() ?? [])].filter(r => r.background && r.state === SUBAGENT_STATE.running).length;
 
-/** States the agent's own look wins over its background tasks: it works, needs you, or failed. @type {Set<string>} */
+/**
+ * How many of a terminal's background tasks and background agents still run.
+ * @param {Tab} tab
+ */
+export const runningBackground = tab => runningTasks(tab) + runningAgents(tab);
+
+/**
+ * "1 agent", "2 tasks": a count and its word.
+ * @param {number} count
+ * @param {string} word
+ */
+export const counted = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
+
+/** The words counted() puts after a count, written once so every count of a kind says it the same way. */
+export const COUNTED = Object.freeze({ agent: 'agent', task: 'task', backgroundTask: 'background task' });
+
+/**
+ * What a terminal's agent waits for after its turn: its background agents and tasks.
+ * @param {Tab} tab
+ */
+export function waitingFor(tab) {
+  const agents = runningAgents(tab), tasks = runningTasks(tab);
+  const what = [agents ? counted(agents, COUNTED.agent) : '', tasks ? counted(tasks, COUNTED.backgroundTask) : ''].filter(Boolean);
+  return `Waiting for ${what.join(' and ')}`;
+}
+
+/** States the agent's own look wins over its background work: it works, needs you, or failed. @type {Set<string>} */
 const OVER_TASKS = new Set([AGENT_STATE.needsInput, AGENT_STATE.error, AGENT_STATE.working]);
 
 /**
@@ -419,9 +575,8 @@ const OVER_TASKS = new Set([AGENT_STATE.needsInput, AGENT_STATE.error, AGENT_STA
  * @returns {Activity | null}
  */
 function agentActivity(tab) {
-  const tasks = runningTasks(tab);
-  if (tasks && !OVER_TASKS.has(tab.agent?.state ?? '')) {
-    return state.settings.interface.showActivity === false ? null : { kind: ACTIVITY.spin, title: waitingForTasks(tasks) };
+  if (runningBackground(tab) && !OVER_TASKS.has(tab.agent?.state ?? '')) {
+    return state.settings.interface.showActivity === false ? null : { kind: ACTIVITY.spin, title: waitingFor(tab) };
   }
   const show = tab.agent && AGENT_ACTIVITY[tab.agent.state];
   if (!show || !tab.agent) return null;
@@ -438,7 +593,7 @@ function agentActivity(tab) {
  * @returns {Activity | null}
  */
 export function activityOf(tab) {
-  if (tab.hibernated) return { kind: ACTIVITY.hibernated, title: `Hibernated: ${agentKind(tab.hibernated.kind).name} resumes this conversation when you open it` };
+  if (tab.hibernated) return { kind: ACTIVITY.hibernated, title: `Asleep to save memory. ${tab.setAside ? 'Show' : 'Open'} it to continue the conversation.` };
   const agent = agentActivity(tab);
   if (agent) return agent;
   // Claude Code reporting in (hooks, poll) says when it works. Idle, it waits for the user: the command it runs in
@@ -481,7 +636,7 @@ const STARTS_CLAUDE = new RegExp(String.raw`(?:^|[;&|(]\s*)(?:${AGENT_PROGRAMS.j
  * @param {string} session
  * @param {string | null | undefined} kind one of AGENT_KIND; Claude Code when not said
  */
-export const resumeAgentCommand = (session, kind) => agentKind(kind).resume(session);
+export const resumeAgentCommand = (session, kind) => agentKind(kind).resume?.(session) ?? null;
 
 /** States that tell the user something happened; arriving out of sight, they stay unread until looked at. */
 /** @type {Set<string>} */
@@ -511,12 +666,15 @@ export const isAway = tab => !!tab && (!!tab.detached || !!tab.setAside);
  */
 export const firstShown = ws => tabsOf(ws).find(t => !t.setAside);
 
+/** Where a running agent's reports come from. @type {Set<string | undefined>} */
+const REPORTING = new Set([AGENT_SOURCE.hooks, AGENT_SOURCE.poll, AGENT_SOURCE.program]);
+
 /**
- * Whether an agent runs in this terminal now (Claude Code or Codex, tab.agent.kind): its hooks or the `claude agents`
- * poll reported it, and it hasn't exited (an exit clears tab.agent). Output alerts set tab.agent too, with source "alert"; those don't count.
+ * Whether an agent runs in this terminal now (tab.agent.kind): its hooks, the `claude agents` poll or the agent itself
+ * (agentstatus.js) reported it, and it hasn't exited (an exit clears tab.agent). Output alerts set tab.agent too, with source "alert"; those don't count.
  * @param {Tab | null | undefined} tab
  */
-export const runsClaude = tab => tab?.agent?.source === AGENT_SOURCE.hooks || tab?.agent?.source === AGENT_SOURCE.poll;
+export const runsClaude = tab => REPORTING.has(tab?.agent?.source);
 
 /**
  * The agent running in a terminal (one of AGENT_KIND), or null: what its hooks say, or else the program the host sees
@@ -525,8 +683,11 @@ export const runsClaude = tab => tab?.agent?.source === AGENT_SOURCE.hooks || ta
  */
 export const runningAgent = tab => (runsClaude(tab) ? tab?.agent?.kind ?? AGENT_KIND.claude : agentOfProgram(tab?.interactive));
 
+/** Those of them that can run with nobody watching. */
+export const unattendedAgents = () => installedAgents().filter(kind => AGENTS[kind].unattended);
+
 /** The agents installed here, in the order they're offered: the host offers an agent's profile only then (SessionProfiles.cs). */
-export const installedAgents = () => Object.keys(AGENTS).filter(kind => state.profiles.some(p => p.startCommand === AGENTS[kind].program));
+export const installedAgents = () => Object.keys(AGENTS).filter(kind => state.profiles.some(p => agentOfCommand(p.startCommand) === kind));
 
 /**
  * An agent's states that end its turn (Stop, StopFailure).
@@ -535,11 +696,12 @@ export const installedAgents = () => Object.keys(AGENTS).filter(kind => state.pr
 export const TURN_ENDS = new Set([AGENT_STATE.done, AGENT_STATE.error]);
 
 /**
- * A terminal's background tasks have all ended: a "done" held back for them is news now, with its notifications.
+ * Some of a terminal's background work ended: once none runs, a "done" held back for it is news now, with its
+ * notifications.
  * @param {Tab} tab
  */
-export function tasksEnded(tab) {
-  if (!tab.agent?.heldDone || tab.agent.state !== AGENT_STATE.done) return;
+export function backgroundEnded(tab) {
+  if (!tab.agent?.heldDone || tab.agent.state !== AGENT_STATE.done || runningBackground(tab)) return;
   tab.agent.at = Date.now();
   agentChanged(tab);
 }
@@ -552,11 +714,12 @@ export function tasksEnded(tab) {
  */
 export function agentChanged(tab) {
   if (!tab.agent || TURN_ENDS.has(tab.agent.state)) tab.progress = null;
-  // A turn that ended while background tasks run isn't news yet: "done" waits for them (tasksEnded).
-  if (tab.agent?.state === AGENT_STATE.done && runningTasks(tab)) {
+  // A turn that ended while background tasks or agents run isn't news yet: "done" waits for them (backgroundEnded).
+  if (tab.agent?.state === AGENT_STATE.done && runningBackground(tab)) {
     tab.agent.heldDone = true;
     tab.agent.unread = false;
     activityChanged(tab, true);
+    emit(EVENTS.tasks, tab);
     return;
   }
   if (tab.agent) tab.agent.heldDone = false;
@@ -618,17 +781,18 @@ export function activityChanged(tab, startedOrStopped = false) {
  * The order activity is shown in where only one fits (a workspace row): what needs the user comes first.
  * @type {string[]}
  */
-const URGENCY = [ACTIVITY.needs, ACTIVITY.error, ACTIVITY.paused, ACTIVITY.done, ACTIVITY.percent, ACTIVITY.spin];
+const URGENCY = [ACTIVITY.needs, ACTIVITY.error, ACTIVITY.paused, ACTIVITY.done, ACTIVITY.percent, ACTIVITY.spin, ACTIVITY.hibernated];
 
 /**
  * The most urgent activity among some terminals, or null.
  * @param {Iterable<Tab>} tabs
+ * @param {(tab: Tab) => Activity | null} [shown] what each of them shows
  */
-export function mostUrgentActivity(tabs) {
+export function mostUrgentActivity(tabs, shown = activityOf) {
   /** @type {Activity | null} */
   let best = null;
   for (const tab of tabs) {
-    const activity = activityOf(tab);
+    const activity = shown(tab);
     if (activity && (!best || URGENCY.indexOf(activity.kind) < URGENCY.indexOf(best.kind))) best = activity;
   }
   return best;
@@ -888,22 +1052,30 @@ function serialize() {
     notepad: state.notepad,
     todo: state.todo,
     snippetsWindow: state.snippetsWindow,
+    teamRows: state.teamRows,
+    teamSizes: state.teamSizes,
+    teamFolds: state.teamFolds,
     schedules: state.schedules,
     clips: state.clips,
     inbox: state.inbox,
     files: state.files,
     toolbar: state.toolbar,
+    toolPlaces: state.toolPlaces,
+    toolOrder: state.toolOrder,
+    machines: state.machines,
+    quickBar: state.quickBar,
     dock: state.dock,
     paneBar: state.paneBar,
     windowPlaces: state.windowPlaces,
     windowsOnTop: state.windowsOnTop,
     // tmux windows aren't saved: they're tmux's, and attaching again brings them back (tmux.js).
-    workspaces: state.workspaces.filter(w => !w.tmux).map(({ id, name, color, cwd, focusId, root, note, tasks, snippets, collapsed, asideCollapsed, copyTo, background }) => ({ id, name, color, cwd, focusId, tasks, root: withoutPreview(root), note, snippets, collapsed: collapsed || undefined, asideCollapsed: asideCollapsed || undefined, copyTo, background })),
-    tabs: [...state.tabs.values()].filter(t => !t.virtual).map(t => {
-      const { id, wsId, profile, name, tags, noHistory, startCwd, env, startCommand, worktree, note, tasks, agentRead, agentType, openedBy, agentSessions, promptsClearedAt, stepsClearedAt, compactView, setAside } = t;
+    workspaces: state.workspaces.filter(w => !w.tmux).map(({ id, name, color, cwd, agentsWorkIn, worktreesFrom, reviewWorkers, setAside, focusId, root, note, tasks, tasksRev, snippets, collapsed, copyTo, background }) => ({ id, name, color, cwd, agentsWorkIn, worktreesFrom: worktreesFrom || undefined, reviewWorkers: reviewWorkers || undefined, setAside: setAside?.length ? setAside : undefined, focusId, tasks, tasksRev, root: withoutPreview(root), note, snippets, collapsed: collapsed || undefined, copyTo, background })),
+    // A team member's terminal isn't saved: its run opens it again, resuming its session (Teams/TeamEngine.cs).
+    tabs: [...state.tabs.values()].filter(t => !t.virtual && !t.team).map(t => {
+      const { id, wsId, profile, name, tags, noHistory, startCwd, env, startCommand, worktree, note, tasks, tasksRev, agentRead, agentType, openedBy, agentSessions, promptsClearedAt, stepsClearedAt, compactView, setAside, lineTimes, lineNumbers, alwaysNotify, allowEverything, taskNames, taskNameOff } = t;
       // In a window of its own: it opens in one again after a restart, where it was (windowPlaces).
       const windowed = t.detached || t.windowed || undefined;
-      return { id, wsId, profile, name, tags, noHistory, startCwd, env, startCommand, worktree, note, tasks, agentRead, agentType, openedBy, agentSessions, promptsClearedAt: promptsClearedAt || undefined, stepsClearedAt: stepsClearedAt && Object.keys(stepsClearedAt).length ? stepsClearedAt : undefined, lastCwd: lastFolderOf(t) ?? undefined, windowed, compactView, setAside };
+      return { id, wsId, profile, name, tags, noHistory, startCwd, env, startCommand, worktree, note, tasks, tasksRev, agentRead, agentType, openedBy, agentSessions, promptsClearedAt: promptsClearedAt || undefined, stepsClearedAt: stepsClearedAt && Object.keys(stepsClearedAt).length ? stepsClearedAt : undefined, lastCwd: lastFolderOf(t) ?? undefined, windowed, compactView, setAside, lineTimes, lineNumbers, alwaysNotify, allowEverything, taskNames: taskNames?.length ? taskNames.map(t => ({ session: t.session, name: t.name })) : undefined, taskNameOff };
     }),
   };
 }
@@ -922,21 +1094,65 @@ export function lastFolderOf(tab) {
 }
 
 /**
+ * The text values of a saved object, by key: anything else in it (an older or hand-edited file) is left out.
+ * @param {unknown} saved
+ * @returns {Record<string, string>}
+ */
+const textsIn = saved => (saved && typeof saved === 'object'
+  ? Object.fromEntries(Object.entries(saved).filter(([, v]) => typeof v === 'string')) : {});
+
+/**
  * To do, the Clipboard, the Files panel, the Snippets window, schedules and the title bar's buttons, as serialize wrote
  * them; an older file may have none.
  * @param {any} saved
  */
 function restorePanels(saved) {
   if (saved.toolbar && typeof saved.toolbar === 'object') state.toolbar = { ...saved.toolbar };
+  if (saved.toolPlaces && typeof saved.toolPlaces === 'object') state.toolPlaces = { ...saved.toolPlaces };
+  if (Array.isArray(saved.toolOrder)) state.toolOrder = saved.toolOrder.filter((/** @type {unknown} */ name) => typeof name === 'string');
   if (saved.dock && typeof saved.dock === 'object') state.dock = { ...saved.dock };
+  state.machines = { picks: textsIn(saved.machines?.picks), seen: textsIn(saved.machines?.seen) };
+  // Builds of this branch before the rename saved it as "shortcuts".
+  const quickBar = saved.quickBar ?? saved.shortcuts;
+  // Snippets could be on it once: a button of a kind there isn't any more goes.
+  state.quickBar = !Array.isArray(quickBar) ? quickButtons(NEW_SETUP_QUICK_BAR)
+    : quickBar.filter((/** @type {any} */ s) => QUICK_KINDS.has(s?.kind))
+      .map((/** @type {any} */ s) => ({ kind: s.kind, ...textsIn({ id: s.id, ws: s.ws }) }));
   if (saved.paneBar && typeof saved.paneBar === 'object') state.paneBar = { ...saved.paneBar };
   if (saved.todo && typeof saved.todo === 'object') state.todo = { ...state.todo, ...saved.todo };
   if (saved.clips && typeof saved.clips === 'object') state.clips = { ...state.clips, ...saved.clips };
   if (saved.inbox && typeof saved.inbox === 'object') state.inbox = { ...state.inbox, ...saved.inbox };
   if (saved.files && typeof saved.files === 'object') state.files = { ...state.files, ...saved.files };
   state.snippetsWindow = { open: saved.snippetsWindow?.open === true };
+  if (Array.isArray(saved.teamRows?.unfolded)) state.teamRows = { unfolded: saved.teamRows.unfolded.filter((/** @type {unknown} */ id) => typeof id === 'string') };
+  state.teamSizes = savedHeights(saved.teamSizes);
+  state.teamFolds = savedFolds(saved.teamFolds);
   const schedules = saved.schedules;
-  if (Array.isArray(schedules?.list)) state.schedules = { open: schedules.open === true, list: schedules.list, runs: schedules.runs ?? [] };
+  if (Array.isArray(schedules?.list)) {
+    state.schedules = { open: schedules.open === true, list: schedules.list, runs: schedules.runs ?? [], boxHeights: savedHeights(schedules.boxHeights) };
+  }
+}
+
+/**
+ * Heights as saved, by name (the Schedules window's boxes, a team run's page): only numbers above nothing.
+ * @param {unknown} saved
+ * @returns {Record<string, number>}
+ */
+function savedHeights(saved) {
+  if (!saved || typeof saved !== 'object') return {};
+  return Object.fromEntries(Object.entries(saved).filter(([, h]) => typeof h === 'number' && Number.isFinite(h) && h > 0));
+}
+
+/**
+ * Team runs' folds as saved, by run: what isn't a yes or no is as usual.
+ * @param {unknown} saved
+ * @returns {Record<string, TeamFold>}
+ */
+function savedFolds(saved) {
+  if (!saved || typeof saved !== 'object') return {};
+  const fold = (/** @type {any} */ f) => /** @type {TeamFold} */ (Object.fromEntries(Object.entries(TEAM_FOLD_USUAL)
+    .map(([key, usual]) => [key, typeof f[key] === 'boolean' ? f[key] : usual])));
+  return Object.fromEntries(Object.entries(saved).filter(([, f]) => f && typeof f === 'object').map(([run, f]) => [run, fold(f)]));
 }
 
 /**
@@ -947,6 +1163,9 @@ function restorePanels(saved) {
 export function restore(saved) {
   if (!saved || saved.version !== 1) {
     state.tags = SUGGESTED_TAGS.map(([name, color]) => ({ name, color }));
+    // A new installation: the title bar's buttons start on the left, New terminal and the splits first (js/toolbar.js).
+    state.toolbar = { ...FRESH_PLACE };
+    state.toolPlaces = { [TERMINAL_GROUP]: { ...FRESH_PLACE } };
     return false;
   }
   // Tags, sidebar settings and the Notepad survive even when every workspace was closed.

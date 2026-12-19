@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Text;
 using Termilly.Desktop.Features;
@@ -107,6 +108,23 @@ public sealed class CompactFeedTests : IDisposable
     }
 
     [Fact]
+    public void Slash_commands_written_as_system_lines_show_with_their_output()
+    {
+        var lines = Lines(new CompactClaude(),
+            Command("c1", "\"<command-name>/status</command-name>\\n            <command-message>status</command-message>\\n            <command-args></command-args>\""),
+            Command("c2", "\"<local-command-stdout>\\u001b[1mSettings\\u001b[22m dialog dismissed</local-command-stdout>\""),
+            Command("c3", "\"<local-command-stdout></local-command-stdout>\""),
+            Command("c4", "\"<command-name>/echo</command-name>\\n<command-args><local-command-stdout>x</local-command-stdout></command-args>\""));
+
+        Assert.Equal(
+            [(CompactKinds.Prompt, "/status"), (CompactKinds.Reply, "Settings dialog dismissed"), (CompactKinds.Prompt, "/echo")],
+            lines.Select(l => (l.Kind, l.Text)));
+    }
+
+    private static string Command(string uuid, string content) =>
+        $$"""{"type":"system","subtype":"local_command","content":{{content}},"uuid":"{{uuid}}","cwd":"{{Cwd}}","isMeta":false}""";
+
+    [Fact]
     public void A_prompt_that_is_only_pasted_text_shows()
     {
         var lines = Lines(new CompactClaude(),
@@ -197,6 +215,29 @@ public sealed class CompactFeedTests : IDisposable
         Assert.Equal([(bool?)false, true, null], codex.Select(l => l.Final));
     }
 
+    [Fact]
+    public void Prompts_and_replies_say_when_they_were_written_and_other_lines_do_not()
+    {
+        const string Asked = "2026-12-09T13:02:14.000Z";
+        const string Answered = "2026-12-09T13:03:01.500Z";
+        static long Ms(string time) => DateTimeOffset.Parse(time, CultureInfo.InvariantCulture).ToUnixTimeMilliseconds();
+        var claude = Lines(new CompactClaude(),
+            User("u1", "\"Fix the link.\"", $",\"timestamp\":\"{Asked}\""),
+            Assistant("a1", """{"type":"thinking","thinking":"Where is it built?"},{"type":"text","text":"Fixed."}""", $",\"timestamp\":\"{Answered}\""),
+            Command("c1", $"\"<command-name>/review</command-name>\""),
+            User("u2", "\"No time in an old file.\""));
+        Assert.Equal(
+            [(CompactKinds.Prompt, (long?)Ms(Asked)), (CompactKinds.Thinking, null), (CompactKinds.Reply, Ms(Answered)), (CompactKinds.Prompt, null), (CompactKinds.Prompt, null)],
+            claude.Select(l => (l.Kind, l.At)));
+
+        var codex = Lines(new CompactCodex(),
+            Item("""{"type":"UserMessage","id":"m1","content":[{"type":"text","text":"Fix the link."}]}"""),
+            Item("""{"type":"CommandExecution","id":"c1","parsed_cmd":[{"type":"unknown","cmd":"npm test"}],"aggregated_output":"ok","exit_code":0}"""),
+            Item("""{"type":"AgentMessage","id":"m2","content":[{"type":"Text","text":"Fixed."}]}"""));
+        var at = Ms("2026-11-13T18:11:37.093Z");
+        Assert.Equal([(CompactKinds.Prompt, (long?)at), (CompactKinds.Tool, null), (CompactKinds.Reply, at)], codex.Select(l => (l.Kind, l.At)));
+    }
+
     /// <summary>No timer: the tests tick the feed themselves, so a timer's tick can't race theirs.</summary>
     private static readonly Func<Action, IRepeating> ByHand = _ => new NoRepeat();
 
@@ -213,7 +254,7 @@ public sealed class CompactFeedTests : IDisposable
         var path = Path.Combine(_dir, "s.jsonl");
         File.WriteAllText(path, User("u1", "\"First\"") + "\n");
         var sent = new List<ToPage.CompactLines>();
-        using var feed = new CompactFeed(sent.Add, (_, _) => path, ByHand);
+        using var feed = new CompactFeed(sent.Add, (_, _) => new CompactFileSource(_ => path, () => new CompactClaude()), ByHand);
 
         feed.Watch(new FromPage.CompactWatch("pane", "session-1", "claude"));
         feed.Tick();
@@ -234,7 +275,7 @@ public sealed class CompactFeedTests : IDisposable
     {
         var path = Path.Combine(_dir, "later.jsonl");
         var sent = new List<ToPage.CompactLines>();
-        using var feed = new CompactFeed(sent.Add, (_, _) => File.Exists(path) ? path : null, ByHand);
+        using var feed = new CompactFeed(sent.Add, (_, _) => new CompactFileSource(_ => File.Exists(path) ? path : null, () => new CompactCodex()), ByHand);
 
         feed.Watch(new FromPage.CompactWatch("pane", "session-2", "codex"));
         feed.Tick();

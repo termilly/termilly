@@ -5,11 +5,12 @@
 import { PAGE, HOST } from './protocol.js';
 import { send, onHost, request } from './host.js';
 import {
-  state, on, wsById, tabsOf, tabTitle, profileOf, ensureTag, isSshProfile, EVENTS, DEFAULT_TAB_TITLE,
+  state, on, emit, wsById, tabsOf, tabTitle, profileOf, ensureTag, isSshProfile, EVENTS, DEFAULT_TAB_TITLE,
 } from './store.js';
-import { closeAll } from './popups.js';
+import { closeAll, anyOpen } from './popups.js';
 import { badgeHtml, tabBadgeHtml, tagChipHtml, escapeHtml, highlight, snippet, formatWhen, ICONS, BADGE_SIZE } from './ui.js';
-import { bufferLines } from './terminals.js';
+import { sharedLines } from './scrollback.js';
+import { bufferLines, lastLines } from './terminals.js';
 import { focusTab, focusedTab, switchWorkspace, newTab, restoreFocus } from './panes.js';
 import { formatDuration } from './commands.js';
 import { ensureActiveWorkspace, createWorkspace, freeName } from './workspaces.js';
@@ -21,12 +22,26 @@ import { byId, targetOf } from './dom.js';
 import { toggleWrap } from './preview.js';
 import { fileMatches, fileRowHtml, filePreviewHtml, openFile, stillLooking } from './palettefiles.js';
 import { systemClipboard } from './sysclipboard.js';
+import { revealPrintedInView, showTerminalScreen } from './compact.js';
+import { printedText, isCopy } from './printedline.js';
+import { toastHere, TOAST } from './toasts.js';
+import { typingPause } from './typingpause.js';
+import { savedAgentSession } from './agentsession.js';
+import { resumeWhenReopened } from './snapshot.js';
+import { isAgentEntry } from './closedagents.js';
+import {
+  conversationsFound, conversationRowHtml, conversationPreviewHtml, resumeConversation, resumeCommand, forgetConversations, keepTurnsScrolled,
+  showOwnConversations, showsOwnConversations, conversationsLoading, conversationsTotal, conversationsCurrent, conversationsSearching, conversationsBusy, sameConversation, whenAnswered,
+  CONVERSATIONS_IN_ALL, CONVERSATIONS_LISTED,
+} from './paletteconversations.js';
+import { askClosedChats, closedChatOf, closedChatLineHtml, closedChatHtml, promptsText, closedChatsSearching, forgetClosedChats, missingChat, hasOutput } from './closedchats.js';
 
 /**
  * A closed terminal the host keeps (Host_history's entries), as panes.js recordHistory sent it.
  * @typedef {{ id: string, name: string, customName?: string | null, profile: string, tags?: string[] | null,
  *   note?: Note | null, wsId?: string | null, wsName?: string | null, cwd?: string | null, closedAt: number, closedBy?: string | null, noHistory?: boolean,
- *   lines?: string[] | null, earlier?: string | null, tasks?: TodoTask[] }} HistoryEntry
+ *   outputCount?: number, lines?: string[] | null, earlier?: string | null, tasks?: TodoTask[], agentSession?: string, agentKind?: string,
+ *   agentFolder?: string | null, worktree?: import('./worksinrules.js').SavedWorktree | null }} HistoryEntry
  */
 /**
  * A command a terminal ran (Host_historyCommands' entries), as commands.js sent it; host is the PC it ran on, when
@@ -59,7 +74,8 @@ import { systemClipboard } from './sysclipboard.js';
 /** @typedef {{ kind: 'open', tab: Tab, ws: Workspace, lines: Lines, match: TextMatch, rank: number, hit?: boolean }} OpenResult */
 /**
  * @typedef {{ kind: 'closed', entry: HistoryEntry, profile: SessionProfile | undefined, lines: Lines,
- *   match: TextMatch, rank: number, hit?: boolean }} ClosedResult
+ *   match: TextMatch, rank: number, hit?: boolean, chat?: import('./closedchats.js').ClosedChat | null }} ClosedResult
+ *   chat: its agent's conversation, when it kept one
  */
 /** @typedef {{ kind: 'workspaces', ws: Workspace }} WorkspaceResult */
 /** @typedef {{ kind: 'commands', cmd: PaletteCommand }} CommandResult */
@@ -76,24 +92,36 @@ import { systemClipboard } from './sysclipboard.js';
  */
 /**
  * A row the palette shows.
- * @typedef {OpenResult | ClosedResult | WorkspaceResult | CommandResult | RanResult | GoResult | import('./palettefiles.js').FileResult} PaletteResult
+ * @typedef {OpenResult | ClosedResult | WorkspaceResult | CommandResult | RanResult | GoResult | import('./palettefiles.js').FileResult
+ *   | import('./paletteconversations.js').ConversationResult} PaletteResult
  */
 
 const layer = byId('palette-layer');
 const input = /** @type {HTMLInputElement} */ (byId('pal-input'));
+/** The search window's class while its results wait for a search of the text as typed. */
+const STALE = 'pal-stale';
+/** The line running along the search box's bottom edge while a search waits for a pause in typing, or runs. */
+const searchingLine = Object.assign(document.createElement('span'), { className: 'pal-searching', hidden: true });
+input.parentElement?.append(searchingLine); // none in a test's page
+// While a search waits, the results shown are for the text before the last keys: they take no hover, click or button.
+/** Whether typing waits for a pause, and whether past conversations are still coming: either shows the searching line. */
+let typingWaits = false;
+let conversationsComing = false;
+const showSearchingLine = () => { searchingLine.hidden = !typingWaits && !conversationsComing; };
+const pause = typingPause({ run: () => run(), show: on => { typingWaits = on; showSearchingLine(); layer.classList.toggle(STALE, on); } });
 const filtersEl = byId('pal-filters');
 const resultsEl = byId('pal-results');
 const previewEl = byId('pal-preview');
 
 /** The kinds of result, in the order the palette lists their groups. */
-const KIND = Object.freeze({ files: 'files', open: 'open', closed: 'closed', workspaces: 'workspaces', commands: 'commands', go: 'go', ran: 'ran' });
-/** The palette's views (its filter chips): everything, or one kind of result. */
-export const PALETTE_VIEW = Object.freeze({ all: 'all', ...KIND });
+const KIND = Object.freeze({ files: 'files', open: 'open', closed: 'closed', conversations: 'conversations', workspaces: 'workspaces', commands: 'commands', go: 'go', ran: 'ran' });
+/** The palette's views (its filter chips): everything, or one kind of result; or the closed terminals that ran an agent. */
+export const PALETTE_VIEW = Object.freeze({ all: 'all', closedAgents: 'closedAgents', ...KIND });
 /** The kinds of place "Go to" offers, and its row that makes a new workspace. */
 const PLACE = Object.freeze({ workspace: 'workspace', folder: 'folder', ssh: 'ssh', closed: 'closed', new: 'new' });
 /** What a terminal's search matched on, and how that ranks (lower is better; with no text, all rank the same). */
-const MATCHED_ON = Object.freeze({ name: 'name', tag: 'tag', note: 'note', workspace: 'workspace', output: 'output' });
-const RANK = Object.freeze({ name: 0, tag: 1, note: 1.5, workspace: 2, output: 2.5, noText: 3 });
+const MATCHED_ON = Object.freeze({ name: 'name', tag: 'tag', note: 'note', workspace: 'workspace', output: 'output', conversation: 'conversation' });
+const RANK = Object.freeze({ name: 0, tag: 1, note: 1.5, workspace: 2, output: 2.5, conversation: 2.5, noText: 3 });
 /** Added to the rank of a terminal in a workspace other than the active one. */
 const OTHER_WORKSPACE_RANK = 0.1;
 /** The preview's buttons, by their data-act. */
@@ -114,14 +142,14 @@ const SCROLL_CONTEXT_ROWS = 3;
 
 const FILTERS = [
   [PALETTE_VIEW.all, 'All'], [PALETTE_VIEW.open, 'Open'], [PALETTE_VIEW.closed, 'Recently closed'],
-  [PALETTE_VIEW.workspaces, 'Workspaces'], [PALETTE_VIEW.files, 'Files'],
+  [PALETTE_VIEW.conversations, 'Conversations'], [PALETTE_VIEW.workspaces, 'Workspaces'], [PALETTE_VIEW.files, 'Files'],
 ];
 /** @type {Record<string, string>} */
-const GROUP_TITLES = { open: 'Open terminals', closed: 'Recently closed', workspaces: 'Workspaces', commands: 'Commands', go: 'Go to', ran: 'Commands run', files: 'Files, folders and web addresses' };
+const GROUP_TITLES = { open: 'Open terminals', closed: 'Recently closed', workspaces: 'Workspaces', commands: 'Commands', go: 'Go to', ran: 'Commands run', files: 'Files, folders and web addresses', conversations: 'Past conversations' };
 /** The views opened by their own keys, named where the chips are (they have no chip). */
-const OWN_VIEWS = { [PALETTE_VIEW.ran]: 'Command history', [PALETTE_VIEW.go]: 'Go to' };
+const OWN_VIEWS = { [PALETTE_VIEW.ran]: 'Command history', [PALETTE_VIEW.go]: 'Go to', [PALETTE_VIEW.closedAgents]: 'Recently closed Agents' };
 /** @type {Record<string, number>} */
-const LIMITS = { open: 40, closed: 40, workspaces: 12, commands: 12, go: 60, ran: 200, files: 300 };
+const LIMITS = { open: 40, closed: 40, conversations: CONVERSATIONS_LISTED, workspaces: 12, commands: 12, go: 60, ran: 200, files: 300 };
 /** How many of a terminal's matching lines are listed under it (the newest); the preview steps through the rest. */
 const MOST_HITS = 50;
 /** How many files the All view lists (the Files chip lists them all). */
@@ -132,11 +160,55 @@ let filter = PALETTE_VIEW.all;
 /** @type {PaletteResult[]} */
 let results = [];
 let selected = 0;
+/** The view and text the results were last drawn for. */
+let searchedBefore = '';
 /** @type {HistoryEntry[]} */
 let history = [];
 let historyStale = true;
 /** @type {Map<string, Lines>} */
-let lineCache = new Map(); // tab id -> lines, captured when the palette opens
+let lineCache = new Map();
+let loadingOutput = false;
+let askedCommands = false;
+/** @type {Map<HistoryEntry, string[]>} */
+const closedOutput = new Map();
+/** @param {HistoryEntry} entry */
+const kept = entry => closedOutput.get(entry) ?? entry.lines ?? [];
+
+/** @param {HistoryEntry} entry */
+async function readClosed(entry) {
+  if (!entry.outputCount || closedOutput.has(entry)) return kept(entry);
+  return (await request(PAGE.historyOutput, { id: entry.id }))?.lines ?? null;
+}
+
+/** Output is only needed when looking through text or printed paths. The selected
+ * terminal's preview can show its tail while the rest of the search runs.
+ * @param {Map<string, Lines>} cache
+ * @param {Tab[]} tabs
+ * @param {HistoryEntry[]} entries
+ */
+async function loadOutput(cache, tabs, entries) {
+  loadingOutput = true;
+  const cancelled = () => cache !== lineCache || !!layer.hidden;
+  await new Promise(resolve => setTimeout(resolve, 0));
+  for (const tab of tabs) {
+    if (cancelled()) return;
+    if (!cache.has(tab.id)) {
+      const lines = await sharedLines(tab.view?.term, state.settings.terminal.scrollback, cancelled);
+      if (cancelled()) return;
+      cache.set(tab.id, lines);
+    }
+  }
+  if (cancelled()) return;
+  if (entries.length && tabs.length) pause.refresh();
+  for (const entry of entries) {
+    if (cancelled()) return;
+    const lines = await readClosed(entry);
+    if (cancelled()) return;
+    closedOutput.set(entry, lines ?? []);
+  }
+  loadingOutput = false;
+  pause.refresh();
+}
 /** @type {() => PaletteCommand[]} */
 let commands = () => [];
 
@@ -155,14 +227,19 @@ export function setCommands(fn) {
 let ranHistory = [];
 onHost(HOST.historyCommands, m => {
   ranHistory = Array.isArray(m.entries) ? m.entries : [];
-  if (!layer.hidden && filter === PALETTE_VIEW.ran) run();
+  if (!layer.hidden && filter === PALETTE_VIEW.ran) pause.refresh();
 });
 
 on(EVENTS.history, () => { historyStale = true; });
 onHost(HOST.history, m => {
+  closedOutput.clear();
+  if (loadingOutput) {
+    lineCache = new Map(lineCache);
+    loadingOutput = false;
+  }
   history = Array.isArray(m.entries) ? m.entries : [];
   historyStale = false;
-  if (!layer.hidden) run();
+  if (!layer.hidden) pause.refresh();
 });
 
 export const isPaletteOpen = () => !layer.hidden;
@@ -177,11 +254,13 @@ export function openPalette({ filter: initialFilter = PALETTE_VIEW.all, query = 
   closeAll();
   filter = initialFilter;
   input.value = query;
-  lineCache = new Map([...state.tabs.values()].map(t => [t.id, bufferLines(t)]));
+  lineCache = new Map();
+  loadingOutput = false;
+  askedCommands = false;
+  closedOutput.clear();
   layer.hidden = false;
   if (historyStale) send(PAGE.historyList);
-  send(PAGE.historyCommands);
-  run();
+  pause.runNow();
   input.focus();
   input.setSelectionRange(input.value.length, input.value.length);
 }
@@ -189,9 +268,19 @@ export function openPalette({ filter: initialFilter = PALETTE_VIEW.all, query = 
 export function closePalette() {
   if (layer.hidden) return;
   layer.hidden = true;
+  conversationsComing = false;
+  pause.cancel();
   lineCache = new Map();
+  loadingOutput = false;
+  closedOutput.clear();
+  results = [];
+  resultsEl.innerHTML = '';
+  previewEl.innerHTML = '';
+  clearTimeout(earlierTimer);
   earlierFor = '';
   earlierFound = new Map();
+  forgetConversations();
+  forgetClosedChats();
   restoreFocus();
 }
 
@@ -243,7 +332,7 @@ function searchEarlier(text) {
     if (layer.hidden || parseQuery(input.value).text !== text) return;
     earlierFor = text;
     earlierFound = new Map((m?.hits ?? []).map((/** @type {{ id: string, lines: string[] }} */ h) => [h.id, h.lines]));
-    run();
+    pause.refresh();
   }, EARLIER_WAIT_MS);
 }
 
@@ -262,17 +351,28 @@ function withEarlier(id, lines) {
   return all;
 }
 
+/** @type {WeakMap<string[], {text: string, hits: number[]}>} */
+const matches = new WeakMap();
+
 /**
  * Every matching line (indexes, oldest first).
  * @param {string[]} lines
  * @param {string} text
  */
 function matchLines(lines, text) {
+  const previous = matches.get(lines);
+  if (previous?.text === text) return previous.hits;
+  if (previous && text.startsWith(previous.text)) {
+    const hits = previous.hits.filter(i => lines[i].toLowerCase().includes(text));
+    matches.set(lines, { text, hits });
+    return hits;
+  }
   /** @type {number[]} */
   const hits = [];
   for (let i = 0; i < lines.length; i++) {
     if (lines[i].toLowerCase().includes(text)) hits.push(i);
   }
+  matches.set(lines, { text, hits });
   return hits;
 }
 
@@ -426,19 +526,26 @@ function openMatches(q) {
 }
 
 /**
- * The closed terminals in history a query finds.
+ * The closed terminals in history a query finds. An agent's shows its conversation, and is found by what was said in it;
+ * not in All, which lists those as past conversations.
  * @param {Query} q
  * @returns {ClosedResult[]}
  */
 function closedMatches(q) {
   /** @type {ClosedResult[]} */
   const found = [];
-  for (const entry of history) {
+  const agents = filter === PALETTE_VIEW.closedAgents;
+  const entries = agents ? history.filter(isAgentEntry) : history;
+  const chatText = searchesClosedChats() ? q.text : '';
+  askClosedChats(entries, chatText, drawAgain);
+  for (const entry of entries) {
     const profile = state.profiles.find(p => p.id === entry.profile);
-    const lines = withEarlier(entry.earlier, entry.lines ?? []);
+    const lines = withEarlier(entry.earlier, kept(entry));
+    const chat = closedChatOf(entry, chatText);
     if (!passesFilters(q, { tags: entry.tags ?? [], wsName: entry.wsName, shell: [profile?.name ?? '', profile?.icon ?? ''] })) continue;
-    const m = textMatch(q, { title: entry.name ?? '', tags: entry.tags ?? [], wsName: entry.wsName, lines, note: entry.note?.text });
-    if (m) found.push({ kind: KIND.closed, entry, profile, lines, match: m, rank: m.rank });
+    const m = textMatch(q, { title: entry.name ?? '', tags: entry.tags ?? [], wsName: entry.wsName, lines, note: entry.note?.text })
+      ?? (chat?.known?.found ? { rank: RANK.conversation, on: MATCHED_ON.conversation } : null);
+    if (m) found.push({ kind: KIND.closed, entry, profile, lines, match: m, rank: m.rank, chat });
   }
   return found;
 }
@@ -458,8 +565,8 @@ const standIn = entry => /** @type {Tab} */ (/** @type {unknown} */ ({ id: entry
  */
 const filesFound = text => fileMatches([
   ...[...state.tabs.values()].filter(t => !t.virtual).map(tab => ({ tab, lines: lineCache.get(tab.id) ?? [] })),
-  ...history.filter(e => !e.noHistory && e.lines?.length).map(entry => ({ tab: standIn(entry), lines: /** @type {string[]} */ (entry.lines), entry })),
-], text, () => { if (!layer.hidden && (filter === PALETTE_VIEW.files || filter === PALETTE_VIEW.all)) run(); });
+  ...history.filter(e => !e.noHistory && kept(e).length).map(entry => ({ tab: standIn(entry), lines: kept(entry), entry })),
+], text, () => { if (!layer.hidden && (filter === PALETTE_VIEW.files || filter === PALETTE_VIEW.all)) pause.refresh(); });
 
 /** How long a reopened terminal takes to show its old output and scroll to it, before the line is found in it (ms). */
 const REOPENED_AFTER_MS = 2200;
@@ -469,13 +576,14 @@ const REOPENED_AFTER_MS = 2200;
  * with it selected, so Ctrl+click and the rest work from there.
  * @param {import('./palettefiles.js').FileResult} r
  */
-function goToPrinted(r) {
+async function goToPrinted(r) {
   if (!r.entry) {
     focusTab(r.tab);
     showMatch(r.tab, r.lines, r.index, r.text);
     return;
   }
-  const tab = reopen(r.entry);
+  const tab = await reopen(r.entry);
+  if (!tab) return;
   setTimeout(() => {
     const lines = bufferLines(tab);
     let at = lines.length - 1;
@@ -484,25 +592,60 @@ function goToPrinted(r) {
   }, REOPENED_AFTER_MS);
 }
 
+/** Whether the view looks for the text in the closed agents' conversations. */
+const searchesClosedChats = () => filter === PALETTE_VIEW.closed || filter === PALETTE_VIEW.closedAgents;
+
+/**
+ * Whether the view asks the host for past conversations: the Conversations view always, All when there's text to look for.
+ * @param {Query} q
+ */
+const asksConversations = q => filter === PALETTE_VIEW.conversations
+  || (filter === PALETTE_VIEW.all && !!q.text && !q.tag && !q.ws && !q.shell);
+
+function prepareSearch() {
+  if (filter === PALETTE_VIEW.ran && !askedCommands) {
+    askedCommands = true;
+    send(PAGE.historyCommands);
+  }
+  const files = filter === PALETTE_VIEW.files;
+  const text = !!parseQuery(input.value).text;
+  const open = files || (text && (filter === PALETTE_VIEW.all || filter === KIND.open));
+  const closed = files || (text && (filter === PALETTE_VIEW.all || searchesClosedChats()));
+  if (!open && !closed && loadingOutput) {
+    lineCache = new Map(lineCache);
+    loadingOutput = false;
+  }
+  if (!loadingOutput && (open || closed)) {
+    const tabs = open ? [...state.tabs.values()].filter(t => !lineCache.has(t.id)) : [];
+    const entries = closed ? history.filter(e => e.outputCount && !closedOutput.has(e) && (filter !== PALETTE_VIEW.closedAgents || isAgentEntry(e))) : [];
+    if (tabs.length || entries.length) loadOutput(lineCache, tabs, entries);
+  }
+}
+
 /** @returns {{ q: Query, groups: Record<string, PaletteResult[]> }} */
 function search() {
+  prepareSearch();
   if (filter === PALETTE_VIEW.go) return { q: parseQuery(''), groups: { go: goPlaces(input.value) } };
   if (filter === PALETTE_VIEW.ran) return { q: parseQuery(''), groups: { ran: ranResults(input.value) } };
   if (filter === PALETTE_VIEW.files) return { q: parseQuery(''), groups: { files: filesFound(input.value) } };
+  if (filter === PALETTE_VIEW.conversations) return { q: parseQuery(''), groups: { conversations: conversationsFound(input.value, LIMITS.conversations, drawAgain) } };
   const q = parseQuery(input.value);
   searchEarlier(q.text);
   /**
    * @type {{ open: OpenResult[], closed: ClosedResult[], workspaces: WorkspaceResult[],
-   *   commands: CommandResult[], files: import('./palettefiles.js').FileResult[] }}
+   *   commands: CommandResult[], files: import('./palettefiles.js').FileResult[],
+   *   conversations: import('./paletteconversations.js').ConversationResult[] }}
    */
-  const groups = { open: [], closed: [], workspaces: [], commands: [], files: [] };
+  const groups = { open: [], closed: [], workspaces: [], commands: [], files: [], conversations: [] };
   /** @param {string} kind */
-  const want = kind => filter === PALETTE_VIEW.all || filter === kind;
+  const want = kind => filter === PALETTE_VIEW.all || filter === kind || (kind === KIND.closed && filter === PALETTE_VIEW.closedAgents);
 
   if (want(KIND.open)) groups.open = openMatches(q);
   if (want(KIND.closed)) groups.closed = closedMatches(q);
   // The files, folders and web addresses printed, when there's text to look for (the Files chip lists them all).
   if (filter === PALETTE_VIEW.all && q.text && !q.tag && !q.ws && !q.shell) groups.files = filesFound(q.text);
+  // Past conversations with the agents, when there's text to look for (the Conversations chip lists them all).
+  if (asksConversations(q)) groups.conversations = conversationsFound(q.text, CONVERSATIONS_IN_ALL, drawAgain);
 
   const hasFilter = q.tag || q.ws || q.shell;
   if (want(KIND.workspaces) && !hasFilter) {
@@ -541,6 +684,17 @@ const resultRow = (index, inner) => `<div class="res${index === selected ? ' sel
  */
 const wsTile = ws => `<span class="ws-tile" style="--c:${ws.color}">${escapeHtml([...ws.name][0]?.toUpperCase() ?? '?')}</span>`;
 
+/**
+ * The conversation a closed agent's row and preview show; null for its saved output: when only that has the words, or
+ * when the conversation isn't here to read (Recently closed Agents says why it isn't).
+ * @param {OpenResult | ClosedResult} r
+ */
+function chatShown(r) {
+  if (r.kind !== KIND.closed || !r.chat || r.hit) return null;
+  if (r.chat.missing && filter !== PALETTE_VIEW.closedAgents && hasOutput(r.lines)) return null;
+  return r.chat.known?.found || !r.match.inOutput ? r.chat : null;
+}
+
 /** An open or closed terminal: its name, tags and workspace, and a line of its output when the search found one there.
  * @param {OpenResult | ClosedResult} r
  * @param {Query} q
@@ -551,9 +705,10 @@ function terminalRowHtml(r, q) {
   const tags = isOpen ? r.tab.tags : r.entry.tags ?? [];
   const wsName = isOpen ? r.ws.name : r.entry.wsName;
   const profile = isOpen ? profileOf(r.tab) : r.profile;
-  const detail = r.match.inOutput
+  const chat = chatShown(r);
+  const detail = chat ? closedChatLineHtml(chat, q.text) : r.match.inOutput
     ? snippet(r.lines[r.match.line], q.text)
-    : r.match.on ? `matched ${r.match.on}` : isOpen ? escapeHtml(profile?.name ?? '') : r.entry.noHistory ? 'output not kept' : `${r.lines.length} lines kept`;
+    : r.match.on ? `matched ${r.match.on}` : isOpen ? escapeHtml(profile?.name ?? '') : r.entry.noHistory ? 'output not kept' : missingChat(r)?.row ?? `${r.entry.outputCount ?? r.lines.length} lines kept`;
   const right = isOpen
     ? `<span class="state">${RUNNING_LABEL}</span>${r.match.count ? `${r.match.count} match${r.match.count === 1 ? '' : 'es'}` : ''}`
     : `<span class="state closed">closed</span>${r.entry.closedBy ? `from ${escapeHtml(r.entry.closedBy)}, ` : ''}${escapeHtml(formatWhen(r.entry.closedAt))}`;
@@ -578,7 +733,7 @@ function hitRowsHtml(r, q, into) {
   const hits = r.match.hits ?? [];
   if (hits.length < 2) return '';
   const from = Math.max(0, hits.length - MOST_HITS);
-  let html = from ? `<div class="res-more">${from} older match${from === 1 ? '' : 'es'}: step through them in the preview</div>` : '';
+  let html = from ? `<div class="res-more">${from} older match${from === 1 ? '' : 'es'}${chatShown(r) ? '' : ': step through them in the preview'}</div>` : '';
   for (let at = from; at < hits.length; at++) {
     const index = into.length;
     into.push(/** @type {OpenResult | ClosedResult} */ ({ ...r, hit: true, match: { ...r.match, at, line: hits[at] } }));
@@ -652,7 +807,8 @@ const commandRowHtml = (r, q) => `<span class="cmd-icon">${r.cmd.icon ?? ICONS.p
  * How each kind of result is drawn; anything else is a command.
  * @type {Record<string, RowHtml>}
  */
-const ROW_HTML = { open: terminalRowHtml, closed: terminalRowHtml, ran: ranRowHtml, go: goRowHtml, workspaces: workspaceRowHtml, files: r => fileRowHtml(r, input.value) };
+const ROW_HTML = { open: terminalRowHtml, closed: terminalRowHtml, ran: ranRowHtml, go: goRowHtml, workspaces: workspaceRowHtml, files: r => fileRowHtml(r, input.value),
+  conversations: r => conversationRowHtml(r, input.value) };
 
 /**
  * @param {PaletteResult} r
@@ -661,25 +817,66 @@ const ROW_HTML = { open: terminalRowHtml, closed: terminalRowHtml, ran: ranRowHt
  */
 const rowHtml = (r, index, q) => resultRow(index, (ROW_HTML[r.kind] ?? /** @type {RowHtml} */ (commandRowHtml))(r, q));
 
+/** The Conversations view's switch: Termilly's own sessions (team members, workers, reviews) listed too. */
+const OWN_SWITCH = 'data-own-conversations';
+/** The footer's narrowing words: the Conversations view has its own. */
+const narrowEl = byId('pal-narrow');
+const TERMINAL_WORDS = '<code>tag:</code> <code>ws:</code> <code>shell:</code> narrow';
+const CONVERSATION_WORDS = '<code>agent:</code> <code>in:</code> <code>branch:</code> <code>since:7d</code> <code>me:</code> <code>said:</code> narrow';
+const ownSwitchHtml = () => `<button class="fchip fown" role="switch" aria-checked="${showsOwnConversations()}" ${OWN_SWITCH}
+  title="Also list sessions Termilly started: team members, workers and reviews">Termilly’s own<span class="switch"><span></span></span></button>`;
+
+/**
+ * How many of a kind matched: the conversations the host found in all, of which only the best are listed.
+ * @param {string} kind
+ * @param {PaletteResult[]} list
+ */
+const countOf = (kind, list) => (kind === KIND.conversations && list.length ? conversationsTotal() : list.length);
+
+/** Draws the results again when an answer comes, while the search window is open. */
+const drawAgain = () => { if (!layer.hidden) pause.refresh(); };
+
 /** @type {Record<string, string>} */
 const PLACEHOLDERS = {
   go: 'Go to a workspace, folder, closed terminal or SSH host',
   ran: 'Search commands you ran · failed · in:folder',
   files: 'Files, folders and web addresses in the output · a name, or a pattern like *.txt',
+  closedAgents: 'Search closed agents, their workspaces and conversations',
+  conversations: 'Search past agent conversations · agent: in: branch: since:7d me: said:',
   default: 'Search terminals, closed sessions, output and commands',
 };
+
+/** How many of a kind of result the view lists: Recently closed Agents lists them all. @param {string} kind */
+const limitOf = kind => (kind === KIND.files && filter === PALETTE_VIEW.all ? FILES_IN_ALL
+  : kind === KIND.conversations && filter === PALETTE_VIEW.all ? CONVERSATIONS_IN_ALL
+  : filter === PALETTE_VIEW.closedAgents ? Infinity : LIMITS[kind]);
+
+/** Whether two rows are the same conversation, or the same closed terminal: what stays selected as answers come. @param {PaletteResult} a @param {PaletteResult} b */
+const sameResult = (a, b) => (a.kind === KIND.conversations && b.kind === KIND.conversations && sameConversation(a, b))
+  || (a.kind === KIND.closed && b.kind === KIND.closed && a.entry.id === b.entry.id && a.hit === b.hit && (!a.hit || a.match.line === b.match.line));
 
 function run() {
   input.placeholder = PLACEHOLDERS[filter] ?? PLACEHOLDERS.default;
   const { q, groups } = search();
+  const wasSelected = searchedBefore === `${filter} ${input.value}` ? results[selected] : undefined;
+  searchedBefore = `${filter} ${input.value}`;
   results = [];
   const looking = filter === PALETTE_VIEW.files ? stillLooking() : 0;
-  let html = looking ? `<div class="res-total">Looking up ${looking} path${looking === 1 ? '' : 's'} the terminals printed</div>` : q.text ? totalHtml(groups) : '';
+  const reading = filter === PALETTE_VIEW.conversations && conversationsLoading() && !groups.conversations?.length;
+  // A search on its way isn't "Nothing matches" yet.
+  const closedChatsComing = searchesClosedChats() && closedChatsSearching();
+  const waiting = loadingOutput || closedChatsComing || (filter === PALETTE_VIEW.conversations && conversationsSearching());
+  // The line runs while more conversations may come, as it does while typing waits.
+  conversationsComing = loadingOutput || closedChatsComing || (asksConversations(q) && conversationsBusy());
+  showSearchingLine();
+  narrowEl.innerHTML = filter === PALETTE_VIEW.conversations ? CONVERSATION_WORDS : TERMINAL_WORDS;
+  let html = looking ? `<div class="res-total">Looking up ${looking} path${looking === 1 ? '' : 's'} the terminals printed</div>`
+    : reading ? '<div class="res-total">Reading the agents’ conversations…</div>' : q.text ? totalHtml(groups) : '';
   for (const kind of Object.values(KIND)) {
     const list = groups[kind] ?? [];
     if (!list.length) continue;
-    const shown = list.slice(0, kind === KIND.files && filter === PALETTE_VIEW.all ? FILES_IN_ALL : LIMITS[kind]);
-    html += `<div class="res-group">${GROUP_TITLES[kind]}<span>${list.length}</span></div>`;
+    const shown = list.slice(0, limitOf(kind));
+    html += `<div class="res-group">${GROUP_TITLES[kind]}<span>${countOf(kind, list)}</span></div>`;
     for (const r of shown) {
       html += rowHtml(r, results.length, q);
       results.push(r);
@@ -687,19 +884,23 @@ function run() {
     }
   }
   if (!results.length) {
-    html += `<div class="res-empty">${looking ? '' : input.value.trim() ? 'Nothing matches' : 'Nothing here yet'}</div>`;
+    html += `<div class="res-empty">${looking || reading || waiting ? '' : input.value.trim() ? 'Nothing matches' : 'Nothing here yet'}</div>`;
   }
-  selected = Math.min(selected, Math.max(0, results.length - 1));
+  // More conversations came for the same search (a first read lists them as it goes): the one selected stays selected,
+  // wherever it moved, so Enter resumes the one the user picked.
+  const stillThere = wasSelected ? results.findIndex(r => sameResult(r, wasSelected)) : -1;
+  selected = stillThere >= 0 ? stillThere : Math.min(selected, Math.max(0, results.length - 1));
   resultsEl.innerHTML = html;
   markSelected();
 
   /** @type {Record<string, number>} */
   const counts = { [PALETTE_VIEW.all]: 0 };
-  for (const [kind, list] of Object.entries(groups)) counts[kind] = list.length;
-  counts.all = Object.values(groups).reduce((n, list) => n + list.length, 0);
+  for (const [kind, list] of Object.entries(groups)) counts[kind] = countOf(kind, list);
+  counts.all = Object.entries(groups).reduce((n, [kind, list]) => n + countOf(kind, list), 0);
   const ownView = /** @type {Record<string, string>} */ (OWN_VIEWS)[filter];
   filtersEl.innerHTML = (ownView ? `<span class="fview">${ownView}</span>` : '') + FILTERS.map(([id, label]) =>
-    `<button class="fchip${id === filter ? ' on' : ''}" data-filter="${id}">${label}${id === filter || counts[id] ? ` <span>${counts[id] ?? 0}</span>` : ''}</button>`).join('');
+    `<button class="fchip${id === filter ? ' on' : ''}" data-filter="${id}">${label}${id === filter || counts[id] ? ` <span>${counts[id] ?? 0}</span>` : ''}</button>`).join('')
+    + (filter === PALETTE_VIEW.conversations ? ownSwitchHtml() : '');
   renderPreview(q);
 }
 
@@ -719,6 +920,14 @@ function renderPreview(q = parseQuery(input.value)) {
   }
   if (r.kind === KIND.open || r.kind === KIND.closed) {
     const isOpen = r.kind === KIND.open;
+    if (isOpen && !r.lines.length && !lineCache.has(r.tab.id)) r.lines = lastLines(r.tab, PREVIEW_LINES);
+    const chat = chatShown(r);
+    const missing = isOpen ? null : missingChat(r);
+    // Nothing is drawn until the conversation is read: a "Loading…" note would pull the buttons up and back down.
+    if (chat && !chat.known && !chat.missing) {
+      previewEl.innerHTML = '';
+      return;
+    }
     const title = isOpen ? tabTitle(r.tab) : r.entry.name;
     const tags = isOpen ? r.tab.tags : r.entry.tags ?? [];
     const profile = isOpen ? profileOf(r.tab) : r.profile;
@@ -726,20 +935,24 @@ function renderPreview(q = parseQuery(input.value)) {
       `Workspace <b>${escapeHtml(isOpen ? r.ws.name : r.entry.wsName ?? '?')}</b>`,
       escapeHtml(profile?.name ?? ''),
       isOpen ? RUNNING_LABEL : `closed ${escapeHtml(formatWhen(r.entry.closedAt))}`,
-      r.match.count === 1 ? '1 matching line' : '',
+      chat?.known ? promptsText(chat.known) : r.match.count === 1 ? '1 matching line' : '',
     ].filter(Boolean).join('<span class="dot-sep">·</span>');
     // A match's own row shows that match; its terminal's row steps through them all.
-    const stepper = !r.hit && /** @type {number} */ (r.match.count) > 1 ? `<span class="pv-step">
+    const stepper = !chat && !r.hit && /** @type {number} */ (r.match.count) > 1 ? `<span class="pv-step">
         <button class="pv-step-btn" data-step="-1" title="Older match">${ICONS.chevronLeft}</button>
         <span>match ${/** @type {number} */ (r.match.at) + 1} of ${r.match.count}</span>
         <button class="pv-step-btn" data-step="1" title="Newer match">${ICONS.chevronRight}</button></span>` : '';
     // Long output lines scroll sideways, or wrap: the same choice as the change preview's and the Git window's Wrap.
     const wrap = !!state.settings.changes.wrap;
-    const wrapButton = r.lines.length ? `<span class="seg pv-seg"><button class="${wrap ? 'on' : ''}" data-act="${ACT.wrap}" title="Wrap long lines">Wrap</button></span>` : '';
+    const wrapButton = !chat && !missing && r.lines.length ? `<span class="seg pv-seg"><button class="${wrap ? 'on' : ''}" data-act="${ACT.wrap}" title="Wrap long lines">Wrap</button></span>` : '';
 
     let body;
-    if (!isOpen && r.entry.noHistory) {
+    if (chat) {
+      body = closedChatHtml(chat, q.text, drawAgain);
+    } else if (!isOpen && r.entry.noHistory) {
       body = '<div class="pv-note">Output wasn\'t kept for this session.</div>';
+    } else if (missing) {
+      body = `<div class="pv-note">${missing.note}</div>`;
     } else if (!r.lines.length) {
       body = '<div class="pv-note">No output yet.</div>';
     } else {
@@ -757,10 +970,16 @@ function renderPreview(q = parseQuery(input.value)) {
         <button class="btn primary" data-act="go">${isOpen ? 'Go to terminal' : 'Reopen'} <kbd>Enter</kbd></button>
         ${isOpen ? '' : '<button class="btn" data-act="forget">Remove from history</button>'}
       </div>`;
+    keepTurnsScrolled(previewEl);
     return;
   }
   if (r.kind === KIND.files) {
     previewEl.innerHTML = filePreviewHtml(r);
+    return;
+  }
+  if (r.kind === KIND.conversations) {
+    previewEl.innerHTML = conversationPreviewHtml(r, input.value);
+    keepTurnsScrolled(previewEl);
     return;
   }
   if (r.kind === KIND.ran) {
@@ -803,6 +1022,11 @@ function renderPreview(q = parseQuery(input.value)) {
 /** @param {PaletteResult} [r] */
 function activate(r = results[selected]) {
   if (!r) return;
+  // A conversation's row from before the last keys waits for the answer, and the row selected then is opened.
+  if (r.kind === KIND.conversations && !conversationsCurrent()) {
+    whenAnswered(() => activate());
+    return;
+  }
   closePalette();
   if (r.kind === KIND.open) {
     focusTab(r.tab);
@@ -815,6 +1039,8 @@ function activate(r = results[selected]) {
     goTo(r);
   } else if (r.kind === KIND.files) {
     goToPrinted(r);
+  } else if (r.kind === KIND.conversations) {
+    resumeConversation(r);
   } else if (r.kind === KIND.ran) {
     insertCommand(r.entry.command);
   } else {
@@ -839,18 +1065,50 @@ function stepMatch(by) {
 }
 
 /**
- * Scrolls an open terminal to a matching line and selects the match in it.
+ * Scrolls an open terminal to a matching line and selects the match in it; an agent's terminal in the Chat view
+ * has its view scrolled instead (the terminal is hidden under it), to the same match counted from the newest.
  * @param {Tab} tab
  * @param {Lines} lines
  * @param {number} line
  * @param {string} query
  */
 function showMatch(tab, lines, line, query) {
+  const text = parseQuery(query).text;
+  const printed = printedText(lines[line] ?? '');
+  const newer = lines.slice(line + 1).filter(l => isCopy(printedText(l), printed)).length;
+  if (revealPrintedInView(tab, printed, newer)) return;
+  // Earlier output: search keeps it, the terminal doesn't have it any more.
+  if (lines.rows?.[line] === undefined) {
+    toastHere({ text: GONE_FROM_TERMINAL, state: TOAST.done });
+    return;
+  }
+  // A line the agent view doesn't have: the terminal's own screen shows it, once it's drawn.
+  if (showTerminalScreen(tab)) afterDrawn(() => scrollToMatch(tab, lines, line, text));
+  else scrollToMatch(tab, lines, line, text);
+}
+
+/** Said when a line search found has left the terminal (its earlier output). */
+const GONE_FROM_TERMINAL = 'That line is no longer in the terminal';
+
+/**
+ * Runs once the page has drawn twice: a terminal just shown has its size then, and the layout has put back what it
+ * showed before (its end), which a scroll made sooner would lose.
+ * @param {() => void} fn
+ */
+const afterDrawn = fn => requestAnimationFrame(() => requestAnimationFrame(fn));
+
+/**
+ * Scrolls the terminal to a line of its output and selects the words searched for in it.
+ * @param {Tab} tab
+ * @param {Lines} lines
+ * @param {number} line
+ * @param {string} text the words searched for
+ */
+function scrollToMatch(tab, lines, line, text) {
   const term = tab.view?.term;
   const row = lines.rows?.[line];
   if (!term || row === undefined) return;
   term.scrollToLine(Math.max(0, row - SCROLL_CONTEXT_ROWS));
-  const text = parseQuery(query).text;
   const col = text ? lines[line].toLowerCase().indexOf(text) : -1;
   if (col >= 0) term.select(col % term.cols, row + Math.floor(col / term.cols), text.length);
 }
@@ -885,14 +1143,22 @@ async function openFolder(dir) {
 }
 
 /** Reopens a closed session: same shell, name and tags, in its workspace if it still exists, with the
- *  saved output shown above the new prompt. The history entry is used up.
+ *  saved output shown above the new prompt, and its agent's conversation resumed. The history entry is used up.
  * @param {HistoryEntry} entry
- * @returns {Tab}
+ * @returns {Promise<Tab | null>}
  */
-function reopen(entry) {
+export async function reopen(entry) {
+  if (entry.outputCount) {
+    const lines = await readClosed(entry);
+    if (!lines?.length) {
+      emit(EVENTS.history);
+      return null;
+    }
+    entry = { ...entry, lines };
+  }
   for (const tag of entry.tags ?? []) ensureTag(tag);
-  const ws = wsById(entry.wsId) ?? ensureActiveWorkspace();
-  if (ws.id !== state.activeId) switchWorkspace(ws.id);
+  const ws = showWorkspace(entry.wsId);
+  const agent = savedAgentSession(entry);
   const tab = newTab({
     wsId: ws.id,
     profile: entry.profile,
@@ -901,6 +1167,8 @@ function reopen(entry) {
     note: entry.note ?? null,
     tasks: entry.tasks,
     restore: entry.lines?.length ? { lines: entry.lines, closedAt: entry.closedAt } : undefined,
+    setUp: agent ? t => resumeWhenReopened(t, agent) : undefined,
+    reopened: agent ? { agent: agent.kind, worktree: entry.worktree ?? null } : undefined,
   });
   // Its earlier output comes along.
   if (entry.earlier) send(PAGE.earlierMove, { from: entry.earlier, to: tab.id });
@@ -908,22 +1176,52 @@ function reopen(entry) {
   return tab;
 }
 
+/**
+ * Its workspace, shown, if it still exists; else the one in front.
+ * @param {string | null | undefined} wsId
+ */
+function showWorkspace(wsId) {
+  const ws = (wsId ? wsById(wsId) : null) ?? ensureActiveWorkspace();
+  if (ws.id !== state.activeId) switchWorkspace(ws.id);
+  return ws;
+}
+
+/**
+ * A conversation brought back in a new terminal, in its workspace and its shell (a server's), when the terminal it was
+ * in is gone from Recently closed (the notification center's Open chat): it resumes as a reopened one does. Null when
+ * that shell is gone: a server's conversation can't resume here.
+ * @param {import('./agentsession.js').AgentSessionToResume} saved
+ * @param {import('./inboxchat.js').ResumeWhere} where
+ * @returns {Tab | null}
+ */
+export function resumeChat(saved, { wsId, name, profile }) {
+  if (profile && !state.profiles.some(p => p.id === profile)) return null;
+  const ws = showWorkspace(wsId);
+  return newTab({ wsId: ws.id, profile: profile ?? undefined, name: name || null, setUp: t => resumeWhenReopened(t, saved) });
+}
+
 /** @param {HistoryEntry} entry */
 function forget(entry) {
   send(PAGE.historyDelete, { id: entry.id });
   if (entry.earlier) send(PAGE.earlierDelete, { id: entry.earlier });
   history = history.filter(e => e.id !== entry.id);
+  // The sidebar's Recently closed group lists them too (js/closedterminals.js).
+  emit(EVENTS.history);
 }
 
 // ---- Events ----
 
 input.addEventListener('input', () => {
   selected = 0;
-  run();
+  pause.typed();
 });
+
+/** The keys that act on the results: a search still waiting for a pause in typing runs before them. */
+const ON_RESULTS = new Set(['ArrowDown', 'ArrowUp', 'Enter']);
 
 input.addEventListener('keydown', e => {
   e.stopPropagation(); // keep app shortcuts out while typing
+  if (ON_RESULTS.has(e.key)) pause.flush();
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
     e.preventDefault();
     if (!results.length) return;
@@ -941,30 +1239,35 @@ input.addEventListener('keydown', e => {
     const i = FILTERS.findIndex(([id]) => id === filter);
     filter = FILTERS[(i + (e.shiftKey ? -1 : 1) + FILTERS.length) % FILTERS.length][0];
     selected = 0;
-    run();
+    pause.runNow();
   }
 });
 
 filtersEl.addEventListener('mousedown', e => e.preventDefault()); // keep focus in the input
 filtersEl.addEventListener('click', e => {
+  if (targetOf(e).closest(`[${OWN_SWITCH}]`)) {
+    showOwnConversations(!showsOwnConversations());
+    pause.runNow();
+    return;
+  }
   const chip = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-filter]'));
   if (chip) filter = /** @type {string} */ (chip.dataset.filter);
   else return;
   selected = 0;
-  run();
+  pause.runNow();
 });
 
 resultsEl.addEventListener('mousedown', e => e.preventDefault());
-resultsEl.addEventListener('mousemove', e => {
+// A click shows the row in the preview; a double-click opens it, as Enter does.
+resultsEl.addEventListener('click', e => {
   const row = /** @type {HTMLElement | null} */ (targetOf(e).closest(RESULT_ROW));
   if (!row || Number(row.dataset.index) === selected) return;
   selected = Number(row.dataset.index);
   markSelected();
   renderPreview();
 });
-resultsEl.addEventListener('click', e => {
-  const row = /** @type {HTMLElement | null} */ (targetOf(e).closest(RESULT_ROW));
-  if (row) activate(results[Number(row.dataset.index)]);
+resultsEl.addEventListener('dblclick', e => {
+  if (targetOf(e).closest(RESULT_ROW)) activate();
 });
 
 previewEl.addEventListener('mousedown', e => {
@@ -984,9 +1287,10 @@ previewEl.addEventListener('click', e => {
     renderPreview();
     input.focus();
   }
-  else if (act === ACT.copy && (results[selected]?.kind === KIND.ran || results[selected]?.kind === KIND.files)) {
+  else if (act === ACT.copy && (results[selected]?.kind === KIND.ran || results[selected]?.kind === KIND.files || results[selected]?.kind === KIND.conversations)) {
     const r = results[selected];
-    systemClipboard().writeText(r.kind === KIND.ran ? r.entry.command : /** @type {import('./palettefiles.js').FileResult} */ (r).path);
+    systemClipboard().writeText(r.kind === KIND.ran ? r.entry.command : r.kind === KIND.conversations ? resumeCommand(r)
+      : /** @type {import('./palettefiles.js').FileResult} */ (r).path);
     input.focus();
   }
   else if (act === ACT.forget) {
@@ -1000,10 +1304,22 @@ layer.addEventListener('mousedown', e => {
   if (e.target === layer) closePalette();
 });
 
-// Esc closes it wherever the focus is in it: after a click in the preview it's no longer in the search box.
-layer.addEventListener('keydown', e => {
-  if (e.key !== 'Escape') return;
+// A click in it takes the focus from the search box: it goes back, so the arrows, Enter and typing go on working. Not
+// with text selected in the preview, which is there to be copied.
+layer.addEventListener('click', () => {
+  if (!layer.hidden && (document.getSelection()?.isCollapsed ?? true)) input.focus();
+});
+
+/** An open dialog (js/dialogs.js): it's on the page only while it's open. */
+const OPEN_DIALOG = '.modal-layer > .dialog';
+
+// Esc closes it wherever the focus is: in its preview, nowhere, or in a terminal that took it meanwhile (so the Esc
+// doesn't stop an agent there). A menu or a dialog open over it has its own Esc.
+window.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || layer.hidden || anyOpen() || document.querySelectorAll(OPEN_DIALOG).length) return;
+  const dialog = targetOf(e).closest?.('.modal-layer');
+  if (dialog && dialog !== layer) return;
   e.preventDefault();
   e.stopPropagation();
   closePalette();
-});
+}, true);

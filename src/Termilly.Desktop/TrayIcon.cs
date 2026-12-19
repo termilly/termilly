@@ -4,7 +4,7 @@ using System.Windows.Interop;
 namespace Termilly.Desktop;
 
 /// <summary>
-/// Termilly's icon in the notification area (the tray), there while the window is hidden in it (Settings › Workspaces ›
+/// Termilly's icon in the notification area (the tray), there while the window is hidden in it (Settings › General ›
 /// Minimize and Close): a click brings Termilly back, and its menu can also quit. WPF has no tray icon, so this is
 /// Shell_NotifyIcon on a message-only window of its own. The icon is loaded at the tray's exact size, so it stays sharp.
 /// </summary>

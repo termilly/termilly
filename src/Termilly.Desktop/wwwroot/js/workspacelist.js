@@ -16,9 +16,9 @@ import { ACTIVITY } from './store.js';
 /**
  * What a computer's rows do, from where they're drawn (js/remotepc.js). computer: the paired computer with that id as
  * it is now (the list may change while a menu is open: one goes offline, or is forgotten).
- * @typedef {{ computer: (id: string) => Pc | undefined, stateOf: (pc: Pc) => PcWorkspaces, icon: string,
+ * @typedef {{ computer: (id: string) => Pc | undefined, stateOf: (pc: Pc) => PcWorkspaces, iconOf: (pc: Pc) => string,
  *   open: (pc: Pc, pane: string) => void, inFront: (pc: Pc, pane: string) => boolean, newWorkspace: (pc: Pc) => MenuEntry,
- *   newTerminal: (pc: Pc, wsId: string) => MenuEntry }} PcRowActions
+ *   newTerminal: (pc: Pc, wsId: string) => MenuEntry, showHere: (pc: Pc, wsId: string) => MenuEntry }} PcRowActions
  */
 
 /** What the list says after a computer that can't be reached. */
@@ -59,8 +59,8 @@ const withLast = (rows, last) => [...rows, ...(rows.length ? /** @type {MenuEntr
  * @returns {MenuEntry[]}
  */
 export const computerRows = (pcs, actions) => pcs.map(pc => (pc.online
-  ? { label: pc.name, icon: actions.icon, submenu: () => reachable(pc, actions, now => workspaceRows(now, actions)) }
-  : offlineRow(pc, actions.icon)));
+  ? { label: pc.name, icon: actions.iconOf(pc), submenu: () => reachable(pc, actions, now => workspaceRows(now, actions)) }
+  : offlineRow(pc, actions.iconOf(pc))));
 
 /**
  * A computer that can't be reached: greyed, saying so, and why when it's known.
@@ -79,7 +79,7 @@ export const offlineRow = (pc, icon) => ({ label: pc.name, icon, hint: OFFLINE, 
  */
 function reachable(pc, actions, rows) {
   const now = actions.computer(pc.id);
-  return now?.online ? rows(now) : [offlineRow(now ?? pc, actions.icon)];
+  return now?.online ? rows(now) : [offlineRow(now ?? pc, actions.iconOf(now ?? pc))];
 }
 
 /** @param {Pc} pc @param {PcRowActions} actions @returns {MenuEntry[]} */
@@ -92,7 +92,8 @@ function workspaceRows(pc, actions) {
 }
 
 /**
- * A workspace's terminals, after Open all terminals when it has any, then New terminal there.
+ * Show here (the workspace in front here, its empty page when none of its terminals is open here), then its terminals,
+ * after Open all terminals when it has any, then New terminal there.
  * @param {Pc} pc
  * @param {string} wsId
  * @param {PcRowActions} actions
@@ -105,7 +106,7 @@ function terminalRows(pc, wsId, actions) {
     title: `Open ${t.title} from ${pc.name} here`, action: () => openIfThere(pc.id, t.id, actions),
   }));
   const all = { label: OPEN_ALL, action: () => openAllThere(pc.id, wsId, actions) };
-  return withLast(rows.length ? [all, SEPARATOR, ...rows] : rows, actions.newTerminal(pc, wsId));
+  return [actions.showHere(pc, wsId), SEPARATOR, ...withLast(rows.length ? [all, SEPARATOR, ...rows] : rows, actions.newTerminal(pc, wsId))];
 }
 
 /** The row that opens all of a workspace's terminals here. */

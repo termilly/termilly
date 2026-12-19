@@ -26,6 +26,10 @@ internal static partial class CompactText
 
     /// <summary>What a step that worked says when there's nothing to count.</summary>
     public const string Done = "done";
+    /// <summary>What a patch line says for a file it deleted.</summary>
+    public const string Deleted = "deleted";
+    /// <summary>What a patch line says for a changed file when there are no counts to show.</summary>
+    public const string Changed = "changed";
     /// <summary>What a step that failed says when it gives no reason.</summary>
     public const string Failed = "failed";
 
@@ -40,13 +44,13 @@ internal static partial class CompactText
 
     /// <summary>
     /// A line of words (a reply, a prompt, a thought), trimmed and cut to <see cref="MaxWords"/>; when cut, it says so,
-    /// so the view can point at the terminal for the rest rather than look finished.
+    /// so the view can point at the terminal for the rest rather than look finished. <paramref name="at"/> is when it was written.
     /// </summary>
-    public static CompactLine Words(string key, string kind, string text, bool? final = null)
+    public static CompactLine Words(string key, string kind, string text, bool? final = null, long? at = null)
     {
         var words = text.Trim();
         var cut = words.Length > MaxWords;
-        return new CompactLine(key, kind, Cut(words, MaxWords), Final: final, Cut: cut ? true : null);
+        return new CompactLine(key, kind, Cut(words, MaxWords), Final: final, Cut: cut ? true : null, At: at);
     }
 
     /// <summary>Cut to at most <paramref name="max"/> characters, with an ellipsis when something was left out.</summary>

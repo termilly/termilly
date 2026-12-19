@@ -1,0 +1,114 @@
+// @ts-check
+// The Quick bar's Appearance picker (research/mockups/theme-picker): a panel by its button with three tabs, Layout
+// (js/themepickerlayout.js), Theme (js/themepickerthemes.js) and Background (js/themepickerbg.js). A change shows on
+// the whole window at once and the panel stays open, so one after another can be tried; a click elsewhere, its button
+// again, its close button or Enter on a theme closes it. It opens on the tab last shown.
+
+import { on, emit, EVENTS } from './store.js';
+import { ICONS } from './ui.js';
+import { SIDE } from './popups.js';
+import { WINDOW_EDGE } from './menutab.js';
+import { find, targetOf } from './dom.js';
+import { inEachDocument } from './windows.js';
+import { restoreFocus } from './panes.js';
+import { LAYOUT_TAB } from './themepickerlayout.js';
+import { THEMES_TAB } from './themepickerthemes.js';
+import { BACKGROUND_TAB } from './themepickerbg.js';
+
+/** @typedef {import('./themepickertab.js').PickerTab} PickerTab */
+
+/** @type {PickerTab[]} */
+const TABS = [LAYOUT_TAB, THEMES_TAB, BACKGROUND_TAB];
+/** How far the picker sits from its button. */
+const GAP = 6;
+const TAB_BUTTON = '[data-thp-tab]';
+
+document.body.insertAdjacentHTML('beforeend', `<div class="theme-picker" role="dialog" aria-label="Appearance" hidden>
+  <div class="thp-head"><span class="seg thp-tabs" role="tablist">${TABS.map(t => `<button role="tab" data-thp-tab="${t.id}">${t.label}</button>`).join('')}</span>
+    <button class="pane-btn thp-close" title="Close" aria-label="Close">${ICONS.close}</button></div>
+  ${TABS.map(t => `<div class="thp-pane" role="tabpanel" data-thp-pane="${t.id}" hidden>${t.html}
+    <div class="thp-foot">${t.foot}<button class="thp-more">More in Settings</button></div></div>`).join('')}</div>`);
+const panel = /** @type {HTMLElement} */ (document.body.lastElementChild);
+/** @param {PickerTab} t */
+const paneOf = t => find(panel, `[data-thp-pane="${t.id}"]`);
+for (const t of TABS) t.mount(paneOf(t));
+
+/**
+ * The tab shown, and the picker's button with the side it opens on (popups.js SIDE).
+ * @type {{ tab: PickerTab, anchor: HTMLElement | null, side: string }}
+ */
+const view = { tab: TABS[0], anchor: null, side: SIDE.above };
+
+/** @param {PickerTab} t */
+function show(t) {
+  view.tab = t;
+  for (const other of TABS) paneOf(other).hidden = other !== t;
+  for (const b of /** @type {NodeListOf<HTMLElement>} */ (panel.querySelectorAll(TAB_BUTTON))) {
+    b.classList.toggle('on', b.dataset.thpTab === t.id);
+    b.setAttribute('aria-selected', String(b.dataset.thpTab === t.id));
+  }
+  t.shown();
+}
+
+/** Against its button: above it in the sidebar's row, beside it in the rail, under it in Minimal's strip. */
+function place() {
+  if (!view.anchor?.isConnected) return;
+  const at = view.anchor.getBoundingClientRect();
+  const { offsetWidth: w, offsetHeight: h } = panel;
+  const fit = (/** @type {number} */ v, /** @type {number} */ size, /** @type {number} */ room) => Math.max(WINDOW_EDGE, Math.min(v, room - size - WINDOW_EDGE));
+  const left = view.side === SIDE.right ? at.right + GAP : at.left;
+  const top = view.side === SIDE.below ? at.bottom + GAP : view.side === SIDE.right ? at.bottom - h : at.top - GAP - h;
+  panel.style.left = `${fit(left, w, innerWidth)}px`;
+  panel.style.top = `${fit(top, h, innerHeight)}px`;
+}
+
+/**
+ * Opens the picker by its Quick bar button, on the tab last shown; open already, it closes.
+ * @param {HTMLElement} button
+ * @param {string} side where it goes from the button (popups.js SIDE)
+ */
+export function toggleThemePicker(button, side) {
+  if (!panel.hidden) return closeThemePicker();
+  view.anchor = button;
+  view.side = side;
+  for (const t of TABS) t.opened();
+  panel.hidden = false;
+  show(view.tab);
+  place();
+}
+
+function closeThemePicker() {
+  panel.hidden = true;
+}
+
+// A click outside it closes it, in a detached window too. Its own button is left to its click, which closes it:
+// closed here already, that click would open it again.
+inEachDocument(doc => doc.addEventListener('mousedown', e => {
+  if (panel.hidden) return;
+  const target = /** @type {Node | null} */ (e.target);
+  const onButton = e.button === 0 && view.anchor?.contains(target);
+  if (!onButton && !panel.contains(target)) closeThemePicker();
+}, true));
+
+panel.addEventListener('click', e => {
+  const target = targetOf(e);
+  const tabButton = /** @type {HTMLElement | null} */ (target.closest(TAB_BUTTON));
+  const picked = tabButton && TABS.find(t => t.id === tabButton.dataset.thpTab);
+  if (picked) show(picked);
+  else if (target.closest('.thp-close')) closeThemePicker();
+  else if (target.closest('.thp-more')) emit(EVENTS.openSettings, view.tab.section);
+  else view.tab.click(target);
+});
+panel.addEventListener('input', e => view.tab.input?.(targetOf(e)));
+// Taken here, a key goes no further: the app's own shortcuts don't see it too.
+panel.addEventListener('keydown', e => {
+  const settled = view.tab.enter?.(e) ?? false;
+  if (!settled && !view.tab.key?.(e)) return;
+  e.preventDefault();
+  e.stopPropagation();
+  if (!settled) return;
+  closeThemePicker();
+  restoreFocus();
+});
+on(EVENTS.settings, () => { if (!panel.hidden) view.tab.settingsChanged(); });
+addEventListener('resize', () => { if (!panel.hidden) place(); });

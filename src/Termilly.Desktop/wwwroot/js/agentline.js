@@ -9,6 +9,7 @@ import { state, tabsOf, wsById, tabTitle, GROUPS } from './store.js';
 import { confirmDialog } from './dialogs.js';
 import { updateSettings } from './preferences.js';
 import { AGENT_STATE, HOOK_EVENT, SETTING_VALUES } from './constants.js';
+import { agentKind } from './agentkinds.js';
 
 /**
  * The parts of an agent event (Host_agent) the activity line reads.
@@ -80,8 +81,17 @@ export function activityLine(m) {
   return null;
 }
 
+/** A line about a file, up to its name: what it does, then the folders. */
+const FILE_LINE = /^(Editing|Writing|Reading) .*[\\/]/;
+
 /**
- * Whether the sidebar shows a terminal's activity line (Settings › Terminal › Agent activity line).
+ * An activity line for a narrow place: a file by its name alone, so the end that's cut off isn't the name.
+ * @param {string} line
+ */
+export const fileLine = line => line.replace(FILE_LINE, '$1 ');
+
+/**
+ * Whether the sidebar shows a terminal's activity line (Settings › Agents › Agent activity line).
  * @param {Tab} tab
  */
 export function showsLine(tab) {
@@ -92,13 +102,42 @@ export function showsLine(tab) {
 export const isAgentWorking = tab =>
   /** @type {(string | undefined)[]} */ ([AGENT_STATE.working, AGENT_STATE.needsInput]).includes(tab.agent?.state);
 
+/** How long after one key the next may come: two at once are read as one key with Alt. */
+const BETWEEN_KEYS_MS = 400;
+
 /**
- * Sends Esc, Claude Code's (and Codex's) interrupt, without focusing the terminal. Asks the first time.
+ * Types what interrupts a terminal's agent. A further key only while it still works: at its prompt it would do something else.
+ * @param {Tab} tab
+ * @param {(tab: Tab, key: string) => void} press
+ * @param {() => Promise<void>} pause
+ */
+export async function pressInterrupt(
+  tab,
+  press = ({ id }, data) => send(PAGE.input, { id, data }),
+  pause = () => new Promise(resolve => setTimeout(resolve, BETWEEN_KEYS_MS)),
+) {
+  const [first, ...more] = agentKind(tab.agent?.kind).interrupt.keys;
+  press(tab, first);
+  for (const key of more) {
+    await pause();
+    if (!isAgentWorking(tab)) return;
+    press(tab, key);
+  }
+}
+
+/**
+ * The Stop button's hint: Stop the agent (Esc).
+ * @param {Tab} tab
+ */
+export const stopTitle = tab => `Stop the agent (${agentKind(tab.agent?.kind).interrupt.name})`;
+
+/**
+ * Interrupts a terminal's agent without focusing the terminal. Asks the first time.
  * @param {Tab} tab
  */
 export async function stopAgent(tab) {
-  if (!(await confirmStop(`Stop ${tabTitle(tab)}?`))) return;
-  send(PAGE.input, { id: tab.id, data: '\x1b' });
+  if (!(await confirmStop(`Stop ${tabTitle(tab)}?`, [tab]))) return;
+  await pressInterrupt(tab);
 }
 
 /**
@@ -107,14 +146,20 @@ export async function stopAgent(tab) {
  */
 export async function stopAllAgents(ws = /** @type {Workspace} */ (wsById(state.activeId))) {
   const working = tabsOf(ws).filter(isAgentWorking);
-  if (!working.length || !(await confirmStop(`Stop ${working.length} agent${working.length === 1 ? '' : 's'} in ${ws.name}?`))) return;
-  for (const tab of working) send(PAGE.input, { id: tab.id, data: '\x1b' });
+  if (!working.length || !(await confirmStop(`Stop ${working.length} agent${working.length === 1 ? '' : 's'} in ${ws.name}?`, working))) return;
+  await Promise.all(working.map(tab => pressInterrupt(tab)));
 }
 
-/** @param {string} title */
-async function confirmStop(title) {
+/** What an agent without hooks is asked about: its keys aren't Claude Code's. */
+const STOPS_WHERE_IT_IS = 'This interrupts the agent where it is. Termilly won’t ask again.';
+
+/**
+ * @param {string} title
+ * @param {Tab[]} tabs the terminals whose agents are stopped
+ */
+async function confirmStop(title, tabs) {
   if (state.settings.uiState.stopAgentConfirmed) return true;
-  const ok = await confirmDialog({ title, body: 'This presses Esc in the terminal, which interrupts Claude Code or Codex where it is. Termilly won’t ask again.', confirm: STOP_LABEL });
+  const ok = await confirmDialog({ title, body: tabs.some(tab => agentKind(tab.agent?.kind).status) ? STOPS_WHERE_IT_IS : 'This presses Esc in the terminal, which interrupts Claude Code or Codex where it is. Termilly won’t ask again.', confirm: STOP_LABEL });
   if (ok) updateSettings(GROUPS.uiState, { stopAgentConfirmed: true });
   return ok;
 }

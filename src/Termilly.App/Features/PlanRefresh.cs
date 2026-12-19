@@ -12,34 +12,25 @@ namespace Termilly.Desktop.Features;
 /// Claude Code can be sent (Haiku, no tools, no session kept, none of the user's settings or hooks), whose answer
 /// carries them. The page asks (limits:refresh) while Termilly is in front and the figures are old.
 /// </summary>
-internal sealed class PlanRefreshHandler(PageChannel page, IProcessRunner runner, ISettingsStore settings, AgentMonitor agents) : IMessageHandler
+internal sealed class PlanRefreshHandler(ISettingsStore settings, IEnumerable<IPlanRefresh> agents) : IMessageHandler
 {
-    private static readonly TimeSpan CodexTimeout = TimeSpan.FromSeconds(20);
-    private static readonly TimeSpan ClaudeTimeout = TimeSpan.FromSeconds(60);
     private int _running;
 
     public void Register(MessageRouter router) =>
         router.On<FromPage.LimitsRefresh>(m => Task.Run(() => RefreshAsync(m.Agent)));
 
-    private async Task RefreshAsync(string? agent)
+    internal async Task RefreshAsync(string? agent)
     {
         var s = settings.Current.Agents;
-        var wanted = agent == AgentKinds.Codex ? s.CodexUsage : s.ClaudeUsage;
+        var plan = AgentDefinitions.Named(agent) is { } known ? agents.FirstOrDefault(a => a.Agent == known.Id) : null;
         // One at a time: the page asks again only once figures are old, but a slow answer shouldn't pile up runs.
-        if (!(s.Integration && s.ClaudeLimits && s.RefreshLimits && wanted) || Interlocked.Exchange(ref _running, 1) == 1)
+        if (plan is null || !(s.Integration && s.ClaudeLimits && s.RefreshLimits && plan.Shown(s)) || Interlocked.Exchange(ref _running, 1) == 1)
         {
             return;
         }
         try
         {
-            if (agent == AgentKinds.Codex)
-            {
-                await RefreshCodexAsync().ConfigureAwait(false);
-            }
-            else
-            {
-                await RefreshClaudeAsync().ConfigureAwait(false);
-            }
+            await plan.RefreshAsync().ConfigureAwait(false);
         }
         catch (Exception e) when (e is IOException or ProcessTimeoutException or ProgramMissingException or JsonException)
         {
@@ -51,9 +42,31 @@ internal sealed class PlanRefreshHandler(PageChannel page, IProcessRunner runner
         }
     }
 
-    private async Task RefreshCodexAsync()
+}
+
+/// <summary>Asks one agent for its plan's limits and tells the page. An agent without one has no limits to ask for.</summary>
+internal interface IPlanRefresh
+{
+    /// <summary>The agent's id (AgentKinds).</summary>
+    string Agent { get; }
+
+    /// <summary>Whether the settings show the agent's use.</summary>
+    bool Shown(AgentSettings settings);
+
+    Task RefreshAsync();
+}
+
+internal sealed class CodexPlanRefresh(PageChannel page, IProcessRunner runner, IInstalledAgents installed) : IPlanRefresh
+{
+    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(20);
+
+    public string Agent => AgentKinds.Codex;
+
+    public bool Shown(AgentSettings settings) => settings.CodexUsage;
+
+    public async Task RefreshAsync()
     {
-        if (SessionProfiles.FindAgent(AgentKinds.Codex) is not { } codex)
+        if (installed.Find(AgentKinds.Codex) is not { } codex)
         {
             return;
         }
@@ -61,7 +74,7 @@ internal sealed class PlanRefreshHandler(PageChannel page, IProcessRunner runner
         {
             Input = PlanLimitReaders.CodexRequest,
             DoneWhen = PlanLimitReaders.CodexAnswered,
-            Timeout = CodexTimeout,
+            Timeout = Timeout,
             WorkingDirectory = Path.GetTempPath(),
         }).ConfigureAwait(false);
         if (PlanLimitReaders.Codex(result.Text) is { } limits)
@@ -70,20 +83,36 @@ internal sealed class PlanRefreshHandler(PageChannel page, IProcessRunner runner
         }
     }
 
-    private async Task RefreshClaudeAsync()
+}
+
+internal sealed class ClaudePlanRefresh(PageChannel page, IProcessRunner runner, AgentMonitor agents, IInstalledAgents installed, ClaudePlan plan) : IPlanRefresh
+{
+    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
+
+    public string Agent => AgentKinds.Claude;
+
+    public bool Shown(AgentSettings settings) => settings.ClaudeUsage;
+
+    public async Task RefreshAsync()
     {
-        if (SessionProfiles.FindAgent(AgentKinds.Claude) is not { } claude)
+        if (installed.Find(AgentKinds.Claude) is not { } claude)
+        {
+            return;
+        }
+        // Only a plan (Pro, Max, Team) has these limits. Signed in with an API key, or through Bedrock or Vertex, there
+        // are none to show and every prompt is billed. Read where the prompt runs, so a project's settings don't count.
+        if (await plan.PaysPerPromptAsync(claude, Path.GetTempPath()).ConfigureAwait(false))
         {
             return;
         }
         var result = await runner.RunAsync(new ProcessRequest(claude, PlanLimitReaders.ClaudePing)
         {
-            Timeout = ClaudeTimeout,
+            Timeout = Timeout,
             WorkingDirectory = Path.GetTempPath(),
         }).ConfigureAwait(false);
         if (PlanLimitReaders.Claude(result.Text) is { } limits)
         {
-            page.Post(new ToPage.LimitsReport(limits.FiveHour, limits.SevenDay));
+            page.Post(new ToPage.LimitsReport(null, null, limits.FiveHour, limits.SevenDay)); // this PC's account, no terminal's
             agents.RefreshPlan();
         }
     }

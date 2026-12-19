@@ -4,7 +4,8 @@
 
 import { PAGE } from './protocol.js';
 import { send } from './host.js';
-import { state, wsById, tabTitle } from './store.js';
+import { state, wsById, shellTitle } from './store.js';
+import { agentOfCommand } from './agentkinds.js';
 import { newTab, closeTab, focusTab, focusedTab } from './panes.js';
 import { AFTER, BUSY, CLOSED, RUN, WHERE } from './schedulerules.js';
 
@@ -29,7 +30,7 @@ export function runInNewTerminal(schedule, command, noMarks) {
   const shell = schedule.profile ?? undefined;
   if (shell && !state.profiles.some(p => p.id === shell)) throw new Error('Its shell or server isn’t on this PC any more.');
   const wasFocused = focusedTab();
-  const tab = newTab({ profile: shell, wsId: ws.id, cwd: schedule.cwd || null, name: schedule.name, command });
+  const tab = newTab({ profile: shell, wsId: ws.id, cwd: schedule.cwd || null, name: schedule.name, briefed: !!agentOfCommand(command), command });
   if (wasFocused) focusTab(wasFocused);
   watchMarks(tab, noMarks);
   return tab;
@@ -40,7 +41,7 @@ export function terminalsFor(schedule) {
   const wanted = schedule.terminal.trim();
   const open = [...state.tabs.values()].filter(t => !t.exited && !t.virtual && t.wsId);
   if (wanted.startsWith(TAG_MARK)) return open.filter(t => t.tags.includes(wanted.slice(TAG_MARK.length)));
-  return open.filter(t => tabTitle(t).toLowerCase() === wanted.toLowerCase());
+  return open.filter(t => shellTitle(t).toLowerCase() === wanted.toLowerCase());
 }
 
 /**
@@ -65,6 +66,7 @@ export function runInTerminal(going, noMarks) {
     return TERMINAL_TURN.sent;
   }
   going.tab = tab;
+  if (agentOfCommand(command)) tab.briefed = true;
   send(PAGE.input, { id: tab.id, data: `${command.replace(/\r?\n/g, '\r')}\r` });
   watchMarks(tab, noMarks);
   return TERMINAL_TURN.sent;

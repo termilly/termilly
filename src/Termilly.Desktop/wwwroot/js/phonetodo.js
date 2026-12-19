@@ -5,7 +5,7 @@
 
 import { PAGE, HOST } from './protocol.js';
 import { send, onHost } from './host.js';
-import { state, newId, tabTitle } from './store.js';
+import { state, newId, shellTitle } from './store.js';
 import { setNote } from './notes.js';
 import { listOf, noteTarget, addTasks, updateTask, removeTask, moveTask, setStatus, findTask, todoTags, tagColor } from './todo.js';
 import {
@@ -13,6 +13,9 @@ import {
   implement as startImplement, implementing, ALREADY_IMPLEMENTING, planOf, agentsFor, reviewersAt,
 } from './todoactions.js';
 import { stopRun } from './todorun.js';
+import { teams, teamRunHolding } from './teamstate.js';
+import { refuseLocked, LOCKED_WHY } from './todolock.js';
+import { splitSteps, stepCount } from './todosteps.js';
 import { agentKind } from './agentkinds.js';
 import { RUN, fitPlan, stageWords } from './todoplan.js';
 import { parseTask, detailLines, statusOf, splitNote, tickSub, issueBody, labelsForTags, TASK_STATUS } from './todolist.js';
@@ -30,12 +33,14 @@ export const TODO_ACTION = Object.freeze({
  */
 function taskForPhone(task) {
   const lines = detailLines(task.details);
+  const { own, team } = splitSteps(task.details);
   const tab = task.terminal ? state.tabs.get(task.terminal) : null;
   return {
     id: task.id, text: task.text, status: statusOf(task), tags: task.tags ?? [], details: task.details ?? '',
     notes: lines.filter(line => !line.sub).map(line => line.text).join('\n').trim(),
-    steps: lines.filter(line => line.sub).map(({ at, text, done }) => ({ at, text, done })),
-    agent: tab ? { id: tab.id, title: `${task.plan ? agentKind(task.plan.by).program : AGENT_COMMAND} in ${tabTitle(tab)}` } : null, working: agentWorking(task),
+    steps: [...own, ...team].map((line, i) => ({ at: line.at, text: line.text, done: line.done, team: i >= own.length })),
+    count: stepCount(task, !!teamRunHolding(task)),
+    agent: tab ? { id: tab.id, title: `${task.plan ? agentKind(task.plan.by).program : AGENT_COMMAND} in ${shellTitle(tab)}` } : null, working: agentWorking(task),
     // Implemented silently: no terminal to show, but an agent has it.
     running: !!task.run,
     // Who has it now, in words, while its agents work and review (js/todoplan.js).
@@ -64,6 +69,16 @@ export const tagsForPhone = () => todoTags().map(([name]) => ({ name, color: tag
 function taskOf(m) {
   const found = findTask(String(m.task ?? ''));
   if (!found) throw new Error('That task is gone.');
+  return found;
+}
+
+/**
+ * A task the phone may change: none a team run holds.
+ * @param {Record<string, any>} m
+ */
+function changeableOf(m) {
+  const found = taskOf(m);
+  refuseLocked(teams.runs, found.task);
   return found;
 }
 
@@ -99,7 +114,7 @@ function add(m) {
 
 /** @param {Record<string, any>} m */
 function status(m) {
-  const { ref, task } = taskOf(m);
+  const { ref, task } = changeableOf(m);
   if (!Object.values(TASK_STATUS).includes(m.status)) throw new Error('That isn’t a status.');
   // Taken off In progress while it runs silently: its run stops, as on the PC.
   if (m.status !== TASK_STATUS.progress && task.run) stopRun(task);
@@ -109,14 +124,14 @@ function status(m) {
 
 /** @param {Record<string, any>} m */
 function tick(m) {
-  const { ref, task } = taskOf(m);
+  const { ref, task } = changeableOf(m);
   updateTask(ref, task.id, { details: tickSub(task.details ?? '', Number(m.at), !!m.done) });
   return {};
 }
 
 /** @param {Record<string, any>} m the task's new text and details, or its tags */
 function edit(m) {
-  const { ref, task } = taskOf(m);
+  const { ref, task } = changeableOf(m);
   if (Array.isArray(m.tags)) {
     updateTask(ref, task.id, { tags: m.tags.length ? m.tags.map(String) : undefined });
     return {};
@@ -129,14 +144,14 @@ function edit(m) {
 
 /** @param {Record<string, any>} m */
 function move(m) {
-  const { ref, task } = taskOf(m);
+  const { ref, task } = changeableOf(m);
   moveTask(ref, task.id, listNamed(m.toKind, m.toId));
   return {};
 }
 
 /** @param {Record<string, any>} m */
 function remove(m) {
-  const { ref, task } = taskOf(m);
+  const { ref, task } = changeableOf(m);
   removeTask(ref, task.id);
   return {};
 }
@@ -162,7 +177,7 @@ function phonePlan(ref, m) {
 
 /** @param {Record<string, any>} m */
 function implement(m) {
-  const { ref, task } = taskOf(m);
+  const { ref, task } = changeableOf(m);
   const sub = m.at === undefined ? undefined : detailLines(task.details).find(line => line.sub && line.at === Number(m.at));
   if (implementing(task)) throw new Error(`${ALREADY_IMPLEMENTING}.`);
   const { started, tab } = startImplement(ref, task, sub, phonePlan(ref, m));
@@ -230,11 +245,12 @@ async function issueInfo(m) {
 
 /** @param {Record<string, any>} m */
 async function issueCreate(m) {
-  const { ref, task } = taskOf(m);
+  const { ref, task } = changeableOf(m);
   const folder = folderFor(ref);
   const made = await askHost(requestId => send(PAGE.todoIssueCreate, { requestId, folder, title: String(m.title ?? ''), body: String(m.body ?? ''), labels: m.labels ?? [] }));
   if (made.error || !made.url || !made.number) throw new Error(made.error ?? 'GitHub didn’t say where the issue is.');
-  keepIssue(ref, task, undefined, { repo: String(m.repo ?? ''), number: made.number, url: made.url });
+  // A team run can take the task while the issue is made: the issue stays on GitHub, unlinked.
+  if (!keepIssue(ref, task, undefined, { repo: String(m.repo ?? ''), number: made.number, url: made.url })) throw new Error(`Issue #${made.number} was created but not linked: ${LOCKED_WHY.toLowerCase()}.`);
   return { number: made.number };
 }
 

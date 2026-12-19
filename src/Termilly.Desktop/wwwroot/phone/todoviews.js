@@ -1,10 +1,11 @@
 // @ts-check
 // What the To do tab draws (todo.js does the rest): the tree of lists, a list, a task's sheet and the sheets it leads to.
 
-/** @typedef {{ at: number, text: string, done: boolean }} PhoneStep */
+/** @typedef {{ at: number, text: string, done: boolean, team: boolean }} PhoneStep team: a team run’s task, not a step of the user’s */
 /**
  * A task as the PC sends it (js/phonetodo.js).
  * @typedef {{ id: string, text: string, status: string, tags: string[], details: string, notes: string, steps: PhoneStep[],
+ *   count: { done: number, all: number } | null,
  *   agent: { id: string, title: string } | null, working?: boolean, running?: boolean, now?: string | null, review: { summary: string, by: string } | null,
  *   issue: { url: string, number: number } | null }} PhoneTask
  */
@@ -24,6 +25,8 @@
 /** A task's statuses, as the PC names them (js/todolist.js TASK_STATUS). */
 export const STATUS = Object.freeze({ open: 'open', progress: 'progress', review: 'review', done: 'done' });
 const STATUS_NAME = Object.freeze({ [STATUS.open]: 'Open', [STATUS.progress]: 'In progress', [STATUS.review]: 'Review', [STATUS.done]: 'Done' });
+/** The headings over a task's steps: one kind alone, or the user's own and the team's tasks (js/todosteps.js). */
+const STEPS_HEADING = Object.freeze({ all: 'Steps', own: 'Your steps', team: 'Team’s tasks' });
 /** What To do's buttons do (data-td). */
 export const TD = Object.freeze({
   open: 'open', back: 'back', add: 'add', addSave: 'addSave', task: 'task', check: 'check', status: 'status', tick: 'tick', terminal: 'terminal',
@@ -98,8 +101,8 @@ function statusMarkHtml(status, data, typing, working = false) {
  */
 export const statusSheetHtml = task => `${headHtml('Status')}<p>${esc(task.text)}</p><div class="list td-pick">${Object.values(STATUS).map(s => `<button class="row" data-td="${TD.pickStatus}" data-status="${s}"><span class="td-st st-${s}">${STATUS_ICON[s]}</span><span class="r-text">${STATUS_NAME[s]}</span><span class="td-tick">${s === task.status ? TICK : ''}</span></button>`).join('')}</div>`;
 
-/** @param {PhoneStep[]} steps */
-const progress = steps => (steps.length ? `<span class="td-sub">${steps.filter(s => s.done).length}/${steps.length}</span>` : '');
+/** How many steps are done, as the PC counts them (js/todosteps.js). @param {PhoneTask["count"]} count */
+const progress = count => (count ? `<span class="td-sub">${count.done}/${count.all}</span>` : '');
 
 /**
  * A task's row.
@@ -108,7 +111,7 @@ const progress = steps => (steps.length ? `<span class="td-sub">${steps.filter(s
  */
 function taskRow(task, ctx) {
   const data = `data-task="${esc(task.id)}"`;
-  const meta = `${progress(task.steps)}${task.tags.map(tag => chip(tag, ctx)).join('')}${task.issue ? `<span class="td-sub">#${esc(task.issue.number)}</span>` : ''}`;
+  const meta = `${progress(task.count)}${task.tags.map(tag => chip(tag, ctx)).join('')}${task.issue ? `<span class="td-sub">#${esc(task.issue.number)}</span>` : ''}`;
   return `<div class="row td-row${task.status === STATUS.done ? ' td-done' : ''}" data-td="${TD.task}" ${data}>${statusMarkHtml(task.status, data, ctx.typing, !!task.working)}
     <div class="r-text"><div class="r-name">${esc(task.text)}</div>
       ${task.now ? `<div class="td-agent">${esc(task.now)}</div>` : task.agent ? `<div class="td-agent">${esc(task.agent.title)}</div>` : ''}
@@ -195,21 +198,26 @@ export const findHtml = () => `<input class="td-find" data-field="${FIELD.find}"
 const whereHtml = list => `<div class="td-where">${list.lead}${esc(list.name)}${list.ws ? ` · ${esc(list.ws.name)}` : ''}</div>`;
 
 /**
- * A task's steps, each with its box, and its play button where Implement can start.
+ * A task's steps, each with its box, and its play button where Implement can start: the user's own and the team's tasks
+ * apart when it has both, as on the PC (js/todosteps.js STEPS_HEADING).
  * @param {PhoneTask} task
  * @param {boolean} typing
  * @param {boolean} canImplement
  */
 function stepsHtml(task, typing, canImplement) {
-  if (!task.steps.length) return '';
-  const rows = task.steps.map(s => {
+  /** @param {PhoneStep[]} steps */
+  const rows = steps => steps.map(s => {
     const data = `data-task="${esc(task.id)}" data-at="${s.at}" data-done="${s.done ? '' : '1'}"`;
     const play = canImplement && !s.done ? `<button class="td-play" data-td="${TD.implement}" data-task="${esc(task.id)}" data-at="${s.at}" aria-label="Implement this step">${PLAY}</button>` : '';
     const mark = s.done ? STEP_MARK.done : STEP_MARK.open;
     const box = typing ? `<button class="td-step-mark" data-td="${TD.tick}" ${data} aria-label="${s.done ? 'Not done' : 'Done'}">${mark}</button>` : `<span class="td-step-mark">${mark}</span>`;
     return `<div class="row td-step${s.done ? ' td-done' : ''}">${box}<div class="r-text">${esc(s.text)}</div>${play}</div>`;
   }).join('');
-  return `<div class="section td-section">Steps</div><div class="list">${rows}</div>`;
+  /** @param {string} name @param {PhoneStep[]} steps */
+  const section = (name, steps) => (steps.length ? `<div class="section td-section">${name}</div><div class="list">${rows(steps)}</div>` : '');
+  const own = task.steps.filter(s => !s.team);
+  const team = task.steps.filter(s => s.team);
+  return own.length && team.length ? section(STEPS_HEADING.own, own) + section(STEPS_HEADING.team, team) : section(STEPS_HEADING.all, task.steps);
 }
 
 /** @param {PhoneTask} task @param {boolean} typing */

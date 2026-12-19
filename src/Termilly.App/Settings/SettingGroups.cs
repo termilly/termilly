@@ -7,7 +7,11 @@ namespace Termilly.Desktop;
 internal sealed record TerminalSettings
 {
     public const string DefaultFont = "Consolas";
-    public const double DefaultFontSize = 14;
+    public const double DefaultFontSize = 13;
+    /// <summary>What a new installation starts at, and Ctrl+0 goes back to (NewInstallDefaults; js/constants.js).</summary>
+    public const double NewInstallFontSize = 12;
+    /// <summary>A Mac's terminals start as they did before 13px became the default (SettingsFile.DefaultsFor).</summary>
+    public const double MacDefaultFontSize = 14;
     public const double MinFontSize = 8;
     public const double MaxFontSize = 32;
     public const double DefaultLineHeight = 1.2;
@@ -25,6 +29,8 @@ internal sealed record TerminalSettings
     public double LineHeight { get; init; } = DefaultLineHeight;
     public int Scrollback { get; init; } = DefaultScrollback;
     public string TextSmoothing { get; init; } = SettingValues.TextSmoothing.Default;
+    /// <summary>How bright its text is: steps dimmer or brighter than the theme's own colour, 0 for that colour.</summary>
+    public int TextBrightness { get; init; } = SettingValues.TextBrightness.Default;
     /// <summary>Terminals drawn on the GPU (xterm's WebGL add-on, js/gpu.js): smoother scrolling; text is greyscale-smoothed then.</summary>
     public bool GpuRendering { get; init; } = true;
     /// <summary>
@@ -43,13 +49,19 @@ internal sealed record TerminalSettings
     public bool Autocomplete { get; init; } = true;
     /// <summary>The autocomplete list also offers words on the screen.</summary>
     public bool AutocompleteScreenWords { get; init; } = true;
+    /// <summary>New terminals show the time each line arrived, left of the output (js/lineinfo.js); each terminal can turn it on or off for itself.</summary>
+    public bool LineTimes { get; init; }
+    /// <summary>New terminals show each line's number, left of the output (js/lineinfo.js); each terminal can turn it on or off for itself.</summary>
+    public bool LineNumbers { get; init; }
     /// <summary>What opens a web address in a terminal’s output (js/weblinks.js): Ctrl+click, or a plain click.</summary>
     public string LinkClick { get; init; } = SettingValues.LinkClick.Default;
+    /// <summary>Where a new terminal opens (js/panes.js): beside the terminal in use, or as a tab with it.</summary>
+    public string NewTerminals { get; init; } = SettingValues.NewTerminals.Default;
     /// <summary>The terminal colour scheme's id (js/themes.js); null: the theme's own.</summary>
     public string? Colors { get; init; }
     /// <summary>A terminal's row shows the ports its programs listen on.</summary>
     public bool Ports { get; init; } = true;
-    /// <summary>A bar under each terminal: its agent's session, files changed, the git branch (js/statusbar.js).</summary>
+    /// <summary>A bar under each terminal: its agent's session, files changed, the git branch (js/statusbar.js). The window's bar has its own switch.</summary>
     public bool StatusBar { get; init; } = true;
     /// <summary>The status bar shows how full the agent's context is.</summary>
     public bool StatusContext { get; init; } = true;
@@ -62,15 +74,20 @@ internal sealed record TerminalSettings
     /// <summary>The status bar takes the colour of what the agent is doing (working, needs you, error).</summary>
     public bool StatusStateColor { get; init; }
 
+    /// <summary>A text size as it's kept: whole pixels, within the range.</summary>
+    public static double AllowedFontSize(double size) => Math.Clamp(Math.Round(size), MinFontSize, MaxFontSize);
+
     public TerminalSettings Normalize() => this with
     {
         FontFamily = string.IsNullOrWhiteSpace(FontFamily) ? DefaultFont : FontFamily.Trim(),
-        FontSize = Math.Clamp(Math.Round(FontSize), MinFontSize, MaxFontSize),
+        FontSize = AllowedFontSize(FontSize),
+        TextBrightness = Math.Clamp(TextBrightness, SettingValues.TextBrightness.Min, SettingValues.TextBrightness.Max),
         CursorStyle = SettingChecks.OneOf(CursorStyle, SettingValues.CursorStyle.All, SettingValues.CursorStyle.Default),
         LineHeight = Math.Clamp(Math.Round(LineHeight, LineHeightDigits), MinLineHeight, MaxLineHeight),
         Scrollback = Math.Clamp(Scrollback, MinScrollback, MaxScrollback),
         TextSmoothing = SettingChecks.OneOf(TextSmoothing, SettingValues.TextSmoothing.All, SettingValues.TextSmoothing.Default),
         LinkClick = SettingChecks.OneOf(LinkClick, SettingValues.LinkClick.All, SettingValues.LinkClick.Default),
+        NewTerminals = SettingChecks.OneOf(NewTerminals, SettingValues.NewTerminals.All, SettingValues.NewTerminals.Default),
         Colors = SettingChecks.Trimmed(Colors),
     };
 }
@@ -84,6 +101,11 @@ internal sealed record InterfaceSettings
     private const int MaxShortcutText = 40;
     /// <summary>The longest theme id js/themes.js uses.</summary>
     private const int MaxThemeId = 40;
+    /// <summary>
+    /// The app font a new installation starts with: setup installs it where it's missing (fonts/README.md); without it
+    /// the page falls back to the system's. Saved settings keep theirs, "system default" (null) too.
+    /// </summary>
+    public const string DefaultFont = "Geist";
 
     public string Theme { get; init; } = SettingValues.Theme.FirstStart;
     /// <summary>The theme "system" shows while the system is in dark mode.</summary>
@@ -96,14 +118,41 @@ internal sealed record InterfaceSettings
     public string Layout { get; init; } = SettingValues.Layout.Default;
     /// <summary>In Minimal, a terminal's name on a line over it or on a bar shown on hover (<see cref="SettingValues.PaneNames"/>).</summary>
     public string PaneNames { get; init; } = SettingValues.PaneNames.Default;
+    /// <summary>
+    /// In Minimal, the title bar's buttons in the strip or in a floating dock (<see cref="SettingValues.MinimalButtons"/>);
+    /// null in settings saved before the choice, when it follows the layout then (<see cref="SettingValues.MinimalButtons.For"/>).
+    /// </summary>
+    public string? MinimalButtons { get; init; }
+    /// <summary>In Minimal, the Quick bar's buttons in the strip, after the workspace's name.</summary>
+    public bool MinimalQuickBar { get; init; } = true;
+    /// <summary>How a tab group marks its shown tab (<see cref="SettingValues.TabMark"/>).</summary>
+    public string TabMark { get; init; } = SettingValues.TabMark.Default;
+    /// <summary>The Files panel's icons in colour or grey (<see cref="SettingValues.FileIcons"/>).</summary>
+    public string FileIcons { get; init; } = SettingValues.FileIcons.Default;
+    /// <summary>Space and rounded corners between the sidebar, terminals and docked panels (Normal layout); off, they meet on a line.</summary>
+    public bool PanelGaps { get; init; } = true;
+    /// <summary>With gaps off, outline the focused pane on all four sides.</summary>
+    public bool FullPaneOutline { get; init; }
+    /// <summary>The bar along the window's bottom: the version, the plan's limits, the branch (js/windowbar.js). The terminals' bars have their own switch.</summary>
+    public bool WindowStatusBar { get; init; } = true;
     /// <summary>Each workspace's colour dot: in the sidebar (Normal) and on the dock's workspace button (Minimal).</summary>
     public bool WorkspaceDots { get; init; } = true;
+    /// <summary>Workspaces' names in the sidebar are in their own colours.</summary>
+    public bool WorkspaceNameColors { get; init; }
     /// <summary>The line down the sidebar that ties a workspace's terminals to it (Normal).</summary>
     public bool TreeLines { get; init; } = true;
+    /// <summary>How many closed agents the sidebar lists (<see cref="SettingValues.RecentlyClosedRows"/>).</summary>
+    public int RecentlyClosedRows { get; init; } = SettingValues.RecentlyClosedRows.Default;
+    /// <summary>How the sidebar marks the terminal you're in (<see cref="SettingValues.SidebarMark"/>).</summary>
+    public string SidebarMark { get; init; } = SettingValues.SidebarMark.Default;
+    /// <summary>How the sidebar marks the open workspace (<see cref="SettingValues.WorkspaceMark"/>).</summary>
+    public string WorkspaceMark { get; init; } = SettingValues.WorkspaceMark.Default;
+    /// <summary>Going to another workspace is animated (js/workspaceswitch.js); off, it's there at once.</summary>
+    public bool WorkspaceAnimation { get; init; } = true;
     /// <summary>How menus that pick one of several mark the chosen one (<see cref="SettingValues.MenuPick"/>).</summary>
     public string MenuPick { get; init; } = SettingValues.MenuPick.Default;
     /// <summary>The app's font; null: the system's.</summary>
-    public string? Font { get; init; }
+    public string? Font { get; init; } = DefaultFont;
     public bool ShowActivity { get; init; } = true;
     public bool ConfirmCloseWorkspace { get; init; } = true;
     public bool GitStatus { get; init; } = true;
@@ -129,6 +178,8 @@ internal sealed record InterfaceSettings
     /// The whole app's size, in percent (Ctrl+Shift+= and -): its text, icons and terminals together, in every window.
     /// </summary>
     public int Zoom { get; init; } = DefaultZoom;
+    /// <summary>How bright its text is: steps dimmer or brighter than the theme's own colour, 0 for that colour.</summary>
+    public int TextBrightness { get; init; } = SettingValues.TextBrightness.Default;
 
     public const int DefaultZoom = 100;
     public const int MinZoom = 50;
@@ -149,12 +200,20 @@ internal sealed record InterfaceSettings
         CustomThemes = (CustomThemes ?? []).Select(t => t?.Normalize()).OfType<CustomTheme>().Where(t => IsThemeId(t.Id))
             .DistinctBy(t => t.Id).Take(CustomThemeLimits.MaxThemes).ToList(),
         Layout = SettingChecks.OneOf(Layout, SettingValues.Layout.All, SettingValues.Layout.Default),
+        MinimalButtons = SettingChecks.OneOf(MinimalButtons ?? "", SettingValues.MinimalButtons.All,
+            SettingValues.MinimalButtons.For(SettingChecks.OneOf(Layout, SettingValues.Layout.All, SettingValues.Layout.Default))),
         PaneNames = SettingChecks.OneOf(PaneNames, SettingValues.PaneNames.All, SettingValues.PaneNames.Default),
+        TabMark = SettingChecks.OneOf(TabMark, SettingValues.TabMark.All, SettingValues.TabMark.Default),
+        FileIcons = SettingChecks.OneOf(FileIcons, SettingValues.FileIcons.All, SettingValues.FileIcons.Default),
+        RecentlyClosedRows = SettingChecks.OneOf(RecentlyClosedRows, SettingValues.RecentlyClosedRows.All, SettingValues.RecentlyClosedRows.Default),
+        SidebarMark = SettingChecks.OneOf(SidebarMark, SettingValues.SidebarMark.All, SettingValues.SidebarMark.Default),
+        WorkspaceMark = SettingChecks.OneOf(WorkspaceMark, SettingValues.WorkspaceMark.All, SettingValues.WorkspaceMark.Default),
         MenuPick = SettingChecks.OneOf(MenuPick, SettingValues.MenuPick.All, SettingValues.MenuPick.Default),
         MinimizeTo = SettingChecks.OneOf(MinimizeTo, SettingValues.MinimizeTo.All, SettingValues.MinimizeTo.Default),
         CloseAction = SettingChecks.OneOf(CloseAction, SettingValues.CloseAction.All, SettingValues.CloseAction.Default),
         Font = SettingChecks.Trimmed(Font),
         Zoom = Math.Clamp(Zoom, MinZoom, MaxZoom),
+        TextBrightness = Math.Clamp(TextBrightness, SettingValues.TextBrightness.Min, SettingValues.TextBrightness.Max),
         DisabledPlugins = (DisabledPlugins ?? []).Where(id => !string.IsNullOrWhiteSpace(id)).Distinct().Take(MaxDisabledPlugins).ToList(),
         Shortcuts = (Shortcuts ?? new Dictionary<string, string>())
             .Where(s => s.Key.Length is > 0 and <= MaxShortcutText && (s.Value ?? "").Length <= MaxShortcutText)
@@ -301,13 +360,8 @@ internal sealed record ClipSettings
 /// </summary>
 internal sealed record PhoneSettings
 {
-    public const int DefaultPort = 8765;
-    /// <summary>The ports a user may pick: the unprivileged ones.</summary>
-    public const int MinPort = 1024;
-    public const int MaxPort = 65535;
-
     public bool Enabled { get; init; }
-    public int Port { get; init; } = DefaultPort;
+    public int Port { get; init; } = SettingValues.PhonePort.Default;
     /// <summary>When an agent's news goes to the phones that take alerts (SettingValues.PhoneAlerts).</summary>
     public string Alerts { get; init; } = SettingValues.PhoneAlerts.Always;
     /// <summary>Alerts say only that an agent needs the user or finished: no terminal, workspace or message.</summary>
@@ -333,7 +387,7 @@ internal sealed record PhoneSettings
 
     public PhoneSettings Normalize() => this with
     {
-        Port = Port is >= MinPort and <= MaxPort ? Port : DefaultPort,
+        Port = Port is >= SettingValues.PhonePort.Min and <= SettingValues.PhonePort.Max ? Port : SettingValues.PhonePort.Default,
         AllowOpening = AllowOpening ?? AllowTyping,
         AllowClosing = AllowClosing ?? AllowTyping,
         Alerts = SettingChecks.OneOf(Alerts, SettingValues.PhoneAlerts.All, SettingValues.PhoneAlerts.Always),
@@ -347,8 +401,18 @@ internal sealed record NotificationSettings
     public bool Error { get; init; } = true;
     public bool Done { get; init; } = true;
     public bool JumpHotkey { get; init; }
+    /// <summary>The notification center opens when something needs the user or fails; off, only its button flashes.</summary>
+    public bool OpenCenter { get; init; }
+    /// <summary>When a terminal's news goes to the notification center (js/inbox.js).</summary>
+    public string CenterWhen { get; init; } = SettingValues.CenterWhen.Default;
+    /// <summary>What a schedule's row in the notification center shows of its run's output (js/inboxschedule.js).</summary>
+    public string ScheduleOutput { get; init; } = SettingValues.ScheduleOutput.Default;
+    /// <summary>A click on a closed terminal's notification brings its session back at once; off, it asks first (js/inboxreplies.js).</summary>
+    public bool RestoreOnClick { get; init; }
     /// <summary>The sound (wwwroot/sounds, js/sounds.js) when an agent needs the user or wants attention; Off by choosing none.</summary>
     public string SoundNeedsInput { get; init; } = SettingValues.Sound.Ping1;
+    /// <summary>When the sounds play (js/sounds.js), by where the user is: the same choices as <see cref="CenterWhen"/>.</summary>
+    public string SoundWhen { get; init; } = SettingValues.SoundWhen.Default;
     public string SoundError { get; init; } = SettingValues.Sound.None;
     public string SoundDone { get; init; } = SettingValues.Sound.None;
     /// <summary>When quitting asks first, because something is still running.</summary>
@@ -359,6 +423,9 @@ internal sealed record NotificationSettings
 
     public NotificationSettings Normalize() => this with
     {
+        CenterWhen = SettingChecks.OneOf(CenterWhen, SettingValues.CenterWhen.All, SettingValues.CenterWhen.Default),
+        ScheduleOutput = SettingChecks.OneOf(ScheduleOutput, SettingValues.ScheduleOutput.All, SettingValues.ScheduleOutput.Default),
+        SoundWhen = SettingChecks.OneOf(SoundWhen, SettingValues.SoundWhen.All, SettingValues.SoundWhen.Default),
         SoundNeedsInput = SettingChecks.OneOf(SoundNeedsInput, SettingValues.Sound.All, SettingValues.Sound.Ping1),
         SoundError = SettingChecks.OneOf(SoundError, SettingValues.Sound.All, SettingValues.Sound.None),
         SoundDone = SettingChecks.OneOf(SoundDone, SettingValues.Sound.All, SettingValues.Sound.None),
@@ -407,37 +474,6 @@ internal sealed record SafetySettings
     public SafetySettings Normalize() => this;
 }
 
-/// <summary>Terminal logs: where, in which format, with timestamps, redacted, for how long, for which terminals.</summary>
-internal sealed record LoggingSettings
-{
-    /// <summary>Null: Documents\Termilly\logs.</summary>
-    public string? Folder { get; init; }
-    public string Format { get; init; } = SettingValues.LogFormat.Default;
-    public bool Timestamps { get; init; }
-    public bool Redact { get; init; } = true;
-    /// <summary>0: logs are kept.</summary>
-    public int KeepDays { get; init; }
-    /// <summary>Terminals with these tags, or of these profiles, are logged from the start.</summary>
-    public IReadOnlyList<string>? Tags { get; init; }
-    public IReadOnlyList<string>? Profiles { get; init; }
-
-    public LoggingSettings Normalize() => this;
-}
-
-/// <summary>Recordings (asciicast): where, redacted, agents' terminals recorded too, and the size they stop at.</summary>
-internal sealed record RecordingSettings
-{
-    public const int DefaultMaxMb = 100;
-
-    /// <summary>Null: Documents\Termilly\recordings.</summary>
-    public string? Folder { get; init; }
-    public bool Redact { get; init; } = true;
-    public bool Agents { get; init; }
-    public int MaxMb { get; init; } = DefaultMaxMb;
-
-    public RecordingSettings Normalize() => this;
-}
-
 /// <summary>SSH: keepalives, reconnecting, tmux on each host, the connections and port forwards defined in Settings.</summary>
 internal sealed record SshSettings
 {
@@ -458,6 +494,11 @@ internal sealed record SshSettings
 /// <summary>Coding agents: the hooks, how many run before idle ones hibernate, reading terminals, the API, cost and usage.</summary>
 internal sealed record AgentSettings
 {
+    /// <summary>The most repositories with a set-up command of their own, and the longest a folder or a command may be.</summary>
+    private const int MaxSetupCommands = 200;
+    private const int MaxSetupText = 2000;
+    private const int MaxBranchNames = 80;
+
     /// <summary>Agent integration: Claude Code's hooks in Termilly's terminals.</summary>
     public bool Integration { get; init; } = true;
     public int Limit { get; init; } = SettingValues.AgentLimit.Default;
@@ -472,6 +513,10 @@ internal sealed record AgentSettings
     public bool ClaudeUsage { get; init; } = true;
     /// <summary>A Codex terminal's status bar shows its session (read from Codex's rollout files).</summary>
     public bool CodexUsage { get; init; } = true;
+    /// <summary>A GitHub Copilot terminal's status bar shows its session (read from Copilot's session events).</summary>
+    public bool CopilotUsage { get; init; } = true;
+    /// <summary>An OpenCode terminal's status bar shows its session (OpenCode's own export of it).</summary>
+    public bool OpenCodeUsage { get; init; } = true;
     /// <summary>The plan's 5-hour and weekly limits, Claude's and Codex's.</summary>
     public bool ClaudeLimits { get; init; } = true;
     /// <summary>
@@ -479,13 +524,108 @@ internal sealed record AgentSettings
     /// Haiku prompt at most every 15 minutes (Features/PlanRefresh.cs).
     /// </summary>
     public bool RefreshLimits { get; init; } = true;
+    /// <summary>
+    /// An agent terminal the user didn't name is called after its task: a name in a few words its agent gives the session's
+    /// topic after each prompt (Features/TaskNames.cs), and the first prompt's first words until one comes (js/taskname.js).
+    /// </summary>
+    public bool NameByTask { get; init; } = true;
     /// <summary>An agent's background tasks as rows under its terminal in the sidebar (Features/BackgroundTasks.cs).</summary>
     public bool TasksInSidebar { get; init; } = true;
     /// <summary>An agent's background tasks as a chip in its terminal's bar, which lists them.</summary>
     public bool TasksInBar { get; init; } = true;
+    /// <summary>Where the task viewer shows a subagent or background task (js/taskviewer.js).</summary>
+    public string TaskView { get; init; } = SettingValues.TaskView.Default;
+    /// <summary>
+    /// Each repository's set-up command, by its folder (js/worktreesetuprules.js repoKey): run in a new worktree
+    /// before its agent starts (WorktreeSetup.cs).
+    /// </summary>
+    public IReadOnlyDictionary<string, string>? SetupCommands { get; init; }
+    /// <summary>How the branch of an agent's worktree is named; null: SettingValues.AgentBranchNames.Default.</summary>
+    public string? BranchNames { get; init; }
+    /// <summary>How many worktrees agents may work in at once; 0: no limit.</summary>
+    public int WorktreeLimit { get; init; } = SettingValues.AgentWorktreeLimit.Default;
+    /// <summary>The switches there were before <see cref="AfterMerge"/>: read once into it, then not written again.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public bool? MergeRemovesWorktree { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public bool? MergeDeletesBranch { get; init; }
+    /// <summary>What Merge and close on the done card leaves, Keep removing the worktree too (Merge keeps it all), and a merge picked in the pull request dialog (SettingValues.AfterMerge); null in a file from before it.</summary>
+    public string? AfterMerge { get; init; }
+    /// <summary>How the done card merges a branch (SettingValues.MergeKind).</summary>
+    public string MergeKind { get; init; } = SettingValues.MergeKind.Default;
+    /// <summary>Which way the done card picks first (SettingValues.FinishSuggest).</summary>
+    public string FinishSuggest { get; init; } = SettingValues.FinishSuggest.Default;
+    /// <summary>The way last picked on a done card, by repository folder (js/worktreesetuprules.js repoKey).</summary>
+    public IReadOnlyDictionary<string, string>? FinishLast { get; init; }
+    /// <summary>The reviewer last picked on a done card's Review first, by repository folder.</summary>
+    public IReadOnlyDictionary<string, AgentPick>? FinishReviewer { get; init; }
+    /// <summary>Pull requests opened from the done card start as drafts.</summary>
+    public bool DraftPullRequests { get; init; }
+    /// <summary>The agent guides the user edited, by kind (SettingValues.GuideKind); the rest are our defaults.</summary>
+    public IReadOnlyDictionary<string, GuideEdit>? Guides { get; init; }
+    /// <summary>The permission dialog shows a command as written, or as steps (js/compactpreview.js).</summary>
+    public string AskView { get; init; } = SettingValues.AskView.Default;
+
+    /// <summary>The view agents in new terminals open in (js/agentview.js).</summary>
+    public string OpenIn { get; init; } = SettingValues.AgentView.Default;
+    /// <summary>What the Custom view shows, for all agents and for the ones set apart (Settings › Appearance › Agents).</summary>
+    public CustomView CustomView { get; init; } = new();
+    /// <summary>How the Chat view draws an agent's steps.</summary>
+    public string ViewStyle { get; init; } = SettingValues.AgentStyle.Default;
+    /// <summary>The Chat view's font (js/agentfont.js); null: the terminals'.</summary>
+    public string? Font { get; init; }
+    /// <summary>The Chat view's text size in pixels; null: the terminals'.</summary>
+    public double? FontSize { get; init; }
+    /// <summary>How bright its text is: steps dimmer or brighter than the theme's own colour, 0 for that colour.</summary>
+    public int TextBrightness { get; init; } = SettingValues.TextBrightness.Default;
+
+    /// <summary>Views there were before the Custom one, which shows what they did: a line per step, or only what's said.</summary>
+    private const string OldSteps = "compact";
+    private const string OldMessages = "messages";
+
+    /// <summary>
+    /// Whether the Custom view is as it starts. Messages had no steps, so the Custom view that takes its place starts
+    /// without them, but not once the user has picked its lines.
+    /// </summary>
+    /// <summary>What the switches there were before said a merge leaves (the branch went with the worktree unless turned off).</summary>
+    private string OldAfterMerge => MergeRemovesWorktree != true ? SettingValues.AfterMerge.Keep
+        : MergeDeletesBranch == false ? SettingValues.AfterMerge.Remove : SettingValues.AfterMerge.RemoveBranch;
+
+    private bool CustomIsUnset => CustomView is null || (CustomView.Agents is null or { Count: 0 } && (CustomView.All ?? new()) == new ViewPicks());
 
     public AgentSettings Normalize() => this with
     {
+        OpenIn = OpenIn is OldSteps or OldMessages
+            ? SettingValues.AgentView.Custom
+            : SettingChecks.OneOf(OpenIn, SettingValues.AgentView.All, SettingValues.AgentView.Default),
+        CustomView = (OpenIn == OldMessages && CustomIsUnset ? new CustomView { All = ViewPicks.WithoutSteps } : CustomView ?? new()).Normalize(),
+        ViewStyle = SettingChecks.OneOf(ViewStyle, SettingValues.AgentStyle.All, SettingValues.AgentStyle.Default),
+        Font = SettingChecks.Trimmed(Font),
+        FontSize = FontSize is { } size ? TerminalSettings.AllowedFontSize(size) : null,
+        TextBrightness = Math.Clamp(TextBrightness, SettingValues.TextBrightness.Min, SettingValues.TextBrightness.Max),
+        AskView = SettingChecks.OneOf(AskView, SettingValues.AskView.All, SettingValues.AskView.Default),
+        TaskView = SettingChecks.OneOf(TaskView, SettingValues.TaskView.All, SettingValues.TaskView.Default),
+        BranchNames = SettingChecks.Trimmed(BranchNames) is { Length: > 0 and <= MaxBranchNames } names && names.Contains(SettingValues.AgentBranchNames.Task, StringComparison.Ordinal) ? names : null,
+        WorktreeLimit = SettingChecks.OneOf(WorktreeLimit, SettingValues.AgentWorktreeLimit.All, SettingValues.AgentWorktreeLimit.Default),
+        AfterMerge = SettingChecks.OneOf(AfterMerge ?? OldAfterMerge, SettingValues.AfterMerge.All, SettingValues.AfterMerge.Default),
+        MergeRemovesWorktree = null,
+        MergeDeletesBranch = null,
+        MergeKind = SettingChecks.OneOf(MergeKind, SettingValues.MergeKind.All, SettingValues.MergeKind.Default),
+        FinishSuggest = SettingChecks.OneOf(FinishSuggest, SettingValues.FinishSuggest.All, SettingValues.FinishSuggest.Default),
+        FinishLast = (FinishLast ?? new Dictionary<string, string>())
+            .Where(c => c.Key.Length is > 0 and <= MaxSetupText && SettingValues.FinishRoute.All.Contains(c.Value))
+            .Take(MaxSetupCommands).ToDictionary(c => c.Key, c => c.Value),
+        Guides = (Guides ?? new Dictionary<string, GuideEdit>())
+            .Select(g => (g.Key, Edit: g.Value?.Normalize()))
+            .Where(g => SettingValues.GuideKind.All.Contains(g.Key) && g.Edit is not null)
+            .ToDictionary(g => g.Key, g => g.Edit!),
+        FinishReviewer = (FinishReviewer ?? new Dictionary<string, AgentPick>())
+            .Select(c => (c.Key, Pick: c.Value?.Normalize()))
+            .Where(c => c.Key.Length is > 0 and <= MaxSetupText && c.Pick is not null)
+            .Take(MaxSetupCommands).ToDictionary(c => c.Key, c => c.Pick!),
+        SetupCommands = (SetupCommands ?? new Dictionary<string, string>())
+            .Where(c => c.Key.Length is > 0 and <= MaxSetupText && !string.IsNullOrWhiteSpace(c.Value) && c.Value.Length <= MaxSetupText)
+            .Take(MaxSetupCommands).ToDictionary(c => c.Key, c => c.Value.Trim()),
         Limit = SettingChecks.OneOf(Limit, SettingValues.AgentLimit.All, SettingValues.AgentLimit.Default),
         // The old "This workspace" choice is gone: it shows everywhere now.
         Line = SettingChecks.OneOf(Line, SettingValues.AgentLine.All, SettingValues.AgentLine.Default),

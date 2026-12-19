@@ -71,6 +71,9 @@ form .button { flex: none; }
 .btn { flex: 1; padding: 9px 0; border: 0; border-radius: 10px; background: var(--raised); box-shadow: inset 0 0 0 1px var(--line); text-align: center; font-weight: 600; font-size: 15px; }
 .btn.primary { background: var(--accent); color: var(--on-accent); box-shadow: none; }
 .btn.danger { color: var(--danger); }
+/* "Allow all from now on" is too long beside Reject and Approve: it takes a row of its own below them. */
+.w-actions:has(.btn.all) { flex-wrap: wrap; }
+.btn.all { flex-basis: 100%; order: 1; }
 .ws { display: flex; gap: 8px; align-items: center; margin: 16px 8px 6px; font-weight: 600; font-size: 15px; }
 .ws .count { margin-left: auto; color: var(--muted); font-weight: 400; font-size: 13px; }
 .dot { display: inline-block; flex: none; width: 9px; height: 9px; border-radius: 3px; background: var(--accent); }
@@ -102,16 +105,16 @@ form .button { flex: none; }
 @media (prefers-reduced-motion: reduce) { .activity.spin { border-color: var(--c); animation: activity-pulse 1.6s ease-in-out infinite; } }
 
 /* ---- Shell badges, as in the desktop sidebar ---- */
-.badge { --tint: #c8c8c8; display: inline-grid; flex: none; place-items: center; width: 26px; height: 26px; border: 1px solid color-mix(in srgb, var(--tint) 40%, transparent); border-radius: 7px; background: color-mix(in srgb, var(--tint) 16%, transparent); color: var(--tint); font: 700 9.5px/1 ui-monospace, Menlo, Consolas, monospace; }
-.badge[data-icon="powershell"] { --tint: #5aa9ff; }
+.badge { --tint: #c8c8c8; display: inline-grid; flex: none; place-items: center; width: 26px; height: 26px; color: var(--tint); font: 700 9.5px/1 ui-monospace, Menlo, Consolas, monospace; }
+/* With no tile around it, a mark in its dark-theme tint is too faint on a light page: darkened, as the desktop does. */
+@media (prefers-color-scheme: light) { .badge { color: color-mix(in srgb, var(--tint) 58%, #000); } }
+.badge[data-icon="powershell"], .badge[data-icon="pwsh"] { --tint: #5aa9ff; }
 .badge[data-icon="wsl"] { --tint: #f2a33a; }
 .badge[data-icon="ssh"] { --tint: #76e3ea; }
 .badge[data-icon="serial"] { --tint: #f2cc60; }
 .badge[data-icon="bash"] { --tint: #f1724f; }
-/* Agents: the PC draws their marks (js/ui.js); Claude's spark scales, Codex's knot is whole pixels at its own size. */
+/* Agents: the PC draws every badge's picture in whole pixels at its own size (js/ui.js). */
 .badge[data-icon="claude"] { --tint: #d97757; }
-.badge[data-icon="claude"] svg { width: 16px; height: 16px; }
-.td-where .badge[data-icon="claude"] svg { width: 12px; height: 12px; }
 .badge[data-icon="codex"] { --tint: var(--text); }
 
 /* ---- The answer sheet (design D) ---- */

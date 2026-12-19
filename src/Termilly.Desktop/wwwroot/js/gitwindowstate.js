@@ -18,7 +18,11 @@ import { request } from './host.js';
  * A commit in full: its message, people, parents and files (a very big commit's first ones, uncounted: totalFiles
  * says how many it has).
  * @typedef {{ hash: string, message: string, author: string, committer: string, authorDate: string,
- *   parents: string[], files: CommitFile[], totalFiles: number, counted: boolean }} CommitDetail
+ *   parents: string[], files: CommitFile[], totalFiles: number, counted: boolean, since?: string }} CommitDetail
+ */
+/**
+ * A commit the window opens at; with `since`, everything from that commit to this one, under `title`.
+ * @typedef {{ hash: string, since?: string, title?: string }} ShownChange
  */
 /**
  * A changed file's row: which list it's in (staged, unstaged, untracked), and whether it's in conflict.
@@ -119,6 +123,10 @@ export const ui = {
   closed: () => {},
   /** Reads the working tree again a moment later, when Changes shows. @type {() => void} */
   refreshSoon: () => {},
+  /** Moves the window to another folder of the repository: a worktree picked in the title. @type {(folder: string) => unknown} */
+  showFolder: () => {},
+  /** Shows a conflicted file in the merge conflict resolver (gitmerge.js). @type {(item: { path: string }) => Promise<void>} */
+  showConflict: later,
 };
 
 /**

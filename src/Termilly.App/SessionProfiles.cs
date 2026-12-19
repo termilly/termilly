@@ -79,13 +79,7 @@ internal static partial class SessionProfiles
         var profiles = new List<SessionProfile>();
         profiles.AddRange(LocalShells());
         var shells = profiles.ToList(); // the agents run in the first of the shells, not in each other
-        foreach (var agent in new[] { Agent(shells, ClaudeId, AgentKinds.ClaudeName, ProfileIcons.Claude), Agent(shells, CodexId, AgentKinds.CodexName, ProfileIcons.Codex) })
-        {
-            if (agent is not null)
-            {
-                profiles.Add(agent);
-            }
-        }
+        profiles.AddRange(AgentDefinitions.All.Select(agent => Agent(shells, agent)).OfType<SessionProfile>());
         profiles.AddRange(WslShells());
         profiles.AddRange(CustomShells(settings.Shells.Profiles ?? [], profiles));
         profiles.AddRange(Connections(settings.Ssh.Connections ?? [], profiles));
@@ -104,9 +98,10 @@ internal static partial class SessionProfiles
             }
             yield break;
         }
-        yield return FindOnPath(Shells.PwshExe) is not null
-            ? new SessionProfile(Shells.Pwsh, Shells.PowerShellName, Shells.PwshExe, ProfileIcons.PowerShell, "pwsh.exe -NoLogo", ProfileSources.Local)
-            : new SessionProfile(Shells.WindowsPowerShell, "Windows PowerShell", Shells.WindowsPowerShellExe, ProfileIcons.PowerShell, "powershell.exe -NoLogo", ProfileSources.Local);
+        foreach (var powerShell in WindowsPowerShells(FindPwsh()))
+        {
+            yield return powerShell;
+        }
 
         yield return new SessionProfile(Shells.Cmd, "Command Prompt", Shells.CmdExe, ProfileIcons.Cmd, Shells.CmdExe, ProfileSources.Local);
 
@@ -116,33 +111,35 @@ internal static partial class SessionProfiles
         }
     }
 
-    /// <summary>Claude Code's and Codex's profiles; each is also the command typed at the shell's first prompt.</summary>
-    public const string ClaudeId = AgentKinds.Claude;
-    public const string CodexId = AgentKinds.Codex;
-
     /// <summary>
     /// An agent's profile when it's installed (a real claude or codex on PATH, not a Termilly's shim): the first shell,
     /// with the agent's command typed at its first prompt. The agent gets Termilly's hooks as one typed there does, and
     /// when it exits the shell is still there. Not installed, the agent isn't offered at all.
     /// </summary>
-    private static SessionProfile? Agent(List<SessionProfile> shells, string id, string name, string icon)
+    private static SessionProfile? Agent(List<SessionProfile> shells, AgentDefinition agent)
     {
-        if (shells.Count == 0 || FindAgent(id) is null)
+        if (shells.Count == 0 || FindInstalledAgent(agent.Id) is null)
         {
             return null;
         }
         var shell = shells[0];
-        return new SessionProfile(id, name, $"{id} in {shell.Name}", icon, shell.CommandLine, ProfileSources.Local,
-            StartCommand: id, ShellIcon: shell.Shell, ShellId: shell.ShellKind);
+        return new SessionProfile(agent.Id, agent.Name, $"{agent.Id} in {shell.Name}", agent.Id, shell.CommandLine, ProfileSources.Local,
+            StartCommand: agent.Id, ShellIcon: shell.Shell, ShellId: shell.ShellKind);
     }
 
     /// <summary>
     /// The real <paramref name="agent"/> on PATH (claude.exe, claude.cmd, codex.cmd and so on on Windows), not a
     /// Termilly's shim beside its hook helper. On Linux and macOS the PATH looked on is the one a terminal's shell has
     /// (<see cref="LoginShellPath"/>): an app started from the desktop has a shorter one, without the user's own folders.
+    /// Then <paramref name="places"/> (<see cref="AgentPlaces.ForThisUser"/>: on Windows, its PATH as it is now and
+    /// where installers put agents), so one installed since Termilly started, or that winget left without its alias,
+    /// is found too.
     /// </summary>
-    internal static string? FindAgent(string agent, string? path = null) =>
-        AgentLookup.FindReal(agent, path ?? LoginShellPath.Value, Environment.GetEnvironmentVariable(SystemVariables.PathExt));
+    internal static string? FindAgent(string agent, string? path = null, AgentPlaces? places = null) =>
+        AgentLookup.FindInstalled(agent, path ?? LoginShellPath.Value, Environment.GetEnvironmentVariable(SystemVariables.PathExt), null, places ?? AgentPlaces.None);
+
+    /// <summary><see cref="FindAgent"/> as Termilly finds agents to offer and to ask: in this user's places too.</summary>
+    internal static string? FindInstalledAgent(string agent) => FindAgent(agent, places: AgentPlaces.ForThisUser());
 
     /// <summary>The ssh client: Windows' ssh.exe, or ssh on other systems.</summary>
     internal static string SshCommand => AppPaths.Exe(SshConnections.SshProgram);
@@ -230,7 +227,7 @@ internal static partial class SessionProfiles
             var name = Path.GetFileName(path);
             // PowerShell gets its own integration (shell/termilly.ps1); its -Login must come first.
             yield return name == Shells.Pwsh
-                ? new SessionProfile(name, Shells.PowerShellName, path, ProfileIcons.PowerShell, $"{path} -Login -NoLogo", ProfileSources.Local)
+                ? new SessionProfile(name, Shells.PowerShellName, path, ProfileIcons.Pwsh, $"{path} -Login -NoLogo", ProfileSources.Local, ShellIcon: ProfileIcons.PowerShell)
                 : new SessionProfile(name, name, path, ProfileIcons.Bash, NoLoginFlag.Contains(name) ? path : $"{path} -l", ProfileSources.Local);
         }
     }

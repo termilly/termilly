@@ -117,19 +117,19 @@ internal sealed class GitHandler(
 
     public void Register(MessageRouter router)
     {
-        router.On<FromPage.GitFolders>(m => Task.Run(() => PostStates(m.Folders ?? [], m.Force)));
+        router.On<FromPage.GitFolders>(m => RefreshStates(m.Folders ?? [], m.Force));
         router.On<FromPage.GitViewStatus>(m => Answer(m.RequestId, m.Remote, action: false,
             git => GitView.Status(m.Folder ?? throw new ArgumentException("Not in a git repository."), git)));
         router.On<FromPage.GitViewDiff>(m =>
         {
             var maxBytes = settings.Current.Changes.MaxFileKb * (long)BytesPerKb;
             Answer(m.RequestId, m.Remote, action: false,
-                git => GitView.Diff(git.CheckRoot(m.Root), new GitDiffTarget(m.Path ?? "", m.OldPath, m.Side ?? "", m.Hash), maxBytes, git));
+                git => GitView.Diff(git.CheckRoot(m.Root), new GitDiffTarget(m.Path ?? "", m.OldPath, m.Side ?? "", m.Hash, m.Since), maxBytes, git));
         });
         router.On<FromPage.GitViewLog>(m => Answer(m.RequestId, m.Remote, action: false,
             git => GitView.Log(git.CheckRoot(m.Root), m.Skip, m.Limit, m.Ref, git, m.All, m.Path)));
         router.On<FromPage.GitViewCommit>(m => Answer(m.RequestId, m.Remote, action: false,
-            git => GitView.Commit(git.CheckRoot(m.Root), m.Hash ?? "", git)));
+            git => GitView.Commit(git.CheckRoot(m.Root), m.Hash ?? "", git, m.Since)));
         router.On<FromPage.GitViewSearch>(m => Answer(m.RequestId, m.Remote, action: false,
             git => GitSearch.Search(git.CheckRoot(m.Root), m.Query, git)));
         router.On<FromPage.GitViewSearchCode>(m => Answer(m.RequestId, m.Remote, action: false,
@@ -180,14 +180,56 @@ internal sealed class GitHandler(
             git => GitWrites.Commit(git.CheckRoot(m.Root), m.Message, m.All, git)));
         router.On<FromPage.GitViewUndoCommit>(m => Answer(m.RequestId, m.Remote, true,
             git => GitWrites.Undo(git.CheckRoot(m.Root), git)));
+        RegisterConflicts(router);
+    }
+
+    /// <summary>Merge conflicts (#113): a conflicted file read, settled, and the merge aborted.</summary>
+    private void RegisterConflicts(MessageRouter router)
+    {
+        router.On<FromPage.GitViewConflict>(m => Answer(m.RequestId, m.Remote, false,
+            git => GitConflicts.Read(git.CheckRoot(m.Root), m.Path, settings.Current.Changes.MaxFileKb * (long)BytesPerKb, git)));
+        router.On<FromPage.GitViewResolve>(m => Answer(m.RequestId, m.Remote, true,
+            git => GitConflicts.Resolve(git.CheckRoot(m.Root), m.Path, m.Text, m.Version, git, m.Stage)));
+        router.On<FromPage.GitViewMergeAbort>(m => Answer(m.RequestId, m.Remote, true,
+            git => GitConflicts.Abort(git.CheckRoot(m.Root), git)));
     }
 
     /// <summary>The repositories these folders are in, for the sidebar.</summary>
-    private void PostStates(IReadOnlyList<string> folders, bool force)
+    private readonly Lock _refresh = new();
+    private IReadOnlyList<string>? _nextFolders;
+    private bool _force;
+
+    private void RefreshStates(IReadOnlyList<string> folders, bool force)
     {
-        var states = folders.Distinct(StringComparer.OrdinalIgnoreCase).Take(GitStatus.MaxFolders)
-            .Select(folder => new GitFolderState(folder, gitStatus.Of(folder, force))).ToList();
-        page.Post(new ToPage.GitStates(states));
+        lock (_refresh)
+        {
+            if (_nextFolders is null) { _ = Task.Run(PostStates); }
+            _nextFolders = folders;
+            _force |= force;
+        }
+    }
+
+    private void PostStates()
+    {
+        IReadOnlyList<string> folders;
+        bool force;
+        lock (_refresh)
+        {
+            (folders, force) = (_nextFolders!, _force);
+            _force = false;
+        }
+        try
+        {
+            page.Post(new ToPage.GitStates(gitStatus.ForFolders(folders, force)));
+        }
+        finally
+        {
+            lock (_refresh)
+            {
+                if (ReferenceEquals(folders, _nextFolders) && !_force) { _nextFolders = null; }
+                else { _ = Task.Run(PostStates); }
+            }
+        }
     }
 
     /// <summary>Runs a Git window request off the UI thread and answers it as gitview:result with the request's id.</summary>
@@ -221,8 +263,8 @@ internal sealed class GitHandler(
     }
 }
 
-/// <summary>"New agent in worktree" (Worktrees.cs, js/worktree.js): creating, checking and removing an agent's worktree.</summary>
-internal sealed class WorktreeHandler(PageChannel page, Worktrees worktrees) : IMessageHandler
+/// <summary>Agents in worktrees (Worktrees.cs, js/worktree.js): creating, checking and removing an agent's worktree.</summary>
+internal sealed class WorktreeHandler(PageChannel page, Worktrees worktrees, WorktreeSetup setup, WorktreeWork work, WorktreeMerger merger, WorktreePublisher publisher) : IMessageHandler
 {
     public void Register(MessageRouter router)
     {
@@ -236,12 +278,66 @@ internal sealed class WorktreeHandler(PageChannel page, Worktrees worktrees) : I
             page.Post(new ToPage.WorktreeCreated(m.RequestId, created.Repo, created.Path, created.Branch, created.Copied));
         }));
         router.On<FromPage.WorktreeStatus>(m => Answer(m.RequestId, () =>
-            page.Post(new ToPage.WorktreeState(m.RequestId, worktrees.Status(m.Repo ?? "", m.Path ?? "", m.Branch ?? "")))));
+            page.Post(new ToPage.WorktreeState(m.RequestId, worktrees.Status(m.Repo ?? "", m.Path ?? "", m.Branch ?? "", m.Into)))));
         router.On<FromPage.WorktreeRemove>(m => Answer(m.RequestId, () =>
         {
-            worktrees.Remove(m.Repo ?? "", m.Path ?? "", m.Branch ?? "", m.DeleteBranch, m.Force);
+            worktrees.Remove(m.Repo ?? "", m.Path ?? "", m.Branch ?? "", m.DeleteBranch, m.Force, m.BranchMerged);
             page.Post(new ToPage.WorktreeDone(m.RequestId));
         }));
+        router.On<FromPage.WorktreeWork>(m => Answer(m.RequestId, () =>
+            page.Post(new ToPage.WorktreeWorkInfo(m.RequestId, work.Info(m.Repo ?? "", m.Path ?? "", m.Branch ?? "", m.Into, m.Since)))));
+        router.On<FromPage.WorktreeMerge>(m => Answer(m.RequestId, () =>
+        {
+            var merged = merger.Merge(m.Repo ?? "", m.Path ?? "", m.Branch ?? "", m.Into ?? "", m.Kind ?? SettingValues.MergeKind.Default, m.Message);
+            page.Post(new ToPage.WorktreeMerged(m.RequestId, merged.Commit, merged.Base, merged.Commits, merged.Before, merged.Place, merged.Head));
+        }));
+        RegisterPublishing(router);
+        router.On<FromPage.WorktreeRename>(m => Answer(m.RequestId, () =>
+            page.Post(new ToPage.WorktreeRenamed(m.RequestId, worktrees.Rename(m.Repo ?? "", m.Branch ?? "", m.To ?? "")))));
+        // Started here, not on a worker: a Stop that follows at once finds it running.
+        router.On<FromPage.WorktreeSetup>(m => _ = SetUpAsync(m));
+        router.On<FromPage.WorktreeSetupStop>(m => setup.Stop(m.Path ?? ""));
+    }
+
+    /// <summary>The done card's ways out past a merge: the agent's commits, pushing them, bringing the base in.</summary>
+    private void RegisterPublishing(MessageRouter router)
+    {
+        router.On<FromPage.WorktreeCommits>(m => Answer(m.RequestId, () =>
+        {
+            var commits = work.Commits(m.Repo ?? "", m.Branch ?? "", m.Into);
+            page.Post(new ToPage.WorktreeCommitList(m.RequestId, commits.Commits, commits.Total));
+        }));
+        router.On<FromPage.WorktreePushOnto>(m => Answer(m.RequestId, () =>
+        {
+            publisher.PushOnto(m.Repo ?? "", m.Branch ?? "", m.From ?? "", m.Onto ?? "", m.Head ?? "");
+            page.Post(new ToPage.WorktreeDone(m.RequestId));
+        }));
+        router.On<FromPage.WorktreePullBase>(m => Answer(m.RequestId, () =>
+        {
+            publisher.PullBase(m.Repo ?? "", m.Branch ?? "");
+            page.Post(new ToPage.WorktreeDone(m.RequestId));
+        }));
+        router.On<FromPage.WorktreeUpdate>(m => Answer(m.RequestId, () =>
+            page.Post(new ToPage.WorktreeUpdated(m.RequestId, merger.Update(m.Path ?? "", m.Into ?? "", m.KeepConflicts == true)))));
+        router.On<FromPage.WorktreeUndoMerge>(m => Answer(m.RequestId, () =>
+        {
+            merger.Undo(m.Repo ?? "", m.Commit ?? "", m.Into ?? "", m.Before);
+            page.Post(new ToPage.WorktreeDone(m.RequestId));
+        }));
+    }
+
+    /// <summary>Runs a worktree's set-up command, and answers how it ended.</summary>
+    private async Task SetUpAsync(FromPage.WorktreeSetup m)
+    {
+        try
+        {
+            var ended = await setup.RunAsync(m.Path ?? "", m.Command ?? "").ConfigureAwait(false);
+            page.Post(new ToPage.WorktreeSetupDone(m.RequestId, ended.ExitCode, ended.Output, ended.Stopped));
+        }
+        catch (Exception ex) when (Storage.IsFileError(ex))
+        {
+            page.Post(new ToPage.WorktreeFailed(m.RequestId, ex.Message));
+        }
     }
 
     /// <summary>Runs <paramref name="work"/> in the background; it answers, or its error does.</summary>
@@ -335,4 +431,55 @@ internal sealed class LayoutHandler(PageChannel page, IFileDialogs dialogs) : IM
             page.Post(new ToPage.ImportedLayout(requestId, layout, warnings, path));
         }
     }
+}
+
+/// <summary>A repository for a new workspace (RepoClone.cs, js/newworkspacesource.js): its branches, a folder's, and the clone.</summary>
+internal sealed class RepoHandler(PageChannel page, RepoClone repos) : IMessageHandler
+{
+    public void Register(MessageRouter router)
+    {
+        router.On<FromPage.RepoBranches>(m => Answer(m.RequestId, () =>
+        {
+            var found = repos.Branches(m.Url ?? "");
+            page.Post(new ToPage.RepoBranchList(m.RequestId, found.Default, found.Branches));
+        }));
+        router.On<FromPage.RepoFolder>(m => Answer(m.RequestId, () =>
+        {
+            var found = repos.Folder(m.Folder ?? "");
+            page.Post(new ToPage.RepoFolderInfo(m.RequestId, found.IsRepo, found.Current, found.Branches, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)));
+        }));
+        // Started here, not on a worker: a Stop that follows at once finds it running.
+        router.On<FromPage.RepoClone>(m => _ = CloneAsync(m));
+        router.On<FromPage.RepoCloneStop>(m => repos.Stop(m.Into ?? ""));
+    }
+
+    /// <summary>Clones, and answers with the folder, or why not.</summary>
+    private async Task CloneAsync(FromPage.RepoClone m)
+    {
+        try
+        {
+            page.Post(new ToPage.RepoCloned(m.RequestId, await repos.CloneAsync(m.Url ?? "", m.Into ?? "").ConfigureAwait(false)));
+        }
+        catch (OperationCanceledException)
+        {
+            page.Post(new ToPage.RepoFailed(m.RequestId, "The clone was stopped.", Stopped: true));
+        }
+        catch (Exception ex) when (Storage.IsFileError(ex) || ex is ArgumentException)
+        {
+            page.Post(new ToPage.RepoFailed(m.RequestId, ex.Message));
+        }
+    }
+
+    /// <summary>Runs <paramref name="work"/> in the background; it answers, or its error does.</summary>
+    private void Answer(string? requestId, Action work) => _ = Task.Run(() =>
+    {
+        try
+        {
+            work();
+        }
+        catch (Exception ex) when (Storage.IsFileError(ex) || ex is ArgumentException)
+        {
+            page.Post(new ToPage.RepoFailed(requestId, ex.Message));
+        }
+    });
 }

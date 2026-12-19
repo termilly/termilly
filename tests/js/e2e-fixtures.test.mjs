@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeRepo } from '../e2e/repo.mjs';
-import { run } from '../e2e/process.mjs';
+import { run, testEnv } from '../e2e/process.mjs';
 
 const fakes = fileURLToPath(new URL('../e2e/fakes/', import.meta.url));
 
@@ -40,7 +40,7 @@ test('fake gh matches exact argv before prefixes, logs calls and rejects unknown
       { args: ['issue', 'view', '7'], response: { title: 'Exact' } },
       { args: ['auth', 'token'], response: { stderr: 'Signed out', exitCode: 1 } },
     ]));
-    const env = { ...process.env, E2E_GH_SCENARIO: scenario, E2E_GH_LOG: log };
+    const env = testEnv({ E2E_GH_SCENARIO: scenario, E2E_GH_LOG: log });
     const gh = (...args) => run(process.execPath, [path.join(fakes, 'gh.mjs'), ...args], { env });
     assert.deepEqual(JSON.parse(await gh('issue', 'view', '7')), { title: 'Exact' });
     assert.deepEqual(JSON.parse(await gh('issue', 'view', '8')), { title: 'Fallback' });
@@ -59,7 +59,7 @@ test('fake agents use configured output and record argv without shell interpolat
     await writeFile(scripts, JSON.stringify({ claude: { stdout: 'Configured agent\n' } }));
     const args = ['claude', '--prompt', 'a $literal `prompt`'];
     const output = await run(process.execPath, [path.join(fakes, 'agent.mjs'), ...args], {
-      cwd: folder, env: { ...process.env, E2E_AGENTS: scripts, E2E_AGENT_LOG: log },
+      cwd: folder, env: testEnv({ E2E_AGENTS: scripts, E2E_AGENT_LOG: log }),
     });
     assert.equal(output, 'Configured agent');
     const call = JSON.parse(await readFile(log, 'utf8'));
@@ -79,7 +79,7 @@ test('fake prompt draws lines, logs parsed stdin keys and exits on a pick or tim
       await writeFile(log, '');
       await writeFile(scripts, JSON.stringify({ codex: { stdout: '', prompt: { lines, timeoutMs: pick ? 5000 : 30 } } }));
       const child = spawn(process.execPath, [path.join(fakes, 'agent.mjs'), 'codex'], {
-        env: { ...process.env, E2E_AGENTS: scripts, E2E_AGENT_KEYS_LOG: log }, stdio: ['pipe', 'pipe', 'pipe'],
+        env: testEnv({ E2E_AGENTS: scripts, E2E_AGENT_KEYS_LOG: log }), stdio: ['pipe', 'pipe', 'pipe'],
       });
       let output = '', sent = false, stderr = '';
       child.stderr.on('data', chunk => { stderr += chunk; });
@@ -99,4 +99,16 @@ test('fake prompt draws lines, logs parsed stdin keys and exits on a pick or tim
       } finally { child.kill(); }
     }
   } finally { await rm(folder, { recursive: true, force: true }); }
+});
+
+test('fakes started from a Termilly terminal never get its variables, so they never speak to that Termilly', () => {
+  const before = process.env.TERMILLY_TEAM;
+  process.env.TERMILLY_TEAM = 'run-1';
+  try {
+    const env = testEnv({ E2E_AGENTS: 'agents.json' });
+    assert.deepEqual(Object.keys(env).filter(name => /^TERMILLY_/i.test(name)), []);
+    assert.equal(env.E2E_AGENTS, 'agents.json');
+  } finally {
+    if (before === undefined) delete process.env.TERMILLY_TEAM; else process.env.TERMILLY_TEAM = before;
+  }
 });

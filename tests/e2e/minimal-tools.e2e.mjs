@@ -3,6 +3,7 @@
 // Minimal's 1px line, no frame, and a 24px name line like a terminal's whose buttons fade out but stay in reach of Tab;
 // back in Normal, its 6px gap and framed panels; a tool in a window of its own keeps its own look either way.
 // Run with: npm run e2e (on Linux, under Xvfb; see tests/e2e/harness.mjs).
+// Covers: js/minimal*.js js/preview.js js/dock*.js css/minimal.css
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { startApp } from './harness.mjs';
@@ -19,8 +20,8 @@ const MINIMAL_GAP = 1;
 const TOOLS = [
   { name: 'Notepad', panel: '.notepad-panel:not(.todo-panel)', module: 'notepad.js', toggle: 'toggleNotepadFromKeys', normalHead: NORMAL_TITLE_BAR },
   { name: 'To do', panel: '.todo-panel', module: 'todopanel.js', toggle: 'toggleTodo', normalHead: NORMAL_TITLE_BAR },
-  { name: 'Clipboard', panel: '.clips-panel', module: 'clipboard.js', toggle: 'toggleClips' },
-  { name: 'Files', panel: '.files-panel', module: 'filepanel.js', toggle: 'toggleFiles' },
+  { name: 'Clipboard', panel: '.clips-panel', module: 'clipboard.js', toggle: 'toggleClips', normalHead: NORMAL_TITLE_BAR },
+  { name: 'Files', panel: '.files-panel', module: 'filepanel.js', toggle: 'toggleFiles', normalHead: NORMAL_TITLE_BAR },
 ];
 const NOTEPAD = TOOLS[0];
 
@@ -37,7 +38,7 @@ const measure = (app, tool) => app.eval((t, sel) => {
 
 /** Sets a group of settings as the Settings window does. */
 const setting = (app, group, patch) => app.eval(async (t, g, p) => (await t.import('preferences.js')).updateSettings(g, p), group, patch);
-const layout = (app, value) => setting(app, 'interface', { layout: value });
+const layout = (app, value) => setting(app, 'interface', { layout: value, minimalButtons: 'dock' });
 
 /** Opens the File Explorer with a message, on the first terminal. */
 const showExplorer = app => app.eval(async t => {
@@ -46,6 +47,40 @@ const showExplorer = app => app.eval(async t => {
   (await t.import('preview.js')).showMessage(tab, 'Nothing to show yet');
 });
 const closeExplorer = app => app.eval(async t => (await t.import('preview.js')).closePreview());
+
+/** A tool docked on the right, in use in Minimal: a shadow 1px to its left and no wider (the line's own place). */
+const LINE_BESIDE = /-1px 0px 0px 0px/;
+
+/** What marks a tool as in use once something in it has the keys: its own shadow, and what's drawn over it. */
+const inUseEdge = (app, tool) => app.eval((t, sel) => {
+  const panel = t.$(sel);
+  const css = (/** @type {string} */ pseudo) => globalThis.getComputedStyle(panel, pseudo || undefined);
+  panel.querySelector('button:not([disabled]), textarea, input')?.focus();
+  const probe = panel.ownerDocument.createElement('i');
+  probe.style.color = 'var(--accent)';
+  panel.append(probe);
+  const accent = globalThis.getComputedStyle(probe).color;
+  probe.remove();
+  const over = css('::after');
+  return { own: css('').boxShadow, over: over.content === 'none' ? 'none' : over.boxShadow, accent };
+}, tool.panel);
+
+/** How thick the line between two terminals is when it shows under the mouse, in Normal (css/panes.css .divider::after). */
+const DIVIDER_LINE = 2;
+
+/**
+ * The line a tool's edge is dragged by (it shows under the mouse): how thick it is, where it ends, and where the tool
+ * starts. No line at all reads as 0 thick, ending where the grip does.
+ */
+const dragLine = (app, tool) => app.eval((t, sel) => {
+  const panel = t.$(sel);
+  const grip = panel.querySelector(':scope > .files-grip');
+  const line = globalThis.getComputedStyle(grip, '::after');
+  const drawn = line.content !== 'none';
+  const left = grip.getBoundingClientRect().left + (drawn ? Number.parseFloat(line.left) : 0);
+  const wide = drawn ? Number.parseFloat(line.width) : 0;
+  return { wide, right: Math.round(drawn ? left + wide : grip.getBoundingClientRect().right), tool: Math.round(panel.getBoundingClientRect().left) };
+}, tool.panel);
 
 /** Each tool, opened alone, sits as `minimal` says it should there, or as in Normal; closed again after. */
 async function eachTool(app, minimal) {
@@ -59,6 +94,21 @@ async function eachTool(app, minimal) {
     assert.equal(got.radius === '0px', minimal, `${tool.name}: corners ${got.radius}`);
     const head = minimal ? NAME_LINE : tool.normalHead;
     if (head) assert.equal(got.head, head, `${tool.name}: title bar`);
+    // In use: in Minimal the 1px line beside it turns accent, drawn outside the tool and never on it.
+    const edge = await inUseEdge(app, tool);
+    if (minimal) {
+      assert.equal(edge.over, 'none', `${tool.name}: nothing is drawn over the tool in use`);
+      assert.match(edge.own, LINE_BESIDE, `${tool.name}: the line beside it, 1px, outside`);
+      assert.ok(!edge.own.includes('inset') && edge.own.includes(edge.accent), `${tool.name}: an accent line outside it: ${edge.own}`);
+    }
+    // Its edge is dragged by a line as thin as the one between two terminals, in the gap beside it and not on it.
+    const drag = await dragLine(app, tool);
+    assert.equal(drag.wide, minimal ? MINIMAL_GAP : DIVIDER_LINE, `${tool.name}: the line to drag it by is as thin as a divider's`);
+    assert.ok(drag.right <= drag.tool, `${tool.name}: the line is outside the tool: ends at ${drag.right}, the tool starts at ${drag.tool}`);
+    // A picture of each, in use and not, for the eye: the line between it and the terminals.
+    await app.screenshot(`${minimal ? 'minimal' : 'normal'}-${tool.name.replace(/\W+/g, '-').toLowerCase()}-in-use`);
+    await app.eval(t => t.$('.xterm textarea').focus());
+    await app.screenshot(`${minimal ? 'minimal' : 'normal'}-${tool.name.replace(/\W+/g, '-').toLowerCase()}`);
     await toggle(app, tool);
     await app.waitFor(tool.panel, { gone: true });
   }

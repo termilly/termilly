@@ -1,5 +1,6 @@
 // My prompts in the compact and minimal views: a prompt picked from the list is scrolled to and marked in the view
 // (the terminal under it is hidden), not in the terminal. Run with: npm run e2e (on Linux, under Xvfb).
+// Covers: js/myprompts.js js/commands.js
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startApp } from './harness.mjs';
@@ -42,7 +43,7 @@ before(async () => {
 
 after(async () => { await app?.stop({ failed }); });
 
-for (const view of ['Compact', 'Minimal']) {
+for (const view of ['Custom', 'Minimal']) {
   step(`in the ${view} view, a prompt picked in My prompts is scrolled to and marked there`, async () => {
     await app.eval(async (t, view) => {
       const { state } = await t.import('store.js');
@@ -70,3 +71,17 @@ for (const view of ['Compact', 'Minimal']) {
     await app.screenshot(`jump-${view}`);
   });
 }
+
+step('a prompt\'s arrow scrolls to the prompt before it, with room above, and lights it up', async () => {
+  const shown = await app.eval(async t => {
+    const feed = t.$('.cv-feed');
+    feed.scrollTop = feed.scrollHeight;
+    const [first, second] = t.$$('.cv-prompt');
+    second.querySelector('.cv-goto[data-goto="-1"]').click();
+    await new Promise(r => setTimeout(r, 900));
+    const room = first.getBoundingClientRect().top - feed.getBoundingClientRect().top;
+    return { reached: first.classList.contains('cv-reached'), outlined: first.classList.contains('cv-found'), room: room > 20 };
+  });
+  assert.deepEqual(shown, { reached: true, outlined: false, room: true });
+  await app.screenshot('arrow-reached');
+});

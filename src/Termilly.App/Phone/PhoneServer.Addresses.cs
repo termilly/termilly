@@ -33,6 +33,12 @@ internal sealed partial class PhoneServer
         return usable.Find(IsPrivate) ?? usable.FirstOrDefault();
     }
 
+    /// <summary>
+    /// A computer's name on the local network (mDNS): one label and ".local". Its host name can already end in that (a
+    /// Mac's does) or in the router's domain.
+    /// </summary>
+    internal static string NetworkName(string hostName) => $"{hostName.Split('.')[0].ToLowerInvariant()}.local";
+
     private static bool IsUsable(IPAddress address)
     {
         if (address.AddressFamily != AddressFamily.InterNetwork || IPAddress.IsLoopback(address))

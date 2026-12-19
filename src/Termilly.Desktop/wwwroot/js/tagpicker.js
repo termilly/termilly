@@ -68,15 +68,19 @@ function createRowHtml(query, newColor) {
         ${swatchesHtml(newColor)}`;
 }
 
+/** Drawn at its shown size (12px) so its lines stay crisp; marks the swatch that opens the colour picker. */
+const PEN_ICON = '<svg class="swatch-pen" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2.5 9.5 3 7 8 2l2 2-5 5z" fill="none" stroke="currentColor" stroke-linejoin="round"/></svg>';
+
 /**
- * The colours a tag can have: the palette's, or any (a colour picker).
+ * The colours a tag (or a workspace) can have: the palette's, or any (a colour picker).
  * @param {string} color the one it has
+ * @param {readonly string[]} [palette]
  */
-export function swatchesHtml(color) {
-  const custom = !TAG_COLORS.includes(color);
-  return `<div class="swatches">${TAG_COLORS.map(c => `<button class="swatch${c === color ? ' on' : ''}" data-color="${c}" style="background:${c}" aria-label="Colour"></button>`).join('')}
+export function swatchesHtml(color, palette = TAG_COLORS) {
+  const custom = !palette.includes(color);
+  return `<div class="swatches">${palette.map(c => `<button class="swatch${c === color ? ' on' : ''}" data-color="${c}" style="background:${c}" aria-label="Colour"></button>`).join('')}
           <label class="swatch custom${custom ? ' on' : ''}" title="Pick any colour"${custom ? ` style="background:${color}"` : ''}>
-            <input type="color" value="${color}" aria-label="Pick any colour"></label></div>`;
+            <input type="color" value="${color}" aria-label="Pick any colour">${PEN_ICON}</label></div>`;
 }
 
 /**

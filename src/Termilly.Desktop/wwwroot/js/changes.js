@@ -12,12 +12,11 @@ import { focusedTab } from './panes.js';
 import { openPopover, closePopover, isOpen } from './popups.js';
 import { ICONS, escapeHtml, ltrPath } from './ui.js';
 import { showChange, showMessage, KIND_BADGE } from './preview.js';
-import { PATH_PATTERNS } from './hints.js';
 import { find, targetOf } from './dom.js';
 import { MINUTE_MS, HOUR_MS } from './util.js';
 import { registerLinks, COPY_HINT } from './termlinks.js';
-import { findWebLinks } from './webaddress.js';
 import { findSpacedPaths } from './spacedpaths.js';
+import { findLinks } from './pathlinks.js';
 
 /** A web page on this machine: Ctrl+click opens it in the browser (Features/Page.cs WebPages), not the File Explorer. */
 const WEB_PAGE = /\.html?$/i;
@@ -28,10 +27,7 @@ const WEB_PAGE = /\.html?$/i;
  * @typedef {{ path: string, display: string, outside?: boolean, kind?: string | null, added?: number,
  *   removed?: number, at: string }} ChangedFile
  */
-/**
- * A link found in a line of text, by character offset.
- * @typedef {{ start: number, end: number, text: string }} FoundLink
- */
+/** @typedef {import('./pathlinks.js').FoundLink} FoundLink */
 
 const settings = () => state.settings;
 const enabled = () => settings().changes.enabled;
@@ -96,6 +92,24 @@ export function openResolved(tab, reply) {
   else if (reply.path && WEB_PAGE.test(reply.path)) send(PAGE.openPage, { path: reply.path });
   else if (reply.path) showChange(tab, reply.path, { line: reply.line ?? null });
   else showMessage(tab, reply.error ?? 'File not found.');
+}
+
+/**
+ * Opens what a path leads to from a place with no terminal of its own (a schedule's report, a To do task): a file in
+ * the change preview (or the file manager with no terminal for it), a folder in the file manager, a web page in the
+ * browser. Nothing when it leads nowhere.
+ * @param {{ id: string, cwd: string | null, wsCwd: string | null, remote: boolean }} place
+ * @param {string} text
+ */
+export function openPathFrom(place, text) {
+  resolveIn(place, text).then(reply => {
+    if (!reply.path) return;
+    const focused = focusedTab();
+    // It was found on this computer: a terminal on another one would look for it there.
+    const tab = focused && !isRemote(focused) ? focused : null;
+    if (reply.folder || (!tab && !WEB_PAGE.test(reply.path))) send(PAGE.openPath, { path: reply.path });
+    else openResolved(/** @type {Tab} */ (tab), reply);
+  });
 }
 
 /**
@@ -260,64 +274,12 @@ on(EVENTS.openChangedFiles, ({ tab, anchor }) => openChangedFiles(tab, anchor));
 
 // ---- Ctrl+click links in terminals ----
 
-/** Shorter links are left alone: they're more likely a word than a path. */
-const MIN_LINK_CHARS = 3;
-
-/** Claude's tool lines first (only the path in them links), then its result lines, then any path. */
-const LINK_PATTERNS = [
-  { re: /\b(?:Update|Write|Edit|MultiEdit|NotebookEdit|Create|Read)\(([^)\n]+)\)/g, group: 1 },
-  { re: /\b(?:Updated|Created|Wrote \d+ lines? to)\s+([^\s,]+)/g, group: 1 },
-  // A relative path with a folder and an extension (src/a.ts, ..\b\c.cs:12), with an optional :line:column; before
-  // the general path patterns, so it keeps its line number.
-  { re: /(?<![\w/\\.:-])((?:\.{1,2}[\\/])?(?:[\w.@-]+[\\/])+[\w.@-]+\.[A-Za-z0-9]{1,10}(?::\d+(?::\d+)?)?)/g, group: 1 },
-  ...PATH_PATTERNS,
-];
-
-/** Punctuation after a link that ends the sentence or closes a bracket around it. */
-const TRAILING = /[.,;!?)\]}'"]+$/;
-/** The same, but not a closing bracket: what may follow a line number in brackets. */
-const TRAILING_NOT_BRACKET = /[.,;!?\]}'"]+$/;
-/** A line and column in brackets at the end, as compilers print them: a.cs(12,5). */
-const LINE_IN_BRACKETS = /\(\d+(?:,\s*\d+)?\)$/;
-
-/**
- * A link without the punctuation after it, keeping a (line,column) ending whole.
- * @param {string} link
- */
-function withoutTrailing(link) {
-  const kept = link.replace(TRAILING_NOT_BRACKET, '');
-  return LINE_IN_BRACKETS.test(kept) ? kept : link.replace(TRAILING, '');
-}
-
-/**
- * The links in one logical line of text: { start, end, text } by character offset, without overlaps.
- * @param {string} text
- */
-export function findLinks(text) {
-  /** @type {FoundLink[]} */
-  const found = [];
-  // A path inside a web address is part of the address (weblinks.js), not a changed file.
-  const addresses = findWebLinks(text);
-  for (const { re, group } of LINK_PATTERNS) {
-    re.lastIndex = 0;
-    for (let m; (m = re.exec(text));) {
-      let link = group ? m[group] : m[0];
-      if (!link) continue;
-      const start = m.index + (group ? m[0].indexOf(link) : 0);
-      link = withoutTrailing(link);
-      const end = start + link.length;
-      if (link.length < MIN_LINK_CHARS || [...found, ...addresses].some(f => start < f.end && end > f.start)) continue;
-      found.push({ start, end, text: link });
-    }
-  }
-  return found;
-}
-
 on(EVENTS.terminalOpened, tab => {
   // The list survives a page reload in the host, so a terminal asks for it when it opens.
   send(PAGE.changesList, { id: tab.id });
   registerLinks(tab.view.term, tab.view.body, {
     find: text => realPaths(tab, text),
+    onlyReal: true,
     active: () => enabled() && settings().changes.links,
     title: () => `Ctrl+click to open it in the File Explorer\n${COPY_HINT}`,
     open: path => openChange(tab, path),

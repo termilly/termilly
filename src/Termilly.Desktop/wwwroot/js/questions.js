@@ -20,7 +20,8 @@ import { answerOf, text } from './questionreply.js';
 /**
  * A question or update as the sidebar and the phones show it. `said` is what the user answered, in words.
  * @typedef {{ id: string, tabId: string | null, ui: string, title: string, details: string, choices: Choice[],
- *   suggestions: string[], button: { label: string, url: string } | null, at: number, status: string, said: string }} Question
+ *   suggestions: string[], button: { label: string, url: string } | null, at: number, status: string, said: string,
+ *   answeredAt?: number }} Question
  */
 
 /** Where a question is: waiting for the user, answered, or an update that was shown. */
@@ -165,6 +166,7 @@ export function answerQuestion(id, reply) {
   const { result, said } = answerOf(q, reply);
   q.status = QUESTION_STATUS.answered;
   q.said = said;
+  q.answeredAt = Date.now();
   settle(q, result, true);
   return { answered: q.id };
 }

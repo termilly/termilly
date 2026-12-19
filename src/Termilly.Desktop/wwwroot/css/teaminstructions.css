@@ -1,0 +1,60 @@
+/* Settings › Teams: House rules, and a member's instructions under its row (js/teaminstructions.js). */
+.tm-mem-row.open { border-radius: 8px 8px 0 0; background: color-mix(in srgb, var(--hover) 55%, transparent); }
+.tm-instr-cell { display: flex; min-width: 0; }
+.tm-instr { display: flex; flex: 1; align-items: center; gap: 5px; min-width: 0; height: 28px; padding: 0 8px; border-radius: 7px; color: var(--muted); }
+.tm-instr:is(:hover, .open, :focus-visible) { background: var(--hover); }
+.tm-instr .tm-caret { opacity: 0; }
+.tm-instr:is(:hover, .open, :focus-visible) .tm-caret { opacity: 1; }
+/* Our default is the usual one: plain words in the table. */
+.tm-instr .tm-instr-chip:not(.edited, .changed) { padding: 0; background: none; font-size: 13px; font-weight: 400; }
+.tm-instr svg, .tm-caret svg, .tm-editor .btn svg, .tm-contract-head > svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+.tm-caret { display: grid; margin-left: auto; color: var(--muted); }
+.tm-instr-chip { overflow: hidden; padding: 1px 6px; border-radius: 5px; background: var(--hover); color: var(--muted); font-size: 11px; font-weight: 400; white-space: nowrap; text-overflow: ellipsis; }
+.tm-instr-chip.edited { background: var(--accent-fill); color: var(--accent); }
+.tm-instr-chip.changed { background: color-mix(in srgb, var(--attention) 18%, transparent); color: var(--attention); }
+.tm-hint { color: var(--faint); font-size: 11.5px; }
+.tm-label .field.tm-text, .field.tm-text { width: 100%; height: auto; padding: 8px 10px; resize: vertical; font: 12.5px/1.55 var(--mono); }
+
+.tm-editor { display: flex; flex-direction: column; gap: 10px; margin-bottom: 8px; padding: 6px 8px 12px; border-radius: 0 0 8px 8px; background: color-mix(in srgb, var(--hover) 55%, transparent); }
+.tm-editor .field { border-color: transparent; }
+.tm-editor .field:focus { border-color: var(--accent); }
+.tm-editor [hidden] { display: none; }
+.tm-ed-head { display: flex; align-items: center; gap: 8px; min-height: 26px; color: var(--text-strong); font-size: 13px; }
+.tm-ed-files { display: flex; gap: 8px; margin-left: auto; }
+.tm-label textarea.tm-spec-when { height: auto; min-height: 32px; padding-block: 6px; resize: vertical; line-height: 18px; }
+.tm-offer { display: flex; align-items: center; gap: 8px; margin: 0; }
+.tm-contract { border-radius: 7px; background: var(--hover); }
+.tm-contract-head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 10px; color: var(--muted); font-size: var(--body-size); text-align: left; }
+.tm-contract-head b { flex: none; color: var(--text); font-weight: 600; }
+.tm-contract-body { padding: 0 12px 8px 34px; color: var(--muted); font: 12px/1.55 var(--mono); }
+.tm-contract-body p { margin: 0 0 3px; }
+.tm-notice { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--attention) 40%, transparent); border-radius: 9px; background: color-mix(in srgb, var(--attention) 7%, transparent); color: var(--text); font-size: var(--title-size); }
+.tm-notice b { color: var(--text-strong); }
+.tm-notice > div:first-of-type { flex: 1; min-width: 0; }
+.tm-notice-dot { flex: none; width: 8px; height: 8px; margin-top: 5px; border-radius: 50%; background: var(--attention); }
+.tm-diff { margin-top: 6px; font: 12px/1.5 var(--mono); }
+.tm-diff .del { color: var(--danger-text); }
+.tm-diff .add { color: var(--ok); }
+.tm-notice-btns { display: flex; flex: none; gap: 6px; }
+
+/* Specialists: a name where our members have a role, and fields of their own in the editor. */
+.tm-spec { display: flex; flex-direction: column; min-width: 0; padding: 2px 8px; color: var(--text-strong); font-size: 13px; font-weight: 400; line-height: 1.25; }
+.tm-spec .tm-spec-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tm-spec small { color: var(--muted); font-size: 11px; font-weight: 400; }
+.tm-spec-starts { padding: 0 8px; color: var(--muted); }
+.tm-spec-fields { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.4fr); gap: 10px; align-items: start; }
+.tm-no-plan { margin: 0; }
+.tm-no-plan[hidden] { display: none; }
+/* The files Import lists. */
+.popover.tm-import { display: flex; flex-direction: column; width: 360px; max-height: min(420px, calc(100vh - 32px)); padding: 6px; }
+.tm-imp-head { display: flex; flex: none; flex-direction: column; padding: 6px 8px 8px; color: var(--text-strong); font-size: 13px; font-weight: 600; }
+.tm-imp-head span { color: var(--muted); font-size: 11.5px; font-weight: 400; }
+.tm-imp-list { min-height: 0; overflow-y: auto; }
+.tm-imp-group { padding: 8px 8px 4px; color: var(--muted); font-size: var(--detail-size); font-weight: 400; letter-spacing: 0.06em; text-transform: uppercase; }
+.tm-imp { display: flex; gap: 9px; align-items: flex-start; width: 100%; padding: 7px 8px; border-radius: calc(7px * var(--corners)); color: var(--text); text-align: left; }
+.tm-imp:hover { background: var(--hover); }
+.tm-imp svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; color: var(--muted); }
+.tm-imp span { display: flex; flex-direction: column; gap: 1px; min-width: 0; font-size: var(--title-size); }
+.tm-imp b, .tm-imp small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tm-imp small { color: var(--muted); font-size: 11.5px; }
+.tm-imp-foot { display: flex; flex: none; justify-content: flex-end; margin-top: 4px; padding: 6px 4px 2px; border-top: 1px solid var(--border); }

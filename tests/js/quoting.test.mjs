@@ -16,6 +16,14 @@ test('a single quote inside is doubled for PowerShell', () => {
   assert.equal(commandLine(['claude', "it's done"], 'powershell'), "claude 'it''s done'");
 });
 
+// What stopped a team's Reviewer: a finding quoted in its prompt said "the page\u2019s scroll", and PowerShell reads a
+// curly quote as a quote, so the argument ended there and the shell waited for more (>>).
+test('a curly single quote inside is doubled for PowerShell too, which reads it as a quote', () => {
+  assert.equal(commandLine(['codex', 'the page\u2019s scroll, \u2018quoted\u2019'], 'powershell'), 'codex \'the page\u2019\u2019s scroll, \u2018\u2018quoted\u2019\u2019\'');
+  assert.equal(quotePath('C:\\it\u2019s here\\a.txt', 'powershell'), '\'C:\\it\u2019\u2019s here\\a.txt\'');
+  assert.equal(commandLine(['codex', 'low \u201A and \u201B'], 'powershell'), 'codex \'low \u201A\u201A and \u201B\u201B\'');
+});
+
 test('bash, WSL and ssh get POSIX single quotes', () => {
   for (const shell of ['bash', 'wsl', 'ssh']) {
     assert.equal(commandLine(['claude', "it's (fine)"], shell), `claude 'it'\\''s (fine)'`);

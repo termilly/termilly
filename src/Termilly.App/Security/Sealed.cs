@@ -14,7 +14,7 @@ internal static class Sealed
     private const int TagSize = 16;
     private static int HeaderSize => Magic.Length + NonceSize + TagSize;
 
-    public static byte[] Seal(byte[] key, byte[] plaintext)
+    public static byte[] Seal(byte[] key, ReadOnlySpan<byte> plaintext)
     {
         var output = new byte[HeaderSize + plaintext.Length];
         Magic.CopyTo(output, 0);

@@ -21,17 +21,13 @@
   display: flex;
   align-items: center;
   gap: 9px;
-  /* Lines the logo up with the sidebar's left border below it (the gap to the window's edge, less 8px of titlebar padding). */
+  /* Lines the notice up with the sidebar's left border below it (the gap to the window's edge, less 8px of titlebar padding). */
   margin-left: calc(var(--gap) - 8px);
   color: var(--muted);
   font-weight: 600;
   letter-spacing: 0.2px;
   pointer-events: none;
 }
-
-.logo { width: 20px; height: 20px; }
-/* The version follows the name as a word would: closer than the logo’s gap (5px, not 9px). */
-.brand-version { margin-left: -4px; }
 
 /* Which workspace is on screen: only while the sidebar is closed. */
 .crumb {
@@ -55,25 +51,25 @@ body:not([data-sidebar="open"]) .crumb { opacity: 1; transform: none; }
 :root.no-ws-dots .crumb-dot { display: none; }
 .crumb-count { color: var(--faint); font-size: 11.5px; }
 
+/* A soft fill and no border, so it sits quietly in the title bar; the shortcut stays in its tooltip. */
 .searchbox {
   display: flex;
   align-items: center;
   gap: 8px;
-  width: clamp(200px, 32vw, 400px);
+  width: clamp(200px, 30vw, 360px);
   min-width: 0;
   height: 28px;
   padding: 0 8px 0 10px;
-  border: 1px solid var(--border-strong);
-  border-radius: 8px;
-  background: var(--surface);
-  color: var(--faint);
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: var(--chip);
+  color: var(--muted);
   text-align: left;
-  transition: border-color 0.15s, color 0.15s;
+  transition: background 0.15s, color 0.15s;
 }
-.searchbox:hover { border-color: var(--hover-border); color: var(--muted); }
+.searchbox:hover { background: var(--chip-hover); color: var(--text); }
 .searchbox svg { width: 14px; height: 14px; flex: none; stroke-width: 1.5; }
-.searchbox > span:not(.keys) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.searchbox .keys { display: flex; gap: 3px; margin-left: auto; }
+.searchbox > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
 .toolbar, .window-controls {
   display: flex;
@@ -82,46 +78,47 @@ body:not([data-sidebar="open"]) .crumb { opacity: 1; transform: none; }
 
 
 .separator {
-  width: 1px;
+  width: var(--hairline);
   height: 18px;
   margin: 0 8px;
   background: var(--border-strong);
 }
-/* Between the terminal buttons (new, splits) and the rest. */
-.toolbar .separator { align-self: center; margin: 0 6px; }
+/* The groups (js/toolbar.js) side by side: a divider between New terminal with the splits and the rest. */
+:is(.tool-group + .toolbar:not(.tool-group), .toolbar:not(.tool-group) + .tool-group)::before { content: ""; flex: none; align-self: center; width: var(--hairline); height: 18px; margin: 0 6px 0 8px; background: var(--border-strong); }
 
 /* The title bar's buttons docked on another edge of the window (js/toolbar.js): a strip of their own there, beside the
    sidebar and the terminals or under them. They slide along it (a transform, so the layout doesn't move). */
 .bar-dock { display: none; flex: none; align-items: center; min-width: 0; min-height: 0; }
-body[data-bar="left"] .bar-dock[data-side="left"],
-body[data-bar="right"] .bar-dock[data-side="right"],
-body[data-bar="bottom"] .bar-dock[data-side="bottom"] { display: flex; }
+.bar-dock:has(> .toolbar) { display: flex; }
 .bar-dock[data-side="left"], .bar-dock[data-side="right"] { flex-direction: column; }
 .bar-dock[data-side="left"] { margin-right: var(--gap); }
 .bar-dock[data-side="right"] { margin-left: var(--gap); }
 .bar-dock[data-side="bottom"] { height: 28px; margin: 0 var(--gap) var(--gap); }
 .bar-dock .toolbar { flex: none; }
 .toolbar[data-side="left"], .toolbar[data-side="right"] { flex-direction: column; }
-.toolbar[data-side="left"] .separator, .toolbar[data-side="right"] .separator { width: 18px; height: 1px; margin: 6px 0; }
-/* Out of the title bar, or left of its search box, the divider between them and the window's buttons has nothing to divide. */
-body[data-bar]:not([data-bar="top"]) #titlebar .tb-right > .separator,
-body[data-bar-beside="left"] #titlebar .tb-right > .separator { display: none; }
+:is(.toolbar[data-side="left"], .toolbar[data-side="right"]) + .toolbar::before { width: 18px; height: var(--hairline); margin: 8px 0 6px; }
+/* Slid away from the other group there's nothing to divide; it keeps its room, so the buttons don't jump in a drag. */
+.toolbar.apart::before { visibility: hidden; }
+/* With none of them right of the search box, the divider between them and the window's buttons has nothing to divide. */
+#titlebar .tb-right:not(:has(> .toolbar)) > .separator { display: none; }
 /* Left of the search box, the left column keeps their room and the search box moves right, as it moves left for them on
    the right. */
-body[data-bar-beside="left"] #titlebar { grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); }
-#titlebar .tb-left > .toolbar { flex: none; margin-left: 12px; }
+#titlebar:has(> .tb-left > .toolbar) { grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); }
+#titlebar .tb-left > .brand + .toolbar { flex: none; margin-left: 12px; }
+/* With no notice before them they start as far from the window's left edge as from its top and bottom: 7px, one less
+   than the title bar's padding. Not on macOS, where the window's own buttons come first. */
+:root:not([data-os="mac"]) #titlebar .tb-left > .brand:not(:has(> .update-chip:not([hidden]))) + .toolbar { margin-left: -1px; }
+#titlebar .tb-left > .toolbar { flex: none; }
 /* There the workspace's name takes no room while it's hidden (the sidebar is open), and in a narrow window the app's name
    goes (js/toolbar.js). */
-body[data-bar-beside="left"][data-sidebar="open"] .crumb { display: none; }
-/* The brand goes in a narrow window, in Minimal's strip and on macOS (the Finder names the app), but not the update
-   notice in it (js/update.js): a new version always shows. The brand takes no room while the notice is hidden too. */
-:is(#titlebar.tight, body[data-layout="minimal"] #titlebar, :root[data-os="mac"] #titlebar) .brand > :not(.update-chip),
-:is(#titlebar.tight, body[data-layout="minimal"] #titlebar, :root[data-os="mac"] #titlebar) .brand:not(:has(> .update-chip:not([hidden]))) { display: none; }
+body[data-sidebar="open"] #titlebar:has(> .tb-left > .toolbar) .crumb { display: none; }
+/* The brand holds the update notice alone (js/update.js), and takes no room while the notice is hidden. */
+.brand:not(:has(> .update-chip:not([hidden]))) { display: none; }
 body.moving-bar, body.moving-bar * { cursor: grabbing !important; -webkit-user-select: none; user-select: none; }
 /* While it's dragged the whole bar lights up, so it's plain what's moving and where it lands; no single button looks
    hovered. A shadow, not a border, so nothing in the layout moves. */
-body.moving-bar .toolbar { border-radius: 8px; background: var(--accent-fill); box-shadow: 0 0 0 1px var(--accent); }
-body.moving-bar .toolbar .tool { background: none; color: var(--text); }
+body.moving-bar .toolbar.moving { border-radius: 8px; background: var(--accent-fill); box-shadow: 0 0 0 var(--hairline) var(--accent); }
+body.moving-bar .toolbar.moving .tool { background: none; color: var(--text); }
 
 .tool, .window-controls button {
   display: grid;

@@ -23,6 +23,9 @@ internal abstract class PhotinoPlatform(Action<string> send, string? startFolder
     /// <summary>The window's title bar asks for a window action (minimize, maximize, close, drag, resize).</summary>
     public event Action<FromPage.Window>? WindowActionRequested;
 
+    /// <summary>What the menu bar's items can do changed (macOS).</summary>
+    public event Action<FromPage.MenuState>? MenuStateChanged;
+
     /// <summary>Termilly was started again while this one runs: the window should come to the front.</summary>
     public event Action? Activate;
 
@@ -48,6 +51,8 @@ internal abstract class PhotinoPlatform(Action<string> send, string? startFolder
 
     public void Act(FromPage.Window action) => WindowActionRequested?.Invoke(action);
 
+    public void ShowMenuState(FromPage.MenuState state) => MenuStateChanged?.Invoke(state);
+
     /// <summary>Runs an action on the window's thread (dropped before the window exists).</summary>
     public void OnWindowThread(Action action) => _window?.Invoke(action);
 
@@ -57,6 +62,11 @@ internal abstract class PhotinoPlatform(Action<string> send, string? startFolder
 
     /// <summary>No dock badge yet (src/Termilly.Linux/README.md, "Not yet").</summary>
     public void ShowBadge(int count)
+    {
+    }
+
+    /// <summary>The page fills its own start-up screen's line (js/startupline.js): nothing to do here.</summary>
+    public void WorkspaceSent()
     {
     }
 
@@ -103,6 +113,9 @@ internal abstract class PhotinoPlatform(Action<string> send, string? startFolder
     public async Task<string?> PickFolderAsync(string title, string initial, string? over = null) =>
         _window is null ? null : (await _window.ShowOpenFolderAsync(title, initial, false).ConfigureAwait(false))?.FirstOrDefault();
 
+    public async Task<IReadOnlyList<string>> PickFilesAsync(string title, string initial, string? over = null) =>
+        _window is null ? [] : await _window.ShowOpenFileAsync(title, initial, true, [("All files", ["*"])]).ConfigureAwait(false) ?? [];
+
     public async Task<string?> PickLayoutToSaveAsync(string fileName)
     {
         if (_window is null)
@@ -135,7 +148,7 @@ internal abstract class PhotinoPlatform(Action<string> send, string? startFolder
         {
             return null;
         }
-        var path = await _window.ShowSaveFileAsync("Save note", Path.Combine(folder ?? Home, fileName), [("Text files", ["*.txt", "*.md"]), ("All files", ["*"])]).ConfigureAwait(false);
+        var path = await _window.ShowSaveFileAsync("Save note", Path.Combine(folder ?? Home, fileName), PhotinoTypes(NotepadFiles.ToSave)).ConfigureAwait(false);
         return string.IsNullOrEmpty(path) ? null : path;
     }
 
@@ -143,7 +156,33 @@ internal abstract class PhotinoPlatform(Action<string> send, string? startFolder
         _window is null
             ? null
             : (await _window.ShowOpenFileAsync("Open in the Notepad", Home, false,
-                [("All files", ["*"]), ("Text files", ["*.txt", "*.md"])]).ConfigureAwait(false))?.FirstOrDefault(); // any file: the Notepad says when one isn't text
+                PhotinoTypes(NotepadFiles.ToOpen)).ConfigureAwait(false))?.FirstOrDefault();
+
+    public async Task<string?> PickMarkdownToOpenAsync() =>
+        _window is null
+            ? null
+            : (await _window.ShowOpenFileAsync("Markdown file for the goal", Home, false,
+                PhotinoTypes([NotepadFiles.Markdown])).ConfigureAwait(false))?.FirstOrDefault();
+
+    public async Task<string?> PickRoleToOpenAsync() =>
+        _window is null
+            ? null
+            : (await _window.ShowOpenFileAsync("Import instructions", Home, false,
+                PhotinoTypes([NotepadFiles.Markdown])).ConfigureAwait(false))?.FirstOrDefault();
+
+    public async Task<string?> PickRoleToSaveAsync(string fileName, string? folder)
+    {
+        if (_window is null)
+        {
+            return null;
+        }
+        var path = await _window.ShowSaveFileAsync("Export instructions", Path.Combine(folder ?? Home, fileName), PhotinoTypes([NotepadFiles.Markdown])).ConfigureAwait(false);
+        return string.IsNullOrEmpty(path) ? null : path;
+    }
+
+    /// <summary>File types as Photino's dialogs take them: a name and its patterns.</summary>
+    private static (string Name, string[] Extensions)[] PhotinoTypes(IReadOnlyList<FileType> types) =>
+        [.. types.Select(t => (t.Name, t.Patterns.ToArray()))];
 
     public async Task<IReadOnlyList<string>> PickSchemesToOpenAsync() =>
         _window is null
@@ -169,6 +208,9 @@ internal abstract class PhotinoPlatform(Action<string> send, string? startFolder
         _window is null ? [] : await _window.ShowOpenFileAsync(title, Home, true).ConfigureAwait(false) ?? [];
 
     // ---- Programs ----
+
+    /// <summary>Opens a page in the browser.</summary>
+    public abstract void OpenUrl(Uri url);
 
     /// <summary>What a program printed, or null when it couldn't be started.</summary>
     protected static string? Query(string file, params string[] args)

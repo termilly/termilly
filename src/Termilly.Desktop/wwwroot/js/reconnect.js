@@ -6,8 +6,9 @@
 // folder it was in (OSC 7 from the remote shell) and runs the profile's attach command (tmux attach, screen -r).
 // A process that died with the connection can't come back: that's what tmux or screen on the server is for.
 
-import { state, profileOf, tabTitle, lastFolderOf, GROUPS, isSsh } from './store.js';
-import { bufferLines, startShell, clearActivity, prepareStart } from './terminals.js';
+import { state, profileOf, tabTitle, lastFolderOf, GROUPS, isSsh, runningAgent } from './store.js';
+import { PROFILE_SOURCE } from './constants.js';
+import { lastLines, startShell, clearActivity, prepareStart } from './terminals.js';
 import { modal } from './dialogs.js';
 import { escapeHtml } from './ui.js';
 import { updateSettings } from './preferences.js';
@@ -65,7 +66,7 @@ export function looksLikeDrop(code, lastLines) {
  */
 export function handleExit(tab, code) {
   if (!isSsh(tab) || state.settings.ssh.reconnect === false) return false;
-  if (!looksLikeDrop(code, bufferLines(tab).slice(-LAST_LINES))) return false;
+  if (!looksLikeDrop(code, lastLines(tab, LAST_LINES))) return false;
   tab.exited = true;
   // The folder to go back to: where its shell was, or where it was before a restart (store.js lastFolderOf).
   tab.reconnect = { attempt: tab.reconnect?.attempt ?? 0, timer: 0, until: 0, cwd: lastFolderOf(tab), never: !tab.remoteCwd && !tab.shellMarks }; // never got to a prompt
@@ -100,14 +101,7 @@ export function reconnect(tab) {
   r.attempt++;
   hideBar(tab);
   /** @type {TabView} */ (tab.view).term.write(`\x1b[90m[reconnecting, attempt ${r.attempt}…]\x1b[0m\r\n`);
-  tab.exited = false;
-  clearActivity(tab);
-  // An agent whose shell ended with the background host resumes after it (snapshot.js resumeAfterHost).
-  // Kept until it's typed, so a reconnect that fails before a prompt doesn't lose it.
-  const agent = tab.start?.afterHost ?? null;
-  const back = resumeCommand(r.cwd, attachFor(tab));
-  prepareStart(tab, { command: back && agent ? `${back}; ${agent}` : back ?? agent });
-  startShell(tab);
+  startAgain(tab, resumeCommand(r.cwd, attachFor(tab)));
   // Connected for a minute: the next drop starts the backoff over.
   clearTimeout(r.reset);
   r.reset = setTimeout(() => { if (tab.reconnect === r && !tab.exited) tab.reconnect = null; }, STABLE_MS);
@@ -115,13 +109,70 @@ export function reconnect(tab) {
 
 /** @param {Tab} tab */
 export function stopReconnecting(tab) {
+  if (!tab.reconnect) return;
+  forgetReconnect(tab);
+  /** @type {TabView} */ (tab.view).term.write('\x1b[90m[not reconnecting - press any key to start it again]\x1b[0m\r\n');
+}
+
+/** Stops waiting to reconnect, quietly: its timers and its bar go. @param {Tab} tab */
+function forgetReconnect(tab) {
   const r = tab.reconnect;
   if (!r) return;
   clearTimeout(r.timer);
   clearInterval(r.tick);
+  clearTimeout(r.reset);
   tab.reconnect = null;
   hideBar(tab);
-  /** @type {TabView} */ (tab.view).term.write('\x1b[90m[not reconnecting - press any key to start it again]\x1b[0m\r\n');
+}
+
+/**
+ * What a full-screen program left set when it stalled (btop, htop): its own screen, the mouse reports, then a soft
+ * reset for the rest (cursor shown, colours and margins back). The output before it stays.
+ */
+const LEAVE_PROGRAM = '\x1b[?1049l\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1006l\x1b[!p';
+
+/**
+ * Whether a terminal can be started over in place: not a tmux pane or another computer's terminal (their shells run
+ * there), nor a team member's (its run looks after its agent), nor a serial port or network console (a new start would
+ * drop the line ending and hex mode picked for it), nor one an agent runs in (it would end the agent's session and
+ * leave the shell it was started from).
+ * @param {Tab} tab
+ */
+export const canStartOver = tab =>
+  !tab.virtual && !tab.team && !runningAgent(tab) && profileOf(tab)?.source !== PROFILE_SOURCE.serial;
+
+/** The menu's word for starting it over: Reconnect for an SSH terminal, Restart for the rest. @param {Tab} tab */
+export const startOverLabel = tab => (isSsh(tab) ? 'Reconnect' : 'Restart');
+
+/**
+ * Starts a terminal over in place, for a session that stalled with its connection up (issue #114): what runs there
+ * ends, and the same profile starts again in the same terminal, its output kept. An SSH terminal goes back to the
+ * folder it was in and runs the profile's attach command, as after a dropped connection.
+ * @param {Tab} tab
+ */
+export function startOver(tab) {
+  if (!canStartOver(tab)) return;
+  forgetReconnect(tab);
+  const ssh = isSsh(tab);
+  const cwd = lastFolderOf(tab);
+  /** @type {TabView} */ (tab.view).term.write(`${LEAVE_PROGRAM}\r\n\x1b[90m[${ssh ? 'reconnecting' : 'restarting'}…]\x1b[0m\r\n`);
+  startAgain(tab, ssh ? resumeCommand(cwd, attachFor(tab)) : null);
+}
+
+/**
+ * Starts the terminal's profile again, its output kept: first `back` (to the folder it was in, and attached), then an
+ * agent whose shell ended with the background host (snapshot.js resumeAfterHost). That one is kept until it's typed,
+ * so a start that fails before a prompt doesn't lose it.
+ * @param {Tab} tab
+ * @param {string | null} back
+ */
+function startAgain(tab, back) {
+  tab.exited = false;
+  clearActivity(tab);
+  const agent = tab.start?.afterHost ?? null;
+  const command = back && agent ? `${back}; ${agent}` : back ?? agent;
+  prepareStart(tab, { command });
+  startShell(tab);
 }
 
 /** @param {Tab} tab */

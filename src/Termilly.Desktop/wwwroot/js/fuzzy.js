@@ -92,3 +92,14 @@ export function highlightPositions(text, positions, escape) {
   }
   return out + (open ? '</mark>' : '');
 }
+
+/**
+ * Text with the letters a query matched marked, escaped; just escaped when there's no query or no match.
+ * @param {string} text
+ * @param {string} query
+ * @param {(text: string) => string} escape
+ */
+export function markMatch(text, query, escape) {
+  const m = query ? fuzzyMatch(query, text) : null;
+  return m ? highlightPositions(text, m.positions, escape) : escape(text);
+}

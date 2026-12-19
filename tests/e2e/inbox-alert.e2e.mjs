@@ -1,7 +1,9 @@
 // What comes in while the notification center is closed (js/inboxalert.js): in Normal the center's button flashes
 // once; in Minimal a tab on the right edge has a dot per notification, and one that needs the user or failed peeks out
-// of it. Finished ones only add a dot. A click on the peek opens the center, and the tab goes while it's open.
+// of it. Finished ones only add a dot (a team's finished work is in inbox-alert-team.e2e.mjs). A click on the peek opens
+// the center, and the tab goes while it's open.
 // Run with: npm run e2e (on Linux, under Xvfb).
+// Covers: js/inboxalert.js js/inboxballoon.js js/inbox.js css/inbox.css css/panes.css
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startApp } from './harness.mjs';
@@ -32,7 +34,7 @@ const agentSays = (name, agent) => app.eval(async (t, name, agent) => {
 
 const setLayout = layout => app.eval(async (t, layout) => {
   const prefs = await t.import('preferences.js');
-  prefs.updateSettings('interface', { layout });
+  prefs.updateSettings('interface', { layout, minimalButtons: 'dock' });
 }, layout);
 
 /** The edge tab as it is: shown or not, its dots' kinds, its count, and the peek's text. */
@@ -76,7 +78,7 @@ step('in Minimal, the tab has a dot per notification, and an error peeks out', a
   await setLayout('minimal');
   await until(async () => (await edge()).shown, 'the tab shows');
   assert.deepEqual((await edge()).dots, ['ask']);
-  await agentSays('fails', { state: 'error', reason: 'Connection refused' });
+  await agentSays('fails', { state: 'error', reason: 'Connection refused', unread: true });
   await until(async () => (await edge()).peek.includes('Connection refused'), 'the error peeks out');
   const now = await edge();
   assert.deepEqual(now.dots, ['err', 'ask']);
@@ -102,16 +104,44 @@ step('a click on the peek opens the center, and the tab goes while it\'s open', 
   await until(async () => !(await edge()).shown, 'gone in Normal');
 });
 
-step('closing a terminal takes its notifications away', async () => {
-  const count = () => app.eval(async t => (await t.import('inbox.js')).allNotes().notes.length);
-  await agentSays('fails', { state: 'error', reason: 'Disk full' });
-  const before = await count();
-  assert.ok(before > 0);
+step('with the center\'s Open switch on, something that needs you opens the center, leaving the keys where they were', async () => {
+  const openSetting = () => app.eval(async t => (await t.import('store.js')).getSetting('notifications.openCenter'));
+  // Left on Done, it opens where the error shows.
+  await app.click('#inbox-button');
+  await app.click('[data-inbox="autoOpen"]');
+  await app.waitFor('[data-inbox="autoOpen"][aria-pressed="true"]');
+  assert.equal(await openSetting(), true);
+  await app.click('[data-inbox-tab="done"]');
+  await app.click('[data-inbox="close"]');
+  await app.eval(t => t.$('.pane .xterm textarea').focus());
+  await agentSays('ends', { state: 'error', reason: 'Out of memory', unread: true });
+  await app.waitFor('#inbox.inbox-panel:not([hidden])');
+  assert.match(await app.eval(t => t.$('#inbox').textContent), /Out of memory/);
+  assert.equal(await app.eval(t => globalThis.document.activeElement === t.$('.pane .xterm textarea')), true, 'the terminal keeps the keys');
+  await app.click('[data-inbox="autoOpen"]');
+  await app.waitFor('[data-inbox="autoOpen"][aria-pressed="false"]');
+  assert.equal(await openSetting(), false);
+  await app.click('[data-inbox="close"]');
+});
+
+step('the Open switch is in the center, not in Settings', async () => {
+  const inSettings = await app.eval(async t => {
+    const { default: section } = await t.import('settings/notifications.js');
+    return section.html().includes('openCenter');
+  });
+  assert.equal(inSettings, false);
+});
+
+step('closing a terminal takes what it asked away, and keeps what it failed in Errors', async () => {
+  const says = detail => app.eval(async (t, d) => (await t.import('inbox.js')).allNotes().notes.some(n => n.detail === d), detail);
+  await agentSays('fails', { state: 'error', reason: 'Disk full', unread: true });
+  await agentSays('fails', { state: 'needs-input', tool: 'Write', target: 'b.txt' });
+  await until(() => says('Allow Write?'), 'it asks');
   await app.eval(async t => {
     const { state } = await t.import('store.js');
     const { closeTab } = await t.import('panes.js');
     closeTab([...state.tabs.values()].find(x => x.name === 'fails'));
   });
-  await until(async () => (await count()) === before - 1, 'its note went with it');
-  assert.equal(await app.eval(async t => (await t.import('inbox.js')).allNotes().notes.some(n => n.detail === 'Disk full')), false);
+  await until(async () => !(await says('Allow Write?')), 'what it asked went with it');
+  assert.equal(await says('Disk full'), true, 'its error is kept until cleared');
 });

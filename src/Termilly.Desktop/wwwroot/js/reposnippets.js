@@ -10,6 +10,7 @@ import { PAGE, HOST } from './protocol.js';
 import { request, onHost } from './host.js';
 import { state, emit, wsById, isRemote, EVENTS } from './store.js';
 import { remoteGit } from './remotehost.js';
+import { kindFields } from './snippetkinds.js';
 
 /** @typedef {import('./protocol.js').RepoSnippet} RepoSnippet */
 /** @typedef {import('./protocol.js').RepoTask} RepoTask */
@@ -22,9 +23,11 @@ import { remoteGit } from './remotehost.js';
  */
 
 /**
- * A repository as the lists use it.
+ * A repository as the lists use it. snippetsRoot and tasksRoot are the folders its snippets.yml and
+ * tasks.json are in: a worktree may list its main checkout's.
  * @typedef {{ root: string, name: string, snippets: ListedSnippet[], shared: ListedSnippet[], tasks: ListedSnippet[],
- *   allTasks: RepoTask[], inputs: TaskInput[], onlyMe: boolean, warnings: string[] }} Repo
+ *   allTasks: RepoTask[], inputs: TaskInput[], onlyMe: boolean, warnings: string[],
+ *   snippetsRoot: string, tasksRoot: string }} Repo
  */
 
 /** Where a snippet comes from: the repository's file, its .termilly.yml, its tasks.json, or this computer. */
@@ -42,7 +45,7 @@ const repos = new Map();
 /** @type {Map<string, Promise<Repo | null>>} */
 const loading = new Map();
 /**
- * Saves on their way to the host (per repository), and how many have finished: a read that started before one
+ * Saves on their way to the host (per snippetsRoot), and how many have finished: a read that started before one
  * finished doesn't replace what was saved.
  * @type {{ pending: Map<string, number>, done: number }}
  */
@@ -90,7 +93,7 @@ function listed(source, root, list) {
   const seen = new Set();
   return list.map(s => ({
     id: idOf(source, root, s.name, seen), name: s.name, command: s.command, description: s.description ?? null,
-    enter: s.enter !== false, scope: source, root,
+    enter: s.enter !== false, ...kindFields(s), scope: source, root,
   }));
 }
 
@@ -111,7 +114,7 @@ function listedTasks(root, tasks, inputs) {
       return {
         // A tasks.json task keeps the id it always had (and so its uses); a workspace file's has the file in its source.
         id: idOf(own ? SOURCE.task : `${SOURCE.task}@${t.file}`, root, t.label, seen), name: t.label, command: t.command,
-        description: [group, own ? null : t.file].filter(Boolean).join(' · ') || null, enter: true, scope: SOURCE.task, root,
+        description: [group, own ? null : t.file].filter(Boolean).join(' · ') || null, enter: true, kind: null, fill: null, scope: SOURCE.task, root,
         task: t, inputs: inputs.filter(i => i.file === t.file),
       };
     });
@@ -130,11 +133,12 @@ function toRepo(m) {
     root, name: root.split(/[\\/]/).filter(Boolean).pop() ?? root,
     snippets: listed(SOURCE.repo, root, m.snippets), shared: listed(SOURCE.shared, root, m.shared),
     tasks: listedTasks(root, m.tasks, m.inputs), allTasks: m.tasks, inputs: m.inputs, onlyMe: m.onlyMe, warnings: m.warnings,
+    snippetsRoot: m.snippetsRoot ?? root, tasksRoot: m.tasksRoot ?? root,
   });
 }
 
 /** What a repository's lists hold, to tell whether reading it again changed anything. */
-const shape = (/** @type {Repo | null | undefined} */ r) => (r ? JSON.stringify([r.snippets, r.shared, r.tasks, r.onlyMe]) : '');
+const shape = (/** @type {Repo | null | undefined} */ r) => (r ? JSON.stringify([r.snippets, r.shared, r.tasks, r.onlyMe, r.snippetsRoot, r.tasksRoot]) : '');
 
 /**
  * Reads the repository a folder is in (again), and keeps it; the lists redraw when it changed.
@@ -150,7 +154,7 @@ export function loadRepo(folder) {
     loading.delete(folder);
     let repo = m.root ? toRepo(m) : null;
     // Read before a save finished (or while one is on its way): what's kept, as saved, is newer. The save reads again.
-    if (repo && (asOf !== saves.done || saves.pending.has(repo.root)) && repos.has(repo.root)) repo = /** @type {Repo} */ (repos.get(repo.root));
+    if (repo && (asOf !== saves.done || saves.pending.has(repo.snippetsRoot)) && repos.has(repo.root)) repo = /** @type {Repo} */ (repos.get(repo.root));
     const before = rootOf.has(folder) ? shape(rootOf.get(folder) ? repos.get(/** @type {string} */ (rootOf.get(folder))) : null) : null;
     rootOf.set(folder, repo?.root ?? null);
     if (repo) repos.set(repo.root, repo);
@@ -190,32 +194,33 @@ export const repoSnippets = repo => (repo ? [...repo.snippets, ...repo.shared] :
 
 /**
  * Writes a repository's snippets to its .termilly/snippets.yml (shown at once, before the host has written them).
- * Resolves the host's error, or null.
+ * Every checkout that lists the same file shows it at once too, so none saves an older list over this one. Resolves the
+ * host's error, or null.
  * @param {string} root
  * @param {SnippetSetting[]} list
  * @param {boolean} onlyMe keep .termilly/ out of git
  * @returns {Promise<string | null>}
  */
 export async function saveRepo(root, list, onlyMe) {
-  const repo = repos.get(root);
-  if (repo) {
-    repo.snippets = listed(SOURCE.repo, root, list.map(s => ({ name: s.name, command: s.command, description: s.description ?? null, enter: s.enter })));
+  const home = repos.get(root)?.snippetsRoot ?? root;
+  for (const repo of [...repos.values()].filter(r => r.snippetsRoot === home)) {
+    repo.snippets = listed(SOURCE.repo, repo.root, list.map(s => ({ name: s.name, command: s.command, description: s.description ?? null, enter: s.enter, ...kindFields(s) })));
     repo.onlyMe = onlyMe;
-    emit(EVENTS.snippets);
   }
-  saves.pending.set(root, (saves.pending.get(root) ?? 0) + 1);
+  emit(EVENTS.snippets);
+  saves.pending.set(home, (saves.pending.get(home) ?? 0) + 1);
   const m = await request(PAGE.reposnippetsSave, {
-    root, onlyMe,
-    snippets: list.map(s => ({ name: s.name, command: s.command, description: s.description || null, enter: s.enter === false ? false : null })),
+    root: home, onlyMe,
+    snippets: list.map(s => ({ name: s.name, command: s.command, description: s.description || null, enter: s.enter === false ? false : null, ...kindFields(s) })),
   });
-  const left = /** @type {number} */ (saves.pending.get(root)) - 1;
-  if (left) saves.pending.set(root, left);
-  else saves.pending.delete(root);
+  const left = /** @type {number} */ (saves.pending.get(home)) - 1;
+  if (left) saves.pending.set(home, left);
+  else saves.pending.delete(home);
   saves.done++;
   // The last save is written (or failed): read the file as it is now.
   if (!left) {
     for (const [folder, at] of rootOf) {
-      if (at !== root) continue;
+      if (!at || repos.get(at)?.snippetsRoot !== home) continue;
       loading.delete(folder); // a read already asked for began before the save, and keeps what was there
       loadRepo(folder);
     }

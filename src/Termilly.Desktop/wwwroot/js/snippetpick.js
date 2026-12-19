@@ -6,7 +6,8 @@
 // does), Alt+Enter types it without Enter, Ctrl+Enter runs it in a new terminal. With nothing matching, Enter saves
 // what was typed as a new snippet.
 
-import { state, on, emit, EVENTS } from './store.js';
+import { state, on, emit, runningAgent, EVENTS } from './store.js';
+import { kindFor, kindOf, isPrompt, leftOutNote, SNIPPET_KIND } from './snippetkinds.js';
 import { focusedTab } from './panes.js';
 import { openPopover, closePopover, placeAgain, SIDE } from './popups.js';
 import { hereDoc } from './windows.js';
@@ -14,8 +15,9 @@ import { escapeHtml, ICONS } from './ui.js';
 import { fuzzyMatch, highlightPositions } from './fuzzy.js';
 import { byId, find, field, targetOf } from './dom.js';
 import { globalSnippets, editSnippet, THIS_COMPUTER } from './snippets.js';
-import { SOURCE, REPO_FILE, LAYOUT_FILE, taskFiles, repoOfTab, folderOfTab, loadRepo } from './reposnippets.js';
+import { SOURCE, REPO_FILE, LAYOUT_FILE, taskFiles, repoOfTab, repoSnippets, folderOfTab, loadRepo } from './reposnippets.js';
 import { runAny, RUN_MODE } from './taskrun.js';
+import { cursorAfterKey, markRow } from './listcursor.js';
 
 /** @typedef {import('./reposnippets.js').ListedSnippet} ListedSnippet */
 /** @typedef {{ key: string, title: string, file: string, rows: ListedSnippet[], empty?: string }} Group */
@@ -71,22 +73,36 @@ function byUse(rows) {
   return [...rows].sort((a, b) => (used[b.id] ?? 0) - (used[a.id] ?? 0));
 }
 
-/** The groups for the focused terminal: its repository's (when it's in one), this computer's, the repository's tasks. */
+/**
+ * The groups for the focused terminal: its repository's (when it's in one), this computer's, the repository's tasks.
+ * An agent's terminal is offered prompts, a shell's commands (snippetkinds.js).
+ */
 function groups() {
   if (pick.for) return pick.for.groups();
   const tab = focusedTab();
   const repo = repoOfTab(tab);
+  const kind = kindFor(tab ? runningAgent(tab) : null);
+  const prompts = kind === SNIPPET_KIND.prompt;
+  const ofKind = (/** @type {ListedSnippet[]} */ rows) => byUse(rows.filter(s => kindOf(s) === kind));
   /** @type {Group[]} */
   const list = [];
   if (repo) {
     list.push({
-      key: SOURCE.repo, title: 'This repo', file: REPO_FILE, rows: byUse([...repo.snippets, ...repo.shared]),
-      empty: `No snippets in this repo yet. New keeps them in <code>${REPO_FILE}</code>, shared with everyone who clones it.`,
+      key: SOURCE.repo, title: 'This repo', file: REPO_FILE, rows: ofKind([...repo.snippets, ...repo.shared]),
+      empty: `No ${prompts ? 'prompts' : 'snippets'} in this repo yet. New keeps them in <code>${REPO_FILE}</code>, shared with everyone who clones it.`,
     });
   }
-  list.push({ key: SOURCE.global, title: 'This computer', file: '', rows: byUse(globalSnippets()) });
-  if (repo?.tasks.length) list.push({ key: SOURCE.task, title: 'VS Code tasks', file: taskFiles(repo.allTasks), rows: byUse(repo.tasks) });
+  list.push({ key: SOURCE.global, title: 'This computer', file: '', rows: ofKind(globalSnippets()) });
+  if (repo?.tasks.length && !prompts) list.push({ key: SOURCE.task, title: 'VS Code tasks', file: taskFiles(repo.allTasks), rows: byUse(repo.tasks) });
   return list;
+}
+
+/** The line under an agent's list that says its terminal's commands are left out (nothing when none are). */
+function leftOutHtml() {
+  if (pick.for) return '';
+  const tab = focusedTab();
+  const note = leftOutNote(kindFor(tab ? runningAgent(tab) : null), [...repoSnippets(repoOfTab(tab)), ...globalSnippets()]);
+  return note ? `<div class="sp-note">${note}</div>` : '';
 }
 
 /**
@@ -108,7 +124,7 @@ function rowHtml(s, i, q) {
   return `<div class="sp-row${i === pick.cursor ? ' sel' : ''}" data-i="${i}" role="option" title="${escapeHtml(`${s.command}${s.description ? `\n${s.description}` : ''}`)}">
     <span class="sp-text"><span class="sp-name">${marked(s.name, q)}</span><code class="sp-cmd">${marked(s.command, q)}</code></span>
     ${meta ? `<span class="sp-meta">${escapeHtml(meta)}</span>` : ''}
-    ${pick.for ? '' : `<span class="sp-acts">${s.task || s.scope === SOURCE.shared ? '' : `<button data-sp="${ACT.edit}" title="Edit">${EDIT_ICON}</button>`}<button data-sp="${ACT.newTerminal}" title="Run in a new terminal (Ctrl+Enter)">${NEW_TERMINAL_ICON}</button></span>`}
+    ${pick.for ? '' : `<span class="sp-acts">${s.task || s.scope === SOURCE.shared ? '' : `<button data-sp="${ACT.edit}" title="Edit">${EDIT_ICON}</button>`}${isPrompt(s) ? '' : `<button data-sp="${ACT.newTerminal}" title="Run in a new terminal (Ctrl+Enter)">${NEW_TERMINAL_ICON}</button>`}</span>`}
   </div>`;
 }
 
@@ -161,7 +177,7 @@ function render() {
     html += q ?`<div class="sp-empty">No snippet or task matches. <b>Enter</b> saves “${escapeHtml(q)}” as a new snippet.</div>`
       : '<div class="sp-empty">No snippets yet. Make one with New, or use “Save the last command as a snippet” in a terminal’s menu.</div>';
   }
-  listEl.innerHTML = html;
+  listEl.innerHTML = html + leftOutHtml();
   listEl.querySelector(`${ROW}.${SELECTED}`)?.scrollIntoView({ block: 'nearest' });
   placeAgain(pop);
 }
@@ -192,17 +208,20 @@ input.addEventListener('input', () => {
 });
 
 input.addEventListener('keydown', e => {
-  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+  const next = cursorAfterKey(pick.cursor, pick.shown.length, e.key);
+  if (next !== null) {
     e.preventDefault();
-    pick.cursor = Math.max(0, Math.min(pick.shown.length - 1, pick.cursor + (e.key === 'ArrowDown' ? 1 : -1)));
-    render();
+    // Only the mark moves: drawing the list again and placing it again on every key made it flash.
+    pick.cursor = next;
+    markRow(/** @type {NodeListOf<HTMLElement>} */ (listEl.querySelectorAll(ROW)), next, SELECTED);
   } else if (e.key === 'Enter') {
     e.preventDefault();
     const q = input.value.trim();
     if (!pick.shown.length) {
       if (!q || pick.for) return;
       closePopover(pop);
-      setTimeout(() => editSnippet({ command: q }));
+      const tab = focusedTab();
+      setTimeout(() => editSnippet({ command: q, kind: kindFor(tab ? runningAgent(tab) : null) }));
       return;
     }
     run(pick.cursor, e.ctrlKey ? RUN_MODE.newTerminal : e.altKey ? RUN_MODE.typeOnly : RUN_MODE.focused);

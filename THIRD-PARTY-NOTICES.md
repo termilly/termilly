@@ -4,20 +4,29 @@ Termilly includes the components below, each under its own license. Termilly its
 
 | Component | Version | License | Where |
 |---|---|---|---|
-| [xterm.js](https://github.com/xtermjs/xterm.js) (`@xterm/xterm`) | 6.0.0 | MIT | `wwwroot/lib/xterm.js`, `xterm.css` |
+| [xterm.js](https://github.com/xtermjs/xterm.js) (`@xterm/xterm`) | 6.0.0, patched (see below) | MIT | `wwwroot/lib/xterm.js`, `xterm.css` |
 | `@xterm/addon-fit` | 0.11.0 | MIT | `wwwroot/lib/addon-fit.js` |
 | `@xterm/addon-unicode11` | 0.8.0 | MIT | `wwwroot/lib/addon-unicode11.js` |
 | `@xterm/addon-webgl` | 0.19.0 | MIT | `wwwroot/lib/addon-webgl.js` |
 | `@xterm/addon-image`, with node-sixel, inwasm and xterm-wasm-parts inside | 0.9.0 | MIT | `wwwroot/lib/addon-image.js` |
 | [highlight.js](https://highlightjs.org) | 11.10.0 | BSD-3-Clause | `wwwroot/lib/highlight.min.js` |
 | [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) | 1.4.4 | MIT | `wwwroot/lib/qrcode.js` |
+| Codex badge: OpenAI's mark as an SVG path, from [Orca](https://github.com/stablyai/orca) | - | MIT | `wwwroot/js/badgeicons.js` (`BADGE_VECTORS`) |
+| GitHub Copilot badge: GitHub's mark as an SVG path, from [Octicons](https://github.com/primer/octicons) | - | MIT | `wwwroot/js/badgeicons.js` (`BADGE_VECTORS`) |
+| Discord's mark as an SVG path, from [Simple Icons](https://github.com/simple-icons/simple-icons) | - | CC0-1.0; the mark is a trademark of Discord Inc. | `wwwroot/js/ui.js` (`ICONS.discord`) |
+| LinkedIn's, Reddit's and Product Hunt's marks as SVG paths, from [Simple Icons](https://github.com/simple-icons/simple-icons) | - | CC0-1.0; the marks are trademarks of LinkedIn Corp., Reddit Inc. and Product Hunt | `wwwroot/js/ui.js` (`ICONS.linkedin`, `ICONS.reddit`, `ICONS.productHunt`) |
 | [YamlDotNet](https://github.com/aaubry/YamlDotNet) | 16.3.0 | MIT | `YamlDotNet.dll` |
 | System.IO.Ports, Microsoft.Extensions.DependencyInjection ([.NET](https://github.com/dotnet/runtime)) | 10.0 | MIT | `System.IO.Ports.dll`, `Microsoft.Extensions.DependencyInjection*.dll` |
 | [Windows Terminal's ConPTY](https://github.com/microsoft/terminal) (`Microsoft.Windows.Console.ConPTY`) | 1.25.260930003 | MIT | Windows: `conpty\conpty.dll`, `conpty\x64\OpenConsole.exe` |
 | [WebView2 SDK](https://www.nuget.org/packages/Microsoft.Web.WebView2) (`Microsoft.Web.WebView2`) | 1.0.4258.31 | BSD-3-Clause style (below) | Windows: `Microsoft.Web.WebView2.*.dll`, `WebView2Loader.dll` |
 | Windows SDK projection (`Microsoft.Windows.SDK.NET.dll`, `WinRT.Runtime.dll`) | 10.0.19041 | Microsoft (CsWinRT: MIT) | Windows |
 | [Photino.NET](https://github.com/tryphotino/photino.NET) and Photino.Native | 4.0.16, 4.0.22 | Apache-2.0 | Linux: `Photino.NET.dll`, `Photino.Native.so` |
+| [Geist and Geist Mono](https://github.com/vercel/geist-font) fonts | 1.9.2 | SIL Open Font License 1.1, **not** Apache-2.0 | `fonts/Geist`, `fonts/Geist Mono` (license in each: `OFL.txt`) |
+| [DM Sans](https://github.com/googlefonts/dm-fonts) font | 4.004 | SIL Open Font License 1.1, **not** Apache-2.0 | `fonts/DM Sans` (license: `OFL.txt`) |
+| [JetBrains Mono NL](https://github.com/JetBrains/JetBrainsMono) font | 2.304 | SIL Open Font License 1.1, **not** Apache-2.0 | `fonts/JetBrains Mono NL` (license: `OFL.txt`) |
 | Notification sounds, from [Pixabay](https://pixabay.com) (below) | - | Pixabay Content License, **not** Apache-2.0 | `wwwroot/sounds/ping-1.mp3` to `ping-5.mp3` |
+
+**xterm.js patch.** `wwwroot/lib/xterm.js` is 6.0.0 with one change in mouse reporting: a drag that stays in the cell where the button was pressed is not reported, as XTerm specifies for button-event tracking. Without it, a click in tmux with mouse mode on often selects (and copies) the character under the mouse. Drop the patch when upgrading to an xterm.js release that has the fix upstream.
 
 **Installed alongside, not part of Termilly:** the full Windows setup carries Microsoft's own installers for the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com) (MIT, with Microsoft's installer terms) and the [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) (Microsoft Software License Terms), unchanged and signed by Microsoft, and runs them only if they're missing. On Linux, .NET and WebKitGTK come from the distribution's packages.
 
@@ -29,6 +38,8 @@ Used by the components marked MIT above, under these copyright notices:
 - node-sixel, inwasm and xterm-wasm-parts (inside addon-image): Copyright (c) 2019, 2021 Joerg Breitbart
 - Code from VS Code inside xterm.js and addon-image: Copyright (c) Microsoft Corporation
 - qrcode-generator: Copyright (c) 2009 Kazuhiko Arase. The word "QR Code" is a registered trademark of DENSO WAVE INCORPORATED.
+- Orca (the Codex badge's path): Copyright (c) 2026 Lovecast Inc. The OpenAI logo is a trademark of OpenAI.
+- Octicons (the GitHub Copilot badge's path): Copyright (c) 2026 GitHub Inc. The GitHub logo is a trademark of GitHub.
 - YamlDotNet: Copyright (c) 2008, 2009, 2010, 2011, 2012, 2013, 2014 Antoine Aubry and contributors
 - .NET libraries, ConPTY and CsWinRT: Copyright (c) Microsoft Corporation and contributors
 

@@ -7,7 +7,7 @@ import { showMenu, DROPDOWN_MENU } from './popups.js';
 import { escapeHtml, badgeHtml, ICONS } from './ui.js';
 import { targetOf } from './dom.js';
 import { agentKind } from './agentkinds.js';
-import { ROUNDS, fitPlan, reviewersFor, namesOf } from './todoplan.js';
+import { ROUNDS, fitPlan, reviewersFor } from './todoplan.js';
 
 /** @typedef {import('./todoplan.js').ImplementPlan} ImplementPlan */
 
@@ -24,23 +24,11 @@ const ARROW = Object.freeze({
  * @typedef {object} PlanAgents
  * @property {readonly string[]} agents the agents that can do the work
  * @property {readonly string[]} reviewers the agents that can review (empty: nobody is offered)
- * @property {(plan: ImplementPlan) => string} [hint] what a review does, under the rounds; the card's own when left out
+ * @property {(plan: ImplementPlan) => string} [hint] what a review does, under the rounds; nothing when left out (Implement's card)
  */
 
 /** An agent, as the rows name it: its badge and name. @param {string} kind */
 const agentHtml = kind => `${badgeHtml({ icon: agentKind(kind).icon })}<span>${escapeHtml(agentKind(kind).name)}</span>`;
-
-/**
- * What a review does, as Implement's card says it.
- * @param {ImplementPlan} plan
- */
-function cardHint(plan) {
-  const many = plan.reviewers.length > 1;
-  const who = namesOf(plan.reviewers);
-  return plan.rounds > 1
-    ? `What ${who} ${many ? 'find' : 'finds'} goes back to ${agentKind(plan.by).name}, ${plan.rounds} rounds at most. Then it comes to you.`
-    : `${who} ${many ? 'review' : 'reviews'} once. What ${many ? 'they find' : 'it finds'} comes to you with the work.`;
-}
 
 /**
  * The row choosing who does the work: a button that opens the agents, or with one agent, just its name.
@@ -57,7 +45,7 @@ function byHtml(plan, agents) {
  * The rows for reviewers and rounds: nothing when nobody can review, and no rounds until somebody does.
  * @param {ImplementPlan} plan
  * @param {readonly string[]} can the agents that can review this plan's work
- * @param {(plan: ImplementPlan) => string} hint
+ * @param {((plan: ImplementPlan) => string) | undefined} hint
  */
 function reviewHtml(plan, can, hint) {
   if (!can.length) return '';
@@ -68,7 +56,7 @@ function reviewHtml(plan, can, hint) {
         <button type="button" data-plan="${PLAN.more}" title="One more round" ${plan.rounds >= ROUNDS.max ? 'disabled' : ''}>${ARROW.up}</button>
         <button type="button" data-plan="${PLAN.fewer}" title="One round fewer" ${plan.rounds <= ROUNDS.min ? 'disabled' : ''}>${ARROW.down}</button>
       </span></span>
-      <p class="tc-hint">${escapeHtml(hint(plan))}</p></div></div>` : '';
+      ${hint ? `<p class="tc-hint">${escapeHtml(hint(plan))}</p>` : ''}</div></div>` : '';
   return `<div class="tc-row top"><span class="tc-label">Reviewed by</span><div class="tc-pick">${chips}${add}</div></div>${rounds}`;
 }
 
@@ -79,7 +67,7 @@ function reviewHtml(plan, can, hint) {
  * @param {{ review?: boolean }} [show] review false: the By row only
  */
 export function planRowsHtml(plan, options, { review = true } = {}) {
-  return byHtml(plan, options.agents) + (review ? reviewHtml(plan, reviewersFor(plan.by, options.reviewers), options.hint ?? cardHint) : '');
+  return byHtml(plan, options.agents) + (review ? reviewHtml(plan, reviewersFor(plan.by, options.reviewers), options.hint) : '');
 }
 
 /**

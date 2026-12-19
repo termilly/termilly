@@ -13,6 +13,8 @@ internal static class AgentSources
     public const string Poll = "poll";
     /// <summary>Set by the page, not an agent: an output alert or a trigger (AgentStates.Attention).</summary>
     public const string Alert = "alert";
+    /// <summary>Set by the page: what an agent without hooks tells its terminal itself (js/agentstatus.js).</summary>
+    public const string Program = "program";
 }
 
 internal static partial class FromPage
@@ -21,6 +23,27 @@ internal static partial class FromPage
     internal sealed record TaskStop(string Id = "", string? Task = null) : IPageMessage
     {
         public static string Type => "agent:taskStop";
+    }
+
+    /// <summary>
+    /// The background tasks' output files the page shows live (its task viewer and task windows): these are followed
+    /// from now on, and no others (TaskOutputFeed).
+    /// </summary>
+    internal sealed record TaskOutputWatch(IReadOnlyList<string>? Paths = null) : IPageMessage
+    {
+        public static string Type => "agent:taskOutputWatch";
+    }
+
+    /// <summary>A followed output file's text just before byte <paramref name="Before"/>, for its preview (TaskOutputFeed).</summary>
+    internal sealed record TaskOutputEarlier(string? Path = null, long Before = 0) : IPageMessage
+    {
+        public static string Type => "agent:taskOutputEarlier";
+    }
+
+    /// <summary>A followed output file's end again, then each piece added (TaskOutputFeed).</summary>
+    internal sealed record TaskOutputLatest(string? Path = null) : IPageMessage
+    {
+        public static string Type => "agent:taskOutputLatest";
     }
 
     /// <summary>Claude Code's hook on a server, reported through the terminal (shell/remote/termilly-hook.sh).</summary>
@@ -53,6 +76,50 @@ internal static partial class FromPage
         public static string Type => "codex:models";
     }
 
+    /// <summary>
+    /// A model was picked for Codex on this computer in the status bar's picker, with its effort (null: the model's
+    /// own): new sessions start with them too, as after a pick in Codex's own /model list.
+    /// </summary>
+    internal sealed record CodexModelPicked(string Model = "", string? Effort = null) : IPageMessage
+    {
+        public static string Type => "codex:model-picked";
+    }
+
+    /// <summary>
+    /// An agent that reports without hooks (OpenCode) changed state in a terminal (AgentStates), in its session when
+    /// known: heard as a hook's event is, for a team member's turns and its token use. Replaced: its own /new moved it on
+    /// from the session it was in.
+    /// </summary>
+    internal sealed record AgentReported(string Id, string Agent, string? Session, string State, bool Replaced) : IPageMessage
+    {
+        public static string Type => "agent:reported";
+    }
+
+    /// <summary>
+    /// An agent's approval as the page read it off the terminal's screen, for one that asks with no hook
+    /// (AgentDefinition.AsksOnScreen). Asking: it waits on the approval, with the command it would run when it shows one;
+    /// else the approval it showed has gone, answered, and it works on.
+    /// </summary>
+    internal sealed record ScreenAsked(string Id = "", string Agent = "", string? Session = null, string? Command = null, bool Asking = false) : IPageMessage
+    {
+        public static string Type => "agent:screenAsked";
+    }
+
+    /// <summary>The status bar's model picker wants the models GitHub Copilot's account may use.</summary>
+    internal sealed record CopilotModelsAsk : IPageMessage
+    {
+        public static string Type => "copilot:models";
+    }
+
+    /// <summary>
+    /// "Allow everything" turned on or off for a terminal: its agent runs every command without asking (IAllowEverything).
+    /// The page sends it again for a terminal it restores with it on.
+    /// </summary>
+    internal sealed record AllowEverything(string Id = "", bool On = false) : IPageMessage
+    {
+        public static string Type => "agent:allowEverything";
+    }
+
     /// <summary>The page's answer to what the host asked it (<see cref="ToPage.PageCall"/>): a result, or an error.</summary>
     internal sealed record ApiResult(string? RequestId = null, JsonElement? Result = null, string? Error = null) : IPageMessage
     {
@@ -69,6 +136,25 @@ internal static partial class ToPage
         public static string Type => "agent:tasks";
     }
 
+    /// <summary>
+    /// What a followed task output file says (TaskOutputFeed): its end when it's first followed, was rewritten or was
+    /// asked for again (Reset: the page drops what it had), then each piece added to it. At: the byte in the file the
+    /// text starts at.
+    /// </summary>
+    internal sealed record TaskOutput(string Path, string Text, bool Reset, long At) : IHostMessage
+    {
+        public static string Type => "agent:taskOutput";
+    }
+
+    /// <summary>
+    /// A followed output file's text before what the page has (TaskOutputEarlier): from byte At, a line's start, up to
+    /// byte Before. At 0 is the file's start.
+    /// </summary>
+    internal sealed record TaskOutputEarlier(string Path, string Text, long At, long Before) : IHostMessage
+    {
+        public static string Type => "agent:taskOutputEarlier";
+    }
+
     /// <summary>An agent's state from polling `claude agents` (no hooks in that terminal).</summary>
     internal sealed record PolledAgent(string Id, string State, string? Message, string? Session) : IHostMessage
     {
@@ -81,10 +167,14 @@ internal static partial class ToPage
     /// An agent's state from one of its hooks; <see cref="Target"/> is the file or command it works on, and
     /// <see cref="Folder"/> (SessionStart) the folder its session belongs to, where it resumes, and <see cref="Prompt"/>
     /// (UserPromptSubmit) what the user sent, for My prompts. <see cref="Agent"/> is which agent it is: claude or codex.
+    /// <see cref="Remote"/>: it reported through the terminal (a server, WSL), not on this PC, so it may be signed in to
+    /// another account than this PC's Claude Code. <see cref="Command"/>: the shell command it asks the user to allow
+    /// (PermissionRequest), exactly, for the permission dialog. <see cref="Reply"/>: the whole last reply (Stop) when
+    /// <see cref="Message"/> is cut, for the notification center.
     /// </summary>
     internal sealed record HookedAgent(
         string Id, string State, string Event, string? Tool, string? Message, string? Reason, string? Session, string? Target,
-        string? Folder, string? Prompt = null, string Agent = AgentKinds.Claude) : IHostMessage
+        string? Folder, string? Prompt = null, string Agent = AgentKinds.Claude, bool Remote = false, string? Command = null, string? Reply = null) : IHostMessage
     {
         public static string Type => "agent";
 
@@ -110,8 +200,13 @@ internal static partial class ToPage
         public static string Type => "claude:usage";
     }
 
-    /// <summary>The account's plan limits (not the terminal's): the page shows them on every Claude terminal.</summary>
-    internal sealed record LimitsReport(PlanWindow? FiveHour, PlanWindow? SevenDay) : IHostMessage
+    /// <summary>
+    /// Claude plan limits: a terminal's, from its Claude's status line (<see cref="Id"/>), or, with no id, the ones the
+    /// refresh read for the account signed in on this PC. Accounts differ between terminals (another machine, a switch
+    /// after one ran out), and the status line doesn't say which, so each terminal shows its own, for as long as
+    /// <see cref="Session"/> is the session it runs: the next may be signed in to another account.
+    /// </summary>
+    internal sealed record LimitsReport(string? Id, string? Session, PlanWindow? FiveHour, PlanWindow? SevenDay) : IHostMessage
     {
         public static string Type => "claude:limits";
     }
@@ -124,14 +219,35 @@ internal static partial class ToPage
 
     /// <summary>The models Codex offers (its /model list), for the status bar's model picker.</summary>
     /// <param name="Default">The model a new session starts with (Codex says which it runs only with its first reply).</param>
-    internal sealed record CodexModelList(IReadOnlyList<CodexModel> Models, string? Default) : IHostMessage
+    /// <param name="Effort">The reasoning effort config.toml sets for every session; null for each model's own default.</param>
+    internal sealed record CodexModelList(IReadOnlyList<CodexModel> Models, string? Default, string? Effort) : IHostMessage
     {
         public static string Type => "codex:models";
     }
 
-    internal sealed record PlanReport(string? Subscription, string? AuthMethod) : IHostMessage
+    /// <summary>The models GitHub Copilot's account may use, as its newest session said (CopilotUsage.cs); none when none has.</summary>
+    internal sealed record CopilotModelList(IReadOnlyList<string> Models) : IHostMessage
+    {
+        public static string Type => "copilot:models";
+    }
+
+    /// <summary>
+    /// The account signed in to Claude Code on this PC (`claude auth status`): its plan's name, how it signs in, its
+    /// organization's id and how it pays (<see cref="ClaudeAccount.Billings"/>). Terminals on this PC run on it.
+    /// </summary>
+    internal sealed record PlanReport(string? Subscription, string? AuthMethod, string? Org = null, string? Billing = null) : IHostMessage
     {
         public static string Type => "claude:plan";
+    }
+
+    /// <summary>
+    /// The account a server's or WSL's Claude in a terminal runs on, sent once its session starts: its organization's id,
+    /// how it pays, its plan's name, and the machine it runs on (what the terminal shares limits with when the
+    /// organization can't be told). Terminals on one organization share its plan limits (js/planchoice.js).
+    /// </summary>
+    internal sealed record AccountReport(string Id, string? Session, string? Org, string? Billing, string? Plan, string? Machine) : IHostMessage
+    {
+        public static string Type => "claude:account";
     }
 
     /// <summary>Claude's own cost for the session (its status line).</summary>
@@ -140,10 +256,19 @@ internal static partial class ToPage
         public static string Type => "claude:cost";
     }
 
-    /// <summary>Claude Code's own context figures for this terminal's session; the page prefers them to the transcript's.</summary>
-    internal sealed record ContextReport(string Id, string? Session, double Used, long Size, long? Tokens) : IHostMessage
+    /// <summary>
+    /// Claude Code's own context figures for this terminal's session, and its model; the page prefers them to the
+    /// transcript's, and on a server they're all there is.
+    /// </summary>
+    internal sealed record ContextReport(string Id, string? Session, double Used, long Size, long? Tokens, string? Model = null) : IHostMessage
     {
         public static string Type => "claude:context";
+    }
+
+    /// <summary>The effort level Claude Code's status line says this terminal's session runs at (EffortLevels).</summary>
+    internal sealed record EffortReport(string Id, string? Session, string Effort) : IHostMessage
+    {
+        public static string Type => "claude:effort";
     }
 
     /// <summary>The line to type on a server, and the installer it then reads (js/remotehost.js).</summary>

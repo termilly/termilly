@@ -29,6 +29,7 @@ import { restoreFocus } from '../panes.js';
  * @property {(e: MouseEvent) => unknown} [click] Clicks on its own controls; true (or a value) when handled.
  * @property {(e: Event) => unknown} [change] Changes to its own fields; true when handled.
  * @property {(e: Event) => unknown} [input] Typing in its own fields.
+ * @property {(e: KeyboardEvent) => unknown} [key] Keys pressed in its own controls; true when handled.
  * @property {(key: string) => void} [changed] After the page saved a setting from a shared control ('group.key').
  */
 
@@ -38,11 +39,14 @@ export const SECTION = Object.freeze({
   appearanceBackground: 'appearance-background',
   appearanceText: 'appearance-text',
   appearanceLayout: 'appearance-layout',
+  appearanceAgents: 'appearance-agents',
   terminal: 'terminal',
+  agents: 'agents',
   notifications: 'notifications',
   ssh: 'ssh',
   serial: 'serial',
   workspaces: 'workspaces',
+  teams: 'teams',
   actions: 'actions',
   changes: 'changes',
   privacy: 'privacy',
@@ -62,7 +66,7 @@ export const button = /** @type {HTMLElement} */ (document.getElementById('setti
  * The open (or last open) section.
  * @type {{ current: string }}
  */
-export const page = { current: SECTION.appearance };
+export const page = { current: SECTION.workspaces };
 
 /** Global shortcuts another app already owns (the host couldn't register them); their rows say so. */
 export const takenChords = new Set();

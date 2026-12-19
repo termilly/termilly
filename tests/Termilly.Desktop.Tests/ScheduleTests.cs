@@ -122,6 +122,62 @@ public sealed class ScheduleTests
         Assert.Equal(code, (await runner.RunAsync(job)).ExitCode);
     }
 
+    /// <summary>More than any command line holds, with what shells trip over, read back from the program's input.</summary>
+    [Theory]
+    [InlineData("powershell.exe", ProfileIcons.PowerShell)]
+    [InlineData("cmd.exe", ProfileIcons.Cmd)]
+    public async Task ALongInputReachesTheProgramWhole(string shell, string icon)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+        var text = string.Concat(Enumerable.Repeat("a \"quoted\" 100% & 'line' \u010d\n", 4000));
+        var id = Guid.NewGuid().ToString("N");
+        var copy = Path.Combine(Path.GetTempPath(), $"termilly input {id}.txt");
+        // A program that only writes down what it was given, through cmd so the bytes stay as they came.
+        var profile = Profile(shell, icon);
+        var command = RunInput.Feed(id, text, "findstr /n .", profile);
+        try
+        {
+            using var runner = new ScheduleRunner(PseudoTerminal.Start);
+            var redirected = icon == ProfileIcons.Cmd ? $"{command} > \"{copy}\"" : $"{command} | Set-Content -Encoding UTF8 '{copy}'";
+            var job = new ScheduleJob(id, new PtyOptions(OneShot.CommandLine(profile, redirected), ScheduleRunner.Columns, ScheduleRunner.Rows), TimeSpan.FromSeconds(60));
+            Assert.Equal(0, (await runner.RunAsync(job)).ExitCode);
+            var lines = await File.ReadAllLinesAsync(copy);
+            Assert.Equal(4000, lines.Length);
+            Assert.StartsWith("1:a \"quoted\" 100% & 'line' ", lines[0].TrimStart('\uFEFF'));
+        }
+        finally
+        {
+            RunInput.Forget(id);
+            File.Delete(copy);
+        }
+        Assert.False(File.Exists(RunInput.PathOf(id)));
+    }
+
+    [Fact]
+    public void APathWithAnyApostropheStaysOneWordInPowerShell() =>
+        Assert.Equal("'C:/O''Neil/O’’Neil'", AskingRun.Quote("C:/O'Neil/O’Neil", ProfileIcons.PowerShell));
+
+    [Fact]
+    public void EachShellReadsTheInputItsOwnWay()
+    {
+        var path = RunInput.PathOf("r1");
+        try
+        {
+            Assert.Equal($"claude < \"{path}\"", RunInput.Feed("r1", "x", "claude", Profile("cmd.exe", ProfileIcons.Cmd)));
+            Assert.EndsWith("| claude", RunInput.Feed("r1", "x", "claude", Profile("pwsh.exe", ProfileIcons.PowerShell)));
+            Assert.Equal($"claude < '{path.Replace('\\', '/')}'", RunInput.Feed("r1", "x", "claude", Profile("bash", ProfileIcons.Bash)));
+            Assert.Equal($"claude < \"$(wslpath '{path.Replace('\\', '/')}')\"", RunInput.Feed("r1", "x", "claude", Profile("wsl.exe", ProfileIcons.Wsl, ProfileSources.Wsl)));
+            Assert.Throws<NotSupportedException>(() => RunInput.Feed("r1", "x", "claude", Profile("ssh h", ProfileIcons.Ssh, ProfileSources.Ssh)));
+        }
+        finally
+        {
+            RunInput.Forget("r1");
+        }
+    }
+
     [Fact]
     public async Task ARunThatWorkedEndsWithZero()
     {

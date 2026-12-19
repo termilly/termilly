@@ -53,6 +53,8 @@ internal static class Uninstallation
         Shell.Delete(Shell.DesktopShortcut(all));
         Shell.RemoveExplorerMenu(all);
         Shell.RemoveFromPath(all, Path.Combine(dir, InstalledFiles.Bin));
+        // Before setup's key goes: it lists the fonts setup installed.
+        BundledFonts.OnWindows(all).RemoveInstalled();
         using (var root = RegistryKey.OpenBaseKey(all ? RegistryHive.LocalMachine : RegistryHive.CurrentUser, RegistryView.Registry64))
         {
             root.DeleteSubKeyTree(InstalledTermilly.UninstallKey, throwOnMissingSubKey: false);

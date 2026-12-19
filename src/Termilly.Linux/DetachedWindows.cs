@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Termilly.Desktop;
 using Termilly.Desktop.Messaging;
 
 namespace Termilly.Linux;
@@ -125,7 +126,8 @@ internal static class DetachedWindows
     /// What a window's title bar (the page's header) asks, for the window window.open named <paramref name="name"/>:
     /// minimize, maximize or restore, move, resize from an edge, or come to the front.
     /// </summary>
-    public static void Act(string? name, string? action, string? edge)
+    /// <param name="by">For a grow, how much taller, in the page's pixels.</param>
+    public static void Act(string? name, string? action, string? edge, double? by)
     {
         if (Open.Values.FirstOrDefault(o => o.Name == name) is not { } opened)
         {
@@ -151,6 +153,9 @@ internal static class DetachedWindows
                 break;
             case WindowActions.Focus:
                 gtk_window_present(window);
+                break;
+            case WindowActions.Grow when by is { } more && gtk_window_is_maximized(window) == 0:
+                GrowTaller(window, more * _zoom);
                 break;
             case WindowActions.OnTop:
             case WindowActions.NotOnTop:
@@ -307,6 +312,24 @@ internal static class DetachedWindows
         return 1;
     }
 
+    /// <summary>
+    /// The window <paramref name="by"/> pixels taller, kept within the work area of the monitor it's on (WindowGrowth).
+    /// Wayland may keep it where it is: it places windows itself.
+    /// </summary>
+    private static void GrowTaller(IntPtr window, double by)
+    {
+        gtk_window_get_position(window, out var x, out var y);
+        gtk_window_get_size(window, out var width, out var height);
+        var monitor = gdk_display_get_monitor_at_point(gdk_display_get_default(), x + TitleBarInset, y + TitleBarInset);
+        gdk_monitor_get_workarea(monitor, out var area);
+        var grown = WindowGrowth.Taller(new VerticalSpan(y, height), Math.Round(by), new VerticalSpan(area.Y, area.Height));
+        if ((int)grown.Top != y)
+        {
+            gtk_window_move(window, x, (int)grown.Top);
+        }
+        gtk_window_resize(window, width, (int)grown.Height);
+    }
+
     private static bool OnAMonitor(int x, int y)
     {
         var display = gdk_display_get_default();
@@ -339,6 +362,9 @@ internal static class DetachedWindows
     [DllImport(Gdk)] private static extern int gdk_display_get_n_monitors(IntPtr display);
     [DllImport(Gdk)] private static extern IntPtr gdk_display_get_monitor(IntPtr display, int index);
     [DllImport(Gdk)] private static extern void gdk_monitor_get_geometry(IntPtr monitor, out GdkRectangle area);
+    [DllImport(Gdk)] private static extern void gdk_monitor_get_workarea(IntPtr monitor, out GdkRectangle area);
+    [DllImport(Gdk)] private static extern IntPtr gdk_display_get_monitor_at_point(IntPtr display, int x, int y);
+    [DllImport(Gtk)] private static extern void gtk_window_resize(IntPtr window, int width, int height);
     [DllImport(Gtk)] private static extern void gtk_window_set_title(IntPtr window, [MarshalAs(UnmanagedType.LPUTF8Str)] string title);
     [DllImport(Gtk)] private static extern void gtk_window_present(IntPtr window);
     [DllImport(Gtk)] private static extern void gtk_container_add(IntPtr container, IntPtr widget);

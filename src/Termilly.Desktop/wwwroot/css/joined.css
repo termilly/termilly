@@ -1,0 +1,29 @@
+/* Normal with no gaps (Settings › Appearance › Layout › Gaps between panels, js/panelgaps.js): the sidebar, the
+   terminals and the tools beside them meet on a 1px line, square, as Minimal's do. The terminals' and tools' part is
+   Minimal's own rules (minimal.css, which name both); here is what only Normal has. */
+
+body[data-panels="joined"]:not([data-layout="minimal"]) { --gap: var(--hairline); --in-use-edge: var(--accent); }
+
+/* The lines are the body showing through: under the title bar, beside the sidebar, between the toolbars. */
+body[data-panels="joined"]:not([data-layout="minimal"]) #app-body { padding: var(--hairline) 0 0; background: var(--border); }
+body[data-panels="joined"]:not([data-layout="minimal"]) #sidebar { border: 0; border-radius: 0; box-shadow: none; }
+/* With no frame, what is in the sidebar is as wide as the sidebar (sidebar.css leaves the frame's 2px). */
+body[data-panels="joined"]:not([data-layout="minimal"]) .side-open { width: var(--sidebar-width); }
+/* So are the rows, less the 6px at the left and the scrollbar's room at the right: a Full row highlight (sidebarmark.css) then ends on the line. */
+body[data-panels="joined"]:not([data-layout="minimal"]) .side-list > :is(.ws-item, .mc-item, .mc-add) { width: calc(var(--sidebar-width) - 6px - var(--side-right)); }
+body[data-panels="joined"]:not([data-layout="minimal"]) .bar-dock[data-side="bottom"] { margin: 0; }
+body[data-panels="joined"]:not([data-layout="minimal"]) .bar-dock { background: var(--bg); }
+
+/* The line beside the sidebar is too thin to grab: its handle reaches 3px either side, and the line itself turns
+   accent under the mouse, as a divider's does. */
+body[data-panels="joined"]:not([data-layout="minimal"]) #sidebar-gap { z-index: 6; }
+body[data-sidebar="open"][data-panels="joined"]:not([data-layout="minimal"]) #sidebar-gap::before { content: ""; position: absolute; inset: 0 -3px; }
+body[data-panels="joined"]:not([data-layout="minimal"]) #sidebar-gap::after { left: 0; width: var(--hairline); border-radius: 0; }
+
+/* Square panels have square title bars. */
+body[data-panels="joined"]:not([data-layout="minimal"]) :is(.notepad-panel, .clips-panel, .files-panel, .inbox-panel) > .files-head { border-radius: 0; }
+
+/* A see-through window or a picture behind it (backgrounds.css): the body covers nothing, and the line beside the
+   sidebar is the gap's own, as the terminals' dividers are. */
+:root:is([data-see-through], [data-backdrop]) body[data-panels="joined"]:not([data-layout="minimal"]) #app-body { background: transparent; }
+:root:is([data-see-through], [data-backdrop]) body[data-panels="joined"]:not([data-layout="minimal"]) #sidebar-gap { background: var(--border); }

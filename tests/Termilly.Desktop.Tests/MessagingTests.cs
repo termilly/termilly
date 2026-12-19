@@ -71,7 +71,7 @@ public sealed class MessagingTests
     [Fact]
     public void The_host_writes_the_type_first_then_the_fields_by_their_page_names()
     {
-        Assert.Equal("""{"type":"output","id":"t1","data":"hi"}""", HostMessage.Json(new ToPage.Output("t1", "hi"), Options));
+        Assert.Equal("""{"type":"output","id":"t1","data":"hi","sequence":1}""", HostMessage.Json(new ToPage.Output("t1", "hi", 1), Options));
         Assert.Equal("""{"type":"agents:next"}""", HostMessage.Json(new ToPage.AgentsNext(), Options));
         Assert.Equal("""{"type":"busy","id":"t1","busy":true,"name":"npm","interactive":false}""",
             HostMessage.Json(new ToPage.Busy("t1", true, "npm", false), Options));
@@ -89,11 +89,6 @@ public sealed class MessagingTests
         Assert.Equal((false, "a.txt", "denied"), ((bool)failed["ok"]!, failed["file"]!.ToString(), failed["message"]!.ToString()));
         Assert.True((bool)Written(new ToPage.FilesDone("r1", null))["ok"]!);
 
-        // A stopped recording or log still says path: null, which the page reads as "not recording".
-        var stopped = Written(new ToPage.LogStopped("t1"));
-        Assert.True(stopped.ContainsKey("path"));
-        Assert.Null(stopped["path"]);
-        Assert.True(Written(new ToPage.RecFailed("t1", "disk full")).ContainsKey("path"));
         Assert.True((bool)Written(new ToPage.RegeneratedCode("ABCD"))["regenerated"]!);
         Assert.True((bool)Written(new ToPage.UpdateChecking())["checking"]!);
     }

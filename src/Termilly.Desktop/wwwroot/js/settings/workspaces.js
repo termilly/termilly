@@ -1,5 +1,5 @@
 // @ts-check
-// Settings › Workspaces: background shells, what comes back at start, and what Minimize and Close do.
+// Settings › General (the section's id is still workspaces): background shells, what comes back at start, and what Minimize and Close do.
 
 import { PAGE } from '../protocol.js';
 import { send, request, sys, SYSTEM_NAME } from '../host.js';
@@ -68,10 +68,39 @@ async function turnOff() {
   saveNow(); // quitting at once must find it off, or the shells would stay
 }
 
+/** What comes back when Termilly starts, and that choice's buttons in Settings. */
+const RESTORE = 'session.restore';
+const RESTORE_OPTION = `.seg[data-setting="${RESTORE}"] [data-value]`;
+
+/**
+ * Whether a click picks Fresh while the workspaces are still kept: the one choice that loses something for good.
+ * @param {MouseEvent} e
+ */
+function picksFresh(e) {
+  const option = /** @type {HTMLElement | null} */ (targetOf(e).closest(RESTORE_OPTION));
+  return option?.dataset.value === restoreSession.off && getSetting(RESTORE) !== restoreSession.off;
+}
+
+/**
+ * Sets the start to Fresh, after asking: the next start drops the saved workspaces, and their terminals, output and
+ * To do lists go with them, with nothing kept to bring them back. The workspaces that go are named.
+ */
+async function startFresh() {
+  if (asking) return;
+  asking = true;
+  try {
+    const body = 'The next time Termilly starts, these workspaces are gone for good, with their terminals, output and To do lists.';
+    if (!(await confirmDialog({ title: 'Start fresh next time?', body, confirm: 'Start fresh', items: state.workspaces.map(w => w.name) }))) return;
+    setSetting(RESTORE, restoreSession.off);
+  } finally {
+    asking = false;
+  }
+}
+
 /** @type {import('./page.js').Section} */
 const WORKSPACES = {
   id: SECTION.workspaces,
-  label: 'Workspaces', icon: ICONS.workspaces,
+  label: 'General', icon: ICONS.workspaces,
   html: () => group('', row('Keep shells running when Termilly closes', 'Shells keep running when the window closes or updates.',
       toggle(BACKGROUND_SHELLS))
     + row('Start it when you sign in', `Start the background process when you sign in to ${sys.name}.`, toggle('session.backgroundAtSignIn'))
@@ -88,7 +117,12 @@ const WORKSPACES = {
       + row('Ask before quitting', 'When a command runs, or an agent works or waits for you.',
         toggle('interface.confirmQuit'))),
   // Turning background shells off (after asking) leaves the ones running until Termilly closes; kept, it stays on.
+  // Starting Fresh is asked too: it's saved only once confirmed.
   click(e) {
+    if (picksFresh(/** @type {MouseEvent} */ (e))) {
+      startFresh();
+      return true;
+    }
     if (!targetOf(e).closest(`.switch[data-setting="${BACKGROUND_SHELLS}"]`) || !getSetting(BACKGROUND_SHELLS)) return false;
     turnOff();
     return true;

@@ -1,11 +1,13 @@
 // The Git window's GitHub parts, end to end, against a fake gh (tests/e2e/fakes/gh.mjs): the Issues tab, reading and
 // commenting on an issue, the dot of a failed check on a commit in History, its details with Why? (the failed log),
-// Fix with an agent (a To do task, and an agent started in the repository) and Re-run failed.
+// Fix with an agent (a To do task, and an agent started in the repository) and Re-run failed. Gift a star, too.
 // Run with: npm run e2e (on Linux, under Xvfb; see tests/e2e/harness.mjs).
+// Covers: js/github.js js/githubtext.js js/giftstar.js js/giftstartext.js js/gitissue*.js js/issueimplement.js src/Termilly.App/Features/GitHub*.cs src/Termilly.App/GitHub*.cs
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startApp } from './harness.mjs';
 import { makeRepo } from './repo.mjs';
+import { realpathSync } from 'node:fs';
 import { until, openGit, tab, clickText, confirm } from './gitsteps.mjs';
 
 const RUN_ID = 11;
@@ -21,12 +23,18 @@ const ISSUE = {
 const SEARCH_ROW = { number: 12, title: ISSUE.title, state: 'open', labels: ISSUE.labels, user: ISSUE.author, comments: 0,
   created_at: ISSUE.createdAt, updated_at: ISSUE.updatedAt, html_url: ISSUE.url };
 
+/** Termilly's star, and how gh gives it. */
+const STAR = 'user/starred/termilly/termilly';
+const GIVE_STAR = ['api', '--hostname', 'github.com', '-X', 'PUT', STAR];
+
 /** What gh answers for the repository acme/demo, with one open issue and one failed run on HEAD. @param {string} head */
 function scenario(head) {
   return [
     { prefix: ['auth', 'token'], response: 'gho_fake' },
     { prefix: ['repo', 'view'], response: { json: { nameWithOwner: 'acme/demo', defaultBranchRef: { name: 'main' }, isPrivate: false } } },
     { prefix: ['api', 'user'], response: 'tester' },
+    { args: ['api', '--hostname', 'github.com', STAR], response: { exitCode: 1, stderr: 'gh: Not Found (HTTP 404)' } },
+    { args: GIVE_STAR, response: '' },
     { prefix: ['api', '-X', 'GET', 'search/issues'], response: { json: { total_count: 1, items: [SEARCH_ROW] } } },
     { prefix: ['issue', 'view', '12'], response: { json: ISSUE } },
     { prefix: ['issue', 'comment', '12'], response: '' },
@@ -116,7 +124,8 @@ step('Fix with an agent adds a To do task with the log and starts the agent in t
   await app.click('[data-check-fix]');
   // The call with the task in it: Termilly also runs claude --version on its own, to see that it's installed.
   const call = await until(async () => (await app.agentCalls()).find(c => c.agent === 'claude' && c.args.some(x => x.includes('failing check'))), 'the agent started on the task');
-  assert.equal(call.cwd.replace(/\/+$/, ''), repo.path.replace(/\/+$/, ''));
+  // As the process sees it: real paths (on macOS the temp folder is under /private, through a link).
+  assert.equal(realpathSync(call.cwd), realpathSync(repo.path));
   const task = await app.eval(async t => {
     const { findTaskWhere } = await t.import('todo.js');
     const found = findTaskWhere(x => x.text.startsWith('Fix the failing check'));
@@ -132,4 +141,13 @@ step('Re-run failed asks gh to run the failed jobs again', async () => {
   await app.waitFor('[data-check-rerun]');
   await app.click('[data-check-rerun]');
   await until(() => called(['run', 'rerun', String(RUN_ID)]), 'gh run rerun');
+});
+
+step('Gift a star in the logo\'s menu stars Termilly from the account gh is signed in to', async () => {
+  await app.eval(t => {
+    t.$('#window-statusbar .sb-app').click();
+    Array.from(t.$$('.context-menu .menu-row')).find(row => row.textContent.includes('Gift a star')).click();
+  });
+  await app.waitFor('.toasts .toast', { text: 'You starred Termilly as tester. Thank you!' });
+  assert.ok(await called(GIVE_STAR));
 });

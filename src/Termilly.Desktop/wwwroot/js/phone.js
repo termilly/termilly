@@ -1,16 +1,19 @@
 // @ts-check
 // Termilly on a phone (Features/Phone.cs, phone/app.js, docs/phone.md): what the phones show, sent to the host
 // whenever a terminal or agent changes (the host passes it to each phone that has the app open), and a phone's
-// answer to an agent: Approve, Approve and don't ask again, Reject, or a reply in its own words. The terminal is
-// checked to still be waiting before anything is typed.
+// answer to an agent: Approve, Approve and don't ask again, Allow all from now on, Reject, or a reply in its own words.
+// The terminal is checked to still be waiting before anything is typed.
 
 import { PAGE, HOST } from './protocol.js';
 import { send, onHost } from './host.js';
-import { state, on, wsById, tabTitle, profileOf, activityOf, runningAgent, markSeen, isSsh, BADGES, EVENTS } from './store.js';
+import { listActivityOf } from './listactivity.js';
+import { state, on, emit, wsById, tabTitle, profileOf, runningAgent, markSeen, isSsh, BADGES, EVENTS } from './store.js';
 import { entryDetail, notesForPhone } from './inbox.js';
 import { questionsForPhone, answerQuestion, clearQuestions } from './questions.js';
-import { AGENT_STATE, PROFILE_ICON } from './constants.js';
-import { answerAgent, awaitsPermission, alwaysKey } from './agentanswer.js';
+import { AGENT_STATE } from './constants.js';
+import { answerAgent, awaitsPermission, alwaysKey, NOT_ANSWERED } from './agentanswer.js';
+import { offersAllowAll } from './allowallbutton.js';
+import { memberOffersAllowAll, allowRunFromMember } from './teamallow.js';
 import { debounce } from './util.js';
 import { isProduction } from './environments.js';
 import { screenOf } from './termscreen.js';
@@ -29,25 +32,24 @@ import { hasPrompts } from './myprompts.js';
 import { platform } from './host.js';
 import { agentKind } from './agentkinds.js';
 import { resumingText } from './resuming.js';
-import { agentMarkHtml, BADGE_SIZE } from './ui.js';
+import { badgeMarkHtml, BADGE_SIZE } from './ui.js';
+import { thisKind } from './machines.js';
 
 /** How long changes settle before the phones hear of them. */
 const SEND_AFTER_MS = 300;
 /** What a waiting terminal waits for, as the phone shows it. */
 const WAITING = Object.freeze({ permission: 'permission', question: 'question', attention: 'attention', error: 'error' });
-/** The badge marks the phone draws: the desktop's pixel words as text. */
-const WORDS = { [PROFILE_ICON.serial]: 'COM', [PROFILE_ICON.ssh]: 'SSH', [PROFILE_ICON.wsl]: 'WSL' };
 /**
- * A badge's text for a profile's icon, as the PC's sidebar shows it.
+ * A badge's text for an icon without a picture (badgeicons.js).
  * @param {string} icon
  */
-const badgeOf = icon => /** @type {Record<string, string>} */ (WORDS)[icon] ?? /** @type {Record<string, string>} */ (BADGES)[icon] ?? '>_';
+const badgeOf = icon => /** @type {Record<string, string>} */ (BADGES)[icon] ?? '>_';
 
 /**
  * What a terminal waits for, or null.
  * @param {Tab} tab
  */
-function waitingFor(tab) {
+export function waitingFor(tab) {
   const a = tab.agent;
   if (!a) return null;
   const kind = awaitsPermission(tab) ? WAITING.permission
@@ -55,7 +57,26 @@ function waitingFor(tab) {
     : a.state === AGENT_STATE.attention ? WAITING.attention
     : a.state === AGENT_STATE.error ? WAITING.error : null;
   return kind && { kind, tool: a.tool ?? null, target: a.target ?? null, text: entryDetail(tab), at: a.at,
-    always: kind === WAITING.permission && !!alwaysKey(tab) };
+    always: kind === WAITING.permission && !!alwaysKey(tab), allowAll: offersAllowAll(tab) || memberOffersAllowAll(tab) };
+}
+
+/** The phone's "Allow all from now on" (Features/Phone.cs Choices): the terminal's flag, not a key. */
+const ALLOW_ALL = 'allowAll';
+
+/**
+ * A phone's answer to an agent. "Allow all from now on" turns the terminal's flag on, as its button on the PC does
+ * (js/alloweverything.js), which answers the prompt Yes now; the rest are typed (js/agentanswer.js). A team member's
+ * turns on its whole run without the PC's question, which nobody at the phone would see: the button says what it does.
+ * @param {{ pane?: string, choice?: string, text?: string }} args
+ */
+async function answerFromPhone(args) {
+  if (args.choice !== ALLOW_ALL) return answerAgent(args);
+  const tab = state.tabs.get(args.pane ?? '');
+  if (!tab || tab.exited) throw new Error(NOT_ANSWERED.gone);
+  if (memberOffersAllowAll(tab)) await allowRunFromMember(tab, { ask: false });
+  else if (offersAllowAll(tab)) emit(EVENTS.allowAll, tab);
+  else throw new Error(NOT_ANSWERED.noLongerAsks);
+  return { answered: ALLOW_ALL };
 }
 
 /** @param {Tab} tab */
@@ -63,14 +84,14 @@ function terminalOf(tab) {
   const profile = profileOf(tab);
   const agent = runningAgent(tab);
   const icon = agent ? agentKind(agent).icon : profile?.icon ?? '';
-  const activity = activityOf(tab);
+  const activity = listActivityOf(tab);
   return {
     id: tab.id, ws: tab.wsId, title: tabTitle(tab), icon, note: tab.note ?? null, todo: listForPhone(terminalList(tab)),
     // A phone or another computer gives it its size: who (another computer showing it draws it the same).
     sizedBy: tab.sizedBy ?? null,
     badge: badgeOf(icon),
-    // An agent's mark (Claude's spark, OpenAI's knot for Codex), drawn as the PC draws it.
-    mark: agentMarkHtml(icon, BADGE_SIZE.large) || null,
+    // Its icon's picture, drawn as the PC draws it.
+    mark: badgeMarkHtml(icon, BADGE_SIZE.large) || null,
     // Another Termilly computer showing it may open its Prompt history (Settings › Remote › Prompt history).
     prompts: !!state.settings.phone?.sharePrompts && hasPrompts(tab),
     agent: tab.agent?.state ?? null,
@@ -80,8 +101,9 @@ function terminalOf(tab) {
     line: tab.resuming ? resumingText(tab) : tab.agent?.line ?? activity?.title ?? null,
     waiting: waitingFor(tab),
     production: isProduction(tab),
-    // Its agent's session is resuming on the PC (js/resuming.js): the phone waits before opening it.
-    resuming: !!tab.resuming,
+    // Its agent's session is resuming on the PC (js/resuming.js): the phone waits before opening it. A new agent
+    // starting doesn't stop it: nothing typed there can spoil a command.
+    resuming: !!tab.resuming && !tab.resuming.fresh,
     // The terminal's size: the phone starts at it, then asks for its own (Features/Phone.cs, phone:size).
     cols: tab.view?.term?.cols ?? null, rows: tab.view?.term?.rows ?? null,
     // Where its files are, for another Termilly computer's Copy to (only while others may type here).
@@ -122,6 +144,8 @@ function snapshot() {
     opening, closing: !!state.settings.phone?.allowClosing,
     // Which system it runs on: another computer's Copy to draws its folders from drives (Windows) or from /.
     os: platform,
+    // Its kind (laptop, desktop, server): the icon another computer's sidebar shows it with (js/machines.js).
+    device: thisKind(),
     snippets: typing ? snippetsForPhone() : [],
     // Clipboard's text clips to paste (their first lines; the PC pastes the whole one): Settings › Phone.
     clips: typing && state.settings.phone?.clips !== false ? clipsForPhone() : [],
@@ -145,7 +169,7 @@ const publish = debounce(() => {
   if (state.settings.phone?.enabled) send(PAGE.phoneState, { state: snapshot() });
 }, SEND_AFTER_MS);
 
-for (const event of [EVENTS.agent, EVENTS.tab, EVENTS.tabClosed, EVENTS.workspaces, EVENTS.settings, EVENTS.profiles, EVENTS.clips, EVENTS.inbox, EVENTS.todo, EVENTS.schedules]) on(event, publish);
+for (const event of [EVENTS.agent, EVENTS.tab, EVENTS.tabClosed, EVENTS.workspaces, EVENTS.machines, EVENTS.settings, EVENTS.profiles, EVENTS.clips, EVENTS.inbox, EVENTS.todo, EVENTS.schedules]) on(event, publish);
 // Windows switched light and dark: the "system" theme is the other one now.
 onSystemThemeChange(publish);
 // A terminal resized on the PC: the phones draw it at its new size.
@@ -174,6 +198,8 @@ onHost(HOST.phoneSize, m => {
 
 /** The label in a terminal's corner (or under its phone): who has it open, whose size it has, and Take back. */
 const WHO_CLASS = 'size-who';
+/** The label offering Fit here: shown only while the terminal is drawn shrunk (app.css). */
+const FIT_OFFER_CLASS = 'fit-offer';
 
 /**
  * The label: who gives the terminal its size (with Take back when it's another computer), else who has it open.
@@ -183,11 +209,19 @@ function drawWho(tab) {
   const body = tab.view?.body;
   if (!body) return;
   body.querySelector(`:scope > .${WHO_CLASS}`)?.remove();
-  const text = tab.phoneSize ? tab.sizedBy?.label : tab.viewers?.length ? `Open remotely on ${tab.viewers.join(', ')}` : '';
+  const offer = tab.phoneSize ? tab.fitHere : null;
+  const text = offer ? offer.text : tab.phoneSize ? tab.sizedBy?.label : tab.viewers?.length ? `Open remotely on ${tab.viewers.join(', ')}` : '';
   if (!text && !tab.takeBack) return;
   const label = document.createElement('div');
-  label.className = WHO_CLASS;
+  label.className = offer ? `${WHO_CLASS} ${FIT_OFFER_CLASS}` : WHO_CLASS;
   label.textContent = text ?? '';
+  if (offer) {
+    const button = document.createElement('button');
+    button.textContent = 'Fit here';
+    button.title = 'The remote terminal takes this pane’s size';
+    button.addEventListener('click', offer.run);
+    label.append(button);
+  }
   if (tab.takeBack) {
     const button = document.createElement('button');
     button.textContent = 'Take back';
@@ -208,10 +242,11 @@ onHost(HOST.phoneViewers, m => {
 
 /**
  * Draws a terminal at a size not its pane's (a phone's or another computer's), fitted into its pane with a label under
- * it (and Take back, which gives the terminal its own size again); no size gives it its pane's size again.
+ * it (and Take back, which gives the terminal its own size again); no size gives it its pane's size again. A remote
+ * terminal drawn at its computer's size offers Fit here while that size shows shrunk (fitHere).
  * @param {Tab} tab
  * @param {{ cols: number, rows: number } | null} size
- * @param {{ label: string, computer: boolean, takeBack?: boolean }} [who]
+ * @param {{ label: string, computer: boolean, takeBack?: boolean, fitHere?: FitHere }} [who]
  */
 export function showAtSize(tab, size, who) {
   const view = tab.view;
@@ -223,13 +258,20 @@ export function showAtSize(tab, size, who) {
   // Who it is, for the other computers showing this terminal: they draw it as it's drawn here (js/remotepc.js).
   tab.sizedBy = tab.phoneSize ? { label: who?.label ?? '', computer: !!who?.computer } : null;
   tab.takeBack = !!tab.phoneSize && !!who?.takeBack;
+  tab.fitHere = (tab.phoneSize && who?.fitHere) || null;
   view.body.classList.toggle('phone-sized', !!tab.phoneSize);
+  if (!tab.phoneSize) {
+    view.body.classList.remove(SHRUNK);
+    for (const name of [SCROLL_X, SCROLL_Y]) view.body.style.removeProperty(name); // it no longer scrolls
+  }
   view.body.classList.toggle(BY_COMPUTER, !!tab.phoneSize && !!who?.computer);
   drawWho(tab);
   if (tab.phoneSize) {
     view.term.resize(tab.phoneSize.cols, tab.phoneSize.rows);
     phoneTabs.set(view.body, tab);
-    resized.observe(view.body);
+    // Its outer size: a scrollbar coming or going (its font changing) isn't the pane resizing, or it would loop.
+    resized.observe(view.body, { box: 'border-box' });
+    followScroll(view.body);
     requestAnimationFrame(() => fitPhone(tab)); // once the new size is drawn
   } else {
     resized.unobserve(view.body);
@@ -249,6 +291,15 @@ const BY_COMPUTER = 'by-computer';
 const TERM_SCREEN = '.xterm-screen';
 /** The smallest font a phone's terminal gets here: it shows what the phone shows, smaller than one would type in. */
 const PHONE_MIN_FONT = 4;
+/**
+ * The smallest font another computer's size gets here: still readable. A terminal that is wider there than this pane
+ * is drawn at it and the pane scrolls, rather than shrinking to dots.
+ */
+const COMPUTER_MIN_FONT = 9;
+/** How much smaller the font gets each time it still doesn't fit (cells round up at small sizes). */
+const FONT_STEP = 0.5;
+/** The pane's class while its terminal is drawn smaller than Settings' font, or doesn't fit even so. */
+const SHRUNK = 'shrunk';
 /** @type {WeakMap<Element, Tab>} */
 const phoneTabs = new WeakMap();
 const resized = new ResizeObserver(entries => {
@@ -274,21 +325,73 @@ function phoneFrame(element) {
  */
 function fitPhone(tab) {
   const view = tab.view, term = view?.term, screen = term?.element?.querySelector(TERM_SCREEN);
-  if (!view || !term?.element || !screen) return;
+  // Given its own size back since this was queued (Take back): its font and fit are its pane's again.
+  if (!tab.phoneSize || !view || !term?.element || !screen) return;
   const full = state.settings.terminal.fontSize;
   if (term.options.fontSize !== full) {
     term.options.fontSize = full;
     requestAnimationFrame(() => fitPhone(tab)); // measured at Settings' font, once drawn
     return;
   }
+  const scale = Math.min(1, ...overSize(tab, screen));
+  if (scale < 1) term.options.fontSize = Math.max(minFontOf(tab), Math.floor(full * scale / FONT_STEP) * FONT_STEP);
+  requestAnimationFrame(() => fitSmaller(tab)); // at the new font, once drawn
+}
+
+/** The smallest font its size gets here: a phone's shows all of it, another computer's stays readable. @param {Tab} tab */
+const minFontOf = tab => Math.min(state.settings.terminal.fontSize,
+  tab.view?.body.classList.contains(BY_COMPUTER) ? COMPUTER_MIN_FONT : PHONE_MIN_FONT);
+
+/** Panes whose scrolling the labels and covers over them follow. */
+/** @type {WeakSet<Element>} */
+const scrollFollowed = new WeakSet();
+
+/**
+ * A pane scrolled across another computer's size: its label and covers stay where they are in view (app.css moves
+ * them by how far it's scrolled), so Fit here and Resume can't be scrolled away.
+ * @param {HTMLElement} body
+ */
+function followScroll(body) {
+  if (scrollFollowed.has(body)) return;
+  scrollFollowed.add(body);
+  body.addEventListener('scroll', () => {
+    body.style.setProperty(SCROLL_X, `${body.scrollLeft}px`);
+    body.style.setProperty(SCROLL_Y, `${body.scrollTop}px`);
+  }, { passive: true });
+}
+/** How far a pane is scrolled, for app.css. */
+const SCROLL_X = '--pane-scroll-x', SCROLL_Y = '--pane-scroll-y';
+
+/**
+ * How its terminal's drawn screen compares with the room in its pane, across and down: under 1 where it's too big.
+ * @param {Tab} tab
+ * @param {Element} screen
+ * @returns {[number, number]}
+ */
+function overSize(tab, screen) {
+  const view = /** @type {TabView} */ (tab.view), term = view.term;
   const inner = screen.getBoundingClientRect(), frame = phoneFrame(term.element);
   const room = view.body.classList.contains(BY_COMPUTER) ? NO_ROOM : PHONE_ROOM;
   const tall = inner.height * tallestOf(tab) / term.rows;
-  const scale = Math.min(1,
-    (view.body.clientWidth - room.width - frame.width) / inner.width,
-    (view.body.clientHeight - room.height - frame.height) / tall);
-  if (scale < 1) term.options.fontSize = Math.max(PHONE_MIN_FONT, Math.floor(full * scale * 2) / 2);
-  requestAnimationFrame(() => holdHeight(tab)); // at the new font, once drawn
+  return [(view.body.clientWidth - room.width - frame.width) / inner.width, (view.body.clientHeight - room.height - frame.height) / tall];
+}
+
+/**
+ * Smaller again while it still doesn't fit at its new font (its cells round up at small sizes, so it can come out a
+ * little wider than the scale said), down to its smallest; then whether it's drawn shrunk, for Fit here.
+ * @param {Tab} tab
+ */
+function fitSmaller(tab) {
+  const view = tab.view, term = view?.term, screen = term?.element?.querySelector(TERM_SCREEN);
+  if (!tab.phoneSize || !view || !term || !screen) return;
+  const fits = Math.min(...overSize(tab, screen)) >= 1;
+  if (!fits && term.options.fontSize - FONT_STEP >= minFontOf(tab)) {
+    term.options.fontSize -= FONT_STEP;
+    requestAnimationFrame(() => fitSmaller(tab));
+    return;
+  }
+  view.body.classList.toggle(SHRUNK, !fits || term.options.fontSize < state.settings.terminal.fontSize);
+  holdHeight(tab);
 }
 
 /** @param {Tab} tab */
@@ -342,7 +445,7 @@ onHost(HOST.phoneQuestion, m => {
 
 onHost(HOST.phoneAnswer, async m => {
   try {
-    send(PAGE.apiResult, { requestId: m.requestId, result: await answerAgent(m.args ?? {}) });
+    send(PAGE.apiResult, { requestId: m.requestId, result: await answerFromPhone(m.args ?? {}) });
   } catch (e) {
     send(PAGE.apiResult, { requestId: m.requestId, error: /** @type {Error} */ (e).message });
   }

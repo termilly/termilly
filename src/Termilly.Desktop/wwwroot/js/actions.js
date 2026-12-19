@@ -17,7 +17,7 @@ import { portsOf } from './gitstatus.js';
 import { sendToAgent } from './together.js';
 import { setMenuExtras } from './termclipboard.js';
 import { copyToNotepadItem } from './notepad.js';
-import { addToTodoItem } from './todomenu.js';
+import { addToTodoItem, outputItems } from './todomenu.js';
 import { saveAsSnippet } from './snippets.js';
 import { webAddressAlone } from './webaddress.js';
 
@@ -193,7 +193,8 @@ function menuExtras(body, at) {
     }, {
       label: 'Save as snippet', icon: ICONS.snippet,
       action: () => saveAsSnippet(/** @type {string} */ (context.selection).trim(), tab),
-    }, copyToNotepadItem(/** @type {string} */ (context.selection)), addToTodoItem(/** @type {string} */ (context.selection))] : []),
+    }, copyToNotepadItem(/** @type {string} */ (context.selection)), addToTodoItem(/** @type {string} */ (context.selection)),
+    ...outputItems(tab, /** @type {string} */ (context.selection))] : []),
   ];
   return items.length ? [SEPARATOR, ...items] : [];
 }

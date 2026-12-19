@@ -12,11 +12,18 @@ internal static class GitCommands
     public const string Stage = "--stage";
     public const string UpdateRef = "update-ref";
     public const string DeleteRef = "-d";
+    /// <summary>update-ref reads its changes from input, one per line, and makes them in one run.</summary>
+    public const string RefChangesFromInput = "--stdin";
+    /// <summary>The input line that deletes a ref, for <see cref="RefChangesFromInput"/>.</summary>
+    public const string DeleteRefLine = "delete ";
     public const string List = "list";
     public const string Porcelain = "--porcelain";
     public const string RemoveWorktree = "remove";
     public const string SymbolicRef = "symbolic-ref";
     public const string DeleteBranch = "-D";
+    public const string MergeBase = "merge-base";
+    /// <summary>merge-base: exits 0 when the first commit is in the second's history (merged into it).</summary>
+    public const string IsAncestor = "--is-ancestor";
     public const string Parent = "-p";
     public const string ListFiles = "ls-files";
     public const string Cached = "--cached";
@@ -55,6 +62,9 @@ internal static class GitCommands
     public const string Fetch = "fetch";
     public const string Worktree = "worktree";
     public const string Branch = "branch";
+    public const string Merge = "merge";
+    public const string Checkout = "checkout";
+    public const string Reset = "reset";
     public const string Remote = "remote";
     /// <summary>The remote a clone starts with.</summary>
     public const string Origin = "origin";
@@ -71,6 +81,10 @@ internal static class GitCommands
         public const string Force = "--force";
         public const string Staged = "--staged";
         public const string ShowTopLevel = "--show-toplevel";
+        public const string AbbrevRef = "--abbrev-ref";
+        public const string Porcelain = "--porcelain";
+        /// <summary>A new branch, for worktree add.</summary>
+        public const string NewBranch = "-b";
         /// <summary>git status's machine-readable format, with the branch lines first.</summary>
         public const string PorcelainV2 = "--porcelain=v2";
         public const string WithBranch = "--branch";

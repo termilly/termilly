@@ -24,6 +24,13 @@ internal static class HookEvents
     public const string StatusLine = "StatusLine";
     /// <summary>Claude's edit itself, sent after PostToolUse when the change preview asks for it.</summary>
     public const string Edit = "Edit";
+    /// <summary>
+    /// A server's Claude: the account its session runs on (shell/remote/termilly-hook.sh, after SessionStart), so
+    /// terminals on one account share its plan limits.
+    /// </summary>
+    public const string Account = "Account";
+    /// <summary>An agent without hooks (OpenCode) is about to start: its shim asks for the guides it starts with.</summary>
+    public const string Guides = "Guides";
 
     /// <summary>The Claude Code events, with whether each is about a tool (a tool event's hook needs a matcher).</summary>
     public static readonly IReadOnlyList<(string Event, bool Tools)> Claude =
@@ -42,6 +49,16 @@ internal static class HookEvents
         (SessionStart, false), (UserPromptSubmit, false), (PreToolUse, true), (PostToolUse, true), (PermissionRequest, true),
         (PreCompact, false), (Stop, false), (Interrupt, false), (SessionEnd, false),
     ];
+
+    /// <summary>
+    /// The GitHub Copilot events, with whether each is about a tool. Copilot takes Claude Code's names and gives their
+    /// payloads Claude Code's fields, all but PermissionRequest's (CopilotEvents reads that one).
+    /// </summary>
+    public static readonly IReadOnlyList<(string Event, bool Tools)> Copilot =
+    [
+        (SessionStart, false), (UserPromptSubmit, false), (PreToolUse, true), (PostToolUse, true), (PermissionRequest, true),
+        (PreCompact, false), (Stop, false), (SessionEnd, false),
+    ];
 }
 
 /// <summary>The words of the helper's command line that Claude Code's settings run: termilly-hook hook 1 PreToolUse.</summary>
@@ -49,4 +66,22 @@ internal static class HookCommands
 {
     public const string Hook = "hook";
     public const string StatusLine = "statusline";
+}
+
+/// <summary>Why a session started, as SessionStart says.</summary>
+internal static class SessionSources
+{
+    public const string Startup = "startup";
+    public const string Resume = "resume";
+    public const string Clear = "clear";
+    public const string Compact = "compact";
+
+    /// <summary>
+    /// Whether a running agent switched to this session itself (/clear) rather than another agent starting. Not a
+    /// resume: `claude --resume` keeps its session id, and one started by what the agent runs mustn't take its place.
+    /// </summary>
+    public static bool Replaces(string? source) => source is Clear;
+
+    /// <summary>Whether the session knows nothing yet of what it was told at its start: not one brought back, which has it.</summary>
+    public static bool NeedsGuides(string? source) => source is not Resume;
 }

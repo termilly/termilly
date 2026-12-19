@@ -64,8 +64,33 @@ internal static class ApiMethods
     public const string Notify = "notify";
     /// <summary>The agent stopped waiting for one (Esc, or it quit): its card closes.</summary>
     public const string NotifyCancel = "notify_cancel";
+    // Agent teams: what a member calls, answered by the host (Teams/TeamApi.cs).
+    public const string TeamBoard = "team_board";
+    public const string TeamBrief = "team_brief";
+    public const string TeamPlan = "team_plan";
+    public const string TeamGoalLine = "team_goal_line";
+    public const string TeamReport = "team_report";
+    public const string TeamAnswer = "team_answer";
+    public const string TeamPass = "team_pass";
+    public const string TeamReview = "team_review";
+    public const string TeamPost = "team_post";
+    public const string TeamDone = "team_done";
+    /// <summary>Any agent: the teams there are, and a run started on a goal (the user's typing switch must be on).</summary>
+    public const string TeamList = "team_list";
+    public const string TeamStart = "team_start";
+    public static readonly IReadOnlyList<string> Team = [TeamBoard, TeamBrief, TeamGoalLine, TeamPlan, TeamReport, TeamAnswer, TeamPass, TeamReview, TeamPost, TeamDone, TeamList, TeamStart];
 
-    /// <summary>The methods that type into a terminal: they need Settings › Terminal › API, and may wait on the user.</summary>
+    /// <summary>
+    /// Workers (the page's js/workers.js): an agent starts another on part of its job (the user's typing switch must be on);
+    /// the worker reports back or asks its starter, which Termilly types to it.
+    /// </summary>
+    public const string WorkerStart = "worker_start";
+    /// <summary>The host's own, for the page: the guides of a terminal's agent (AgentGuides.cs). The pipe refuses it.</summary>
+    public const string Guides = "guides";
+    public const string WorkerReport = "worker_report";
+    public const string WorkerAsk = "worker_ask";
+
+    /// <summary>The methods that type into a terminal: they need Settings › Agents, and may wait on the user.</summary>
     public static readonly IReadOnlyList<string> Typing = [Send, Snippet, Ask];
 
     /// <summary>The methods that make something run later or now, or change what runs: they need the same setting as typing.</summary>
@@ -129,6 +154,8 @@ internal static class ApiFields
     public const string Unit = "unit";
     public const string Days = "days";
     public const string OnStart = "on_start";
+    /// <summary>What an agent schedule may do: read_only, change_files or everything. An edit only lowers it.</summary>
+    public const string Permissions = "permissions";
     /// <summary>A Notepad page: its id or name, how text is written to it (replace, append or prepend), and whether it's shown.</summary>
     public const string Page = "page";
     public const string Mode = "mode";
@@ -137,6 +164,40 @@ internal static class ApiFields
     public const string Run = "run";
     public const string ToolName = "tool_name";
     public const string Input = "input";
+    /// <summary>Where a worker works: here (its starter's folder) or worktree.</summary>
+    public const string Where = "where";
+    /// <summary>Who reviews a worker's branch before its report goes on, and where its worktree branches from.</summary>
+    public const string Review = "review";
+    public const string BranchFrom = "branch_from";
+    // Agent teams.
+    public const string Plan = "plan";
+    public const string After = "after";
+    public const string Design = "design";
+    public const string Who = "who";
+    public const string Note = "note";
+    /// <summary>propose_plan: the note in two sentences, for the top of the plan.</summary>
+    public const string Short = "short";
+    public const string DoneWhen = "done_when";
+    public const string Files = "files";
+    public const string LeftOut = "left_out";
+    public const string Questions = "questions";
+    public const string Outcome = "state";
+    public const string Commit = "commit";
+    public const string Number = "number";
+    public const string Part = "part";
+    public const string Answer = "answer";
+    public const string Choices = "choices";
+    public const string Recommended = "recommended";
+    public const string Verdict = "verdict";
+    public const string Findings = "findings";
+    public const string To = "to";
+    public const string Team = "team";
+    public const string Goal = "goal";
+    public const string Folder = "folder";
+    /// <summary>looks_done: whether the goal is met, a sentence per task (its number and what it says), and what was noticed but left out.</summary>
+    public const string Met = "met";
+    public const string Says = "says";
+    public const string Noticed = "noticed";
 
     // Results.
     public const string Tasks = ApiMethods.Tasks;

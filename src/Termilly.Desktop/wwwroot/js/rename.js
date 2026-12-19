@@ -1,8 +1,8 @@
 // @ts-check
 // Renaming a terminal where its name is: the header's name becomes a field (double-click, Ctrl+Shift+R, its menu), or
-// the sidebar's row does (its menu there). The other place shows the name as it's typed.
+// the sidebar's row does (double-click, its menu there). The other place shows the name as it's typed.
 
-import { emit, persist, profileOf, tabTitle, EVENTS } from './store.js';
+import { emit, persist, nameToKeep, tabTitle, EVENTS } from './store.js';
 import { restoreFocus, PANE_NAME } from './panes.js';
 
 /** The name in a pane's title bar (header.js finds it by this). */
@@ -41,7 +41,8 @@ export function beginRename(tab, where = RENAME_IN.header) {
   if (!name) return;
   const input = document.createElement('input');
   input.className = RENAME_INPUT_CLASS;
-  input.value = tabTitle(tab);
+  const before = tabTitle(tab);
+  input.value = before;
   input.spellcheck = false;
   input.maxLength = MAX_NAME;
   input.setAttribute('aria-label', 'Tab name');
@@ -49,8 +50,8 @@ export function beginRename(tab, where = RENAME_IN.header) {
   input.focus();
   input.select();
 
-  /** The name as it's typed (the shell's while it's empty), and the other place showing it. */
-  const typed = () => input.value.trim() || (profileOf(tab)?.name ?? tabTitle(tab));
+  /** The name as it's typed (its shell's or agent's while it's empty), and the other place showing it. */
+  const typed = () => input.value.trim() || tabTitle({ ...tab, name: null });
   const mirror = () => {
     const other = inSidebar ? tab.view?.header?.querySelector(PANE_NAME) : sidebarName(tab);
     if (other) other.textContent = typed();
@@ -62,9 +63,8 @@ export function beginRename(tab, where = RENAME_IN.header) {
     done = true;
     typing.delete(tab);
     if (commit) {
-      const value = input.value.trim();
-      // An empty name, or the shell's own name, goes back to following the shell.
-      tab.name = value && value !== profileOf(tab)?.name ? value : null;
+      // Left as it was, it stays what it was: the agent it showed may have exited meanwhile.
+      if (input.value.trim() !== before) tab.name = nameToKeep(tab, input.value);
       persist();
     }
     input.replaceWith(name);

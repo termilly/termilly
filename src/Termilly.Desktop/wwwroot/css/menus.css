@@ -37,7 +37,7 @@
   text-transform: uppercase;
 }
 .section-head .shortcut { text-transform: none; letter-spacing: 0; }
-.setting-note { margin: 0 0 8px; color: var(--muted); font-size: 12px; line-height: 1.45; }
+.setting-note { margin: 0 0 8px; color: var(--muted); font-size: var(--body-size); line-height: 1.45; }
 
 .font-search { width: 100%; }
 .font-picker { display: flex; flex-direction: column; gap: 8px; }
@@ -47,8 +47,6 @@
   margin-top: 6px;
   overflow-y: auto;
 }
-.font-list::-webkit-scrollbar { width: 8px; }
-.font-list::-webkit-scrollbar-thumb { border: 2px solid var(--raised); border-radius: 4px; background: var(--scroll-thumb); }
 
 .font-option {
   display: flex;
@@ -84,7 +82,11 @@
 }
 .size-control button:hover { background: var(--hover); color: var(--text); }
 .size-control button svg { width: 12px; height: 12px; stroke-width: 1.4; }
-#font-size-value, .set-range-value { width: 36px; text-align: right; font-variant-numeric: tabular-nums; }
+.set-range-value { width: 36px; text-align: right; font-variant-numeric: tabular-nums; }
+/* The zoom's percentage between its - and +: a button too (it goes back to 100%), drawn as text. */
+.size-control button.zoom-value { display: block; width: 44px; height: auto; padding: 0; border: 0; color: var(--muted); font-variant-numeric: tabular-nums; text-align: center; }
+.set-control .size-control.zoom-steps { width: auto; }
+.size-control button.zoom-value:hover { background: none; color: var(--accent); }
 
 #font-size-range, .set-range {
   flex: 1;
@@ -109,30 +111,6 @@
 .menu { width: 310px; }
 .menu .section-head { margin: 6px 8px 6px; }
 
-.menu-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 6px 8px;
-  border-radius: 7px;
-  outline: none;
-  text-align: left;
-}
-.menu-item:hover, .menu-item:focus-visible { background: var(--hover); }
-.menu-item:focus-visible { box-shadow: inset 0 0 0 1px var(--border-strong); }
-
-.menu-item .label {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-}
-.menu-item .name, .menu-item .description { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.menu-item .name { font-size: 13px; }
-.menu-item .description { color: var(--muted); font-size: 11px; }
-.menu-item .keys { display: flex; flex: none; gap: 3px; }
-
 /* ---- Context menus ---- */
 
 .context-menu { width: auto; min-width: 230px; padding: 5px; }
@@ -147,6 +125,8 @@
 .menu-scroll svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 /* The Git window's right-click menu (js/gitwindow.js) opens over the window, which is above ordinary menus. */
 .popover.git-menu { z-index: 3100; }
+/* Settings too: a menu opened while it shows is opened from it. */
+#settings-layer:not([hidden]) ~ .popover { z-index: 3100; }
 .menu-row {
   display: flex;
   align-items: center;
@@ -157,7 +137,7 @@
   padding: 0 8px;
   border-radius: 7px;
   outline: none;
-  font-size: 13px;
+  font-size: var(--title-size);
   text-align: left;
   white-space: nowrap;
 }
@@ -168,6 +148,10 @@
 .menu-icon { display: grid; flex: none; place-items: center; width: 16px; height: 16px; color: var(--muted); }
 /* Icons are drawn on a 16px grid (ui.js ICONS): shown at that size with a 1px stroke, they stay sharp. */
 .menu-icon svg { width: 16px; height: 16px; stroke-width: 1; }
+/* A style's picture (the agent view menu's Style), drawn at Settings' size; its colours are settings.css's. */
+.menu-row:has(.style-pic) { height: 58px; }
+.menu-icon:has(> .style-pic) { width: auto; height: auto; }
+.menu-icon .style-pic svg { display: block; width: 96px; height: 48px; border-radius: 4px; background: var(--term-bg); box-shadow: inset 0 0 0 var(--hairline) var(--border); }
 /* A tick in the accent: a checkbox's, or a pick-one row's that shows one (a row keeping its icon keeps its colour). */
 .menu-row[role="menuitemcheckbox"] .menu-icon, .menu-icon.tick { color: var(--accent); }
 /* A pick-one group's choice without a tick (Settings › Appearance › Layout, js/popups.js): a soft or solid accent
@@ -177,10 +161,10 @@
 :root[data-menu-pick="solid"] .menu-row.picked .menu-hint { color: var(--on-accent); opacity: 0.75; }
 :root[data-menu-pick="solid"] .menu-row.picked .menu-icon { color: var(--on-accent); }
 /* A swatch in the accent's own colour would vanish on it. */
-:root[data-menu-pick="solid"] .menu-row.picked .ws-swatch { box-shadow: 0 0 0 1px var(--on-accent); }
+:root[data-menu-pick="solid"] .menu-row.picked .ws-swatch { box-shadow: 0 0 0 var(--hairline) var(--on-accent); }
 :root[data-menu-pick="solid"] .menu-row.picked .workspace-swatch rect { stroke: var(--on-accent); stroke-width: 1px; }
 /* The keys' focus on the chosen row, whose background no longer changes: a ring in its text colour. */
-.menu-row.picked:focus-visible { box-shadow: inset 0 0 0 1px currentColor; }
+.menu-row.picked:focus-visible { box-shadow: inset 0 0 0 var(--hairline) currentColor; }
 .context-menu.no-icons .menu-icon { display: none; }
 /* Its ticks, at the rows' end (js/popups.js menuLayout). */
 .menu-end { display: grid; flex: none; place-items: center; width: 16px; height: 16px; }
@@ -189,10 +173,16 @@
 /* There an empty hint takes no room either. */
 .context-menu.no-icons .menu-hint:empty { display: none; }
 .menu-label { flex: 1; }
+/* A row with a line under its label (MenuItem.detail): as tall as its text, up to two lines of detail. */
+.menu-row.two-line { align-items: flex-start; height: auto; min-height: 30px; padding-top: 6px; padding-bottom: 6px; white-space: normal; }
+.menu-name { display: block; }
+.menu-detail { display: -webkit-box; margin-top: 1px; overflow: hidden; color: var(--muted); font-size: var(--detail-size); line-height: 1.45; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+:root[data-menu-pick="solid"] .menu-row.picked .menu-detail { color: var(--on-accent); opacity: 0.75; }
 .menu-hint { display: flex; gap: 3px; margin-left: 18px; color: var(--faint); }
 .menu-hint svg { width: 12px; height: 12px; stroke-width: 1; }
-.menu-current { color: var(--faint); font-size: 11.5px; }
-.menu-separator { height: 1px; margin: 5px 4px; background: var(--border); }
+.menu-hint .pick-tick { color: var(--accent); }
+.menu-current { color: var(--faint); font-size: var(--detail-size); }
+.menu-separator { height: var(--hairline); margin: 5px 4px; background: var(--border); }
 .ws-swatch { width: 11px; height: 11px; border-radius: 3px; }
 
 /* ---- Tag picker ---- */
@@ -210,16 +200,16 @@
   text-align: left;
 }
 .tp-row:hover { background: var(--hover); }
-.tp-count { margin-left: auto; color: var(--faint); font-size: 11.5px; }
+.tp-count { margin-left: auto; color: var(--faint); font-size: var(--detail-size); font-weight: 400; }
 .tp-create { color: var(--text); }
-.tp-sep { height: 1px; margin: 5px 4px; background: var(--border); }
+.tp-sep { height: var(--hairline); margin: 5px 4px; background: var(--border); }
 .tp-empty { padding: 8px; color: var(--faint); }
 .tag-picker .swatches { padding: 4px 8px 8px; }
 .tm-row { display: flex; align-items: center; gap: 6px; padding: 2px 4px 2px 8px; border-radius: 6px; }
 .tm-row:hover { background: var(--hover); }
 .tm-row .td-tag-color { margin-left: 0; }
 .tm-row .tp-count { margin-left: 0; }
-.tm-name { flex: 1; min-width: 0; padding: 2px 4px; border: 1px solid transparent; border-radius: 4px; outline: none; background: none; color: var(--text); font: inherit; font-size: 12.5px; }
+.tm-name { flex: 1; min-width: 0; padding: 2px 4px; border: 1px solid transparent; border-radius: 4px; outline: none; background: none; color: var(--text); font: inherit; font-size: var(--title-size); }
 .tm-name:hover { border-color: var(--border-strong); }
 .tm-name:focus { border-color: var(--accent); }
 .tm-row .pane-btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1; }
@@ -233,7 +223,7 @@
   border-radius: 4px;
   color: transparent;
 }
-.check.on { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.check.on, input:checked + .check { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 .check svg { width: 10px; height: 10px; stroke-width: 2.2; }
 
 /* ---- Modal dialogs ---- */
@@ -264,10 +254,16 @@
 .dialog.confirm { width: 400px; }
 /* Settings › Phone › Paired phones (js/settings/phone.js). */
 .dialog.phone-devices { width: 520px; }
+/* Add a Termilly computer (js/addcomputer.js). */
+.dialog.pc-add { width: 440px; }
+.pc-add h3 { font-size: 15px; font-weight: 600; }
+.pc-add .dialog-field { font-size: var(--detail-size); font-weight: 400; letter-spacing: 0; text-transform: none; }
+.pc-address-row { display: grid; grid-template-columns: minmax(0, 1fr) 84px; gap: 0 10px; }
+.pc-address-row .field { width: 100%; min-width: 0; }
 .phone-list { max-height: 60vh; margin-bottom: 14px; overflow-y: auto; }
 .dialog h3 { margin: 0; font-size: 16px; }
-.dialog-sub { margin: 4px 0 14px; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
-.dialog-list { max-height: 40vh; margin: -6px 0 14px; padding-left: 20px; overflow-y: auto; font-size: 12.5px; line-height: 1.6; }
+.dialog-sub { margin: 4px 0 14px; color: var(--muted); font-size: var(--title-size); line-height: 1.5; }
+.dialog-list { max-height: 40vh; margin: -6px 0 14px; padding-left: 20px; overflow-y: auto; font-size: var(--title-size); line-height: 1.6; }
 .dialog-field {
   display: flex;
   flex-direction: column;
@@ -275,11 +271,23 @@
   margin-top: 12px;
   color: var(--muted);
   font-size: 11px;
-  font-weight: 600;
+  font-weight: 400;
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
-.dialog-field .field, .dialog-field .seg { text-transform: none; letter-spacing: 0; font-size: 12.5px; font-weight: 400; }
+.dialog-field .field, .dialog-field .seg { text-transform: none; letter-spacing: 0; font-size: var(--title-size); font-weight: 400; }
+/* New workspace: where its folder comes from, and the note while a repository is cloned. */
+.nw-source { margin-bottom: 2px; }
+/* Colour sits left of Cancel and Create, its swatches on the buttons' line. */
+.nw-actions { align-items: flex-end; }
+.nw-actions .nw-colour { margin: 0 auto 0 0; }
+/* The buttons' bottom meets the picked swatch's ring, which sits 4px below the swatches. */
+.nw-actions > .btn { margin-bottom: -4px; }
+.nw-cloning { display: flex; align-items: center; gap: 8px; margin: 10px 0 0; color: var(--muted); font-size: var(--title-size); }
+.nw-cloning[hidden] { display: none; }
+/* Worktrees picked for a folder that is no repository yet. */
+.nw-no-repo { margin: 6px 0 0; color: var(--attention); font-size: var(--body-size); line-height: 1.5; }
+.nw-no-repo[hidden] { display: none; }
 .field-row { display: flex; gap: 8px; }
 .field-row .field { flex: 1; min-width: 0; }
 .field-row .keep-count { flex: 0 0 76px; }
@@ -292,25 +300,25 @@
 .wn-head .dialog-sub { margin-bottom: 10px; }
 .wn-body { min-height: 0; margin: 0 -8px; padding: 0 8px; overflow-y: auto; }
 .wn-version { display: flex; align-items: baseline; gap: 8px; margin: 0 0 2px; font-size: 13px; }
-.wn-version span, .wn-older summary span { color: var(--faint); font-size: 12px; }
+.wn-version span, .wn-older summary span { color: var(--faint); font-size: var(--body-size); }
 /* A row per topic between thin lines: its name in the accent colour, what it is beside it. */
 .wn-rows { margin: 0; padding: 0; border-top: 1px solid var(--border); list-style: none; }
-.wn-row { display: flex; align-items: baseline; gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 12.5px; line-height: 1.45; }
+.wn-row { display: flex; align-items: baseline; gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: var(--title-size); line-height: 1.45; }
 .wn-row b { flex: none; width: 128px; color: var(--accent); font-weight: 600; }
 .wn-row span { flex: 1; min-width: 0; color: var(--muted); }
-.wn-fixes, .wn-older { padding-top: 9px; color: var(--muted); font-size: 12.5px; }
+.wn-fixes, .wn-older { padding-top: 9px; color: var(--muted); font-size: var(--title-size); }
 .wn-fixes summary, .wn-older summary { display: flex; align-items: center; gap: 6px; color: var(--text); font-weight: 600; list-style: none; cursor: pointer; }
 .wn-fixes summary::-webkit-details-marker, .wn-older summary::-webkit-details-marker { display: none; }
 .wn-caret { display: inline-flex; color: var(--muted); transition: transform 0.12s; }
 .wn-caret svg { width: 12px; height: 12px; fill: none; stroke: currentColor; }
 details[open] > summary .wn-caret { transform: rotate(90deg); }
 .wn-fixes .wn-rows, .wn-older .wn-rows { margin-top: 6px; }
-.wn-auto { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12.5px; cursor: pointer; }
+.wn-auto { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: var(--title-size); cursor: pointer; }
 
 .dialog-icon { display: grid; place-items: center; width: 36px; height: 36px; margin-bottom: 12px; border-radius: 10px; background: var(--accent-fill); color: var(--accent); }
 .dialog-icon svg { width: 18px; height: 18px; stroke-width: 1.5; }
-.dialog-note { margin: 14px 0 0; color: var(--faint); font-size: 12px; line-height: 1.5; }
-.dialog-error { margin: 10px 0 0; color: var(--danger-text); font-size: 12.5px; }
+.dialog-note { margin: 14px 0 0; color: var(--faint); font-size: var(--body-size); line-height: 1.5; }
+.dialog-error { margin: 10px 0 0; color: var(--danger-text); font-size: var(--title-size); }
 .dialog.recovery, .dialog.unlock { width: 480px; }
 
 /* The recovery code: big, monospace and selectable. */
@@ -321,6 +329,10 @@ details[open] > summary .wn-caret { transform: rotate(90deg); }
 .btn.danger-outline { border-color: color-mix(in srgb, var(--danger) 55%, transparent); color: var(--danger-text); }
 .btn.danger-outline:hover { background: color-mix(in srgb, var(--danger) 12%, transparent); }
 .btn:disabled { opacity: 0.55; pointer-events: none; }
+/* Its click is being done: a spinner over its label, which keeps the button's width. */
+.btn.busy { position: relative; opacity: 1; }
+.btn.busy > .btn-label { visibility: hidden; }
+.btn.busy > .activity { --c: currentColor; --size: 14px; position: absolute; inset: 0; margin: auto; }
 .btn-row { display: flex; gap: 8px; }
 
 /* On/off switch. */
@@ -330,3 +342,56 @@ details[open] > summary .wn-caret { transform: rotate(90deg); }
 .switch[aria-checked="true"] span { transform: translateX(14px); }
 /* Workspace colours off (js/workspacelook.js): a workspace's swatch in a menu goes; a tag's stays. */
 :root.no-ws-dots .workspace-swatch { display: none; }
+
+/* ---- A title bar button's menu, hung from the bar as the button's tab (js/menutab.js) ---- */
+
+/* The open button takes the menu's colour and outline, open on the menu's side; ::after carries it across the bar to the
+   menu's edge, and the join (.menu-tab-seam, js/menutab.js) opens the menu's outline where the tab meets it. Inset
+   shadows, not a border, so the icon and the count on the button stay where they are. */
+.toolbar .tool.menu-tab {
+  --tab-line: var(--border-strong);
+  position: relative;
+  z-index: 1;
+  background: var(--raised);
+  color: var(--text);
+}
+.toolbar .tool.menu-tab::after { content: ""; position: absolute; background: var(--raised); }
+.toolbar .tool.menu-tab:is([data-tab-side="below"], [data-tab-side="above"])::after {
+  left: 0;
+  right: 0;
+  height: var(--tab-gap);
+  box-shadow: inset var(--hairline) 0 0 var(--tab-line), inset calc(-1 * var(--hairline)) 0 0 var(--tab-line);
+}
+.toolbar .tool.menu-tab:is([data-tab-side="right"], [data-tab-side="left"])::after {
+  top: 0;
+  bottom: 0;
+  width: var(--tab-gap);
+  box-shadow: inset 0 var(--hairline) 0 var(--tab-line), inset 0 calc(-1 * var(--hairline)) 0 var(--tab-line);
+}
+.toolbar .tool.menu-tab[data-tab-side="below"] { border-radius: 7px 7px 0 0; box-shadow: inset 0 var(--hairline) 0 var(--tab-line), inset var(--hairline) 0 0 var(--tab-line), inset calc(-1 * var(--hairline)) 0 0 var(--tab-line); }
+.toolbar .tool.menu-tab[data-tab-side="below"]::after { top: 100%; }
+.toolbar .tool.menu-tab[data-tab-side="above"] { border-radius: 0 0 7px 7px; box-shadow: inset 0 calc(-1 * var(--hairline)) 0 var(--tab-line), inset var(--hairline) 0 0 var(--tab-line), inset calc(-1 * var(--hairline)) 0 0 var(--tab-line); }
+.toolbar .tool.menu-tab[data-tab-side="above"]::after { bottom: 100%; }
+.toolbar .tool.menu-tab[data-tab-side="right"] { border-radius: 7px 0 0 7px; box-shadow: inset var(--hairline) 0 0 var(--tab-line), inset 0 var(--hairline) 0 var(--tab-line), inset 0 calc(-1 * var(--hairline)) 0 var(--tab-line); }
+.toolbar .tool.menu-tab[data-tab-side="right"]::after { left: 100%; }
+.toolbar .tool.menu-tab[data-tab-side="left"] { border-radius: 0 7px 7px 0; box-shadow: inset calc(-1 * var(--hairline)) 0 0 var(--tab-line), inset 0 var(--hairline) 0 var(--tab-line), inset 0 calc(-1 * var(--hairline)) 0 var(--tab-line); }
+.toolbar .tool.menu-tab[data-tab-side="left"]::after { right: 100%; }
+
+/* It fades in where it is: sliding in would part it from its tab. */
+.popover.tab-menu { animation: tab-menu-in 0.12s ease-out; }
+@keyframes tab-menu-in { from { opacity: 0; } }
+/* Its shadow stays off the side it hangs from: it would fall on the tab (the menu lies over it) and shade it darker than
+   the menu. That side is against the bar, where no shadow is wanted. The room is more than the shadow reaches (base.css; WebKit draws it further). */
+.popover.tab-menu { --shadow-room: 96px; }
+.popover.tab-menu[data-tab-side="below"] { clip-path: inset(0 calc(-1 * var(--shadow-room)) calc(-1 * var(--shadow-room))); }
+.popover.tab-menu[data-tab-side="above"] { clip-path: inset(calc(-1 * var(--shadow-room)) calc(-1 * var(--shadow-room)) 0); }
+.popover.tab-menu[data-tab-side="right"] { clip-path: inset(calc(-1 * var(--shadow-room)) calc(-1 * var(--shadow-room)) calc(-1 * var(--shadow-room)) 0); }
+.popover.tab-menu[data-tab-side="left"] { clip-path: inset(calc(-1 * var(--shadow-room)) 0 calc(-1 * var(--shadow-room)) calc(-1 * var(--shadow-room))); }
+/* Right after its menu and on its layer (js/menutab.js), so it lies on it, and under what opens later (a submenu). No
+   fade of its own: it lies on the tab's colour, and drawn again as the menu follows its bar, a fade would flicker. */
+.menu-tab-seam { position: fixed; z-index: 1800; background: var(--raised); pointer-events: none; }
+/* Square where the tab joins it. */
+.popover.tab-menu:is([data-tab-side="below"][data-tab-align="start"], [data-tab-side="right"][data-tab-align="start"]) { border-top-left-radius: 0; }
+.popover.tab-menu:is([data-tab-side="below"][data-tab-align="end"], [data-tab-side="left"][data-tab-align="start"]) { border-top-right-radius: 0; }
+.popover.tab-menu:is([data-tab-side="above"][data-tab-align="start"], [data-tab-side="right"][data-tab-align="end"]) { border-bottom-left-radius: 0; }
+.popover.tab-menu:is([data-tab-side="above"][data-tab-align="end"], [data-tab-side="left"][data-tab-align="end"]) { border-bottom-right-radius: 0; }

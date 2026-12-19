@@ -85,6 +85,31 @@ review. When the code and this page disagree, the code is usually right and this
 - Functions stay short: no function over 50 lines. Long markup goes in a function of its own, apart from what wires it
   up.
 
+## Tests
+
+- A bug fix starts with a test that fails on the bug, at the lowest layer that can show it: a unit test, an
+  end-to-end test (`tests/e2e`), or a check of what's on screen. The fix goes in once that test fails, and the test
+  stays.
+- Before changing code that has no tests, first add tests that pin down what it does today, so the change can't
+  alter it unnoticed.
+- What a user sees is tested as they see it: a size, a place, a text still in its box, not only the data behind it.
+- Each test is the same on Windows, Linux and macOS.
+- A flaky test is fixed, or set aside with an issue. It is never left failing.
+- Each end-to-end test file says what it covers on a `// Covers:` line (page modules `js/…`, stylesheets `css/…`, host
+  files `src/…`, or `always`). `node scripts/e2e-pick.mjs <base>` lists the tests a change needs: a module counts for
+  every covered one that uses it, and what no test claims runs them all.
+- `node scripts/e2e-run.mjs` runs those tests on the test machine (`E2E_HOST`, a git remote and ssh name), in a copy of
+  its own, and writes a report page with each failure's error, screenshot and app log (`--all`: every test;
+  `--release`: every test, with the real agents, before each release).
+- End-to-end tests are slow and run one at a time, so they run at these points, not after each commit:
+  - Each commit: the C# and JS tests and `npm run check`.
+  - Each merge (a team's task accepted, a branch merged): the end-to-end tests for what changed, by themselves once
+    `node scripts/e2e-hook.mjs install` was run. A run still waiting gives way to a newer one of its branch.
+  - Before merging into a release branch: `node scripts/e2e-run.mjs --all`, once.
+  - Before a release: `node scripts/e2e-run.mjs --release`.
+- Screen checks (`t.box`, `t.visible`, `t.clipped`, `t.reachable`, `t.fontSize`) test what a user sees. Remote
+  terminals are tested with two apps paired on one machine (`tests/e2e/remote-terminals.e2e.mjs`).
+
 ## The checks
 
 - `dotnet test Termilly.slnx`: the build (analyzers and style included) and the tests, the setup program's too

@@ -78,6 +78,11 @@ internal static partial class FromPage
         public static string Type => "history:add";
     }
 
+    internal sealed record HistoryOutput(string? RequestId = null, string Id = "") : IPageMessage
+    {
+        public static string Type => "history:output";
+    }
+
     internal sealed record HistoryList : IPageMessage
     {
         public static string Type => "history:list";
@@ -170,6 +175,11 @@ internal static partial class ToPage
     /// <param name="Message">Why it failed, for the user.</param>
     /// <param name="Command">What to run to install it by hand (Linux without a password prompt).</param>
     internal sealed record UpdateProgress(string State, int Percent, string? Message, string? Command);
+
+    internal sealed record HistoryLines(string? RequestId, string[]? Lines) : IHostMessage
+    {
+        public static string Type => "history:lines";
+    }
 
     internal sealed record History(object Entries) : IHostMessage
     {

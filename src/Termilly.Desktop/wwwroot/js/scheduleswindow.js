@@ -4,17 +4,20 @@
 // window of its own where the system has them, as the Snippets window is.
 
 import { PAGE } from './protocol.js';
+import { onTitlePress, SET_HEAD } from './dragout.js';
 import { send } from './host.js';
-import { state, on, emit, persist, newId, installedAgents, EVENTS } from './store.js';
+import { state, on, emit, persist, newId, unattendedAgents, EVENTS } from './store.js';
 import { restoreFocus, newTab } from './panes.js';
 import { closeAll, dropdown, showMenu } from './popups.js';
 import { modal, pickFolder, noticeDialog, CONFIRM_DIALOG } from './dialogs.js';
-import { escapeHtml, COPIED } from './ui.js';
+import { escapeHtml, COPIED, ICONS } from './ui.js';
 import { fuzzyMatch } from './fuzzy.js';
 import { askValues, placeholders, unfilled, filled, NAME_WORDS } from './snippets.js';
 import { pickSnippet, endSnippetPick, groupsOf } from './snippetpick.js';
 import { byId, find, targetOf, TOOL_COUNT, SCHEDULES_BUTTON_ID } from './dom.js';
-import { detach, closeWindow, focusWindow, isDetached, windowName } from './windows.js';
+import { setCountCircle } from './countcircles.js';
+import { detach, closeWindow, focusWindow, isDetached, windowName, growWindow } from './windows.js';
+import { fitBox } from './scheduleboxsize.js';
 import { readReport, shownText } from './schedulereport.js';
 import { withPaths, openReportLink, LINK_CLASS } from './schedulelinks.js';
 import {
@@ -46,7 +49,6 @@ const NUMBERS = new Set(['limitMinutes', 'keepDays', 'every']);
 const MAX_EVERY = Object.freeze({ minutes: 1440, hours: 24 });
 /** A run's output, under its row. */
 const OUTPUT = '.sch-output';
-const CLOSE = '<svg viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg>';
 
 const layer = document.createElement('div');
 layer.className = 'modal-layer settings-layer snippets-layer';
@@ -58,8 +60,8 @@ layer.innerHTML = `
       <h2 id="sch-title">${NAME}</h2>
       <span class="cw-sub sch-count"></span>
       <span class="spacer"></span>
-      <button class="btn small" data-sch="${ACTION.add}">New schedule</button>
-      <button class="set-close" data-sch="${ACTION.close}" title="Close (Esc)">${CLOSE}</button>
+      <button class="pane-btn" data-sch="${ACTION.add}" title="New schedule">${ICONS.plus}</button>
+      <button class="set-close" data-sch="${ACTION.close}" title="Close (Esc)">${ICONS.closeWindow}</button>
     </div>
     <div class="cw-main">
       <div class="cw-side sw-side">
@@ -78,6 +80,7 @@ layer.innerHTML = `
   </div>`;
 document.body.append(layer);
 const box = find(layer, '.schedules-win');
+onTitlePress(find(box, SET_HEAD), box);
 const head = /** @type {HTMLElement} */ (box.firstElementChild);
 const searchEl = /** @type {HTMLInputElement} */ (find(box, '[data-sch-search]'));
 const listEl = find(box, '.sch-list');
@@ -97,6 +100,18 @@ let view = VIEW.form;
 let openRunId = null;
 /** Whether "every" runs all day long; unticked, the form asks for From and To. */
 let allDay = true;
+
+/** The command or prompt box's kept height, and the window growing for it (scheduleboxsize.js). */
+const BOX_SIZE = Object.freeze({
+  heights: () => state.schedules.boxHeights,
+  /** @param {string} name @param {number} height */
+  saveHeight: (name, height) => {
+    state.schedules.boxHeights = { ...state.schedules.boxHeights, [name]: height };
+    persist();
+  },
+  /** @param {number} by */
+  grow: by => growWindow(WINDOW_KEY, by),
+});
 
 const isOpen = () => !layer.hidden || isDetached(WINDOW_KEY);
 const saved = () => (editing ? scheduleById(editing.id) : null);
@@ -234,6 +249,7 @@ function renderForm() {
   list.fields = fieldsOf(s);
   editEl.innerHTML = formHtml(s, list, problemOf(s), nextText(), { isNew, dirty: isDirty(), allDay });
   for (const select of editEl.querySelectorAll('select')) dropdown(/** @type {HTMLSelectElement} */ (select));
+  fitBox(editEl, BOX_SIZE);
 }
 
 /** What can change without redrawing the fields being typed in. */
@@ -341,7 +357,7 @@ function fieldChanged(field) {
 function planChose(e) {
   const s = editing;
   if (!s) return false;
-  const agents = installedAgents();
+  const agents = unattendedAgents();
   return planClicked(e, planOf(s), { agents, reviewers: agents }, (plan, control) => {
     s.agent = plan.by;
     s.reviewers = plan.reviewers;
@@ -669,6 +685,8 @@ function detachSchedules() {
       layer.hidden = true;
       layer.style.visibility = '';
       searchEl.focus();
+      // Measured in its own window now: a box kept taller than it has room for grows it.
+      if (editing && view === VIEW.form) fitBox(editEl, BOX_SIZE);
     },
   });
 }
@@ -730,7 +748,7 @@ function followOutsideChange() {
 
 const newsCame = () => {
   const count = runningNow().length;
-  runningCount.textContent = String(count);
+  setCountCircle(runningCount, count);
   runningCount.hidden = !count;
   if (!isOpen()) return;
   renderList();

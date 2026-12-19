@@ -37,7 +37,8 @@ internal sealed class ActivityWatcher : IStartable, IDisposable
         {
             _watcher = new BusyWatcher(
                 () => _terminals.Pids().ToDictionary(),
-                (id, program) => _page.Post(new ToPage.Busy(id, program is { Interactive: false }, program?.Name, program is { Interactive: true })));
+                (id, program) => _page.Post(new ToPage.Busy(id, program is { Interactive: false }, program?.Name, program is { Interactive: true })),
+                OperatingSystem.IsWindows() ? new ProcessStarts() : null);
         }
         else if (!_settings.Current.Interface.ShowActivity && _watcher is not null)
         {

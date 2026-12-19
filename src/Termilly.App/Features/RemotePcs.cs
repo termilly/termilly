@@ -4,46 +4,26 @@ using System.Net.WebSockets;
 using System.Text.Json.Nodes;
 using Termilly.Desktop.Messaging;
 using Termilly.Desktop.Services;
+using Fields = Termilly.Desktop.Features.PcWire.Fields;
+using Kinds = Termilly.Desktop.Features.PcWire.Kinds;
 
 namespace Termilly.Desktop.Features;
 
 /// <summary>
-/// Other Termilly computers (js/remotepc.js): each one's live connection, kept open (again every few seconds while it
-/// can't be reached) for what it shows, and one more for each of its terminals opened here, which watches that terminal:
-/// what it shows, then what it prints, and typing and its size going back. The other computer decides what's allowed
-/// (Settings › Phone › Allow typing there).
+/// Other Termilly computers (js/remotepc.js): pairing, and each one's live connection, kept open (again every few
+/// seconds while it can't be reached) for what it shows and what's asked of it there. Its terminals opened here each
+/// have a connection of their own (RemoteWatches). The other computer decides what's allowed (Settings › Phone ›
+/// Allow typing there).
 /// </summary>
-internal sealed class RemotePcsHandler(PageChannel page, RemotePcStore store, Phone.PhoneStore phones, RemotePcFiles ask) : IMessageHandler, IStartable, IDisposable
+internal sealed class RemotePcsHandler(PageChannel page, RemotePcStore store, Phone.PhoneStore phones, RemoteWatches watches, IPcConnector connector)
+    : IMessageHandler, IStartable, IDisposable
 {
-    private static readonly TimeSpan RetryAfter = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan DefaultRetryAfter = TimeSpan.FromSeconds(10);
     /// <summary>How long a computer gets to answer what's asked of it.</summary>
     private static readonly TimeSpan AskFor = TimeSpan.FromSeconds(15);
-    /// <summary>What a phone (or this computer) types at once (Features/Phone.cs takes up to 4096).</summary>
-    private const int MaxInput = 4000;
-    private static class Fields
-    {
-        public const string Type = "type";
-        public const string Op = "op";
-        public const string Pane = "pane";
-        public const string Data = "data";
-        public const string Cols = "cols";
-        public const string Rows = "rows";
-        public const string State = "state";
-        public const string Ok = "ok";
-        public const string Error = "error";
-    }
-    private static class Kinds
-    {
-        public const string State = "state";
-        public const string Screen = "screen";
-        public const string Output = "output";
-        public const string Answered = "answered";
-        public const string Watch = "watch";
-        public const string Input = "input";
-        public const string Size = "size";
-        public const string Refresh = "refresh";
-        public const string Manage = "manage";
-    }
+
+    /// <summary>How long after a connection ends or can't be made the next is tried.</summary>
+    internal TimeSpan RetryAfter { get; init; } = DefaultRetryAfter;
 
     /// <summary>A computer's state connection: online or not, why, and the last state it sent.</summary>
     private sealed class Live
@@ -53,18 +33,20 @@ internal sealed class RemotePcsHandler(PageChannel page, RemotePcStore store, Ph
         public volatile string? Error;
         public volatile string? State;
         /// <summary>The connection while it's up, and what writes to it one at a time.</summary>
-        public volatile ClientWebSocket? Socket;
+        public volatile Connection? Link;
         public SemaphoreSlim Gate { get; } = new(1, 1);
-        /// <summary>One thing asked of the computer at a time, and its answer when it comes on the state connection.</summary>
+        /// <summary>One thing asked of the computer at a time.</summary>
         public SemaphoreSlim Asking { get; } = new(1, 1);
-        public volatile TaskCompletionSource<JsonObject>? Answer;
     }
 
-    /// <summary>A terminal here watching one there.</summary>
-    private sealed record Watch(string Pc, string Pane, ClientWebSocket Socket, SemaphoreSlim Gate, CancellationTokenSource Stop);
+    /// <summary>
+    /// One state connection and the answers awaited on it: a new connection starts with none due, and an ask that
+    /// timed out on the one before can't change that.
+    /// </summary>
+    private sealed record Connection(WebSocket Socket, ManageAnswers Answers);
 
     private readonly ConcurrentDictionary<string, Live> _live = new();
-    private readonly ConcurrentDictionary<string, Watch> _watches = new();
+
     private readonly CancellationTokenSource _stop = new();
     private int _disposed;
 
@@ -73,13 +55,7 @@ internal sealed class RemotePcsHandler(PageChannel page, RemotePcStore store, Ph
         router.On<FromPage.PcList>(_ => Post());
         router.On<FromPage.PcAdd>(AddAsync);
         router.On<FromPage.PcRemove>(m => Remove(m.Id));
-        router.On<FromPage.PcWatch>(WatchAsync);
-        router.On<FromPage.PcUnwatch>(m => Unwatch(m.Tab));
-        router.On<FromPage.PcInput>(InputAsync);
         router.On<FromPage.PcManage>(ManageAsync);
-        router.On<FromPage.PcPrompts>(PromptsAsync);
-        router.On<FromPage.PcRefresh>(m => SendTo(m.Tab, new JsonObject { [Fields.Op] = Kinds.Refresh }));
-        router.On<FromPage.PcSize>(m => SendTo(m.Tab, new JsonObject { [Fields.Op] = Kinds.Size, [Fields.Cols] = m.Cols, [Fields.Rows] = m.Rows }));
     }
 
     public void Start()
@@ -117,6 +93,10 @@ internal sealed class RemotePcsHandler(PageChannel page, RemotePcStore store, Ph
         {
             page.Post(new ToPage.PcAdded(m.RequestId, e.Message));
         }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            page.Post(new ToPage.PcAdded(m.RequestId, $"It paired, but couldn’t be saved here: {e.Message}"));
+        }
     }
 
     /// <summary>This computer's authority's fingerprint (made if it has none yet); null while it can't be read.</summary>
@@ -137,10 +117,7 @@ internal sealed class RemotePcsHandler(PageChannel page, RemotePcStore store, Ph
     {
         Stop(id);
         store.Remove(id);
-        foreach (var (tab, watch) in _watches.Where(w => w.Value.Pc == id))
-        {
-            Unwatch(tab);
-        }
+        watches.Forget(id);
         Post();
     }
 
@@ -181,19 +158,16 @@ internal sealed class RemotePcsHandler(PageChannel page, RemotePcStore store, Ph
     {
         try
         {
-            using var socket = await PcConnection.ConnectAsync(pc, stop).ConfigureAwait(false);
-            live.Socket = socket;
+            using var socket = await connector.ConnectAsync(pc, stop).ConfigureAwait(false);
+            var link = new Connection(socket, new ManageAnswers());
+            live.Link = link;
+            live.State = null; // the last connection's: terminals may have closed there since
             live.Online = true;
             live.Error = null;
             Post();
             while (await PcConnection.ReceiveAsync(socket, stop).ConfigureAwait(false) is { } message)
             {
-                var type = message[Fields.Type].AsText();
-                if (type == Kinds.Answered && message[Fields.Op].AsText() == Kinds.Manage)
-                {
-                    live.Answer?.TrySetResult(message);
-                }
-                else if (type == Kinds.State && message[Fields.State] is { } state)
+                if (Route(message, link.Answers) is { } state)
                 {
                     live.State = state.ToJsonString();
                     if (message[Phone.PhoneLive.ComputerField].AsText() is { Length: > 0 } name && name != pc.Name)
@@ -218,15 +192,36 @@ internal sealed class RemotePcsHandler(PageChannel page, RemotePcStore store, Ph
         }
         finally
         {
-            live.Socket = null;
+            live.Link = null;
         }
+    }
+
+    /// <summary>
+    /// What came on a computer's state connection: an answer to an ask goes to the answers awaited on that connection;
+    /// the computer's new state is given back, to keep; anything else is nothing.
+    /// </summary>
+    internal static JsonNode? Route(JsonObject message, ManageAnswers answers)
+    {
+        var type = message[Fields.Type].AsText();
+        if (type == Kinds.Answered && message[Fields.Op].AsText() == Kinds.Manage)
+        {
+            answers.Received(message);
+            return null;
+        }
+        return type == Kinds.State ? message[Fields.State] : null;
     }
 
     /// <summary>Asks a computer to open or close something there. It says whether it may (its Settings › Remote).</summary>
     private async Task ManageAsync(FromPage.PcManage m)
     {
-        page.Post(new ToPage.PcManaged(m.RequestId, await AskAsync(m).ConfigureAwait(false)));
+        page.Post(await AskAsync(m).ConfigureAwait(false));
     }
+
+    /// <summary>
+    /// The terminal a computer's answer says it opened (js/phonemanage.js open answers with its id), so the asker shows
+    /// that one and no other; null when it opened none, or isn't done.
+    /// </summary>
+    internal static string? OpenedOf(JsonObject answer) => ErrorOf(answer) is null ? answer[Fields.Id].AsText() : null;
 
     /// <summary>
     /// What a computer's answer says went wrong, or null when it's done: done only when it says so (ok is true; every
@@ -235,150 +230,41 @@ internal sealed class RemotePcsHandler(PageChannel page, RemotePcStore store, Ph
     internal static string? ErrorOf(JsonObject answer) =>
         answer[Fields.Ok].AsBool() == true ? null : answer[Fields.Error].AsText() ?? "That didn’t go through.";
 
-    /// <summary>The computer's error, or null when it's done.</summary>
-    private async Task<string?> AskAsync(FromPage.PcManage m)
+    /// <summary>How it went: the computer's error, or none and the terminal it opened, if any.</summary>
+    private async Task<ToPage.PcManaged> AskAsync(FromPage.PcManage m)
     {
         var name = store.List().FirstOrDefault(p => p.Id == m.Id)?.Name ?? "That computer";
-        if (!_live.TryGetValue(m.Id, out var live) || live.Socket is not { } socket || JsonNode.Parse(m.Args.GetRawText()) is not JsonObject message)
+        if (!_live.TryGetValue(m.Id, out var live) || JsonNode.Parse(m.Args.GetRawText()) is not JsonObject message)
         {
-            return $"{name} can’t be reached now.";
+            return new(m.RequestId, $"{name} can’t be reached now.");
         }
+        var ask = Guid.NewGuid().ToString("N");
         message[Fields.Op] = Kinds.Manage;
+        message[Fields.Ask] = ask;
         await live.Asking.WaitAsync(_stop.Token).ConfigureAwait(false);
-        var answer = new TaskCompletionSource<JsonObject>(TaskCreationOptions.RunContinuationsAsynchronously);
-        live.Answer = answer;
+        // The connection as it is once this ask's turn comes: one waiting behind another may find a new one.
+        if (live.Link is not { } link)
+        {
+            live.Asking.Release();
+            return new(m.RequestId, $"{name} can’t be reached now.");
+        }
+        var answer = link.Answers.Expect(ask);
+        var sent = false;
         try
         {
-            await PcConnection.SendAsync(socket, live.Gate, message, _stop.Token).ConfigureAwait(false);
-            var done = await answer.Task.WaitAsync(AskFor, _stop.Token).ConfigureAwait(false);
-            return ErrorOf(done);
+            await PcConnection.SendAsync(link.Socket, live.Gate, message, _stop.Token).ConfigureAwait(false);
+            sent = true;
+            var done = await answer.WaitAsync(AskFor, _stop.Token).ConfigureAwait(false);
+            return new(m.RequestId, ErrorOf(done), OpenedOf(done));
         }
         catch (Exception e) when (e is WebSocketException or IOException or OperationCanceledException or TimeoutException or ObjectDisposedException)
         {
-            return $"{name} didn’t answer.";
+            return new(m.RequestId, $"{name} didn’t answer.");
         }
         finally
         {
-            live.Answer = null;
+            link.Answers.Done(ask, sent);
             live.Asking.Release();
-        }
-    }
-
-    /// <summary>A terminal here opens one there: its own connection, watching it.</summary>
-    private async Task WatchAsync(FromPage.PcWatch m)
-    {
-        Unwatch(m.Tab);
-        if (store.List().FirstOrDefault(p => p.Id == m.Id) is not { } pc)
-        {
-            page.Post(new ToPage.PcLost(m.Tab, "That computer isn’t paired any more."));
-            return;
-        }
-        var stop = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
-        try
-        {
-            var socket = await PcConnection.ConnectAsync(pc, stop.Token).ConfigureAwait(false);
-            var watch = new Watch(pc.Id, m.Pane, socket, new SemaphoreSlim(1, 1), stop);
-            _watches[m.Tab] = watch;
-            await PcConnection.SendAsync(socket, watch.Gate, new JsonObject { [Fields.Op] = Kinds.Watch, [Fields.Pane] = m.Pane, [Fields.Cols] = m.Cols, [Fields.Rows] = m.Rows }, stop.Token).ConfigureAwait(false);
-            _ = Task.Run(() => ReadWatchAsync(m.Tab, pc, watch));
-        }
-        catch (Exception e) when (e is WebSocketException or IOException or OperationCanceledException or System.Security.Authentication.AuthenticationException)
-        {
-            stop.Dispose();
-            page.Post(new ToPage.PcLost(m.Tab, $"{pc.Name} can’t be reached now."));
-        }
-    }
-
-    private async Task ReadWatchAsync(string tab, RemotePc pc, Watch watch)
-    {
-        try
-        {
-            while (await PcConnection.ReceiveAsync(watch.Socket, watch.Stop.Token).ConfigureAwait(false) is { } message)
-            {
-                var type = message[Fields.Type].AsText();
-                if ((type == Kinds.Screen || type == Kinds.Output) && message[Fields.Pane].AsText() == watch.Pane)
-                {
-                    page.Post(new ToPage.PcOutput(tab, message[Fields.Data].AsText() ?? "", type == Kinds.Screen));
-                }
-                else if (type == Phone.PhoneLive.Kinds.Released && message[Fields.Pane].AsText() == watch.Pane)
-                {
-                    page.Post(new ToPage.PcPaused(tab, message[Phone.PhoneLive.ByField].AsText()));
-                }
-                else if (type == Kinds.Answered && message[Fields.Ok].AsBool() == false)
-                {
-                    page.Post(new ToPage.PcRefused(tab, message[Fields.Error].AsText() ?? "That didn’t go through."));
-                }
-            }
-        }
-        catch (Exception e) when (e is WebSocketException or IOException or OperationCanceledException)
-        {
-        }
-        catch (Exception e) when (e is not OutOfMemoryException)
-        {
-            CrashLog.Caught(e); // a bug: written down; the terminal shows it's lost, as after any loss
-        }
-        if (_watches.TryGetValue(tab, out var still) && still == watch)
-        {
-            page.Post(new ToPage.PcLost(tab, $"Lost the connection to {pc.Name}."));
-            Unwatch(tab);
-        }
-    }
-
-    private void Unwatch(string tab)
-    {
-        if (_watches.TryRemove(tab, out var watch))
-        {
-            watch.Stop.Cancel();
-            watch.Socket.Abort();
-            watch.Socket.Dispose();
-            watch.Stop.Dispose();
-        }
-    }
-
-    /// <summary>Prompt history for a terminal here that shows another computer's: that computer's list of its prompts.</summary>
-    private async Task PromptsAsync(FromPage.PcPrompts m)
-    {
-        if (!_watches.TryGetValue(m.Tab, out var watch))
-        {
-            page.Post(new ToPage.PromptsListed(m.RequestId, [], "That terminal isn’t connected now."));
-            return;
-        }
-        try
-        {
-            var answer = await ask.AskAsync(RemotePcFiles.TerminalId(watch.Pc, watch.Pane), Phone.PcPrompts.Path, []).ConfigureAwait(false);
-            page.Post(new ToPage.PromptsListed(m.RequestId, Phone.PcPromptsApi.Read(answer), Steps: Phone.PcPromptsApi.ReadSteps(answer)));
-        }
-        catch (IOException e)
-        {
-            page.Post(new ToPage.PromptsListed(m.RequestId, [], e.Message));
-        }
-    }
-
-    /// <summary>Typing goes there in pieces a phone may send.</summary>
-    private async Task InputAsync(FromPage.PcInput m)
-    {
-        for (var at = 0; at < m.Data.Length; at += MaxInput)
-        {
-            await SendToAsync(m.Tab, new JsonObject { [Fields.Op] = Kinds.Input, [Fields.Data] = m.Data.Substring(at, Math.Min(MaxInput, m.Data.Length - at)) }).ConfigureAwait(false);
-        }
-    }
-
-    private void SendTo(string tab, JsonObject message) => _ = SendToAsync(tab, message);
-
-    private async Task SendToAsync(string tab, JsonObject message)
-    {
-        if (!_watches.TryGetValue(tab, out var watch))
-        {
-            return;
-        }
-        message[Fields.Pane] = watch.Pane;
-        try
-        {
-            await PcConnection.SendAsync(watch.Socket, watch.Gate, message, watch.Stop.Token).ConfigureAwait(false);
-        }
-        catch (Exception e) when (e is WebSocketException or IOException or OperationCanceledException or ObjectDisposedException)
-        {
-            // The reader says the connection is lost.
         }
     }
 
@@ -393,10 +279,6 @@ internal sealed class RemotePcsHandler(PageChannel page, RemotePcStore store, Ph
             return;
         }
         _stop.Cancel();
-        foreach (var tab in _watches.Keys.ToList())
-        {
-            Unwatch(tab);
-        }
         _stop.Dispose();
     }
 }

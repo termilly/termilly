@@ -2,7 +2,8 @@
 // Picking a To do list from a menu: the workspace in front's lists first, then each other workspace's in a submenu. To do's
 // own Move to uses it (js/todopanel.js), and so does Add to To do list in the right-click menus of a terminal's selection
 // (js/actions.js) and the Notepad (js/notepad.js): the text becomes tasks as a note's lines do (js/todolist.js
-// tasksFromNote), on top of the list picked, and a toast offers to show them there.
+// tasksFromNote), on top of the list picked, and a toast offers to show them there. A terminal's selection can also go along
+// with one task as it is, as a file: New task from this, and Add to a task.
 
 import { state, wsById, tabsOf, tabTitle } from './store.js';
 import { SEPARATOR } from './popups.js';
@@ -10,6 +11,10 @@ import { showToast, TOAST, SHOW } from './toasts.js';
 import { ICONS, tabBadgeHtml, cssColor } from './ui.js';
 import { addTasks, openTodo, listOf, sameList, workspaceList, terminalList } from './todo.js';
 import { tasksFromNote } from './todolist.js';
+import { teamRunHolding } from './teamstate.js';
+import { addTaskWith, attach } from './todofiles.js';
+import { TEXT_FILE, cutShort, titleOfOutput } from './todofilenames.js';
+import { EVENT } from './todohistory.js';
 
 /** @typedef {import('./todo.js').ListRef} ListRef */
 
@@ -17,6 +22,11 @@ import { tasksFromNote } from './todolist.js';
 const WORKSPACE_LIST = 'Workspace list';
 /** The right-click menus' item. */
 const ADD_LABEL = 'Add to To do list';
+
+/** The most tasks of one list Add to a task offers: a menu isn't for looking through more. */
+const MAX_OFFERED = 12;
+/** The longest name a task has there. */
+const MAX_LABEL_CHARS = 60;
 
 /** @param {string} color */
 export const dotHtml = color => `<span class="ws-dot" style="background:${cssColor(color)}"></span>`;
@@ -72,4 +82,61 @@ function addText(ref, text) {
  */
 export function addToTodoItem(text) {
   return { label: ADD_LABEL, icon: ICONS.todo, disabled: !text.trim(), submenu: () => listItems(to => addText(to, text)) };
+}
+
+/** Output as the file that goes with a task. @param {string} text */
+const asFile = text => ({ text: { name: TEXT_FILE.output, text } });
+
+/**
+ * Makes a task from a terminal's output, on the terminal's own list: named after its first line, the output with it as a
+ * file, and a link back to the terminal.
+ * @param {Tab} tab
+ * @param {string} text
+ */
+async function taskFromOutput(tab, text) {
+  const ref = terminalList(tab);
+  const title = tabTitle(tab);
+  const task = { text: titleOfOutput(text) || `Output of ${title}`, from: { tab: tab.id, title }, history: [{ at: Date.now(), what: EVENT.made, name: title }] };
+  const id = await addTaskWith(ref, task, asFile(text));
+  if (id) showToast({ text: `“${task.text}” added to ${listOf(ref)?.name ?? title}`, state: TOAST.done, action: { label: SHOW, run: () => openTodo(ref, id) } });
+}
+
+/**
+ * Attaches a terminal's output to a task.
+ * @param {ListRef} ref
+ * @param {TodoTask} task
+ * @param {string} text
+ */
+async function outputToTask(ref, task, text) {
+  const { names } = await attach(task.id, asFile(text));
+  if (names.length) showToast({ text: `${names[0]} attached to “${task.text}”`, state: TOAST.done, action: { label: SHOW, run: () => openTodo(ref, task.id) } });
+}
+
+/**
+ * The tasks a terminal's output can go to: those not done of its own list, then its workspace's.
+ * @param {Tab} tab
+ * @param {string} text
+ * @returns {import('./popups.js').MenuEntry[]}
+ */
+function taskItems(tab, text) {
+  const ws = wsById(tab.wsId);
+  const groups = [terminalList(tab), ...(ws ? [workspaceList(ws)] : [])]
+    .map(ref => (listOf(ref)?.tasks ?? []).filter(task => !task.done && !teamRunHolding(task)).slice(0, MAX_OFFERED)
+      .map(task => ({ label: cutShort(task.text, MAX_LABEL_CHARS), icon: ICONS.todo, action: () => void outputToTask(ref, task, text) })))
+    .filter(items => items.length);
+  return groups.flatMap((items, i) => (i ? [SEPARATOR, ...items] : items));
+}
+
+/**
+ * New task from this and Add to a task, for a terminal's right-click menu on its selection.
+ * @param {Tab} tab
+ * @param {string} text
+ * @returns {import('./popups.js').MenuItem[]}
+ */
+export function outputItems(tab, text) {
+  const none = !taskItems(tab, text).length;
+  return [
+    { label: 'New task from this', icon: ICONS.plus, title: 'The text goes with it as a file', action: () => void taskFromOutput(tab, text) },
+    { label: 'Add to a task', icon: ICONS.clip, disabled: none, title: none ? 'No open task here' : undefined, submenu: () => taskItems(tab, text) },
+  ];
 }

@@ -7,8 +7,11 @@
 import { state } from './store.js';
 import { escapeHtml } from './ui.js';
 import { QUESTION_STATUS } from './questions.js';
-import { titleLineHtml, clearHtml, dotHtml, failHtml } from './inboxrows.js';
+import { ANSWER_LABEL } from './questionreply.js';
+import { titleLineHtml, clearHtml, failHtml } from './inboxrows.js';
 import { DOT } from './inboxgroups.js';
+import { STATUS } from './inboxhistory.js';
+import { questionUnread } from './inbox.js';
 import { QUESTION_KIND, QUESTION_LIMIT } from './constants.js';
 
 /** Card buttons' looks beyond a plain button: a link-like one, a suggestion. */
@@ -73,7 +76,7 @@ function askHtml(q, ctx) {
   const noteBox = isOpen(q.id, OPENED.note) ? `<div class="q-line">${boxHtml(noteKey(q.id), 'Note for the agent', ctx)}</div>` : '';
   if (q.ui === QUESTION_KIND.options) return `${choicesHtml(q)}<div class="q-line">${details}${note}</div>${noteBox}`;
   if (q.ui === QUESTION_KIND.approve) {
-    return `<div class="q-line">${buttonHtml(q.id, CARD_ACTION.deny, 'Deny')}${buttonHtml(q.id, CARD_ACTION.approve, 'Approve', 'primary')}${details}${note}</div>${noteBox}`;
+    return `<div class="q-line">${buttonHtml(q.id, CARD_ACTION.deny, ANSWER_LABEL.deny)}${buttonHtml(q.id, CARD_ACTION.approve, ANSWER_LABEL.approve, 'primary')}${details}${note}</div>${noteBox}`;
   }
   if (q.ui === QUESTION_KIND.ask) {
     const chips = q.suggestions.map(s => buttonHtml(q.id, CARD_ACTION.pick, escapeHtml(s), CLASS.chip, s)).join('');
@@ -95,15 +98,15 @@ export const questionDot = q => (q.status === QUESTION_STATUS.waiting ? DOT.ask 
 export function questionEntry(q, ctx) {
   const tab = q.tabId ? state.tabs.get(q.tabId) ?? null : null;
   const waiting = q.status === QUESTION_STATUS.waiting;
+  const unread = questionUnread(q);
   const body = waiting || q.ui === QUESTION_KIND.info ? askHtml(q, ctx) : `<div class="q-said">Sent: ${escapeHtml(q.said)}</div>`;
   const details = q.details && isOpen(q.id, OPENED.details) ? `<div class="q-details">${escapeHtml(q.details)}</div>` : '';
-  const html = `<div class="inbox-row q-card${waiting ? ' waiting' : ''}${ctx.busy(q.id) ? ' busy' : ''}" data-key="${escapeHtml(q.id)}" data-question="${escapeHtml(q.id)}">
-    <button class="inbox-item${waiting ? ' unread' : ''}"${tab ? ` data-tab="${tab.id}"` : ''} data-f="${escapeHtml(q.id)}:i">
-      ${dotHtml(questionDot(q))}
+  const html = `<div class="inbox-row q-card${waiting ? ' waiting' : ''}${unread ? '' : ' seen'}${ctx.busy(q.id) ? ' busy' : ''}" data-key="${escapeHtml(q.id)}" data-question="${escapeHtml(q.id)}">
+    <button class="inbox-item${unread ? ' unread' : ''}"${tab ? ` data-tab="${tab.id}"` : ''} data-opened="${escapeHtml(q.id)}" data-f="${escapeHtml(q.id)}:i">
       <span class="inbox-text">${titleLineHtml(tab, 'An agent', q.at)}<span class="q-title">${escapeHtml(q.title)}</span></span>
     </button>${clearHtml(q.id, waiting ? 'Put away without answering' : 'Clear')}
     <div class="q-body">${details}${body}${failHtml(q.id, ctx.failure(q.id))}</div></div>`;
-  return { at: q.at, html, key: q.id, tabId: q.tabId, schedule: false, dot: questionDot(q), unread: waiting, waiting };
+  return { at: q.at, html, key: q.id, status: waiting ? STATUS.needs : STATUS.done, tabId: q.tabId, dot: questionDot(q), unread, waiting };
 }
 
 /**

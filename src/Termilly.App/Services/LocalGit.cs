@@ -14,12 +14,21 @@ internal sealed class LocalGit(IProcessRunner runner)
     private static readonly TimeSpan RawTimeout = TimeSpan.FromSeconds(10);
 
     /// <summary>git's output, trimmed; IOException with git's own message when it fails.</summary>
-    public string Text(string directory, params string[] args)
+    public string Text(string directory, params string[] args) => Run(directory, args).Text.TrimEnd();
+
+    /// <summary>The same, refused when the output was cut off: for a list that's wrong with anything missing.</summary>
+    public string Whole(string directory, params string[] args) => Run(directory, args) is { Truncated: false } result
+        ? result.Text.TrimEnd()
+        : throw new IOException("git wrote more than Termilly reads.");
+
+    /// <summary>git's result as it is, for a command whose exit code is an answer (merge-tree: 1 says the merge conflicts).</summary>
+    public ProcessResult Result(string directory, params string[] args) =>
+        runner.Run(new ProcessRequest(Git, args) { WorkingDirectory = directory, Timeout = Timeout });
+
+    private ProcessResult Run(string directory, string[] args)
     {
         var result = runner.Run(new ProcessRequest(Git, args) { WorkingDirectory = directory, Timeout = Timeout });
-        return result.Succeeded
-            ? result.Text.TrimEnd()
-            : throw new IOException(result.FirstErrorLine ?? $"git failed ({result.ExitCode}).");
+        return result.Succeeded ? result : throw new IOException(GitFailure.Reason(result) ?? $"git failed ({result.ExitCode}).");
     }
 
     /// <summary>

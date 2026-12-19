@@ -38,3 +38,28 @@ export function matchSnippets(snippets, query) {
   };
   return snippets.map(s => ({ s, r: rank(s) })).filter(x => x.r >= 0).sort((a, b) => a.r - b.r).map(x => x.s);
 }
+
+/**
+ * The row Up or Down picks in the list: the matches, then Manage snippets after them, going round.
+ * @param {number} index the row picked now
+ * @param {number} matchCount how many matches the list shows
+ * @param {boolean} down
+ */
+export const stepPick = (index, matchCount, down) => (index + (down ? 1 : -1) + matchCount + 1) % (matchCount + 1);
+
+/**
+ * Whether the picked row is Manage snippets, the one after the matches.
+ * @param {number} index
+ * @param {number} matchCount
+ */
+export const isManagePick = (index, matchCount) => index === matchCount;
+
+/**
+ * The row picked once Backspace has changed the matches: Manage snippets stays picked if it was picked over matches;
+ * with no match it was the only row, not a pick, so the first match comes back picked. Any other row stays.
+ * @param {number} index the row picked before
+ * @param {number} countBefore how many matches were shown before
+ * @param {number} countAfter how many are shown now
+ */
+export const pickAfterBackspace = (index, countBefore, countAfter) =>
+  (countBefore > 0 && isManagePick(index, countBefore) ? countAfter : index);

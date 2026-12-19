@@ -2,13 +2,14 @@
 
 /* ---- The Files side panel (js/filepanel.js) ---- */
 
-/* Docked on the right: the terminals end where it starts (--files-dock on #workspace, set by js/filepanel.js). Dragged
-   wider it stays at most half the terminals' area, also when the window shrinks later. */
+/* A sidebar, docked on the far right, inside the Clipboard and the notification center: the terminals, and a Notepad or
+   To do docked on the right, end where it starts (--files-dock on #workspace, set by js/filepanel.js). Dragged wider it stays at most
+   half the terminals' area, also when the window shrinks later. */
 .files-panel {
   position: absolute;
-  top: calc(var(--notepad-dock-top, 0px) + var(--todo-dock-top, 0px));
-  right: calc(var(--notepad-dock, 0px) + var(--todo-dock, 0px) + var(--clips-dock, 0px) + var(--inbox-dock, 0px));
-  bottom: calc(var(--notepad-dock-bottom, 0px) + var(--todo-dock-bottom, 0px));
+  top: 0;
+  right: calc(var(--clips-dock, 0px) + var(--inbox-dock, 0px));
+  bottom: 0;
   z-index: 5;
   display: flex;
   flex-direction: column;
@@ -20,32 +21,39 @@
   background: var(--raised);
 }
 .files-panel[hidden] { display: none; }
-.files-grip { position: absolute; top: 0; bottom: 0; left: -3px; z-index: 1; width: 6px; cursor: ew-resize; }
+/* A docked tool's edge is dragged as the divider between two terminals is (panes.css): the grip is the gap beside the
+   tool (past its 1px frame), outside it, and shows the same 2px line under the mouse. Nothing is drawn on the tool. */
+.files-grip { --beside: calc(calc(-1 * var(--hairline)) - var(--gap)); position: absolute; top: 0; bottom: 0; left: var(--beside); z-index: 1; width: var(--gap); cursor: ew-resize; }
+.files-grip::after { content: ""; position: absolute; top: 0; bottom: 0; left: 2px; width: 2px; border-radius: 2px; background: var(--accent); opacity: 0; transition: opacity 0.15s; }
+.files-grip:hover::after { opacity: 1; }
 .files-drive { width: 16px; height: 16px; margin-right: 6px; stroke-width: 1; vertical-align: -3px; }
-.files-grip:hover { background: var(--accent); opacity: .5; }
 .files-panel.drop { outline: 2px dashed var(--accent); outline-offset: -6px; }
 /* Icon and title on the left, tools on the right (a window's buttons after them, in a window of its own). */
 .files-head { display: flex; align-items: center; padding: 8px 10px 4px 12px; }
 .files-head > .files-tools { margin-left: auto; }
 /* A panel's title bar starts with its toolbar button's icon (the Notepad's, the Snippets window's), as a window's does. */
-.title-icon { display: flex; flex: none; align-items: center; margin-right: 8px; color: var(--accent); }
+.title-icon { display: flex; flex: none; align-items: center; margin-right: 8px; color: var(--muted); }
 .title-icon > svg { display: block; width: 16px; height: 16px; }
-.files-title { overflow: hidden; color: var(--text); font-size: 12.5px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.files-ws { margin-left: 4px; color: var(--faint); font-weight: 400; }
+.files-title { overflow: hidden; color: var(--text); font-size: var(--title-size); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+/* What the title is about, after it: the terminal Files shows, how many clips. */
+.files-ws { margin-left: 4px; color: var(--faint); font-size: var(--detail-size); font-weight: 400; }
 /* Refresh, New folder and Collapse before the ×: 16px icons at a 1px stroke, on the pixel grid. */
 .files-tools { display: flex; flex-shrink: 0; gap: 2px; align-items: center; }
-.files-tools .pane-btn { opacity: 1; }
+.files-tools .pane-btn { opacity: 0.6; }
+/* As a terminal's: full while the panel or window is pointed at or has the keyboard. */
+:is(.notepad-panel, .files-panel, .clips-panel, .inbox-panel, .snippets-win, .git-win):is(:hover, :focus-within) :is(.files-tools .pane-btn, .set-head .pane-btn, .set-head .set-close) { opacity: 1; }
 .files-tools .pane-btn:disabled { opacity: 0.35; }
 .files-tools .pane-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
-.files-tools .pane-btn:last-child svg { width: 10px; height: 10px; stroke-width: 1.4; }
 .files-bar { display: flex; gap: 6px; align-items: center; padding: 4px 10px 6px; }
+/* Room under the title bar's line. */
+body:not([data-layout="minimal"]) .files-head + .files-bar { padding-top: 8px; }
 .files-search { flex: 1; min-width: 0; height: 26px; }
 .files-list { flex: 1; overflow-y: auto; padding: 0 6px; }
-.files-item { display: flex; gap: 8px; align-items: center; height: 28px; padding: 0 6px; border-radius: 6px; font-size: 12.5px; }
+.files-item { display: flex; gap: 8px; align-items: center; height: 28px; padding: 0 6px; border-radius: 6px; font-size: var(--title-size); }
 .files-item:hover { background: var(--hover); }
 .files-item.selected { background: var(--accent-fill); }
 .files-name { overflow: hidden; flex: 1; text-overflow: ellipsis; white-space: nowrap; }
-.files-size { color: var(--faint); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.files-size { color: var(--faint); font-size: var(--detail-size); font-variant-numeric: tabular-nums; }
 .files-actions { display: none; gap: 2px; }
 .files-item:hover .files-actions { display: flex; }
 .files-error { color: var(--danger-text); }
@@ -55,21 +63,22 @@
 .files-item.cwd > .files-name { color: var(--accent); font-weight: 600; }
 .files-item.drop-here { outline: 1px solid var(--accent); outline-offset: -1px; }
 .files-note { color: var(--faint); }
-.files-hint { margin: 2px 10px 6px 12px; padding: 6px 8px; border-radius: 6px; background: var(--surface); color: var(--muted); font-size: 12px; line-height: 1.4; }
-.files-none { margin: 24px 16px; color: var(--muted); font-size: 12.5px; line-height: 1.5; text-align: center; }
+.files-hint { margin: 2px 10px 6px 12px; padding: 6px 8px; border-radius: 6px; background: var(--surface); color: var(--muted); font-size: var(--body-size); line-height: 1.4; }
+.files-none { margin: 24px 16px; color: var(--muted); font-size: var(--title-size); line-height: 1.5; text-align: center; }
 .files-note:hover { background: none; }
 /* The search's line above what it found: one line, cut short; the folder's whole path is its tooltip. */
-.files-status { display: flex; gap: 8px; align-items: center; height: 26px; padding: 0 6px; overflow: hidden; color: var(--muted); font-size: 12px; white-space: nowrap; text-overflow: ellipsis; }
-.files-panel:focus { outline: none; }
+.files-status { display: flex; gap: 8px; align-items: center; height: 26px; padding: 0 6px; overflow: hidden; color: var(--muted); font-size: var(--body-size); white-space: nowrap; text-overflow: ellipsis; }
+/* A panel holds the focus itself after a press on its title bar (js/dragout.js takeFocus): no ring for that. */
+:is(.notepad-panel, .files-panel, .snippets-win, .git-win):focus { outline: none; }
 
-/* ---- Clipboard (js/clipboard.js): docked on the right, between the notification center and the Files panel
-   (--clips-dock on #workspace). It borrows the Files panel's head, grip and search box. The notification center
-   (css/inbox.css) is docked the same way, between the Notepad and To do and the Clipboard. ---- */
-.clips-panel { right: calc(var(--notepad-dock, 0px) + var(--todo-dock, 0px) + var(--inbox-dock, 0px)); width: 330px; }
+/* ---- Clipboard (js/clipboard.js): a sidebar, docked on the far right, between the notification center and the Files
+   panel (--clips-dock on #workspace). It borrows the Files panel's head, grip and search box. The notification center
+   (css/inbox.css) is docked the same way, on the window's edge. ---- */
+.clips-panel { right: var(--inbox-dock, 0px); width: 330px; }
 .clips-panel, .inbox-panel {
   position: absolute;
-  top: calc(var(--notepad-dock-top, 0px) + var(--todo-dock-top, 0px));
-  bottom: calc(var(--notepad-dock-bottom, 0px) + var(--todo-dock-bottom, 0px));
+  top: 0;
+  bottom: 0;
   z-index: 5;
   display: flex;
   flex-direction: column;
@@ -82,8 +91,8 @@
 .clips-panel[hidden], .inbox-panel[hidden] { display: none; }
 .clips-panel:focus, .inbox-panel:focus { outline: none; }
 .clips-list { flex: 1; overflow-y: auto; padding: 0 6px 8px; }
-.clips-group { margin: 8px 6px 4px; color: var(--faint); font-size: 10.5px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; }
-.clips-empty { margin: 16px 8px; color: var(--muted); font-size: 12.5px; }
+.clips-group { margin: 8px 6px 4px; color: var(--muted); font-size: var(--detail-size); font-weight: 400; }
+.clips-empty { margin: 16px 8px; color: var(--muted); font-size: var(--title-size); }
 .clip-row { display: flex; gap: 9px; align-items: center; padding: 6px 6px; border-radius: 7px; cursor: pointer; -webkit-user-select: none; user-select: none; }
 .clip-row:hover { background: var(--hover); }
 .clip-row.selected { background: var(--accent-fill); }
@@ -92,18 +101,11 @@
 .clip-preview { margin: 2px 6px 6px 43px; }
 .clip-preview pre { max-height: 180px; margin: 0; padding: 6px 8px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); font: 11.5px/1.45 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
 .clip-cut { margin-top: 4px; color: var(--faint); font-size: 11px; }
-.clip-kind { display: grid; flex: none; place-items: center; width: 28px; height: 28px; border-radius: 7px; background: var(--hover); color: var(--muted); }
-.clip-kind svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
-.k-command { color: var(--ok, #7ee787); }
-.k-path { color: #e6b450; }
-.k-url { color: #76e3ea; }
-.k-secret { color: var(--danger-text); }
-:root[data-theme="light"] .k-path { color: #a8741a; }
-:root[data-theme="light"] .k-url { color: #1b7c83; }
+.clip-kind { display: grid; flex: none; place-items: center; width: 28px; height: 28px; }
 .clip-body { display: flex; flex: 1; flex-direction: column; min-width: 0; }
-.clip-text { overflow: hidden; color: var(--text); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
+.clip-text { overflow: hidden; color: var(--text); font-size: var(--title-size); line-height: 16px; text-overflow: ellipsis; white-space: nowrap; }
 .clip-text.mono { font: 12px var(--mono); }
-.clip-meta { overflow: hidden; color: var(--faint); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.clip-meta { overflow: hidden; color: var(--faint); font-size: var(--detail-size); text-overflow: ellipsis; white-space: nowrap; }
 .clip-acts { display: none; flex: none; gap: 1px; }
 .clip-row:hover .clip-acts { display: flex; }
 /* An expanded clip keeps its collapse button on screen. */
@@ -117,7 +119,6 @@
 .clip-pic:hover { border-color: var(--accent); }
 .clip-pic.pinned { border-color: var(--accent); }
 .clip-pic img { width: 100%; height: 100%; object-fit: cover; }
-.clip-pic svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
 #clips-button.paused svg { opacity: .45; }
 
 /* ---- Settings › Phone (js/settings/phone.js): the setup page's QR code, and the pairing code to type ---- */
@@ -126,12 +127,12 @@
 .pair-url { overflow-wrap: anywhere; font-size: 11px; }
 .pair-code { padding: 1px 6px; border-radius: 4px; background: var(--hover); color: var(--text-strong); font-size: 14px; letter-spacing: .12em; }
 
-/* ---- The Notepad (js/notepad.js): docked on an edge, the right one at first, the Files panel and the terminals beside it
+/* ---- The Notepad (js/notepad.js): docked on an edge, the right one at first (inside the sidebars), the terminals beside it
    (--notepad-dock on #workspace, with -left, -top or -bottom). It borrows the Files panel's head and grip, the File Explorer's tabs and a tab group's < and >. ---- */
 .notepad-panel {
   position: absolute;
   top: 0;
-  right: 0;
+  right: var(--sidebars-dock, 0px);
   bottom: 0;
   z-index: 5;
   display: flex;
@@ -146,16 +147,26 @@
 .notepad-panel[hidden] { display: none; }
 .notepad-panel.dock-away { visibility: hidden; }
 .notepad-panel[data-side="left"] { right: auto; left: 0; }
-.notepad-panel[data-side="top"], .notepad-panel[data-side="bottom"] { left: 0; width: auto !important; height: 260px; min-width: 0; min-height: 180px; max-width: none; max-height: 50%; }
+/* On the top or bottom it ends where a To do docked on a side starts (css/todo.css). */
+.notepad-panel[data-side="top"], .notepad-panel[data-side="bottom"] { right: calc(var(--todo-dock, 0px) + var(--sidebars-dock, 0px)); left: var(--todo-dock-left, 0px); width: auto !important; height: 260px; min-width: 0; min-height: 180px; max-width: none; max-height: 50%; }
 .notepad-panel[data-side="top"] { bottom: auto; }
 .notepad-panel[data-side="bottom"] { top: auto; }
-.notepad-panel[data-side="left"] > .files-grip { right: -3px; left: auto; }
-.notepad-panel[data-side="top"] > .files-grip, .notepad-panel[data-side="bottom"] > .files-grip { right: 0; left: 0; width: auto; height: 6px; cursor: ns-resize; }
-.notepad-panel[data-side="top"] > .files-grip { top: auto; bottom: -3px; }
-.notepad-panel[data-side="bottom"] > .files-grip { top: -3px; bottom: auto; }
+.notepad-panel[data-side="left"] > .files-grip { right: var(--beside); left: auto; }
+.notepad-panel[data-side="top"] > .files-grip, .notepad-panel[data-side="bottom"] > .files-grip { right: 0; left: 0; width: auto; height: var(--gap); cursor: ns-resize; }
+.notepad-panel[data-side="top"] > .files-grip { top: auto; bottom: var(--beside); }
+.notepad-panel[data-side="bottom"] > .files-grip { top: var(--beside); bottom: auto; }
+.notepad-panel:is([data-side="top"], [data-side="bottom"]) > .files-grip::after { top: 2px; right: 0; bottom: auto; left: 0; width: auto; height: 2px; }
 /* The tabs, with < and > when they don't fit (js/panes.js stripBar). */
 .np-tabbar { height: auto; padding: 0 4px; border-bottom: 1px solid var(--border); }
-.np-tabbar .np-tabs { flex: 1; min-width: 0; padding: 4px 2px 0; border-bottom: 0; }
+.np-tabbar .np-tabs { flex: 1; min-width: 0; gap: 18px; padding: 2px 8px 0; border-bottom: 0; }
+/* The pages' tabs take the choices' look (base.css .seg), not the File Explorer's boxed tabs they borrow: a page's
+   name, an accent line under the open one, reaching down to the bar's own line. Spaced and sized as the
+   notification center's tabs (css/inbox.css .inbox-tabs), so the two panels side by side line up. */
+.np-tabs .pv-tab { gap: 4px; height: auto; padding: 7px 0 8px; border: 0; color: var(--muted); font-size: var(--title-size); border-radius: 0; box-shadow: inset 0 -2px 0 transparent; transition: color 0.15s, box-shadow 0.15s; }
+/* The close button is taller than the name: it mustn't make the tab taller than a notification tab. */
+.np-tabs .pv-tab-close { margin-block: -2px; }
+.np-tabs .pv-tab:hover { background: none; color: var(--text); }
+.np-tabs .pv-tab.on { background: none; color: var(--text-strong); box-shadow: inset 0 -2px 0 var(--accent); }
 /* The page: a text box over a layer that draws its text with the links coloured (js/notepadlinks.js). Both have the
    same font, padding and wrapping, so each character sits in the same place; with links on, the box's own text is
    clear and its caret and selection show over the layer. While Ctrl is held the layer takes the mouse. */
@@ -163,14 +174,29 @@
 /* Close under the toolbar, as an editor's text is. */
 .np-text, .np-layer, .np-measure { margin: 0; padding: 8px 4px 8px 14px; font: var(--np-size, 13px)/1.5 var(--mono); tab-size: 4; white-space: pre-wrap; overflow-wrap: break-word; }
 .np-text { position: relative; z-index: 1; flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: var(--text); resize: none; }
+/* The pointer by what it's over (js/notepadview.js: wireSpot): an arrow on the scroll bars, not the text beam, and on
+   the left margin, where a click selects lines, the system arrow flipped to point right, as code editors show there.
+   CSS cannot flip the system cursor, so this is the Windows arrow copied pixel for pixel and mirrored, its tip the
+   hot spot. */
+.np-text[data-spot="scrollbar"] { cursor: default; }
+.np-text[data-spot="margin"] {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='19' viewBox='0 0 12 19' shape-rendering='crispEdges'%3E%3Cpath d='M11 0h1v1h-1zM10 1h2v1h-2zM11 2h1v1h-1zM9 2h1v1h-1zM11 3h1v1h-1zM8 3h1v1h-1zM11 4h1v1h-1zM7 4h1v1h-1zM11 5h1v1h-1zM6 5h1v1h-1zM11 6h1v1h-1zM5 6h1v1h-1zM11 7h1v1h-1zM4 7h1v1h-1zM11 8h1v1h-1zM3 8h1v1h-1zM11 9h1v1h-1zM2 9h1v1h-1zM11 10h1v1h-1zM1 10h1v1h-1zM11 11h1v1h-1zM0 11h5v1h-5zM11 12h1v1h-1zM7 12h1v1h-1zM4 12h1v1h-1zM11 13h1v1h-1zM7 13h2v1h-2zM4 13h1v1h-1zM11 14h1v1h-1zM9 14h1v1h-1zM6 14h1v1h-1zM3 14h1v1h-1zM10 15h2v1h-2zM6 15h1v1h-1zM3 15h1v1h-1zM11 16h1v1h-1zM5 16h1v1h-1zM2 16h1v1h-1zM5 17h1v1h-1zM2 17h1v1h-1zM3 18h2v1h-2z' fill='%23000'/%3E%3Cpath d='M10 2h1v1h-1zM9 3h2v1h-2zM8 4h3v1h-3zM7 5h4v1h-4zM6 6h5v1h-5zM5 7h6v1h-6zM4 8h7v1h-7zM3 9h8v1h-8zM2 10h9v1h-9zM5 11h6v1h-6zM8 12h3v1h-3zM5 12h2v1h-2zM9 13h2v1h-2zM5 13h2v1h-2zM10 14h1v1h-1zM4 14h2v1h-2zM4 15h2v1h-2zM3 16h2v1h-2zM3 17h2v1h-2z' fill='%23fff'/%3E%3C/svg%3E") 11 0, default;
+}
 /* The page's toolbar under the tabs (its file, copying to a note, its view switches) and its status bar at the foot. */
 .np-toolbar { padding: 3px 6px; border-bottom: 1px solid var(--border); }
 .np-toolbar .pane-btn:last-child svg { width: 16px; height: 16px; stroke-width: 1; }
 .np-toolbar[hidden], .np-tabbar[hidden], .np-status[hidden] { display: none; }
-.np-sep { flex: none; width: 1px; height: 16px; margin: 0 4px; background: var(--border-strong); }
+.np-sep { flex: none; width: var(--hairline); height: 16px; margin: 0 4px; background: var(--border-strong); }
+/* A Markdown page's formatting tools (js/notepadformat.js), before the view switch in its row: what doesn't fit goes
+   into More, so nothing wraps or scrolls. */
+.np-format { flex: 1 1 0; min-width: 0; overflow: hidden; }
+.np-format[hidden], .np-format > [hidden] { display: none; }
+.np-format > * { flex: none; }
+.np-format .pane-btn:last-child svg { width: 16px; height: 16px; stroke-width: 1; }
+:is(.np-format, .menu-icon) svg .f { fill: currentColor; stroke: none; }
 .np-status {
   display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 4px 12px; border-top: 1px solid var(--border);
-  border-radius: 0 0 var(--radius) var(--radius); color: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums;
+  border-radius: 0 0 var(--radius) var(--radius); color: var(--muted); font-size: var(--detail-size); font-variant-numeric: tabular-nums;
 }
 /* Where each line starts is measured in a hidden copy of the text (js/notepadview.js); line numbers show in a column
    on the left, the text moved over for it, and the caret's line is marked behind the text. */
@@ -188,12 +214,6 @@
 .np-editor.with-numbers .np-text, .np-editor.with-numbers .np-layer, .np-editor.with-numbers .np-measure { padding-left: calc(var(--np-margin) + 4px); }
 .np-band { position: absolute; left: 0; right: 0; z-index: 4; background: var(--hover); pointer-events: none; }
 .np-band[hidden] { display: none; }
-/* macOS shows a box's own scroll bars only while it scrolls (overlay scroll bars): drawn ones stay, so a long line
-   (no word wrap) shows there's more to the right, as on Windows and Linux. */
-:root[data-os="mac"] .np-text::-webkit-scrollbar { width: 10px; height: 10px; }
-:root[data-os="mac"] .np-text::-webkit-scrollbar-thumb { border: 2px solid var(--surface); border-radius: 5px; background: var(--scroll-thumb); }
-:root[data-os="mac"] .np-text::-webkit-scrollbar-thumb:hover { background: var(--faint); }
-:root[data-os="mac"] .np-text::-webkit-scrollbar-corner { background: var(--surface); }
 .np-text:disabled { opacity: .5; }
 .np-text[hidden] { display: none; }
 /* No pages: New page and Open a file, in the middle of the panel. */
@@ -230,8 +250,8 @@
 .copyto { display: grid; grid-template-columns: 1fr 1.3fr; gap: 12px; margin-top: 12px; }
 .copyto-side { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .copyto-list { height: min(460px, 60vh); overflow-y: auto; padding: 4px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); }
-.copyto-ws { padding: 6px 6px 2px; color: var(--faint); font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; }
-.copyto-term { display: flex; gap: 8px; align-items: center; height: 28px; padding: 0 6px; border-radius: 6px; font-size: 12.5px; cursor: pointer; }
+.copyto-ws { padding: 6px 6px 2px; color: var(--faint); font-size: 11px; font-weight: 400; letter-spacing: .05em; text-transform: uppercase; }
+.copyto-term { display: flex; gap: 8px; align-items: center; height: 28px; padding: 0 6px; border-radius: 6px; font-size: var(--title-size); cursor: pointer; }
 .copyto-term:hover { background: var(--hover); }
 .copyto-term.on { background: var(--accent-fill); }
 .copyto-host { color: var(--faint); font-size: 11.5px; }
@@ -246,5 +266,5 @@
 .tree-twist:hover .tree-sign { stroke: var(--text); }
 .files-list .files-name > svg:not(.files-drive), .copyto-tree .files-name > svg:not(.files-drive) { width: 16px; height: 16px; margin-right: 4px; fill: none; stroke: currentColor; stroke-width: 1; vertical-align: -3px; }
 .copyto-target { overflow: hidden; flex: 1; margin-right: 8px; color: var(--muted); font: 12px var(--mono); text-overflow: ellipsis; white-space: nowrap; }
-.copyto-clashes { max-height: 180px; overflow-y: auto; margin: 0 0 10px; padding: 8px 12px; border-radius: 8px; background: var(--bg); font-size: 12.5px; line-height: 1.7; list-style: none; }
+.copyto-clashes { max-height: 180px; overflow-y: auto; margin: 0 0 10px; padding: 8px 12px; border-radius: 8px; background: var(--bg); font-size: var(--title-size); line-height: 1.7; list-style: none; }
 .copyto-more { color: var(--faint); }

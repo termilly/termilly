@@ -4,11 +4,12 @@ using Termilly.Desktop.Services;
 
 namespace Termilly.Desktop.Features;
 
-internal sealed class GitHubHandler(PageChannel page, IGitHub github) : IMessageHandler
+internal sealed class GitHubHandler(PageChannel page, IGitHub github, IGitHubStar star) : IMessageHandler
 {
     public void Register(MessageRouter router)
     {
         RegisterChecks(router);
+        router.On<FromPage.GitHubStar>(m => Answer(m.RequestId, star.Give));
         router.On<FromPage.GitHubStatus>(m => Answer(m.RequestId, () => github.Status(m.Root ?? "")));
         router.On<FromPage.GitHubIssues>(m => Answer(m.RequestId, () => github.Issues(m.Root ?? "", m.State, m.Search, m.Page)));
         router.On<FromPage.GitHubIssue>(m => Answer(m.RequestId, () => github.Issue(m.Root ?? "", m.Number)));

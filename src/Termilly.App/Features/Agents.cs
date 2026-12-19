@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.IO;
 using Termilly.Desktop.Messaging;
 using Termilly.Desktop.Services;
@@ -7,12 +8,14 @@ namespace Termilly.Desktop.Features;
 /// <summary>
 /// Coding agents in the terminals: Claude Code's hooks (AgentHooks, a pipe that also serves the termilly command and
 /// MCP server), the `claude agents` fallback for unhooked Claude Code, each session's token use, Claude's own cost,
-/// context and plan limits, and subagents. Follows Settings › Terminal › Agent integration and Claude usage.
+/// context and plan limits, and subagents. Follows Settings › Agents › Agent integration and Claude usage.
 /// </summary>
 internal sealed class AgentMonitor : IStartable, IDisposable
 {
     /// <summary>The plan is read again at most this often.</summary>
     private static readonly TimeSpan PlanFresh = TimeSpan.FromHours(1);
+    /// <summary>StopFailure's error when the plan's usage limit (or the API's own) refused the turn.</summary>
+    private const string UsageLimitReached = "rate_limit";
 
     private readonly PageChannel _page;
     private readonly ISettingsStore _settings;
@@ -26,28 +29,42 @@ internal sealed class AgentMonitor : IStartable, IDisposable
     private readonly EarlyShells _early;
     /// <summary>The commands agents run in the background, which their hooks start telling about.</summary>
     private readonly BackgroundTasks _tasks;
+    /// <summary>Agent teams, told their members' states and costs.</summary>
+    private readonly IAgentListener _listener;
+    /// <summary>Terminals whose agent runs every command without asking: their permission hook is answered allow.</summary>
+    private readonly IAllowEverything _allowed;
+    /// <summary>What a starting agent is told besides the user's prompt.</summary>
+    private readonly IAgentGuides _guides;
+    /// <summary>Light or dark, for the Claude Code theme that follows the terminal's colours.</summary>
+    private readonly IWindowMode _window;
     private readonly Lock _claudeFilesGate = new();
     private AgentHooks? _hooks;
     private ClaudeAgentsPoller? _poller;
-    /// <summary>Token use of the Claude Code session in each terminal, for its status bar (ClaudeUsage.cs).</summary>
-    private UsageTracker? _usage;
-    /// <summary>The same for Codex, from its rollout files (CodexUsage.cs).</summary>
-    private UsageTracker? _codexUsage;
-    /// <summary>The Codex limits last sent: every token count carries them, most of them unchanged.</summary>
-    private PlanLimits? _codexLimits;
+    private readonly AgentSessionReaders _sessions;
+    /// <summary>By agent, the token use of its session in each terminal, for the status bar; only while it's shown.</summary>
+    private readonly ConcurrentDictionary<string, UsageTracker> _usage = new();
+    /// <summary>By agent, the limits last sent from its session files: every token count carries them, most of them unchanged.</summary>
+    private readonly ConcurrentDictionary<string, PlanLimits> _limits = new();
     private DateTime _planReadAt = DateTime.MinValue;
     private ClaudePlan.Info? _plan;
 
     public AgentMonitor(
         PageChannel page, ISettingsStore settings, TerminalSessions terminals, ChangeStore changes, IProcessRunner runner,
-        ClaudePlan claudePlan, PageApi api, BackgroundHost host, EarlyShells early, BackgroundTasks tasks)
+        ClaudePlan claudePlan, PageApi api, BackgroundHost host, EarlyShells early, BackgroundTasks tasks, IAgentListener listener,
+        AgentSessionReaders sessions, IAllowEverything allowed, IAgentGuides guides, IWindowMode window)
     {
+        _guides = guides;
+        _window = window;
         _tasks = tasks;
+        _allowed = allowed;
+        _listener = listener;
+        _sessions = sessions;
         (_page, _settings, _terminals, _changes, _runner, _claudePlan, _api, _host) = (page, settings, terminals, changes, runner, claudePlan, api, host);
         _early = early;
         settings.Saved += _ => Update();
         terminals.Restarting += Forget;
         terminals.Closed += Forget;
+        terminals.Closed += guides.Forget;
     }
 
     private AppSettings Settings => _settings.Current;
@@ -72,10 +89,11 @@ internal sealed class AgentMonitor : IStartable, IDisposable
     {
         // The pipe always listens: the termilly command and MCP server use it too. Agent integration decides whether
         // terminals get the claude shim, and so whether hooks report at all.
-        _hooks ??= new AgentHooks(OnEvent, _host.PipeName, _api.HandleAsync, OnEdit);
+        _hooks ??= new AgentHooks(OnEvent, _host.PipeName, _api.HandleAsync, OnEdit, _allowed, _guides);
         if (Settings.Agents.Integration && File.Exists(AgentHooks.HookExe))
         {
             WriteClaudeFiles();
+            Storage.Try(() => CopilotPlugin.Write(Path.GetDirectoryName(AgentHooks.ClaudeSettingsPath)!, AgentHooks.HookExe));
         }
 
         if (Settings.Agents.Integration && _poller is null && ClaudeAgentsPoller.FindClaude() is { } claude)
@@ -85,7 +103,7 @@ internal sealed class AgentMonitor : IStartable, IDisposable
                 () => _terminals.Pids(),
                 (id, state, message, session) =>
                 {
-                    Track(id, session, state);
+                    Track(id, session, state, AgentKinds.Claude);
                     _page.Post(new ToPage.PolledAgent(id, state, message, session));
                 },
                 claude);
@@ -96,24 +114,28 @@ internal sealed class AgentMonitor : IStartable, IDisposable
             _poller = null;
         }
 
-        if (Settings.Agents.Integration && Settings.Agents.ClaudeUsage)
+        foreach (var sessions in _sessions.All)
         {
-            _usage ??= new UsageTracker((id, usage) => _page.Post(new ToPage.UsageReport(id, usage)));
+            if (sessions.Usage is { } usage)
+            {
+                UpdateUsage(sessions.Agent.Id, usage);
+            }
         }
-        else if (_usage is not null)
-        {
-            _usage.Dispose();
-            _usage = null;
-        }
+    }
 
-        if (Settings.Agents.Integration && Settings.Agents.CodexUsage)
+    /// <summary>Starts or stops following an agent's token use, as the settings say.</summary>
+    private void UpdateUsage(string agent, AgentUsage usage)
+    {
+        if (!(Settings.Agents.Integration && usage.Shown(Settings.Agents)))
         {
-            _codexUsage ??= new UsageTracker((id, usage) => _page.Post(new ToPage.UsageReport(id, usage)), CodexFiles.Source(CodexFiles.SessionsDirectory(), OnCodexLimits));
+            if (_usage.TryRemove(agent, out var stopped))
+            {
+                stopped.Dispose();
+            }
         }
-        else if (_codexUsage is not null)
+        else if (!_usage.ContainsKey(agent))
         {
-            _codexUsage.Dispose();
-            _codexUsage = null;
+            _usage[agent] = new UsageTracker((id, used) => _page.Post(new ToPage.UsageReport(id, used)), usage.Source(limits => OnLimits(agent, usage, limits)));
         }
     }
 
@@ -128,21 +150,23 @@ internal sealed class AgentMonitor : IStartable, IDisposable
         lock (_claudeFilesGate)
         {
             var userSettings = Path.Combine(ClaudeCodeFiles.ConfigDirectory(), ClaudeCodeFiles.Settings);
-            Storage.Try(() => ClaudeHookSettings.Write(AgentHooks.ClaudeSettingsPath, AgentHooks.HookExe, Settings.Agents.ClaudeUsage, userSettings));
+            Storage.Try(() => ClaudeHookSettings.Write(AgentHooks.ClaudeSettingsPath, AgentHooks.HookExe, Settings.Agents.ClaudeUsage, userSettings, _window.Light));
             Storage.Try(() => ClaudeMcpConfig.Write(AgentHooks.ClaudeMcpPath));
         }
     }
 
     private void Forget(string terminal)
     {
-        _usage?.Forget(terminal);
-        _codexUsage?.Forget(terminal);
+        foreach (var tracker in _usage.Values)
+        {
+            tracker.Forget(terminal);
+        }
     }
 
-    /// <summary>Follows the token use of the session a terminal reported (its status bar), Claude Code's or Codex's.</summary>
-    private void Track(string pane, string? session, string state, string agent = AgentKinds.Claude)
+    /// <summary>Follows the token use of the session a terminal reported (its status bar), if its agent's is read and shown.</summary>
+    private void Track(string pane, string? session, string state, string agent)
     {
-        var tracker = agent == AgentKinds.Codex ? _codexUsage : _usage;
+        var tracker = _usage.GetValueOrDefault(agent);
         if (state == AgentStates.Exited)
         {
             tracker?.Forget(pane);
@@ -153,15 +177,16 @@ internal sealed class AgentMonitor : IStartable, IDisposable
         }
     }
 
-    /// <summary>The Codex account's limits, as its last token count gave them; sent when they change and are shown.</summary>
-    private void OnCodexLimits(PlanLimits limits)
+    /// <summary>An account's limits, as its agent's last token count gave them (Codex's); sent when they change and are shown.</summary>
+    private void OnLimits(string agent, AgentUsage usage, PlanLimits limits)
     {
-        if (limits == _codexLimits || !(Settings.Agents.CodexUsage && Settings.Agents.ClaudeLimits))
+        _listener.LimitsRead(null, agent, limits);
+        if (limits == _limits.GetValueOrDefault(agent) || !(usage.Shown(Settings.Agents) && Settings.Agents.ClaudeLimits))
         {
             return;
         }
-        _codexLimits = limits;
-        _page.Post(new ToPage.CodexLimitsReport(limits.FiveHour, limits.SevenDay));
+        _limits[agent] = limits;
+        usage.ReportLimits?.Invoke(_page, limits);
     }
 
     /// <summary>
@@ -175,6 +200,28 @@ internal sealed class AgentMonitor : IStartable, IDisposable
     /// pane has no session here), and the change preview and usage, which read files on this PC, are left out.
     /// </summary>
     public void OnRemoteEvent(AgentEvent e) => OnEvent(e, remote: true);
+
+    /// <summary>An approval the page read off a terminal's screen (ScreenApprovals), heard as the agent's own hook would be.</summary>
+    public void OnScreenEvent(AgentEvent e) => OnEvent(e);
+
+    /// <summary>
+    /// An agent without hooks changed state, as the page read it from its own reports: its token use is followed and the
+    /// listener (a team) hears of it, as of a hook's event, and of its moving to another session itself. Only a state
+    /// Termilly knows is passed on.
+    /// </summary>
+    public void OnReported(string pane, string agent, string? session, string state, bool replaced)
+    {
+        if (!AgentStates.Reported.Contains(state) || AgentDefinitions.Named(agent) is null)
+        {
+            return;
+        }
+        Track(pane, session, state, agent);
+        if (replaced && session is { Length: > 0 })
+        {
+            _listener.SessionReplaced(pane, session);
+        }
+        _listener.Changed(pane, state, session);
+    }
 
     private HookReply OnEvent(AgentEvent e, bool remote)
     {
@@ -199,7 +246,7 @@ internal sealed class AgentMonitor : IStartable, IDisposable
             // Token use is read from the agent's own files on this PC: Claude Code's transcripts, Codex's rollouts.
             if (!remote)
             {
-                Track(e.Pane, e.Session, state, e.Agent);
+                TrackHere(e, state);
             }
             // A view picked in the session (/tui fullscreen) holds from the next start: Termilly's classic one, which
             // --settings would keep, is only for users who haven't picked one.
@@ -211,29 +258,63 @@ internal sealed class AgentMonitor : IStartable, IDisposable
             {
                 RefreshPlan(); // the plan's name shows before the first limits do
             }
-            var report = new ToPage.HookedAgent(e.Pane, state, e.Event, e.Tool, e.Message, e.Reason, e.Session, e.Target ?? e.File, e.Folder, e.Prompt, e.Agent);
+            var report = new ToPage.HookedAgent(e.Pane, state, e.Event, e.Tool, e.Message, e.Reason, e.Session, e.Target ?? e.File, e.Folder, e.Prompt, e.Agent, remote, e.Command, e.Reply);
             // An agent started before the page was up may report before the page knows its terminal, which would drop it.
             if (remote || _early.Get(e.Pane)?.Keep(() => _page.Post(report)) != true)
             {
                 _page.Post(report);
             }
         }
-        PostStatus(e, settings, limitsShown);
+        PostStatus(e, settings, limitsShown, remote);
+        if (remote && e.Account is { } account)
+        {
+            _page.Post(new ToPage.AccountReport(e.Pane, e.Session, account.Org, account.Billing, account.Plan, account.Machine));
+        }
         return reply;
     }
 
-    /// <summary>What Claude Code's status line and a subagent's end report: limits, cost, context.</summary>
-    private void PostStatus(AgentEvent e, AppSettings settings, bool limitsShown)
+    /// <summary>
+    /// An agent on this PC changed state: its token use is followed, and the listener (a team) hears of it, and of the
+    /// agent's own /clear moving it to a new session.
+    /// </summary>
+    private void TrackHere(AgentEvent e, string state)
     {
+        Track(e.Pane, e.Session, state, e.Agent);
+        if (e.Event == HookEvents.SessionStart && SessionSources.Replaces(e.Source) && e.Session is { Length: > 0 } session)
+        {
+            _listener.SessionReplaced(e.Pane, session);
+        }
+        _listener.Changed(e.Pane, AgentHooks.ToListener(e, state), e.Session);
+        if (e.Event == HookEvents.StopFailure && e.Reason == UsageLimitReached)
+        {
+            _listener.LimitReached(e.Pane, e.Session, e.Message);
+        }
+    }
+
+    /// <summary>
+    /// What Claude Code's status line and a subagent's end report: limits, cost, context. A cost reported through the
+    /// terminal (<paramref name="remote"/>) is shown but never reaches the listener: team members run on this PC, and
+    /// whatever runs in a member's terminal can print such a report.
+    /// </summary>
+    private void PostStatus(AgentEvent e, AppSettings settings, bool limitsShown, bool remote)
+    {
+        if (!remote && e.Status?.Limits is { } used)
+        {
+            _listener.LimitsRead(e.Pane, AgentKinds.Claude, used);
+        }
         if (e.Status?.Limits is { } limits && limitsShown)
         {
-            // The limits are the account's, not the terminal's: the page shows them on every Claude terminal.
-            _page.Post(new ToPage.LimitsReport(limits.FiveHour, limits.SevenDay));
+            // This terminal's: another terminal's Claude may be signed in to another account.
+            _page.Post(new ToPage.LimitsReport(e.Pane, e.Session, limits.FiveHour, limits.SevenDay));
             RefreshPlan();
         }
         // Claude's own cost for the session (status line): per terminal, for the sidebar, header and day totals.
         if (e.Status?.Cost is { } cost)
         {
+            if (!remote)
+            {
+                _listener.Spent(e.Pane, (decimal)cost.Usd, e.Session);
+            }
             _page.Post(new ToPage.CostReport(e.Pane, e.Session, cost.Usd, cost.DurationMs));
         }
         if (e.Event == HookEvents.SubagentStop && e.Subagent is { AgentId: { } subagent, Transcript: { } transcript })
@@ -243,7 +324,12 @@ internal sealed class AgentMonitor : IStartable, IDisposable
         if (e.Status?.Context is { } context && settings.Agents.ClaudeUsage)
         {
             // Claude Code's own context figures for this terminal's session; the page prefers them to the transcript's.
-            _page.Post(new ToPage.ContextReport(e.Pane, e.Session, context.Used, context.Size, context.Tokens));
+            _page.Post(new ToPage.ContextReport(e.Pane, e.Session, context.Used, context.Size, context.Tokens, e.Status.Model));
+        }
+        if (e.Status?.Effort is { } effort)
+        {
+            // The model picker's effort slider and the status bar's effort (js/modelpicker.js), whatever else it says.
+            _page.Post(new ToPage.EffortReport(e.Pane, e.Session, effort));
         }
     }
 
@@ -274,7 +360,7 @@ internal sealed class AgentMonitor : IStartable, IDisposable
     {
         if (_plan is { } known)
         {
-            _page.Post(new ToPage.PlanReport(known.Subscription, known.AuthMethod));
+            _page.Post(new ToPage.PlanReport(known.Subscription, known.AuthMethod, known.Org, known.Billing));
         }
         if (DateTime.UtcNow - _planReadAt < PlanFresh || ClaudeAgentsPoller.FindClaude() is not { } claude)
         {
@@ -286,7 +372,7 @@ internal sealed class AgentMonitor : IStartable, IDisposable
             if (await _claudePlan.ReadAsync(claude).ConfigureAwait(false) is { } plan)
             {
                 _plan = plan;
-                _page.Post(new ToPage.PlanReport(plan.Subscription, plan.AuthMethod));
+                _page.Post(new ToPage.PlanReport(plan.Subscription, plan.AuthMethod, plan.Org, plan.Billing));
             }
         });
     }
@@ -305,20 +391,45 @@ internal sealed class AgentMonitor : IStartable, IDisposable
     {
         _hooks?.Dispose();
         _poller?.Dispose();
-        _usage?.Dispose();
-        _codexUsage?.Dispose();
+        foreach (var tracker in _usage.Values)
+        {
+            tracker.Dispose();
+        }
     }
 }
 
-/// <summary>The models Codex offers, for the status bar's model picker (read from its cache when asked).</summary>
+/// <summary>
+/// The models Codex offers, for the status bar's model picker (read from its cache when asked), and the one picked
+/// there, kept for new sessions.
+/// </summary>
 internal sealed class CodexModelsHandler(PageChannel page) : IMessageHandler
 {
-    public void Register(MessageRouter router) =>
-        router.On<FromPage.CodexModelsAsk>(_ => Task.Run(() =>
+    public void Register(MessageRouter router)
+    {
+        router.On<FromPage.CodexModelsAsk>(_ => Task.Run(Send));
+        router.On<FromPage.CodexModelPicked>(m => Task.Run(() =>
         {
-            var models = CodexModels.Read();
-            page.Post(new ToPage.CodexModelList(models, CodexModels.Default(models)));
+            // The page hears what new sessions start with now, for the terminals that haven't said their model yet.
+            if (CodexStartSettings.Save(m.Model, m.Effort))
+            {
+                Send();
+            }
         }));
+    }
+
+    private void Send()
+    {
+        var models = CodexModels.Read();
+        page.Post(new ToPage.CodexModelList(models, CodexModels.Default(models), CodexModels.DefaultEffort()));
+    }
+}
+
+/// <summary>The models GitHub Copilot's account may use, for the status bar's model picker (read from its sessions when asked).</summary>
+internal sealed class CopilotModelsHandler(PageChannel page) : IMessageHandler
+{
+    public void Register(MessageRouter router) =>
+        router.On<FromPage.CopilotModelsAsk>(_ => Task.Run(() =>
+            page.Post(new ToPage.CopilotModelList(CopilotFiles.AvailableModels(CopilotFiles.SessionsDirectory())))));
 }
 
 /// <summary>Termilly's shell integration on servers (shell/remote): installing and removing it, and what its hooks report.</summary>
@@ -339,6 +450,7 @@ internal sealed class RemoteHandler(PageChannel page, AgentMonitor agents) : IMe
                 _ = _remoteEvents.Add(remoteEvent);
             }
         });
+        router.On<FromPage.AgentReported>(m => agents.OnReported(m.Id, m.Agent, m.Session, m.State, m.Replaced));
         router.On<FromPage.RemoteInstall>(m => Task.Run(() => PostInstall(m.Id)));
         router.On<FromPage.RemoteRemove>(m => page.Post(new ToPage.RemoteRemove(m.Id, RemoteIntegration.RemoveCommand)));
     }

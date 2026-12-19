@@ -60,6 +60,14 @@ export const GITHUB_UNAVAILABLE = Object.freeze({
   unreachable: 'unreachable',
 });
 
+/** C#: GitHubLinkStates (Features/TodoLinks.cs). */
+export const GITHUB_LINK_STATE = Object.freeze({
+  open: 'open',
+  draft: 'draft',
+  closed: 'closed',
+  merged: 'merged',
+});
+
 /** C#: GitHubIssueStates (GitHub.cs). */
 export const GITHUB_ISSUE_STATE = Object.freeze({
   open: 'open',
@@ -72,6 +80,31 @@ export const GITHUB_ISSUE_ACTION = Object.freeze({
   comment: 'comment',
   close: 'close',
   reopen: 'reopen',
+});
+
+/** C#: DeviceKinds (DeviceKinds.cs). */
+export const DEVICE_KIND = Object.freeze({
+  desktop: 'desktop',
+  laptop: 'laptop',
+  server: 'server',
+  cloud: 'cloud',
+  unknown: 'unknown',
+  all: Object.freeze(['desktop', 'laptop', 'server', 'cloud', 'unknown']),
+});
+
+/** C#: Speaker (Conversations/Conversation.cs). */
+export const SPEAKER = Object.freeze({
+  you: 'you',
+  agent: 'agent',
+  all: Object.freeze(['you', 'agent']),
+});
+
+/** C#: StartupLinePercent (StartupLinePercent.cs). */
+export const STARTUP_LINE_PERCENT = Object.freeze({
+  window: 15,
+  page: 40,
+  workspace: 70,
+  firstTerminal: 100,
 });
 
 /** C#: ProfileSources (ProfileKinds.cs). */
@@ -88,6 +121,7 @@ export const PROFILE_SOURCE = Object.freeze({
 /** C#: ProfileIcons (ProfileKinds.cs). */
 export const PROFILE_ICON = Object.freeze({
   powerShell: 'powershell',
+  pwsh: 'pwsh',
   cmd: 'cmd',
   bash: 'bash',
   wsl: 'wsl',
@@ -98,6 +132,8 @@ export const PROFILE_ICON = Object.freeze({
   custom: 'custom',
   claude: 'claude',
   codex: 'codex',
+  copilot: 'copilot',
+  openCode: 'opencode',
 });
 
 /** C#: ProfileIds (ProfileKinds.cs). */
@@ -128,11 +164,202 @@ export const AGENT_STATE = Object.freeze({
   attention: 'attention',
 });
 
+/** C#: AgentReplies (../Shared/AgentReplies.cs). */
+export const AGENT_REPLY = Object.freeze({
+  maxChars: 12000,
+  maxJson: 32768,
+  keptInHistory: 50,
+});
+
+/** C#: TeamRoles (Teams/TeamWords.cs). */
+export const TEAM_ROLE = Object.freeze({
+  orchestrator: 'orchestrator',
+  builder: 'builder',
+  reviewer: 'reviewer',
+  designer: 'designer',
+});
+
+/** C#: TeamStarts (Teams/TeamWords.cs). */
+export const TEAM_STARTS = Object.freeze({
+  everyRun: 'run',
+  perTask: 'task',
+  perCommit: 'commit',
+  designTasks: 'design',
+});
+
+/** C#: RunStates (Teams/TeamWords.cs). */
+export const RUN_STATE = Object.freeze({
+  planning: 'planning',
+  planReady: 'plan-ready',
+  running: 'running',
+  paused: 'paused',
+  closed: 'closed',
+  finished: 'finished',
+  done: 'done',
+});
+
+/** C#: FinishChanges (Teams/TeamWords.cs). */
+export const FINISH_CHANGES = Object.freeze({
+  merge: 'merge',
+  pullRequest: 'pr',
+  keep: 'keep',
+});
+
+/** C#: FinishStepKinds (Teams/TeamWords.cs). */
+export const FINISH_STEP_KIND = Object.freeze({
+  save: 'save',
+  merge: 'merge',
+  pullRequest: 'pr',
+  keep: 'keep',
+  todo: 'todo',
+  worktrees: 'worktrees',
+  branches: 'branches',
+});
+
+/** C#: FinishStepStates (Teams/TeamWords.cs). */
+export const FINISH_STEP_STATE = Object.freeze({
+  waiting: 'waiting',
+  doing: 'doing',
+  done: 'done',
+  failed: 'failed',
+  skipped: 'skipped',
+});
+
+/** C#: TeamTaskStates (Teams/TeamWords.cs). */
+export const TEAM_TASK_STATE = Object.freeze({
+  planned: 'planned',
+  ready: 'ready',
+  working: 'working',
+  blocked: 'blocked',
+  inReview: 'review',
+  sentBack: 'sent-back',
+  approved: 'approved',
+  landing: 'landing',
+  landed: 'landed',
+  failed: 'failed',
+});
+
+/** C#: InboxKinds (Teams/TeamWords.cs). */
+export const TEAM_INBOX = Object.freeze({
+  plan: 'plan',
+  question: 'question',
+  land: 'land',
+  goal: 'goal',
+  noReport: 'no-report',
+  cost: 'cost',
+  design: 'design',
+  stuck: 'stuck',
+  failed: 'failed',
+  check: 'check',
+  limit: 'limit',
+});
+
+/** C#: MemberStates (Teams/TeamWords.cs). */
+export const MEMBER_STATE = Object.freeze({
+  off: 'off',
+  starting: 'starting',
+  working: 'working',
+  waiting: 'waiting',
+  asking: 'asking',
+  limited: 'limited',
+});
+
+/** C#: MessageKinds (Teams/TeamWords.cs). */
+export const TEAM_MESSAGE = Object.freeze({
+  task: 'task',
+  report: 'report',
+  question: 'question',
+  answer: 'answer',
+  review: 'review',
+  sendBack: 'sendback',
+  landed: 'landed',
+  note: 'note',
+});
+
+/** C#: TeamParties (Teams/TeamWords.cs). */
+export const TEAM_PARTY = Object.freeze({
+  you: 'you',
+  termilly: 'termilly',
+});
+
+/** C#: StartCheckStates (Teams/TeamWords.cs). */
+export const START_CHECK = Object.freeze({
+  running: 'running',
+  passed: 'passed',
+  failed: 'failed',
+});
+
+/** C#: SharedChoices (Teams/TeamWords.cs). */
+export const SHARED_CHOICE = Object.freeze({
+  inOrder: 'inOrder',
+  asIs: 'asIs',
+});
+
+/** C#: CheckChoices (Teams/TeamWords.cs). */
+export const CHECK_CHOICE = Object.freeze({
+  fixFirst: 'Fix it first',
+  without: 'Run without the check',
+});
+
+/** C#: LimitWindows (Teams/TeamWords.cs). */
+export const LIMIT_WINDOW = Object.freeze({
+  fiveHour: 'five-hour',
+  weekly: 'weekly',
+  unknown: 'unknown',
+});
+
+/** C#: SpecialistFields (Teams/Specialists.cs). */
+export const SPECIALIST_FIELD = Object.freeze({
+  name: 'name',
+  instructions: 'instructions',
+});
+
+/** C#: BuiltInTeams (Teams/TeamStores.cs). */
+export const BUILT_IN_TEAM = Object.freeze({
+  fullId: 'full',
+  buildReviewId: 'build-review',
+  quickFixId: 'quick-fix',
+});
+
+/** C#: TeamActions (Messaging/Teams.cs). */
+export const TEAM_ACTION = Object.freeze({
+  approve: 'approve',
+  aboutPlan: 'aboutPlan',
+  sharedFiles: 'sharedFiles',
+  checkAgain: 'checkAgain',
+  land: 'land',
+  sendBack: 'sendBack',
+  autoAccept: 'autoAccept',
+  noAutoAccept: 'noAutoAccept',
+  allowEverything: 'allowEverything',
+  noAllowEverything: 'noAllowEverything',
+  undoAccept: 'undoAccept',
+  answer: 'answer',
+  closeGoal: 'closeGoal',
+  pause: 'pause',
+  unpause: 'unpause',
+  closeForNow: 'closeForNow',
+  resume: 'resume',
+  retry: 'retry',
+  show: 'show',
+  moveTo: 'moveTo',
+  delete: 'delete',
+  abort: 'abort',
+  finish: 'finish',
+  undoMerge: 'undoMerge',
+  closeRun: 'closeRun',
+  finishAgain: 'finishAgain',
+  resolveConflicts: 'resolveConflicts',
+  mergeCommitted: 'mergeCommitted',
+  undoMergeCommit: 'undoMergeCommit',
+});
+
 /** C#: AgentSources (Messaging/Agents.cs). */
 export const AGENT_SOURCE = Object.freeze({
   hooks: 'hooks',
   poll: 'poll',
   alert: 'alert',
+  program: 'program',
 });
 
 /** C#: AgentStepKind (Messaging/Prompts.cs). */
@@ -295,14 +522,36 @@ export const HOOK_EVENT = Object.freeze({
   interrupt: 'Interrupt',
   statusLine: 'StatusLine',
   edit: 'Edit',
+  account: 'Account',
+  guides: 'Guides',
 });
 
 /** C#: AgentKinds (../Shared/AgentLookup.cs). */
 export const AGENT_KIND = Object.freeze({
   claude: 'claude',
   codex: 'codex',
+  copilot: 'copilot',
+  openCode: 'opencode',
+  all: Object.freeze(['claude', 'codex', 'copilot', 'opencode']),
   claudeName: 'Claude Code',
   codexName: 'Codex',
+  copilotName: 'GitHub Copilot',
+  openCodeName: 'OpenCode',
+});
+
+/** C#: AgentStartVariables (../Shared/AgentLookup.cs). */
+export const AGENT_START_VARIABLE = Object.freeze({
+  model: 'TERMILLY_AGENT_MODEL',
+  readOnly: 'TERMILLY_AGENT_READ_ONLY',
+  on: '1',
+});
+
+/** C#: TeamAgents (Teams/TeamWords.cs). */
+export const TEAM_AGENT = Object.freeze({
+  claude: 'claude',
+  codex: 'codex',
+  copilot: 'copilot',
+  openCode: 'opencode',
 });
 
 /** C#: CodexTools (../Shared/ClaudeTools.cs). */
@@ -333,6 +582,11 @@ export const CLAUDE_TOOL = Object.freeze({
   editTools: Object.freeze(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']),
   shellTools: Object.freeze(['Bash', 'PowerShell']),
   watchedTools: Object.freeze(['Bash', 'PowerShell', 'apply_patch']),
+});
+
+/** C#: CopilotTools (../Shared/ClaudeTools.cs). */
+export const COPILOT_TOOL = Object.freeze({
+  askUser: 'ask_user',
 });
 
 /** C#: QuestionKinds (../Shared/Questions.cs). */
@@ -440,6 +694,30 @@ export const FOLDER_PATH = Object.freeze({
   drives: 'drives:',
 });
 
+/** C#: MenuCommands (Messaging/Menu.cs). */
+export const MENU_COMMAND = Object.freeze({
+  newTerminal: 'newTerminal',
+  newWorkspace: 'newWorkspace',
+  splitRight: 'splitRight',
+  splitDown: 'splitDown',
+  renameTerminal: 'renameTerminal',
+  closeTerminal: 'closeTerminal',
+  toggleSidebar: 'toggleSidebar',
+  search: 'search',
+  inbox: 'inbox',
+  notepad: 'notepad',
+  todo: 'todo',
+  files: 'files',
+  git: 'git',
+  schedules: 'schedules',
+  settings: 'settings',
+  fontLarger: 'fontLarger',
+  fontSmaller: 'fontSmaller',
+  fontReset: 'fontReset',
+  selectAllText: 'selectAllText',
+  all: Object.freeze(['newTerminal', 'newWorkspace', 'splitRight', 'splitDown', 'renameTerminal', 'closeTerminal', 'toggleSidebar', 'search', 'inbox', 'notepad', 'todo', 'files', 'git', 'schedules', 'settings', 'fontLarger', 'fontSmaller', 'fontReset', 'selectAllText']),
+});
+
 /** C#: WindowActions (Messaging/Window.cs). */
 export const WINDOW_ACTION = Object.freeze({
   minimize: 'minimize',
@@ -454,6 +732,7 @@ export const WINDOW_ACTION = Object.freeze({
   onTop: 'onTop',
   notOnTop: 'notOnTop',
   opened: 'opened',
+  grow: 'grow',
 });
 
 /** C#: QuitAnswers (Messaging/Window.cs). */
@@ -477,7 +756,7 @@ export const UPDATE_STATE = Object.freeze({
   byHand: 'byHand',
 });
 
-/** C#: SettingValues (Settings/SettingValues.cs). */
+/** C#: SettingValues (Settings/SettingValues.cs, Settings/SettingValues.Changes.cs, Settings/SettingValues.Agents.cs, Settings/SettingValues.Notifications.cs). */
 export const SETTING_VALUES = Object.freeze({
   theme: Object.freeze({
     dark: 'dark',
@@ -491,11 +770,45 @@ export const SETTING_VALUES = Object.freeze({
     default: 'normal',
     all: Object.freeze(['normal', 'minimal']),
   }),
+  tabMark: Object.freeze({
+    line: 'line',
+    outline: 'outline',
+    joined: 'joined',
+    soft: 'soft',
+    default: 'line',
+    all: Object.freeze(['line', 'outline', 'joined', 'soft']),
+  }),
+  fileIcons: Object.freeze({
+    line: 'line',
+    quiet: 'quiet',
+    default: 'line',
+    all: Object.freeze(['line', 'quiet']),
+  }),
+  minimalButtons: Object.freeze({
+    strip: 'strip',
+    dock: 'dock',
+    all: Object.freeze(['strip', 'dock']),
+  }),
   paneNames: Object.freeze({
     line: 'line',
     hover: 'hover',
     default: 'line',
     all: Object.freeze(['line', 'hover']),
+  }),
+  sidebarMark: Object.freeze({
+    terminal: 'terminal',
+    row: 'row',
+    block: 'block',
+    bar: 'bar',
+    default: 'terminal',
+    all: Object.freeze(['terminal', 'row', 'block', 'bar']),
+  }),
+  workspaceMark: Object.freeze({
+    soft: 'soft',
+    name: 'name',
+    normal: 'normal',
+    default: 'soft',
+    all: Object.freeze(['soft', 'name', 'normal']),
   }),
   menuPick: Object.freeze({
     check: 'check',
@@ -529,19 +842,11 @@ export const SETTING_VALUES = Object.freeze({
     default: 'keep',
     all: Object.freeze(['fit', 'keep']),
   }),
-  sound: Object.freeze({
-    none: 'none',
-    ping1: 'ping-1',
-    ping2: 'ping-2',
-    ping3: 'ping-3',
-    ping4: 'ping-4',
-    ping5: 'ping-5',
-    all: Object.freeze(['none', 'ping-1', 'ping-2', 'ping-3', 'ping-4', 'ping-5']),
-  }),
-  soundVolume: Object.freeze({
-    min: 0,
-    max: 100,
-    default: 60,
+  newTerminals: Object.freeze({
+    split: 'split',
+    tab: 'tab',
+    default: 'split',
+    all: Object.freeze(['split', 'tab']),
   }),
   linkClick: Object.freeze({
     ctrl: 'ctrl',
@@ -555,11 +860,25 @@ export const SETTING_VALUES = Object.freeze({
     max: 36500,
     daysPerMonth: 30,
   }),
+  textBrightness: Object.freeze({
+    default: 0,
+    min: -3,
+    max: 3,
+  }),
+  recentlyClosedRows: Object.freeze({
+    default: 5,
+    all: Object.freeze([5, 10, 20, 50]),
+  }),
   clipLimit: Object.freeze({
     default: 100,
     min: 10,
     max: 1000,
     all: Object.freeze([50, 100, 250, 500, 1000]),
+  }),
+  phonePort: Object.freeze({
+    default: 8765,
+    min: 1024,
+    max: 65535,
   }),
   historyWarnGb: Object.freeze({
     default: 2,
@@ -593,11 +912,6 @@ export const SETTING_VALUES = Object.freeze({
     default: 12,
     all: Object.freeze([0, 4, 8, 12]),
   }),
-  logFormat: Object.freeze({
-    plain: 'plain',
-    raw: 'raw',
-    default: 'plain',
-  }),
   prodPaste: Object.freeze({
     always: 'always',
     multiline: 'multiline',
@@ -611,11 +925,47 @@ export const SETTING_VALUES = Object.freeze({
     default: 'on',
     all: Object.freeze(['on', 'off']),
   }),
+  askView: Object.freeze({
+    command: 'command',
+    steps: 'steps',
+    default: 'command',
+    all: Object.freeze(['command', 'steps']),
+  }),
+  taskView: Object.freeze({
+    beside: 'beside',
+    below: 'below',
+    default: 'beside',
+    all: Object.freeze(['beside', 'below']),
+  }),
   costDisplay: Object.freeze({
     cost: 'cost',
     tokens: 'tokens',
     off: 'off',
     default: 'cost',
+  }),
+  triggerAction: Object.freeze({
+    highlight: 'highlight',
+    capture: 'capture',
+    notify: 'notify',
+    attention: 'attention',
+    default: 'highlight',
+    all: Object.freeze(['highlight', 'capture', 'notify', 'attention']),
+  }),
+  triggerScope: Object.freeze({
+    all: 'all',
+    tagPrefix: 'tag:',
+    profilePrefix: 'profile:',
+    default: 'all',
+  }),
+  profileIcon: Object.freeze({
+    default: 'custom',
+    all: Object.freeze(['custom', 'powershell', 'cmd', 'bash', 'wsl', 'ssh']),
+  }),
+  snippetKind: Object.freeze({
+    command: 'command',
+    prompt: 'prompt',
+    default: 'command',
+    all: Object.freeze(['command', 'prompt']),
   }),
   changePlacement: Object.freeze({
     split: 'split',
@@ -673,30 +1023,123 @@ export const SETTING_VALUES = Object.freeze({
     default: 'inline',
     all: Object.freeze(['inline', 'sideBySide']),
   }),
-  triggerAction: Object.freeze({
-    highlight: 'highlight',
-    capture: 'capture',
-    notify: 'notify',
-    attention: 'attention',
-    default: 'highlight',
-    all: Object.freeze(['highlight', 'capture', 'notify', 'attention']),
+  agentView: Object.freeze({
+    minimal: 'minimal',
+    detailed: 'detailed',
+    custom: 'custom',
+    full: 'full',
+    default: 'detailed',
+    all: Object.freeze(['minimal', 'detailed', 'custom', 'full']),
   }),
-  triggerScope: Object.freeze({
-    all: 'all',
-    tagPrefix: 'tag:',
-    profilePrefix: 'profile:',
-    default: 'all',
+  viewUnder: Object.freeze({
+    none: 'none',
+    failed: 'failed',
+    everything: 'all',
+    default: 'failed',
+    all: Object.freeze(['none', 'failed', 'all']),
   }),
-  profileIcon: Object.freeze({
-    default: 'custom',
-    all: Object.freeze(['custom', 'powershell', 'cmd', 'bash', 'wsl', 'ssh']),
+  agentStyle: Object.freeze({
+    margin: 'margin',
+    thread: 'thread',
+    chapters: 'chapters',
+    terminals: 'terminals',
+    default: 'margin',
+    all: Object.freeze(['margin', 'thread', 'chapters', 'terminals']),
+  }),
+  guideKind: Object.freeze({
+    every: 'every',
+    worktree: 'worktree',
+    worker: 'worker',
+    reviewer: 'reviewer',
+    all: Object.freeze(['every', 'worktree', 'worker', 'reviewer']),
+  }),
+  guideText: Object.freeze({
+    maxLength: 8000,
+  }),
+  agentWorkIn: Object.freeze({
+    folder: 'folder',
+    worktree: 'worktree',
+    default: 'folder',
+    all: Object.freeze(['folder', 'worktree']),
+  }),
+  finishRoute: Object.freeze({
+    merge: 'merge',
+    keep: 'keep',
+    pullRequest: 'pr',
+    push: 'push',
+    review: 'review',
+    aside: 'aside',
+    all: Object.freeze(['merge', 'keep', 'pr', 'push', 'review', 'aside']),
+  }),
+  finishSuggest: Object.freeze({
+    merge: 'merge',
+    pullRequest: 'pr',
+    last: 'last',
+    default: 'last',
+    all: Object.freeze(['merge', 'pr', 'last']),
+  }),
+  mergeKind: Object.freeze({
+    merge: 'merge',
+    squash: 'squash',
+    rebase: 'rebase',
+    default: 'merge',
+    all: Object.freeze(['merge', 'squash', 'rebase']),
+  }),
+  afterMerge: Object.freeze({
+    keep: 'keep',
+    remove: 'remove',
+    removeBranch: 'remove-branch',
+    default: 'keep',
+    all: Object.freeze(['keep', 'remove', 'remove-branch']),
+  }),
+  agentBranchNames: Object.freeze({
+    task: '{task}',
+    default: 'agent/{task}',
+  }),
+  agentWorktreeLimit: Object.freeze({
+    default: 6,
+    all: Object.freeze([0, 2, 4, 6, 8, 12]),
+  }),
+  centerWhen: Object.freeze({
+    always: 'always',
+    terminal: 'terminal',
+    workspace: 'workspace',
+    app: 'app',
+    default: 'always',
+    all: Object.freeze(['always', 'terminal', 'workspace', 'app']),
+  }),
+  soundWhen: Object.freeze({
+    default: 'workspace',
+    all: Object.freeze(['always', 'terminal', 'workspace', 'app']),
+  }),
+  scheduleOutput: Object.freeze({
+    lastLine: 'last-line',
+    lastLines: 'last-lines',
+    default: 'last-line',
+    all: Object.freeze(['last-line', 'last-lines']),
+  }),
+  sound: Object.freeze({
+    none: 'none',
+    ping1: 'ping-1',
+    ping2: 'ping-2',
+    ping3: 'ping-3',
+    ping4: 'ping-4',
+    ping5: 'ping-5',
+    all: Object.freeze(['none', 'ping-1', 'ping-2', 'ping-3', 'ping-4', 'ping-5']),
+  }),
+  soundVolume: Object.freeze({
+    min: 0,
+    max: 100,
+    default: 60,
   }),
 });
 
 /** C#: TerminalSettings (Settings/SettingGroups.cs). */
 export const TERMINAL_SETTINGS = Object.freeze({
   defaultFont: 'Consolas',
-  defaultFontSize: 14,
+  defaultFontSize: 13,
+  newInstallFontSize: 12,
+  macDefaultFontSize: 14,
   minFontSize: 8,
   maxFontSize: 32,
   defaultLineHeight: 1.2,
@@ -706,6 +1149,7 @@ export const TERMINAL_SETTINGS = Object.freeze({
 
 /** C#: InterfaceSettings (Settings/SettingGroups.cs). */
 export const INTERFACE_SETTINGS = Object.freeze({
+  defaultFont: 'Geist',
   defaultZoom: 100,
   minZoom: 50,
   maxZoom: 200,
@@ -749,6 +1193,12 @@ export const CLIP_FORM = Object.freeze({
 export const PRODUCT = Object.freeze({
   name: 'Termilly',
   docsUrl: 'https://termilly.com/docs/',
+  changelogUrl: 'https://termilly.com/changelog/',
+  repositoryUrl: 'https://github.com/termilly/termilly/',
+  discordUrl: 'https://discord.gg/5pqWUdMCeN',
+  linkedInUrl: 'https://www.linkedin.com/company/termilly',
+  redditUrl: 'https://www.reddit.com/r/termilly/',
+  productHuntUrl: 'https://www.producthunt.com/products/termilly',
   dataDirVariable: 'TERMILLY_DATA_DIR',
 });
 
@@ -769,4 +1219,11 @@ export const TASK_STATE = Object.freeze({
   running: 'running',
   done: 'done',
   failed: 'failed',
+});
+
+/** C#: TaskOutputLimits (BackgroundTaskView.cs). */
+export const TASK_OUTPUT_LIMIT = Object.freeze({
+  keptOutput: 16777216,
+  pieceBytes: 1048576,
+  earlierBytes: 4194304,
 });

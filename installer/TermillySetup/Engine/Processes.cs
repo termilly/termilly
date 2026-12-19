@@ -14,6 +14,8 @@ internal static class Processes
     /// <summary>How long Termilly's windows get to close (and save) before what's left is ended, and each end.</summary>
     private static readonly TimeSpan CloseWait = TimeSpan.FromSeconds(10);
     private const int EndWaitMs = 5000;
+    /// <summary>Explorer runs as the signed-in user, so what it opens isn't elevated when setup is.</summary>
+    private const string Explorer = "explorer.exe";
 
     /// <summary>Processes whose exe is in <paramref name="dir"/> (Termilly, its background host, the agent helpers).</summary>
     public static List<Process> InFolder(string dir)
@@ -37,6 +39,24 @@ internal static class Processes
     }
 
     /// <summary>
+    /// Opens a web page in the user's browser, through Explorer so it doesn't run as administrator when setup does.
+    /// </summary>
+    public static void OpenLink(string url)
+    {
+        try
+        {
+            Process.Start(ThroughExplorer(url))?.Dispose();
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            Log.Write($"couldn't open {url}: {e.Message}");
+        }
+    }
+
+    private static ProcessStartInfo ThroughExplorer(string target) =>
+        new(Explorer, Elevation.Quote(target)) { UseShellExecute = false };
+
+    /// <summary>
     /// Starts the installed Termilly in <paramref name="dir"/> through Explorer, so it runs as the signed-in user even
     /// when setup runs as administrator. False (and logged) when it couldn't. <paramref name="direct"/>: started by setup
     /// itself, with setup's environment (a test install, --no-windows-integration, keeps its own data folder that way).
@@ -56,7 +76,7 @@ internal static class Processes
             AllowSetForegroundWindow(AnyProcess);
             var start = direct
                 ? new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(dir) ?? dir }
-                : new ProcessStartInfo("explorer.exe", Elevation.Quote(exe)) { UseShellExecute = false };
+                : ThroughExplorer(exe);
             Process.Start(start)?.Dispose();
             Log.Write($"started Termilly{(direct ? " (directly, test install)" : " through Explorer")}");
             Log.Write("Termilly launch handed to Explorer (window readiness not confirmed)");

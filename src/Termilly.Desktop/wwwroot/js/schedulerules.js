@@ -25,6 +25,11 @@ export const RUN = Object.freeze({
   waiting: 'waiting', running: 'running', worked: 'worked', failed: 'failed', stopped: 'stopped', missed: 'missed', skipped: 'skipped', sent: 'sent',
 });
 
+/** Runs that have something to keep. A missed or skipped run never ran. @type {Set<string>} */
+const RAN = new Set([RUN.worked, RUN.failed, RUN.stopped, RUN.sent]);
+/** @param {string} status */
+export const hasRan = status => RAN.has(status);
+
 /**
  * What a run's status says.
  * @type {Readonly<Record<string, string>>}

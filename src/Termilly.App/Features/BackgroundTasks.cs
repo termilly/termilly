@@ -1,5 +1,6 @@
 using Termilly.Desktop.Messaging;
 using Termilly.Desktop.Services;
+using Termilly.Desktop.Teams;
 
 namespace Termilly.Desktop.Features;
 
@@ -13,7 +14,7 @@ namespace Termilly.Desktop.Features;
 /// shows up. The tasks are saved as they come and go: a window opened again over shells the background host kept
 /// follows their tasks on, as no hook says again that they started.
 /// </summary>
-internal sealed class BackgroundTasks : IMessageHandler, IDisposable
+internal sealed class BackgroundTasks : IMessageHandler, ITeamBackgroundWork, IDisposable
 {
     /// <summary>How often running tasks' files are read.</summary>
     private static readonly TimeSpan Every = TimeSpan.FromSeconds(1);
@@ -23,85 +24,28 @@ internal sealed class BackgroundTasks : IMessageHandler, IDisposable
     private static readonly TimeSpan FileWait = TimeSpan.FromSeconds(30);
     /// <summary>How long a Codex command whose hook said it ended waits for its rollout to say how.</summary>
     private static readonly TimeSpan ExitWait = TimeSpan.FromSeconds(5);
-    /// <summary>How long a task shows it's stopping before Stop comes back, when no end has shown up.</summary>
-    private static readonly TimeSpan StopWait = TimeSpan.FromSeconds(10);
-    /// <summary>How long a task says Stop found nothing to end.</summary>
-    private static readonly TimeSpan StopFailedFor = TimeSpan.FromSeconds(5);
 
     private readonly PageChannel _page;
     private readonly TerminalSessions _terminals;
-    private readonly ITaskOutput _claude;
-    private readonly ITaskOutput _codex;
+    private readonly AgentSessionReaders _sessions;
     private readonly ITaskProcesses _processes;
     private readonly TimeProvider _clock;
     /// <summary>Guards the tasks, and keeps what the page is sent in the order it changed.</summary>
     private readonly Lock _gate = new();
     /// <summary>By terminal, each task by its call.</summary>
-    private readonly Dictionary<string, List<Tracked>> _tasks = [];
+    private readonly Dictionary<string, List<TrackedTask>> _tasks = [];
     /// <summary>By terminal, Codex's commands that haven't reported their end: each a task if the turn ends first.</summary>
-    private readonly Dictionary<string, List<Tracked>> _running = [];
+    private readonly Dictionary<string, List<TrackedTask>> _running = [];
     private readonly ISavedTasks _saved;
     /// <summary>By terminal, the tasks saved before the app last closed, till its shell starts: kept, or a new one.</summary>
     private readonly Dictionary<string, List<SavedTask>> _left;
     private readonly ITimer _timer;
 
-    private sealed class Tracked(string agent, string useId, string session, string taskId, string? command, string? description, DateTimeOffset started)
-    {
-        public string Agent { get; } = agent;
-        public string UseId { get; } = useId;
-        public string Session { get; } = session;
-        public string TaskId { get; } = taskId;
-        public string? Command { get; } = command;
-        public string? Description { get; } = description;
-        public DateTimeOffset Started { get; } = started;
-        public TaskReading? Reading { get; set; }
-        public DateTimeOffset? Ended { get; set; }
-        /// <summary>When its own hook said it ended (a Codex command's, late), its exit then still to be read.</summary>
-        public DateTimeOffset? Reported { get; set; }
-        /// <summary>Since when its output file is waited for: its start, or for one taken back after a restart, then.</summary>
-        public DateTimeOffset Followed { get; set; } = started;
-        /// <summary>When Stop was clicked, while its end hasn't shown up (for <see cref="StopWait"/> at most).</summary>
-        public DateTimeOffset? StopAsked { get; set; }
-        /// <summary>When Stop found nothing to end (said for <see cref="StopFailedFor"/>).</summary>
-        public DateTimeOffset? StopFailed { get; set; }
-
-        public TaskView View() => new(UseId, Command, Description, Started.ToUnixTimeMilliseconds(),
-            Reading?.ExitCode is { } code ? (code == 0 ? TaskStates.Done : TaskStates.Failed) : TaskStates.Running,
-            Reading?.ExitCode, Reading?.LastLine, Reading?.Path, Ended?.ToUnixTimeMilliseconds(),
-            Stopping: Ended is null && StopAsked is not null, StopFailed: Ended is null && StopFailed is not null);
-
-        /// <summary>A stop that took too long gives Stop back, and "couldn't stop" goes after a while: whether either did.</summary>
-        public bool StopExpired(DateTimeOffset now)
-        {
-            var expired = false;
-            if (now - StopAsked > StopWait)
-            {
-                (StopAsked, expired) = (null, true);
-            }
-            if (now - StopFailed > StopFailedFor)
-            {
-                (StopFailed, expired) = (null, true);
-            }
-            return expired;
-        }
-
-        public SavedTask Saved(string pane) => new(pane, Agent, UseId, Session, TaskId, Command, Description,
-            Started.ToUnixTimeMilliseconds(), Reported?.ToUnixTimeMilliseconds());
-
-        /// <summary>A saved task, followed again from <paramref name="now"/>.</summary>
-        public static Tracked From(SavedTask saved, DateTimeOffset now) => new(saved.Agent, saved.UseId, saved.Session, saved.TaskId,
-            saved.Command, saved.Description, DateTimeOffset.FromUnixTimeMilliseconds(saved.Started))
-        {
-            Reported = saved.Reported is { } reported ? DateTimeOffset.FromUnixTimeMilliseconds(reported) : null,
-            Followed = now,
-        };
-    }
-
-    public BackgroundTasks(PageChannel page, TerminalSessions terminals, TaskOutputs outputs, ITaskProcesses processes, TimeProvider clock,
+    public BackgroundTasks(PageChannel page, TerminalSessions terminals, AgentSessionReaders sessions, ITaskProcesses processes, TimeProvider clock,
         ISavedTasks saved)
     {
-        (_page, _terminals, _claude, _codex, _processes, _clock, _saved) = (page, terminals, outputs.Claude, outputs.Codex, processes, clock, saved);
-        _left = saved.Load().GroupBy(t => t.Pane).ToDictionary(g => g.Key, g => g.ToList());
+        (_page, _terminals, _sessions, _processes, _clock, _saved) = (page, terminals, sessions, processes, clock, saved);
+        _left = saved.Load().Where(t => sessions.Of(t.Agent)?.Tasks is not null).GroupBy(t => t.Pane).ToDictionary(g => g.Key, g => g.ToList());
         _timer = clock.CreateTimer(_ => Tick(), null, Every, Every);
         terminals.Closed += Forget;
         terminals.Restarting += Forget;
@@ -116,15 +60,19 @@ internal sealed class BackgroundTasks : IMessageHandler, IDisposable
     /// </summary>
     public void OnEvent(AgentEvent e)
     {
-        if (e.Agent == AgentKinds.Codex)
+        if (_sessions.Of(e.Agent) is not { Tasks: not null, Agent: var agent })
         {
-            OnCodexEvent(e);
+            return; // nothing says how its commands go
+        }
+        if (!agent.MarksBackgroundCommands)
+        {
+            OnEveryCommand(e);
         }
         else if (e is { Event: HookEvents.PostToolUse, Session: { } session, Task: { ToolUseId: { } useId, Id: { } taskId } task })
         {
             lock (_gate)
             {
-                Started(e.Pane, new Tracked(e.Agent, useId, session, taskId, task.Command, task.Description, _clock.GetUtcNow()));
+                Started(e.Pane, new TrackedTask(e.Agent, useId, session, taskId, task.Command, task.Description, _clock.GetUtcNow()));
             }
         }
         if (AgentHooks.StateFor(e) == AgentStates.Exited)
@@ -133,14 +81,15 @@ internal sealed class BackgroundTasks : IMessageHandler, IDisposable
         }
     }
 
-    private void OnCodexEvent(AgentEvent e)
+    /// <summary>An agent that passes on every command (Codex): one still running when the turn ends is a task.</summary>
+    private void OnEveryCommand(AgentEvent e)
     {
         lock (_gate)
         {
             if (e is { Event: HookEvents.PreToolUse, Session: { } session, Task: { ToolUseId: { } useId } task })
             {
                 var list = _running.TryGetValue(e.Pane, out var known) ? known : _running[e.Pane] = [];
-                list.Add(new Tracked(e.Agent, useId, session, useId, task.Command, task.Description, _clock.GetUtcNow()));
+                list.Add(new TrackedTask(e.Agent, useId, session, useId, task.Command, task.Description, _clock.GetUtcNow()));
             }
             else if (e is { Event: HookEvents.PostToolUse, Task.ToolUseId: { } ended })
             {
@@ -165,7 +114,7 @@ internal sealed class BackgroundTasks : IMessageHandler, IDisposable
     }
 
     /// <summary>A new task (one known already is left as it is); called under the gate.</summary>
-    private void Started(string pane, Tracked task)
+    private void Started(string pane, TrackedTask task)
     {
         var list = _tasks.TryGetValue(pane, out var known) ? known : _tasks[pane] = [];
         if (list.Exists(t => t.UseId == task.UseId))
@@ -191,7 +140,7 @@ internal sealed class BackgroundTasks : IMessageHandler, IDisposable
             }
             var now = _clock.GetUtcNow();
             var list = _tasks.TryGetValue(pane, out var known) ? known : _tasks[pane] = [];
-            var restored = kept ? saved.Select(s => Tracked.From(s, now)).Where(t => !list.Exists(k => k.UseId == t.UseId)).ToList() : [];
+            var restored = kept ? saved.Select(s => TrackedTask.From(s, now)).Where(t => !list.Exists(k => k.UseId == t.UseId)).ToList() : [];
             restored.ForEach(t => Read(t, now));
             list.AddRange(restored);
             if (restored.Count > 0)
@@ -213,7 +162,8 @@ internal sealed class BackgroundTasks : IMessageHandler, IDisposable
     private void Save() =>
         _saved.Save([.. _tasks.SelectMany(p => p.Value.Where(t => t.Ended is null).Select(t => t.Saved(p.Key))), .. _left.Values.SelectMany(l => l)]);
 
-    private ITaskOutput OutputOf(Tracked task) => task.Agent == AgentKinds.Codex ? _codex : _claude;
+    /// <summary>Its agent's output: only tasks of agents that have one are followed.</summary>
+    private ITaskOutput OutputOf(TrackedTask task) => _sessions.Of(task.Agent)!.Tasks!;
 
     /// <summary>Reads the running tasks' output; an ended one goes a while after.</summary>
     public void Tick()
@@ -250,11 +200,11 @@ internal sealed class BackgroundTasks : IMessageHandler, IDisposable
     }
 
     /// <summary>A Claude task whose output file never showed up.</summary>
-    private bool NeverStarted(Tracked task, DateTimeOffset now) =>
+    private bool NeverStarted(TrackedTask task, DateTimeOffset now) =>
         task.Reading is null && OutputOf(task).ReadsWhileRunning && now - task.Followed > FileWait;
 
     /// <summary>Reads one task's output: whether its last line or its state changed.</summary>
-    private bool Read(Tracked task, DateTimeOffset now)
+    private bool Read(TrackedTask task, DateTimeOffset now)
     {
         var reading = OutputOf(task).Read(task.Session, task.TaskId);
         if (reading is null && now - task.Reported > ExitWait)
@@ -281,7 +231,7 @@ internal sealed class BackgroundTasks : IMessageHandler, IDisposable
     /// </summary>
     internal Task Stop(string pane, string? useId)
     {
-        Tracked? task;
+        TrackedTask? task;
         Func<bool>? stop = null;
         lock (_gate)
         {
@@ -292,9 +242,17 @@ internal sealed class BackgroundTasks : IMessageHandler, IDisposable
             }
             if (_terminals.Pids().TryGetValue(pane, out var pid))
             {
+                if (task.Reading is null)
+                {
+                    // Stopped as soon as it shows: its output file is otherwise only looked for on the next tick.
+                    Read(task, _clock.GetUtcNow());
+                }
                 var started = task.Started;
+                // The nearest older task still running the same command: a process started nearer it is that one's.
+                var olderTaskStarted = _tasks[pane].Where(t => t != task && t.Ended is null && t.Command == task.Command && t.Started < started)
+                    .Select(t => (DateTimeOffset?)t.Started).Max();
                 stop = task.Reading?.Path is { } file ? () => _processes.Stop(pid, file)
-                    : task.Agent == AgentKinds.Codex && task.Command is { } command ? () => _processes.StopCommand(pid, command, started)
+                    : !OutputOf(task).ReadsWhileRunning && task.Command is { } command ? () => _processes.StopCommand(pid, command, started, olderTaskStarted)
                     : null;
             }
             var asked = _clock.GetUtcNow();
@@ -314,7 +272,7 @@ internal sealed class BackgroundTasks : IMessageHandler, IDisposable
     /// Stop found nothing to end: the task says so, unless it ended or went meanwhile, or a later Stop (after this one
     /// ran out of time) is on its way.
     /// </summary>
-    private void StopFailed(string pane, Tracked task, DateTimeOffset asked)
+    private void StopFailed(string pane, TrackedTask task, DateTimeOffset asked)
     {
         lock (_gate)
         {
@@ -324,6 +282,14 @@ internal sealed class BackgroundTasks : IMessageHandler, IDisposable
                 (task.StopAsked, task.StopFailed) = (null, _clock.GetUtcNow());
                 Post(pane);
             }
+        }
+    }
+
+    public bool Runs(string pane, string? session)
+    {
+        lock (_gate)
+        {
+            return _tasks.GetValueOrDefault(pane)?.Exists(t => t.Ended is null && (session is null || t.Session == session)) == true;
         }
     }
 
@@ -373,7 +339,7 @@ internal sealed class BackgroundTasks : IMessageHandler, IDisposable
     }
 
     /// <summary>The outputs these tasks were read from stop being followed, once no other task of their session is left.</summary>
-    private void Release(List<Tracked> gone)
+    private void Release(List<TrackedTask> gone)
     {
         foreach (var task in gone.DistinctBy(t => (t.Agent, t.Session)))
         {
@@ -397,6 +363,3 @@ internal sealed class BackgroundTasks : IMessageHandler, IDisposable
 
     public void Dispose() => _timer.Dispose();
 }
-
-/// <summary>Where each agent's background tasks are read from.</summary>
-internal sealed record TaskOutputs(ITaskOutput Claude, ITaskOutput Codex);

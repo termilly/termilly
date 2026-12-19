@@ -1,14 +1,12 @@
 <UserControl x:Class="Termilly.Setup.Pages.DonePage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <StackPanel Margin="28,24,28,18" VerticalAlignment="Center">
-        <Grid Width="52" Height="52" HorizontalAlignment="Left" Margin="0,0,0,14">
-            <Ellipse Fill="{DynamicResource OkFill}" />
-            <Path Data="M6,13.5 L10.5,18 L20,8" Stroke="{DynamicResource Ok}" StrokeThickness="2" Width="26" Height="26"
-                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" />
-        </Grid>
-        <TextBlock Style="{StaticResource H1}" Text="Termilly is installed" />
-        <TextBlock x:Name="Where" Style="{StaticResource Lead}" />
-        <CheckBox x:Name="Launch" Style="{StaticResource Check}" Content="Launch Termilly" />
-    </StackPanel>
+    <DockPanel Margin="28,16,28,0">
+        <StackPanel DockPanel.Dock="Top">
+            <TextBlock Style="{StaticResource Lead}" FontSize="13" Margin="0" Text="Termilly is installed." />
+            <TextBlock x:Name="Where" Style="{StaticResource Fine}" Margin="0,2,0,0" />
+        </StackPanel>
+        <!-- Docs and the Social menu's places, in a row in the middle. -->
+        <StackPanel x:Name="PlaceRow" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" />
+    </DockPanel>
 </UserControl>

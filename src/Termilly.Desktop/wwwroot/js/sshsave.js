@@ -46,9 +46,9 @@ function connectionOf(tab) {
 
 onHost(HOST.output, m => {
   const tab = state.tabs.get(m.id);
-  if (!tab || offered.has(tab)) return;
+  if (!tab?.profile?.startsWith(PROFILE_ID_PREFIX.connection) || offered.has(tab)) return;
   const text = String(m.data).replace(ESCAPES, '');
-  const lastLine = text.split(/\r?\n|\r/).pop() ?? '';
+  const lastLine = text.slice(Math.max(text.lastIndexOf('\n'), text.lastIndexOf('\r')) + 1);
   if (PASSWORD_PROMPT.test(lastLine)) {
     // Asked: the offer waits until the password typed into ssh has worked.
     const connection = connectionOf(tab);

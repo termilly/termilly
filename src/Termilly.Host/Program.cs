@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 using Termilly.Host;
 using Termilly.Pty;
 
-// termilly-host: keeps Termilly's shells running while its window is closed (Settings › Workspaces).
+// termilly-host: keeps Termilly's shells running while its window is closed (Settings › General).
 // Started by the window when needed (or at sign-in, if chosen); one per user.
 CrashLog.Install(CrashLog.HostFileName);
 QuietErrors.Install();

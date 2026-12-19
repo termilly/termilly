@@ -15,7 +15,7 @@ internal static partial class FromPage
     }
 
     /// <summary>The files under <see cref="Dir"/> whose path holds <see cref="Text"/>, for the view's @ picker.</summary>
-    internal sealed record CompactFiles(string? RequestId = null, string? Dir = null, string? Text = null) : IPageMessage
+    internal sealed record CompactFiles(string? RequestId = null, string? Dir = null, string? Text = null, string? Id = null) : IPageMessage
     {
         public static string Type => "compact:files";
     }
@@ -29,8 +29,18 @@ internal static partial class FromPage
 /// the plan as <see cref="Body"/>, for the view's card. A reply says with <see cref="Final"/> whether the agent marked it
 /// its answer (true) or words on the way (false; Claude Code went on to a tool, Codex called it commentary); null when
 /// the file doesn't say. <see cref="Cut"/> is true when the words were too long to send whole: only their start is here.
+/// A tool's <see cref="Step"/> is what's under its line: what it printed or changed, and how long it took. A prompt or a reply
+/// says <see cref="At"/> when it was written (Unix milliseconds), when the file says.
 /// </summary>
-internal sealed record CompactLine(string Key, string Kind, string Text, string? Verb = null, string? Detail = null, bool Failed = false, bool Done = true, IReadOnlyList<CompactQuestion>? Questions = null, string? Body = null, bool? Final = null, bool? Cut = null);
+internal sealed record CompactLine(string Key, string Kind, string Text, string? Verb = null, string? Detail = null, bool Failed = false, bool Done = true, IReadOnlyList<CompactQuestion>? Questions = null, string? Body = null, bool? Final = null, bool? Cut = null, CompactStep? Step = null, long? At = null);
+
+/// <summary>
+/// What's under a tool's line. <see cref="Output"/> is the end of what a command printed, plain text; <see cref="Diff"/> what an
+/// edit changed, as a unified diff's hunks; <see cref="Short"/> is true when either was too long to send whole.
+/// <see cref="Command"/> is the whole command when its line shows only the first line of it. <see cref="Took"/> is how long it
+/// ran ("2.4s"), and <see cref="StartedAt"/> when it started (Unix milliseconds), while it runs.
+/// </summary>
+internal sealed record CompactStep(string? Output = null, string? Diff = null, bool? Short = null, string? Command = null, string? Took = null, long? StartedAt = null);
 
 /// <summary>A question the agent asks the user, with its choices (one, or several with <see cref="Multi"/>).</summary>
 internal sealed record CompactQuestion(string Question, string? Header, bool Multi, IReadOnlyList<CompactOption> Options);

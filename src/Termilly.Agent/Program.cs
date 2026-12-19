@@ -2,21 +2,17 @@ using System.Text;
 using Termilly.Agent;
 
 // One helper, three jobs, picked by the name it runs under:
-//   claude.exe, codex.exe               the shim: starts the real Claude Code or Codex with Termilly's hooks (Shim.cs)
+//   claude.exe, codex.exe               the shim: starts the real agent with Termilly's hooks (Shim.cs, Agents/)
 //   termilly.exe ...                    the termilly command and its MCP server (Cli.cs, Mcp.cs)
-//   termilly-hook.exe hook 1 <Event>    a Claude Code hook: tells Termilly the pane's agent event (codex after it: Codex's)
+//   termilly-hook.exe hook 1 <Event>    a Claude Code hook: tells Termilly the pane's agent event (another agent's id follows its event)
 //   termilly-hook.exe statusline 1      Claude Code's status line: passes the plan limits on, then runs the user's own (StatusLine.cs)
 //   termilly-hook.exe selftest          checks this terminal can reach Termilly, and which claude it would run
 
 CrashLog.Install(CrashLog.HelperFileName);
 var name = Path.GetFileNameWithoutExtension(Environment.ProcessPath);
-if (string.Equals(name, AgentExecutables.Claude, StringComparison.OrdinalIgnoreCase))
+if (HelperAgents.Find(name) is { } shimmed)
 {
-    return Shim.Run(AgentKinds.Claude, args);
-}
-if (string.Equals(name, AgentExecutables.Codex, StringComparison.OrdinalIgnoreCase))
-{
-    return Shim.Run(AgentKinds.Codex, args);
+    return Shim.Run(shimmed, args);
 }
 
 // Everything below prints text (the termilly command, askpass, the status line): UTF-8, or straight to a console, so no
@@ -34,15 +30,16 @@ if (string.Equals(name, AgentExecutables.Askpass, StringComparison.OrdinalIgnore
 
 return args switch
 {
-    [HookCommands.Hook, var version, var hookEvent] => Hook(version, hookEvent, AgentKinds.Claude),
-    [HookCommands.Hook, var version, var hookEvent, AgentKinds.Codex] => Hook(version, hookEvent, AgentKinds.Codex),
+    [HookCommands.Hook, var version, var hookEvent] => Hook(version, hookEvent, AgentDefinitions.Claude.Id),
+    [HookCommands.Hook, var version, var hookEvent, var agent] when HelperAgents.Find(agent) is not null => Hook(version, hookEvent, agent),
     [HookCommands.StatusLine, var version] => StatusLine.Run(version, Console.OpenStandardInput(), Console.Out),
     ["selftest"] => SelfTest(),
     _ => Usage(),
 };
 
-// A hook must never get in the agent's way: it prints nothing (some events read stdout as instructions), always
-// exits 0, and gives up after a second if Termilly doesn't answer.
+// A hook must never get in the agent's way: it prints nothing (some events read stdout as instructions) except the
+// allow decision of a terminal that allows everything and the agent's guides (HookDecision), always exits 0, and gives up after a second if
+// Termilly doesn't answer.
 static int Hook(string version, string hookEvent, string agent)
 {
     var pane = Environment.GetEnvironmentVariable(Protocol.PaneVariable);
@@ -69,11 +66,11 @@ static int Hook(string version, string hookEvent, string agent)
         try { File.AppendAllText(log, $"{DateTime.Now:HH:mm:ss.fff}\t{hookEvent}\t{payload}\n"); } catch (IOException) { }
     }
 #endif
-    if (agent == AgentKinds.Codex && Protocol.IsCodexSubagent(payload))
+    if (HelperAgents.Find(agent)?.Events.Read(hookEvent, payload) is not { } read)
     {
         return 0;
     }
-    var reply = Protocol.Send(pipe, Protocol.Message(pane, hookEvent, payload, agent), PipeTimeouts.Hook);
+    var reply = Protocol.Send(pipe, Protocol.Message(pane, read.Event, read.Payload, agent), PipeTimeouts.Hook);
 #if DEBUG
     if (Environment.GetEnvironmentVariable(HookLogVariable) is { Length: > 0 } replyLog)
     {
@@ -81,9 +78,15 @@ static int Hook(string version, string hookEvent, string agent)
     }
 #endif
     // In its "full edit" change-preview mode the app asks for the edit itself; the hook doesn't know the setting.
-    if (hookEvent == HookEvents.PostToolUse && reply?.Contains(HookReplies.SendEditMark) == true)
+    if (read.Event == HookEvents.PostToolUse && reply?.Contains(HookReplies.SendEditMark) == true)
     {
-        Protocol.Send(pipe, Protocol.EditMessage(pane, payload), PipeTimeouts.Edit);
+        Protocol.Send(pipe, Protocol.EditMessage(pane, read.Payload), PipeTimeouts.Edit);
+    }
+    // A terminal that allows everything: Claude runs what it asks for, nobody is asked. A new session: its guides.
+    if (HookDecision.For(agent, read.Event, reply) is { } decision)
+    {
+        Console.Out.WriteLine(decision);
+        Console.Out.Flush();
     }
     return 0;
 }
@@ -127,15 +130,15 @@ static int SelfTest()
         ? null
         : Protocol.Send(pipe, Protocol.Message(pane, "SelfTest", null), SelfTestTimeout);
     Check(reply?.Contains(HookReplies.OkMark) == true, Product.Name, reply is null ? "didn't answer" : "answered");
-    // Either agent will do: someone may use only one of them.
+    // Any agent will do: someone may use only one of them.
     var found = false;
-    foreach (var (agent, product) in new[] { (AgentKinds.Claude, AgentKinds.ClaudeName), (AgentKinds.Codex, AgentKinds.CodexName) })
+    foreach (var agent in AgentDefinitions.All)
     {
-        var real = Shim.FindReal(agent, Environment.GetEnvironmentVariable(SystemVariables.Path), Environment.GetEnvironmentVariable(SystemVariables.PathExt), AppContext.BaseDirectory);
+        var real = Shim.FindReal(agent.Id, Environment.GetEnvironmentVariable(SystemVariables.Path), Environment.GetEnvironmentVariable(SystemVariables.PathExt), AppContext.BaseDirectory, AgentPlaces.ForThisUser());
         found |= real is not null;
-        Console.WriteLine($"{(real is null ? "-   " : "ok  ")}  {product}: {real ?? "not found on PATH"}");
+        Console.WriteLine($"{(real is null ? "-   " : "ok  ")}  {agent.Name}: {real ?? "not found on PATH"}");
     }
-    Check(found, "an agent", found ? "found" : "neither Claude Code nor Codex is on PATH");
+    Check(found, "an agent", found ? "found" : $"neither {string.Join(" nor ", AgentDefinitions.All.Select(a => a.Name))} is on PATH");
     return ok ? 0 : 1;
 }
 

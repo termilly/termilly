@@ -3,7 +3,8 @@
 // its own it opens in, and what every part of it uses to show something: the title, which right side shows, git's
 // own words when something failed.
 
-import { escapeHtml } from './ui.js';
+import { escapeHtml, ICONS } from './ui.js';
+import { onTitlePress } from './dragout.js';
 import { modal } from './dialogs.js';
 import { DIFF_SIDE, GITHUB_UNAVAILABLE } from './constants.js';
 import { byId, find, field, resizeByGrip } from './dom.js';
@@ -12,7 +13,6 @@ import { CONFLICT } from './gitsearch.js';
 import { hostPreview } from './gitagent.js';
 import { gw, ui, GIT_TAB } from './gitwindowstate.js';
 
-const CLOSE = '<svg viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg>';
 export const CHEVRON = '<svg viewBox="0 0 12 12"><path d="M4.5 3L7.5 6 4.5 9"/></svg>';
 const REFRESH = '<svg viewBox="0 0 16 16"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3"/></svg>';
 /** The buttons in the window's head (data-gw). */
@@ -55,7 +55,7 @@ layer.innerHTML = `
       <span class="spacer"></span>
       <span class="gw-actions"></span>
       <button class="pane-btn gw-refresh" data-gw="${HEAD_BUTTON.refresh}" title="Refresh (F5)">${REFRESH}</button>
-      <button class="set-close" data-gw="${HEAD_BUTTON.close}" title="Close (Esc)">${CLOSE}</button>
+      <button class="set-close" data-gw="${HEAD_BUTTON.close}" title="Close (Esc)">${ICONS.closeWindow}</button>
     </div>
     <div class="gw-tabbar">
       <span class="seg gw-tabs" role="tablist">
@@ -67,6 +67,7 @@ layer.innerHTML = `
         <button data-gw-tab="${GIT_TAB.issues}" role="tab" title="The repository's issues on GitHub" hidden>Issues</button>
       </span>
     </div>
+    <div class="gw-merge-bar" hidden></div>
     <div class="cw-main">
       <div class="cw-side gw-side">
         <div class="cw-filter gw-search">
@@ -108,9 +109,11 @@ export const els = Object.freeze({
   issuePagerEl: find(layer, '.gw-issue-pager'),
   historyBarEl: find(layer, '.gw-history-bar'),
   commitBoxEl: find(layer, '.gw-commitbox'),
+  mergeBarEl: find(layer, '.gw-merge-bar'),
 });
 
 resizeByGrip(find(box, GRIP), els.sideEl, SIDE_MIN_PX, SIDE_MAX_PX);
+onTitlePress(/** @type {HTMLElement} */ (box.firstElementChild), box);
 
 /** The window of its own the Git window always opens in (over the main window where there can be none). */
 export const frame = ownWindow({

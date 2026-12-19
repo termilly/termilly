@@ -9,7 +9,7 @@ internal sealed record StoredPrompt(string Pane, string? Session, string Text, s
 
 /// <summary>
 /// The prompts sent to Claude Code in Termilly's terminals (My prompts), kept in the vault like the command history:
-/// as long as Settings › Workspaces keep history, secrets redacted when Settings say, cleared with it. The page sends
+/// as long as Settings › General keep history, secrets redacted when Settings say, cleared with it. The page sends
 /// them (not for a terminal that keeps no history), from the prompt hook (Termilly.Agent/Protocol.cs).
 /// </summary>
 internal sealed class PromptHistory(Vault vault)

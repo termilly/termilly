@@ -73,6 +73,74 @@ test('a space the screen shows at the start, which the keys never typed, is no m
   assert.equal(exactText(keys, ' abc'), ' abc');
 });
 
+test("a paste the agent folds into [Pasted text #N +M lines] on screen is the keys' whole text", () => {
+  const { keys, press } = keyed();
+  press('s', 'e', 'e', ' ', '\x1b[200~one\r\ntwo\r\nthree\x1b[201~', ' ', 'x', ' ', '\x1b[200~long\x1b[201~');
+  assert.equal(exactText(keys, 'see [Pasted text #4 +2 lines] x [Pasted text #5]'), 'see one\ntwo\nthree x long');
+  assert.equal(exactText(keys, 'saw [Pasted text #4 +2 lines] x [Pasted text #5]'), 'saw [Pasted text #4 +2 lines] x [Pasted text #5]', 'other words around it');
+});
+
+test('a Backspace into a paste makes the draft unknown (the agent may take the whole fold); after it, letters go as ever', () => {
+  const { keys, press } = keyed();
+  press('\x1b[200~one\r\ntwo\x1b[201~', 'a', '\x7f');
+  assert.equal(keys.draft, 'one\ntwo');
+  press('\x7f');
+  assert.equal(keys.draft, null);
+  press('\r', '\x1b[200~x\x1b[201~');
+  forgetDraft(keys);
+  press('b', '\x7f');
+  assert.equal(keys.draft, '', 'a forgotten paste is no longer in the way');
+});
+
+test('a fold on screen stands only for a paste the keys typed', () => {
+  const { keys, press } = keyed();
+  press('a', 'b');
+  assert.equal(exactText(keys, '[Pasted text #1]'), '[Pasted text #1]');
+  press('\x1b[200~c\x1b[201~');
+  assert.equal(exactText(keys, '[Pasted text #1] [Pasted text #2]'), '[Pasted text #1] [Pasted text #2]', 'two folds, one paste');
+  assert.equal(exactText(keys, 'ab[Pasted text #2]'), 'abc');
+  assert.equal(exactText(keys, '[Pasted text #2]c'), '[Pasted text #2]c', 'a fold where typed keys are, not the paste');
+});
+
+test('a fold covers its paste whole, a paste of spaces at the end too', () => {
+  const { keys, press } = keyed();
+  press('a', 'b', '\x1b[200~c\r\nd\x1b[201~', 'e');
+  assert.equal(exactText(keys, 'a[Pasted text #1 +1 lines]e'), 'a[Pasted text #1 +1 lines]e', 'the fold takes a typed letter');
+  assert.equal(exactText(keys, 'ab[Pasted text #1 +1 lines]e'), 'abc\nde');
+  press('\r', 'x', '\x1b[200~ \r\n \x1b[201~');
+  assert.equal(exactText(keys, 'x[Pasted text #2 +1 lines]'), 'x \n ');
+});
+
+test('text the view puts back is a paste: a Backspace into it makes the draft unknown', () => {
+  const { keys, press } = keyed();
+  addToDraft(keys, 'one\ntwo');
+  assert.equal(exactText(keys, '[Pasted text #1 +1 lines]'), 'one\ntwo');
+  press('\x7f');
+  assert.equal(keys.draft, null);
+});
+
+test('a Backspace on an empty draft with no paste keeps it known', () => {
+  const { keys, press } = keyed();
+  press('\x7f', 'a');
+  assert.equal(keys.draft, 'a');
+});
+
+test('one line the view puts back goes in as keys, not a paste: no fold stands for it', () => {
+  const { keys } = keyed();
+  addToDraft(keys, 'one line');
+  assert.equal(exactText(keys, '[Pasted text #1]'), '[Pasted text #1]');
+  assert.equal(exactText(keys, 'one line'), 'one line');
+});
+
+test('many folds that almost match are turned down at once', () => {
+  const { keys, press } = keyed();
+  press(...'a '.repeat(4000), ...Array(30).fill('\x1b[200~p\x1b[201~'));
+  const screen = `${'[Pasted text #1] '.repeat(30)}b`;
+  const started = performance.now();
+  assert.equal(exactText(keys, screen), screen);
+  assert.ok(performance.now() - started < 50);
+});
+
 test('text the view puts in an empty input line is the draft; added to another, the draft is unknown', () => {
   const { keys, press } = keyed();
   addToDraft(keys, 'from the box');

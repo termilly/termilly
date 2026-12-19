@@ -103,12 +103,21 @@ public sealed class ApiTests
 
         var tools = Mcp.Handle(Request("tools/list"), (m, a) => FakeTermilly(m, a))!["result"]!["tools"]!.AsArray();
         var names = tools.Select(t => t!["name"]!.GetValue<string>()).ToList();
-        Assert.Equal(["list_terminals", "terminal_state", "search_command_history", "set_status", "read_terminal_output", "wait_for_terminal", "list_tasks", "get_task", "tick_task", "finish_task", "add_task", "edit_task", "delete_task", "list_schedules", "add_schedule", "edit_schedule", "delete_schedule", "run_schedule", "set_schedule", "list_notepad_pages", "read_notepad_page", "add_notepad_page", "write_notepad_page", "rename_notepad_page", "ask_terminal", "run_snippet", "open_terminal", "send_to_terminal", "list_snippets", "ask_agent", "notify_user"], names);
+        Assert.Equal(["list_terminals", "terminal_state", "search_command_history", "set_status", "read_terminal_output", "wait_for_terminal", "list_tasks", "get_task", "tick_task", "finish_task", "add_task", "edit_task", "delete_task", "list_schedules", "add_schedule", "edit_schedule", "delete_schedule", "run_schedule", "set_schedule", "list_notepad_pages", "read_notepad_page", "add_notepad_page", "write_notepad_page", "rename_notepad_page", "ask_terminal", "run_snippet", "open_terminal", "send_to_terminal", "list_teams", "start_team", "start_worker", "list_snippets", "ask_agent", "notify_user"], names);
         // Listed with typing off too, so an agent knows they're there; each says what it needs.
         var withInput = Mcp.Handle(Request("tools/list"), (m, a) => FakeTermilly(m, a, allowInput: true))!["result"]!["tools"]!.AsArray();
         Assert.Equal(names, withInput.Select(t => t!["name"]!.GetValue<string>()));
-        Assert.All(["ask_terminal", "run_snippet", "send_to_terminal", "add_schedule", "edit_schedule", "delete_schedule", "run_schedule", "set_schedule", "open_terminal"],
+        Assert.All(["ask_terminal", "run_snippet", "send_to_terminal", "add_schedule", "edit_schedule", "delete_schedule", "run_schedule", "set_schedule", "open_terminal", "start_team", "start_worker"],
             name => Assert.Contains("Let scripts and agents type", tools.Single(t => t!["name"]!.GetValue<string>() == name)!["description"]!.GetValue<string>()));
+    }
+
+    [Fact]
+    public void Mcp_finish_task_takes_the_files_to_show_the_user()
+    {
+        var tools = Mcp.Handle(Request("tools/list"), (m, a) => FakeTermilly(m, a))!["result"]!["tools"]!.AsArray();
+        var schema = tools.Single(t => t!["name"]!.GetValue<string>() == "finish_task")!["inputSchema"]!;
+        Assert.Equal("array", schema["properties"]!["files"]!["type"]!.GetValue<string>());
+        Assert.Equal(["task", "summary"], schema["required"]!.AsArray().Select(r => r!.GetValue<string>()));
     }
 
     [Theory]
@@ -143,11 +152,45 @@ public sealed class ApiTests
     [InlineData("schedule_delete")]
     [InlineData("schedule_run")]
     [InlineData("schedule_set")]
-    public void Changing_schedules_is_refused_while_typing_is_off(string method)
+    [InlineData("team_start")]
+    [InlineData("worker_start")]
+    public void Changing_schedules_or_starting_a_team_is_refused_while_typing_is_off(string method)
     {
-        Assert.Contains("Settings › Terminal", Termilly.Desktop.Features.PageApi.SwitchedOff(method, [], allowInput: false));
+        Assert.Contains("Settings › Agents", Termilly.Desktop.Features.PageApi.SwitchedOff(method, [], allowInput: false));
         Assert.Null(Termilly.Desktop.Features.PageApi.SwitchedOff(method, [], allowInput: true));
     }
+
+    [Fact]
+    public void A_worker_is_offered_its_own_two_tools_and_cannot_start_workers()
+    {
+        static List<string> Names(bool inWorker) => [.. Mcp.WorkerTools(inWorker).Select(t => t!["name"]!.GetValue<string>())];
+        Assert.Equal(["start_worker"], Names(inWorker: false));
+        Assert.Equal(["report_back", "ask_parent"], Names(inWorker: true));
+    }
+
+    [Fact]
+    public void Start_worker_takes_a_reviewer_and_where_its_branch_starts_but_needs_neither()
+    {
+        var tool = Mcp.WorkerTools(inWorker: false).Single();
+        var properties = tool!["inputSchema"]!["properties"]!.AsObject().Select(p => p.Key).ToList();
+        Assert.Equal(["agent", "name", "prompt", "where", "branch_from", "review"], properties);
+        Assert.Equal(["agent", "name", "prompt"], tool["inputSchema"]!["required"]!.AsArray().Select(r => r!.GetValue<string>()));
+    }
+
+    [Theory]
+    [InlineData("start_worker", "worker_start")]
+    [InlineData("report_back", "worker_report")]
+    [InlineData("ask_parent", "worker_ask")]
+    public void Mcp_worker_tools_reach_the_page(string tool, string method)
+    {
+        var result = Mcp.Handle(Request("tools/call", new JsonObject { ["name"] = tool, ["arguments"] = new JsonObject { ["summary"] = "Done" } }), (m, a) => FakeTermilly(m, a))!["result"]!;
+        Assert.False(result["isError"]!.GetValue<bool>());
+        Assert.Equal(method, JsonNode.Parse(result["content"]![0]!["text"]!.GetValue<string>())!["method"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void Reporting_back_needs_no_switch() =>
+        Assert.Null(Termilly.Desktop.Features.PageApi.SwitchedOff("worker_report", [], allowInput: false));
 
     [Fact]
     public void Listing_schedules_needs_nothing() =>

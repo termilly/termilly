@@ -182,6 +182,10 @@ internal sealed class DetachedWindow : Window
                 && WindowInterop.EdgeHitTests.TryGetValue(edge, out var hitTest):
                 WindowInterop.BeginNonClientDrag(this, hitTest);
                 break;
+            case WindowActions.Grow when WindowState == WindowState.Normal && action.By is { } by:
+                // The page's pixels, as the whole app's zoom draws them.
+                WindowPlacement.GrowTaller(this, by * _web.ZoomFactor);
+                break;
             case WindowActions.Focus:
                 BringToFront();
                 break;

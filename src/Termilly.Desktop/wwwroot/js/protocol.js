@@ -7,6 +7,12 @@
 export const PAGE = Object.freeze({
   actionDefaults: 'action:defaults',
   actionRun: 'action:run',
+  agentAllowEverything: 'agent:allowEverything',
+  agentReported: 'agent:reported',
+  agentScreenAsked: 'agent:screenAsked',
+  agentTaskOutputEarlier: 'agent:taskOutputEarlier',
+  agentTaskOutputLatest: 'agent:taskOutputLatest',
+  agentTaskOutputWatch: 'agent:taskOutputWatch',
   agentTaskStop: 'agent:taskStop',
   agentRulesCopy: 'agentRules:copy',
   agentRulesRead: 'agentRules:read',
@@ -28,10 +34,18 @@ export const PAGE = Object.freeze({
   clipPin: 'clip:pin',
   clipRead: 'clip:read',
   clipTake: 'clip:take',
+  codexModelPicked: 'codex:model-picked',
   codexModels: 'codex:models',
   compactFiles: 'compact:files',
   compactWatch: 'compact:watch',
+  conversationsClosed: 'conversations:closed',
+  conversationsOwn: 'conversations:own',
+  conversationsRead: 'conversations:read',
+  conversationsSearch: 'conversations:search',
+  copilotModels: 'copilot:models',
   dataDirOpen: 'dataDir:open',
+  deviceAsk: 'device:ask',
+  dialogPickFiles: 'dialog:pickFiles',
   dialogPickFolder: 'dialog:pickFolder',
   earlierAdd: 'earlier:add',
   earlierDelete: 'earlier:delete',
@@ -60,6 +74,7 @@ export const PAGE = Object.freeze({
   githubRerunFailed: 'github:rerunFailed',
   githubRunJobs: 'github:runJobs',
   githubRuns: 'github:runs',
+  githubStar: 'github:star',
   githubStatus: 'github:status',
   gitviewAct: 'gitview:act',
   gitviewBackupRestore: 'gitview:backupRestore',
@@ -67,12 +82,15 @@ export const PAGE = Object.freeze({
   gitviewBranches: 'gitview:branches',
   gitviewCommit: 'gitview:commit',
   gitviewCommitCreate: 'gitview:commitCreate',
+  gitviewConflict: 'gitview:conflict',
   gitviewDiff: 'gitview:diff',
   gitviewLog: 'gitview:log',
+  gitviewMergeAbort: 'gitview:mergeAbort',
   gitviewPruneBranches: 'gitview:pruneBranches',
   gitviewPruneCandidates: 'gitview:pruneCandidates',
   gitviewPush: 'gitview:push',
   gitviewPushInfo: 'gitview:pushInfo',
+  gitviewResolve: 'gitview:resolve',
   gitviewSearch: 'gitview:search',
   gitviewSearchcode: 'gitview:searchcode',
   gitviewSnapshot: 'gitview:snapshot',
@@ -90,6 +108,7 @@ export const PAGE = Object.freeze({
   historyDelete: 'history:delete',
   historyExport: 'history:export',
   historyList: 'history:list',
+  historyOutput: 'history:output',
   historyRemove: 'history:remove',
   historyStats: 'history:stats',
   hostShells: 'host:shells',
@@ -100,11 +119,8 @@ export const PAGE = Object.freeze({
   layoutImport: 'layout:import',
   layoutProbe: 'layout:probe',
   limitsRefresh: 'limits:refresh',
-  logLines: 'log:lines',
-  logReveal: 'log:reveal',
-  logStart: 'log:start',
-  logStop: 'log:stop',
   memoryMeasure: 'memory:measure',
+  menuState: 'menu:state',
   notepadOpen: 'notepad:open',
   notepadSave: 'notepad:save',
   notify: 'notify',
@@ -113,6 +129,7 @@ export const PAGE = Object.freeze({
   openPath: 'open:path',
   openUrl: 'open:url',
   pageError: 'page:error',
+  parsed: 'parsed',
   pcAdd: 'pc:add',
   pcInput: 'pc:input',
   pcList: 'pc:list',
@@ -140,18 +157,25 @@ export const PAGE = Object.freeze({
   promptsList: 'prompts:list',
   quitAnswer: 'quit:answer',
   ready: 'ready',
-  recList: 'rec:list',
-  recLoad: 'rec:load',
-  recMark: 'rec:mark',
-  recReveal: 'rec:reveal',
-  recStart: 'rec:start',
-  recStop: 'rec:stop',
   remoteHook: 'remote:hook',
   remoteInstall: 'remote:install',
   remoteRemove: 'remote:remove',
+  repoBranches: 'repo:branches',
+  repoClone: 'repo:clone',
+  repoCloneStop: 'repo:cloneStop',
+  repoFolder: 'repo:folder',
+  repoguidesGet: 'repoguides:get',
+  repoguidesSave: 'repoguides:save',
   reposnippetsGet: 'reposnippets:get',
   reposnippetsSave: 'reposnippets:save',
   resize: 'resize',
+  roleFilesExport: 'roleFiles:export',
+  roleFilesImport: 'roleFiles:import',
+  roleFilesList: 'roleFiles:list',
+  savedGoalsDelete: 'savedGoals:delete',
+  savedGoalsLoad: 'savedGoals:load',
+  savedGoalsRename: 'savedGoals:rename',
+  savedGoalsSave: 'savedGoals:save',
   scheduleForget: 'schedule:forget',
   scheduleKeep: 'schedule:keep',
   scheduleReportRead: 'schedule:report-read',
@@ -179,6 +203,8 @@ export const PAGE = Object.freeze({
   sshPasswordForget: 'ssh:passwordForget',
   sshStatus: 'ssh:status',
   start: 'start',
+  startFilesPick: 'startFiles:pick',
+  startFilesRead: 'startFiles:read',
   startupStep: 'startup:step',
   stateSave: 'state:save',
   syncCode: 'sync:code',
@@ -188,6 +214,21 @@ export const PAGE = Object.freeze({
   syncOn: 'sync:on',
   syncRotate: 'sync:rotate',
   syncStatus: 'sync:status',
+  taskFilesAdd: 'taskFiles:add',
+  taskFilesFolder: 'taskFiles:folder',
+  taskFilesOpen: 'taskFiles:open',
+  taskFilesPick: 'taskFiles:pick',
+  taskFilesPicture: 'taskFiles:picture',
+  taskFilesWrite: 'taskFiles:write',
+  tasknameAsk: 'taskname:ask',
+  teamAction: 'team:action',
+  teamCheckAsk: 'team:checkAsk',
+  teamMemberClosed: 'team:memberClosed',
+  teamMemberOpened: 'team:memberOpened',
+  teamStart: 'team:start',
+  teamsDelete: 'teams:delete',
+  teamsLoad: 'teams:load',
+  teamsSave: 'teams:save',
   testReady: 'test:ready',
   testResult: 'test:result',
   tmuxStart: 'tmux:start',
@@ -195,6 +236,7 @@ export const PAGE = Object.freeze({
   tmuxWrite: 'tmux:write',
   todoIssueCreate: 'todo:issueCreate',
   todoIssueInfo: 'todo:issueInfo',
+  todoLinkInfo: 'todo:linkInfo',
   todoRepoCheck: 'todo:repoCheck',
   updateCancel: 'update:cancel',
   updateCheck: 'update:check',
@@ -204,9 +246,19 @@ export const PAGE = Object.freeze({
   window: 'window',
   windowCapture: 'window:capture',
   windowDragPicture: 'window:dragPicture',
+  worktreeCommits: 'worktree:commits',
   worktreeCreate: 'worktree:create',
+  worktreeMerge: 'worktree:merge',
+  worktreePullBase: 'worktree:pullBase',
+  worktreePushOnto: 'worktree:pushOnto',
   worktreeRemove: 'worktree:remove',
+  worktreeRename: 'worktree:rename',
+  worktreeSetup: 'worktree:setup',
+  worktreeSetupStop: 'worktree:setupStop',
   worktreeStatus: 'worktree:status',
+  worktreeUndoMerge: 'worktree:undoMerge',
+  worktreeUpdate: 'worktree:update',
+  worktreeWork: 'worktree:work',
 });
 
 /** What the host sends the page (onHost), including what it asks the page to answer (with api:result). */
@@ -214,6 +266,8 @@ export const HOST = Object.freeze({
   actionDefaults: 'action:defaults',
   actionFailed: 'action:failed',
   agent: 'agent',
+  agentTaskOutput: 'agent:taskOutput',
+  agentTaskOutputEarlier: 'agent:taskOutputEarlier',
   agentTasks: 'agent:tasks',
   agentRulesCopied: 'agentRules:copied',
   agentRulesList: 'agentRules:list',
@@ -228,8 +282,10 @@ export const HOST = Object.freeze({
   changesFound: 'changes:found',
   changesList: 'changes:list',
   changesResolved: 'changes:resolved',
+  claudeAccount: 'claude:account',
   claudeContext: 'claude:context',
   claudeCost: 'claude:cost',
+  claudeEffort: 'claude:effort',
   claudeLimits: 'claude:limits',
   claudePlan: 'claude:plan',
   claudeUsage: 'claude:usage',
@@ -240,6 +296,12 @@ export const HOST = Object.freeze({
   codexModels: 'codex:models',
   compactFilesFound: 'compact:filesFound',
   compactLines: 'compact:lines',
+  conversationsChanged: 'conversations:changed',
+  conversationsFound: 'conversations:found',
+  conversationsOfclosed: 'conversations:ofclosed',
+  conversationsTurns: 'conversations:turns',
+  copilotModels: 'copilot:models',
+  deviceKind: 'device:kind',
   earlierFound: 'earlier:found',
   earlierTail: 'earlier:tail',
   error: 'error',
@@ -250,6 +312,7 @@ export const HOST = Object.freeze({
   filesListing: 'files:listing',
   filesQueued: 'files:queued',
   filesTree: 'files:tree',
+  filesPicked: 'filesPicked',
   focusTerminal: 'focusTerminal',
   folderPicked: 'folderPicked',
   fonts: 'fonts',
@@ -261,6 +324,7 @@ export const HOST = Object.freeze({
   history: 'history',
   historyCommands: 'history:commands',
   historyExported: 'history:exported',
+  historyLines: 'history:lines',
   historyOverLimit: 'history:overLimit',
   historyRemoved: 'history:removed',
   historyStats: 'history:stats',
@@ -270,8 +334,8 @@ export const HOST = Object.freeze({
   layoutError: 'layout:error',
   layoutExported: 'layout:exported',
   layoutFound: 'layout:found',
-  logStatus: 'log:status',
   memory: 'memory',
+  menuCommand: 'menu:command',
   notepadOpened: 'notepad:opened',
   notepadSaved: 'notepad:saved',
   output: 'output',
@@ -301,15 +365,19 @@ export const HOST = Object.freeze({
   profiles: 'profiles',
   promptsListed: 'prompts:listed',
   quitAsk: 'quit:ask',
-  recData: 'rec:data',
-  recList: 'rec:list',
-  recStatus: 'rec:status',
   remoteInstall: 'remote:install',
   remoteRemove: 'remote:remove',
   replay: 'replay',
+  repoReply: 'repo:reply',
+  repoguidesFound: 'repoguides:found',
+  repoguidesSaved: 'repoguides:saved',
   reposnippetsChanged: 'reposnippets:changed',
   reposnippetsFound: 'reposnippets:found',
   reposnippetsSaved: 'reposnippets:saved',
+  roleFilesExported: 'roleFiles:exported',
+  roleFilesImported: 'roleFiles:imported',
+  roleFilesListed: 'roleFiles:listed',
+  savedGoalsState: 'savedGoals:state',
   scheduleEnded: 'schedule:ended',
   scheduleFileSaved: 'schedule:file-saved',
   scheduleReport: 'schedule:report',
@@ -327,14 +395,31 @@ export const HOST = Object.freeze({
   sshImported: 'ssh:imported',
   sshKnown: 'ssh:known',
   startFolder: 'start:folder',
+  startFilesFound: 'startFiles:found',
   subagent: 'subagent',
   subagentCost: 'subagent:cost',
   syncStatus: 'sync:status',
+  taskFilesAdded: 'taskFiles:added',
+  taskFilesFolder: 'taskFiles:folder',
+  taskFilesPicture: 'taskFiles:picture',
+  tasknameNamed: 'taskname:named',
+  teamCheckOffer: 'team:checkOffer',
+  teamClose: 'team:close',
+  teamDone: 'team:done',
+  teamNeedsYou: 'team:needsYou',
+  teamOpen: 'team:open',
+  teamRun: 'team:run',
+  teamStarted: 'team:started',
+  teamStillAsks: 'team:stillAsks',
+  teamType: 'team:type',
+  teamsState: 'teams:state',
   testEval: 'test:eval',
   tmuxData: 'tmux:data',
   tmuxExit: 'tmux:exit',
+  todoChanged: 'todo:changed',
   todoIssueCreated: 'todo:issueCreated',
   todoIssueInfo: 'todo:issueInfo',
+  todoLinkInfo: 'todo:linkInfo',
   todoRepoChecked: 'todo:repoChecked',
   updateStatus: 'update:status',
   windowCaptured: 'window:captured',
@@ -348,7 +433,8 @@ export const HOST = Object.freeze({
 /** @typedef {{ text?: string, decision?: string, command?: string }} AgentRuleChoice */
 /** @typedef {{ type: string, requestId: string, fields: any }} PageCall */
 /** @typedef {{ id: string, kind: string, text: string, lines: number, chars: number, source: string, at: number, pinned: boolean, width: number, height: number, bytes: number, folder: boolean|null }} ClipView */
-/** @typedef {{ key: string, kind: string, text: string, verb?: string|null, detail?: string|null, failed?: boolean, done?: boolean, questions?: Array<CompactQuestion>|null, body?: string|null, final?: boolean|null, cut?: boolean|null }} CompactLine */
+/** @typedef {{ key: string, kind: string, text: string, verb?: string|null, detail?: string|null, failed?: boolean, done?: boolean, questions?: Array<CompactQuestion>|null, body?: string|null, final?: boolean|null, cut?: boolean|null, step?: CompactStep|null, at?: number|null }} CompactLine */
+/** @typedef {{ output?: string|null, diff?: string|null, short?: boolean|null, command?: string|null, took?: string|null, startedAt?: number|null }} CompactStep */
 /** @typedef {{ question: string, header: string|null, multi: boolean, options: Array<CompactOption> }} CompactQuestion */
 /** @typedef {{ label: string, description: string|null }} CompactOption */
 /** @typedef {{ state: string, message: string|null }} ForwardState */
@@ -358,18 +444,27 @@ export const HOST = Object.freeze({
 /** @typedef {{ text: string, at: string }} AgentPrompt */
 /** @typedef {{ kind: string, text: string, at: string, tool?: string|null, failed?: boolean }} AgentStep */
 /** @typedef {{ id: string, name: string, address: string, online: boolean, error: string|null, state: string|null }} PcView */
+/** @typedef {{ file: string, name: string|null, description: string|null, model: string|null, instructions: string }} ImportedRole */
 /** @typedef {{ name: string, text: string, place?: string|null }} SchemeFileText */
 /** @typedef {{ newRecoveryCode: string|null, archives: number }} SecurityInfo */
 /** @typedef {{ version: string|null, dataDir: string, remoteVersion: number, crashes: Array<any> }} AboutInfo */
 /** @typedef {{ id: string, name: string, description: string|null, icon: string, source: string, tags: Array<string>, startCommand?: string|null, shellIcon?: string|null }} ProfileSummary */
 /** @typedef {{ version: string, date: string|null, notes: string|null, installable: boolean, endsShells: boolean, linux: boolean }} UpdateAvailable */
 /** @typedef {{ state: string, percent: number, message: string|null, command: string|null }} UpdateProgress */
-/** @typedef {{ name: string, command: string, description?: string|null, enter?: boolean|null }} RepoSnippet */
+/** @typedef {{ name: string, command: string, description?: string|null, enter?: boolean|null, kind?: string|null, fill?: boolean|null }} RepoSnippet */
 /** @typedef {{ label: string, command: string, cwd: string|null, env: Object<string, string>|null, group: string|null, isDefault: boolean, hidden: boolean, dependsOn: Array<string>, file: string }} RepoTask */
 /** @typedef {{ id: string, description: string|null, default: string|null, options: Array<string>|null, password: boolean, file: string }} TaskInput */
+/** @typedef {{ path: string, lines: number }} StartFile */
+/** @typedef {{ name: string, size: number }} TaskFileView */
 
 /** @typedef {{  }} Page_actionDefaults */
 /** @typedef {{ id?: string|null, selection?: string|null, folder?: string|null, port?: number|null, image?: string|null }} Page_actionRun */
+/** @typedef {{ id?: string, on?: boolean }} Page_agentAllowEverything */
+/** @typedef {{ id?: string, agent?: string, session?: string|null, state?: string, replaced?: boolean }} Page_agentReported */
+/** @typedef {{ id?: string, agent?: string, session?: string|null, command?: string|null, asking?: boolean }} Page_agentScreenAsked */
+/** @typedef {{ path?: string|null, before?: number }} Page_agentTaskOutputEarlier */
+/** @typedef {{ path?: string|null }} Page_agentTaskOutputLatest */
+/** @typedef {{ paths?: Array<string>|null }} Page_agentTaskOutputWatch */
 /** @typedef {{ id?: string, task?: string|null }} Page_agentTaskStop */
 /** @typedef {{ folder?: string|null, rules?: Array<AgentRuleChoice>|null }} Page_agentRulesCopy */
 /** @typedef {{ folder?: string|null }} Page_agentRulesRead */
@@ -391,10 +486,18 @@ export const HOST = Object.freeze({
 /** @typedef {{ id?: string, pinned?: boolean }} Page_clipPin */
 /** @typedef {{ requestId?: string|null }} Page_clipRead */
 /** @typedef {{ requestId?: string|null, id?: string, as?: string }} Page_clipTake */
+/** @typedef {{ model?: string, effort?: string|null }} Page_codexModelPicked */
 /** @typedef {{  }} Page_codexModels */
-/** @typedef {{ requestId?: string|null, dir?: string|null, text?: string|null }} Page_compactFiles */
+/** @typedef {{ requestId?: string|null, dir?: string|null, text?: string|null, id?: string|null }} Page_compactFiles */
 /** @typedef {{ id?: string, session?: string|null, agent?: string|null }} Page_compactWatch */
+/** @typedef {{ requestId?: string|null, sessions?: Array<any>|null, folders?: Array<string>|null, text?: string }} Page_conversationsClosed */
+/** @typedef {{ agent?: string, session?: string }} Page_conversationsOwn */
+/** @typedef {{ requestId?: string|null, agent?: string, session?: string, from?: number, count?: number }} Page_conversationsRead */
+/** @typedef {{ requestId?: string|null, query?: any|null }} Page_conversationsSearch */
+/** @typedef {{  }} Page_copilotModels */
 /** @typedef {{  }} Page_dataDirOpen */
+/** @typedef {{  }} Page_deviceAsk */
+/** @typedef {{ requestId?: string|null, initial?: string|null, window?: string|null }} Page_dialogPickFiles */
 /** @typedef {{ requestId?: string|null, initial?: string|null, window?: string|null }} Page_dialogPickFolder */
 /** @typedef {{ id?: string, lines?: Array<string>|null }} Page_earlierAdd */
 /** @typedef {{ id?: string }} Page_earlierDelete */
@@ -423,19 +526,23 @@ export const HOST = Object.freeze({
 /** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null, runId?: number }} Page_githubRerunFailed */
 /** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null, runId?: number }} Page_githubRunJobs */
 /** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null, branch?: string|null }} Page_githubRuns */
+/** @typedef {{ requestId?: string|null }} Page_githubStar */
 /** @typedef {{ requestId?: string|null, root?: string|null }} Page_githubStatus */
 /** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null, action?: string|null, path?: string|null, ref?: string|null, hasCommits?: boolean }} Page_gitviewAct */
 /** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null, id?: string|null }} Page_gitviewBackupRestore */
 /** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null }} Page_gitviewBackups */
 /** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null }} Page_gitviewBranches */
-/** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null, hash?: string|null }} Page_gitviewCommit */
+/** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null, hash?: string|null, since?: string|null }} Page_gitviewCommit */
 /** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null, message?: string|null, all?: boolean }} Page_gitviewCommitCreate */
-/** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null, path?: string|null, oldPath?: string|null, side?: string|null, hash?: string|null }} Page_gitviewDiff */
+/** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null, path?: string|null }} Page_gitviewConflict */
+/** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null, path?: string|null, oldPath?: string|null, side?: string|null, hash?: string|null, since?: string|null }} Page_gitviewDiff */
 /** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null, skip?: number, limit?: number, ref?: string|null, all?: boolean, path?: string|null }} Page_gitviewLog */
+/** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null }} Page_gitviewMergeAbort */
 /** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null, branches?: Array<string>|null }} Page_gitviewPruneBranches */
 /** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null }} Page_gitviewPruneCandidates */
 /** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null }} Page_gitviewPush */
 /** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null }} Page_gitviewPushInfo */
+/** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null, path?: string|null, text?: string|null, version?: string|null, stage?: boolean }} Page_gitviewResolve */
 /** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null, query?: string|null }} Page_gitviewSearch */
 /** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null, query?: string|null, batch?: number }} Page_gitviewSearchcode */
 /** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null, reason?: string|null }} Page_gitviewSnapshot */
@@ -453,6 +560,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ id?: string }} Page_historyDelete */
 /** @typedef {{ requestId?: string|null, open?: Array<HistoryOpenTerminal>|null }} Page_historyExport */
 /** @typedef {{  }} Page_historyList */
+/** @typedef {{ requestId?: string|null, id?: string }} Page_historyOutput */
 /** @typedef {{ requestId?: string|null, plan?: any|null, dryRun?: boolean }} Page_historyRemove */
 /** @typedef {{ requestId?: string|null, open?: Array<string>|null }} Page_historyStats */
 /** @typedef {{ requestId?: string|null }} Page_hostShells */
@@ -463,12 +571,9 @@ export const HOST = Object.freeze({
 /** @typedef {{  }} Page_layoutImport */
 /** @typedef {{ requestId?: string|null, dir?: string|null }} Page_layoutProbe */
 /** @typedef {{ agent?: string|null }} Page_limitsRefresh */
-/** @typedef {{ id?: string, lines?: Array<string>|null }} Page_logLines */
-/** @typedef {{ id?: string }} Page_logReveal */
-/** @typedef {{ id?: string, workspace?: string|null, name?: string|null }} Page_logStart */
-/** @typedef {{ id?: string }} Page_logStop */
 /** @typedef {{  }} Page_memoryMeasure */
-/** @typedef {{ requestId?: string|null }} Page_notepadOpen */
+/** @typedef {{ canChange?: boolean, canSplit?: boolean, canSelect?: boolean }} Page_menuState */
+/** @typedef {{ requestId?: string|null, path?: string|null }} Page_notepadOpen */
 /** @typedef {{ requestId?: string|null, path?: string|null, name?: string|null, text?: string, ask?: boolean }} Page_notepadSave */
 /** @typedef {{ id?: string, title?: string|null, body?: string|null }} Page_notify */
 /** @typedef {{ id?: string }} Page_notifyWithdraw */
@@ -476,6 +581,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ path?: string|null }} Page_openPath */
 /** @typedef {{ url?: string|null }} Page_openUrl */
 /** @typedef {{ message?: string|null, where?: string|null }} Page_pageError */
+/** @typedef {{ id?: string, sequence?: number }} Page_parsed */
 /** @typedef {{ requestId?: string|null, address?: string, code?: string }} Page_pcAdd */
 /** @typedef {{ tab?: string, data?: string }} Page_pcInput */
 /** @typedef {{  }} Page_pcList */
@@ -486,7 +592,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ tab?: string, cols?: number, rows?: number }} Page_pcSize */
 /** @typedef {{ tab?: string }} Page_pcUnwatch */
 /** @typedef {{ id?: string, tab?: string, pane?: string, cols?: number, rows?: number }} Page_pcWatch */
-/** @typedef {{ id?: string, state?: string|null, title?: string|null, body?: string|null, inFront?: boolean }} Page_phoneAlert */
+/** @typedef {{ id?: string, state?: string|null, title?: string|null, body?: string|null, inFront?: boolean, again?: boolean }} Page_phoneAlert */
 /** @typedef {{  }} Page_phonePair */
 /** @typedef {{ device?: string|null }} Page_phoneRemove */
 /** @typedef {{ state?: any }} Page_phoneState */
@@ -503,22 +609,29 @@ export const HOST = Object.freeze({
 /** @typedef {{ requestId?: string|null, id?: string|null, sessions?: Array<string>|null }} Page_promptsList */
 /** @typedef {{ answer?: string|null }} Page_quitAnswer */
 /** @typedef {{  }} Page_ready */
-/** @typedef {{  }} Page_recList */
-/** @typedef {{ path?: string|null }} Page_recLoad */
-/** @typedef {{ id?: string, label?: string|null }} Page_recMark */
-/** @typedef {{ path?: string|null }} Page_recReveal */
-/** @typedef {{ id?: string, cols?: number, rows?: number, title?: string|null, seed?: string|null }} Page_recStart */
-/** @typedef {{ id?: string }} Page_recStop */
 /** @typedef {{ id?: string, event?: string|null, payload?: string|null }} Page_remoteHook */
 /** @typedef {{ id?: string }} Page_remoteInstall */
 /** @typedef {{ id?: string }} Page_remoteRemove */
+/** @typedef {{ requestId?: string|null, url?: string|null }} Page_repoBranches */
+/** @typedef {{ requestId?: string|null, url?: string|null, into?: string|null }} Page_repoClone */
+/** @typedef {{ into?: string|null }} Page_repoCloneStop */
+/** @typedef {{ requestId?: string|null, folder?: string|null }} Page_repoFolder */
+/** @typedef {{ requestId?: string|null, folder?: string|null }} Page_repoguidesGet */
+/** @typedef {{ requestId?: string|null, root?: string|null, kind?: string|null, text?: string|null }} Page_repoguidesSave */
 /** @typedef {{ requestId?: string|null, folder?: string|null }} Page_reposnippetsGet */
 /** @typedef {{ requestId?: string|null, root?: string|null, snippets?: Array<RepoSnippet>|null, onlyMe?: boolean }} Page_reposnippetsSave */
 /** @typedef {{ id?: string, cols?: number, rows?: number }} Page_resize */
+/** @typedef {{ requestId?: string|null, teamId?: string, name?: string, description?: string, model?: string, instructions?: string }} Page_roleFilesExport */
+/** @typedef {{ requestId?: string|null, path?: string|null }} Page_roleFilesImport */
+/** @typedef {{ requestId?: string|null, teamId?: string }} Page_roleFilesList */
+/** @typedef {{ id?: string, requestId?: string }} Page_savedGoalsDelete */
+/** @typedef {{  }} Page_savedGoalsLoad */
+/** @typedef {{ id?: string, name?: string, requestId?: string }} Page_savedGoalsRename */
+/** @typedef {{ goal?: any|null, requestId?: string }} Page_savedGoalsSave */
 /** @typedef {{ runIds?: Array<string>|null }} Page_scheduleForget */
 /** @typedef {{ runId?: string, output?: string }} Page_scheduleKeep */
 /** @typedef {{ requestId?: string|null, runId?: string }} Page_scheduleReportRead */
-/** @typedef {{ runId?: string, profile?: string|null, cwd?: string|null, command?: string, limitSeconds?: number, ask?: boolean }} Page_scheduleRun */
+/** @typedef {{ runId?: string, profile?: string|null, cwd?: string|null, command?: string, limitSeconds?: number, ask?: boolean, input?: string|null }} Page_scheduleRun */
 /** @typedef {{ runId?: string, path?: string, text?: string }} Page_scheduleSaveFile */
 /** @typedef {{ runId?: string }} Page_scheduleStop */
 /** @typedef {{ requestId?: string|null, folder?: boolean }} Page_schemeOpen */
@@ -542,6 +655,8 @@ export const HOST = Object.freeze({
 /** @typedef {{ connection?: string|null }} Page_sshPasswordForget */
 /** @typedef {{  }} Page_sshStatus */
 /** @typedef {{ id?: string, profile?: string|null, cwd?: string|null, cols?: number, rows?: number, env?: any|null, fallbackCwd?: string|null }} Page_start */
+/** @typedef {{ requestId?: string|null }} Page_startFilesPick */
+/** @typedef {{ requestId?: string|null, paths?: Array<string>|null }} Page_startFilesRead */
 /** @typedef {{ step?: string|null }} Page_startupStep */
 /** @typedef {{ state?: any }} Page_stateSave */
 /** @typedef {{  }} Page_syncCode */
@@ -551,6 +666,21 @@ export const HOST = Object.freeze({
 /** @typedef {{ folder?: string|null }} Page_syncOn */
 /** @typedef {{  }} Page_syncRotate */
 /** @typedef {{  }} Page_syncStatus */
+/** @typedef {{ requestId?: string|null, task?: string, paths?: Array<string>|null }} Page_taskFilesAdd */
+/** @typedef {{ requestId?: string|null }} Page_taskFilesFolder */
+/** @typedef {{ task?: string, name?: string }} Page_taskFilesOpen */
+/** @typedef {{ requestId?: string|null, task?: string }} Page_taskFilesPick */
+/** @typedef {{ requestId?: string|null, task?: string, name?: string }} Page_taskFilesPicture */
+/** @typedef {{ requestId?: string|null, task?: string, name?: string, text?: string|null, data?: string|null }} Page_taskFilesWrite */
+/** @typedef {{ id?: string, session?: string|null, agent?: string, name?: string|null, prompts?: Array<string>|null, request?: number }} Page_tasknameAsk */
+/** @typedef {{ requestId?: string, run?: string, action?: string, task?: number|null, item?: string|null, text?: string|null, member?: string|null, shown?: boolean, finish?: any|null, answers?: Array<string>|null, shared?: number }} Page_teamAction */
+/** @typedef {{ requestId?: string, folder?: string }} Page_teamCheckAsk */
+/** @typedef {{ pane?: string }} Page_teamMemberClosed */
+/** @typedef {{ run?: string, member?: string, pane?: string, launch?: string }} Page_teamMemberOpened */
+/** @typedef {{ requestId?: string, teamId?: string, goal?: string, folder?: string, baseBranch?: string, check?: string|null, show?: boolean, todoTask?: string|null, todoOwner?: string|null, workspace?: string|null, alsoTasks?: Array<string>|null, todoTitle?: string|null, files?: Array<string|null>|null, keepCheck?: boolean, caption?: string|null, allowEverything?: boolean }} Page_teamStart */
+/** @typedef {{ id?: string, requestId?: string }} Page_teamsDelete */
+/** @typedef {{  }} Page_teamsLoad */
+/** @typedef {{ team?: any|null, requestId?: string }} Page_teamsSave */
 /** @typedef {{  }} Page_testReady */
 /** @typedef {{ id?: string, value?: any|null, error?: string|null }} Page_testResult */
 /** @typedef {{ id?: string, command?: string|null }} Page_tmuxStart */
@@ -558,24 +688,37 @@ export const HOST = Object.freeze({
 /** @typedef {{ id?: string, text?: string|null }} Page_tmuxWrite */
 /** @typedef {{ requestId?: string|null, folder?: string|null, title?: string, body?: string, labels?: Array<string>|null }} Page_todoIssueCreate */
 /** @typedef {{ requestId?: string|null, folder?: string|null }} Page_todoIssueInfo */
+/** @typedef {{ requestId?: string|null, url?: string }} Page_todoLinkInfo */
 /** @typedef {{ folder?: string|null }} Page_todoRepoCheck */
 /** @typedef {{  }} Page_updateCancel */
 /** @typedef {{  }} Page_updateCheck */
 /** @typedef {{  }} Page_updateDownload */
 /** @typedef {{  }} Page_updateInstall */
 /** @typedef {{  }} Page_updateStatus */
-/** @typedef {{ action?: string|null, edge?: string|null, name?: string|null }} Page_window */
+/** @typedef {{ action?: string|null, edge?: string|null, name?: string|null, by?: number|null }} Page_window */
 /** @typedef {{ requestId?: string|null }} Page_windowCapture */
 /** @typedef {{ image?: string|null, x?: number, y?: number, width?: number, height?: number }} Page_windowDragPicture */
+/** @typedef {{ requestId?: string|null, repo?: string|null, branch?: string|null, into?: string|null }} Page_worktreeCommits */
 /** @typedef {{ requestId?: string|null, folder?: string|null, branch?: string|null, base?: string|null }} Page_worktreeCreate */
-/** @typedef {{ requestId?: string|null, repo?: string|null, path?: string|null, branch?: string|null, deleteBranch?: boolean, force?: boolean }} Page_worktreeRemove */
-/** @typedef {{ requestId?: string|null, repo?: string|null, path?: string|null, branch?: string|null }} Page_worktreeStatus */
+/** @typedef {{ requestId?: string|null, repo?: string|null, path?: string|null, branch?: string|null, into?: string|null, kind?: string|null, message?: string|null }} Page_worktreeMerge */
+/** @typedef {{ requestId?: string|null, repo?: string|null, branch?: string|null }} Page_worktreePullBase */
+/** @typedef {{ requestId?: string|null, repo?: string|null, branch?: string|null, from?: string|null, onto?: string|null, head?: string|null }} Page_worktreePushOnto */
+/** @typedef {{ requestId?: string|null, repo?: string|null, path?: string|null, branch?: string|null, deleteBranch?: boolean, force?: boolean, branchMerged?: boolean }} Page_worktreeRemove */
+/** @typedef {{ requestId?: string|null, repo?: string|null, branch?: string|null, to?: string|null }} Page_worktreeRename */
+/** @typedef {{ requestId?: string|null, path?: string|null, command?: string|null }} Page_worktreeSetup */
+/** @typedef {{ path?: string|null }} Page_worktreeSetupStop */
+/** @typedef {{ requestId?: string|null, repo?: string|null, path?: string|null, branch?: string|null, into?: string|null }} Page_worktreeStatus */
+/** @typedef {{ requestId?: string|null, repo?: string|null, commit?: string|null, into?: string|null, before?: string|null }} Page_worktreeUndoMerge */
+/** @typedef {{ requestId?: string|null, path?: string|null, into?: string|null, keepConflicts?: boolean|null }} Page_worktreeUpdate */
+/** @typedef {{ requestId?: string|null, repo?: string|null, path?: string|null, branch?: string|null, into?: string|null, since?: string|null }} Page_worktreeWork */
 
 /** @typedef {{ actions: Array<any> }} Host_actionDefaults */
 /** @typedef {{ name: string, message: string }} Host_actionFailed */
 /** @typedef {{ id: string, state: string, message: string|null, session: string|null, source: string }} Host_agent_0 */
-/** @typedef {{ id: string, state: string, event: string, tool: string|null, message: string|null, reason: string|null, session: string|null, target: string|null, folder: string|null, prompt?: string|null, agent?: string, source: string }} Host_agent_1 */
+/** @typedef {{ id: string, state: string, event: string, tool: string|null, message: string|null, reason: string|null, session: string|null, target: string|null, folder: string|null, prompt?: string|null, agent?: string, remote?: boolean, command?: string|null, reply?: string|null, source: string }} Host_agent_1 */
 /** @typedef {Host_agent_0|Host_agent_1} Host_agent */
+/** @typedef {{ path: string, text: string, reset: boolean, at: number }} Host_agentTaskOutput */
+/** @typedef {{ path: string, text: string, at: number, before: number }} Host_agentTaskOutputEarlier */
 /** @typedef {{ id: string, tasks: Array<any>, gone?: boolean }} Host_agentTasks */
 /** @typedef {{ count: number, file: string|null, error?: string|null }} Host_agentRulesCopied */
 /** @typedef {{ folder: string|null, rules: Array<AgentRuleView>, file: string|null, existing: number }} Host_agentRulesList */
@@ -590,18 +733,26 @@ export const HOST = Object.freeze({
 /** @typedef {{ requestId: string|null, hits: Array<any>, error: string|null }} Host_changesFound */
 /** @typedef {{ id: string, files: any }} Host_changesList */
 /** @typedef {{ requestId: string|null, path: string|null, line: number|null, error: string|null, folder?: boolean }} Host_changesResolved */
-/** @typedef {{ id: string, session: string|null, used: number, size: number, tokens: number|null }} Host_claudeContext */
+/** @typedef {{ id: string, session: string|null, org: string|null, billing: string|null, plan: string|null, machine: string|null }} Host_claudeAccount */
+/** @typedef {{ id: string, session: string|null, used: number, size: number, tokens: number|null, model?: string|null }} Host_claudeContext */
 /** @typedef {{ id: string, session: string|null, usd: number, durationMs: number|null }} Host_claudeCost */
-/** @typedef {{ fiveHour: any|null, sevenDay: any|null }} Host_claudeLimits */
-/** @typedef {{ subscription: string|null, authMethod: string|null }} Host_claudePlan */
+/** @typedef {{ id: string, session: string|null, effort: string }} Host_claudeEffort */
+/** @typedef {{ id: string|null, session: string|null, fiveHour: any|null, sevenDay: any|null }} Host_claudeLimits */
+/** @typedef {{ subscription: string|null, authMethod: string|null, org?: string|null, billing?: string|null }} Host_claudePlan */
 /** @typedef {{ id: string, usage: any }} Host_claudeUsage */
 /** @typedef {{ items: Array<ClipView>, keeping: boolean }} Host_clipClips */
 /** @typedef {{ requestId: string|null, text: string|null, error?: string|null }} Host_clipTaken */
 /** @typedef {{ requestId: string|null, text: string|null }} Host_clipText */
 /** @typedef {{ fiveHour: any|null, sevenDay: any|null }} Host_codexLimits */
-/** @typedef {{ models: Array<any>, default: string|null }} Host_codexModels */
+/** @typedef {{ models: Array<any>, default: string|null, effort: string|null }} Host_codexModels */
 /** @typedef {{ requestId: string|null, paths: Array<string> }} Host_compactFilesFound */
 /** @typedef {{ id: string, session: string, lines: Array<CompactLine>, reset: boolean }} Host_compactLines */
+/** @typedef {{ stillReading?: boolean }} Host_conversationsChanged */
+/** @typedef {{ requestId: string|null, results: any, ready: boolean }} Host_conversationsFound */
+/** @typedef {{ requestId: string|null, found: Array<any>, ready: boolean }} Host_conversationsOfclosed */
+/** @typedef {{ requestId: string|null, turns: Array<any>|null, from: number, total: number }} Host_conversationsTurns */
+/** @typedef {{ models: Array<string> }} Host_copilotModels */
+/** @typedef {{ kind: string }} Host_deviceKind */
 /** @typedef {{ requestId: string|null, hits: Array<any> }} Host_earlierFound */
 /** @typedef {{ requestId: string|null, lines: Array<string> }} Host_earlierTail */
 /** @typedef {{ id: string, message: string }} Host_error */
@@ -619,6 +770,7 @@ export const HOST = Object.freeze({
 /** @typedef {Host_filesListing_0|Host_filesListing_1} Host_filesListing */
 /** @typedef {{ requestId: string|null, files: Array<string|null> }} Host_filesQueued */
 /** @typedef {{ requestId: string|null, branches: Array<any>, error?: string|null }} Host_filesTree */
+/** @typedef {{ requestId: string|null, paths: Array<string> }} Host_filesPicked */
 /** @typedef {{ id: string }} Host_focusTerminal */
 /** @typedef {{ requestId: string|null, path: string|null }} Host_folderPicked */
 /** @typedef {{ fonts: Array<string>, uiFonts: Array<string>, boldFonts: Array<string> }} Host_fonts */
@@ -630,6 +782,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ entries: any }} Host_history */
 /** @typedef {{ entries: any }} Host_historyCommands */
 /** @typedef {{ requestId: string|null, path: string|null, error: string|null }} Host_historyExported */
+/** @typedef {{ requestId: string|null, lines: Array<string>|null }} Host_historyLines */
 /** @typedef {{ bytes: number, limit: number }} Host_historyOverLimit */
 /** @typedef {{ requestId: string|null, result: any|null, dryRun: boolean }} Host_historyRemoved */
 /** @typedef {{ requestId: string|null, stats: any|null }} Host_historyStats */
@@ -641,18 +794,15 @@ export const HOST = Object.freeze({
 /** @typedef {{ requestId: string|null, layout: any|null, warnings: Array<string>, path: string }} Host_layoutFound_0 */
 /** @typedef {{ requestId: string|null, layout: any|null }} Host_layoutFound_1 */
 /** @typedef {Host_layoutFound_0|Host_layoutFound_1} Host_layoutFound */
-/** @typedef {{ id: string, path: string, raw: boolean }} Host_logStatus_0 */
-/** @typedef {{ id: string, path: string|null }} Host_logStatus_1 */
-/** @typedef {{ id: string, error: string, path: string|null }} Host_logStatus_2 */
-/** @typedef {Host_logStatus_0|Host_logStatus_1|Host_logStatus_2} Host_logStatus */
 /** @typedef {{ sessions: Object<string, number>, app: number, webView: number }} Host_memory */
+/** @typedef {{ id: string }} Host_menuCommand */
 /** @typedef {{ requestId: string|null, path: string|null, text?: string|null, error?: string|null }} Host_notepadOpened */
 /** @typedef {{ requestId: string|null, path: string|null, error?: string|null }} Host_notepadSaved */
-/** @typedef {{ id: string, data: string }} Host_output */
+/** @typedef {{ id: string, data: string, sequence: number }} Host_output */
 /** @typedef {{ requestId: string|null, error: string|null }} Host_pcAdded */
 /** @typedef {{ items: Array<PcView> }} Host_pcList */
 /** @typedef {{ tab: string, error: string }} Host_pcLost */
-/** @typedef {{ requestId: string|null, error: string|null }} Host_pcManaged */
+/** @typedef {{ requestId: string|null, error: string|null, opened?: string|null }} Host_pcManaged */
 /** @typedef {{ tab: string, data: string, screen: boolean }} Host_pcOutput */
 /** @typedef {{ tab: string, by?: string|null }} Host_pcPaused */
 /** @typedef {{ tab: string, error: string }} Host_pcRefused */
@@ -675,22 +825,25 @@ export const HOST = Object.freeze({
 /** @typedef {{ profiles: Array<ProfileSummary> }} Host_profiles */
 /** @typedef {{ requestId: string|null, prompts: Array<AgentPrompt>, error?: string|null, steps?: Array<AgentStep>|null }} Host_promptsListed */
 /** @typedef {{  }} Host_quitAsk */
-/** @typedef {{ path: string, name: string, text: string }} Host_recData_0 */
-/** @typedef {{ path: string|null, error: string }} Host_recData_1 */
-/** @typedef {Host_recData_0|Host_recData_1} Host_recData */
-/** @typedef {{ items: Array<any> }} Host_recList */
-/** @typedef {{ id: string, path: string|null }} Host_recStatus_0 */
-/** @typedef {{ id: string, error: string, path: string|null }} Host_recStatus_1 */
-/** @typedef {{ id: string, full: string, path: string|null }} Host_recStatus_2 */
-/** @typedef {Host_recStatus_0|Host_recStatus_1|Host_recStatus_2} Host_recStatus */
 /** @typedef {{ id: string, command: string, payload: string }} Host_remoteInstall_0 */
 /** @typedef {{ id: string, error: string }} Host_remoteInstall_1 */
 /** @typedef {Host_remoteInstall_0|Host_remoteInstall_1} Host_remoteInstall */
 /** @typedef {{ id: string, command: string }} Host_remoteRemove */
 /** @typedef {{ id: string, data: string }} Host_replay */
+/** @typedef {{ requestId: string|null, default: string|null, branches: Array<string>, ok: boolean }} Host_repoReply_0 */
+/** @typedef {{ requestId: string|null, isRepo: boolean, current: string|null, branches: Array<string>, home: string, ok: boolean }} Host_repoReply_1 */
+/** @typedef {{ requestId: string|null, path: string, ok: boolean }} Host_repoReply_2 */
+/** @typedef {{ requestId: string|null, message: string, stopped?: boolean, ok: boolean }} Host_repoReply_3 */
+/** @typedef {Host_repoReply_0|Host_repoReply_1|Host_repoReply_2|Host_repoReply_3} Host_repoReply */
+/** @typedef {{ requestId: string|null, root: string|null, guides: Object<string, string> }} Host_repoguidesFound */
+/** @typedef {{ requestId: string|null, error: string|null }} Host_repoguidesSaved */
 /** @typedef {{ root: string }} Host_reposnippetsChanged */
-/** @typedef {{ requestId: string|null, root: string|null, snippets: Array<RepoSnippet>, shared: Array<RepoSnippet>, tasks: Array<RepoTask>, inputs: Array<TaskInput>, onlyMe: boolean, warnings: Array<string> }} Host_reposnippetsFound */
+/** @typedef {{ requestId: string|null, root: string|null, snippets: Array<RepoSnippet>, shared: Array<RepoSnippet>, tasks: Array<RepoTask>, inputs: Array<TaskInput>, onlyMe: boolean, warnings: Array<string>, snippetsRoot?: string|null, tasksRoot?: string|null }} Host_reposnippetsFound */
 /** @typedef {{ requestId: string|null, error: string|null }} Host_reposnippetsSaved */
+/** @typedef {{ requestId: string|null, file: string|null, error?: string|null }} Host_roleFilesExported */
+/** @typedef {{ requestId: string|null, role: ImportedRole|null, error?: string|null }} Host_roleFilesImported */
+/** @typedef {{ requestId: string|null, groups: Array<any> }} Host_roleFilesListed */
+/** @typedef {{ goals: Array<any> }} Host_savedGoalsState */
 /** @typedef {{ runId: string, exitCode: number|null, tail: string, stopped?: boolean, error?: string|null }} Host_scheduleEnded */
 /** @typedef {{ runId: string, path: string|null, error?: string|null }} Host_scheduleFileSaved */
 /** @typedef {{ requestId: string|null, output: string|null, columns: number }} Host_scheduleReport */
@@ -710,16 +863,33 @@ export const HOST = Object.freeze({
 /** @typedef {{ hosts: any, notes: Array<string> }} Host_sshImported */
 /** @typedef {{ keys: Array<string>, hosts: Array<any> }} Host_sshKnown */
 /** @typedef {{ id: string, missing: string|null, folder: string }} Host_startFolder */
+/** @typedef {{ requestId: string|null, files: Array<StartFile> }} Host_startFilesFound */
 /** @typedef {{ id: string, event: string, agentId: string|null, agentType: string|null, toolUseId: string|null, description: string|null, subagentType: string|null, background: boolean, launchedId: string|null, tool: string|null, target: string|null, message: string|null, session: string|null }} Host_subagent */
 /** @typedef {{ id: string, agentId: string, usd: number|null, model: string|null, input: number, output: number }} Host_subagentCost */
 /** @typedef {{ status: any, code: string|null, rotated: boolean, message: string|null }} Host_syncStatus */
+/** @typedef {{ requestId: string|null, files: Array<TaskFileView>, error?: string|null }} Host_taskFilesAdded */
+/** @typedef {{ requestId: string|null, folder: string }} Host_taskFilesFolder */
+/** @typedef {{ requestId: string|null, picture: string|null }} Host_taskFilesPicture */
+/** @typedef {{ id: string, session: string|null, name: string, request: number }} Host_tasknameNamed */
+/** @typedef {{ requestId: string, check: string }} Host_teamCheckOffer */
+/** @typedef {{ pane: string }} Host_teamClose */
+/** @typedef {{ requestId: string, error: string|null, refused?: any|null }} Host_teamDone */
+/** @typedef {{ run: string, runName: string, item: any, again: boolean }} Host_teamNeedsYou */
+/** @typedef {{ run: string, member: string, name: string, agent: string, model: string, readOnly: boolean, folder: string, prompt: string, resume: string|null, shown: boolean, launch: string, allowEverything?: boolean }} Host_teamOpen */
+/** @typedef {{ run: any }} Host_teamRun */
+/** @typedef {{ requestId: string, run: string|null, error: string|null }} Host_teamStarted */
+/** @typedef {{ pane: string }} Host_teamStillAsks */
+/** @typedef {{ pane: string, text: string }} Host_teamType */
+/** @typedef {{ teams: Array<any>, runs: Array<any>, roles: Array<any> }} Host_teamsState */
 /** @typedef {{ id: string, code: string }} Host_testEval */
 /** @typedef {{ id: string, data: string }} Host_tmuxData */
 /** @typedef {{ id: string, code: number }} Host_tmuxExit_0 */
 /** @typedef {{ id: string, code: number, error: string }} Host_tmuxExit_1 */
 /** @typedef {Host_tmuxExit_0|Host_tmuxExit_1} Host_tmuxExit */
+/** @typedef {{ owner: string, tasks: any, rev: number }} Host_todoChanged */
 /** @typedef {{ requestId: string|null, url: string|null, number: number|null, error?: string|null }} Host_todoIssueCreated */
 /** @typedef {{ requestId: string|null, repo: string|null, labels: Array<string>, error?: string|null }} Host_todoIssueInfo */
+/** @typedef {{ requestId: string|null, title?: string|null, state?: string|null, comments?: number }} Host_todoLinkInfo */
 /** @typedef {{ folder: string|null, onGitHub: boolean }} Host_todoRepoChecked */
 /** @typedef {{ checking: boolean }} Host_updateStatus_0 */
 /** @typedef {{ current: string, checkedAt: number|null, failed: boolean, available: UpdateAvailable|null, progress: UpdateProgress|null }} Host_updateStatus_1 */
@@ -731,8 +901,438 @@ export const HOST = Object.freeze({
 /** @typedef {{ requestId: string|null, repo: string, path: string, branch: string, copied: any, ok: boolean }} Host_worktreeReply_0 */
 /** @typedef {{ requestId: string|null, status: any, ok: boolean }} Host_worktreeReply_1 */
 /** @typedef {{ requestId: string|null, ok: boolean }} Host_worktreeReply_2 */
-/** @typedef {{ requestId: string|null, message: string, ok: boolean }} Host_worktreeReply_3 */
-/** @typedef {Host_worktreeReply_0|Host_worktreeReply_1|Host_worktreeReply_2|Host_worktreeReply_3} Host_worktreeReply */
+/** @typedef {{ requestId: string|null, updated: boolean, ok: boolean }} Host_worktreeReply_3 */
+/** @typedef {{ requestId: string|null, commits: Array<any>, total: number, ok: boolean }} Host_worktreeReply_4 */
+/** @typedef {{ requestId: string|null, work: any, ok: boolean }} Host_worktreeReply_5 */
+/** @typedef {{ requestId: string|null, commit: string, base: string, commits: number, before: string, place: string, head: string, ok: boolean }} Host_worktreeReply_6 */
+/** @typedef {{ requestId: string|null, exitCode: number, output: string, stopped: boolean, ok: boolean }} Host_worktreeReply_7 */
+/** @typedef {{ requestId: string|null, message: string, ok: boolean }} Host_worktreeReply_8 */
+/** @typedef {{ requestId: string|null, name: string, ok: boolean }} Host_worktreeReply_9 */
+/** @typedef {Host_worktreeReply_0|Host_worktreeReply_1|Host_worktreeReply_2|Host_worktreeReply_3|Host_worktreeReply_4|Host_worktreeReply_5|Host_worktreeReply_6|Host_worktreeReply_7|Host_worktreeReply_8|Host_worktreeReply_9} Host_worktreeReply */
 
-/** @typedef {{ 'action:defaults': Page_actionDefaults, 'action:run': Page_actionRun, 'agent:taskStop': Page_agentTaskStop, 'agentRules:copy': Page_agentRulesCopy, 'agentRules:read': Page_agentRulesRead, 'api:result': Page_apiResult, 'background:info': Page_backgroundInfo, 'background:pick': Page_backgroundPick, 'badge': Page_badge, 'changes:clear': Page_changesClear, 'changes:diff': Page_changesDiff, 'changes:get': Page_changesGet, 'changes:list': Page_changesList, 'changes:resolve': Page_changesResolve, 'changes:search': Page_changesSearch, 'clip:clear': Page_clipClear, 'clip:copied': Page_clipCopied, 'clip:forget': Page_clipForget, 'clip:list': Page_clipList, 'clip:open': Page_clipOpen, 'clip:pin': Page_clipPin, 'clip:read': Page_clipRead, 'clip:take': Page_clipTake, 'codex:models': Page_codexModels, 'compact:files': Page_compactFiles, 'compact:watch': Page_compactWatch, 'dataDir:open': Page_dataDirOpen, 'dialog:pickFolder': Page_dialogPickFolder, 'earlier:add': Page_earlierAdd, 'earlier:delete': Page_earlierDelete, 'earlier:keep': Page_earlierKeep, 'earlier:move': Page_earlierMove, 'earlier:search': Page_earlierSearch, 'earlier:tail': Page_earlierTail, 'files:copyTo': Page_filesCopyTo, 'files:drop': Page_filesDrop, 'files:getTo': Page_filesGetTo, 'files:list': Page_filesList, 'files:op': Page_filesOp, 'files:pick': Page_filesPick, 'files:put': Page_filesPut, 'files:search': Page_filesSearch, 'files:tree': Page_filesTree, 'forward:start': Page_forwardStart, 'forward:stop': Page_forwardStop, 'git:status': Page_gitStatus, 'github:failedLog': Page_githubFailedLog, 'github:issue': Page_githubIssue, 'github:issueAct': Page_githubIssueAct, 'github:issues': Page_githubIssues, 'github:prCreate': Page_githubPrCreate, 'github:prFor': Page_githubPrFor, 'github:rerunFailed': Page_githubRerunFailed, 'github:runJobs': Page_githubRunJobs, 'github:runs': Page_githubRuns, 'github:status': Page_githubStatus, 'gitview:act': Page_gitviewAct, 'gitview:backupRestore': Page_gitviewBackupRestore, 'gitview:backups': Page_gitviewBackups, 'gitview:branches': Page_gitviewBranches, 'gitview:commit': Page_gitviewCommit, 'gitview:commitCreate': Page_gitviewCommitCreate, 'gitview:diff': Page_gitviewDiff, 'gitview:log': Page_gitviewLog, 'gitview:pruneBranches': Page_gitviewPruneBranches, 'gitview:pruneCandidates': Page_gitviewPruneCandidates, 'gitview:push': Page_gitviewPush, 'gitview:pushInfo': Page_gitviewPushInfo, 'gitview:search': Page_gitviewSearch, 'gitview:searchcode': Page_gitviewSearchcode, 'gitview:snapshot': Page_gitviewSnapshot, 'gitview:snapshotRestore': Page_gitviewSnapshotRestore, 'gitview:snapshots': Page_gitviewSnapshots, 'gitview:stageLines': Page_gitviewStageLines, 'gitview:status': Page_gitviewStatus, 'gitview:undoCommit': Page_gitviewUndoCommit, 'gitview:worktreeRemove': Page_gitviewWorktreeRemove, 'gitview:worktrees': Page_gitviewWorktrees, 'history:add': Page_historyAdd, 'history:clear': Page_historyClear, 'history:command': Page_historyCommand, 'history:commands': Page_historyCommands, 'history:delete': Page_historyDelete, 'history:export': Page_historyExport, 'history:list': Page_historyList, 'history:remove': Page_historyRemove, 'history:stats': Page_historyStats, 'host:shells': Page_hostShells, 'host:shutdown': Page_hostShutdown, 'input': Page_input, 'kill': Page_kill, 'layout:export': Page_layoutExport, 'layout:import': Page_layoutImport, 'layout:probe': Page_layoutProbe, 'limits:refresh': Page_limitsRefresh, 'log:lines': Page_logLines, 'log:reveal': Page_logReveal, 'log:start': Page_logStart, 'log:stop': Page_logStop, 'memory:measure': Page_memoryMeasure, 'notepad:open': Page_notepadOpen, 'notepad:save': Page_notepadSave, 'notify': Page_notify, 'notify:withdraw': Page_notifyWithdraw, 'open:page': Page_openPage, 'open:path': Page_openPath, 'open:url': Page_openUrl, 'page:error': Page_pageError, 'pc:add': Page_pcAdd, 'pc:input': Page_pcInput, 'pc:list': Page_pcList, 'pc:manage': Page_pcManage, 'pc:prompts': Page_pcPrompts, 'pc:refresh': Page_pcRefresh, 'pc:remove': Page_pcRemove, 'pc:size': Page_pcSize, 'pc:unwatch': Page_pcUnwatch, 'pc:watch': Page_pcWatch, 'phone:alert': Page_phoneAlert, 'phone:pair': Page_phonePair, 'phone:remove': Page_phoneRemove, 'phone:state': Page_phoneState, 'phone:status': Page_phoneStatus, 'phone:takeBack': Page_phoneTakeBack, 'phone:test': Page_phoneTest, 'phone:withdraw': Page_phoneWithdraw, 'plugins:list': Page_pluginsList, 'plugins:open': Page_pluginsOpen, 'ports:terminals': Page_portsTerminals, 'preview:watch': Page_previewWatch, 'profiles:refresh': Page_profilesRefresh, 'prompt:add': Page_promptAdd, 'prompts:list': Page_promptsList, 'quit:answer': Page_quitAnswer, 'ready': Page_ready, 'rec:list': Page_recList, 'rec:load': Page_recLoad, 'rec:mark': Page_recMark, 'rec:reveal': Page_recReveal, 'rec:start': Page_recStart, 'rec:stop': Page_recStop, 'remote:hook': Page_remoteHook, 'remote:install': Page_remoteInstall, 'remote:remove': Page_remoteRemove, 'reposnippets:get': Page_reposnippetsGet, 'reposnippets:save': Page_reposnippetsSave, 'resize': Page_resize, 'schedule:forget': Page_scheduleForget, 'schedule:keep': Page_scheduleKeep, 'schedule:report-read': Page_scheduleReportRead, 'schedule:run': Page_scheduleRun, 'schedule:save-file': Page_scheduleSaveFile, 'schedule:stop': Page_scheduleStop, 'scheme:open': Page_schemeOpen, 'security:code': Page_securityCode, 'security:recover': Page_securityRecover, 'security:regenerate': Page_securityRegenerate, 'security:restore': Page_securityRestore, 'security:saved': Page_securitySaved, 'security:startFresh': Page_securityStartFresh, 'serial:break': Page_serialBreak, 'serial:eol': Page_serialEol, 'serial:hex': Page_serialHex, 'settings:load': Page_settingsLoad, 'settings:save': Page_settingsSave, 'snapshot:save': Page_snapshotSave, 'sound:outputs': Page_soundOutputs, 'sound:play': Page_soundPlay, 'ssh:import': Page_sshImport, 'ssh:known': Page_sshKnown, 'ssh:password': Page_sshPassword, 'ssh:passwordForget': Page_sshPasswordForget, 'ssh:status': Page_sshStatus, 'start': Page_start, 'startup:step': Page_startupStep, 'state:save': Page_stateSave, 'sync:code': Page_syncCode, 'sync:join': Page_syncJoin, 'sync:now': Page_syncNow, 'sync:off': Page_syncOff, 'sync:on': Page_syncOn, 'sync:rotate': Page_syncRotate, 'sync:status': Page_syncStatus, 'test:ready': Page_testReady, 'test:result': Page_testResult, 'tmux:start': Page_tmuxStart, 'tmux:stop': Page_tmuxStop, 'tmux:write': Page_tmuxWrite, 'todo:issueCreate': Page_todoIssueCreate, 'todo:issueInfo': Page_todoIssueInfo, 'todo:repoCheck': Page_todoRepoCheck, 'update:cancel': Page_updateCancel, 'update:check': Page_updateCheck, 'update:download': Page_updateDownload, 'update:install': Page_updateInstall, 'update:status': Page_updateStatus, 'window': Page_window, 'window:capture': Page_windowCapture, 'window:dragPicture': Page_windowDragPicture, 'worktree:create': Page_worktreeCreate, 'worktree:remove': Page_worktreeRemove, 'worktree:status': Page_worktreeStatus }} PageMessages */
-/** @typedef {{ 'action:defaults': Host_actionDefaults, 'action:failed': Host_actionFailed, 'agent': Host_agent, 'agent:tasks': Host_agentTasks, 'agentRules:copied': Host_agentRulesCopied, 'agentRules:list': Host_agentRulesList, 'agents:next': Host_agentsNext, 'api': Host_api, 'attached': Host_attached, 'background:info': Host_backgroundInfo, 'background:picked': Host_backgroundPicked, 'busy': Host_busy, 'changes:content': Host_changesContent, 'changes:diffed': Host_changesDiffed, 'changes:found': Host_changesFound, 'changes:list': Host_changesList, 'changes:resolved': Host_changesResolved, 'claude:context': Host_claudeContext, 'claude:cost': Host_claudeCost, 'claude:limits': Host_claudeLimits, 'claude:plan': Host_claudePlan, 'claude:usage': Host_claudeUsage, 'clip:clips': Host_clipClips, 'clip:taken': Host_clipTaken, 'clip:text': Host_clipText, 'codex:limits': Host_codexLimits, 'codex:models': Host_codexModels, 'compact:filesFound': Host_compactFilesFound, 'compact:lines': Host_compactLines, 'earlier:found': Host_earlierFound, 'earlier:tail': Host_earlierTail, 'error': Host_error, 'exit': Host_exit, 'files:done': Host_filesDone, 'files:dropped': Host_filesDropped, 'files:found': Host_filesFound, 'files:listing': Host_filesListing, 'files:queued': Host_filesQueued, 'files:tree': Host_filesTree, 'focusTerminal': Host_focusTerminal, 'folderPicked': Host_folderPicked, 'fonts': Host_fonts, 'forward:all': Host_forwardAll, 'forward:status': Host_forwardStatus, 'git:status': Host_gitStatus, 'github:result': Host_githubResult, 'gitview:result': Host_gitviewResult, 'history': Host_history, 'history:commands': Host_historyCommands, 'history:exported': Host_historyExported, 'history:overLimit': Host_historyOverLimit, 'history:removed': Host_historyRemoved, 'history:stats': Host_historyStats, 'host:shellList': Host_hostShellList, 'hotkey:taken': Host_hotkeyTaken, 'layout': Host_layout, 'layout:error': Host_layoutError, 'layout:exported': Host_layoutExported, 'layout:found': Host_layoutFound, 'log:status': Host_logStatus, 'memory': Host_memory, 'notepad:opened': Host_notepadOpened, 'notepad:saved': Host_notepadSaved, 'output': Host_output, 'pc:added': Host_pcAdded, 'pc:list': Host_pcList, 'pc:lost': Host_pcLost, 'pc:managed': Host_pcManaged, 'pc:output': Host_pcOutput, 'pc:paused': Host_pcPaused, 'pc:refused': Host_pcRefused, 'pc:sessions': Host_pcSessions, 'phone:answer': Host_phoneAnswer, 'phone:clip': Host_phoneClip, 'phone:manage': Host_phoneManage, 'phone:pairing': Host_phonePairing, 'phone:question': Host_phoneQuestion, 'phone:screen': Host_phoneScreen, 'phone:seen': Host_phoneSeen, 'phone:size': Host_phoneSize, 'phone:status': Host_phoneStatus, 'phone:tested': Host_phoneTested, 'phone:typed': Host_phoneTyped, 'phone:viewers': Host_phoneViewers, 'plugins': Host_plugins, 'ports:terminals': Host_portsTerminals, 'preview:fileChanged': Host_previewFileChanged, 'profiles': Host_profiles, 'prompts:listed': Host_promptsListed, 'quit:ask': Host_quitAsk, 'rec:data': Host_recData, 'rec:list': Host_recList, 'rec:status': Host_recStatus, 'remote:install': Host_remoteInstall, 'remote:remove': Host_remoteRemove, 'replay': Host_replay, 'reposnippets:changed': Host_reposnippetsChanged, 'reposnippets:found': Host_reposnippetsFound, 'reposnippets:saved': Host_reposnippetsSaved, 'schedule:ended': Host_scheduleEnded, 'schedule:file-saved': Host_scheduleFileSaved, 'schedule:report': Host_scheduleReport, 'schedule:tick': Host_scheduleTick, 'scheme:opened': Host_schemeOpened, 'security:code': Host_securityCode, 'security:error': Host_securityError, 'security:locked': Host_securityLocked, 'security:restored': Host_securityRestored, 'settings': Host_settings, 'snapshot:request': Host_snapshotRequest, 'sound:outputs': Host_soundOutputs, 'ssh:credentials': Host_sshCredentials, 'ssh:error': Host_sshError, 'ssh:imported': Host_sshImported, 'ssh:known': Host_sshKnown, 'start:folder': Host_startFolder, 'subagent': Host_subagent, 'subagent:cost': Host_subagentCost, 'sync:status': Host_syncStatus, 'test:eval': Host_testEval, 'tmux:data': Host_tmuxData, 'tmux:exit': Host_tmuxExit, 'todo:issueCreated': Host_todoIssueCreated, 'todo:issueInfo': Host_todoIssueInfo, 'todo:repoChecked': Host_todoRepoChecked, 'update:status': Host_updateStatus, 'window:captured': Host_windowCaptured, 'window:dragged': Host_windowDragged, 'window:placed': Host_windowPlaced, 'windowState': Host_windowState, 'worktree:reply': Host_worktreeReply }} HostMessages */
+/**
+ * @typedef {{
+ *   'action:defaults': Page_actionDefaults,
+ *   'action:run': Page_actionRun,
+ *   'agent:allowEverything': Page_agentAllowEverything,
+ *   'agent:reported': Page_agentReported,
+ *   'agent:screenAsked': Page_agentScreenAsked,
+ *   'agent:taskOutputEarlier': Page_agentTaskOutputEarlier,
+ *   'agent:taskOutputLatest': Page_agentTaskOutputLatest,
+ *   'agent:taskOutputWatch': Page_agentTaskOutputWatch,
+ *   'agent:taskStop': Page_agentTaskStop,
+ *   'agentRules:copy': Page_agentRulesCopy,
+ *   'agentRules:read': Page_agentRulesRead,
+ *   'api:result': Page_apiResult,
+ *   'background:info': Page_backgroundInfo,
+ *   'background:pick': Page_backgroundPick,
+ *   'badge': Page_badge,
+ *   'changes:clear': Page_changesClear,
+ *   'changes:diff': Page_changesDiff,
+ *   'changes:get': Page_changesGet,
+ *   'changes:list': Page_changesList,
+ *   'changes:resolve': Page_changesResolve,
+ *   'changes:search': Page_changesSearch,
+ *   'clip:clear': Page_clipClear,
+ *   'clip:copied': Page_clipCopied,
+ *   'clip:forget': Page_clipForget,
+ *   'clip:list': Page_clipList,
+ *   'clip:open': Page_clipOpen,
+ *   'clip:pin': Page_clipPin,
+ *   'clip:read': Page_clipRead,
+ *   'clip:take': Page_clipTake,
+ *   'codex:model-picked': Page_codexModelPicked,
+ *   'codex:models': Page_codexModels,
+ *   'compact:files': Page_compactFiles,
+ *   'compact:watch': Page_compactWatch,
+ *   'conversations:closed': Page_conversationsClosed,
+ *   'conversations:own': Page_conversationsOwn,
+ *   'conversations:read': Page_conversationsRead,
+ *   'conversations:search': Page_conversationsSearch,
+ *   'copilot:models': Page_copilotModels,
+ *   'dataDir:open': Page_dataDirOpen,
+ *   'device:ask': Page_deviceAsk,
+ *   'dialog:pickFiles': Page_dialogPickFiles,
+ *   'dialog:pickFolder': Page_dialogPickFolder,
+ *   'earlier:add': Page_earlierAdd,
+ *   'earlier:delete': Page_earlierDelete,
+ *   'earlier:keep': Page_earlierKeep,
+ *   'earlier:move': Page_earlierMove,
+ *   'earlier:search': Page_earlierSearch,
+ *   'earlier:tail': Page_earlierTail,
+ *   'files:copyTo': Page_filesCopyTo,
+ *   'files:drop': Page_filesDrop,
+ *   'files:getTo': Page_filesGetTo,
+ *   'files:list': Page_filesList,
+ *   'files:op': Page_filesOp,
+ *   'files:pick': Page_filesPick,
+ *   'files:put': Page_filesPut,
+ *   'files:search': Page_filesSearch,
+ *   'files:tree': Page_filesTree,
+ *   'forward:start': Page_forwardStart,
+ *   'forward:stop': Page_forwardStop,
+ *   'git:status': Page_gitStatus,
+ *   'github:failedLog': Page_githubFailedLog,
+ *   'github:issue': Page_githubIssue,
+ *   'github:issueAct': Page_githubIssueAct,
+ *   'github:issues': Page_githubIssues,
+ *   'github:prCreate': Page_githubPrCreate,
+ *   'github:prFor': Page_githubPrFor,
+ *   'github:rerunFailed': Page_githubRerunFailed,
+ *   'github:runJobs': Page_githubRunJobs,
+ *   'github:runs': Page_githubRuns,
+ *   'github:star': Page_githubStar,
+ *   'github:status': Page_githubStatus,
+ *   'gitview:act': Page_gitviewAct,
+ *   'gitview:backupRestore': Page_gitviewBackupRestore,
+ *   'gitview:backups': Page_gitviewBackups,
+ *   'gitview:branches': Page_gitviewBranches,
+ *   'gitview:commit': Page_gitviewCommit,
+ *   'gitview:commitCreate': Page_gitviewCommitCreate,
+ *   'gitview:conflict': Page_gitviewConflict,
+ *   'gitview:diff': Page_gitviewDiff,
+ *   'gitview:log': Page_gitviewLog,
+ *   'gitview:mergeAbort': Page_gitviewMergeAbort,
+ *   'gitview:pruneBranches': Page_gitviewPruneBranches,
+ *   'gitview:pruneCandidates': Page_gitviewPruneCandidates,
+ *   'gitview:push': Page_gitviewPush,
+ *   'gitview:pushInfo': Page_gitviewPushInfo,
+ *   'gitview:resolve': Page_gitviewResolve,
+ *   'gitview:search': Page_gitviewSearch,
+ *   'gitview:searchcode': Page_gitviewSearchcode,
+ *   'gitview:snapshot': Page_gitviewSnapshot,
+ *   'gitview:snapshotRestore': Page_gitviewSnapshotRestore,
+ *   'gitview:snapshots': Page_gitviewSnapshots,
+ *   'gitview:stageLines': Page_gitviewStageLines,
+ *   'gitview:status': Page_gitviewStatus,
+ *   'gitview:undoCommit': Page_gitviewUndoCommit,
+ *   'gitview:worktreeRemove': Page_gitviewWorktreeRemove,
+ *   'gitview:worktrees': Page_gitviewWorktrees,
+ *   'history:add': Page_historyAdd,
+ *   'history:clear': Page_historyClear,
+ *   'history:command': Page_historyCommand,
+ *   'history:commands': Page_historyCommands,
+ *   'history:delete': Page_historyDelete,
+ *   'history:export': Page_historyExport,
+ *   'history:list': Page_historyList,
+ *   'history:output': Page_historyOutput,
+ *   'history:remove': Page_historyRemove,
+ *   'history:stats': Page_historyStats,
+ *   'host:shells': Page_hostShells,
+ *   'host:shutdown': Page_hostShutdown,
+ *   'input': Page_input,
+ *   'kill': Page_kill,
+ *   'layout:export': Page_layoutExport,
+ *   'layout:import': Page_layoutImport,
+ *   'layout:probe': Page_layoutProbe,
+ *   'limits:refresh': Page_limitsRefresh,
+ *   'memory:measure': Page_memoryMeasure,
+ *   'menu:state': Page_menuState,
+ *   'notepad:open': Page_notepadOpen,
+ *   'notepad:save': Page_notepadSave,
+ *   'notify': Page_notify,
+ *   'notify:withdraw': Page_notifyWithdraw,
+ *   'open:page': Page_openPage,
+ *   'open:path': Page_openPath,
+ *   'open:url': Page_openUrl,
+ *   'page:error': Page_pageError,
+ *   'parsed': Page_parsed,
+ *   'pc:add': Page_pcAdd,
+ *   'pc:input': Page_pcInput,
+ *   'pc:list': Page_pcList,
+ *   'pc:manage': Page_pcManage,
+ *   'pc:prompts': Page_pcPrompts,
+ *   'pc:refresh': Page_pcRefresh,
+ *   'pc:remove': Page_pcRemove,
+ *   'pc:size': Page_pcSize,
+ *   'pc:unwatch': Page_pcUnwatch,
+ *   'pc:watch': Page_pcWatch,
+ *   'phone:alert': Page_phoneAlert,
+ *   'phone:pair': Page_phonePair,
+ *   'phone:remove': Page_phoneRemove,
+ *   'phone:state': Page_phoneState,
+ *   'phone:status': Page_phoneStatus,
+ *   'phone:takeBack': Page_phoneTakeBack,
+ *   'phone:test': Page_phoneTest,
+ *   'phone:withdraw': Page_phoneWithdraw,
+ *   'plugins:list': Page_pluginsList,
+ *   'plugins:open': Page_pluginsOpen,
+ *   'ports:terminals': Page_portsTerminals,
+ *   'preview:watch': Page_previewWatch,
+ *   'profiles:refresh': Page_profilesRefresh,
+ *   'prompt:add': Page_promptAdd,
+ *   'prompts:list': Page_promptsList,
+ *   'quit:answer': Page_quitAnswer,
+ *   'ready': Page_ready,
+ *   'remote:hook': Page_remoteHook,
+ *   'remote:install': Page_remoteInstall,
+ *   'remote:remove': Page_remoteRemove,
+ *   'repo:branches': Page_repoBranches,
+ *   'repo:clone': Page_repoClone,
+ *   'repo:cloneStop': Page_repoCloneStop,
+ *   'repo:folder': Page_repoFolder,
+ *   'repoguides:get': Page_repoguidesGet,
+ *   'repoguides:save': Page_repoguidesSave,
+ *   'reposnippets:get': Page_reposnippetsGet,
+ *   'reposnippets:save': Page_reposnippetsSave,
+ *   'resize': Page_resize,
+ *   'roleFiles:export': Page_roleFilesExport,
+ *   'roleFiles:import': Page_roleFilesImport,
+ *   'roleFiles:list': Page_roleFilesList,
+ *   'savedGoals:delete': Page_savedGoalsDelete,
+ *   'savedGoals:load': Page_savedGoalsLoad,
+ *   'savedGoals:rename': Page_savedGoalsRename,
+ *   'savedGoals:save': Page_savedGoalsSave,
+ *   'schedule:forget': Page_scheduleForget,
+ *   'schedule:keep': Page_scheduleKeep,
+ *   'schedule:report-read': Page_scheduleReportRead,
+ *   'schedule:run': Page_scheduleRun,
+ *   'schedule:save-file': Page_scheduleSaveFile,
+ *   'schedule:stop': Page_scheduleStop,
+ *   'scheme:open': Page_schemeOpen,
+ *   'security:code': Page_securityCode,
+ *   'security:recover': Page_securityRecover,
+ *   'security:regenerate': Page_securityRegenerate,
+ *   'security:restore': Page_securityRestore,
+ *   'security:saved': Page_securitySaved,
+ *   'security:startFresh': Page_securityStartFresh,
+ *   'serial:break': Page_serialBreak,
+ *   'serial:eol': Page_serialEol,
+ *   'serial:hex': Page_serialHex,
+ *   'settings:load': Page_settingsLoad,
+ *   'settings:save': Page_settingsSave,
+ *   'snapshot:save': Page_snapshotSave,
+ *   'sound:outputs': Page_soundOutputs,
+ *   'sound:play': Page_soundPlay,
+ *   'ssh:import': Page_sshImport,
+ *   'ssh:known': Page_sshKnown,
+ *   'ssh:password': Page_sshPassword,
+ *   'ssh:passwordForget': Page_sshPasswordForget,
+ *   'ssh:status': Page_sshStatus,
+ *   'start': Page_start,
+ *   'startFiles:pick': Page_startFilesPick,
+ *   'startFiles:read': Page_startFilesRead,
+ *   'startup:step': Page_startupStep,
+ *   'state:save': Page_stateSave,
+ *   'sync:code': Page_syncCode,
+ *   'sync:join': Page_syncJoin,
+ *   'sync:now': Page_syncNow,
+ *   'sync:off': Page_syncOff,
+ *   'sync:on': Page_syncOn,
+ *   'sync:rotate': Page_syncRotate,
+ *   'sync:status': Page_syncStatus,
+ *   'taskFiles:add': Page_taskFilesAdd,
+ *   'taskFiles:folder': Page_taskFilesFolder,
+ *   'taskFiles:open': Page_taskFilesOpen,
+ *   'taskFiles:pick': Page_taskFilesPick,
+ *   'taskFiles:picture': Page_taskFilesPicture,
+ *   'taskFiles:write': Page_taskFilesWrite,
+ *   'taskname:ask': Page_tasknameAsk,
+ *   'team:action': Page_teamAction,
+ *   'team:checkAsk': Page_teamCheckAsk,
+ *   'team:memberClosed': Page_teamMemberClosed,
+ *   'team:memberOpened': Page_teamMemberOpened,
+ *   'team:start': Page_teamStart,
+ *   'teams:delete': Page_teamsDelete,
+ *   'teams:load': Page_teamsLoad,
+ *   'teams:save': Page_teamsSave,
+ *   'test:ready': Page_testReady,
+ *   'test:result': Page_testResult,
+ *   'tmux:start': Page_tmuxStart,
+ *   'tmux:stop': Page_tmuxStop,
+ *   'tmux:write': Page_tmuxWrite,
+ *   'todo:issueCreate': Page_todoIssueCreate,
+ *   'todo:issueInfo': Page_todoIssueInfo,
+ *   'todo:linkInfo': Page_todoLinkInfo,
+ *   'todo:repoCheck': Page_todoRepoCheck,
+ *   'update:cancel': Page_updateCancel,
+ *   'update:check': Page_updateCheck,
+ *   'update:download': Page_updateDownload,
+ *   'update:install': Page_updateInstall,
+ *   'update:status': Page_updateStatus,
+ *   'window': Page_window,
+ *   'window:capture': Page_windowCapture,
+ *   'window:dragPicture': Page_windowDragPicture,
+ *   'worktree:commits': Page_worktreeCommits,
+ *   'worktree:create': Page_worktreeCreate,
+ *   'worktree:merge': Page_worktreeMerge,
+ *   'worktree:pullBase': Page_worktreePullBase,
+ *   'worktree:pushOnto': Page_worktreePushOnto,
+ *   'worktree:remove': Page_worktreeRemove,
+ *   'worktree:rename': Page_worktreeRename,
+ *   'worktree:setup': Page_worktreeSetup,
+ *   'worktree:setupStop': Page_worktreeSetupStop,
+ *   'worktree:status': Page_worktreeStatus,
+ *   'worktree:undoMerge': Page_worktreeUndoMerge,
+ *   'worktree:update': Page_worktreeUpdate,
+ *   'worktree:work': Page_worktreeWork,
+ * }} PageMessages
+ */
+/**
+ * @typedef {{
+ *   'action:defaults': Host_actionDefaults,
+ *   'action:failed': Host_actionFailed,
+ *   'agent': Host_agent,
+ *   'agent:taskOutput': Host_agentTaskOutput,
+ *   'agent:taskOutputEarlier': Host_agentTaskOutputEarlier,
+ *   'agent:tasks': Host_agentTasks,
+ *   'agentRules:copied': Host_agentRulesCopied,
+ *   'agentRules:list': Host_agentRulesList,
+ *   'agents:next': Host_agentsNext,
+ *   'api': Host_api,
+ *   'attached': Host_attached,
+ *   'background:info': Host_backgroundInfo,
+ *   'background:picked': Host_backgroundPicked,
+ *   'busy': Host_busy,
+ *   'changes:content': Host_changesContent,
+ *   'changes:diffed': Host_changesDiffed,
+ *   'changes:found': Host_changesFound,
+ *   'changes:list': Host_changesList,
+ *   'changes:resolved': Host_changesResolved,
+ *   'claude:account': Host_claudeAccount,
+ *   'claude:context': Host_claudeContext,
+ *   'claude:cost': Host_claudeCost,
+ *   'claude:effort': Host_claudeEffort,
+ *   'claude:limits': Host_claudeLimits,
+ *   'claude:plan': Host_claudePlan,
+ *   'claude:usage': Host_claudeUsage,
+ *   'clip:clips': Host_clipClips,
+ *   'clip:taken': Host_clipTaken,
+ *   'clip:text': Host_clipText,
+ *   'codex:limits': Host_codexLimits,
+ *   'codex:models': Host_codexModels,
+ *   'compact:filesFound': Host_compactFilesFound,
+ *   'compact:lines': Host_compactLines,
+ *   'conversations:changed': Host_conversationsChanged,
+ *   'conversations:found': Host_conversationsFound,
+ *   'conversations:ofclosed': Host_conversationsOfclosed,
+ *   'conversations:turns': Host_conversationsTurns,
+ *   'copilot:models': Host_copilotModels,
+ *   'device:kind': Host_deviceKind,
+ *   'earlier:found': Host_earlierFound,
+ *   'earlier:tail': Host_earlierTail,
+ *   'error': Host_error,
+ *   'exit': Host_exit,
+ *   'files:done': Host_filesDone,
+ *   'files:dropped': Host_filesDropped,
+ *   'files:found': Host_filesFound,
+ *   'files:listing': Host_filesListing,
+ *   'files:queued': Host_filesQueued,
+ *   'files:tree': Host_filesTree,
+ *   'filesPicked': Host_filesPicked,
+ *   'focusTerminal': Host_focusTerminal,
+ *   'folderPicked': Host_folderPicked,
+ *   'fonts': Host_fonts,
+ *   'forward:all': Host_forwardAll,
+ *   'forward:status': Host_forwardStatus,
+ *   'git:status': Host_gitStatus,
+ *   'github:result': Host_githubResult,
+ *   'gitview:result': Host_gitviewResult,
+ *   'history': Host_history,
+ *   'history:commands': Host_historyCommands,
+ *   'history:exported': Host_historyExported,
+ *   'history:lines': Host_historyLines,
+ *   'history:overLimit': Host_historyOverLimit,
+ *   'history:removed': Host_historyRemoved,
+ *   'history:stats': Host_historyStats,
+ *   'host:shellList': Host_hostShellList,
+ *   'hotkey:taken': Host_hotkeyTaken,
+ *   'layout': Host_layout,
+ *   'layout:error': Host_layoutError,
+ *   'layout:exported': Host_layoutExported,
+ *   'layout:found': Host_layoutFound,
+ *   'memory': Host_memory,
+ *   'menu:command': Host_menuCommand,
+ *   'notepad:opened': Host_notepadOpened,
+ *   'notepad:saved': Host_notepadSaved,
+ *   'output': Host_output,
+ *   'pc:added': Host_pcAdded,
+ *   'pc:list': Host_pcList,
+ *   'pc:lost': Host_pcLost,
+ *   'pc:managed': Host_pcManaged,
+ *   'pc:output': Host_pcOutput,
+ *   'pc:paused': Host_pcPaused,
+ *   'pc:refused': Host_pcRefused,
+ *   'pc:sessions': Host_pcSessions,
+ *   'phone:answer': Host_phoneAnswer,
+ *   'phone:clip': Host_phoneClip,
+ *   'phone:manage': Host_phoneManage,
+ *   'phone:pairing': Host_phonePairing,
+ *   'phone:question': Host_phoneQuestion,
+ *   'phone:screen': Host_phoneScreen,
+ *   'phone:seen': Host_phoneSeen,
+ *   'phone:size': Host_phoneSize,
+ *   'phone:status': Host_phoneStatus,
+ *   'phone:tested': Host_phoneTested,
+ *   'phone:typed': Host_phoneTyped,
+ *   'phone:viewers': Host_phoneViewers,
+ *   'plugins': Host_plugins,
+ *   'ports:terminals': Host_portsTerminals,
+ *   'preview:fileChanged': Host_previewFileChanged,
+ *   'profiles': Host_profiles,
+ *   'prompts:listed': Host_promptsListed,
+ *   'quit:ask': Host_quitAsk,
+ *   'remote:install': Host_remoteInstall,
+ *   'remote:remove': Host_remoteRemove,
+ *   'replay': Host_replay,
+ *   'repo:reply': Host_repoReply,
+ *   'repoguides:found': Host_repoguidesFound,
+ *   'repoguides:saved': Host_repoguidesSaved,
+ *   'reposnippets:changed': Host_reposnippetsChanged,
+ *   'reposnippets:found': Host_reposnippetsFound,
+ *   'reposnippets:saved': Host_reposnippetsSaved,
+ *   'roleFiles:exported': Host_roleFilesExported,
+ *   'roleFiles:imported': Host_roleFilesImported,
+ *   'roleFiles:listed': Host_roleFilesListed,
+ *   'savedGoals:state': Host_savedGoalsState,
+ *   'schedule:ended': Host_scheduleEnded,
+ *   'schedule:file-saved': Host_scheduleFileSaved,
+ *   'schedule:report': Host_scheduleReport,
+ *   'schedule:tick': Host_scheduleTick,
+ *   'scheme:opened': Host_schemeOpened,
+ *   'security:code': Host_securityCode,
+ *   'security:error': Host_securityError,
+ *   'security:locked': Host_securityLocked,
+ *   'security:restored': Host_securityRestored,
+ *   'settings': Host_settings,
+ *   'snapshot:request': Host_snapshotRequest,
+ *   'sound:outputs': Host_soundOutputs,
+ *   'ssh:credentials': Host_sshCredentials,
+ *   'ssh:error': Host_sshError,
+ *   'ssh:imported': Host_sshImported,
+ *   'ssh:known': Host_sshKnown,
+ *   'start:folder': Host_startFolder,
+ *   'startFiles:found': Host_startFilesFound,
+ *   'subagent': Host_subagent,
+ *   'subagent:cost': Host_subagentCost,
+ *   'sync:status': Host_syncStatus,
+ *   'taskFiles:added': Host_taskFilesAdded,
+ *   'taskFiles:folder': Host_taskFilesFolder,
+ *   'taskFiles:picture': Host_taskFilesPicture,
+ *   'taskname:named': Host_tasknameNamed,
+ *   'team:checkOffer': Host_teamCheckOffer,
+ *   'team:close': Host_teamClose,
+ *   'team:done': Host_teamDone,
+ *   'team:needsYou': Host_teamNeedsYou,
+ *   'team:open': Host_teamOpen,
+ *   'team:run': Host_teamRun,
+ *   'team:started': Host_teamStarted,
+ *   'team:stillAsks': Host_teamStillAsks,
+ *   'team:type': Host_teamType,
+ *   'teams:state': Host_teamsState,
+ *   'test:eval': Host_testEval,
+ *   'tmux:data': Host_tmuxData,
+ *   'tmux:exit': Host_tmuxExit,
+ *   'todo:changed': Host_todoChanged,
+ *   'todo:issueCreated': Host_todoIssueCreated,
+ *   'todo:issueInfo': Host_todoIssueInfo,
+ *   'todo:linkInfo': Host_todoLinkInfo,
+ *   'todo:repoChecked': Host_todoRepoChecked,
+ *   'update:status': Host_updateStatus,
+ *   'window:captured': Host_windowCaptured,
+ *   'window:dragged': Host_windowDragged,
+ *   'window:placed': Host_windowPlaced,
+ *   'windowState': Host_windowState,
+ *   'worktree:reply': Host_worktreeReply,
+ * }} HostMessages
+ */

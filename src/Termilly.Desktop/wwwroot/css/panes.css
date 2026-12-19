@@ -7,6 +7,8 @@
   flex: 1;
   min-width: 0;
   min-height: 0;
+  /* The sidebars' room on the far right edge (js/sidebardock.js): a Notepad or To do docked on the right lands inside it. */
+  --sidebars-dock: calc(var(--inbox-dock, 0px) + var(--clips-dock, 0px) + var(--files-dock, 0px));
 }
 
 /* Every workspace stays laid out (so hidden terminals keep their size); only the active one shows. */
@@ -15,9 +17,18 @@
   inset: calc(var(--notepad-dock-top, 0px) + var(--todo-dock-top, 0px)) calc(var(--files-dock, 0px) + var(--notepad-dock, 0px) + var(--todo-dock, 0px) + var(--clips-dock, 0px) + var(--inbox-dock, 0px)) calc(var(--notepad-dock-bottom, 0px) + var(--todo-dock-bottom, 0px)) calc(var(--notepad-dock-left, 0px) + var(--todo-dock-left, 0px));
   display: flex;
   visibility: hidden;
+  --layer-time: 0.18s;
 }
-.ws-layer.active { visibility: visible; animation: layer-in 0.16s var(--ease); }
-@keyframes layer-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+.ws-layer.active { visibility: visible; animation: layer-in var(--layer-time) var(--ease); }
+/* Going to another workspace (js/workspacelayer.js): it grows into place while the one left fades away under it, out of
+   the mouse's reach. Only opacity and transform move, so the terminals aren't drawn again for it. Settings can turn it
+   off (js/workspaceswitch.js). */
+.ws-layer.leaving { visibility: visible; pointer-events: none; animation: layer-out var(--layer-time) var(--ease) forwards; }
+:root[data-workspace-switch="off"] .ws-layer { animation: none; }
+@media (prefers-reduced-motion: no-preference) { .ws-layer { --layer-start: scale(0.96); } }
+/* With reduced motion nothing moves: one fades in over the other. */
+@keyframes layer-in { from { opacity: 0; transform: var(--layer-start, none); } to { opacity: 1; transform: none; } }
+@keyframes layer-out { from { opacity: 1; } to { opacity: 0; } }
 
 .split, .cell {
   display: flex;
@@ -64,13 +75,13 @@
 
 .pane.focused {
   border-color: var(--border-strong);
-  box-shadow: 0 0 0 1px var(--accent-soft);
+  box-shadow: 0 0 0 var(--hairline) var(--accent-soft);
 }
 
 /* An agent waiting for the user: an amber ring that breathes, so a waiting pane stands out in a busy layout. */
 .pane[data-activity="needs"] {
   border-color: var(--attention);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--attention) 55%, transparent);
+  box-shadow: 0 0 0 var(--hairline) color-mix(in srgb, var(--attention) 55%, transparent);
   animation: pane-needs 2s ease-in-out infinite;
 }
 @keyframes pane-needs {
@@ -106,8 +117,8 @@
 }
 
 /* An app reported an error or a pause (OSC 9;4), or an agent stopped with an error: the whole pane says so. */
-.pane[data-activity="error"] { border-color: var(--danger); box-shadow: 0 0 0 1px color-mix(in srgb, var(--danger) 45%, transparent); }
-.pane[data-activity="paused"] { border-color: var(--attention); box-shadow: 0 0 0 1px color-mix(in srgb, var(--attention) 40%, transparent); }
+.pane[data-activity="error"] { border-color: var(--danger); box-shadow: 0 0 0 var(--hairline) color-mix(in srgb, var(--danger) 45%, transparent); }
+.pane[data-activity="paused"] { border-color: var(--attention); box-shadow: 0 0 0 var(--hairline) color-mix(in srgb, var(--attention) 40%, transparent); }
 
 .pane-header {
   display: flex;
@@ -127,8 +138,8 @@
   gap: 8px;
   min-width: 0;
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--title-size);
+  font-weight: 600;
   transition: color 0.15s;
 }
 .pane.focused .pane-title { color: var(--text); }
@@ -141,7 +152,8 @@
   border-radius: 8px;
   background: var(--accent-fill);
   color: var(--text);
-  font-size: 11px;
+  font-size: var(--detail-size);
+  font-weight: 400;
   line-height: 17px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -154,11 +166,18 @@
   text-overflow: ellipsis;
 }
 
-.pane-tags { display: flex; gap: 4px; min-width: 0; overflow: hidden; }
+/* The worktree a terminal works in: the mark and its branch, after the name (js/worktreeplace.js). */
+.pane-worktree { display: flex; flex: 0 1 auto; align-items: center; gap: 4px; min-width: 0; overflow: hidden; color: var(--faint); font-size: var(--detail-size); white-space: nowrap; }
+.pane-worktree[hidden] { display: none; }
+.pane-worktree svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+.pane-worktree span { overflow: hidden; text-overflow: ellipsis; }
+
 
 /* The 1px under the buttons keeps them on whole pixels: the header has 29px inside its border, 22px buttons centred in
    that would sit half a pixel off and blur their icons. */
-.pane-actions { display: flex; flex: none; gap: 2px; margin-left: auto; padding-bottom: 1px; }
+.pane-actions { display: flex; flex: none; gap: 2px; align-items: center; margin-left: auto; padding-bottom: 1px; }
+/* The line before Open in a window and Close, as the tools' (.np-sep). */
+.pane-sep { flex: none; width: var(--hairline); height: 16px; margin: 0 4px; background: var(--border-strong); }
 .pane-btn {
   display: grid;
   place-items: center;
@@ -172,15 +191,29 @@
   transition: background 0.12s, color 0.12s, opacity 0.12s;
 }
 .pane:hover .pane-btn, .pane.focused .pane-btn { opacity: 1; }
+/* A terminal's title bar icons are dim until the mouse is over the terminal or it has the focus, then the app toolbar's
+   colour (css/titlebar.css .tool). Stop keeps its red, and a hovered or open button its own colours. */
+:is(.pane:hover, .pane.focused) > .pane-header .pane-btn:not(.agent-stop-btn, :hover, .open) { color: color-mix(in srgb, var(--text) var(--tool-icon-strength), var(--muted)); }
+.pane-header svg.draft-icon { shape-rendering: crispEdges; }
 .pane-btn:hover, .pane-btn.open { background: var(--hover); color: var(--text); opacity: 1; }
+/* A terminal's title bar icons look like the app toolbar's (css/titlebar.css .tool) when pressed or open. */
+.pane-header .pane-btn:active:not(.close-btn, .agent-stop-btn), .pane-header .pane-btn.open { background: var(--pressed); }
+/* Closing a terminal goes red, as the window's Close does (css/inbox.css .window-controls). */
+.pane-btn.close-btn:hover { background: var(--danger); color: #ffffff; }
 .pane-btn svg { width: 10px; height: 10px; stroke-width: 1.4; }
 /* The terminal header's icons (js/header.js) are drawn for 16px at a 1px line, all in the same 10px-tall box. */
-.pane-btn:is(.menu-btn, .note-btn, .tag-btn, .prompts-btn, .aside-btn, .close-btn) svg { width: 16px; height: 16px; stroke-width: 1; }
+.pane-btn:is(.menu-btn, .note-btn, .prompts-btn, .aside-btn, .detach-btn) svg { width: 16px; height: 16px; stroke-width: var(--tool-icon-stroke); }
+/* Every title bar's close is the window's cross (index.html .window-controls): 12px at a 1.3 line. */
+:is(.pane-btn, .set-close) > svg[viewBox="0 0 12 12"] { width: 12px; height: 12px; stroke-width: 1.3; }
+/* A whole-pixel icon (js/pixelicon.js) stays at the 16px it was drawn for in any button, whatever that button's other
+   icons measure: at another size its pixels would land between the screen's. The class twice outweighs those rules. */
+:is(.pane-btn, .set-close) > svg.px-icon.px-icon { width: 16px; height: 16px; }
 /* Only while the terminal has a note. */
 .pane-btn:is(.note-btn, .td-note-btn, .prompts-btn, .view-btn)[hidden] { display: none; }
 /* The agent view button (compact.js): the view's 16px icon and an 8px caret, both drawn for those sizes. */
 .pane-btn.view-btn { grid-auto-flow: column; gap: 1px; width: auto; padding: 0 3px; }
-.pane-btn.view-btn > svg { width: 16px; height: 16px; stroke-width: 1; }
+.pane-btn > svg.draft-icon,
+.pane-btn.view-btn > svg { width: 16px; height: 16px; stroke-width: var(--tool-icon-stroke); }
 .view-caret { display: grid; }
 .view-caret svg { width: 8px; height: 8px; stroke-width: 1; }
 
@@ -192,16 +225,17 @@
 .prompts-cleared { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .prompts-count { color: var(--faint); font-size: 11.5px; font-variant-numeric: tabular-nums; }
 .prompts-filter { padding: 0 10px 8px; }
-.prompts-filter input { width: 100%; height: 26px; padding: 0 8px; border: 1px solid var(--border); border-radius: 6px; outline: none; background: var(--surface); color: var(--text); font: inherit; font-size: 12.5px; }
+.prompts-filter input { width: 100%; height: 26px; padding: 0 8px; border: 1px solid var(--field-border); border-radius: 7px; outline: none; background: var(--surface); color: var(--text); font: inherit; font-size: var(--title-size); }
+.prompts-filter input:hover { border-color: var(--border-strong); }
 .prompts-filter input:focus { border-color: var(--accent); }
 .prompts-list { max-height: min(480px, 65vh); }
-.prompts-day { position: sticky; top: 0; z-index: 1; padding: 8px 8px 4px; background: var(--raised); color: var(--faint); font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+.prompts-day { position: sticky; top: 0; z-index: 1; padding: 8px 8px 4px; background: var(--raised); color: var(--faint); font-size: 11px; font-weight: 400; letter-spacing: 0.04em; text-transform: uppercase; }
 .prompt-row { display: grid; grid-template-columns: auto minmax(0, 1fr) 20px; align-items: start; gap: 8px; padding: 6px 6px 6px 8px; border-radius: 8px; cursor: pointer; outline: none; }
 .prompt-row:hover, .prompt-row:focus { background: var(--hover); }
 .prompt-row.gone { cursor: pointer; }
 .prompt-row.gone .prompt-text { color: var(--faint); }
 .prompt-time { min-width: 34px; padding-top: 1px; color: var(--faint); white-space: nowrap; font-size: 11px; font-variant-numeric: tabular-nums; }
-.prompt-text { display: -webkit-box; overflow: hidden; color: var(--text); font-size: 12.5px; line-height: 1.4; white-space: pre-wrap; word-break: break-word; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.prompt-text { display: -webkit-box; overflow: hidden; color: var(--text); font-size: var(--title-size); line-height: 1.4; white-space: pre-wrap; word-break: break-word; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 .prompt-copy { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border-radius: 5px; color: var(--muted); opacity: 0; }
 .prompt-copy svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1; }
 .prompt-row:hover .prompt-copy { opacity: 1; }
@@ -212,12 +246,11 @@
   min-width: 120px;
   padding: 0 6px;
   border: 1px solid var(--accent);
-  border-radius: 5px;
+  border-radius: 7px;
   outline: none;
   background: var(--surface);
   color: var(--text-strong);
   font: inherit;
-  box-shadow: 0 0 0 3px var(--accent-fill);
   -webkit-user-select: text; user-select: text;
 }
 
@@ -230,7 +263,7 @@
 
 /* A phone shows this terminal, at the phone's size (js/phone.js): the terminal drawn in a phone in the middle of the
    pane (its island, its home bar), with the phone's name and address under it. */
-.pane-body.phone-sized { display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 12px; padding: 16px; overflow: auto; }
+.pane-body.phone-sized { display: flex; flex-direction: column; align-items: safe center; justify-content: safe center; gap: 12px; padding: 16px; overflow: auto; }
 .pane-body.phone-sized > .xterm { flex: none; overflow: hidden; padding: 34px 8px 24px; border: 9px solid #050506; border-radius: 44px; box-shadow: 0 0 0 2px #55555d, 0 0 0 3px #1c1c20, 0 16px 40px rgba(0, 0, 0, 0.45); }
 .pane-body.phone-sized > .xterm::before { content: ''; position: absolute; top: 8px; left: 50%; z-index: 10; width: 84px; height: 22px; border-radius: 11px; background: #000; transform: translateX(-50%); pointer-events: none; }
 .pane-body.phone-sized > .xterm::after { content: ''; position: absolute; bottom: 8px; left: 50%; z-index: 10; width: 30%; height: 4px; border-radius: 2px; background: var(--muted); opacity: 0.7; transform: translateX(-50%); pointer-events: none; }
@@ -238,22 +271,42 @@
 .pane-body.phone-sized.by-computer { padding: 0; }
 .pane-body.phone-sized.by-computer > .xterm { padding: 0; border: 0; border-radius: 0; box-shadow: none; }
 .pane-body:not(.phone-sized) > .size-who, .pane-body.phone-sized.by-computer > .size-who { position: absolute; right: 10px; bottom: 10px; z-index: 5; opacity: 0.92; }
+/* Scrolled across another computer's size: its label and covers stay in view (js/phone.js followScroll). */
+.pane-body.phone-sized.by-computer > :is(.size-who, .pc-paused, .pc-lost) { translate: var(--pane-scroll-x, 0) var(--pane-scroll-y, 0); }
 .pane-body.phone-sized.by-computer > .xterm::before, .pane-body.phone-sized.by-computer > .xterm::after { content: none; }
-.size-who { flex: none; display: flex; align-items: center; gap: 8px; padding: 3px 4px 3px 10px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 12px; font-weight: 600; }
+.size-who { flex: none; display: flex; align-items: center; gap: 8px; padding: 3px 4px 3px 10px; border-radius: 999px; background: var(--accent); color: #fff; font-size: var(--body-size); font-weight: 400; }
 .size-who:not(:has(button)) { padding-right: 10px; }
-.size-who button { height: 20px; padding: 0 8px; border-radius: 10px; background: rgba(0, 0, 0, 0.25); color: #fff; font-size: 11.5px; font-weight: 600; }
+/* Fit here only while the remote terminal is drawn smaller than Settings' font, or doesn't fit (js/phone.js). */
+.pane-body:not(.shrunk) > .size-who.fit-offer { display: none; }
+.size-who button { height: 20px; padding: 0 8px; border-radius: 10px; background: rgba(0, 0, 0, 0.25); color: #fff; font-size: 11.5px; font-weight: 400; }
 .size-who button:hover { background: rgba(0, 0, 0, 0.4); }
 .pc-paused, .pc-lost { position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: color-mix(in srgb, var(--bg) 70%, transparent); color: var(--text); font-size: 13px; text-align: center; }
 .pc-paused p, .pc-lost p { margin: 0; }
 
 /* The padding sits on .xterm, not .pane-body: the fit addon measures the parent's full height and
    subtracts only .xterm's own padding, so padding on the parent makes the bottom row overflow. */
-.pane-body .xterm { padding: 8px 4px 8px 14px; }
+.pane-body .xterm { --term-pad-left: 14px; padding: 8px 4px 8px var(--term-pad-left); }
+
+/* Line times and line numbers (js/lineinfo.js): a column left of the output, in the room its padding makes. Not on a terminal
+   a phone or another computer sizes. */
+.xterm > .line-info { display: none; position: absolute; left: 6px; z-index: 3; color: var(--faint); white-space: pre; pointer-events: none; -webkit-user-select: none; user-select: none; }
+/* 6px more than the column: a command's mark (css/terminals.css, 10px left of the text) keeps clear of it. */
+.pane-body:not(.phone-sized) .xterm.with-line-info { padding-left: calc(var(--term-pad-left) + var(--line-info-width, 0px) + 6px); }
+.pane-body:not(.phone-sized) .xterm.with-line-info > .line-info { display: block; }
+
+/* Scroll to end (js/scrolltoend.js): a round button at the bottom middle of a terminal or its Chat view's feed, clear of
+   the chat at the sides, while the pointer is over it and it is scrolled up. */
+:is(.xterm, .cv-feed-wrap) > .scroll-to-end { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 6; width: 28px; height: 28px; padding: 0; display: grid; place-items: center; border: 1px solid var(--border-strong); border-radius: 50%; background: var(--raised-2); color: var(--muted); cursor: pointer; opacity: 0; pointer-events: none; transition: opacity 0.12s; }
+:is(.xterm, .cv-feed-wrap) > .scroll-to-end.shown { opacity: 1; pointer-events: auto; }
+:is(.xterm, .cv-feed-wrap) > .scroll-to-end:hover { color: var(--text-strong); border-color: var(--accent-soft); }
+:is(.xterm, .cv-feed-wrap) > .scroll-to-end svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+:is(.xterm, .cv-feed-wrap) > .scroll-to-end svg path { shape-rendering: crispEdges; }
 
 /* Greyscale anti-aliasing for terminal text (Settings › Appearance › Text smoothing). Chromium smooths text
    with ClearType unless it sits on its own compositing layer; ClearType's coloured fringes make coloured text
    (prompts, ls --color, ssh sessions) look blurry on the dark background. */
-:root[data-smoothing="grayscale"] .xterm .xterm-rows { will-change: transform; }
+:root[data-smoothing="grayscale"]:not([data-os="mac"]) .xterm .xterm-rows { will-change: transform; }
+/* macOS has no ClearType; its own layer would only cost the rows macOS's font smoothing and whole-pixel edges. */
 
 /* xterm paints its viewport with the theme background; keep it flush with the pane. */
 .pane-body .xterm, .pane-body .xterm-viewport { background: var(--term-surface, var(--surface)) !important; }
@@ -266,3 +319,5 @@
 .pane-body .xterm .xterm-rows { position: relative; z-index: 2; }
 /* No scrollbar while there's nothing to scroll (js/terminals.js marks the body .scrollable). */
 .pane-body:not(.scrollable) .xterm .scrollbar.vertical { display: none; }
+/* xterm fades its scrollbar out a moment after the last scroll; here it stays, so a terminal's scrollback is seen. */
+.pane-body.scrollable .xterm .scrollbar.vertical { opacity: 1 !important; pointer-events: auto !important; transition: opacity 100ms linear; }

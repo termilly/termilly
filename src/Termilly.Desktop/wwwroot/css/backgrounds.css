@@ -23,9 +23,9 @@
 
 /* ---- Regions over a see-through window or a background: a light tint of their own colour, the rest shows through ---- */
 
-:root[data-see-through] :is(#sidebar, .pane, .strip-tab),
-:root[data-backdrop] body:not(.detached-window) :is(#sidebar, .pane, .strip-tab),
-:root[data-window-backdrop] body.detached-window > .pane,
+:root[data-see-through] :is(#sidebar, .pane, .strip-tab, .team-page),
+:root[data-backdrop] body:not(.detached-window) :is(#sidebar, .pane, .strip-tab, .team-page),
+:root[data-window-backdrop] body.detached-window > :is(.pane, .team-page),
 :root[data-see-through] :is(.notepad-panel, .clips-panel, .files-panel, .inbox-panel),
 :root[data-backdrop] body:not(.detached-window) :is(.notepad-panel, .clips-panel, .files-panel, .inbox-panel),
 :root[data-window-backdrop] body.detached-window :is(.notepad-panel, .clips-panel, .files-panel, .inbox-panel),
@@ -33,6 +33,9 @@
   background: color-mix(in srgb, var(--surface) var(--see-region), transparent);
 }
 :root[data-see-through] :is(.pane-header, .strip-tab.active, .pane-statusbar),
+:root[data-see-through] body:not([data-layout="minimal"]) :is(.side-head, :is(.notepad-panel, .files-panel, .clips-panel, .inbox-panel) > .files-head),
+:root[data-backdrop] body:not(.detached-window, [data-layout="minimal"]) :is(.side-head, :is(.notepad-panel, .files-panel, .clips-panel, .inbox-panel) > .files-head),
+:root[data-window-backdrop] body.detached-window .notepad-panel > .files-head,
 :root[data-backdrop] body:not(.detached-window) :is(.pane-header, .strip-tab.active, .pane-statusbar),
 :root[data-window-backdrop] body.detached-window :is(.pane-header, .pane-statusbar),
 :root:is([data-see-through], [data-backdrop]) body[data-layout="minimal"][data-pane-names="line"] .pane > .pane-header {
@@ -60,8 +63,8 @@
 /* Their list and the diff are the window's own tint; the title bar and the diff's bars, the header's. */
 :root:is([data-see-through], [data-window-backdrop]) body.detached-window > :is(.snippets-win, .git-win) :is(.cw-side, .gw-diff),
 :root:is([data-see-through], [data-backdrop]) body:not(.detached-window) .modal-layer > :is(.snippets-win, .git-win) :is(.cw-side, .gw-diff) { background: transparent; }
-:root:is([data-see-through], [data-window-backdrop]) body.detached-window > :is(.snippets-win, .git-win) :is(.set-head, .gw-diff-head, .gw-pick-bar),
-:root:is([data-see-through], [data-backdrop]) body:not(.detached-window) .modal-layer > :is(.snippets-win, .git-win) :is(.set-head, .gw-diff-head, .gw-pick-bar) {
+:root:is([data-see-through], [data-window-backdrop]) body.detached-window > :is(.snippets-win, .git-win) :is(.set-head, .gw-diff-head, .gw-pick-bar, .gw-merge-bar, .mc-pane-h),
+:root:is([data-see-through], [data-backdrop]) body:not(.detached-window) .modal-layer > :is(.snippets-win, .git-win) :is(.set-head, .gw-diff-head, .gw-pick-bar, .gw-merge-bar, .mc-pane-h) {
   background: color-mix(in srgb, var(--header) var(--see-header), transparent);
 }
 /* Minimal's bar that shows over a terminal on hover (minimal.css) floats like a menu: solid, as menus are. */
@@ -70,8 +73,8 @@
 }
 /* Minimal draws its lines between panes as the workspace's own colour (minimal.css), which would cover everything
    behind: here the workspace is clear and the lines are drawn by the dividers themselves. */
-:root:is([data-see-through], [data-backdrop]) body[data-layout="minimal"] #workspace { background: transparent; }
-:root:is([data-see-through], [data-backdrop]) body[data-layout="minimal"] .divider { background: var(--border); }
+:root:is([data-see-through], [data-backdrop]) body:is([data-layout="minimal"], [data-panels="joined"]) #workspace { background: transparent; }
+:root:is([data-see-through], [data-backdrop]) body:is([data-layout="minimal"], [data-panels="joined"]) .divider { background: var(--border); }
 /* Behind the terminals: the panes show the picture as it is (its shade keeps the text readable). */
 :root[data-backdrop="terminals"] #workspace .pane,
 :root[data-window-backdrop] body.detached-window > .pane { background: transparent; }
@@ -153,6 +156,6 @@
 
 .seg.swatch-choice { flex-wrap: wrap; }
 .seg.swatch-choice button { display: flex; padding: 3px; }
-.seg.swatch-choice i { width: 16px; height: 16px; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--border-strong); }
+.seg.swatch-choice i { width: 16px; height: 16px; border-radius: 4px; box-shadow: inset 0 0 0 var(--hairline) var(--border-strong); }
 /* The one picked: a ring in the text's colour, as the other colour pickers have, plain on every swatch. */
 .seg.swatch-choice button.on { background: none; box-shadow: inset 0 0 0 2px var(--text-strong); }

@@ -22,26 +22,18 @@
                 <wv2:WebView2 x:Name="Web" DefaultBackgroundColor="#000000" Canvas.Left="-30000" Canvas.Top="-30000" />
             </Canvas>
 
-            <!-- Start-up screen, on the theme's background with no frame: the mark, and under it "Loading..." typed
-                 with a violet caret (as js/loader.js does on Linux) until the page is ready. Colours and the typing are
-                 set in code. Drag it to move the window. -->
+            <!-- Start-up screen, on the theme's background with no frame: the mark, and under it a short line that
+                 fills as the start gets on (as js/loader.js does on Linux and macOS) until the page is ready. Colours
+                 and the filling are set in code. Drag it to move the window. -->
             <Grid x:Name="Loader" Background="#000000">
                 <StackPanel x:Name="LoaderBox" HorizontalAlignment="Center" VerticalAlignment="Center">
                     <!-- Source is set in code: the pre-rendered image whose pixel size matches this display. -->
                     <Image x:Name="LoaderMark" Width="48" Height="48" Stretch="Fill" HorizontalAlignment="Center" Margin="0,0,0,14" />
-                    <!-- As wide as "Loading..." and its caret (the hidden copy) and centred under the mark: the full line
-                         sits centred, and while it's typed the letters grow from the same place instead of jumping. -->
-                    <Grid HorizontalAlignment="Center">
-                        <StackPanel Orientation="Horizontal" Visibility="Hidden">
-                            <TextBlock Text="Loading..." FontFamily="Segoe UI" FontSize="15" TextOptions.TextFormattingMode="Display" />
-                            <Rectangle Width="2" Margin="2,0,0,0" />
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock x:Name="LoaderText" FontFamily="Segoe UI" FontSize="15" Foreground="#E6E6E6" VerticalAlignment="Center"
-                                       TextOptions.TextFormattingMode="Display" TextOptions.TextRenderingMode="ClearType" />
-                            <Rectangle x:Name="LoaderCaret" Width="2" Height="17" Margin="2,0,0,0" Fill="#8B7BFF" VerticalAlignment="Center" />
-                        </StackPanel>
-                    </Grid>
+                    <!-- Snapped to whole pixels, so the line stays two sharp pixels at any display scale. -->
+                    <Border x:Name="LoaderTrack" Width="96" Height="2" HorizontalAlignment="Center" Background="#2E2E2E"
+                            SnapsToDevicePixels="True" UseLayoutRounding="True">
+                        <Rectangle x:Name="LoaderFill" Width="0" HorizontalAlignment="Left" Fill="#8B7BFF" />
+                    </Border>
                 </StackPanel>
             </Grid>
         </Grid>

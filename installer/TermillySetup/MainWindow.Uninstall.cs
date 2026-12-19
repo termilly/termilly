@@ -11,19 +11,13 @@ namespace Termilly.Setup;
 // The setup window's maintenance (update or uninstall an installed Termilly) and uninstall pages.
 public partial class MainWindow
 {
-    private static readonly string[] UninstallFlow = { "Choose", "Uninstall", "Done" };
-    /// <summary>The uninstall's steps on the rail: choosing what to keep, then uninstalling.</summary>
-    private const int ChooseStep = 1;
-    private const int UninstallingStep = 2;
-    private const string UninstallRailTitle = "UNINSTALL";
-
     private void ShowMaintenance()
     {
         var page = new MaintenancePage(_installed!, _payload);
         page.Update += () => ShowChecks(update: true);
         page.Uninstall += ShowUninstall;
-        Show(page, null, 0);
-        Footer(null, Ghost(CloseText, Close, isDefault: true));
+        Show(page);
+        Footer(null, null, Link(CloseText, Close, isDefault: true));
     }
 
     private void ShowUninstall()
@@ -52,19 +46,19 @@ public partial class MainWindow
         }
         TitleText.Text = "Uninstall Termilly";
         var page = new UninstallPage();
-        Show(page, UninstallFlow, ChooseStep, UninstallRailTitle);
+        Show(page);
         var left = Fine("");
         page.KeepChanged += keep => left.Text = keep ? "" : "Your settings and history will be deleted too.";
-        Footer(left, Ghost(CancelText, Close), Button("Uninstall", Styles.Danger, () => RunUninstall(page.KeepData)));
+        Footer(Button("Uninstall", Styles.DangerPill, () => RunUninstall(page.KeepData)), left, Link(CancelText, Close));
     }
 
     private void RunUninstall(bool keepData)
     {
         var page = new UninstallPage();
-        Show(page, UninstallFlow, UninstallingStep, UninstallRailTitle);
+        Show(page);
         page.ShowProgress();
-        Footer(null);
         _busy = true;
+        Footer(null, null);
         _ = Task.Run(async () =>
         {
             try
@@ -74,7 +68,7 @@ public partial class MainWindow
                 {
                     _busy = false;
                     page.ShowDone(keepData);
-                    Footer(null, Primary(CloseText, Close));
+                    Footer(Pill(CloseText, Close), null);
                 });
             }
             catch (Exception e)

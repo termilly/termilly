@@ -36,7 +36,8 @@ internal static partial class FromPage
     /// An agent's news for the phones (js/notify.js decides, as for the PC's notifications): its state, the alert's
     /// title and text, and whether Termilly is the window in front (the host adds how long the PC has been idle).
     /// </summary>
-    internal sealed record PhoneAlert(string Id = "", string? State = null, string? Title = null, string? Body = null, bool InFront = false) : IPageMessage
+    /// <param name="Again">Told before and not answered: the phone sounds again, though it replaces the alert there.</param>
+    internal sealed record PhoneAlert(string Id = "", string? State = null, string? Title = null, string? Body = null, bool InFront = false, bool Again = false) : IPageMessage
     {
         public static string Type => "phone:alert";
     }

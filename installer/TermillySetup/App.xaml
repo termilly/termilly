@@ -5,8 +5,8 @@
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
-                <!-- Termilly's dark colours (setup is always dark, like Termilly by default), then the controls. -->
-                <ResourceDictionary Source="Theme/Dark.xaml" />
+                <!-- Termilly's Light colours, then the controls. -->
+                <ResourceDictionary Source="Theme/Light.xaml" />
                 <ResourceDictionary Source="Theme/Controls.xaml" />
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>

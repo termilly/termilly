@@ -19,7 +19,7 @@ namespace Termilly.Desktop;
 internal static class WindowBackdrop
 {
     /// <summary>The address the backgrounds folder is served under, in the main window's browser and the detached ones'.</summary>
-    private const string PictureHost = "backgrounds.termilly.local";
+    private const string PictureHost = "backgrounds.termilly.example";
 
     public static string PictureBase => $"https://{PictureHost}/";
 

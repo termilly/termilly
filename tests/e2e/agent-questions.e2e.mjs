@@ -2,6 +2,7 @@
 // asks them through the API: an options question shows four choices then More and returns the pick with a note;
 // approve returns Approved or Denied; ask takes a suggestion or words; an update returns at once; × puts a question
 // away; an agent that stops waiting closes its card. Run with: npm run e2e (on Linux, under Xvfb).
+// Covers: js/agentask.js js/agentanswer.js js/questions.js js/inbox*.js src/Termilly.Agent/Mcp.Notify.cs src/Termilly.App/Features/Questions*.cs
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startApp } from './harness.mjs';
@@ -64,7 +65,7 @@ step('an options question shows four choices, the rest under More, and returns t
   await app.waitFor(`${card('q1')} .q-details`, { text: 'Redis is down twice a week.' });
   // The title bar's count has it, and its card shows it waits.
   assert.equal(await app.text('#inbox-button .tool-count'), '1');
-  await app.waitFor(`${card('q1')} .inbox-dot.ask`);
+  await app.waitFor(`${card('q1')}.waiting`);
   await app.click(`${card('q1')} [data-q="note"]`);
   await app.type(`${card('q1')} .q-box`, 'try it on staging');
   await app.click(`${card('q1')} [data-q="pick"][data-value="SQLite"]`);

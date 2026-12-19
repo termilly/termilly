@@ -1,16 +1,14 @@
-using System.Drawing;
 using System.Runtime.Versioning;
-using Termilly.Desktop.Messaging;
 using static Termilly.Linux.MacObjC;
 
 namespace Termilly.Linux;
 
 /// <summary>
-/// Moves and resizes a window from the page on macOS, as GtkWindow does on Linux. A move is macOS's own
+/// Moves a window from the page on macOS, as GtkWindow does on Linux. A move is macOS's own
 /// (performWindowDragWithEvent:), so the window can go onto another display: one moved by setting its frame stays on
 /// the display it was on ("Displays have separate Spaces"), cut off at its edge. The mouse-down is long gone by the
 /// time the page's message comes, so the drag starts from the mouse event the app is handling, or one made at the
-/// pointer. Should the window not follow that, and for resizes, it follows the pointer itself until the left button
+/// pointer. Should the window not follow that, it follows the pointer itself until the left button
 /// is let go. The main window and the page's own (MacWindows) alike: their frames are Cocoa's, from the bottom left,
 /// as the pointer's place is.
 /// </summary>
@@ -71,7 +69,7 @@ internal static class MacWindowDrag
     /// </summary>
     private static void NativeDrag(IntPtr window, Point2 pointer)
     {
-        var current = Send(Send(Class(Cocoa.Application), Cocoa.SharedApplication), "currentEvent");
+        var current = Send(App, "currentEvent");
         var type = current == IntPtr.Zero ? 0 : (nuint)Send(current, "type");
         if (type is not (LeftMouseDown or LeftMouseDragged) || Send(current, WindowOf) != window)
         {
@@ -130,20 +128,6 @@ internal static class MacWindowDrag
         var at = objc_msgSend_point(mouseDown, Sel("locationInWindow"));
         var height = SendRect(Send(Send(view, WindowOf), Cocoa.ContentView), Cocoa.Frame).Height;
         return at.Y >= height - TitleBarHeight * _zoom();
-    }
-
-    /// <summary>Resizes the window from one edge or corner, until the button is let go; never below <paramref name="min"/>.</summary>
-    public static void BeginResize(IntPtr window, string edge, Size min, Action<Action> onMain, Action? done = null)
-    {
-        bool west = edge.Contains(ResizeEdges.West, StringComparison.Ordinal), east = edge.Contains(ResizeEdges.East, StringComparison.Ordinal);
-        bool north = edge.StartsWith(ResizeEdges.North, StringComparison.Ordinal), south = edge.StartsWith(ResizeEdges.South, StringComparison.Ordinal);
-        Follow(window, onMain, done, (start, dx, dy) =>
-        {
-            // Cocoa's y grows upwards: the top edge follows the pointer up, the bottom one moves the frame's origin.
-            var width = Math.Max(min.Width, start.Width + (east ? dx : west ? -dx : 0));
-            var height = Math.Max(min.Height, start.Height + (north ? dy : south ? -dy : 0));
-            return new Rect(start.X + (west ? start.Width - width : 0), start.Y + (south ? start.Height - height : 0), width, height);
-        });
     }
 
     /// <summary>

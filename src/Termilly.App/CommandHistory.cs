@@ -8,7 +8,7 @@ namespace Termilly.Desktop;
 
 /// <summary>
 /// Every command run in a terminal with shell integration: the command line, exit code, duration, folder and
-/// terminal. It's one encrypted file next to the closed-session history, kept in memory once read, newest last.
+/// terminal. Encrypted alongside the closed-session history and kept in memory once read, newest last.
 /// Entries expire with the same retention setting, and nothing else limits them.
 /// Commands are redacted before they're stored when Settings asks for it. Each entry has an id; commands from other
 /// PCs (history sync, HistorySync.cs) also have the host that ran them.
@@ -42,6 +42,16 @@ internal sealed class CommandHistory(Vault vault)
 
     /// <summary>Its file in the history folder.</summary>
     public const string FileName = "commands.tmc";
+    // Each add durably replaces just the small tail. The sealed main file's digest ties it to
+    // one generation, so a crash after compaction can never replay deleted commands.
+    private const int BatchSize = 128;
+    private string TailPath => FilePath + ".pending";
+    private string? _generation;
+    private int _savedCount;
+    private sealed record Tail(string Generation, List<JsonObject> Entries);
+    public long Bytes => Size(FilePath) + Size(TailPath);
+    private static long Size(string path) => new FileInfo(path) is { Exists: true } file ? file.Length : 0;
+
     private string FilePath => Path.Combine(vault.HistoryDirectory, FileName);
     private byte[] Key => vault.Key ?? throw new InvalidOperationException("History is locked.");
 
@@ -72,7 +82,15 @@ internal sealed class CommandHistory(Vault vault)
         {
             var entries = Load();
             entries.Add(node);
-            Save(entries);
+            if (_generation is null || entries.Count - _savedCount >= BatchSize)
+            {
+                Save(entries);
+            }
+            else
+            {
+                var tail = new Tail(_generation, entries.GetRange(_savedCount, entries.Count - _savedCount));
+                AppPaths.WriteAtomically(TailPath, Sealed.Seal(Key, JsonSerializer.SerializeToUtf8Bytes(tail)));
+            }
             OwnVersion++;
         }
     }
@@ -128,7 +146,7 @@ internal sealed class CommandHistory(Vault vault)
             {
                 Save(entries);
             }
-            return new JsonArray(entries.AsEnumerable().Reverse().Select(e => (JsonNode)e.DeepClone()).ToArray()).ToJsonString();
+            return JsonSerializer.Serialize(entries.AsEnumerable().Reverse());
         }
     }
 
@@ -162,11 +180,25 @@ internal sealed class CommandHistory(Vault vault)
         }
     }
 
+    /// <summary>Leave a single file readable by earlier versions on an orderly shutdown.</summary>
+    public void Compact()
+    {
+        lock (_gate)
+        {
+            if (_entries is { } entries && _generation is not null && entries.Count != _savedCount)
+            {
+                Save(entries);
+            }
+        }
+    }
+
     public void Clear()
     {
         lock (_gate)
         {
             _entries = [];
+            _generation = null;
+            if (File.Exists(TailPath)) { File.Delete(TailPath); }
             if (File.Exists(FilePath))
             {
                 File.Delete(FilePath);
@@ -180,6 +212,7 @@ internal sealed class CommandHistory(Vault vault)
         lock (_gate)
         {
             _entries = null;
+            _generation = null;
         }
     }
 
@@ -192,9 +225,23 @@ internal sealed class CommandHistory(Vault vault)
         _entries = [];
         try
         {
-            if (File.Exists(FilePath) && JsonNode.Parse(Sealed.OpenText(Key, File.ReadAllBytes(FilePath))) is JsonArray array)
+            if (File.Exists(FilePath))
             {
-                _entries.AddRange(array.OfType<JsonObject>().Select(e => (JsonObject)e.DeepClone()));
+                var bytes = File.ReadAllBytes(FilePath);
+                if (JsonNode.Parse(Sealed.Open(Key, bytes)) is not JsonArray array)
+                {
+                    return _entries;
+                }
+                _entries.AddRange(array.OfType<JsonObject>());
+                array.Clear(); // Detach the entries so removed commands can be collected.
+                _generation = Convert.ToHexString(SHA256.HashData(bytes));
+                _savedCount = _entries.Count;
+                if (File.Exists(TailPath) &&
+                    JsonSerializer.Deserialize<Tail>(Sealed.Open(Key, File.ReadAllBytes(TailPath))) is { } tail &&
+                    tail.Generation == _generation)
+                {
+                    _entries.AddRange(tail.Entries);
+                }
                 // Entries from before sync had no id; they get one for good, so other PCs don't see them twice.
                 var missing = _entries.Where(e => e[Fields.Id] is null).ToList();
                 foreach (var entry in missing)
@@ -214,8 +261,16 @@ internal sealed class CommandHistory(Vault vault)
         return _entries;
     }
 
-    private void Save(List<JsonObject> entries) =>
-        AppPaths.WriteAtomically(FilePath, Sealed.Seal(Key, new JsonArray(entries.Select(e => (JsonNode)e.DeepClone()).ToArray()).ToJsonString()));
+    private void Save(List<JsonObject> entries)
+    {
+        // A failed rewrite must not leave the next add appending to an outdated generation.
+        _generation = null;
+        var bytes = Sealed.Seal(Key, JsonSerializer.SerializeToUtf8Bytes(entries));
+        AppPaths.WriteAtomically(FilePath, bytes);
+        _generation = Convert.ToHexString(SHA256.HashData(bytes));
+        _savedCount = entries.Count;
+        File.Delete(TailPath);
+    }
 
     private static long? Number(JsonElement entry, string name) =>
         entry.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt64(out var n) ? n : null;

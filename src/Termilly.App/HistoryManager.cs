@@ -224,9 +224,9 @@ internal sealed class HistoryManager(Vault vault, ISettingsStore settings, Histo
             }
             return (ownCount, ownSize, syncedCount, syncedSize, byHost.Select(h => new HistoryHost(h.Key, h.Value)).ToList());
         });
-        var file = new FileInfo(Path.Combine(vault.HistoryDirectory, CommandHistory.FileName));
+        var bytes = commands.Bytes;
         var total = ownBytes + syncedBytes;
-        long Share(long part) => total == 0 || !file.Exists ? 0 : file.Length * part / total;
+        long Share(long part) => total == 0 ? 0 : bytes * part / total;
         return (new HistoryKind(Kinds.Commands, own, 0, Share(ownBytes)), new HistoryKind(Kinds.Synced, synced, 0, Share(syncedBytes)), hosts);
     }
 

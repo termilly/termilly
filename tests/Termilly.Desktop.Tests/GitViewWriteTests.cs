@@ -178,6 +178,29 @@ public sealed class GitViewWriteTests : IDisposable
         Assert.Null(empty.PrFor(Repo, "absent"));
     }
 
+    /// <summary>The done card's request card: where it goes, its checks counted by how they stand, and the review.</summary>
+    [Fact]
+    public void A_pull_requests_checks_and_review_are_counted()
+    {
+        Git("remote", "set-url", "origin", "git@github.com:a/b.git");
+        const string json = "[{\"number\":214,\"url\":\"https://github.com/a/b/pull/214\",\"state\":\"OPEN\",\"baseRefName\":\"develop\",\"reviewDecision\":\"REVIEW_REQUIRED\","
+            + "\"statusCheckRollup\":[{\"status\":\"COMPLETED\",\"conclusion\":\"SUCCESS\"},{\"status\":\"COMPLETED\",\"conclusion\":\"SKIPPED\"},"
+            + "{\"status\":\"COMPLETED\",\"conclusion\":\"FAILURE\"},{\"status\":\"IN_PROGRESS\",\"conclusion\":\"\"},{\"state\":\"SUCCESS\"},{\"state\":\"PENDING\"}]}]";
+        var github = new GitHub(new RecordingRunner(_ => new ProcessResult(0, Encoding.UTF8.GetBytes(json), "", false)), TestServices.GitRunner);
+        Assert.Equal(new GitHubPullRequest(214, "https://github.com/a/b/pull/214", "OPEN", "develop", Passed: 3, Failed: 1, Pending: 2, Review: "REVIEW_REQUIRED"), github.PrFor(Repo, "fix"));
+    }
+
+    /// <summary>A branch name used again: its open request is the one the card means, not an old merged one; a stale check failed.</summary>
+    [Fact]
+    public void An_open_pull_request_comes_before_an_old_one_and_a_stale_check_failed()
+    {
+        Git("remote", "set-url", "origin", "git@github.com:a/b.git");
+        const string json = "[{\"number\":9,\"url\":\"https://github.com/a/b/pull/9\",\"state\":\"MERGED\",\"baseRefName\":\"main\"},"
+            + "{\"number\":12,\"url\":\"https://github.com/a/b/pull/12\",\"state\":\"OPEN\",\"baseRefName\":\"main\",\"statusCheckRollup\":[{\"status\":\"COMPLETED\",\"conclusion\":\"STALE\"}]}]";
+        var github = new GitHub(new RecordingRunner(_ => new ProcessResult(0, Encoding.UTF8.GetBytes(json), "", false)), TestServices.GitRunner);
+        Assert.Equal(new GitHubPullRequest(12, "https://github.com/a/b/pull/12", "OPEN", "main", Failed: 1), github.PrFor(Repo, "fix"));
+    }
+
     [Fact]
     public void Ssh_writes_quote_text_and_preserve_long_hook_errors()
     {

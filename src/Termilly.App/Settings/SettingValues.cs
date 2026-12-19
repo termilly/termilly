@@ -5,7 +5,7 @@ namespace Termilly.Desktop;
 /// offers them (js/settings.js). <c>All</c> is what <see cref="AppSettings.Normalize"/> accepts; anything else
 /// becomes <c>Default</c>.
 /// </summary>
-internal static class SettingValues
+internal static partial class SettingValues
 {
     /// <summary>The colour theme: these, or one of js/themes.js's ids (a plugin's too).</summary>
     public static class Theme
@@ -16,8 +16,8 @@ internal static class SettingValues
         public const string System = "system";
         public const string Default = Dark;
         /// <summary>
-        /// What a first start has: Dark on Windows, the system's light or dark mode on Linux and macOS (an invalid
-        /// saved theme becomes it too).
+        /// What a settings file without a theme has: Dark on Windows, the system's light or dark mode on Linux and macOS
+        /// (an invalid saved theme becomes it too). A new installation on Windows starts in Graphite (NewInstallDefaults).
         /// </summary>
         public static string FirstStart => OperatingSystem.IsWindows() ? Dark : System;
     }
@@ -35,6 +35,43 @@ internal static class SettingValues
     }
 
     /// <summary>
+    /// How a tab group marks its shown tab (css/terminals.css), in Normal and Minimal: an accent line under its name,
+    /// the tab's outline in the accent, one accent outline around the tab and its terminal, or that in the soft ring a
+    /// terminal in use has.
+    /// </summary>
+    public static class TabMark
+    {
+        public const string Line = "line";
+        public const string Outline = "outline";
+        public const string Joined = "joined";
+        public const string Soft = "soft";
+        public const string Default = Line;
+        public static readonly IReadOnlyList<string> All = [Line, Outline, Joined, Soft];
+    }
+
+    /// <summary>
+    /// How the Files panel colours its icons (css/fileicons.css): Line, folders in the accent and each kind of file's
+    /// mark in a terminal colour; or Quiet, all grey but the marks of files the Notepad opens, in the accent.
+    /// </summary>
+    public static class FileIcons
+    {
+        public const string Line = "line";
+        public const string Quiet = "quiet";
+        public const string Default = Line;
+        public static readonly IReadOnlyList<string> All = [Line, Quiet];
+    }
+
+    /// <summary>Where Minimal keeps the title bar's buttons: in its strip, or a floating dock (js/stripbuttons.js, js/dock.js).</summary>
+    public static class MinimalButtons
+    {
+        public const string Strip = "strip";
+        public const string Dock = "dock";
+        public static readonly IReadOnlyList<string> All = [Strip, Dock];
+        /// <summary>Minimal had only the dock before: whoever is on Minimal keeps it, a new Minimal setup gets the strip.</summary>
+        public static string For(string layout) => layout == Layout.Minimal ? Dock : Strip;
+    }
+
+    /// <summary>
     /// How Minimal shows a terminal's name and buttons: on a quiet line over it, or on a bar that shows while the
     /// mouse is near its top.
     /// </summary>
@@ -44,6 +81,34 @@ internal static class SettingValues
         public const string Hover = "hover";
         public const string Default = Line;
         public static readonly IReadOnlyList<string> All = [Line, Hover];
+    }
+
+    /// <summary>
+    /// How the sidebar marks the terminal you're in (css/sidebarmark.css): the accent's background on it, a row from edge to
+    /// edge with an accent bar, its whole workspace as a block, or only a short accent bar.
+    /// </summary>
+    public static class SidebarMark
+    {
+        public const string Terminal = "terminal";
+        public const string Row = "row";
+        public const string Block = "block";
+        public const string Bar = "bar";
+        public const string Default = Terminal;
+        public static readonly IReadOnlyList<string> All = [Terminal, Row, Block, Bar];
+    }
+
+    /// <summary>
+    /// How the sidebar marks the open workspace while the terminal you're in shows under it (css/sidebarmark.css): the
+    /// terminal's own mark (<see cref="SidebarMark"/>) but softer, only its name in the accent colour, or
+    /// neither.
+    /// </summary>
+    public static class WorkspaceMark
+    {
+        public const string Soft = "soft";
+        public const string Name = "name";
+        public const string Normal = "normal";
+        public const string Default = Soft;
+        public static readonly IReadOnlyList<string> All = [Soft, Name, Normal];
     }
 
     /// <summary>
@@ -105,24 +170,16 @@ internal static class SettingValues
         public static readonly IReadOnlyList<string> All = [Fit, Keep];
     }
 
-    /// <summary>A notification sound: off, or one of the pings in wwwroot/sounds (ping-1.mp3…), by its file name.</summary>
-    public static class Sound
+    /// <summary>
+    /// Where a new terminal opens (js/panes.js): beside the terminal in use, or as a tab with it. A split asked for by
+    /// name (Split right, Split down) is a split either way.
+    /// </summary>
+    public static class NewTerminals
     {
-        public const string None = "none";
-        public const string Ping1 = "ping-1";
-        public const string Ping2 = "ping-2";
-        public const string Ping3 = "ping-3";
-        public const string Ping4 = "ping-4";
-        public const string Ping5 = "ping-5";
-        public static readonly IReadOnlyList<string> All = [None, Ping1, Ping2, Ping3, Ping4, Ping5];
-    }
-
-    /// <summary>How loud the sounds play, in percent (the slider in Settings › Notifications).</summary>
-    public static class SoundVolume
-    {
-        public const int Min = 0;
-        public const int Max = 100;
-        public const int Default = 60;
+        public const string Split = "split";
+        public const string Tab = "tab";
+        public const string Default = Split;
+        public static readonly IReadOnlyList<string> All = [Split, Tab];
     }
 
     /// <summary>What opens a web address in a terminal: Ctrl+click (a plain click stays for selecting), or a click.</summary>
@@ -146,6 +203,25 @@ internal static class SettingValues
         public const int DaysPerMonth = 30;
     }
 
+    /// <summary>
+    /// How bright a font's text is (Settings › Appearance › Text), for the terminals, the agents and the app each: steps
+    /// dimmer or brighter than the theme's own colour (js/textbrightness.js).
+    /// </summary>
+    public static class TextBrightness
+    {
+        public const int Default = 0;
+        public const int Min = -3;
+        public const int Max = 3;
+    }
+
+    /// <summary>How many closed agents the sidebar's Recently closed Agents group lists; Show all opens the rest in search.</summary>
+    public static class RecentlyClosedRows
+    {
+        public const int Default = 5;
+        /// <summary>The choices Settings offers.</summary>
+        public static readonly IReadOnlyList<int> All = [Default, 10, 20, 50];
+    }
+
     /// <summary>The most clips Clipboard keeps that aren't pinned (Settings › Terminal › Clipboard).</summary>
     public static class ClipLimit
     {
@@ -154,6 +230,14 @@ internal static class SettingValues
         public const int Max = 1_000;
         /// <summary>The choices Settings offers.</summary>
         public static readonly IReadOnlyList<int> All = [50, Default, 250, 500, Max];
+    }
+
+    /// <summary>The port Remote access listens on (Settings › Remote): the unprivileged ones, and the one a computer tries when none is typed.</summary>
+    public static class PhonePort
+    {
+        public const int Default = 8765;
+        public const int Min = 1024;
+        public const int Max = 65535;
     }
 
     /// <summary>The size history may reach before Termilly says so (History › Warn me when history passes), in GB.</summary>
@@ -206,14 +290,6 @@ internal static class SettingValues
         public static readonly IReadOnlyList<int> All = [0, 4, 8, Default];
     }
 
-    /// <summary>Terminal logs: plain text (escape codes stripped, commands marked) or raw.</summary>
-    public static class LogFormat
-    {
-        public const string Plain = "plain";
-        public const string Raw = "raw";
-        public const string Default = Plain;
-    }
-
     /// <summary>When pasting into a production terminal asks first (js/environments.js decides; the host only keeps it).</summary>
     public static class ProdPaste
     {
@@ -235,6 +311,24 @@ internal static class SettingValues
         public static readonly IReadOnlyList<string> All = [On, Off];
     }
 
+    /// <summary>How the permission dialog shows a command an agent asks to run: as written, or read out as steps.</summary>
+    public static class AskView
+    {
+        public const string Command = "command";
+        public const string Steps = "steps";
+        public const string Default = Command;
+        public static readonly IReadOnlyList<string> All = [Command, Steps];
+    }
+
+    /// <summary>Where a subagent or background task shows live, its row clicked: beside its agent's terminal, or below it.</summary>
+    public static class TaskView
+    {
+        public const string Beside = "beside";
+        public const string Below = "below";
+        public const string Default = Beside;
+        public static readonly IReadOnlyList<string> All = [Beside, Below];
+    }
+
     /// <summary>What an agent's use shows as: dollars, tokens, or nothing.</summary>
     public static class CostDisplay
     {
@@ -242,94 +336,6 @@ internal static class SettingValues
         public const string Tokens = "tokens";
         public const string Off = "off";
         public const string Default = Cost;
-    }
-
-    /// <summary>The change preview (Changes/, js/preview.js): where it opens.</summary>
-    public static class ChangePlacement
-    {
-        public const string Split = "split";
-        public const string Panel = "panel";
-        public const string Float = "float";
-        public const string Default = Split;
-        public static readonly IReadOnlyList<string> All = [Split, Panel, Float];
-    }
-
-    /// <summary>
-    /// What the change preview compares with: path, Termilly copies the file before Claude edits it; git, the file
-    /// against HEAD; full, Claude's edits themselves are sent and replayed.
-    /// </summary>
-    public static class ChangeSource
-    {
-        public const string Path = "path";
-        public const string Git = "git";
-        public const string FullEdits = "full";
-        public const string Default = Path;
-        public static readonly IReadOnlyList<string> All = [Path, Git, FullEdits];
-    }
-
-    /// <summary>What the change preview shows: the diff, or the whole file (each tab switches; there's no setting).</summary>
-    public static class ChangeView
-    {
-        public const string Diff = "diff";
-        public const string File = "file";
-    }
-
-    /// <summary>Compare with the copy from before Claude's first edit in the list, or its last.</summary>
-    public static class ChangeCompare
-    {
-        public const string Session = "session";
-        public const string LastEdit = "last";
-        public const string Default = Session;
-        public static readonly IReadOnlyList<string> All = [Session, LastEdit];
-    }
-
-    /// <summary>When Claude changes another file while the preview is open: offer it, or switch to it.</summary>
-    public static class ChangeFollow
-    {
-        public const string Offer = "offer";
-        public const string Follow = "follow";
-        public const string Default = Offer;
-        public static readonly IReadOnlyList<string> All = [Offer, Follow];
-    }
-
-    /// <summary>A terminal's list of changes is kept until cleared (or the terminal closes), or per Claude session too.</summary>
-    public static class ChangeKeep
-    {
-        public const string Terminal = "terminal";
-        public const string PerSession = "session";
-        public const string Default = Terminal;
-        public static readonly IReadOnlyList<string> All = [Terminal, PerSession];
-    }
-
-    /// <summary>A file Claude created opens as the file itself, or as a diff with every line added.</summary>
-    public static class ChangeNewFile
-    {
-        public const string File = "file";
-        public const string Diff = "diff";
-        public const string Default = File;
-        public static readonly IReadOnlyList<string> All = [File, Diff];
-    }
-
-    /// <summary>Lines of context around a change.</summary>
-    public static class ChangeContext
-    {
-        public const int Default = 3;
-        public static readonly IReadOnlyList<int> All = [Default, 10, 25];
-    }
-
-    /// <summary>The largest file the preview copies and shows, in KB.</summary>
-    public static class ChangeMaxFileKb
-    {
-        public const int Default = 2048;
-        public static readonly IReadOnlyList<int> All = [512, Default, 8192];
-    }
-
-    public static class ChangeLayout
-    {
-        public const string Inline = "inline";
-        public const string SideBySide = "sideBySide";
-        public const string Default = Inline;
-        public static readonly IReadOnlyList<string> All = [Inline, SideBySide];
     }
 
     /// <summary>What a trigger does with a line that matches (js/triggers.js).</summary>
@@ -362,5 +368,17 @@ internal static class SettingValues
         public const string Default = ProfileIcons.Custom;
         public static readonly IReadOnlyList<string> All =
             [ProfileIcons.Custom, ProfileIcons.PowerShell, ProfileIcons.Cmd, ProfileIcons.Bash, ProfileIcons.Wsl, ProfileIcons.Ssh];
+    }
+
+    /// <summary>
+    /// What a snippet is (js/snippetkinds.js): a command, run at a shell's prompt, or a prompt, put in an agent's input.
+    /// A snippet without a kind is a command, as every snippet was before prompts.
+    /// </summary>
+    public static class SnippetKind
+    {
+        public const string Command = "command";
+        public const string Prompt = "prompt";
+        public const string Default = Command;
+        public static readonly IReadOnlyList<string> All = [Command, Prompt];
     }
 }

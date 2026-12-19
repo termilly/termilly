@@ -7,17 +7,21 @@ import { chordOf } from '../keymap.js';
 
 const CLEAR_KEYS = ['Backspace', 'Delete'];
 const CANCEL_KEY = 'Escape';
+/** The button's class while it waits. */
+const WAITING_CLASS = 'capturing';
 
 /**
  * @param {HTMLButtonElement} button
  * @param {{ chosen: (chord: string) => void, cleared: () => void, cancelled: () => void }} then
  */
 export function captureKeys(button, then) {
+  if (button.classList.contains(WAITING_CLASS)) return; // a second click
   button.textContent = 'Press the keys';
-  button.classList.add('capturing');
+  button.classList.add(WAITING_CLASS);
   const stop = () => {
     window.removeEventListener('keydown', onKey, true);
     button.removeEventListener('blur', cancel);
+    button.classList.remove(WAITING_CLASS);
   };
   const cancel = () => { stop(); then.cancelled(); };
   /** @param {KeyboardEvent} e */

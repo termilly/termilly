@@ -7,7 +7,7 @@
 import { PAGE } from './protocol.js';
 import { send } from './host.js';
 import { state, GROUPS } from './store.js';
-import { AGENT_STATE } from './constants.js';
+import { AGENT_STATE, PRODUCT } from './constants.js';
 import { updateSettings } from './preferences.js';
 import { updateStatus, onUpdateStatus } from './update.js';
 import { modal } from './dialogs.js';
@@ -21,7 +21,7 @@ import { parseChangelog, releasesSince } from './changelog.js';
 /** The release notes, next to the page (Termilly.Desktop.csproj copies them in). */
 const CHANGELOG_URL = 'CHANGELOG.md';
 /** Each version's notes on the site. */
-const SITE_CHANGELOG = 'https://termilly.com/changelog/#v';
+const SITE_CHANGELOG = `${PRODUCT.changelogUrl}#v`;
 const DIALOG = 'whats-new';
 /** How many quiet seconds in a row before it opens by itself: the terminals are back and nothing else is showing. */
 const QUIET_SECONDS = 3;

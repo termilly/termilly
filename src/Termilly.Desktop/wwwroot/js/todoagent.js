@@ -4,13 +4,17 @@
 // terminal's and workspace's lists; a deletion says so with Undo), ticks sub-items and finishes. A finish waits in
 // Review for the user, and a task whose terminal closes before its agent finished goes back to Open.
 
-import { state, on, tabTitle, runningAgent, wsById, EVENTS } from './store.js';
+import { state, on, shellTitle, runningAgent, wsById, EVENTS } from './store.js';
 import { agentKind } from './agentkinds.js';
 import { addApiMethods } from './api.js';
+import { teams } from './teamstate.js';
+import { refuseLocked } from './todolock.js';
 import { findTask, listsOfAsker, updateTask, removeTask, reorderTasks, listOf, sameList, setStatus, releaseClosed, addTasks, terminalList, workspaceList, nameOf, LIST_KIND } from './todo.js';
 import { showToast, TOAST, UNDO } from './toasts.js';
 
 /** @typedef {import('./todo.js').TodoList} TodoList */
+import { attach, pathsFor } from './todofiles.js';
+import { resolvePath } from './changes.js';
 import { TASK_STATUS, detailLines, statusOf, subProgress, tickByNumber } from './todolist.js';
 import { alertReview } from './notify.js';
 import { workDone } from './todoreview.js';
@@ -39,13 +43,23 @@ function taskFor(args) {
 }
 
 /**
+ * A task an agent may change: none a team run holds.
+ * @param {any} args
+ */
+function changeableTask(args) {
+  const found = taskFor(args);
+  refuseLocked(teams.runs, found.task);
+  return found;
+}
+
+/**
  * A task the asking agent may change: one in its terminal's or its workspace's list. It must ask from a terminal that's
  * open: without one, the lists it sees would be every list.
  * @param {any} args
  */
 function ownTask(args) {
   if (!args.from || !state.tabs.has(args.from)) throw new Error('Editing and deleting tasks works from a Termilly terminal: run it from one.');
-  const found = taskFor(args);
+  const found = changeableTask(args);
   if (!listsOfAsker(args.from).some(list => sameList(list.ref, found.ref))) {
     throw new Error(`Task ${args.task} is in another terminal's list. You can change only your terminal's and its workspace's tasks.`);
   }
@@ -99,7 +113,7 @@ function deleteTask(args) {
  */
 function whoIs(from) {
   const tab = from ? state.tabs.get(from) : null;
-  return tab ? `${agentKind(runningAgent(tab)).program} in ${tabTitle(tab)}` : AN_AGENT;
+  return tab ? `${agentKind(runningAgent(tab)).program} in ${shellTitle(tab)}` : AN_AGENT;
 }
 
 /**
@@ -111,6 +125,48 @@ function whoIs(from) {
 function tick(ref, task, numbers) {
   const details = numbers.reduce((text, n) => tickByNumber(text, n), task.details ?? '');
   if (details !== (task.details ?? '')) updateTask(ref, task.id, { details });
+}
+
+/**
+ * Attaches the files an agent finishes with, for the user to look at in Review.
+ * @param {string} id
+ * @param {unknown} files their paths, as the agent's terminal has them
+ * @param {string | undefined} from that terminal
+ * @returns {Promise<string>} what couldn't be attached, in words; '' when all were
+ */
+async function attachMade(id, files, from) {
+  const asked = Array.isArray(files) ? files.map(String).filter(Boolean) : [];
+  const tab = from ? state.tabs.get(from) : null;
+  if (!asked.length || !tab) return '';
+  const found = await Promise.all(asked.map(async path => ({ path, file: await resolvePath(tab, path) })));
+  const missing = found.filter(f => !f.file.path || f.file.folder).map(f => f.path);
+  const paths = found.flatMap(f => (f.file.path && !f.file.folder ? [f.file.path] : []));
+  const { error } = await attach(id, { paths }, { by: whoIs(from) });
+  return [missing.length ? `Not attached, no such file: ${missing.join(', ')}.` : '', error ?? ''].filter(Boolean).join(' ');
+}
+
+/**
+ * An agent finished a task, or a step of it. A finished step ticks it; its task waits in Review once every step is done,
+ * and until then it stays In progress.
+ * @param {any} args
+ */
+async function finishTask({ summary, step, from, files, ...args }) {
+  const unattached = await attachMade(changeableTask(args).task.id, files, from);
+  // As it is now: attaching took a moment.
+  const { ref, task } = changeableTask(args);
+  if (step) tick(ref, task, [Number(step)]);
+  const now = /** @type {TodoTask} */ (findTask(task.id)?.task);
+  const [done, all] = subProgress(now.details);
+  const said = String(summary ?? '').trim();
+  /** @param {TodoTask} of @param {string} note */
+  const answer = (of, note) => ({ ...describeTask(of), note: [note, unattached].filter(Boolean).join(' ') });
+  // Implement's reviewers look at it first, when it has some: the task stays In progress until they're done.
+  if (workDone(now, said, whoIs(from), !!step && done < all)) return answer(now, 'It is being reviewed. What the review finds comes back to you here; fix it and finish the task again.');
+  if (step && done < all) return answer(now, `Step ${step} is ticked. The task stays in progress: ${all - done} left.`);
+  const tab = from ? state.tabs.get(from) ?? null : null;
+  setStatus(ref, task.id, TASK_STATUS.review, { plan: now.plan, review: { summary: said, by: whoIs(from), ...(tab ? { terminal: tab.id, session: tab.agent?.session ?? undefined } : {}) } });
+  alertReview(now, said, tab);
+  return answer(/** @type {TodoTask} */ (findTask(task.id)?.task), 'It waits in Review for the user.');
 }
 
 /**
@@ -136,27 +192,14 @@ addApiMethods({
   tasks: ({ from }) => ({ tasks: listsOfAsker(from).flatMap(list => list.tasks.map(task => ({ ...describeTask(task), list: list.name }))) }),
   task: args => {
     const { task } = taskFor(args);
-    return { ...describeTask(task), details: detailLines(task.details).filter(line => !line.sub).map(line => line.text).join('\n').trim() };
+    return { ...describeTask(task), details: detailLines(task.details).filter(line => !line.sub).map(line => line.text).join('\n').trim(), files: pathsFor(task) };
   },
   task_tick: ({ tick: numbers, ...args }) => {
-    const { ref, task } = taskFor(args);
+    const { ref, task } = changeableTask(args);
     tick(ref, task, String(numbers ?? '').split(',').map(Number).filter(n => n > 0));
     return describeTask(/** @type {TodoTask} */ (findTask(task.id)?.task));
   },
-  // A finished step ticks it; its task waits in Review once every step is done, and until then it stays In progress.
-  task_done: ({ summary, step, from, ...args }) => {
-    const { ref, task } = taskFor(args);
-    if (step) tick(ref, task, [Number(step)]);
-    const now = /** @type {TodoTask} */ (findTask(task.id)?.task);
-    const [done, all] = subProgress(now.details);
-    const said = String(summary ?? '').trim();
-    // Implement's reviewers look at it first, when it has some: the task stays In progress until they're done.
-    if (workDone(now, said, whoIs(from), !!step && done < all)) return { ...describeTask(now), note: 'It is being reviewed. What the review finds comes back to you here; fix it and finish the task again.' };
-    if (step && done < all) return { ...describeTask(now), note: `Step ${step} is ticked. The task stays in progress: ${all - done} left.` };
-    setStatus(ref, task.id, TASK_STATUS.review, { plan: now.plan, review: { summary: said, by: whoIs(from) } });
-    alertReview(now, said, from ? state.tabs.get(from) ?? null : null);
-    return { ...describeTask(/** @type {TodoTask} */ (findTask(task.id)?.task)), note: 'It waits in Review for the user.' };
-  },
+  task_done: args => finishTask(args),
 });
 
 // Closing a terminal changes the workspaces, so that's when to look. Before any are restored there's nothing to see.

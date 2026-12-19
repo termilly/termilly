@@ -15,29 +15,33 @@ internal sealed class CompactFeed : IMessageHandler, IDisposable
     private static readonly TimeSpan Interval = TimeSpan.FromMilliseconds(500);
     /// <summary>A file not written yet is looked for every this many reads (a search of the agent's folders).</summary>
     private const int FindEvery = 4;
-    /// <summary>A line longer than this (a huge tool result) is passed over; its tool keeps "running".</summary>
-    private const int MaxLine = 16 << 20;
 
     private readonly Action<ToPage.CompactLines> _post;
-    private readonly Func<string, string, string?> _find;
+    private readonly Func<string, string, ICompactSource?> _sources;
     private readonly Dictionary<string, Follow> _panes = new(StringComparer.Ordinal);
     private readonly Lock _lock = new();
     private readonly IRepeating _reads;
     private int _ticking;
+    /// <summary>Set once the feed is disposed: no read starts after, so nothing is opened that nobody would end.</summary>
+    private bool _disposed;
 
-    public CompactFeed(PageChannel page)
-        : this(page.Post, FindFile, work => new TimerRepeating(work))
+    public CompactFeed(PageChannel page, AgentSessionReaders sessions, TerminalSessions terminals, IProgramStarter programs)
+        : this(page.Post, (pane, agent) => SourceOf(sessions, SshServer.Of(terminals.ProfileOf(pane)), agent, programs), work => new TimerRepeating(work))
     {
     }
 
     /// <param name="post">Sends the page its lines.</param>
-    /// <param name="find">The file of a session (its id, its agent's kind); null while there's none.</param>
+    /// <param name="sources">Where an agent (its id) keeps the sessions of a terminal (its id); null for one the view can't read.</param>
     /// <param name="repeat">What reads the files again and again while a view is on (tests tick by hand instead).</param>
-    internal CompactFeed(Action<ToPage.CompactLines> post, Func<string, string, string?> find, Func<Action, IRepeating> repeat)
+    internal CompactFeed(Action<ToPage.CompactLines> post, Func<string, string, ICompactSource?> sources, Func<Action, IRepeating> repeat)
     {
-        (_post, _find) = (post, find);
+        (_post, _sources) = (post, sources);
         _reads = repeat(Tick);
     }
+
+    /// <summary>Where an agent keeps its sessions: on this computer, or for an SSH terminal on its server.</summary>
+    internal static ICompactSource? SourceOf(AgentSessionReaders sessions, SshServer? server, string agent, IProgramStarter programs) =>
+        server is null ? sessions.Of(agent)?.Compact : sessions.Of(agent)?.CompactOnServer?.Invoke(server, programs);
 
     public void Register(MessageRouter router) => router.On<FromPage.CompactWatch>(Watch);
 
@@ -48,7 +52,7 @@ internal sealed class CompactFeed : IMessageHandler, IDisposable
         {
             if (string.IsNullOrEmpty(m.Session))
             {
-                _panes.Remove(m.Id);
+                Forget(m.Id);
             }
             else if (_panes.TryGetValue(m.Id, out var known) && known.Session == m.Session)
             {
@@ -56,7 +60,8 @@ internal sealed class CompactFeed : IMessageHandler, IDisposable
             }
             else
             {
-                _panes[m.Id] = new Follow(m.Session, m.Agent == AgentKinds.Codex ? AgentKinds.Codex : AgentKinds.Claude);
+                Forget(m.Id);
+                _panes[m.Id] = new Follow(m.Session, AgentDefinitions.Named(m.Agent) is { } agent ? _sources(m.Id, agent.Id) : null);
             }
             if (_panes.Count == 0)
             {
@@ -69,10 +74,20 @@ internal sealed class CompactFeed : IMessageHandler, IDisposable
         }
     }
 
+    /// <summary>Stops following a terminal's session (under the lock).</summary>
+    private void Forget(string pane)
+    {
+        if (_panes.Remove(pane, out var gone))
+        {
+            gone.Gone = true;
+            gone.Opened?.Dispose();
+        }
+    }
+
     /// <summary>Reads every followed file once and sends what changed (the timer's work; tests call it directly).</summary>
     public void Tick()
     {
-        if (Interlocked.Exchange(ref _ticking, 1) == 1)
+        if (Volatile.Read(ref _disposed) || Interlocked.Exchange(ref _ticking, 1) == 1)
         {
             return;
         }
@@ -107,22 +122,22 @@ internal sealed class CompactFeed : IMessageHandler, IDisposable
     }
 
     /// <summary>What a session's view needs now: every line (it was switched on), what changed, or nothing.</summary>
-    private ToPage.CompactLines? Read(Follow follow)
+    private static ToPage.CompactLines? Read(Follow follow)
     {
-        if (follow.Tail is null && follow.Misses++ % FindEvery == 0 && _find(follow.Session, follow.Agent) is { } path)
+        if (follow.Opened is null && follow.Misses++ % FindEvery == 0)
         {
-            follow.Tail = new TranscriptTail(path, MaxLine);
+            follow.Opened = follow.Source?.Open(follow.Session);
         }
-        if (follow.Tail is null)
+        if (follow.Opened is null)
         {
             return follow.TakeSendAll() ? new ToPage.CompactLines("", follow.Session, [], Reset: true) : null;
         }
-        follow.Tail.Read(line =>
+        follow.Opened.Read(follow.Log);
+        if (follow.Gone)
         {
-            follow.Reader.Read(line, follow.Log);
-            return true;
-        });
-        follow.Reader.Settle(follow.Log);
+            follow.Opened.Dispose(); // switched off while it was opened or read: whatever it opened ends
+            return null;
+        }
         if (follow.TakeSendAll())
         {
             follow.Log.ClearChanged();
@@ -132,22 +147,30 @@ internal sealed class CompactFeed : IMessageHandler, IDisposable
         return changed.Count == 0 ? null : new ToPage.CompactLines("", follow.Session, changed, Reset: false);
     }
 
-    /// <summary>A session's file: Claude Code's transcript, or Codex's rollout.</summary>
-    private static string? FindFile(string session, string agent) => agent == AgentKinds.Codex
-        ? UsageTracker.FindFile(CodexFiles.SessionsDirectory(), session, $"rollout-*-{session}.jsonl")
-        : UsageTracker.FindTranscript(UsageTracker.ProjectsDirectory(), session);
-
-    public void Dispose() => _reads.Dispose();
+    public void Dispose()
+    {
+        Volatile.Write(ref _disposed, true);
+        _reads.Dispose();
+        lock (_lock)
+        {
+            foreach (var pane in _panes.Keys.ToList())
+            {
+                Forget(pane);
+            }
+        }
+    }
 
     /// <summary>One followed session: its file (once found), what was read of it, and whether the view needs it all.</summary>
-    private sealed class Follow(string session, string agent)
+    private sealed class Follow(string session, ICompactSource? source)
     {
         public string Session { get; } = session;
-        public string Agent { get; } = agent;
-        public ICompactReader Reader { get; } = agent == AgentKinds.Codex ? new CompactCodex() : new CompactClaude();
+        public ICompactSource? Source { get; } = source;
         public CompactLog Log { get; } = new();
-        public TranscriptTail? Tail { get; set; }
+        public ICompactSession? Opened { get; set; }
         public int Misses { get; set; }
+        /// <summary>No view follows it any more; set under the feed's lock, read by the reads.</summary>
+        public bool Gone { get => Volatile.Read(ref _gone); set => Volatile.Write(ref _gone, value); }
+        private bool _gone;
         /// <summary>1 while the view needs every line (it was just switched on), even none, so it can say so.</summary>
         private int _sendAll = 1;
 

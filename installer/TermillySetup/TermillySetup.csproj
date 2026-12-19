@@ -38,6 +38,11 @@
     <!-- The license page shows the repository's own NOTICE and LICENSE. -->
     <EmbeddedResource Include="..\..\NOTICE" LogicalName="NOTICE" />
     <EmbeddedResource Include="..\..\LICENSE" LogicalName="LICENSE" />
+    <!-- Setup is drawn in Geist, carried inside it (not installed), with the font's license on the license page. -->
+    <EmbeddedResource Include="..\..\fonts\Geist\OFL.txt" LogicalName="GEIST-OFL" />
+    <Resource Include="..\..\fonts\Geist\Geist-Regular.ttf" Link="Fonts\Geist-Regular.ttf" />
+    <Resource Include="..\..\fonts\Geist\Geist-Medium.ttf" Link="Fonts\Geist-Medium.ttf" />
+    <Resource Include="..\..\fonts\Geist\Geist-SemiBold.ttf" Link="Fonts\Geist-SemiBold.ttf" />
   </ItemGroup>
 
   <ItemGroup>

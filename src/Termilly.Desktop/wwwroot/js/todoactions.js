@@ -9,19 +9,22 @@
 
 import { PAGE, HOST } from './protocol.js';
 import { send, onHost } from './host.js';
-import { state, on, emit, persist, lastFolderOf, wsById, isSsh, profileOf, defaultProfile, activityOf, installedAgents, runningAgent, ACTIVITY, EVENTS } from './store.js';
+import { state, on, emit, persist, lastFolderOf, wsById, isSsh, profileOf, defaultProfile, activityOf, installedAgents, unattendedAgents, runningAgent, ACTIVITY, EVENTS } from './store.js';
 import { newTab } from './panes.js';
 import { commandLine } from './quoting.js';
+import { promptWords } from './teamagentwords.js';
 import { resumeCommand } from './resume.js';
-import { AGENT_COMMAND } from './agentcli.js';
+import { AGENT_COMMAND, readsToo } from './agentcli.js';
 import { agentKind } from './agentkinds.js';
 import { AGENT_STATE, PROFILE_ICON } from './constants.js';
 import { keepBeforeAgent } from './gitsafety.js';
 import { holdStart } from './terminals.js';
 import { remoteGit } from './remotehost.js';
 import { KNOWN_AGENTS, RUN, STAGE, fitPlan } from './todoplan.js';
-import { implementSilently, watchWork, workDone, oneMoreRound } from './todoreview.js';
+import { implementSilently, watchWork, workDone, oneMoreRound, sendBack } from './todoreview.js';
+import { pathsFor, readsFor } from './todofiles.js';
 import { alertReview } from './notify.js';
+import { teamRunOn } from './teamstate.js';
 import { LIST_KIND, findTask, setStatus, updateTask, workedIn } from './todo.js';
 import { implementPrompt, remotePrompt, linkSub, statusOf, tickSub, TASK_STATUS } from './todolist.js';
 
@@ -36,10 +39,11 @@ const MAX_AGENT_NAME = 32;
 /** @type {Map<string, boolean>} */
 const onGitHub = new Map();
 
-export { installedAgents };
+/** The agents installed here that can be started on a task. */
+const implementers = () => installedAgents().filter(kind => KNOWN_AGENTS.includes(kind));
 
-/** Whether an agent is installed here. */
-export const agentInstalled = () => installedAgents().length > 0;
+/** Whether an agent that can be started on a task is installed here. */
+export const agentInstalled = () => implementers().length > 0;
 
 /** @param {ListRef} ref */
 const onServer_ = ref => {
@@ -48,11 +52,11 @@ const onServer_ = ref => {
 };
 
 /**
- * The agents Implement can use for a list: those installed here; for a terminal on an SSH host, every agent Termilly knows, as
+ * The agents Implement can use for a list: those installed here; for a terminal on an SSH host, every one it can start, as
  * what's installed there isn't known.
  * @param {ListRef} ref
  */
-export const agentsFor = ref => (onServer_(ref) ? [...KNOWN_AGENTS] : installedAgents());
+export const agentsFor = ref => (onServer_(ref) ? [...KNOWN_AGENTS] : implementers());
 
 /**
  * The agents that can review for a list: with more than one agent installed here, all of them (the card leaves out the one
@@ -60,7 +64,7 @@ export const agentsFor = ref => (onServer_(ref) ? [...KNOWN_AGENTS] : installedA
  * @param {ListRef} ref
  */
 export function reviewersAt(ref) {
-  const installed = installedAgents();
+  const installed = unattendedAgents();
   return onServer_(ref) || installed.length < 2 ? [] : installed;
 }
 
@@ -255,14 +259,15 @@ export function implementTask(ref, task, sub, plan = planOf(ref), place = implem
   let agent;
   if (place.server) {
     // Typed at the host's first prompt: to the folder, then Claude Code, only once it's there.
-    const start = commandLine([program, remotePrompt(task, sub)], PROFILE_ICON.ssh);
+    const start = commandLine([program, ...promptWords(plan.by, remotePrompt(task, sub))], PROFILE_ICON.ssh);
     const there = resumeCommand(folder, null);
-    agent = newTab({ wsId, profile: profile.id, name, command: there ? `${there} && ${start}` : start });
+    agent = newTab({ wsId, profile: profile.id, name, briefed: true, command: there ? `${there} && ${start}` : start });
     onServer.set(agent.id, { taskId: task.id, line: sub?.at, server: place.server });
   } else {
     // Windows PowerShell 5.1 breaks a program's argument at double quotes inside it: the prompt has none.
-    const prompt = implementPrompt(task, sub).replaceAll('"', "'");
-    agent = newTab({ wsId, profile: profile.id, cwd: folder, name, command: commandLine([program, prompt], profile.shellIcon ?? profile.icon) });
+    const prompt = implementPrompt(task, sub, pathsFor(task, place)).replaceAll('"', "'");
+    const words = [program, ...promptWords(plan.by, prompt), ...readsToo(plan.by, readsFor(task, place))];
+    agent = newTab({ wsId, profile: profile.id, cwd: folder, name, briefed: true, command: commandLine(words, profile.shellIcon ?? profile.icon) });
   }
   watchWork(task, plan, place, { line: sub?.at, terminal: agent.id });
   setStatus(ref, task.id, TASK_STATUS.progress, { terminal: agent.id, plan, stage: { what: STAGE.working, round: 0 }, workedIn: workedIn(place, agent.id) });
@@ -282,7 +287,8 @@ const startingSilently = new Set();
  * @returns {{ started: boolean, tab: Tab | null }} tab: its terminal, when it has one
  */
 export function implement(ref, task, sub, plan = planOf(ref), place = implementPlace(ref)) {
-  if (!place || implementing(task) || startingSilently.has(task.id)) return { started: false, tab: null };
+  // A task a team run holds is the run's (js/todolock.js), whoever asks.
+  if (!place || implementing(task) || startingSilently.has(task.id) || teamRunOn(task.id)) return { started: false, tab: null };
   // What's uncommitted there is kept first (the Git window's Local history), so whatever the agent does to it can be
   // undone: the agent starts once it's kept. On a server there's nothing kept here.
   const kept = place.server ? null : keepBeforeAgent(place.folder);
@@ -292,6 +298,8 @@ export function implement(ref, task, sub, plan = planOf(ref), place = implementP
       startingSilently.add(task.id);
       kept.then(() => {
         startingSilently.delete(task.id);
+        // A team run may have taken the task while its folder was kept.
+        if (teamRunOn(task.id)) return;
         implementSilently(ref, task, sub, plan, place);
       });
     }
@@ -308,10 +316,41 @@ export function implement(ref, task, sub, plan = planOf(ref), place = implementP
  * @param {TodoTask} task
  */
 export function anotherRound(ref, task) {
-  // In the folder the work was done in (a worktree made for it, say), not wherever the list is now.
+  const place = workPlace(ref, task);
+  return !!place && !teamRunOn(task.id) && oneMoreRound(ref, task, place);
+}
+
+/**
+ * Where more work on a task goes on: in the folder it was done in (a worktree made for it, say), not wherever the list is now.
+ * @param {ListRef} ref
+ * @param {TodoTask} task
+ */
+function workPlace(ref, task) {
   const worked = task.workedIn;
-  const place = worked && !worked.server ? implementPlaceIn(ref, worked.folder) : implementPlace(ref);
-  return !!place && oneMoreRound(ref, task, place);
+  return worked && !worked.server ? implementPlaceIn(ref, worked.folder) : implementPlace(ref);
+}
+
+/**
+ * Sends a task in Review back to its agent, saying what's still wrong (js/todoreview.js). Its terminal can have another
+ * session in it by now: then its own goes on out of sight.
+ * @param {ListRef} ref
+ * @param {TodoTask} task
+ * @param {{ words: string, files: readonly string[] }} said
+ * @returns {string} why it can't; '' when it's sent
+ */
+export function sendTaskBack(ref, task, said) {
+  const place = workPlace(ref, task);
+  if (!place) return cantImplement(ref);
+  if (statusOf(task) !== TASK_STATUS.review || teamRunOn(task.id)) return 'It isn’t in Review any more';
+  const tab = state.tabs.get(task.review?.terminal ?? task.workedIn?.terminal ?? '');
+  const session = task.review?.session;
+  const terminal = tab && runningAgent(tab) && (!session || !tab.agent?.session || tab.agent.session === session) ? tab.id : null;
+  // Nothing runs out of sight on a server.
+  if (!terminal && place.server) return `Its agent isn’t running on ${place.server} any more. Set it back to Open and implement it again`;
+  // Its turn's end there is how a server's agent says it's done.
+  if (terminal && place.server) onServer.set(terminal, { taskId: task.id, server: place.server });
+  sendBack(ref, task, { plan: task.plan ?? planOf(ref), place, terminal }, said);
+  return '';
 }
 
 /**
@@ -331,17 +370,20 @@ on(EVENTS.agent, /** @param {Tab} tab */ tab => {
   const by = `${agentKind(runningAgent(tab) ?? found.task.plan?.by).program} on ${run.server}`;
   if (run.line !== undefined) updateTask(found.ref, found.task.id, { details: tickSub(found.task.details ?? '', run.line, true) });
   if (workDone(found.task, summary, by)) return;
-  setStatus(found.ref, found.task.id, TASK_STATUS.review, { plan: found.task.plan, review: { summary, by, kind: found.task.plan?.by } });
+  setStatus(found.ref, found.task.id, TASK_STATUS.review, { plan: found.task.plan, review: { summary, by, kind: found.task.plan?.by, terminal: tab.id } });
   alertReview(found.task, summary.split(/\r?\n/)[0] ?? '', tab);
 });
 
 /**
- * Keeps the issue made from a task, or from a sub-item of it.
+ * Keeps the issue made from a task, or from a sub-item of it; not on one a team run took while it was being made
+ * (js/todolock.js). Whether it was kept.
  * @param {ListRef} ref
  * @param {TodoTask} task
  * @param {number | undefined} line the sub-item's line
  * @param {{ repo: string, number: number, url: string }} issue
  */
 export function keepIssue(ref, task, line, issue) {
+  if (teamRunOn(task.id)) return false;
   updateTask(ref, task.id, line === undefined ? { issue } : { details: linkSub(task.details ?? '', line, issue.url) });
+  return true;
 }

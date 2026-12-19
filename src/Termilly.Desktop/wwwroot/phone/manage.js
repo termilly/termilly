@@ -185,8 +185,7 @@ export function manager(app) {
   }
 
   function renameHtml() {
-    const t = term(sheet?.id);
-    return `${head('Rename', M.renameNow, 'Save')}<div class="form"><label class="f-row"><span>Name</span><input name="${FIELD.name}" value="${esc(t?.title)}" maxlength="${NAME_MAX}" enterkeyhint="done"></label></div>
+    return `${head('Rename', M.renameNow, 'Save')}<div class="form"><label class="f-row"><span>Name</span><input name="${FIELD.name}" value="${esc(sheet?.title)}" maxlength="${NAME_MAX}" enterkeyhint="done"></label></div>
       <p class="hint muted">Empty: the shell's own name again.</p>`;
   }
 
@@ -307,8 +306,12 @@ export function manager(app) {
       case M.all: showAll = !showAll; app.render(); break;
       case M.more: open({ kind: SHEET.more, id }); break;
       case M.close: close(term(id)); break;
-      case M.rename: open({ kind: SHEET.rename, id }); break;
-      case M.renameNow: send({ action: ACTION.rename, pane: sheet?.id, name: value(FIELD.name) }); open(null); break;
+      case M.rename: open({ kind: SHEET.rename, id, title: term(id)?.title }); break;
+      case M.renameNow:
+        // Left as it was, there's nothing to rename: it may be the name of an agent that has exited meanwhile.
+        if (value(FIELD.name) !== sheet?.title) send({ action: ACTION.rename, pane: sheet?.id, name: value(FIELD.name) });
+        open(null);
+        break;
       case M.move: open({ kind: SHEET.move, id }); break;
       case M.moveTo: send({ action: ACTION.move, pane: sheet?.id, ws: target.dataset.ws }); open(null); break;
       case M.host: open({ kind: SHEET.host, from: page() }); break;

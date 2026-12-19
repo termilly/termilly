@@ -11,17 +11,28 @@
   --hover: rgba(255, 255, 255, 0.07);
   --pressed: rgba(255, 255, 255, 0.12);
   --text: #e6e6e6;
-  --muted: #7a7a7a;
-  --faint: #555555;
+  /* Dark and Light set things apart by shade, not weight: a sidebar name that isn't in use a step below the text, and
+     details (faint as muted) below that. js/themes.js works out all five shades for the other themes. */
+  --text-name: #cfcfcf;
+  --muted: #929292;
+  --faint: #929292;
   --accent: #8b7bff;
   --accent-soft: rgba(139, 123, 255, 0.35);
   --accent-fill: rgba(139, 123, 255, 0.16);
   --attention: #f2cc60;
+  /* Words and icons on an attention fill: black on dark themes' light yellow, white on light themes' deep yellow. */
+  --on-attention: #000;
   --danger: #e5484d;
+  /* A count on a danger fill, as --on-attention. */
+  --on-danger: #000;
   --danger-text: #ff8a8d;
   --ok: #7ee787;
-  --text-strong: #ffffff;
+  /* Words and icons on an ok fill, as --on-attention: black on dark themes' light green, white on light themes'. */
+  --on-ok: #000;
+  --text-strong: #f0f0f0;
   --on-accent: #0b0b0b;
+  /* An icon on a picture or rainbow (the custom colour swatch's pen): white in every theme, its shadow parts it from light colours. */
+  --on-picture: #fff;
   --hover-border: #3c3c3c;
   --scroll-thumb: #2a2a2a;
   --track: #2a2a2a;
@@ -38,11 +49,31 @@
   --hit-bg: rgba(242, 204, 96, 0.08);
   color-scheme: dark;
   --radius: 10px;
+  /* A chip: a fill, no border (field-borders A); one step up on hover. */
+  --chip: var(--hover);
+  --chip-hover: color-mix(in srgb, var(--text) 10%, transparent);
+  /* A picked chip: the accent's fill, and a faint ring of it so it reads on light themes too. */
+  --chip-on-ring: inset 0 0 0 var(--hairline) color-mix(in srgb, var(--accent) 45%, transparent);
+  /* A field's and a button's edge: between the soft and the strong border. */
+  --field-border: color-mix(in srgb, var(--border) 50%, var(--border-strong));
+  /* A line's width: a 1px border's on this display, in CSS pixels (js/hairline.js sets it for the window's scale).
+     Lines drawn as boxes, gaps and shadows use it, so they stay one device pixel at 125% or 150%, as borders do. */
+  --hairline: 1px;
   --gap: 6px;
   --mono: Consolas, "Cascadia Mono", "DejaVu Sans Mono", monospace;
   /* The app's own text; Settings › Appearance › App font puts a chosen family in front (settings.js). */
   --ui-default-font: Corbel, "Segoe UI", "Noto Sans", Ubuntu, system-ui, sans-serif;
   --ui-font: var(--ui-default-font);
+  /* A panel's title (a terminal's, a tool's, the sidebar's) and every name in a list: the sidebar, menus, the
+     notification center, To do's lists. */
+  --title-size: 12.5px;
+  /* Two weights: everything is regular (400); semibold (600) is for a title, bold words in text and one with news. A
+     computer, a group heading and the one in use stay regular: their shade sets them apart. */
+  /* What's said about a name beside it (its workspace, a count, an age), and the heading over a list. */
+  --detail-size: 10.5px;
+  /* What a row or card says under its name (a notification's text, a question's details) and text in fields. */
+  --body-size: 12px;
+  /* scripts/check-type.mjs keeps new stylesheet text on these three sizes and on the theme's text colours. */
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
@@ -58,15 +89,19 @@
   --hover: rgba(20, 20, 40, 0.06);
   --pressed: rgba(20, 20, 40, 0.1);
   --text: #1d1d22;
-  --muted: #686874;
-  --faint: #9b9ba6;
+  --text-name: #34343b;
+  --muted: #5f5f6a;
+  --faint: #5f5f6a;
   --accent: #6d5cf0;
   --accent-soft: rgba(109, 92, 240, 0.35);
   --accent-fill: rgba(109, 92, 240, 0.12);
   --attention: #c98a00;
+  --on-attention: #fff;
   --danger: #d93a40;
+  --on-danger: #fff;
   --danger-text: #c4282e;
   --ok: #1f9d3a;
+  --on-ok: #fff;
   --text-strong: #111114;
   --on-accent: #ffffff;
   --hover-border: #b4b4bf;
@@ -97,6 +132,9 @@
 :root[data-theme="light"] .badge[data-icon="cmd"] { --tint: #8a8a96; }
 
 * { box-sizing: border-box; }
+
+/* Two weights in the app: 400, and 600 for titles and bold words (a browser draws these at 700). */
+b, strong, th, h1, h2, h3, h4, h5, h6 { font-weight: 600; }
 
 html, body {
   margin: 0;
@@ -151,7 +189,7 @@ code { font: 11px var(--mono); color: var(--muted); }
 .field {
   height: 30px;
   padding: 0 10px;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--field-border);
   border-radius: 7px;
   outline: none;
   background: var(--surface);
@@ -159,12 +197,19 @@ code { font: 11px var(--mono); color: var(--muted); }
   font: inherit;
   -webkit-user-select: text; user-select: text;
 }
+/* Every field: a soft hairline, firmer under the mouse, the accent only while it has the keyboard. */
+.field:hover { border-color: var(--border-strong); }
 .field:focus { border-color: var(--accent); }
 select.field { padding-right: 6px; }
 .field.dropdown { display: inline-flex; align-items: center; gap: 8px; padding-right: 8px; text-align: left; cursor: default; -webkit-user-select: none; user-select: none; }
 .field.dropdown:hover { background: var(--hover); }
 .field.dropdown.open { border-color: var(--accent); }
 .dropdown-label { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* A dropdown given a look (js/popups.js OptionLook): its option's icon before the text, its detail dimmer after it. A badge keeps its own size. */
+.dropdown-icon { display: grid; flex: none; place-items: center; color: var(--muted); }
+.dropdown-icon:empty { display: none; }
+.dropdown-icon svg:not(.badge-mark) { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+.dropdown-detail { color: var(--muted); }
 .dropdown-chevron { display: grid; flex: none; place-items: center; color: var(--muted); }
 .dropdown-chevron svg { width: 12px; height: 12px; stroke-width: 1.6; }
 .popover.dropdown-menu { z-index: 3100; max-height: min(360px, calc(100vh - 32px)); overflow-y: auto; }
@@ -175,30 +220,38 @@ select.field { padding-right: 6px; }
   gap: 6px;
   height: 30px;
   padding: 0 12px;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--field-border);
   border-radius: 7px;
   color: var(--text);
   white-space: nowrap;
 }
-.btn:hover { background: var(--hover); }
-.btn.small { height: 26px; font-size: 12px; }
-.btn.primary { border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.btn:hover { border-color: var(--border-strong); background: var(--hover); }
+.btn.small { height: 26px; font-size: var(--body-size); }
+.btn.primary { border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 400; }
 .btn.primary:hover { filter: brightness(1.1); }
 .btn.primary kbd { border-color: color-mix(in srgb, var(--on-accent) 30%, transparent); color: var(--on-accent); }
-.btn.danger { border-color: var(--danger); background: var(--danger); color: #fff; font-weight: 600; }
+.btn.danger { border-color: var(--danger); background: var(--danger); color: var(--on-danger); font-weight: 400; }
 
-.seg { display: inline-flex; gap: 3px; padding: 3px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); }
-.seg button { padding: 4px 12px; border-radius: 6px; color: var(--muted); }
-.seg button.on { background: var(--raised-2); color: var(--text-strong); box-shadow: inset 0 0 0 1px var(--border-strong); }
+/* A choice of one, and tabs: words, an accent line under the picked one, a hairline under the row. Both lines are
+   shadows inside the row, so a choice takes no more room than its words. */
+.seg { display: inline-flex; gap: var(--seg-gap); box-shadow: inset 0 calc(-1 * var(--hairline)) 0 var(--border); --seg-gap: 18px; }
+.seg button { padding: 5px 0 7px; color: var(--muted); white-space: nowrap; box-shadow: inset 0 -2px 0 transparent; transition: color 0.15s, box-shadow 0.15s; }
+/* Not where the picking is by sight: a swatch or an icon keeps its own colour under the mouse. */
+.seg:not(.swatch-choice, [data-icon-choice]) button:not(.on):hover { color: var(--text); }
+.seg button.on { color: var(--text-strong); box-shadow: inset 0 -2px 0 var(--accent); }
 .seg.wide { display: flex; }
 .seg.wide button { flex: 1; }
+/* Picked by sight, not by a word (colour swatches, icons): a frame, the picked one a box in it. */
+.seg:is(.swatch-choice, [data-icon-choice]) { gap: 3px; padding: 3px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); box-shadow: none; }
+.seg:is(.swatch-choice, [data-icon-choice]) button { border-radius: 6px; box-shadow: none; }
+.seg[data-icon-choice] button.on { background: var(--raised-2); box-shadow: inset 0 0 0 var(--hairline) var(--border-strong); }
 /* The theme picker (settings.js themeCards): a small window in each theme's colours, its name under it. */
-.seg.theme-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; width: 100%; padding: 0; border: 0; background: none; }
+.seg.theme-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; width: 100%; box-shadow: none; }
 /* min-width: 0, so a long name is cut short (…) instead of widening its column. */
-.seg.theme-cards button { display: flex; flex-direction: column; align-items: stretch; gap: 6px; min-width: 0; padding: 5px; border-radius: 9px; color: var(--muted); box-shadow: inset 0 0 0 1px var(--border); }
+.seg.theme-cards button { display: flex; flex-direction: column; align-items: stretch; gap: 6px; min-width: 0; padding: 5px; border-radius: 9px; color: var(--muted); box-shadow: inset 0 0 0 var(--hairline) var(--border); }
 .seg.theme-cards button:hover { background: var(--hover); color: var(--text); }
 .seg.theme-cards button.on { background: var(--accent-fill); color: var(--text-strong); box-shadow: inset 0 0 0 2px var(--accent); }
-.tc-name { overflow: hidden; padding: 0 2px; font-size: 12px; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.tc-name { overflow: hidden; padding: 0 2px; font-size: var(--body-size); text-align: left; text-overflow: ellipsis; white-space: nowrap; }
 .tc-win { display: flex; gap: 4px; width: 100%; height: 58px; padding: 4px; border: 1px solid var(--p-line); border-radius: 5px; background: var(--p-bg); }
 .tc-side { display: flex; flex: none; flex-direction: column; gap: 4px; width: 26px; padding: 4px; border-radius: 3px; background: var(--p-side); }
 .tc-side i { height: 3px; border-radius: 1px; background: var(--p-text); opacity: 0.6; }
@@ -214,4 +267,6 @@ select.field { padding-right: 6px; }
 .swatch { width: 18px; height: 18px; border-radius: 5px; }
 .swatch.on { outline: 2px solid var(--text); outline-offset: 2px; }
 .swatch.custom { position: relative; overflow: hidden; background: conic-gradient(#ff7b72, #f2cc60, #7ee787, #76e3ea, #79c0ff, #d2a8ff, #ff7b72); cursor: pointer; }
+.swatch.custom { display: flex; align-items: center; justify-content: center; color: var(--on-picture); }
+.swatch-pen { pointer-events: none; filter: drop-shadow(0 0 1px rgba(0, 0, 0, .7)); }
 .swatch.custom input { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; opacity: 0; cursor: pointer; }

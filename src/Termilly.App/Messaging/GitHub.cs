@@ -22,6 +22,12 @@ internal static partial class FromPage
         public static string Type => "github:rerunFailed";
     }
 
+    /// <summary>The user gives Termilly a star (js/giftstar.js).</summary>
+    internal sealed record GitHubStar(string? RequestId = null) : IPageMessage
+    {
+        public static string Type => "github:star";
+    }
+
     internal sealed record GitHubStatus(string? RequestId = null, string? Root = null) : IPageMessage
     {
         public static string Type => "github:status";

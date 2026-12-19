@@ -2,7 +2,11 @@
 // xterm.js terminals: one per tab, each bridged to a shell session on the host (keyed by tab id).
 
 import { PAGE, HOST } from './protocol.js';
-import { send, sendWithFiles, onHost, droppedPaths, platform, PLATFORM } from './host.js';
+import { fitScheduler, fitTerminal } from './terminalfit.js';
+import { keepRedrawScroll } from './scrollkeep.js';
+import { settling } from './sizesettling.js';
+import { isCovered } from './terminalcover.js';
+import { send, sendWithFiles, onHost, droppedPaths, platform, PLATFORM, mac } from './host.js';
 import {
   state, on, emit, wsById, activityChanged, agentChanged, COMMAND_DELAY, noteDir, persist, lastFolderOf, GROUPS, isSsh,
   isSshProfile, runningAgent, EVENTS,
@@ -12,28 +16,43 @@ import { promptStarted, inputStarted, commandStarted, commandEnded, commandRepor
 import { scanOutput, scanFrom, screenCleared } from './triggers.js';
 import { sizeTold } from './reprint.js';
 import { quotePaths } from './quoting.js';
+import { dropInChat } from './compactdrop.js';
 import { isWsl } from './filepaths.js';
 import { remoteReport, remoteHook, isRemoteHook, remotePrompt, watchRemote } from './remotehost.js';
 import { modal } from './dialogs.js';
 import { escapeHtml } from './ui.js';
 import { pasteNeedsConfirm, confirmProduction } from './environments.js';
 import { currentTheme, themeId, themeById, THEME_BASE } from './themes.js';
+import { brighterTerminal, TEXT_VAR, MAC_TEXT_STEP } from './textbrightness.js';
+import { scrollbarVars } from './scrollvars.js';
 import { clearTerminals } from './backgrounds.js';
 import { updateSettings } from './preferences.js';
 import { resumeCommand, attachFor } from './resume.js';
 import { noteRemotePrompt, noteRemoteCwd, leftRemote } from './remotecwd.js';
 import { AGENT_STATE, AGENT_SOURCE, PROFILE_ICON, PROMPT_TIMING } from './constants.js';
+import { afterInput, highestChoice } from './inboxanswered.js';
+import { screenRows } from './compactdrawer.js';
 import { find, field, PATH_DRAG, CLIP_DRAG } from './dom.js';
-import { continuesOnNextRow, atPrompt } from './buffer.js';
+import { invalidateLines, readLines, tailLines } from './scrollback.js';
+import { atPrompt } from './buffer.js';
 import { isResuming, resumeTyped, cancelResume, keptAgent, wasResumed, CANCEL_KEY } from './resuming.js';
 import { resumeStep } from './startuplog.js';
 import { agentKind, agentOfProgram } from './agentkinds.js';
 import { clipboardKey, wireClipboard, PASTE_LABEL } from './termclipboard.js';
-import { selectionKey } from './keyselect.js';
+import { selectionKey, isCmdA } from './keyselect.js';
+import { macTextKeyHook } from './mactextkeys.js';
 import { hoverMarkedLink, COPY_HINT } from './termlinks.js';
 import { cleanWebAddress } from './webaddress.js';
-import { wireGpu, dropGpu, applyGpu } from './gpu.js';
+import { wireGpu, dropGpu, applyGpu, noteGpuInteraction } from './gpu.js';
+import { wireLineInfo, resetLineInfo } from './lineinfo.js';
+import { wireScrollToEnd } from './scrolltoend.js';
 import { systemClipboard } from './sysclipboard.js';
+import { textOfBase64 } from './util.js';
+import { quiet, quietUntilFirstOutput, promptShown, TYPED_QUIET_MS } from './outputquiet.js';
+import { kittyReader, kittyQueryReply, NOTICE } from './kittynotify.js';
+import { wireAgentColors } from './agentcolors.js';
+import { programReported, programLeft, agentLeft } from './agentstatus.js';
+import { progressOf, sameProgress } from './progressreport.js';
 
 /**
  * A theme plugin's terminal colours (state.pluginThemes).
@@ -56,10 +75,17 @@ let pluginTheme = { key: null, theme: null };
 const chosenColors = () => state.settings.terminal.colors && state.pluginThemes.find(t => t.id === state.settings.terminal.colors);
 export const termTheme = () => {
   const chosen = chosenColors();
-  const key = chosen ? `${chosen.id}|${themeId()}` : null;
   document.documentElement.style.setProperty('--term-surface',
     (chosen || undefined)?.colors.background ?? '');
-  if (!chosen) return currentTheme().terminal;
+  const theme = chosen ? pluginTerminalTheme(chosen) : currentTheme().terminal;
+  // The compact view sits on the app's surface, not a plugin's terminal colour: there the stylesheet's own thumb shows.
+  for (const [name, value] of Object.entries(scrollbarVars(chosen ? {} : theme, RULER_WIDTH_PX))) document.documentElement.style.setProperty(name, value);
+  return theme;
+};
+
+/** The chosen theme plugin's terminal colours over its base theme's, made once per plugin and app theme. @param {any} chosen */
+function pluginTerminalTheme(chosen) {
+  const key = `${chosen.id}|${themeId()}`;
   if (pluginTheme.key !== key) {
     pluginTheme = {
       key,
@@ -67,7 +93,7 @@ export const termTheme = () => {
     };
   }
   return pluginTheme.theme;
-};
+}
 
 /**
  * Monospace fonts with a real bold face (from the host; null until it has looked). In a font without one,
@@ -124,6 +150,20 @@ function clearTheme(theme) {
   return clearThemes.get(theme);
 }
 
+/** The terminal colours with the terminals' text as bright as Settings › Appearance › Text says. */
+const shownTheme = () => brighterTerminal(termTheme(), (state.settings.terminal.textBrightness ?? 0) + (mac ? MAC_TEXT_STEP : 0), lightTerminal());
+
+/**
+ * The Terminal sample's colours in Settings: the terminal's text and dim text at a level, from its own colours (a
+ * plugin's may be light on a dark app), so the sample moves the way the terminals do.
+ * @param {number} level
+ * @returns {[string, string][]}
+ */
+export const terminalSampleColours = level => {
+  const theme = brighterTerminal(termTheme(), level, lightTerminal());
+  return /** @type {[string, string][]} */ ([[TEXT_VAR.text, theme.foreground], [TEXT_VAR.muted, theme.brightBlack ?? theme.foreground]]).filter(([, value]) => value);
+};
+
 /** Terminal options that come from Settings. */
 const settingsOptions = () => ({
   fontFamily: fontStack(state.settings.terminal.fontFamily),
@@ -133,7 +173,7 @@ const settingsOptions = () => ({
   cursorBlink: state.settings.terminal.cursorBlink,
   cursorStyle: state.settings.terminal.cursorStyle,
   scrollback: state.settings.terminal.scrollback,
-  theme: clearTerminals() ? clearTheme(termTheme()) : termTheme(),
+  theme: clearTerminals() ? clearTheme(shownTheme()) : shownTheme(),
   allowTransparency: clearTerminals(),
   minimumContrastRatio: lightTerminal() ? CONTRAST.light : CONTRAST.dark,
 });
@@ -238,6 +278,8 @@ const OSC = Object.freeze({
   notify: 777,
   /** iTerm2's: images, and Claude Code's hooks on a server (TermillyHook=). */
   iterm: 1337,
+  /** What a program is doing (programstatus.js). */
+  programStatus: 7501,
 });
 
 /** The option of a command mark (133;C) that carries its line, percent-encoded. */
@@ -248,13 +290,10 @@ const IMAGE_STORAGE_MB = 64;
 /** When a restored terminal scrolls to where it was: once the new shell has cleared its screen. */
 const RESTORED_SCROLL_AFTER_MS = 1500;
 
-/** The width of a terminal's overview ruler (the marks beside its scrollbar). */
+/** The width of a terminal's overview ruler (the marks of highlighted lines, beside its scrollbar). */
 const RULER_WIDTH_PX = 8;
 /** What an OSC 777 notification starts with (notify;title;body); other OSC 777 kinds are left alone. */
 const OSC_777_NOTIFY = 'notify';
-/** How long output is ignored after a shell starts (its start-up), and by default. */
-const STARTING_QUIET_MS = 2500;
-const QUIET_MS = 1200;
 /** How long after it starts a shell that has marked nothing yet counts as still starting. */
 const SHELL_STARTING_MS = 15_000;
 /** How long output has to settle on what looks like a prompt before an SSH terminal's command is typed. */
@@ -337,6 +376,7 @@ export function openTerminal(tab) {
   emit(EVENTS.terminalOpened, tab); // the change preview adds its Ctrl+click links (js/changes.js)
   wireInput(tab, term);
   wireNotifications(tab, term);
+  wireAgentColors(tab, term);
   wireShellReports(tab, term);
   wireProgramRequests(tab, term);
   wireOutputWatch(tab, term);
@@ -347,7 +387,9 @@ export function openTerminal(tab) {
     view?.then(() => { if (tab.resuming) resumeStep(tab.id, 'saved output written'); });
   }
   scanFrom(tab, term.buffer.normal.baseY + term.buffer.normal.cursorY); // old output isn't news for triggers
-  startShell(tab);
+  // A terminal whose worktree is still being made (js/worktreeopen.js) starts its shell there, once it is.
+  if (tab.placing) void tab.placing.then(() => { if (state.tabs.get(tab.id) === tab && tab.view?.term === term) startShell(tab); });
+  else startShell(tab);
   // The new shell clears its screen on start; once it has, scroll to where the terminal was. An agent's session that's
   // already back is at the end (resuming.js scrolled there), which stays.
   if (view) setTimeout(() => view.then(top => scrollRestored(term, wasResumed(tab) ? null : top)), RESTORED_SCROLL_AFTER_MS);
@@ -396,8 +438,15 @@ function createTerminal(tab) {
   // On the GPU while it's on screen (Settings › Appearance › GPU rendering).
   // Not while a phone or another computer gives it its size: fitting it to the pane would give the program its pane's
   // size again behind their back (a GPU context comes back after sleep or a lock), and they'd draw it garbled.
-  wireGpu(tab, term, () => { if (!tab.phoneSize) fit.fit(); });
+  const fitPane = () => {
+    if (tab.phoneSize) return;
+    if (tab.view?.term === term) fitTerminal(tab, false);
+    else fit.fit(); // initial fit before the view owns this terminal
+  };
+  wireGpu(tab, term, fitPane);
+  wireLineInfo(tab, term, fitPane);
   wireDropAndPaste(tab, term);
+  wireScrollToEnd(term);
   /** @type {TabView} */ (tab.view).term = term;
   /** @type {TabView} */ (tab.view).fit = fit;
   // No scrollbar while everything fits on screen (a new terminal): xterm would show a full-height slider.
@@ -448,6 +497,7 @@ function wireInput(tab, term) {
     }
   });
   term.onResize((/** @type {{ cols: number, rows: number }} */ { cols, rows }) => {
+    settling.resized(tab);
     clearTimeout(resizing.get(tab.id));
     resizing.set(tab.id, window.setTimeout(() => {
       resizing.delete(tab.id);
@@ -458,7 +508,10 @@ function wireInput(tab, term) {
       send(PAGE.resize, { id: tab.id, cols, rows });
     }, RESIZE_SETTLE_MS));
   });
-  term.attachCustomKeyEventHandler((/** @type {KeyboardEvent} */ e) => inputHook(tab, term, e) && clipboardKey(term, e) && selectionKey(term, e) && keyHandler(e));
+  // Cmd+A goes on to the menu bar: xterm's own would also take the empty rows under the prompt. macOS's text keys
+  // (Option+Left a word, Cmd+Left the line's start) reach the shell as it knows them.
+  term.attachCustomKeyEventHandler((/** @type {KeyboardEvent} */ e) => !(mac && isCmdA(e)) && inputHook(tab, term, e) && clipboardKey(term, e)
+    && selectionKey(term, e, mac) && (!mac || macTextKeyHook(term, e)) && keyHandler(e));
 }
 
 /**
@@ -487,8 +540,17 @@ function wireNotifications(tab, term) {
     alert([title, body].filter(Boolean).join(': '));
     return true;
   });
+  const kittyNotice = kittyReader();
   term.parser.registerOscHandler(OSC.kittyNotify, (/** @type {string} */ data) => {
-    alert(kittyNotification(data));
+    const notice = kittyNotice(data);
+    if (notice?.kind === NOTICE.text) alert(notice.text);
+    else if (notice?.kind === NOTICE.query && !tab.replaying) send(PAGE.input, { id: tab.id, data: kittyQueryReply(notice.id) });
+    return true;
+  });
+  // Its question (`?`: is this understood?) isn't answered: these agents report without it, and Claude Code, told yes,
+  // would stop marking its title.
+  term.parser.registerOscHandler(OSC.programStatus, (/** @type {string} */ data) => {
+    programReported(tab, data);
     return true;
   });
   term.onBell(() => {
@@ -502,8 +564,6 @@ function wireNotifications(tab, term) {
   });
 }
 
-const MAX_PERCENT = 100;
-
 /**
  * A program reported its progress (OSC 9;4): state 0 clears it, 1 is a percentage, 2 an error, 3 working, 4 paused.
  * True: the sequence was handled.
@@ -512,12 +572,16 @@ const MAX_PERCENT = 100;
  * @param {number} percent
  */
 function progressReported(tab, progressState, percent) {
-  const before = tab.progress?.state ?? 0;
-  tab.progress = progressState ? { state: progressState, percent: Math.min(MAX_PERCENT, percent) } : null;
+  const was = tab.progress;
+  const agentWas = tab.agent?.state;
+  tab.progress = progressOf(progressState, percent);
   // Claude Code clears its progress whenever it stops working, including when a prompt is denied or a turn
   // interrupted, which no hook reports. Stop (done) may come just before or after this.
-  if (!progressState && tab.agent?.state === AGENT_STATE.working) tab.agent.state = AGENT_STATE.idle;
-  activityChanged(tab, before !== progressState);
+  // An agent that speaks for itself (Copilot sends both) says when it stops.
+  if (!progressState && tab.agent?.state === AGENT_STATE.working && tab.agent.source !== AGENT_SOURCE.program) tab.agent.state = AGENT_STATE.idle;
+  // A repeat changes nothing: each change draws every terminal's title, the sidebar and the status bars again.
+  if (sameProgress(was, tab.progress) && tab.agent?.state === agentWas) return true;
+  activityChanged(tab, (was?.state ?? 0) !== progressState);
   return true;
 }
 
@@ -609,11 +673,13 @@ function wireProgramRequests(tab, term) {
  * @param {any} term xterm
  */
 function wireOutputWatch(tab, term) {
+  const redraw = keepRedrawScroll(term, () => settling.msLeft(tab));
   // Full-screen apps (vim, less) wait for the user, so a command running in one isn't shown as busy.
   term.buffer.onBufferChange(() => { if (tab.command) activityChanged(tab, true); });
   // Triggers and alerts (triggers.js) look at each line the output completes. A cleared screen (cls: CSI 2J or 3J)
   // starts over at its top, since everything below it is new.
   term.onWriteParsed(() => {
+    redraw.parsed();
     scanOutput(tab);
     // An SSH terminal's prompt shows its folder; the SFTP panel follows it.
     if (isSshProfile(state.profiles.find(p => p.id === tab.profile))) {
@@ -624,6 +690,7 @@ function wireOutputWatch(tab, term) {
     }
   });
   term.parser.registerCsiHandler({ final: 'J' }, (/** @type {number[]} */ params) => {
+    if (params[0] === ERASE_SCROLLBACK && runningAgent(tab)) redraw.beforeWipe();
     if (params[0] === ERASE_ALL || params[0] === ERASE_SCROLLBACK) screenCleared(tab);
     return false;
   });
@@ -633,8 +700,9 @@ function wireOutputWatch(tab, term) {
 export function startShell(tab) {
   if (tab.virtual) return; // a tmux pane: tmux runs its shell (tmux.js)
   const { term } = /** @type {TabView} */ (tab.view);
-  quiet(tab, STARTING_QUIET_MS);
+  quietUntilFirstOutput(tab);
   tab.startedAt = Date.now();
+  tab.hooksOn = state.settings.agents.integration;
   const ssh = isSsh(tab);
   // Where it was last (a restart, or the shell started again), else where it was opened. The host falls back to the
   // second when the first is gone, and says so (start:folder).
@@ -658,7 +726,7 @@ export function startShell(tab) {
 // The host noticed a terminal start or stop running a command (a child process of its shell).
 onHost(HOST.busy, m => {
   const tab = state.tabs.get(m.id);
-  if (!tab) return;
+  if (!tab || tab.ending) return;
   const before = tab.busy ?? null;
   const interactiveBefore = tab.interactive ?? null;
   tab.busy = m.busy ? m.name : null;
@@ -667,6 +735,8 @@ onHost(HOST.busy, m => {
   if (tab.start?.resumeSession && tab.start.done && agentOfProgram(interactiveBefore) && !agentOfProgram(tab.interactive)) {
     tab.start.resumeSession = null;
   }
+  // An agent whose program the host saw go (Copilot and Codex say nothing as they exit; one that crashed can't).
+  if (!tab.busy && tab.agent && agentOfProgram(interactiveBefore) === tab.agent.kind && agentOfProgram(tab.interactive) !== tab.agent.kind) agentLeft(tab);
   if (tab.busy !== before || tab.interactive !== interactiveBefore) activityChanged(tab, !before !== !tab.busy || !interactiveBefore !== !tab.interactive);
 });
 
@@ -723,6 +793,8 @@ export function holdStart(tab, until) {
  * @param {{ output?: any, command?: string | null, resumeSession?: string | null, resumeKind?: string | null, afterHost?: string | null, resumeFolder?: string | null }} fields
  */
 export function prepareStart(tab, fields) {
+  // Its conversation is there already: closed before the agent's next turn, it's kept all the same (agentsession.js).
+  if (fields.resumeSession) tab.resumedSession = fields.resumeSession;
   Object.assign(startOf(tab), Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined)));
 }
 
@@ -789,9 +861,12 @@ function waitForPrompt(tab) {
 
 /** @param {Tab} tab */
 export function restartShell(tab) {
+  if (tab.ending) return; // a new shell would hold the folder being removed
   tab.exited = false;
   clearActivity(tab);
   /** @type {TabView} */ (tab.view).term.reset();
+  invalidateLines(tab.view?.term);
+  resetLineInfo(tab);
   startShell(tab);
 }
 
@@ -823,13 +898,13 @@ function endCommand(tab) {
 
 /**
  * Something in the terminal asked for attention: a notification sequence or a bell. For agents without hooks
- * (Codex, Gemini CLI, any script) that's the only sign they're waiting. Where hooks report, they already said more,
+ * (Codex, Gemini CLI, any script) that's the only sign they're waiting. Where hooks or the agent itself report, they already said more,
  * so these are ignored there.
  * @param {Tab} tab
  * @param {string} message
  */
 export function agentAlert(tab, message) {
-  if (tab.agent?.source === AGENT_SOURCE.hooks) return;
+  if (tab.agent?.source === AGENT_SOURCE.hooks || tab.agent?.source === AGENT_SOURCE.program) return;
   const text = String(message).replace(/[\x00-\x1f\x7f]/g, ' ').trim().slice(0, MAX_ALERT_CHARS);
   tab.agent = { ...tab.agent, state: AGENT_STATE.attention, source: tab.agent?.source ?? AGENT_SOURCE.alert, message: text || null, at: Date.now() };
   agentChanged(tab);
@@ -838,18 +913,6 @@ export function agentAlert(tab, message) {
 /** Termilly's version, for XTVERSION replies (from the host's settings message). */
 let appVersion = '1.0.0';
 onHost(HOST.settings, m => { if (m.about?.version) appVersion = m.about.version; });
-
-/**
- * The text of an OSC 99 notification (kitty's: `key=value:…;payload`, base64 when e=1).
- * @param {string} data
- */
-function kittyNotification(data) {
-  const split = data.indexOf(';');
-  const meta = split < 0 ? '' : data.slice(0, split);
-  const payload = split < 0 ? data : data.slice(split + 1);
-  if (!/(^|:)e=1(:|$)/.test(meta)) return payload;
-  try { return new TextDecoder().decode(Uint8Array.from(atob(payload), c => c.charCodeAt(0))); } catch { return ''; }
-}
 
 /** Most an OSC 52 copy may carry (base64 characters, about 750 KB of text): more is ignored. */
 const CLIPBOARD_LIMIT = 1 << 20;
@@ -862,7 +925,7 @@ function clipboardWrite(data) {
   const split = data.indexOf(';');
   const encoded = split < 0 ? '' : data.slice(split + 1);
   if (!encoded || encoded === '?' || encoded.length > CLIPBOARD_LIMIT) return null;
-  try { return new TextDecoder().decode(Uint8Array.from(atob(encoded), c => c.charCodeAt(0))); } catch { return null; }
+  return textOfBase64(encoded);
 }
 
 /**
@@ -903,23 +966,20 @@ function linkHandler(tab) {
 /** A marked link to a web page, rather than a file. */
 const WEB_URI = /^https?:\/\//i;
 
-/** Keys that answer a permission prompt or question: Enter, Esc, or an option's number (not moving between options). */
-const ANSWER = /^(\r|\x1b|[1-9])$/;
-
 /**
- * What typing tells about an agent between its hooks. Answering a question or a permission prompt sends it back
- * to work (no hook reports that until the next tool; if the answer was "no", its progress report settles it).
- * Typing after "done" or an error means it's been seen.
+ * What typing tells about an agent between its hooks (js/inboxanswered.js afterInput).
  * @param {Tab} tab
  * @param {string} data
  */
 export function agentInput(tab, data) {
   const agent = tab.agent;
   if (!agent) return;
-  const before = agent.state;
-  if (before === AGENT_STATE.needsInput && ANSWER.test(data)) agent.state = AGENT_STATE.working;
-  else if (before === AGENT_STATE.done || before === AGENT_STATE.error || before === AGENT_STATE.attention) agent.state = AGENT_STATE.idle;
-  if (agent.state !== before) agentChanged(tab);
+  // A prompt's choices are read off the screen only while it asks: a number it doesn't have answers nothing.
+  const choices = agent.state === AGENT_STATE.needsInput && tab.view?.term ? highestChoice(screenRows(tab.view.term)) : undefined;
+  const changes = afterInput(agent, data, choices);
+  if (!changes) return;
+  Object.assign(agent, changes);
+  agentChanged(tab);
 }
 
 /**
@@ -943,8 +1003,9 @@ function runPendingCommand(tab) {
   // stays known here (for the next start) until its program exits.
   if (!resuming || agentKind(start.resumeKind).hookAtStart) start.resumeSession = null;
   send(PAGE.input, { id: tab.id, data: `${command}\r` });
+  quiet(tab, TYPED_QUIET_MS);
   if (resuming && tab.resuming) resumeStep(tab.id, 'command typed');
-  if (resuming) resumeTyped(tab, command); // typed again if it didn't take
+  if (resuming || tab.resuming) resumeTyped(tab, command); // a resume's typed again if it didn't take
 }
 
 /**
@@ -954,6 +1015,7 @@ function runPendingCommand(tab) {
  */
 function shellMark(tab, data) {
   const mark = data[0];
+  if (mark === 'A' || mark === 'B') promptShown(tab);
   if (tab.resuming && !tab.resuming.prompted && (mark === 'A' || mark === 'B')) {
     tab.resuming.prompted = true;
     resumeStep(tab.id, 'shell at its prompt');
@@ -963,6 +1025,7 @@ function shellMark(tab, data) {
   if (mark === 'A' && tab.start?.command) setTimeout(() => runPendingCommand(tab), AT_PROMPT_MS);
   if (mark === 'A' || mark === 'D') {
     tab.shellMarks = true;
+    programLeft(tab); // back at the shell: an agent that spoke for itself is gone
     if (mark === 'D') {
       const code = data.split(';')[1];
       commandEnded(tab, code === undefined || code === '' ? null : Number(code));
@@ -1019,10 +1082,11 @@ function wireDropAndPaste(tab, term) {
       return;
     }
     // Files and folders from the Files panel: it asks whether to copy them here or type their names.
-    if (e.dataTransfer?.getData(PATH_DRAG)) {
+    const panelPaths = e.dataTransfer?.getData(PATH_DRAG);
+    if (panelPaths) {
       e.preventDefault();
       e.stopPropagation();
-      emit(EVENTS.panelDrop, { tab, x: e.clientX, y: e.clientY });
+      if (!dropInChat(tab, panelPaths.split('\n'))) emit(EVENTS.panelDrop, { tab, x: e.clientX, y: e.clientY });
       return;
     }
     if (!e.dataTransfer?.files.length) return;
@@ -1093,7 +1157,7 @@ function checkPaste(tab, text) {
  * @param {string[]} paths
  */
 export async function typePaths(tab, paths) {
-  if (!paths.length || tab.exited) return;
+  if (!paths.length || tab.exited || dropInChat(tab, paths)) return;
   const profile = state.profiles.find(p => p.id === tab.profile);
   // A shell in WSL (`wsl` typed in PowerShell, a profile of the user's) takes paths as Linux has them, whatever its badge.
   const text = `${quotePaths(paths, isWsl(tab) ? PROFILE_ICON.wsl : profile?.shellIcon ?? profile?.icon)} `;
@@ -1140,13 +1204,14 @@ function confirmPaste(tab, text) {
   });
 }
 
+
 /**
- * Ignores output for a while (shell start-up, resize repaints) when deciding what counts as new.
+ * Ends a terminal's shell and leaves the terminal as it is, its Chat too, for what closes it a little later.
  * @param {Tab} tab
- * @param {number} [ms]
  */
-export function quiet(tab, ms = QUIET_MS) {
-  tab.quietUntil = Math.max(tab.quietUntil ?? 0, Date.now() + ms);
+export function endShell(tab) {
+  tab.ending = true;
+  send(PAGE.kill, { id: tab.id });
 }
 
 /** @param {Tab} tab */
@@ -1154,6 +1219,7 @@ export function disposeTerminal(tab) {
   held.delete(tab);
   send(PAGE.kill, { id: tab.id });
   dropGpu(tab);
+  invalidateLines(tab.view?.term);
   tab.view?.term?.dispose();
 }
 
@@ -1226,26 +1292,12 @@ export function scrolledBack(tab, lines) {
  * @returns {BufferLines}
  */
 export function bufferLines(tab, max = state.settings.terminal.scrollback) {
-  const term = tab.view?.term;
-  const buffer = term?.buffer.active;
-  if (!buffer) return [];
-  const rows = [];
-  const starts = [];
-  let joinNext = false;
-  for (let i = Math.max(0, buffer.length - max); i < buffer.length; i++) {
-    // Untrimmed, so a space that fell at the wrap point survives the join.
-    const text = buffer.getLine(i)?.translateToString(false) ?? '';
-    if (joinNext && rows.length) rows[rows.length - 1] += text;
-    else {
-      rows.push(text);
-      starts.push(i);
-    }
-    joinNext = continuesOnNextRow(buffer, i, term.cols);
-  }
-  const lines = rows.map(row => row.trimEnd());
-  while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
-  /** @type {BufferLines} */ (lines).rows = starts.slice(0, lines.length);
-  return lines;
+  return readLines(tab.view?.term, max);
+}
+
+/** @param {Tab} tab @param {number} count */
+export function lastLines(tab, count) {
+  return tailLines(tab.view?.term, state.settings.terminal.scrollback, count);
 }
 
 // A theme plugin came or went: its terminal colours with it. The window's background came or went behind them.
@@ -1283,22 +1335,50 @@ on(EVENTS.workspaces, () => {
   for (const tab of state.tabs.values()) {
     const term = tab.view?.term;
     const lines = scrollbackFor(tab);
-    if (term && term.options.scrollback !== lines) term.options.scrollback = lines;
+    if (term && term.options.scrollback !== lines) {
+      term.options.scrollback = lines;
+      invalidateLines(term);
+    }
   }
 });
 
 /** Called when Windows switches between light and dark app mode (matters for the "system" theme). */
 export { onSystemThemeChange } from './themes.js';
 
-let fitFrame = 0;
-
-/** Refits every open terminal to its pane on the next frame (cheap; many calls in a frame fit once). */
+/**
+ * Refits the open terminals to their panes: those in sight on the next frame, the rest once the size settles (many
+ * calls in a frame fit once; js/terminalfit.js). One a phone shows keeps the phone's size (js/phone.js).
+ */
 export function scheduleFit() {
-  cancelAnimationFrame(fitFrame);
-  fitFrame = requestAnimationFrame(() => {
-    // One a phone shows keeps the phone's size (js/phone.js).
-    for (const tab of state.tabs.values()) if (!tab.phoneSize) tab.view?.fit?.fit();
-  });
+  fitSoon();
+}
+// Made on first use, once the page has its window and state.
+let fitter = /** @type {ReturnType<typeof fitScheduler> | null} */ (null);
+/** @param {Set<string>} [scope] Only the panes under the divider while dragging. */
+export function fitSoon(scope) {
+  noteGpuInteraction();
+  (fitter ??= fitScheduler({
+    tabs: () => [...state.tabs.values()].filter(tab => !tab.phoneSize),
+    inSight: shownNow,
+    waits: isCovered,
+    fit: fitTerminal,
+    frame: f => requestAnimationFrame(f),
+    cancelFrame: n => cancelAnimationFrame(n),
+    later: (f, ms) => window.setTimeout(f, ms),
+    cancelLater: n => clearTimeout(n),
+    now: () => performance.now(),
+  }))(scope);
+}
+
+/**
+ * Whether a terminal shows: in the workspace in front, in a window of its own, or on a team run's page.
+ * @param {Tab} tab
+ */
+function shownNow(tab) {
+  const el = tab.view?.term?.element;
+  if (el?.checkVisibility) return el.checkVisibility({ visibilityProperty: true });
+  return tab.wsId === state.activeId || !!tab.detached;
 }
 
 window.addEventListener('resize', scheduleFit);
+

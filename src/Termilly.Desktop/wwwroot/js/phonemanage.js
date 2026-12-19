@@ -6,13 +6,14 @@
 
 import { PAGE, HOST } from './protocol.js';
 import { send, onHost } from './host.js';
-import { state, emit, persist, wsById, tabsOf, tabTitle, isRemoteProfile, newId, GROUPS, EVENTS } from './store.js';
+import { state, emit, persist, wsById, tabsOf, tabTitle, nameToKeep, isRemoteProfile, newId, GROUPS, EVENTS } from './store.js';
 import { newTab, closeTab, moveTab } from './panes.js';
+import { IN_A_RUN } from './closeterminal.js';
 import { connections, connectionError, IDENTITY } from './ssh.js';
 import { updateSettings } from './preferences.js';
 import { isProduction } from './environments.js';
 import { PROFILE_ID_PREFIX } from './constants.js';
-import { agentMarkHtml, BADGE_SIZE } from './ui.js';
+import { badgeMarkHtml, BADGE_SIZE } from './ui.js';
 import { setNote, NOTE_KIND } from './notes.js';
 import { clear } from './inbox.js';
 import { createWorkspace, closeWorkspace, START_WITH } from './workspaces.js';
@@ -20,6 +21,8 @@ import { showToast } from './toasts.js';
 import { TODO_DO } from './phonetodo.js';
 import { SCHEDULE_DO } from './phoneschedules.js';
 
+/** What an ask for a workspace that's no longer there gets back. */
+const WORKSPACE_GONE = 'That workspace is gone.';
 /** What a phone may ask (the message's "action"). */
 const ACTION = Object.freeze({ open: 'open', close: 'close', newWorkspace: 'newWorkspace', closeWorkspace: 'closeWorkspace', rename: 'rename', move: 'move', addHost: 'addHost', note: 'note', clearNote: 'clearNote' });
 /** The longest a terminal's name and a folder typed on the phone may be. */
@@ -34,7 +37,7 @@ const PINNED_FIRST = Number.MAX_SAFE_INTEGER;
 /**
  * The places a phone can open a terminal on, in the PC's order: its shells, then the remote ones (pinned, then
  * recently used, then by name, as the sidebar's Remote section has them).
- * @param {(icon: string) => string} badgeOf The badge's text for a profile's icon (js/phone.js).
+ * @param {(icon: string) => string} badgeOf The badge's text for an icon without a picture (js/phone.js).
  */
 export function placesForPhone(badgeOf) {
   const pinned = new Set(state.settings.uiState.remotePinned ?? []);
@@ -43,7 +46,7 @@ export function placesForPhone(badgeOf) {
   const shells = state.profiles.filter(p => !isRemoteProfile(p));
   const remote = state.profiles.filter(isRemoteProfile).sort((a, b) => rank(b) - rank(a) || a.name.localeCompare(b.name));
   return [...shells, ...remote].map(p => ({
-    id: p.id, name: p.name, description: p.description ?? '', icon: p.icon, badge: badgeOf(p.icon), mark: agentMarkHtml(p.icon, BADGE_SIZE.large) || null,
+    id: p.id, name: p.name, description: p.description ?? '', icon: p.icon, badge: badgeOf(p.icon), mark: badgeMarkHtml(p.icon, BADGE_SIZE.large) || null,
     source: p.source ?? '',
     remote: isRemoteProfile(p), production: isProduction(/** @type {Tab} */ ({ profile: p.id, tags: p.tags ?? [] })),
   }));
@@ -67,8 +70,9 @@ function terminalOf(m) {
 function open(m) {
   const profile = state.profiles.find(p => p.id === m.profile);
   if (!profile) throw new Error('That shell or host isn\'t on the PC any more.');
-  const ws = wsById(String(m.ws ?? '')) ?? wsById(state.activeId);
-  if (!ws) throw new Error('That workspace is gone.');
+  // In the workspace asked for, never another when it's gone; the one in front when none is named.
+  const ws = m.ws ? wsById(String(m.ws)) : wsById(state.activeId);
+  if (!ws) throw new Error(WORKSPACE_GONE);
   const cwd = typeof m.cwd === 'string' && m.cwd.trim() ? m.cwd.trim().slice(0, MAX.folder) : null;
   const name = typeof m.name === 'string' ? m.name.trim().slice(0, MAX.name) || null : null;
   const tab = newTab({ profile: profile.id, wsId: ws.id, cwd, name });
@@ -93,6 +97,7 @@ function leaveTrace(what) {
 /** @param {Record<string, any>} m */
 function closeTerminal(m) {
   const tab = terminalOf(m);
+  if (tab.team) throw new Error(IN_A_RUN);
   const ws = wsById(tab.wsId);
   tab.closedBy = whoAsked(m);
   leaveTrace(`${whoAsked(m)} closed ${tabTitle(tab)} in ${ws?.name ?? ''}`);
@@ -113,7 +118,7 @@ function openWorkspace(m) {
 /** @param {Record<string, any>} m */
 function shutWorkspace(m) {
   const ws = wsById(String(m.ws ?? ''));
-  if (!ws) throw new Error('That workspace is gone.');
+  if (!ws || ws.team) throw new Error(WORKSPACE_GONE);
   for (const tab of tabsOf(ws)) tab.closedBy = whoAsked(m);
   leaveTrace(`${whoAsked(m)} closed the workspace ${ws.name}`);
   closeWorkspace(ws);
@@ -123,8 +128,7 @@ function shutWorkspace(m) {
 /** @param {Record<string, any>} m */
 function rename(m) {
   const tab = terminalOf(m);
-  const name = String(m.name ?? '').trim().slice(0, MAX.name);
-  tab.name = name || null; // empty: back to the shell's own name
+  tab.name = nameToKeep(tab, String(m.name ?? '').trim().slice(0, MAX.name));
   persist();
   emit(EVENTS.tab, tab);
   return {};
@@ -133,7 +137,7 @@ function rename(m) {
 /** @param {Record<string, any>} m */
 function move(m) {
   const tab = terminalOf(m);
-  if (!wsById(String(m.ws ?? ''))) throw new Error('That workspace is gone.');
+  if (!wsById(String(m.ws ?? ''))) throw new Error(WORKSPACE_GONE);
   moveTab(tab, String(m.ws));
   return {};
 }

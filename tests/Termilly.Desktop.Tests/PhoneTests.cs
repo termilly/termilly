@@ -95,6 +95,24 @@ public sealed class PhoneTests : IDisposable
     public void Alerts_go_only_to_known_push_services(string endpoint, bool allowed) =>
         Assert.Equal(allowed, PhoneAppApi.IsPushService(endpoint));
 
+    // ---- Answers to an agent ----
+
+    [Theory]
+    [InlineData("approve", true)]
+    [InlineData("always", true)]
+    [InlineData("reject", true)]
+    [InlineData("reply", true)]
+    [InlineData("allowAll", true)] // "Allow all from now on": the page turns the terminal's flag on
+    [InlineData("type rm -rf", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void A_phone_may_send_only_the_known_answers(string? choice, bool allowed) =>
+        Assert.Equal(allowed, Features.PhoneHandler.CanAnswer(choice, ""));
+
+    [Fact]
+    public void A_reply_too_long_is_refused() =>
+        Assert.False(Features.PhoneHandler.CanAnswer("reply", new string('x', 4001)));
+
     // ---- Agent alerts ----
 
     [Theory]
@@ -124,6 +142,17 @@ public sealed class PhoneTests : IDisposable
         Assert.DoesNotContain("ghp_aaaa", alert["body"]!.GetValue<string>());
         Assert.True(alert["body"]!.GetValue<string>().Length <= 180);
         Assert.Equal("t1", alert["tag"]!.GetValue<string>());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void An_alert_told_again_says_so_to_the_phone(bool hideDetails)
+    {
+        var news = new Messaging.FromPage.PhoneAlert("t1", "needs-input", "Still needs you: api", "Allow Bash?");
+
+        Assert.False(Features.PhoneHandler.AlertFor(news, hideDetails)["again"]!.GetValue<bool>());
+        Assert.True(Features.PhoneHandler.AlertFor(news with { Again = true }, hideDetails)["again"]!.GetValue<bool>());
     }
 
     [Fact]
@@ -241,6 +270,13 @@ public sealed class PhoneTests : IDisposable
     [InlineData("100.128.0.1", false)]
     public void Only_private_addresses_count_as_the_local_network(string address, bool isPrivate) =>
         Assert.Equal(isPrivate, PhoneServer.IsPrivate(IPAddress.Parse(address)));
+
+    [Theory]
+    [InlineData("DESKTOP-1", "desktop-1.local")]
+    [InlineData("Anas-iMac.local", "anas-imac.local")] // a Mac's name has it already
+    [InlineData("anas-imac.lan", "anas-imac.local")] // a name with the router's domain
+    public void The_name_on_the_local_network_is_the_computers_with_one_local(string hostName, string name) =>
+        Assert.Equal(name, PhoneServer.NetworkName(hostName));
 
     [Theory]
     [InlineData("192.168.0.5", "195.82.43.128,192.168.0.5")] // a private one first
@@ -384,6 +420,69 @@ public sealed class PhoneTests : IDisposable
         using var stranger = Socket(authority, "termilly=not-a-token");
         await Assert.ThrowsAnyAsync<WebSocketException>(() => stranger.ConnectAsync(new Uri(server.AppUrl.Replace("https", "wss") + "api/live"), CancellationToken.None));
     }
+
+    /// <summary>The certificate names this PC and 127.0.0.1, not localhost: as the plain name Settings says to type, or a tunnel.</summary>
+    [Fact]
+    public async Task A_computer_pairs_and_connects_by_a_name_the_certificate_doesnt_have()
+    {
+        using var authority = _store.Authority("TESTPC");
+        using var server = Start(authority);
+        var address = $"localhost:{new Uri(server.AppUrl).Port}";
+
+        var pc = await PcConnection.PairAsync(address, _store.OfferCode(), "LAPTOP", null, CancellationToken.None);
+        using var live = await PcConnection.ConnectAsync(pc, CancellationToken.None);
+
+        Assert.Equal(address, pc.Address);
+        Assert.Equal(WebSocketState.Open, live.State);
+    }
+
+    [Fact]
+    public async Task A_paired_computer_is_trusted_by_its_own_authority_only()
+    {
+        using var authority = _store.Authority("TESTPC");
+        using var server = Start(authority);
+        var pc = await PcConnection.PairAsync($"127.0.0.1:{new Uri(server.AppUrl).Port}", _store.OfferCode(), "LAPTOP", null, CancellationToken.None);
+        using var other = PhoneCertificates.CreateAuthority("OTHER");
+
+        var posing = pc with { Authority = Convert.ToBase64String(PhoneCertificates.AuthorityFile(other)) };
+
+        await Assert.ThrowsAsync<WebSocketException>(() => PcConnection.ConnectAsync(posing, CancellationToken.None));
+    }
+
+    [Theory]
+    [InlineData("HTTP/1.1 200 OK\r\nContent-Length: 5\r\nConnection: close\r\n\r\nhello")] // another web server
+    [InlineData("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")]
+    [InlineData("not http at all\r\n\r\n")]
+    public async Task Pairing_with_something_that_isnt_Termilly_says_so(string answer)
+    {
+        using var listener = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var answered = Task.Run(async () =>
+        {
+            using var client = await listener.AcceptTcpClientAsync();
+            var stream = client.GetStream();
+            await stream.ReadAtLeastAsync(new byte[1024], 1);
+            await stream.WriteAsync(Encoding.ASCII.GetBytes(answer));
+        });
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            PcConnection.PairAsync($"127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}", "ABCD1234", "LAPTOP", null, CancellationToken.None));
+
+        Assert.Contains(answer.StartsWith("HTTP", StringComparison.Ordinal) ? "another program answers there" : "Couldn’t reach Termilly at 127.0.0.1", error.Message);
+        await answered;
+    }
+
+    [Theory]
+    [InlineData("192.168.0.108", "192.168.0.108:8765")]
+    [InlineData("desktop", "desktop:8765")]
+    [InlineData("desktop.local:9000", "desktop.local:9000")]
+    [InlineData("https://desktop.local:8765/", "desktop.local:8765")]
+    [InlineData("desktop.local:443", "desktop.local:443")] // https's own port, typed
+    [InlineData("desktop:70000", null)]
+    [InlineData("two words", null)]
+    [InlineData(" ", null)]
+    public void An_address_has_the_usual_port_unless_one_is_typed(string typed, string? address) =>
+        Assert.Equal(address, PcConnection.AddressOf(typed));
 
     [Fact]
     public async Task A_phone_unpairs_itself_and_is_a_stranger_after()

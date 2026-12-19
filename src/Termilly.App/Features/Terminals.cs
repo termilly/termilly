@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.Json;
 using Termilly.Desktop.Messaging;
 using Termilly.Desktop.Services;
@@ -14,8 +15,13 @@ internal sealed class TerminalHandler(
     AgentMonitor agents, ActivityWatcher activity, TmuxClients tmux, EarlyShells early, BackgroundTasks tasks) : IMessageHandler
 {
 
+    private readonly ConcurrentDictionary<string, OutputWindow> _outputs = new();
+
     public void Register(MessageRouter router)
     {
+        terminals.Closed += FinishOutput;
+        terminals.Restarting += FinishOutput;
+        router.On<FromPage.Parsed>(m => _outputs.GetValueOrDefault(m.Id)?.Parsed(m.Sequence));
         router.On<FromPage.Start>(m => Start(m.Id, m.Profile, m.Cwd, m.Cols, m.Rows, Variables(m.Env), m.FallbackCwd));
         router.On<FromPage.Input>(m => Type(m.Id, m.Data ?? ""));
         router.On<FromPage.Resize>(m => terminals.Resize(m.Id, m.Cols, m.Rows));
@@ -83,6 +89,7 @@ internal sealed class TerminalHandler(
             }
             catch (Exception ex)
             {
+                FinishOutput(id);
                 page.Post(new ToPage.Error(id, ex.Message));
             }
         }
@@ -121,7 +128,7 @@ internal sealed class TerminalHandler(
     private void TakeOver(string id, EarlyShell shell, int cols, int rows)
     {
         terminals.Resize(id, cols, rows);
-        shell.Take(data => Printed(id, data), data => Replayed(id, data), code => page.Post(new ToPage.Exit(id, code)));
+        shell.Take(BeginOutput(id), data => Replayed(id, data), code => Ended(id, code));
         StartupLog.Mark($"shell {id} taken over from the early start");
     }
 
@@ -132,7 +139,7 @@ internal sealed class TerminalHandler(
     private void Launch(string id, string? profileId, string? cwd, int cols, int rows, Dictionary<string, string>? variables, string? fallbackCwd, EarlyShell? early)
     {
         var profile = profiles.Find(profileId);
-        terminals.Starting(id, profile);
+        var start = terminals.Starting(id, profile);
         // A profile's own folder wins over the workspace's. A folder deleted since (outside Termilly) gives way to the
         // next one, else the home folder, and the page says so above the prompt.
         // A WSL terminal's Linux folder goes to wsl.exe (--cd), not to Windows (WslFolders).
@@ -149,8 +156,8 @@ internal sealed class TerminalHandler(
         {
             commandLine = WslFolders.StartingIn(commandLine, linuxFolder);
         }
-        Action<string> output = early is null ? data => Printed(id, data) : early.Print;
-        Action<int> ended = early is null ? code => page.Post(new ToPage.Exit(id, code)) : early.Exited;
+        Action<string> output = early is null ? BeginOutput(id) : early.Print;
+        Action<int> ended = early is null ? code => Ended(id, code) : early.Exited;
 
         // COM ports and network consoles are byte streams, not processes in a pseudo terminal.
         if (ByteStream(profile, output) is { } stream)
@@ -162,17 +169,42 @@ internal sealed class TerminalHandler(
         var (session, pid) = StartShell(id, new PtyOptions(commandLine, cols, rows, folder, environment), output, data => Replayed(id, data), (code, exitedPid) =>
         {
             terminals.Exited(id, exitedPid);
-            ended(code);
+            // A shell started over in place (Restart, Reconnect) ends after its successor began: not news to the page.
+            if (terminals.IsLatest(start))
+            {
+                ended(code);
+            }
         });
         early?.Session = session;
         StartupLog.Mark($"shell {id} ({profile.Name}, {session.GetType().Name}{(early is null ? "" : ", early")}) in {took.ElapsedMilliseconds} ms");
         terminals.Started(id, session, pid);
     }
 
-    private void Printed(string id, string data)
+    private Action<string> BeginOutput(string id)
     {
-        page.Post(new ToPage.Output(id, data));
-        terminals.Print(id, data);
+        // Phones resync from the page's screen. Don't let them consume buffered
+        // text before that text has been posted to the page.
+        var output = new OutputWindow(id, message =>
+        {
+            page.Post(message);
+            terminals.Print(id, message.Data);
+        });
+        _outputs[id] = output;
+        return output.Write;
+    }
+
+    private void FinishOutput(string id)
+    {
+        if (_outputs.TryRemove(id, out var output))
+        {
+            output.Dispose();
+        }
+    }
+
+    private void Ended(string id, int code)
+    {
+        FinishOutput(id);
+        page.Post(new ToPage.Exit(id, code));
     }
 
     /// <summary>A kept shell's missed output, drawn again: not news, so the page doesn't answer or announce it.</summary>
@@ -257,6 +289,7 @@ internal sealed class TerminalHandler(
         _ = host.ShutDown();
         foreach (var id in hosted)
         {
+            FinishOutput(id);
             page.Post(new ToPage.Exit(id, HostedSession.EndedCode, Ended: true));
         }
     }

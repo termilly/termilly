@@ -79,6 +79,8 @@ internal static partial class WorkspaceLayout
         public const string Active = "active";
         public const string Description = "description";
         public const string Enter = "enter";
+        public const string Kind = "kind";
+        public const string Fill = "fill";
     }
 
     /// <summary>A split's directions: side by side, or one above the other.</summary>
@@ -112,21 +114,6 @@ internal static partial class WorkspaceLayout
             return new(null, warnings);
         }
         return Normalize(top, baseDirectory, warnings);
-    }
-
-    /// <summary>
-    /// The snippets: list of a YAML file (a repository's .termilly/snippets.yml, or a layout's), checked as a layout's
-    /// are; none when the file has none.
-    /// </summary>
-    public static IReadOnlyList<RepoSnippet> SnippetsOf(string yaml, List<string> warnings)
-    {
-        if (!TryLoad(yaml, warnings, out var root) || root is not JsonObject top || top[Keys.Snippets] is not JsonArray list)
-        {
-            return [];
-        }
-        return [.. Snippets(list, warnings).OfType<JsonObject>().Select(s => new RepoSnippet(
-            s[Keys.Name]?.ToString() ?? "", s[Keys.Command]?.ToString() ?? "", s[Keys.Description]?.ToString(),
-            s[Keys.Enter] is JsonValue enter && enter.TryGetValue<bool>(out var press) ? press : null))];
     }
 
     /// <summary>A YAML file as JSON (null when it's empty); false, with why in the warnings, when it isn't valid.</summary>
@@ -202,32 +189,6 @@ internal static partial class WorkspaceLayout
             result[Keys.Snippets] = kept;
         }
         return new(result, warnings);
-    }
-
-    /// <summary>Saved commands the team shares (js/snippets.js): name and command, optionally a description and enter: false.</summary>
-    private static JsonArray Snippets(JsonArray snippets, List<string> warnings)
-    {
-        var list = new JsonArray();
-        foreach (var s in snippets.OfType<JsonObject>().Take(MaxSnippets))
-        {
-            if (Text(s, Keys.Command) is not { Length: > 0 } command)
-            {
-                warnings.Add("A snippet without a command is left out.");
-                continue;
-            }
-            var snippet = new JsonObject { [Keys.Name] = Text(s, Keys.Name) ?? command, [Keys.Command] = command };
-            if (Text(s, Keys.Description) is { } description)
-            {
-                snippet[Keys.Description] = description;
-            }
-            // YAML gives "false" as text; JSON from the page as a boolean.
-            if (bool.TryParse(s[Keys.Enter]?.ToString(), out var press))
-            {
-                snippet[Keys.Enter] = press;
-            }
-            list.Add(snippet);
-        }
-        return list;
     }
 
     private static JsonObject? Row(List<JsonObject> panes) => panes.Count switch

@@ -31,4 +31,28 @@ public sealed class SoundSettingsTests
     [Fact]
     public void A_blank_output_device_means_the_systems_default() =>
         Assert.Null(new NotificationSettings { SoundDevice = "  " }.Normalize().SoundDevice);
+
+    [Fact]
+    public void The_notification_center_always_takes_a_terminals_news_until_told_not_to() =>
+        Assert.Equal(SettingValues.CenterWhen.Always, new NotificationSettings().Normalize().CenterWhen);
+
+    [Theory]
+    [InlineData("terminal", "terminal")]
+    [InlineData("workspace", "workspace")]
+    [InlineData("app", "app")]
+    [InlineData("sometimes", "always")]
+    public void When_the_notification_center_takes_news_is_one_of_its_choices(string when, string kept) =>
+        Assert.Equal(kept, new NotificationSettings { CenterWhen = when }.Normalize().CenterWhen);
+
+    [Fact]
+    public void Sounds_play_while_the_workspace_isnt_in_focus_until_told_otherwise() =>
+        Assert.Equal(SettingValues.CenterWhen.Workspace, new NotificationSettings().Normalize().SoundWhen);
+
+    [Theory]
+    [InlineData("always", "always")]
+    [InlineData("terminal", "terminal")]
+    [InlineData("app", "app")]
+    [InlineData("sometimes", "workspace")]
+    public void When_sounds_play_is_one_of_the_notification_centers_choices(string when, string kept) =>
+        Assert.Equal(kept, new NotificationSettings { SoundWhen = when }.Normalize().SoundWhen);
 }

@@ -15,44 +15,50 @@
 :root[data-corners="round"] body:not(.maximized) { border-radius: var(--radius); contain: paint; }
 :root[data-corners="round"] body:not(.maximized)::after { border-radius: var(--radius); }
 
-/* macOS: the host rounds the windows' corners (MacWindows; square while maximized), and the 1px frame follows them. */
+/* macOS: the system's own font smoothing, as native apps have: it thickens strokes onto whole pixels, which keeps
+   small text sharp on 1x screens (antialiased draws it thin and grey there). */
+:root[data-os="mac"] body { -webkit-font-smoothing: auto; }
+/* macOS doesn't fit letters to pixels: whole-pixel sizes keep their edges on the grid, and a step up reads as
+   Windows' does at the smaller size. */
+:root[data-os="mac"] { --title-size: 13px; --detail-size: 11px; }
+
+/* macOS: the host rounds the windows' corners (MacWindows; square in full screen), and the 1px frame follows them. */
 :root[data-os="mac"] body:not(.maximized)::after { border-radius: var(--radius); }
 
-/* macOS: the traffic lights (js/macwindow.js) at the start of the title bar and of a detached window's header: red,
-   yellow and green circles whose signs show while the pointer is over them, grey while the window isn't in front. */
-:root[data-os="mac"] .mac-lights { align-items: center; gap: 8px; }
-:root[data-os="mac"] #titlebar .mac-lights { margin: 0 14px 0 12px; }
+/* macOS: the system's traffic lights sit over the start of the title bar and of a detached window's header (the host's
+   MacTitleBar puts them 20pt in, whatever the zoom); the page's own buttons stay there unseen, for the red light to
+   click (js/macwindow.js). Their room ends 72pt from the window's left, past the 8px padding before it. In full screen
+   the lights show in the bar that slides down instead, so no room is kept. The system's frame resizes the windows. */
+:root[data-os="mac"] .mac-lights { flex: none; width: calc(72px * 100 / var(--app-zoom, 100) - 8px); }
+:root[data-os="mac"] .mac-lights button { display: none; }
+:root[data-os="mac"] #titlebar .mac-lights { margin: 0 14px 0 0; }
+:root[data-os="mac"] body.maximized #titlebar .mac-lights { display: none; }
 :root[data-os="mac"] #titlebar .tb-right > .separator:last-child { display: none; }
-:root[data-os="mac"] .detached-window .mac-lights { flex: none; margin: 0 10px 0 4px; }
-:root[data-os="mac"] .mac-lights button {
-  width: 12px; height: 12px; padding: 0; border-radius: 50%;
-  box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.2); color: transparent; transition: none;
-}
-:root[data-os="mac"] .mac-lights button[data-window="close"],
-:root[data-os="mac"] .mac-lights button[data-window="close"]:hover { background: #ff5f57; }
-:root[data-os="mac"] .mac-lights button[data-window="minimize"],
-:root[data-os="mac"] .mac-lights button[data-window="minimize"]:hover { background: #febc2e; }
-:root[data-os="mac"] .mac-lights button[data-window="maximize"],
-:root[data-os="mac"] .mac-lights button[data-window="maximize"]:hover { background: #28c840; }
-:root[data-os="mac"] .mac-lights:hover button { color: rgb(0 0 0 / 0.55); }
-:root[data-os="mac"] .mac-lights button:active { filter: brightness(0.82); }
-:root[data-os="mac"] body.window-inactive .mac-lights:not(:hover) button { background: var(--border-strong); box-shadow: none; }
-:root[data-os="mac"] .mac-lights svg { width: 12px; height: 12px; stroke-width: 1.2; }
-:root[data-os="mac"] .mac-lights svg .fill { fill: currentColor; stroke: none; }
+:root[data-os="mac"] .detached-window .mac-lights { margin: 0 10px 0 0; }
+:root[data-os="mac"] .edge { display: none; }
 
-/* Start-up loader (Linux; js/loader.js). Matches the one the Windows window draws: the logo over a typed
-   "Loading..." and a blinking caret, on the page's background. */
+/* macOS: the title bars look like the system's, whose toolbars have no lines between buttons: the dividers go, and
+   the buttons they set apart stand together. */
+:root[data-os="mac"] :is(#titlebar .separator, .detached-controls > .separator) { display: none; }
+:root[data-os="mac"] :is(.tool-group + .toolbar:not(.tool-group), .toolbar:not(.tool-group) + .tool-group)::before { width: 0; height: 0; margin: 0; background: none; }
+/* A window not in use greys its title bar's buttons and icons, as the system greys its lights (js/macwindow.js marks
+   the main window, js/windows.js a window of its own). Its title already dims. */
+:root[data-os="mac"] #titlebar :is(.tool, .searchbox, .crumb, .brand),
+:root[data-os="mac"] body.detached-window :is(.pane-header, .files-head, .set-head) :is(button, .title-icon, .cw-sub) { transition: opacity 0.12s; }
+:root[data-os="mac"] body.window-inactive #titlebar :is(.tool, .searchbox, .crumb, .brand),
+:root[data-os="mac"] body.detached-window:not(.window-active) :is(.pane-header, .files-head, .set-head) :is(button, .title-icon, .cw-sub) { opacity: 0.5; }
+
+/* Start-up loader (Linux and macOS; js/loader.js). Matches the one the Windows window draws: the logo over a short
+   line that fills as the start gets on, on the page's background. */
 #loader {
   position: fixed; inset: 0; z-index: 3000;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   background: var(--bg); cursor: default; -webkit-user-select: none; user-select: none;
 }
 #loader[hidden] { display: none; }
+/* The first terminal is up (js/startupline.js): it fades over the page, which already takes the pointer. */
+#loader.leaving { opacity: 0; pointer-events: none; transition: opacity 0.16s linear; }
+#loader.leaving .loader-fill { transition-duration: 0.16s; }
 #loader img { margin-bottom: 14px; }
-/* Sized for the full "Loading..." so typing grows rightwards instead of re-centring on every letter. */
-/* As wide as "Loading..." and its caret (the hidden copy), centred under the mark; the typed line grows from its left. */
-.loader-line { display: grid; font: 15px var(--ui-font); color: var(--text); }
-.loader-size, .loader-typed { grid-area: 1 / 1; display: flex; align-items: center; white-space: nowrap; }
-.loader-size { visibility: hidden; }
-.loader-caret { width: 2px; height: 17px; margin-left: 2px; background: var(--accent); animation: loader-caret 1.1s steps(1) infinite; }
-@keyframes loader-caret { 50% { opacity: 0; } }
+.loader-track { width: 96px; height: 2px; background: var(--border-strong); }
+.loader-fill { width: 0; height: 100%; background: var(--accent); transition: width 0.35s ease-out; }
