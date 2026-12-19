@@ -1,6 +1,7 @@
 // @ts-check
 // A workspace's layer: the element its terminals' panes are in (js/panes.js makes them). Every workspace stays laid
-// out and only the one in front shows, so what's drawn in the others can wait until they do.
+// out and only the one in front shows, so what's drawn in the others can wait until they do. Going to another one,
+// the new one grows into place while the one left fades away (css/panes.css).
 
 import { WORKSPACE_ID } from './dom.js';
 
@@ -8,6 +9,39 @@ import { WORKSPACE_ID } from './dom.js';
 export const WS_LAYER = 'ws-layer';
 /** The class of the one in front. */
 export const ACTIVE_LAYER = 'active';
+/** The class of the one just left, while it fades away under the one coming in. */
+export const LEAVING_LAYER = 'leaving';
+
+/**
+ * Puts a workspace's layer in front. Animated, the one that was in front stays in sight while it fades away (until its
+ * animation ends, see stopLeaving); a layer still fading from the switch before goes at once, so going through several
+ * quickly never piles them up.
+ * @param {Iterable<[string, HTMLElement]>} layers each workspace's id and layer
+ * @param {string} id the workspace coming in
+ * @param {boolean} animated false to show it with nothing leaving
+ */
+export function bringToFront(layers, id, animated) {
+  for (const [wsId, layer] of layers) {
+    const coming = wsId === id;
+    layer.classList.toggle(LEAVING_LAYER, animated && !coming && layer.classList.contains(ACTIVE_LAYER));
+    layer.classList.toggle(ACTIVE_LAYER, coming);
+  }
+}
+
+/**
+ * A layer that fades away is out of sight once its animation ends, or is called off.
+ * @param {HTMLElement} container the element the layers are in
+ */
+export function stopLeaving(container) {
+  /** @param {Event} e */
+  const done = e => {
+    const layer = /** @type {Element} */ (e.target);
+    // Not an animation of something inside it: those events come up through the layer too.
+    if (layer.parentElement === container) layer.classList.remove(LEAVING_LAYER);
+  };
+  container.addEventListener('animationend', done);
+  container.addEventListener('animationcancel', done);
+}
 
 /**
  * Whether an element is in a workspace that isn't in front. Not in one lent to a team run's page, which shows there.

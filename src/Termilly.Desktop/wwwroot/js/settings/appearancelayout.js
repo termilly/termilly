@@ -42,6 +42,7 @@ const LAYOUT = {
         pictureChoice('interface.sidebarMark', [[sidebarMark.terminal, 'Terminal'], [sidebarMark.row, 'Full row'], [sidebarMark.block, 'Block'], [sidebarMark.bar, 'Bar']]), { stack: true, keywords: 'workspace terminal active selected current focused highlight accent background sidebar bar block row' })
       + row('Workspace highlight', 'How the sidebar marks the open workspace.',
         pictureChoice('interface.workspaceMark', [[workspaceMark.soft, 'Softer mark'], [workspaceMark.name, 'Accent colour'], [workspaceMark.normal, 'Normal']]), { stack: true, keywords: 'workspace active selected current open highlight accent soft name color colour normal plain bold sidebar' })
+      + row('Animate switching', 'The new workspace grows into place while the one you left fades.', toggle('interface.workspaceAnimation'), { keywords: 'workspace switch change animation transition motion effect zoom' })
       + row('Recently closed Agents', 'How many the sidebar lists. Show all opens the rest in search.',
         seg('interface.recentlyClosedRows', choices(recentlyClosedRows.all, String)), { keywords: 'recently closed agents history reopen rows count how many sidebar group' }))
     + group('Files',

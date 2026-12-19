@@ -6,7 +6,7 @@
 // above the box: Up and Down move in it, Enter or Tab takes one, Esc closes it.
 
 import { PAGE } from './protocol.js';
-import { request } from './host.js';
+import { request, mac } from './host.js';
 import { escapeHtml } from './ui.js';
 import { find, scrollIntoList } from './dom.js';
 import { AGENT_KIND } from './constants.js';
@@ -20,6 +20,7 @@ import { IssueMentions } from './compactissues.js';
 import { isRemote } from './store.js';
 import { promptHistory } from './prompthistory.js';
 import { BOX_KEY } from './compactkeyrules.js';
+import { wordStep, wordMove } from './wordkeys.js';
 
 /** The keys that go to the agent from an empty box, as its terminal would get them. */
 const PASS_KEYS = Object.freeze({ Escape: '\x1b', ArrowUp: '\x1b[A', ArrowDown: '\x1b[B', Enter: '\r' });
@@ -117,7 +118,7 @@ function onKey(s, e, hooks) {
     e.preventDefault();
     return;
   }
-  if (historyKey(s, e, hooks)) {
+  if (historyKey(s, e, hooks) || wordKey(s, e)) {
     e.preventDefault();
     return;
   }
@@ -163,6 +164,21 @@ function historyKey(s, e, hooks) {
   s.input.dispatchEvent(new Event('input')); // the box fits its text
   s.recalling = false;
   close(s); // a prompt brought back that starts with / or @ isn't being typed: no list
+  return true;
+}
+
+/**
+ * Ctrl+Left/Right on macOS: the caret a word on, Shift selecting it, as the keys do on Windows and Linux (macOS takes
+ * them to the line's ends). True when the key was taken.
+ * @param {InputState} s
+ * @param {KeyboardEvent} e
+ */
+function wordKey(s, e) {
+  const step = mac ? wordStep(e) : null;
+  if (!step) return false;
+  const { selectionStart, selectionEnd, selectionDirection, value } = s.input;
+  const to = wordMove(value, { start: selectionStart ?? value.length, end: selectionEnd ?? value.length, direction: selectionDirection ?? '' }, step);
+  s.input.setSelectionRange(to.start, to.end, /** @type {'forward' | 'backward'} */ (to.direction));
   return true;
 }
 

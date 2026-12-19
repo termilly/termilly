@@ -17,9 +17,18 @@
   inset: calc(var(--notepad-dock-top, 0px) + var(--todo-dock-top, 0px)) calc(var(--files-dock, 0px) + var(--notepad-dock, 0px) + var(--todo-dock, 0px) + var(--clips-dock, 0px) + var(--inbox-dock, 0px)) calc(var(--notepad-dock-bottom, 0px) + var(--todo-dock-bottom, 0px)) calc(var(--notepad-dock-left, 0px) + var(--todo-dock-left, 0px));
   display: flex;
   visibility: hidden;
+  --layer-time: 0.18s;
 }
-.ws-layer.active { visibility: visible; animation: layer-in 0.16s var(--ease); }
-@keyframes layer-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+.ws-layer.active { visibility: visible; animation: layer-in var(--layer-time) var(--ease); }
+/* Going to another workspace (js/workspacelayer.js): it grows into place while the one left fades away under it, out of
+   the mouse's reach. Only opacity and transform move, so the terminals aren't drawn again for it. Settings can turn it
+   off (js/workspaceswitch.js). */
+.ws-layer.leaving { visibility: visible; pointer-events: none; animation: layer-out var(--layer-time) var(--ease) forwards; }
+:root[data-workspace-switch="off"] .ws-layer { animation: none; }
+@media (prefers-reduced-motion: no-preference) { .ws-layer { --layer-start: scale(0.96); } }
+/* With reduced motion nothing moves: one fades in over the other. */
+@keyframes layer-in { from { opacity: 0; transform: var(--layer-start, none); } to { opacity: 1; transform: none; } }
+@keyframes layer-out { from { opacity: 1; } to { opacity: 0; } }
 
 .split, .cell {
   display: flex;
@@ -310,5 +319,5 @@
 .pane-body .xterm .xterm-rows { position: relative; z-index: 2; }
 /* No scrollbar while there's nothing to scroll (js/terminals.js marks the body .scrollable). */
 .pane-body:not(.scrollable) .xterm .scrollbar.vertical { display: none; }
-/* xterm fades its scrollbar out a moment after the last scroll; under the mouse it stays, so a terminal's scrollback is seen. */
-.pane-body.scrollable:hover .xterm .scrollbar.vertical { opacity: 1 !important; pointer-events: auto !important; transition: opacity 100ms linear; }
+/* xterm fades its scrollbar out a moment after the last scroll; here it stays, so a terminal's scrollback is seen. */
+.pane-body.scrollable .xterm .scrollbar.vertical { opacity: 1 !important; pointer-events: auto !important; transition: opacity 100ms linear; }

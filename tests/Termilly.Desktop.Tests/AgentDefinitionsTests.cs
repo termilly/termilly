@@ -155,6 +155,22 @@ public sealed class AgentDefinitionsTests
         Assert.Equal("local", (string?)config["mcp"]!["termilly"]!["type"]);
     }
 
+    /// <summary>
+    /// An OpenCode that doesn't know --standalone (1.19.6) would print its help and quit: it starts without it, still with
+    /// Termilly's MCP server in its config variable, which its own server reads.
+    /// </summary>
+    [Fact]
+    public void An_opencode_without_standalone_starts_without_it_and_still_gets_termillys_mcp_server()
+    {
+        string? asked = null;
+        var starter = new OpenCodeStarter(_ => null, _ => null, _ => null, (_, program) => { asked = program; return false; });
+        var launch = Launch with { Agent = "/usr/local/bin/opencode", UserArguments = [] };
+        Assert.Empty(starter.Arguments(launch));
+        Assert.Equal("/usr/local/bin/opencode", asked);
+        Assert.Contains("termilly", starter.Variables(launch)["OPENCODE_CONFIG_CONTENT"], StringComparison.Ordinal);
+        Assert.Equal(["--standalone"], new OpenCodeStarter(_ => null, _ => null, _ => null, (_, _) => true).Arguments(launch));
+    }
+
     [Theory]
     [InlineData("models")]
     [InlineData("auth")]

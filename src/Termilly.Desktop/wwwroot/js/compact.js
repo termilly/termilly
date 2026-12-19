@@ -58,6 +58,7 @@ import { workersHtml, wireWorkers } from './workercards.js';
 import { questionsHtml, waitingIn, wireQuestions, questionKey } from './compactquestions.js';
 import { watchQuestions } from './questions.js';
 import { setupHtml, wireSetup } from './worktreesetup.js';
+import { stoppedHtml } from './compactstopped.js';
 import { doneHtml, wireDone } from './worktreedone.js';
 import { cardKey } from './compactcardkeys.js';
 import { wireTypedAnswer, focusTyped, typedDraft, keepTypedDraft } from './compactanswer.js';
@@ -68,6 +69,7 @@ import { liveRow, typedPrompt, inputLine, inputRow, inputShown, suggestedPrompt,
 import { showCommands, commandsShown, emptyInputBox } from './nativecommands.js';
 import { BOX_KEY } from './compactkeyrules.js';
 import { settling } from './sizesettling.js';
+import { setup, setupOnScreen, signIn, pickerOnScreen } from './compactsetup.js';
 import { setCovered } from './terminalcover.js';
 import { followOnResize } from './feedfollow.js';
 import { showPreview } from './compactpreview.js';
@@ -168,7 +170,7 @@ const VIEW_HTML = `
 /**
  * A terminal's compact view: what the host sent of its session, the elements showing it, and the prompt being typed.
  * @typedef {{ lines: CompactLine[], session: string | null, el: HTMLElement | null, frame: number, frameWin: Window | null, sending: Promise<void>, writes: { dispose(): void } | null,
- *   picked?: { menu: string, at: number }, ready?: boolean, drawer?: boolean, drawerFrame?: number, settleTimer?: number, drawerWin?: Window,
+ *   picked?: { menu: string, at: number }, ready?: boolean, drawer?: boolean, drawerFrame?: number, settleTimer?: number, setupTimer?: number, drawerWin?: Window,
  *   resizes?: { dispose(): void }, mentions?: { close(): void }, drawerRow?: number, drawerMenu?: boolean, started?: boolean, runningSince?: number, sendingNow?: number, sentAt?: number, typing?: boolean, asked?: number, askedBy?: object | null, waiting?: boolean,
  *   keys?: import('./compacttyped.js').TypedKeys, keysTerm?: object, suggestion?: string | null, takeLater?: number, toggled?: Map<string, boolean>, counting?: number, copilot?: import('./copilotdialog.js').Collected | null, copilotPaging?: number,
  *   made: import('./linecache.js').LineCache, waits?: boolean }} CompactState
@@ -544,13 +546,51 @@ function openCommands(tab) {
 }
 
 /**
- * Whether an agent with no hooks at start (Codex), before its first report, shows a screen of its own that no card
- * can show (its hooks table after "Review hooks", a picker without numbers): its input line showed, and the cursor is
- * off it now. The drawer's: the feed has nothing to say of it. Not as it starts (the feed's note, with the terminal a
- * click away), nor while a prompt from the box is on its way.
+ * Whether the agent, before its first report, is in its setup (a first run: Claude Code's theme, Codex's API key), on a
+ * screen no card can show (js/compactsetup.js). One that just came is looked at again once it has stayed long enough.
+ * @param {Tab} tab
+ */
+function inSetup(tab) {
+  const term = tab.view?.term;
+  const c = compactOf(tab);
+  const { hookAtStart, inputMark } = agentKind(runningAgent(tab));
+  // Codex's input line showed: past its setup (showsOwnScreen has its screens from then on).
+  const before = !!term && isCompact(tab) && !c.sendingNow && !tab.exited && !runsClaude(tab) && (hookAtStart || !c.started) && !startMenu(tab);
+  const left = setup.msLeft(tab, before && setupOnScreen(term, { running: tab.running, fullScreenOnly: !hookAtStart, mark: inputMark }));
+  if (left && !c.setupTimer) {
+    c.setupTimer = window.setTimeout(() => {
+      c.setupTimer = 0;
+      if (state.tabs.get(tab.id) !== tab || !isCompact(tab)) return; // closed, or left the view, meanwhile
+      render(tab);
+      placeDrawerSoon(tab);
+    }, left);
+  }
+  return left === 0;
+}
+
+/**
+ * Whether Copilot is signing in (js/compactsetup.js): its picker in its input box's place, which it shows while it
+ * says it works, so neither a card nor the drawer would show it, and what follows till its input box is back. Not a
+ * picker the feed shows as a card (a question it waits on, a menu as it starts).
+ * @param {Tab} tab
+ */
+function inSignIn(tab) {
+  const term = tab.view?.term;
+  if (!term || !isCompact(tab) || tab.exited || tab.replaying || runningAgent(tab) !== AGENT_KIND.copilot) return signIn.shows(tab, false, true);
+  const rows = screenRows(term);
+  const picker = pickerOnScreen(rows) && !waitsForAnswer(tab) && !startMenu(tab);
+  return signIn.shows(tab, picker, inputEmpty(term) || emptyInputBox(rows));
+}
+
+/**
+ * Whether an agent, before its first report, shows a screen of its own that no card can show: its setup, or, for one
+ * with no hooks at start (Codex), its hooks table after "Review hooks" or a picker without numbers: its input line
+ * showed, and the cursor is off it now; or Copilot's sign-in, at any time. The drawer's: the feed has nothing to say of it. Not anything else as it starts
+ * (the feed's note, with the terminal a click away), nor while a prompt from the box is on its way.
  * @param {Tab} tab
  */
 function showsOwnScreen(tab) {
+  if (inSetup(tab) || inSignIn(tab)) return true;
   const c = compactOf(tab);
   const kind = agentKind(runningAgent(tab));
   if (!isCompact(tab) || c.sendingNow || tab.exited || tab.agent || !runningAgent(tab) || kind.hookAtStart || !kind.inputMark) return false;
@@ -1154,8 +1194,8 @@ function draw(tab) {
   const following = isFollowing(feed);
   const parts = c.lines.length || waitsForAnswer(tab) ? linesParts(c.lines, lineLinks(tab, c.lines, () => render(tab)), howDrawn(tab), c.made) : null;
   const rest = parts
-    ? `${workersHtml(tab)}${setupHtml(tab)}${doneHtml(tab)}${workingHtml(tab)}${askedHtml(tab)}`
-    : `${setupHtml(tab) || emptyHtml(tab)}${workersHtml(tab)}${doneHtml(tab)}${askedHtml(tab)}`;
+    ? `${workersHtml(tab)}${setupHtml(tab)}${doneHtml(tab)}${workingHtml(tab)}${askedHtml(tab)}${stoppedNote(tab)}`
+    : `${setupHtml(tab) || emptyHtml(tab)}${workersHtml(tab)}${doneHtml(tab)}${askedHtml(tab)}${stoppedNote(tab)}`;
   // Drawn again only when it changed: new elements under a pressed mouse button would lose its click (a press on a
   // card moves the focus about, which draws the view again), and a selection in the feed would be lost.
   if (feedDiffers(feed, parts, rest)) {
@@ -1852,6 +1892,9 @@ function workingHtml(tab) {
   // note that what it shows is in the terminal (an update it runs).
   return startMenu(tab) || isStarting(tab) ? startingHtml(tab, name) : '';
 }
+
+/** @param {Tab} tab */
+const stoppedNote = tab => stoppedHtml(tab, escapeHtml(agentKind(runningAgent(tab)).short));
 
 /**
  * The feed before the session has anything in it.

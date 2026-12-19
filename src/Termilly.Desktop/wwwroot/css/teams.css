@@ -21,7 +21,7 @@
 }
 .team-page[hidden] { display: none; }
 /* The page covers the workspace in front: its terminals keep their size, out of sight. */
-#workspace.page-in-front > .ws-layer.active { visibility: hidden; }
+#workspace.page-in-front > .ws-layer:is(.active, .leaving) { visibility: hidden; }
 body.detached-window > .team-page { position: static; border: 0; border-radius: 0; }
 :is(.team-page, .set-teams, .inbox-panel) .ic { display: inline-flex; flex: none; }
 :is(.team-page, .set-teams, .inbox-panel) .ic svg { width: 14px; height: 14px; }

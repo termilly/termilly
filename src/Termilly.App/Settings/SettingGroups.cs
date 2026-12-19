@@ -147,6 +147,8 @@ internal sealed record InterfaceSettings
     public string SidebarMark { get; init; } = SettingValues.SidebarMark.Default;
     /// <summary>How the sidebar marks the open workspace (<see cref="SettingValues.WorkspaceMark"/>).</summary>
     public string WorkspaceMark { get; init; } = SettingValues.WorkspaceMark.Default;
+    /// <summary>Going to another workspace is animated (js/workspaceswitch.js); off, it's there at once.</summary>
+    public bool WorkspaceAnimation { get; init; } = true;
     /// <summary>How menus that pick one of several mark the chosen one (<see cref="SettingValues.MenuPick"/>).</summary>
     public string MenuPick { get; init; } = SettingValues.MenuPick.Default;
     /// <summary>The app's font; null: the system's.</summary>

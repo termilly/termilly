@@ -439,11 +439,12 @@ internal sealed class AgentHooks : IDisposable
     /// <summary>
     /// What a hook event is answered. A permission request from a terminal that allows everything is answered allow (once
     /// the window knows the terminal), when its agent's hook can be answered so; Codex's approvals are answered elsewhere,
-    /// and every other event as before.
+    /// and every other event as before. A question or a plan comes as a permission request too, and waits for the user.
     /// </summary>
     private HookReply Answer(AgentEvent e)
     {
-        var allow = e.Event == HookEvents.PermissionRequest && AgentDefinitions.Named(e.Agent)?.PermissionAllow is not null && _allowed?.Allows(e.Pane) == true;
+        var allow = e.Event == HookEvents.PermissionRequest && _allowed?.Allows(e.Pane) == true
+            && AgentDefinitions.Named(e.Agent) is { PermissionAllow: not null } agent && !agent.AsksUser(e.Tool);
         var reply = _received(allow ? e with { Allowed = true } : e);
         return allow && reply != HookReply.Unknown ? HookReply.Allow : reply;
     }

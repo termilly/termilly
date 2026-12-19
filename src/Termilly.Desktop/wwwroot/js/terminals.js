@@ -40,6 +40,7 @@ import { resumeStep } from './startuplog.js';
 import { agentKind, agentOfProgram } from './agentkinds.js';
 import { clipboardKey, wireClipboard, PASTE_LABEL } from './termclipboard.js';
 import { selectionKey, isCmdA } from './keyselect.js';
+import { macTextKeyHook } from './mactextkeys.js';
 import { hoverMarkedLink, COPY_HINT } from './termlinks.js';
 import { cleanWebAddress } from './webaddress.js';
 import { wireGpu, dropGpu, applyGpu, noteGpuInteraction } from './gpu.js';
@@ -507,8 +508,10 @@ function wireInput(tab, term) {
       send(PAGE.resize, { id: tab.id, cols, rows });
     }, RESIZE_SETTLE_MS));
   });
-  // Cmd+A goes on to the menu bar: xterm's own would also take the empty rows under the prompt.
-  term.attachCustomKeyEventHandler((/** @type {KeyboardEvent} */ e) => !(mac && isCmdA(e)) && inputHook(tab, term, e) && clipboardKey(term, e) && selectionKey(term, e) && keyHandler(e));
+  // Cmd+A goes on to the menu bar: xterm's own would also take the empty rows under the prompt. macOS's text keys
+  // (Option+Left a word, Cmd+Left the line's start) reach the shell as it knows them.
+  term.attachCustomKeyEventHandler((/** @type {KeyboardEvent} */ e) => !(mac && isCmdA(e)) && inputHook(tab, term, e) && clipboardKey(term, e)
+    && selectionKey(term, e, mac) && (!mac || macTextKeyHook(term, e)) && keyHandler(e));
 }
 
 /**

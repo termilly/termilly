@@ -218,6 +218,9 @@ button.sb-item:hover, button.sb-item.open { background: var(--hover); color: var
 .cv-done.reviewed .cv-done-state, .cv-done.reviewing.asks .cv-done-state { color: var(--attention); }
 .cv-done-said { color: var(--text); }
 .cv-done-notes { max-height: 12em; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* The agent stopped with an error, and why (js/compactstopped.js). */
+.cv-stopped { margin: 8px 0 4px; color: var(--danger-text); font-size: .92em; overflow-wrap: anywhere; }
+.cv-stopped .cv-open-terminal { font-size: inherit; }
 .cv-working { display: flex; align-items: center; gap: 8px; margin: 8px 0 4px; color: var(--accent); font-size: .92em; }
 .cv-working i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px var(--accent-fill); animation: cv-pulse 1.4s infinite; }
 /* The prompt box and the status bar under it are one floor: no box, one hairline over it, and how the agent is
@@ -233,6 +236,8 @@ button.sb-item:hover, button.sb-item.open { background: var(--hover); color: var
    to dim while typing. On a layer of its own the box's text is always drawn the same, without ClearType. */
 .cv-input { flex: 1; min-width: 0; min-height: 3.75em; max-height: 160px; padding: 2px 0; border: 0; outline: 0; resize: none; background: none; color: var(--text); font: 1em/1.5 var(--cv-font); caret-shape: block; will-change: transform; }
 .cv-input { field-sizing: content; }
+/* WebKit applies the app's zoom to the placeholder's width twice, so over 100% an empty box scrolled sideways. */
+.cv-input::placeholder { max-width: 100%; }
 .cv-input:disabled { color: var(--faint); }
 /* A round arrow, lit once there's something to send (the box shows its placeholder while it's empty); a stop square
    while the agent works and nothing is typed (js/compactcomposer.js). */

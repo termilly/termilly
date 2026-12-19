@@ -84,6 +84,27 @@ public sealed class AllowEverythingTests
         Assert.Equal(HookReplies.Allow, await Send(heard.Hooks, Flagged, HookEvents.PermissionRequest, agentId: AgentKinds.Copilot));
     }
 
+    /// <summary>A question or a plan comes as a permission request too, but only the user can answer it.</summary>
+    [Theory]
+    [InlineData(AgentKinds.Claude, ClaudeTools.AskUserQuestion)]
+    [InlineData(AgentKinds.Claude, ClaudeTools.ExitPlanMode)]
+    [InlineData(AgentKinds.Copilot, CopilotTools.AskUser)]
+    public async Task A_question_or_a_plan_waits_for_the_user_in_a_flagged_terminal(string agentId, string tool)
+    {
+        var heard = Listening();
+        using var _ = heard.Hooks;
+        var payload = new JsonObject { ["tool_name"] = tool, ["tool_input"] = new JsonObject() }.ToJsonString();
+
+        Assert.Equal(HookReplies.Ok, await Send(heard.Hooks, Flagged, HookEvents.PermissionRequest, payload, agentId));
+        lock (heard.Events)
+        {
+            var asked = heard.Events.Single();
+            Assert.Equal(tool, asked.Tool);
+            Assert.False(asked.Allowed);
+            Assert.Equal(AgentStates.NeedsInput, AgentHooks.StateFor(asked));
+        }
+    }
+
     [Fact]
     public async Task A_terminal_the_window_does_not_know_is_not_allowed()
     {
