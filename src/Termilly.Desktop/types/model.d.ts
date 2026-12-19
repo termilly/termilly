@@ -326,8 +326,10 @@ interface Tab {
   interactive?: string | null;
   /** Progress a program reported (OSC 9;4). */
   progress?: { state: number; percent: number } | null;
-  /** Output until then isn't news (js/terminals.js). */
+  /** Output until then isn't news (js/outputquiet.js). */
   quietUntil?: number;
+  /** A starting shell that has printed nothing yet: its first output starts the start-up's quiet (js/outputquiet.js). */
+  startingQuiet?: boolean;
   /** How many replays of a kept shell's missed output xterm is still drawing: old news, not answered (js/main.js). */
   replaying?: number;
   /** Its shell ended (and it waits for a key to start again). */

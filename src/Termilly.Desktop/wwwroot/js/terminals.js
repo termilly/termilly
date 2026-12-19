@@ -47,6 +47,7 @@ import { wireLineInfo, resetLineInfo } from './lineinfo.js';
 import { wireScrollToEnd } from './scrolltoend.js';
 import { systemClipboard } from './sysclipboard.js';
 import { textOfBase64 } from './util.js';
+import { quiet, quietUntilFirstOutput } from './outputquiet.js';
 import { kittyReader, kittyQueryReply, NOTICE } from './kittynotify.js';
 import { wireAgentColors } from './agentcolors.js';
 import { programReported, programLeft, agentLeft } from './agentstatus.js';
@@ -292,9 +293,6 @@ const RESTORED_SCROLL_AFTER_MS = 1500;
 const RULER_WIDTH_PX = 8;
 /** What an OSC 777 notification starts with (notify;title;body); other OSC 777 kinds are left alone. */
 const OSC_777_NOTIFY = 'notify';
-/** How long output is ignored after a shell starts (its start-up), and by default. */
-const STARTING_QUIET_MS = 2500;
-const QUIET_MS = 1200;
 /** How long after it starts a shell that has marked nothing yet counts as still starting. */
 const SHELL_STARTING_MS = 15_000;
 /** How long output has to settle on what looks like a prompt before an SSH terminal's command is typed. */
@@ -699,7 +697,7 @@ function wireOutputWatch(tab, term) {
 export function startShell(tab) {
   if (tab.virtual) return; // a tmux pane: tmux runs its shell (tmux.js)
   const { term } = /** @type {TabView} */ (tab.view);
-  quiet(tab, STARTING_QUIET_MS);
+  quietUntilFirstOutput(tab);
   tab.startedAt = Date.now();
   tab.hooksOn = state.settings.agents.integration;
   const ssh = isSsh(tab);
@@ -1201,14 +1199,6 @@ function confirmPaste(tab, text) {
   });
 }
 
-/**
- * Ignores output for a while (shell start-up, resize repaints) when deciding what counts as new.
- * @param {Tab} tab
- * @param {number} [ms]
- */
-export function quiet(tab, ms = QUIET_MS) {
-  tab.quietUntil = Math.max(tab.quietUntil ?? 0, Date.now() + ms);
-}
 
 /**
  * Ends a terminal's shell and leaves the terminal as it is, its Chat too, for what closes it a little later.

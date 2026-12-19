@@ -32,6 +32,7 @@ const dotAfter = scene => app.eval(async (t, scene) => {
   const tab = [...state.tabs.values()].find(x => x.wsId === state.workspaces[0].id);
   tab.attention = false;
   tab.quietUntil = 0;
+  tab.startingQuiet = false;
   tab.agent = scene.agent;
   noteOutput(tab);
   if (scene.agent && !tab.attention) {

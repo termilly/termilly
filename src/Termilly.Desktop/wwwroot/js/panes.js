@@ -15,6 +15,7 @@ import {
 import { ICONS, tabBadgeHtml, activityHtml } from './ui.js';
 import { closingLines } from './scrollback.js';
 import { openTerminal, disposeTerminal, scheduleFit, fitSoon, prepareStart, holdBack, isHeld } from './terminals.js';
+import { isQuiet } from './outputquiet.js';
 import { savedWhenClosed } from './agentoutput.js';
 import { wake, restAside } from './hibernate.js';
 import { byId, find, targetOf, WORKSPACE_ID, CANVAS_2D, dragPointer, onMiddleClick, opensMenu, keepingSelectionIn, fullNameWhenCut } from './dom.js';
@@ -2286,7 +2287,8 @@ function movePane(source, target, zone) {
  * @param {Tab} tab
  */
 export function noteOutput(tab) {
-  if (tab.wsId === state.activeId || tab.attention || Date.now() < (tab.quietUntil ?? 0)) return;
+  const quietNow = isQuiet(tab);
+  if (tab.wsId === state.activeId || tab.attention || quietNow) return;
   // An agent that reports (hooks, or Claude Code's poll) redraws its screen on its own: what it has to say comes in the
   // notification center, not from new output. One that doesn't report keeps the dot, and a shell back at its prompt
   // after the agent exited gets it at once.
