@@ -85,10 +85,11 @@ export const QUICK_KIND = Object.freeze({ tool: 'tool', profile: 'profile', hist
  */
 /** @type {Set<unknown>} */
 const QUICK_KINDS = new Set(Object.values(QUICK_KIND));
-/** What a new setup's Quick bar starts with, in order. */
+/**
+ * What a Quick bar starts with, in order: a new setup's, and one from before the Quick bar (below 1.11.0) as it
+ * upgrades. One saved since is the user's and is never filled again.
+ */
 const NEW_SETUP_QUICK_BAR = [QUICK_KIND.layout, QUICK_KIND.history, QUICK_KIND.theme, QUICK_KIND.discovered];
-/** What a setup from before the Quick bar gets: Recently closed, which was in its place, and Discovered. */
-const EARLIER_SETUP_QUICK_BAR = [QUICK_KIND.history, QUICK_KIND.discovered];
 /** @param {string[]} kinds @returns {QuickButton[]} */
 const quickButtons = kinds => kinds.map(kind => ({ kind }));
 
@@ -1111,7 +1112,7 @@ function restorePanels(saved) {
   // Builds of this branch before the rename saved it as "shortcuts".
   const quickBar = saved.quickBar ?? saved.shortcuts;
   // Snippets could be on it once: a button of a kind there isn't any more goes.
-  state.quickBar = !Array.isArray(quickBar) ? quickButtons(EARLIER_SETUP_QUICK_BAR)
+  state.quickBar = !Array.isArray(quickBar) ? quickButtons(NEW_SETUP_QUICK_BAR)
     : quickBar.filter((/** @type {any} */ s) => QUICK_KINDS.has(s?.kind))
       .map((/** @type {any} */ s) => ({ kind: s.kind, ...textsIn({ id: s.id, ws: s.ws }) }));
   if (saved.paneBar && typeof saved.paneBar === 'object') state.paneBar = { ...saved.paneBar };

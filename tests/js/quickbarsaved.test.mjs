@@ -1,5 +1,5 @@
 // Tests for the Quick bar's saved buttons (src/Termilly.Desktop/wwwroot/js/store.js restore): what a new setup starts with and
-// what one from before the Quick bar gets; snippets were on it once and aren't any more, so theirs go and the others stay.
+// what one from before the Quick bar (below 1.11.0) gets, the same; one saved since is left as it is; snippets were on it once and aren't any more, so theirs go and the others stay.
 // Run with: node --test tests/js/quickbarsaved.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -17,9 +17,16 @@ test('a new setup starts with the layout switch, Recently closed, Themes and Dis
   assert.deepEqual(state.quickBar.map(b => b.kind), ['layout', 'history', 'theme', 'discovered']);
 });
 
-test('a setup from before the Quick bar gets Recently closed, which was there, and Discovered', () => {
+test('a setup from before the Quick bar (an upgrade to 1.11.0) gets the same four as a new one', () => {
   restore({ version: 1, workspaces: [] });
+  assert.deepEqual(state.quickBar.map(b => b.kind), ['layout', 'history', 'theme', 'discovered']);
+});
+
+test('a Quick bar saved since is never filled again, even with two buttons or none', () => {
+  restore({ version: 1, workspaces: [], quickBar: [{ kind: 'history' }, { kind: 'discovered' }] });
   assert.deepEqual(state.quickBar.map(b => b.kind), ['history', 'discovered']);
+  restore({ version: 1, workspaces: [], quickBar: [] });
+  assert.deepEqual(state.quickBar, []);
 });
 
 test('snippets aren\'t a kind of Quick bar button', () => {
