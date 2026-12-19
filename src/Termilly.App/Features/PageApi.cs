@@ -5,6 +5,7 @@ using Termilly.Desktop.Messaging;
 using Termilly.Desktop.Platform;
 using Termilly.Desktop.Security;
 using Termilly.Desktop.Services;
+using Termilly.Desktop.Teams;
 
 namespace Termilly.Desktop.Features;
 
@@ -13,7 +14,7 @@ namespace Termilly.Desktop.Features;
 /// history is answered here, always redacted; the rest is about terminals, which the page knows, so it's asked
 /// (<see cref="AskPageAsync"/>) and its answer returned.
 /// </summary>
-internal sealed class PageApi(PageChannel page, ISettingsStore settings, IAppWindow window, Vault vault, CommandHistory commands) : IMessageHandler
+internal sealed class PageApi(PageChannel page, ISettingsStore settings, IAppWindow window, Vault vault, CommandHistory commands, TeamApi teams) : IMessageHandler
 {
 
     /// <summary>How long the page has to answer, unless the call says otherwise.</summary>
@@ -26,7 +27,7 @@ internal sealed class PageApi(PageChannel page, ISettingsStore settings, IAppWin
     private static readonly TimeSpan QuestionWait = PipeTimeouts.Question - TimeSpan.FromSeconds(5);
 
     /// <summary>The methods about terminals, which the page answers.</summary>
-    private static readonly string[] PageMethods = [ApiMethods.Tasks, ApiMethods.Task, ApiMethods.TaskTick, ApiMethods.TaskDone, ApiMethods.TaskAdd, ApiMethods.TaskEdit, ApiMethods.TaskDelete, ApiMethods.Schedules, ApiMethods.ScheduleAdd, ApiMethods.ScheduleEdit, ApiMethods.ScheduleDelete, ApiMethods.ScheduleRun, ApiMethods.ScheduleSet, ApiMethods.NotepadPages, ApiMethods.NotepadRead, ApiMethods.NotepadAdd, ApiMethods.NotepadWrite, ApiMethods.NotepadRename, ApiMethods.TaskAsk, ApiMethods.List, ApiMethods.State, ApiMethods.Status, ApiMethods.Open, ApiMethods.Send, ApiMethods.Snippets, ApiMethods.Snippet, ApiMethods.Read, ApiMethods.Wait, ApiMethods.Ask, ApiMethods.AgentAsk, ApiMethods.NotifyCancel];
+    private static readonly string[] PageMethods = [ApiMethods.Tasks, ApiMethods.Task, ApiMethods.TaskTick, ApiMethods.TaskDone, ApiMethods.TaskAdd, ApiMethods.TaskEdit, ApiMethods.TaskDelete, ApiMethods.Schedules, ApiMethods.ScheduleAdd, ApiMethods.ScheduleEdit, ApiMethods.ScheduleDelete, ApiMethods.ScheduleRun, ApiMethods.ScheduleSet, ApiMethods.NotepadPages, ApiMethods.NotepadRead, ApiMethods.NotepadAdd, ApiMethods.NotepadWrite, ApiMethods.NotepadRename, ApiMethods.TaskAsk, ApiMethods.List, ApiMethods.State, ApiMethods.Status, ApiMethods.Open, ApiMethods.Send, ApiMethods.Snippets, ApiMethods.Snippet, ApiMethods.Read, ApiMethods.Wait, ApiMethods.Ask, ApiMethods.AgentAsk, ApiMethods.NotifyCancel, ApiMethods.WorkerStart, ApiMethods.WorkerReport, ApiMethods.WorkerAsk];
     /// <summary>The methods that return a terminal's output, which is redacted for an agent.</summary>
     private static readonly string[] OutputMethods = [ApiMethods.Read, ApiMethods.Wait, ApiMethods.Ask];
 
@@ -66,7 +67,7 @@ internal sealed class PageApi(PageChannel page, ISettingsStore settings, IAppWin
         }
     }
 
-    /// <summary>Answers one request on a pool thread. Typing into a terminal needs Settings › Terminal › API.</summary>
+    /// <summary>Answers one request on a pool thread. Typing into a terminal needs Settings › Agents.</summary>
     public async Task<JsonObject> HandleAsync(JsonObject request)
     {
         var method = request[ApiFields.Method]!.ToString();
@@ -93,10 +94,12 @@ internal sealed class PageApi(PageChannel page, ISettingsStore settings, IAppWin
                 return vault.IsLocked ? No("History is locked.") : Ok(ApiHistory.Search(commands.List(current.Session.HistoryDays), request));
             case ApiMethods.Notify:
                 return await AskUserAsync(request).ConfigureAwait(false);
+            case var team when ApiMethods.Team.Contains(team):
+                return await TeamAsync(request).ConfigureAwait(false);
             case var asked when PageMethods.Contains(asked):
                 try
                 {
-                    var wait = method == ApiMethods.TaskAsk ? AskingWait : ApiMethods.Typing.Contains(method) || method is ApiMethods.Wait or ApiMethods.AgentAsk ? TypingWait : PageWait;
+                    var wait = method == ApiMethods.TaskAsk ? AskingWait : ApiMethods.Typing.Contains(method) || method is ApiMethods.Wait or ApiMethods.AgentAsk or ApiMethods.WorkerStart ? TypingWait : PageWait;
                     var reply = await AskPageAsync(ToPage.Calls.Api, new JsonObject { [CallFields.Method] = method, [CallFields.Args] = request.DeepClone() }, wait).ConfigureAwait(false);
                     if (OutputMethods.Contains(method))
                     {
@@ -115,6 +118,17 @@ internal sealed class PageApi(PageChannel page, ISettingsStore settings, IAppWin
             default:
                 return No($"Unknown method {method}.");
         }
+    }
+
+    /// <summary>Asks the page one of its methods for the host itself; throws without an answer.</summary>
+    public Task<JsonNode?> AskMethodAsync(string method, JsonObject args, TimeSpan wait) =>
+        AskPageAsync(ToPage.Calls.Api, new JsonObject { [CallFields.Method] = method, [CallFields.Args] = args }, wait);
+
+    /// <summary>A team member's call: the host keeps teams, so it's answered here, on a pool thread.</summary>
+    private async Task<JsonObject> TeamAsync(JsonObject request)
+    {
+        var answered = await Task.Run(() => teams.Handle(request)).ConfigureAwait(false);
+        return answered.Error is { } refused ? No(refused) : Ok(answered.Text);
     }
 
     private static JsonObject Ok(JsonNode? result) => new() { [ApiFields.Ok] = true, [ApiFields.Result] = result };
@@ -159,16 +173,18 @@ internal sealed class PageApi(PageChannel page, ISettingsStore settings, IAppWin
     }
 
     /// <summary>
-    /// Why a request is refused while Settings › Terminal › Let scripts and agents type is off, or null when it isn't (or the
+    /// Why a request is refused while Settings › Agents › Let scripts and agents type is off, or null when it isn't (or the
     /// switch is on): typing into a terminal, making a schedule run, and opening a terminal that runs a command, which is as
     /// good as typing one, whoever asks (an agent's MCP tool or the termilly command its shell runs). Opening a folder
     /// ("Open in Termilly") needs nothing.
     /// </summary>
     internal static string? SwitchedOff(string method, JsonObject request, bool allowInput) => allowInput ? null : method switch
     {
-        ApiMethods.Open when RunsCommand(request) => "Opening a terminal that runs a command from scripts and agents is off. Turn it on in Termilly: Settings › Terminal › Let scripts and agents type.",
-        _ when ApiMethods.Typing.Contains(method) => "Typing into terminals from scripts and agents is off. Turn it on in Termilly: Settings › Terminal › Let scripts and agents type.",
-        _ when ApiMethods.Scheduling.Contains(method) => "Adding, changing and running schedules from agents is off. Turn it on in Termilly: Settings › Terminal › Let scripts and agents type.",
+        ApiMethods.Open when RunsCommand(request) => "Opening a terminal that runs a command from scripts and agents is off. Turn it on in Termilly: Settings › Agents › Let scripts and agents type.",
+        _ when ApiMethods.Typing.Contains(method) => "Typing into terminals from scripts and agents is off. Turn it on in Termilly: Settings › Agents › Let scripts and agents type.",
+        ApiMethods.WorkerStart => "Starting a worker from agents is off. Turn it on in Termilly: Settings › Agents › Let scripts and agents type.",
+        ApiMethods.TeamStart => "Starting an agent team from agents is off. Turn it on in Termilly: Settings › Agents › Let scripts and agents type.",
+        _ when ApiMethods.Scheduling.Contains(method) => "Adding, changing and running schedules from agents is off. Turn it on in Termilly: Settings › Agents › Let scripts and agents type.",
         _ => null,
     };
 

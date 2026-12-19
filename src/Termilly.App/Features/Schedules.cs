@@ -142,6 +142,10 @@ internal sealed class ScheduleHandler(PageChannel page, ProfileCatalog profiles,
             {
                 AskingRun.Forget(m.RunId);
             }
+            if (m.Input is not null)
+            {
+                RunInput.Forget(m.RunId);
+            }
         }
     }
 
@@ -181,6 +185,10 @@ internal sealed class ScheduleHandler(PageChannel page, ProfileCatalog profiles,
         if (m.Ask)
         {
             (command, environment) = Asking(m, profile, environment, limit);
+        }
+        if (m.Input is { } input)
+        {
+            command = RunInput.Feed(m.RunId, input, command, profile);
         }
         if (profile.Source == ProfileSources.Ssh)
         {

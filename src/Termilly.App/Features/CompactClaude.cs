@@ -33,6 +33,7 @@ internal sealed class CompactClaude : ICompactReader
         public const string Cwd = "cwd";
         public const string DurationMs = "durationMs";
         public const string ToolUseResult = "toolUseResult";
+        public const string Timestamp = "timestamp";
         public const string FilePath = "file_path";
         public const string StopReason = "stop_reason";
     }
@@ -43,6 +44,8 @@ internal sealed class CompactClaude : ICompactReader
         public const string Assistant = "assistant";
         public const string System = "system";
         public const string TurnDuration = "turn_duration";
+        /// <summary>A slash command the user ran, or what it printed (newer Claude Code writes these as system lines).</summary>
+        public const string LocalCommand = "local_command";
         public const string ToolUse = "tool_use";
         public const string ToolResult = "tool_result";
         /// <summary>A stop reason that says the message goes on (to its tool calls, or a server tool's pause).</summary>
@@ -54,9 +57,12 @@ internal sealed class CompactClaude : ICompactReader
     /// <summary>A slash command the user typed is written as tags; its name is in this one.</summary>
     private const string CommandNameOpen = "<command-name>";
     private const string CommandNameClose = "</command-name>";
+    /// <summary>What a slash command printed is written inside this tag.</summary>
+    private const string CommandOutputOpen = "<local-command-stdout>";
+    private const string CommandOutputClose = "</local-command-stdout>";
 
     /// <summary>Lines worth parsing say one of these; the rest (requests, snapshots, settings) are passed over unread.</summary>
-    private static readonly byte[][] Wanted = ["\"type\":\"user\""u8.ToArray(), "\"type\":\"assistant\""u8.ToArray(), "\"turn_duration\""u8.ToArray()];
+    private static readonly byte[][] Wanted = ["\"type\":\"user\""u8.ToArray(), "\"type\":\"assistant\""u8.ToArray(), "\"turn_duration\""u8.ToArray(), "\"local_command\""u8.ToArray()];
 
     /// <summary>A plan's text is cut to this for the card (the terminal and the plan's file have it all).</summary>
     private const int MaxPlan = 20000;
@@ -83,16 +89,20 @@ internal sealed class CompactClaude : ICompactReader
             return;
         }
         var cwd = root[Fields.Cwd].AsText();
+        var at = CompactSteps.Millis(root[Fields.Timestamp].AsText());
         switch (root[Fields.Type].AsText())
         {
             case Types.Assistant:
-                ReadAssistant(root, key, cwd, log);
+                ReadAssistant(root, key, cwd, at, log);
                 break;
             case Types.User when root[Fields.IsMeta].AsBool() != true && root[Fields.IsCompactSummary].AsBool() != true:
-                ReadUser(root, key, log);
+                ReadUser(root, key, at, log);
                 break;
             case Types.System when root[Fields.Subtype].AsText() == Types.TurnDuration && root[Fields.DurationMs].AsLong() is { } ms:
                 log.Put(new CompactLine(key, CompactKinds.End, "", Detail: CompactText.Duration(ms)));
+                break;
+            case Types.System when root[Fields.Subtype].AsText() == Types.LocalCommand && root[Fields.IsMeta].AsBool() != true:
+                ReadCommand(root[Fields.Content].AsText() ?? "", key, at, log);
                 break;
         }
     }
@@ -121,7 +131,7 @@ internal sealed class CompactClaude : ICompactReader
     }
 
     /// <summary>Claude's words, thinking and tool calls: a line each.</summary>
-    private void ReadAssistant(JsonObject root, string key, string? cwd, CompactLog log)
+    private void ReadAssistant(JsonObject root, string key, string? cwd, long? at, CompactLog log)
     {
         if (root[Fields.Message]?[Fields.Content] is not JsonArray blocks)
         {
@@ -135,7 +145,7 @@ internal sealed class CompactClaude : ICompactReader
             switch (block[Fields.Type].AsText())
             {
                 case Fields.Text when block[Fields.Text].AsText() is { } text && !string.IsNullOrWhiteSpace(text):
-                    log.Put(CompactText.Words(part, CompactKinds.Reply, text, final));
+                    log.Put(CompactText.Words(part, CompactKinds.Reply, text, final, at));
                     break;
                 case Fields.Thinking when block[Fields.Thinking].AsText() is { } thought && !string.IsNullOrWhiteSpace(thought):
                     log.Put(CompactText.Words(part, CompactKinds.Thinking, thought));
@@ -145,14 +155,14 @@ internal sealed class CompactClaude : ICompactReader
                     if (log.Find(id) is not { Done: true })
                     {
                         var input = block[Fields.Input] as JsonObject;
-                        var call = ClaudeToolLine.Call(name, input, cwd);
+                        var call = ClaudeToolLine.Call(name, input, cwd) with { At = CompactSteps.Time(root[Fields.Timestamp].AsText()) };
                         _calls[id] = call;
                         NotePlan(name, input);
                         if (name == ClaudeTools.ExitPlanMode)
                         {
                             _asking = (id, _plan);
                         }
-                        log.Put(new CompactLine(id, CompactKinds.Tool, call.Subject, call.Verb, Done: false, Questions: call.Questions));
+                        log.Put(new CompactLine(id, CompactKinds.Tool, call.Subject, call.Verb, Done: false, Questions: call.Questions, Step: new CompactStep(StartedAt: call.At?.ToUnixTimeMilliseconds())));
                         ForgetLost(log);
                     }
                     break;
@@ -220,14 +230,14 @@ internal sealed class CompactClaude : ICompactReader
     }
 
     /// <summary>What the user typed (a prompt, or a slash command), a turn they stopped, or tools' results.</summary>
-    private void ReadUser(JsonObject root, string key, CompactLog log)
+    private void ReadUser(JsonObject root, string key, long? at, CompactLog log)
     {
         var content = root[Fields.Message]?[Fields.Content];
         if (content is JsonArray blocks && blocks.OfType<JsonObject>().Any(b => b[Fields.Type].AsText() == Types.ToolResult))
         {
             foreach (var result in blocks.OfType<JsonObject>().Where(b => b[Fields.Type].AsText() == Types.ToolResult))
             {
-                ReadResult(result, root[Fields.ToolUseResult], log);
+                ReadResult(result, root, log);
             }
             return;
         }
@@ -238,7 +248,26 @@ internal sealed class CompactClaude : ICompactReader
         }
         else if (Prompt(text) is { } prompt && PastedText.Unwrap(prompt) is { Length: > 0 } shown)
         {
-            log.Put(CompactText.Words(key, CompactKinds.Prompt, shown));
+            log.Put(CompactText.Words(key, CompactKinds.Prompt, shown, at: at));
+        }
+    }
+
+    /// <summary>A slash command by its name, or what it printed.</summary>
+    private static void ReadCommand(string text, string key, long? at, CompactLog log)
+    {
+        text = text.Trim();
+        // Only a line that is output: a command's arguments may hold the tag too.
+        var end = text.LastIndexOf(CommandOutputClose, StringComparison.Ordinal);
+        if (text.StartsWith(CommandOutputOpen, StringComparison.Ordinal) && end >= CommandOutputOpen.Length)
+        {
+            if (CompactSteps.Plain(text[CommandOutputOpen.Length..end]).Trim() is { Length: > 0 } output)
+            {
+                log.Put(CompactText.Words(key, CompactKinds.Reply, output, at: at));
+            }
+        }
+        else if (Prompt(text) is { Length: > 0 } command)
+        {
+            log.Put(CompactText.Words(key, CompactKinds.Prompt, command, at: at));
         }
     }
 
@@ -255,7 +284,7 @@ internal sealed class CompactClaude : ICompactReader
     }
 
     /// <summary>A tool's result: its line says what came of it, or why it failed.</summary>
-    private void ReadResult(JsonObject result, JsonNode? details, CompactLog log)
+    private void ReadResult(JsonObject result, JsonObject root, CompactLog log)
     {
         if (result[Fields.ToolUseId].AsText() is not { } id || !_calls.Remove(id, out var call))
         {
@@ -267,9 +296,11 @@ internal sealed class CompactClaude : ICompactReader
         }
         var failed = result[Fields.IsError].AsBool() == true;
         var output = CompactJson.Texts(result[Fields.Content]);
+        var details = root[Fields.ToolUseResult] as JsonObject;
+        var took = CompactSteps.Took(call.At, CompactSteps.Time(root[Fields.Timestamp].AsText()));
         var line = failed
             ? new CompactLine(id, CompactKinds.Tool, call.Subject, call.Verb, CompactText.Reason(output), Failed: true)
-            : ClaudeToolLine.Result(id, call, details as JsonObject, output);
-        log.Put(line);
+            : ClaudeToolLine.Result(id, call, details, output);
+        log.Put(line with { Step = ClaudeToolLine.Step(call, details, output, failed, took) });
     }
 }

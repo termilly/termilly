@@ -1,0 +1,178 @@
+{
+  "css/agentguides.css": {
+    "size": 1,
+    "shorthand": 1
+  },
+  "css/agents.css": {
+    "size": 11,
+    "shorthand": 1,
+    "colour": 7
+  },
+  "css/agentstart.css": {
+    "size": 1,
+    "shorthand": 1
+  },
+  "css/askdialog.css": {
+    "size": 1,
+    "shorthand": 7
+  },
+  "css/base.css": {
+    "shorthand": 3
+  },
+  "css/clipicons.css": {
+    "colour": 5
+  },
+  "css/conversations.css": {
+    "size": 1
+  },
+  "css/customview.css": {
+    "size": 1
+  },
+  "css/emptyworkspace.css": {
+    "size": 2
+  },
+  "css/fontsettings.css": {
+    "size": 1
+  },
+  "css/git.css": {
+    "size": 12,
+    "shorthand": 11
+  },
+  "css/github.css": {
+    "size": 16,
+    "shorthand": 5,
+    "colour": 1
+  },
+  "css/gitmerge.css": {
+    "size": 3,
+    "shorthand": 2
+  },
+  "css/hints.css": {
+    "size": 3,
+    "shorthand": 2,
+    "colour": 1
+  },
+  "css/history.css": {
+    "size": 4,
+    "shorthand": 1
+  },
+  "css/inbox.css": {
+    "size": 9,
+    "shorthand": 1,
+    "weight": 1,
+    "colour": 1
+  },
+  "css/menus.css": {
+    "size": 6,
+    "shorthand": 1
+  },
+  "css/modelpicker.css": {
+    "size": 1
+  },
+  "css/notepadmd.css": {
+    "size": 1
+  },
+  "css/notes.css": {
+    "size": 5,
+    "shorthand": 2,
+    "colour": 1
+  },
+  "css/panels.css": {
+    "size": 7,
+    "shorthand": 5,
+    "colour": 2
+  },
+  "css/panes.css": {
+    "size": 5,
+    "colour": 3
+  },
+  "css/preview.css": {
+    "size": 4,
+    "shorthand": 5
+  },
+  "css/prompts.css": {
+    "size": 1,
+    "shorthand": 2
+  },
+  "css/settings.css": {
+    "size": 26,
+    "shorthand": 7
+  },
+  "css/settingsactions.css": {
+    "size": 1,
+    "shorthand": 1
+  },
+  "css/sidebar.css": {
+    "size": 4,
+    "shorthand": 1,
+    "weight": 1
+  },
+  "css/snippets.css": {
+    "size": 9,
+    "shorthand": 12,
+    "colour": 2
+  },
+  "css/statusbar.css": {
+    "size": 4,
+    "shorthand": 8,
+    "colour": 2
+  },
+  "css/tags.css": {
+    "size": 2,
+    "shorthand": 1
+  },
+  "css/taskviewer.css": {
+    "size": 6,
+    "shorthand": 3
+  },
+  "css/teamaccept.css": {
+    "size": 5,
+    "shorthand": 1
+  },
+  "css/teaminstructions.css": {
+    "size": 9,
+    "shorthand": 3
+  },
+  "css/teammap.css": {
+    "size": 5
+  },
+  "css/teamplan.css": {
+    "size": 11,
+    "shorthand": 1
+  },
+  "css/teamplanning.css": {
+    "size": 3
+  },
+  "css/teams.css": {
+    "size": 19,
+    "shorthand": 4
+  },
+  "css/teamsettings.css": {
+    "size": 5
+  },
+  "css/teamsummary.css": {
+    "size": 13,
+    "shorthand": 3
+  },
+  "css/terminals.css": {
+    "size": 2
+  },
+  "css/themepicker.css": {
+    "size": 2
+  },
+  "css/titlebar.css": {
+    "size": 1
+  },
+  "css/todo.css": {
+    "size": 16,
+    "shorthand": 6
+  },
+  "css/todopage.css": {
+    "size": 8,
+    "shorthand": 5,
+    "colour": 1
+  },
+  "css/worktreedone.css": {
+    "size": 1
+  }
+}

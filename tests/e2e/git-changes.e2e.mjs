@@ -1,6 +1,7 @@
 // The Git window, end to end: opening it, Changes, staging a block of a file and single lines, discarding with Undo,
 // Restore from a file's menu with Undo, committing from the box, and the commit in History beside the graph.
 // Run with: npm run e2e (on Linux, under Xvfb; see tests/e2e/harness.mjs).
+// Covers: js/changes.js js/changetree.js js/diffrows.js js/gitdiffview.js src/Termilly.App/Features/Changes*.cs
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -73,6 +74,8 @@ step('one block of a file is staged on its own', async () => {
 
 step('a picked line is discarded, and Undo brings it back', async () => {
   await openFile(app, 'Changes', 'a.txt');
+  // Its unstaged diff (one block left, to stage), not one still shown from before: a line picked there has no Discard.
+  await until(() => app.eval(t => t.$$('.gw-hunk-bar').length === 1 && !!t.$('.gw-hunk-bar [data-block-act="stage"]')), 'a.txt\'s unstaged diff');
   await app.click('[data-l="a8"] .pv-no');
   await app.waitFor('.gw-pick-bar', { text: '1 line picked' });
   await app.click('.gw-pick-bar [data-pick-act="discard"]');

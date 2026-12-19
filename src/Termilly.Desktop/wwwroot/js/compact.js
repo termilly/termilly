@@ -2,67 +2,142 @@
 // The compact view of an agent terminal (Claude Code or Codex): instead of the terminal, one line per step, read from
 // the agent's session file by the host (Features/CompactFeed.cs) and drawn by compactlines.js, with a prompt box of
 // its own that types into the agent. The terminal keeps running underneath at its size, so switching never redraws
-// the agent; a switch in the pane's header (header.js) flips between the views, remembered per terminal. The minimal
-// view is the same with only the prompts and the agent's final answers (no tools, thinking or words in between).
+// the agent; a switch in the pane's header (header.js) flips between the views, remembered per terminal (agentview.js: how
+// much of the agent shows, and in which style).
 
+import { isSettingCommand } from './settingturns.js';
 import { PAGE, HOST } from './protocol.js';
+import { wireFeedScrollToEnd } from './scrolltoend.js';
 import { send, onHost } from './host.js';
-import { state, on, runningAgent, runsClaude, persist, EVENTS } from './store.js';
-import { AGENT_STATE, AGENT_KIND, COMPACT_LIMIT, COMPACT_VERB, CLAUDE_TOOL, HOOK_EVENT } from './constants.js';
+import { state, on, emit, runningAgent, runsClaude, persist, agentChanged, EVENTS } from './store.js';
+import { AGENT_STATE, AGENT_KIND, COMPACT_KIND, COMPACT_LIMIT, COMPACT_VERB, CLAUDE_TOOL, HOOK_EVENT, SETTING_VALUES } from './constants.js';
 import { agentKind } from './agentkinds.js';
-import { escapeHtml, ICONS } from './ui.js';
-import { showMenu } from './popups.js';
-import { find } from './dom.js';
+import { escapeHtml, ICONS, COPIED } from './ui.js';
+import { copyOut } from './textmenu.js';
+import { showMenu, closeAnchoredIn } from './popups.js';
+import { viewMenuItems } from './agentviewmenu.js';
+import { WORKING_DOT } from './agentworking.js';
+import { setSetting } from './preferences.js';
+import { STYLE_SETTING } from './settings/agentstyles.js';
+import { SECTION } from './settings/page.js';
+import { repoOf } from './gitstatus.js';
+import { GIT_TAB } from './gitwindowstate.js';
+import { find, POINTER_ENTER, POINTER_LEAVE } from './dom.js';
+import { VIEWS, pickedView, savedView, styleNow, keepAmount, amountFor, showsStep, picksOf } from './agentview.js';
+import { agentFont, agentFontSize } from './agentfont.js';
+import { elapsedText, underShown } from './compactsteps.js';
 import { agentInput, fontStack, isTerminalReply } from './terminals.js';
+import { agentFolder, spacedNames } from './compactdrop.js';
 import { beforeEnter } from './api.js';
-import { showsInput } from './together.js';
-import { linesHtml, OPEN_TERMINAL } from './compactlines.js';
+import { showsInput, cursorRow } from './together.js';
+import { replyCopyText } from './replytables.js';
+import { linesParts, OPEN_TERMINAL, GOTO, CHANGES_BUTTON, COPY_REPLY, showsAgentChanges } from './compactlines.js';
+import { picturesOf, takenWords, sendParts } from './pictureline.js';
+import { wirePictures, showPictures, shownPictures, removingPicture } from './compactpictures.js';
 import { lineLinks, clickLink, wireCtrl } from './compactlinks.js';
-import { readMenu, questionMenu, cardHtml, menuKey, keyedByWhatShows, PROMPT_START } from './compactcard.js';
+import { collect, paged, wholeDialog, asksYes } from './copilotdialog.js';
+import { copilotForm } from './copilotform.js';
+import { takenStep, TAKEN } from './commandtaken.js';
+import { readMenu, copilotMenu, cardHtml, menuKey, stillAsks, keyedByWhatShows, picksAnswer, stepPointedIn, PROMPT_START } from './compactcard.js';
+import { questionMenu } from './compactaskmenu.js';
 import { wireInput } from './compactinput.js';
+import { typedByTermilly } from './typedbytermilly.js';
+import { COMPOSER_HTML, INPUT, SEND_BUTTON, showSendOrStop, stopsShown, takesKeyboardOnShow, wireClickToBox } from './compactcomposer.js';
+import { wireTools } from './compacttools.js';
+import { wireMode, showMode } from './compactmode.js';
+import { showToast } from './toasts.js';
+import { copyTable } from './tablecopy.js';
+import { asksPermission } from './inboxanswered.js';
+import { wireWorksIn, showWorksIn, startsInWorktree, sendToWorktree, isMoving } from './worksin.js';
+import { firstGuides, typesGuides } from './guides.js';
+import { typedWithGuides, isAgentCommand } from './guiderules.js';
+import { linkTasks } from './worktreetasks.js';
+import { startPromptTasks } from './prompttasks.js';
+import { withTasksNote } from './todomention.js';
+import { workersHtml, wireWorkers } from './workercards.js';
+import { questionsHtml, waitingIn, wireQuestions, questionKey } from './compactquestions.js';
+import { watchQuestions } from './questions.js';
+import { setupHtml, wireSetup } from './worktreesetup.js';
+import { stoppedHtml } from './compactstopped.js';
+import { doneHtml, wireDone } from './worktreedone.js';
 import { cardKey } from './compactcardkeys.js';
-import { wireViewMenu } from './termclipboard.js';
-import { liveRow, typedPrompt, suggestedPrompt, screenRows, rowsWithScrollback, drawerHolds, coverTerminal, NO_DRAWER } from './compactdrawer.js';
+import { wireTypedAnswer, focusTyped, typedDraft, keepTypedDraft } from './compactanswer.js';
+import { stoppedNow } from './compactstop.js';
+import { wireViewMenu, setSelectAll } from './termclipboard.js';
+import { selectWhole, selectFeed, selectInView } from './termselect.js';
+import { liveRow, typedPrompt, inputLine, inputRow, inputShown, suggestedPrompt, screenRows, rowsWithScrollback, drawerHolds, coverTerminal, isMenuPointer, inputEmpty, NO_DRAWER } from './compactdrawer.js';
+import { showCommands, commandsShown, emptyInputBox } from './nativecommands.js';
+import { BOX_KEY } from './compactkeyrules.js';
+import { settling } from './sizesettling.js';
+import { setup, setupOnScreen, signIn, pickerOnScreen } from './compactsetup.js';
+import { setCovered } from './terminalcover.js';
+import { followOnResize } from './feedfollow.js';
 import { showPreview } from './compactpreview.js';
-import { followKeys, exactText, forgetDraft, addToDraft } from './compacttyped.js';
+import { offersAllowAll, allowAllHtml } from './allowallbutton.js';
+import { followKeys, exactText, forgetDraft, addToDraft, goesAsPaste } from './compacttyped.js';
+import { setPromptBox, PASTE_START, PASTE_END } from './agentbox.js';
+import { pickSame } from './printedline.js';
+import { drawFeed, feedDiffers, layOutForJump } from './feedparts.js';
+import { lineCache } from './linecache.js';
+import { inHiddenWorkspace } from './workspacelayer.js';
 
 /** @typedef {import('./compactlines.js').CompactLine} CompactLine */
 
-/** The feed's lines a jump from My prompts can land on (a tool's and thinking's whole text is their title). */
+/** The feed's lines a jump from My prompts can land on (a tool's whole text is its title). */
+/** Who copied a reply, as Clipboard shows it. */
+const REPLY_SOURCE = 'Chat';
 const FINDABLE = '.cv-prompt, .cv-reply, .cv-tool, .cv-thinking';
-const TITLED = '.cv-tool, .cv-thinking';
+const TITLED = '.cv-tool';
 /** How many of its first characters a line is matched by, and how long the one found stays marked (ms). */
 const FIND_CHARS = 60;
 const FOUND_CLASS = 'cv-found';
 const FOUND_MS = 1600;
+/** A prompt its arrows scrolled to: its words glow for the same time (css/agentview.css). */
+const REACHED_CLASS = 'cv-reached';
 
 /** The views the header's view button picks between. */
-export const COMPACT_VIEW = Object.freeze({ minimal: 'minimal', compact: 'compact', full: 'full' });
-
-/** Each view as the view button and its menu show it. */
-const VIEWS = Object.freeze([
-  { view: COMPACT_VIEW.minimal, label: 'Minimal', icon: ICONS.viewMinimal, title: 'Only your prompts and the agent’s final answers, with a prompt box' },
-  { view: COMPACT_VIEW.compact, label: 'Compact', icon: ICONS.viewCompact, title: 'One line per step, with a prompt box' },
-  { view: COMPACT_VIEW.full, label: 'Full', icon: ICONS.viewFull, title: 'The agent’s own screen' },
-]);
+const { agentView: VIEW } = SETTING_VALUES;
+/** What a click in the feed shows or hides (compactsteps.js), and whether it shows now. */
+const TOGGLES = '[data-toggle]';
+const EXPANDED = 'aria-expanded';
+/** A chapter's steps, folded away (compactchapters.js). */
+const FOLDED_STEPS = '.cv-chapter-steps[hidden]';
+/** A running step's time, and how often it's written again. */
+const SINCE = '[data-since]';
+const COUNT_MS = 1000;
 
 /** The header's view button (header.js has it). */
 export const VIEW_BUTTON = '.view-btn';
 
 /** Enter, as a terminal gets it. */
 const ENTER = '\r';
+/** Esc, as a terminal sends it: stops the agent's turn. */
+const ESCAPE = '\x1b';
+/** Arrow down, as a terminal sends it: moves the agent's pointer down its menu. */
+const ARROW_DOWN = '\x1b[B';
 /** The view's class while its drawer shows the terminal's own rows under it. */
 const DRAWER_CLASS = 'drawer';
 /** The pane's class while it shows the compact view (the terminal is hidden under it). */
 const SHOWN_CLASS = 'compact-on';
 /** The prompt box. */
-const INPUT = '.cv-input';
 /** The feed: the lines, and the card for a question. */
 const FEED = '.cv-feed';
+/** The feed's class while the mouse is over the view: its scrollbar thumb shows (css/scrollbars.css). */
+const POINTED = 'pointed';
+const FEED_WRAP = '.cv-feed-wrap';
+/** The user's prompts in the feed. */
+const PROMPT = '.cv-prompt';
 /** A card's button that shows all its question says. */
 const PREVIEW = '.cv-preview-btn';
-/** The classes of a card's buttons that show the terminal and the preview. */
-const CARD_BUTTONS = Object.freeze({ open: OPEN_TERMINAL.slice(1), preview: PREVIEW.slice(1) });
+/** A permission card's Allow and Deny, when its prompt wasn't read off the screen (the hook answers them). */
+const ALLOW = '.cv-allow';
+const DENY = '.cv-deny';
+/** Each of them and whether it allows. @type {[string, boolean][]} */
+const PERMISSION_ANSWERS = [[ALLOW, true], [DENY, false]];
+/** The classes of a card's buttons that show the terminal and the preview, and of Allow and Deny. */
+const CARD_BUTTONS = Object.freeze({ open: OPEN_TERMINAL.slice(1), preview: PREVIEW.slice(1), allow: ALLOW.slice(1), deny: DENY.slice(1) });
+/** A permission card's "Allow all from now on". */
+const ALLOW_ALL = '.cv-allow-all';
 /** A prompt taller than the screen is looked for this many rows up the terminal's scrollback. */
 const SCROLLBACK_ROWS = 500;
 /**
@@ -74,85 +149,87 @@ const PROMPT_STARTS = Object.freeze({ [AGENT_KIND.claude]: PROMPT_START.rule, [A
 const CARD = '.cv-card';
 /** A card's choice buttons: data-choice holds the key that picks it. */
 const CHOICE = '[data-choice]';
+/** A card's button for the row that goes on, under a question with several picks (Next, Submit). */
+const STEP = '[data-step]';
+/** The row a step's answers are sent from: the only question's (the others go on to the next question). */
+const SUBMIT_STEP = 'Submit';
 /** A choice picked on a card isn't pressed again on the same menu for this long (the agent takes a moment to move on). */
 const REPICK_MS = 2000;
 /** Within this many pixels of the bottom, the feed counts as following the newest line. */
 const FOLLOW_SLACK_PX = 40;
-/** The view's text size and font: the terminals', so its text looks as the terminal's does (app.css sizes the rest from it). */
+/** The view's text size and font (js/agentfont.js; app.css sizes the rest from it). */
 const TEXT_SIZE = '--cv-size';
 const TEXT_FONT = '--cv-font';
-/** Bracketed paste: a text of several lines goes in as one, so its newlines don't send it line by line. */
-const PASTE_START = '\x1b[200~';
-const PASTE_END = '\x1b[201~';
 
 const VIEW_HTML = `
-  <div class="cv-feed" tabindex="-1"></div>
+  <div class="cv-feed-wrap"><div class="cv-feed" tabindex="-1"></div></div>
   <div class="cv-live">Live terminal below: keys go to the agent</div>
   <div class="cv-picks" hidden></div>
-  <div class="cv-composer">
-    <textarea class="cv-input" rows="1" spellcheck="false"></textarea>
-    <button class="cv-send" title="Send (Enter)">Send</button>
-  </div>
-  <div class="cv-hint">Enter sends, Shift+Enter adds a line</div>`;
+  ${COMPOSER_HTML}`;
 
 /**
  * A terminal's compact view: what the host sent of its session, the elements showing it, and the prompt being typed.
  * @typedef {{ lines: CompactLine[], session: string | null, el: HTMLElement | null, frame: number, frameWin: Window | null, sending: Promise<void>, writes: { dispose(): void } | null,
- *   picked?: { menu: string, at: number }, ready?: boolean, drawer?: boolean, drawerFrame?: number, drawerWin?: Window,
- *   resizes?: { dispose(): void }, drawerRow?: number, drawerMenu?: boolean, started?: boolean, sendingNow?: number, sentAt?: number, asked?: number, askedBy?: object | null, waiting?: boolean,
- *   keys?: import('./compacttyped.js').TypedKeys, keysTerm?: object, suggestion?: string | null }} CompactState
- *   drawerMenu: whether a list of the agent's own opened the drawer; started: whether the agent has shown its input line since it started; sendingNow: how many prompts the prompt box is typing into the agent; asked: how many questions the agent has asked; askedBy: the report that asked the last one; keys: the keys typed into keysTerm since its last Enter; suggestion: the prompt the agent suggests, which the empty box shows
+ *   picked?: { menu: string, at: number }, ready?: boolean, drawer?: boolean, drawerFrame?: number, settleTimer?: number, setupTimer?: number, drawerWin?: Window,
+ *   resizes?: { dispose(): void }, mentions?: { close(): void }, drawerRow?: number, drawerMenu?: boolean, started?: boolean, runningSince?: number, sendingNow?: number, sentAt?: number, typing?: boolean, asked?: number, askedBy?: object | null, waiting?: boolean,
+ *   keys?: import('./compacttyped.js').TypedKeys, keysTerm?: object, suggestion?: string | null, takeLater?: number, toggled?: Map<string, boolean>, counting?: number, copilot?: import('./copilotdialog.js').Collected | null, copilotPaging?: number,
+ *   made: import('./linecache.js').LineCache, waits?: boolean }} CompactState
+ *   drawerMenu: whether a list of the agent's own opened the drawer; started: whether the agent has shown its input line since it started; sendingNow: how many prompts the prompt box is typing into the agent; asked: how many questions the agent has asked; askedBy: the report that asked the last one; keys: the keys typed into keysTerm since its last Enter; suggestion: the prompt the agent suggests, which the empty box shows; takeLater: the timer that moves typed words into the box once an Enter has settled; toggled: what the user opened or closed in the feed; counting: the timer that counts a running step's time; copilot: what was read of the Copilot dialog on the screen, page by page; copilotPaging: the timer that pages it down; made: the lines' HTML as last drawn; waits: whether it's drawn once its workspace shows
  */
 
 /**
  * @param {Tab} tab
  * @returns {CompactState}
  */
-const compactOf = tab => /** @type {CompactState} */ (tab.compact ??= { lines: [], session: null, el: null, frame: 0, frameWin: null, sending: Promise.resolve(), writes: null });
+const compactOf = tab => /** @type {CompactState} */ (tab.compact ??= { lines: [], session: null, el: null, frame: 0, frameWin: null, sending: Promise.resolve(), writes: null, made: lineCache() });
 
 /**
- * The view the user picked for the terminal (saved as true for the compact view, as before there was a minimal one).
- * @param {Tab} tab
- * @returns {string} a COMPACT_VIEW
- */
-const pickedView = tab => tab.compactView === COMPACT_VIEW.minimal ? COMPACT_VIEW.minimal : tab.compactView ? COMPACT_VIEW.compact : COMPACT_VIEW.full;
-
-/**
- * Whether the terminal shows its compact view (or the minimal one): the user switched it on, and an agent runs there.
+ * Whether the terminal shows its compact view (or the minimal or detailed one): the user switched it on, and an agent runs there.
  * @param {Tab} tab
  */
-export const isCompact = tab => !!tab.compactView && !!runningAgent(tab);
+export const isCompact = tab => !!tab.compactView && hasCompact(tab);
 
 /**
- * Whether the view shows only the prompts and the final answers.
+ * Select all in the terminal (the keys, and its own right-click menu): while its Compact or Minimal view shows, the
+ * terminal rows its drawer leaves uncovered, or with the drawer shut the whole feed; else the terminal's whole
+ * output. False when there's no terminal, so the keys go on.
+ * @param {Tab | null} tab
+ */
+export function selectAllShown(tab) {
+  if (!tab) return false;
+  const c = isCompact(tab) ? compactOf(tab) : null;
+  if (!c?.el || c.el.hidden) return selectWhole(tab.view?.term);
+  return selectInView({ term: tab.view?.term, feed: find(c.el, FEED), drawerRow: c.drawer ? c.drawerRow ?? 0 : null });
+}
+setSelectAll((term, tab) => (tab ? selectAllShown(tab) : selectWhole(term)));
+
+/**
+ * Whether the header shows the switch: an agent runs in the terminal, and its sessions can be read.
  * @param {Tab} tab
  */
-const isMinimal = tab => pickedView(tab) === COMPACT_VIEW.minimal;
+export const hasCompact = tab => !!runningAgent(tab) && agentKind(runningAgent(tab)).compact;
 
 /**
- * Whether the header shows the switch: an agent runs in the terminal.
+ * Switches how much of the agent the terminal shows, up to its own screen.
  * @param {Tab} tab
- */
-export const hasCompact = tab => !!runningAgent(tab);
-
-/**
- * Switches the terminal between its minimal view, its compact view and the terminal.
- * @param {Tab} tab
- * @param {string} view a COMPACT_VIEW
+ * @param {string} view one of SETTING_VALUES.agentView
  */
 function setView(tab, view) {
   const was = pickedView(tab);
   if (was === view) return;
-  tab.compactView = view === COMPACT_VIEW.minimal ? COMPACT_VIEW.minimal : view === COMPACT_VIEW.compact ? true : undefined;
+  keepAmount(tab, was);
+  tab.compactView = savedView(view);
   persist();
-  // Between the two views only what the feed shows changes.
-  if (was !== COMPACT_VIEW.full && view !== COMPACT_VIEW.full) {
+  // Between the amounts only what the feed shows changes.
+  if (was !== VIEW.full && view !== VIEW.full) {
     updateSwitch(tab);
     render(tab);
     return;
   }
   apply(tab);
-  if (view === COMPACT_VIEW.full) {
+  // Its done card shows only in the Chat, so the workspace list's Needs you dot comes or goes (js/listactivity.js).
+  emit(EVENTS.tab, tab);
+  if (view === VIEW.full) {
     giveTyped(tab);
     tab.view?.term?.focus();
     return;
@@ -171,7 +248,11 @@ function takeTyped(tab) {
   const term = tab.view?.term;
   const c = compactOf(tab);
   // Not while the box types a prompt into the agent: that's in its input line until its Enter.
-  if (!term || c.sendingNow || !canTake(tab)) return;
+  if (!term || c.sendingNow) return;
+  if (!canTake(tab)) {
+    takeOnceSettled(tab);
+    return;
+  }
   // Read once what the terminal has been sent so far is drawn: a prompt just sent with Enter has left the line then.
   // The drawer stays shut from now, not only once the words are found: it would open on them meanwhile.
   c.sendingNow = (c.sendingNow ?? 0) + 1;
@@ -179,6 +260,21 @@ function takeTyped(tab) {
     if (moveTyped(tab, term)) doneWhenTaken(tab);
     else doneSending(tab);
   });
+}
+
+/**
+ * An Enter was just typed (the screen may still show the prompt it sent): the words typed since move into the box once
+ * that has settled, if the view still shows then. Without this they stayed in the terminal, behind an empty box.
+ * @param {Tab} tab
+ */
+function takeOnceSettled(tab) {
+  const c = compactOf(tab);
+  const left = ENTER_SETTLE_MS - (Date.now() - Math.max(c.keys?.enteredAt ?? 0, c.sentAt ?? 0));
+  if (left <= 0 || c.takeLater) return;
+  c.takeLater = window.setTimeout(() => {
+    c.takeLater = 0;
+    if (state.tabs.get(tab.id) === tab && isCompact(tab)) takeTyped(tab); // still open, its view still on
+  }, left);
 }
 
 /**
@@ -192,16 +288,38 @@ function giveTyped(tab) {
   const input = /** @type {HTMLTextAreaElement | null | undefined} */ (c.el?.querySelector(INPUT));
   const text = input?.value.trim() ? input.value : '';
   if (!input || !text || c.sendingNow || tab.exited || !runningAgent(tab) || isStarting(tab) || waitsForAnswer(tab)) return;
-  send(PAGE.input, { id: tab.id, data: asTyped(text) });
+  typeText(tab, text);
   addToDraft(c.keys, text);
   input.value = '';
 }
 
 /**
+ * Types text into the agent's input line: after the pictures there, or around the ones its marks name (pictureline.js).
+ * @param {Tab} tab
+ * @param {string} text
+ */
+function typeText(tab, text) {
+  const line = pictureLine(tab);
+  // By the marks only on a line of one row; else after the pictures, Right past the line's end being harmless.
+  const kind = agentKind(runningAgent(tab));
+  const parts = line ? sendParts(line, text, inputRow(tab.view?.term) === line, kind.spacesPictures) : [{ text }];
+  for (const part of parts) send(PAGE.input, { id: tab.id, data: 'keys' in part ? part.keys : asTyped(part.text) });
+}
+
+/**
+ * The agent's input line when it holds pictures, as the screen shows it; else null.
+ * @param {Tab} tab
+ */
+const pictureLine = tab => {
+  const line = tab.view?.term ? inputLine(tab.view.term) : null;
+  return line && picturesOf(line).length ? line : null;
+};
+
+/**
  * Text as it's typed into an agent: one of several lines as a paste, so its new lines don't send it line by line.
  * @param {string} text
  */
-const asTyped = text => (text.includes('\n') ? `${PASTE_START}${text}${PASTE_END}` : text);
+const asTyped = text => (goesAsPaste(text) ?`${PASTE_START}${text}${PASTE_END}` : text);
 
 /** For this long after an Enter (typed in the terminal, or the box's), the screen may still show the prompt it sent. */
 const ENTER_SETTLE_MS = 1500;
@@ -216,7 +334,7 @@ const canTake = tab => !tab.exited && !!runningAgent(tab) && !isStarting(tab) &&
   && Date.now() - Math.max(compactOf(tab).keys?.enteredAt ?? 0, compactOf(tab).sentAt ?? 0) >= ENTER_SETTLE_MS;
 
 /**
- * Follows the keys typed into the terminal from its start, Full view or not: the prompt box gets them exactly.
+ * Follows the keys typed into the terminal from its start, Native view or not: the prompt box gets them exactly.
  * @param {Tab} tab
  */
 function followTerminalKeys(tab) {
@@ -237,7 +355,12 @@ function moveTyped(tab, term) {
   const c = compactOf(tab);
   // Only this move keeps the drawer shut: a prompt the box started sending meanwhile is in the input line too.
   const alone = (c.sendingNow ?? 0) <= 1;
-  const typed = c.el && alone && isCompact(tab) && canTake(tab) ? typedPrompt(term, screen => exactText(c.keys, screen)) : null;
+  const taking = c.el && alone && isCompact(tab) && canTake(tab);
+  // Around pictures, only the words move: the pictures stay in the line (compactpictures.js). A wrapped line stays as
+  // it is, its steps unknown.
+  const line = taking ? pictureLine(tab) : null;
+  const row = line ? inputRow(term) : null;
+  const typed = !taking || (line && !row) ? null : row ? takenWords(row) : typedPrompt(term, screen => exactText(c.keys, screen));
   if (!typed || !c.el) return false;
   const input = /** @type {HTMLTextAreaElement} */ (find(c.el, INPUT));
   input.value = input.value.trim() ? `${input.value}\n${typed.text}` : typed.text;
@@ -259,11 +382,16 @@ function apply(tab) {
   const shown = isCompact(tab);
   view.el.classList.toggle(SHOWN_CLASS, shown);
   const c = compactOf(tab);
-  if (shown && !c.el) c.el = build(tab);
+  const appearing = shown && (!c.el || c.el.hidden === true);
+  if (shown && !c.el) c.el = watched(build(tab));
   const showing = !!c.el && shown && c.el.hidden;
   if (c.el) c.el.hidden = !shown;
+  if (!shown) c.mentions?.close();
   // Shown again: its prompt box takes the height its text needs at the pane's size now.
   if (showing && c.el) refitInput(c.el);
+  // The terminal took the keyboard as it opened, before the agent showed: the prompt box takes it now.
+  const paneHasKeyboard = view.body.contains(view.body.ownerDocument.activeElement);
+  if (takesKeyboardOnShow({ appearing, paneHasKeyboard, drawerOpen: !!c.drawer })) focusInput(tab);
   // While the agent waits on a question, its card follows the screen (a choice picked with the keys, a new question).
   if (c.el && view.term && !c.writes) c.writes = view.term.onWriteParsed(() => onScreen(tab));
   // A resized pane moves the terminal's rows: the drawer follows them. Its prompt box is wider or narrower too, so a
@@ -277,6 +405,7 @@ function apply(tab) {
   if (session !== c.session) {
     c.session = session;
     c.lines = [];
+    c.toggled = undefined;
     send(PAGE.compactWatch, { id: tab.id, session, agent: runningAgent(tab) });
   }
   if (shown) render(tab);
@@ -297,13 +426,14 @@ const sessionOf = tab => tab.agent?.session ?? tab.start?.resumeSession ?? null;
  * @param {Tab} tab
  */
 function onScreen(tab) {
-  // Noted in the Full view too, so a list the agent shows later isn't taken for one as it starts.
+  // Noted in the Native view too, so a list the agent shows later isn't taken for one as it starts.
   noteStarted(tab);
   if (!isCompact(tab)) return;
   const c = compactOf(tab);
-  const ready = atPrompt(tab);
+  const waiting = waitsForAnswer(tab);
+  const ready = !waiting && atPrompt(tab);
   // While it starts, anything it draws may be a menu of its own (a trust question): drawn as it comes.
-  if (waitsForAnswer(tab) || !ready || ready !== c.ready) render(tab);
+  if (waiting || !ready || ready !== c.ready) render(tab);
   c.ready = ready;
   placeDrawerSoon(tab);
 }
@@ -342,11 +472,18 @@ function placeDrawer(tab) {
   // they typed, or onto its second line, says nothing of whether there are words there). Not once a list of the
   // agent's own that opened it has gone (a rating it asked for, answered), nor over rows that no longer hold the input
   // line: the prompt box would stay hidden behind them.
-  const stays = !!c.drawer && !c.drawerMenu && view.term.element?.contains(view.body.ownerDocument.activeElement) && !tab.exited
+  // Not for a menu as the agent starts (Codex's update offer): that's the feed's card, which an open drawer gives way to.
+  const card = !!startMenu(tab);
+  const stays = !!c.drawer && !c.drawerMenu && !card && view.term.element?.contains(view.body.ownerDocument.activeElement) && !tab.exited
     && tab.agent?.state !== AGENT_STATE.working && tab.agent?.state !== AGENT_STATE.needsInput
     && drawerHolds(view.term, c.drawerRow ?? -1);
-  // Not for a menu as the agent starts (Codex's update offer): that's the feed's card.
-  const found = isCompact(tab) && !c.sendingNow && !startMenu(tab) ? liveRow(tab) : NO_DRAWER;
+  // The agent's "/" commands, screens of its own: its whole terminal till the user is done (nativecommands.js).
+  const own = isCompact(tab) && commandsShown(tab, inputEmpty(view.term) || emptyInputBox(screenRows(view.term)), Date.now);
+  const live = own ? WHOLE_SCREEN : isCompact(tab) && !c.sendingNow && !card ? liveRow(tab, isStarting(tab)) : NO_DRAWER;
+  const read = live.row < 0 && showsOwnScreen(tab) ? OWN_SCREEN : live;
+  // While the size settles the drawer stays as it is, open or closed: what the screen says then isn't to be trusted.
+  const changes = (read.row >= 0) !== !!c.drawer;
+  const found = changes && readLater(tab) ? (c.drawer ? { row: c.drawerRow ?? -1, menu: !!c.drawerMenu } : NO_DRAWER) : read;
   const row = found.row < 0 && stays && isCompact(tab) ? c.drawerRow ?? -1 : found.row;
   if (found.row >= 0) c.drawerMenu = found.menu;
   c.drawerRow = row;
@@ -357,14 +494,107 @@ function placeDrawer(tab) {
   c.el.style.height = open ? `${covers}px` : '';
   c.el.classList.toggle(DRAWER_CLASS, open);
   coverTerminal(view.term.element, view.body, c.el.hidden ? null : covers);
+  setCovered(tab, !c.el.hidden && !open);
   if (open === !!c.drawer) return;
   c.drawer = open;
+  updateSwitch(tab);
   // The prompt box shows again (the drawer hid it, and it wasn't fitted to a resize meanwhile): its height for its text.
   if (!open) refitInput(c.el);
   // Only a pane that has the keyboard hands it over: a drawer opening in another pane mustn't take what's typed here.
-  const here = view.body.contains(view.body.ownerDocument.activeElement);
+  // The active terminal's has it too when nothing does (a card's button, pressed, went with its card), as has one
+  // alone in a window of its own.
+  const focused = view.body.ownerDocument.activeElement;
+  const here = view.body.contains(focused) || (focused === view.body.ownerDocument.body && (!!tab.detached || state.workspaces.some(ws => ws.focusId === tab.id)));
   if (open && here) view.term.focus();
   else if (!open && here && isCompact(tab)) focusInput(tab);
+}
+
+/**
+ * Whether the drawer waits before opening or closing: the terminal's size just changed, and until the agent has drawn itself
+ * again its screen is half old and half new (js/sizesettling.js: Claude Code's wrapped rules read as a panel of its
+ * own, and the terminal showed through the view for a moment). The drawer is placed again once it has settled.
+ * @param {Tab} tab
+ */
+function readLater(tab) {
+  const wait = settling.msLeft(tab);
+  const c = compactOf(tab);
+  if (wait && !c.settleTimer) {
+    c.settleTimer = window.setTimeout(() => {
+      c.settleTimer = 0;
+      if (state.tabs.get(tab.id) === tab) placeDrawerSoon(tab); // not one closed meanwhile
+    }, wait);
+  }
+  return wait > 0;
+}
+
+/** The drawer for a screen of the agent's own: all of it but its first row (blank on Codex's), as a list's. */
+const OWN_SCREEN = Object.freeze({ row: 1, menu: true });
+/** The drawer over all of the terminal. */
+const WHOLE_SCREEN = Object.freeze({ row: 0, menu: true });
+
+/**
+ * "/" for an agent whose commands are screens of its own (Copilot): typed into it, and its terminal shown, with the
+ * keyboard, till the user is done with them.
+ * @param {Tab} tab
+ */
+function openCommands(tab) {
+  const term = tab.view?.term;
+  if (!term || tab.exited || !runningAgent(tab)) return;
+  showCommands(tab, term, Date.now);
+  passKey(tab, BOX_KEY.command);
+  placeDrawerSoon(tab);
+}
+
+/**
+ * Whether the agent, before its first report, is in its setup (a first run: Claude Code's theme, Codex's API key), on a
+ * screen no card can show (js/compactsetup.js). One that just came is looked at again once it has stayed long enough.
+ * @param {Tab} tab
+ */
+function inSetup(tab) {
+  const term = tab.view?.term;
+  const c = compactOf(tab);
+  const { hookAtStart, inputMark } = agentKind(runningAgent(tab));
+  // Codex's input line showed: past its setup (showsOwnScreen has its screens from then on).
+  const before = !!term && isCompact(tab) && !c.sendingNow && !tab.exited && !runsClaude(tab) && (hookAtStart || !c.started) && !startMenu(tab);
+  const left = setup.msLeft(tab, before && setupOnScreen(term, { running: tab.running, fullScreenOnly: !hookAtStart, mark: inputMark }));
+  if (left && !c.setupTimer) {
+    c.setupTimer = window.setTimeout(() => {
+      c.setupTimer = 0;
+      if (state.tabs.get(tab.id) !== tab || !isCompact(tab)) return; // closed, or left the view, meanwhile
+      render(tab);
+      placeDrawerSoon(tab);
+    }, left);
+  }
+  return left === 0;
+}
+
+/**
+ * Whether Copilot is signing in (js/compactsetup.js): its picker in its input box's place, which it shows while it
+ * says it works, so neither a card nor the drawer would show it, and what follows till its input box is back. Not a
+ * picker the feed shows as a card (a question it waits on, a menu as it starts).
+ * @param {Tab} tab
+ */
+function inSignIn(tab) {
+  const term = tab.view?.term;
+  if (!term || !isCompact(tab) || tab.exited || tab.replaying || runningAgent(tab) !== AGENT_KIND.copilot) return signIn.shows(tab, false, true);
+  const rows = screenRows(term);
+  const picker = pickerOnScreen(rows) && !waitsForAnswer(tab) && !startMenu(tab);
+  return signIn.shows(tab, picker, inputEmpty(term) || emptyInputBox(rows));
+}
+
+/**
+ * Whether an agent, before its first report, shows a screen of its own that no card can show: its setup, or, for one
+ * with no hooks at start (Codex), its hooks table after "Review hooks" or a picker without numbers: its input line
+ * showed, and the cursor is off it now; or Copilot's sign-in, at any time. The drawer's: the feed has nothing to say of it. Not anything else as it starts
+ * (the feed's note, with the terminal a click away), nor while a prompt from the box is on its way.
+ * @param {Tab} tab
+ */
+function showsOwnScreen(tab) {
+  if (inSetup(tab) || inSignIn(tab)) return true;
+  const c = compactOf(tab);
+  const kind = agentKind(runningAgent(tab));
+  if (!isCompact(tab) || c.sendingNow || tab.exited || tab.agent || !runningAgent(tab) || kind.hookAtStart || !kind.inputMark) return false;
+  return !!c.started && !showsInput(tab, kind) && !startMenu(tab);
 }
 
 /**
@@ -385,7 +615,7 @@ function rowTop(view, row) {
  * @param {Tab} tab
  */
 function shownMenu(tab) {
-  const menu = waitsForAnswer(tab) ? menuOf(tab) : !atPrompt(tab) ? screenMenu(tab) : null;
+  const menu = waitsForAnswer(tab) ? menuOf(tab) : startMenu(tab);
   const key = menu ? menuKey(menu) : '';
   // The card drawn now, not only the menu read now: a new question waits a frame for its card.
   const drawn = /** @type {HTMLElement | null | undefined} */ (compactOf(tab).el?.querySelector(CARD))?.dataset.menu;
@@ -401,9 +631,38 @@ function passKey(tab, data) {
   if (tab.exited || !runningAgent(tab)) return;
   // Enter picks: only what a card shows (the user sees what it picks), never a question the view can't show. Nor one
   // cut off at the top: Enter takes whatever the agent's pointer is on, which its card can't vouch for there.
-  if (data === ENTER && (shownMenu(tab)?.cut ?? true)) return;
+  if (data === ENTER) {
+    const shown = shownMenu(tab);
+    if (!shown || shown.cut) return;
+    if (copilotDialog(tab)) {
+      const selected = shown.choices.find(choice => choice.picked);
+      if (selected) pick(tab, selected.key, menuKey(shown));
+      return;
+    }
+  }
   send(PAGE.input, { id: tab.id, data });
   agentInput(tab, data);
+}
+
+/**
+ * Buttons drawn in the feed are handled here: a terminal in a window of its own has that window's elements.
+ * @param {Tab} tab
+ * @param {HTMLElement} el the view
+ */
+function wireFeedClicks(tab, el) {
+  el.addEventListener('click', e => {
+    const target = /** @type {Element} */ (e.target);
+    if (clickLink(tab, e) || copyReply(tab, target) || copyTable(target, REPLY_SOURCE)) return;
+    pressLink(tab, target);
+    toggle(tab, target);
+    const choice = /** @type {HTMLElement | null} */ (target.closest?.(CHOICE));
+    const card = /** @type {HTMLElement | null} */ (target.closest?.(CARD));
+    if (choice) pick(tab, choice.dataset.choice ?? '', card?.dataset.menu ?? '');
+    if (target.closest?.(STEP)) goOn(tab, card?.dataset.menu ?? '');
+    if (target.closest?.(PREVIEW)) preview(tab, card?.dataset.menu ?? '');
+    if (target.closest?.(ALLOW_ALL)) emit(EVENTS.allowAll, tab);
+    for (const [button, allow] of PERMISSION_ANSWERS) if (target.closest?.(button)) emit(EVENTS.answerPermission, { tab, allow, doc: el.ownerDocument });
+  });
 }
 
 /**
@@ -416,33 +675,40 @@ function build(tab) {
   el.className = 'compact-view';
   el.innerHTML = VIEW_HTML;
   view.body.append(el);
+  // The feed's thumb shows with the mouse anywhere on the view, over the prompt box too, not only over the feed.
+  const feed = find(el, FEED);
+  el.addEventListener(POINTER_ENTER, () => feed.classList.add(POINTED));
+  el.addEventListener(POINTER_LEAVE, () => feed.classList.remove(POINTED));
   sizeText(el);
   const input = /** @type {HTMLTextAreaElement} */ (find(el, INPUT));
-  wireInput(tab, el, {
-    submit: () => submit(tab, input),
-    passKey: data => passKey(tab, data),
-    agent: () => runningAgent(tab),
-    folder: () => tab.agent?.folder ?? tab.cwd ?? tab.lastCwd ?? null,
-    cardKey: e => cardKey(el, e, (key, menu) => pick(tab, key, menu)),
-    suggestion: () => compactOf(tab).suggestion ?? null,
+  const sendOrStop = () => showSendOrStopFollowing(tab, el);
+  const sendNow = () => {
+    submit(tab, input);
+    sendOrStop();
+  };
+  wireBox(tab, el, input, sendNow);
+  input.addEventListener('input', () => {
+    // The feed's resize observer follows actual height changes. Avoid measuring it on every key.
+    if (nativeSizing) updateSendButton(tab, el);
+    else {
+      sendOrStop();
+      fitInput(input, find(el, FEED));
+    }
   });
-  input.addEventListener('input', () => fitInput(input, find(el, FEED)));
-  find(el, '.cv-send').addEventListener('click', () => submit(tab, input));
-  // Buttons drawn in the feed are handled here: a terminal in a window of its own has that window's elements.
-  el.addEventListener('click', e => {
-    const target = /** @type {Element} */ (e.target);
-    if (clickLink(tab, e)) return;
-    if (target.closest?.(OPEN_TERMINAL)) setView(tab, COMPACT_VIEW.full);
-    const choice = /** @type {HTMLElement | null} */ (target.closest?.(CHOICE));
-    const card = /** @type {HTMLElement | null} */ (target.closest?.(CARD));
-    if (choice) pick(tab, choice.dataset.choice ?? '', card?.dataset.menu ?? '');
-    if (target.closest?.(PREVIEW)) preview(tab, card?.dataset.menu ?? '');
-  });
+  find(el, SEND_BUTTON).addEventListener('click', () => (stopsShown(el) ? passKey(tab, ESCAPE) : sendNow()));
+  wireFeedClicks(tab, el);
+  wireTools(tab, el, () => openCommands(tab));
+  wireMode(tab, el, data => passKey(tab, data));
+  wireWorksIn(tab, el, () => showWorksIn(tab, el, hasPrompt(tab)));
+  wireCards(tab, el);
+  wireTypedAnswer(el, (key, text, menu) => answerTyped(tab, key, text, menu));
   wireCtrl(el);
   // Copy-on-select is the terminal's (termclipboard.js); the right-click menu is the terminal's too, with the view's
   // selection and links, and pasting into the prompt box.
   el.addEventListener('mouseup', e => e.stopPropagation());
-  wireViewMenu(el, view.body, input);
+  wireClickToBox(el, () => !!compactOf(tab).drawer);
+  wireViewMenu(el, view.body, input, () => selectFeed(find(el, FEED)));
+  wireFeedScrollToEnd(find(el, FEED), find(el, FEED_WRAP));
   // The terminal underneath still takes the focus when its pane is clicked or focused (panes.js): the prompt box
   // takes it instead while the view shows.
   view.body.addEventListener('focusin', e => {
@@ -452,28 +718,78 @@ function build(tab) {
 }
 
 /**
- * The view's text is in the terminals' font, and grows and shrinks with it (Ctrl + and Ctrl -, Settings › Terminal).
+ * Wires the prompt box: its keys and lists (compactinput.js), and its pictures (compactpictures.js).
+ * @param {Tab} tab
  * @param {HTMLElement} el the view
+ * @param {HTMLTextAreaElement} input
+ * @param {() => void} sendNow
  */
-function sizeText(el) {
-  el.style.setProperty(TEXT_SIZE, `${state.settings.terminal.fontSize}px`);
-  el.style.setProperty(TEXT_FONT, fontStack(state.settings.terminal.fontFamily));
+function wireBox(tab, el, input, sendNow) {
+  compactOf(tab).mentions = wireInput(tab, el, {
+    submit: sendNow,
+    passKey: data => passKey(tab, data),
+    agent: () => runningAgent(tab),
+    folder: () => agentFolder(tab),
+    cardKey: e => cardKey(el, e, (key, menu) => pick(tab, key, menu), key => focusTyped(el, key), menu => goOn(tab, menu)) || questionKey(el, e),
+    suggestion: () => compactOf(tab).suggestion ?? null,
+    hasPictures: () => shownPictures(el).length > 0,
+    // The user's own: not the lines Termilly typed into the agent (a worker's report, a team member's note).
+    prompts: () => compactOf(tab).lines.filter(line => line.kind === COMPACT_KIND.prompt && !typedByTermilly(tab, line.text) && !isSettingCommand(line.text)).map(line => line.text),
+    ownScreen: () => !!compactOf(tab).drawer,
+    listsCommands: () => agentKind(runningAgent(tab)).listsCommands,
+    openCommands: () => openCommands(tab),
+  });
+  wirePictures({
+    el, input,
+    term: () => tab.view?.term,
+    line: () => (tab.view?.term ? inputLine(tab.view.term) : null),
+    row: () => (tab.view?.term ? inputRow(tab.view.term) : null),
+    lineShown: () => !!tab.view?.term && inputShown(tab.view.term),
+    // Not while it starts, asks or has left, nor while the box types a prompt into its line.
+    canSend: () => canSend(tab) && !compactOf(tab).sendingNow,
+    type: data => send(PAGE.input, { id: tab.id, data }),
+    renumbers: () => agentKind(runningAgent(tab)).renumbersPictures,
+  });
 }
 
 /**
- * The prompt box grows with its text, up to a few lines (CSS caps it). The feed above it shrinks: one that followed
+ * The view's text is in the agents' font and size: the terminals' until others are picked (Settings › Appearance › Text).
+ * @param {HTMLElement} el the view
+ */
+function sizeText(el) {
+  el.style.setProperty(TEXT_SIZE, `${agentFontSize()}px`);
+  el.style.setProperty(TEXT_FONT, fontStack(agentFont()));
+}
+
+const nativeSizing = globalThis.CSS?.supports?.('field-sizing', 'content');
+
+/**
+ * Fallback for engines without field-sizing. The feed above the growing box shrinks: one that followed
  * the newest line still does, so a question's card stays in sight. Not while the view is hidden (the terminal shows):
  * nothing has a size then; it's fitted again when the view shows.
  * @param {HTMLTextAreaElement} input
  * @param {HTMLElement} feed
  */
 function fitInput(input, feed) {
-  if (!input.offsetParent) return;
+  if (nativeSizing || !input.offsetParent) return;
   const following = isFollowing(feed);
   input.style.height = 'auto';
   input.style.height = `${input.scrollHeight}px`;
   if (following) feed.scrollTop = feed.scrollHeight;
 }
+
+/**
+ * A view just built, its feed kept at its newest line as the pane changes size and its prompt box fitted to its text
+ * at each size: by the view's own size, since its terminal may take a new size only once that settles.
+ * @param {HTMLElement} el the view
+ */
+function watched(el) {
+  const feed = find(el, FEED);
+  followers.set(feed, followOnResize(feed, { isFollowing, onResized: () => refitInput(el) }));
+  return el;
+}
+/** What keeps each feed at its end. @type {WeakMap<HTMLElement, ReturnType<typeof followOnResize>>} */
+const followers = new WeakMap();
 
 /**
  * Fits a view's prompt box to its text again (the pane's size or the font changed).
@@ -493,22 +809,82 @@ function focusInput(tab) {
 }
 
 /**
+ * Puts a saved prompt (snippets) or dropped files' names (compactdrop.js) in the prompt box, through agentbox.js, at
+ * the caret in place of what's selected, the caret after it; `apart` keeps it from touching the words around. With
+ * `sendNow`, sends the box too. False when the view doesn't show in that terminal.
+ * @param {Tab} tab
+ * @param {string} text
+ * @param {boolean} sendNow
+ * @param {boolean} [apart]
+ */
+function putInBox(tab, text, sendNow, apart = false) {
+  const el = compactOf(tab).el;
+  if (!isCompact(tab) || !el) return false;
+  const input = /** @type {HTMLTextAreaElement} */ (find(el, INPUT));
+  const start = input.selectionStart ?? input.value.length, end = input.selectionEnd ?? start;
+  text = text.replace(/\r\n?/g, '\n'); // as the box keeps it, so the caret lands where the text ends
+  if (apart) text = spacedNames(input.value, start, end, text);
+  input.value = input.value.slice(0, start) + text + input.value.slice(end);
+  input.setSelectionRange(start + text.length, start + text.length);
+  input.dispatchEvent(new Event('input')); // the box fits its text, and Send shows
+  focusInput(tab);
+  if (sendNow) {
+    submit(tab, input);
+    showSendOrStopFollowing(tab, el);
+  }
+  return true;
+}
+setPromptBox({ shows: tab => isCompact(tab) && !!compactOf(tab).el, put: putInBox });
+
+/**
  * Whether the agent waits on a question of its own (a permission, a choice): what's typed would answer it, so the
  * prompt box waits too, and the feed shows the question as a card.
  * @param {Tab} tab
  */
-const waitsForAnswer = tab => tab.agent?.state === AGENT_STATE.needsInput;
+const waitsForAnswer = tab => tab.agent?.state === AGENT_STATE.needsInput || !!copilotDialog(tab);
+
+/**
+ * The dialog Copilot shows, with all it says: one too tall for its box is paged down while the Chat shows, and what
+ * each page showed is kept (js/copilotdialog.js), so its card says all of it and Copilot takes its answer.
+ * @param {Tab} tab
+ */
+function copilotDialog(tab) {
+  const term = tab.view?.term;
+  if (tab.exited || tab.replaying || runningAgent(tab) !== AGENT_KIND.copilot || !term) return null;
+  const c = compactOf(tab);
+  const rows = screenRows(term);
+  // Its permission dialogs, or its question with choices (ask_user), which draws no box.
+  const seen = copilotMenu(rows) ?? copilotForm(rows);
+  c.copilot = seen ? collect(c.copilot ?? null, seen) : null;
+  if (!seen) return null;
+  // Only under the Chat: in the terminal the dialog is the user's to scroll.
+  if (c.copilot?.more && c.el && !c.el.hidden) pageDownSoon(tab);
+  return wholeDialog(c.copilot, seen);
+}
+
+/** Pages the Copilot dialog down once, a moment from now: the screen it draws then is read as the next page. @param {Tab} tab */
+function pageDownSoon(tab) {
+  const c = compactOf(tab);
+  if (c.copilotPaging) return;
+  c.copilotPaging = window.setTimeout(() => {
+    c.copilotPaging = 0;
+    if (tab.exited || !c.copilot?.more) return;
+    c.copilot = paged(c.copilot);
+    send(PAGE.input, { id: tab.id, data: PAGE_DOWN });
+  }, POINTER_CHECK_MS);
+}
 
 /**
  * Whether the agent is at its own prompt, so what's typed is a prompt: its hooks have reported (Claude Code's do as it
  * starts), or it's Codex, whose hooks report only once it's asked something, and its input line shows. Before that an
- * agent may show a screen of its own (Claude Code's "Do you trust this folder?"), which typing would answer.
+ * agent may show a screen of its own (Claude Code's "Do you trust this folder?"), which typing would answer. So would
+ * it a menu as it starts, whose pointer on a choice ("› 1. Review hooks") starts like the input line.
  * @param {Tab} tab
  */
 function atPrompt(tab) {
   if (runsClaude(tab)) return true;
   const kind = agentKind(runningAgent(tab));
-  return !kind.hookAtStart && showsInput(tab, kind);
+  return !kind.hookAtStart && showsInput(tab, kind) && !startMenu(tab);
 }
 
 /**
@@ -519,24 +895,49 @@ function atPrompt(tab) {
 const isStarting = tab => !tab.exited && !tab.agent && !agentKind(runningAgent(tab)).hookAtStart && !noteStarted(tab);
 
 /**
- * A menu an agent shows as it starts, before its input line (Codex's update offer, its cursor parked at the bottom),
- * and only one a card can show. Its own lists after that (/model) are the drawer's.
+ * A menu an agent with no hooks at start (Codex) shows of itself before its first report (its update offer, its hooks
+ * review), and only one a card can show: the feed's card, never the drawer. Codex may show its input line first and
+ * the menu a moment later, so the input line having shown doesn't end this; the user's Enter does: a list after that
+ * (/model) is one they asked for, the drawer's.
  * @param {Tab} tab
  */
 function startMenu(tab) {
-  if (!isStarting(tab)) return null;
+  if (tab.exited || tab.agent || !runningAgent(tab) || agentKind(runningAgent(tab)).hookAtStart || enteredSinceStart(tab)) return null;
   const menu = screenMenu(tab);
   return menu && menuKey(menu) ? menu : null;
 }
 
 /**
- * Whether the agent has shown its input line since it started, noting it once it does.
+ * Whether the user has pressed Enter in the agent (in its terminal, or sent a prompt from the box) since it started.
+ * @param {Tab} tab
+ */
+function enteredSinceStart(tab) {
+  const c = compactOf(tab);
+  return Math.max(c.keys?.enteredAt ?? 0, c.sentAt ?? 0) > noteRunning(tab);
+}
+
+/**
+ * Notes when the agent's program was first seen running in the terminal, and forgets it (and that its input line
+ * showed) once it has left; 0 while none runs.
+ * @param {Tab} tab
+ */
+function noteRunning(tab) {
+  const c = compactOf(tab);
+  if (runningAgent(tab)) c.runningSince ||= Date.now();
+  else Object.assign(c, { started: false, runningSince: 0 });
+  return c.runningSince ?? 0;
+}
+
+/**
+ * Whether the agent has shown its input line since it started, noting it once it does. Not a menu it draws as it starts
+ * (Codex's pointer on its first choice starts with the same mark): noted then, it would never show as a card.
  * @param {Tab} tab
  */
 function noteStarted(tab) {
   const c = compactOf(tab);
   const agent = runningAgent(tab);
-  if (!c.started && agent && showsInput(tab, agentKind(agent))) c.started = true;
+  noteRunning(tab);
+  if (!c.started && agent && showsInput(tab, agentKind(agent)) && !isMenuPointer(cursorRow(tab))) c.started = true;
   return !!c.started;
 }
 
@@ -548,6 +949,18 @@ function noteStarted(tab) {
 const canSend = tab => !tab.exited && !!runningAgent(tab) && atPrompt(tab) && !waitsForAnswer(tab);
 
 /**
+ * Whether a prompt just typed can have its Enter. One of several lines leaves the agent's mark rows above the cursor,
+ * past blank ones or off the screen, so it isn't looked for: the agent was at its prompt when the typing began.
+ * @param {Tab} tab
+ * @param {string} text
+ */
+const canEnter = (tab, text) => (text.includes('\n')
+  ? !tab.exited && !!runningAgent(tab) && !waitsForAnswer(tab) && (runsClaude(tab) || !startMenu(tab)) : canSend(tab));
+
+/** Whether the terminal's session has a prompt already: anything in its feed. @param {Tab} tab */
+const hasPrompt = tab => compactOf(tab).lines.length > 0;
+
+/**
  * Sends the prompt box's text to the agent. One prompt at a time per terminal: a second one sent while the first
  * waits for its Enter would run into it.
  * @param {Tab} tab
@@ -555,61 +968,158 @@ const canSend = tab => !tab.exited && !!runningAgent(tab) && atPrompt(tab) && !w
  */
 function submit(tab, input) {
   const text = input.value.trim();
-  if (!text || !canSend(tab)) return;
   const c = compactOf(tab);
+  // Pictures alone can be sent too.
+  if ((!text && !(c.el && shownPictures(c.el).length)) || !canSend(tab) || (c.el && removingPicture(c.el)) || isMoving(tab)) return;
+  // The agent's own command (/model opus) is no first prompt: it stays here, as typed, and the next prompt is the first.
+  const command = isAgentCommand(text);
+  if (!command && startsInWorktree(tab, hasPrompt(tab))) return void submitToWorktree(tab, input, text);
   input.value = '';
   if (c.el) fitInput(input, find(c.el, FEED));
-  c.sending = c.sending.then(() => typePrompt(tab, text));
+  // An agent whose commands are screens of its own (Copilot) shows them, and what they print, in its terminal.
+  if (command && tab.view?.term && agentKind(runningAgent(tab)).listsCommands) showCommands(tab, tab.view.term, Date.now, true);
+  // Where the agent can't get its guides as it starts, the first prompt takes them after it (Settings › Agents › Guides).
+  const first = !command && !hasPrompt(tab) && typesGuides(tab);
+  c.sending = c.sending.then(async () => typePrompt(tab, first ? typedWithGuides(text, await firstGuides(tab)) : text));
+}
+
+/**
+ * The cards under the lines: an agent's workers, a new worktree being set up, what a worktree's branch holds, and what
+ * the agent asks through Termilly.
+ * @param {Tab} tab
+ * @param {HTMLElement} el the view
+ */
+function wireCards(tab, el) {
+  wireWorkers(el);
+  wireQuestions(el);
+  wireSetup(tab, el, () => render(tab));
+  wireDone(tab, el, () => render(tab), text => typePrompt(tab, text));
+}
+
+/**
+ * A first prompt for a worktree of its own (js/worksin.js) goes there, with the agent; when the worktree can't be made
+ * the prompt is back in the box. Pictures are in this terminal's agent already and can't follow: the words go first.
+ * @param {Tab} tab
+ * @param {HTMLTextAreaElement} input
+ * @param {string} text
+ */
+async function submitToWorktree(tab, input, text) {
+  const c = compactOf(tab);
+  if (!text || (c.el && shownPictures(c.el).length)) {
+    showToast({ text: 'Pictures can’t go with the first prompt into a new worktree. Send the words first, then the pictures.' }, input.ownerDocument);
+    return;
+  }
+  input.value = '';
+  if (c.el) fitInput(input, find(c.el, FEED));
+  const sent = await sendToWorktree(tab, text, typePrompt);
+  // Back in the box, before anything typed meanwhile.
+  if (!sent) input.value = input.value ? `${text}\n${input.value}` : text;
 }
 
 /**
  * Types a prompt into the agent and presses Enter, as the user would (Claude Code and Codex both take a prompt while
  * they work, and queue it). Checked again before each part: the agent may have left, or asked something, meanwhile.
  * @param {Tab} tab
- * @param {string} text
+ * @param {string} typed
  */
-async function typePrompt(tab, text) {
-  if (!canSend(tab)) return;
+async function typePrompt(tab, typed) {
+  // The To do tasks it names get the note on how to read and finish them; the view shows the prompt without it.
+  const text = withTasksNote(typed);
+  // Pictures alone gone meanwhile (a Send pressed twice): no bare Enter.
+  if (!canSend(tab) || (!text && !pictureLine(tab))) return;
   // The prompt sits in the agent's input line until the agent takes it: words there, which the drawer opens for when
   // the user types them in the terminal. Not these: the drawer stays shut meanwhile (counted: prompts may overlap).
   const c = compactOf(tab);
   c.sendingNow = (c.sendingNow ?? 0) + 1;
-  send(PAGE.input, { id: tab.id, data: asTyped(text) });
+  typeText(tab, text);
   await beforeEnter(tab, true, true);
-  if (!canSend(tab)) {
+  if (!canEnter(tab, text)) {
     doneSending(tab);
     return;
   }
   send(PAGE.input, { id: tab.id, data: '\r' });
   c.sentAt = Date.now();
   agentInput(tab, '\r');
+  // Here too, not only as its hooks report it: that text is cut, and a long task's id comes last.
+  linkTasks(tab, text);
+  startPromptTasks(tab, text);
   doneWhenTaken(tab);
+}
+
+/**
+ * Types one of Termilly's own commands into the agent (the model picker's /model opus) and presses Enter once the
+ * agent has taken it in. The drawer stays shut meanwhile, as for a prompt from the box: words in the agent's input
+ * line it opens for are the user's, and opened for these it showed the terminal, or kept it with the keyboard.
+ * A question the agent asks about the command itself (Claude Code's "Switch model?") is answered here too, the drawer
+ * still shut: the user already said what they want where they picked it.
+ * @param {Tab} tab
+ * @param {string} command
+ * @param {(menu: import('./compactcard.js').Menu) => string | null} [confirms] the key that says yes to the agent's
+ *   own question about the command; null for any other list it shows
+ */
+export async function typeWithDrawerShut(tab, command, confirms) {
+  const c = compactOf(tab);
+  c.sendingNow = (c.sendingNow ?? 0) + 1;
+  let entered = false;
+  try {
+    send(PAGE.input, { id: tab.id, data: command });
+    await beforeEnter(tab);
+    send(PAGE.input, { id: tab.id, data: '\r' });
+    entered = true;
+  } finally {
+    if (!entered) doneSending(tab);
+  }
+  const taken = doneWhenTaken(tab, confirms);
+  // A command that may be asked about is over only once that's answered: the next one would be typed into its question.
+  if (confirms) await taken;
 }
 
 /** How long after its Enter a prompt keeps the drawer shut, at most, waiting for the agent to take it. */
 const TAKEN_MAX_MS = 1000;
+/** The same for a command the agent may ask about (a server's agent draws its question late), and how long after it
+ *  took the command its question may still come. */
+const ASKED_MAX_MS = 4000;
+const ASK_SETTLE_MS = 400;
 
 /**
  * Ends a prompt's sending once the agent has taken it: no words left in its input line (it works, or a list of its
- * own shows), at the latest after TAKEN_MAX_MS. Not waited for: the next prompt goes on meanwhile.
+ * own shows), at the latest after TAKEN_MAX_MS. Not waited for by a prompt: the next one goes on meanwhile. A question
+ * about the command itself gets its yes once, and the sending ends when that question is gone (js/commandtaken.js).
  * @param {Tab} tab
+ * @param {(menu: import('./compactcard.js').Menu) => string | null} [confirms]
+ * @returns {Promise<void>} over once the sending ended
  */
-function doneWhenTaken(tab) {
+function doneWhenTaken(tab, confirms) {
   const term = tab.view?.term;
   if (!term) {
     doneSending(tab);
-    return;
+    return Promise.resolve();
   }
-  const done = () => {
-    clearTimeout(cap);
-    writes.dispose();
-    doneSending(tab);
-  };
-  const writes = term.onWriteParsed(() => {
-    const live = liveRow(tab);
-    if (live.row < 0 || live.menu) done();
+  return new Promise(resolve => {
+    let pressed = false;
+    /** @type {ReturnType<typeof setTimeout> | undefined} */
+    let settle;
+    const done = () => {
+      clearTimeout(cap);
+      clearTimeout(settle);
+      writes.dispose();
+      doneSending(tab);
+      resolve();
+    };
+    const writes = term.onWriteParsed(() => {
+      const live = liveRow(tab);
+      const menu = live.menu && confirms ? readMenu(screenRows(term)) : null;
+      const key = menu ? confirms?.(menu) ?? null : null;
+      const step = takenStep({ asks: !!confirms, key, pressed, taken: live.row < 0 || live.menu, clear: live.row < 0 });
+      if (step === TAKEN.done) done();
+      else if (step === TAKEN.settle) settle ??= setTimeout(done, ASK_SETTLE_MS);
+      if (step !== TAKEN.press) return;
+      pressed = true;
+      clearTimeout(settle);
+      send(PAGE.input, { id: tab.id, data: /** @type {string} */ (key) });
+    });
+    const cap = setTimeout(done, confirms ? ASKED_MAX_MS : TAKEN_MAX_MS);
   });
-  const cap = setTimeout(done, TAKEN_MAX_MS);
 }
 
 /**
@@ -623,12 +1133,15 @@ function doneSending(tab) {
 }
 
 /**
- * Draws the view on the next frame (lines arrive in bursts while the agent works).
+ * Draws the view on the next frame (lines arrive in bursts while the agent works). In a workspace out of sight it waits
+ * until that shows: agents at work there would slow down the one in front.
  * @param {Tab} tab
  */
 function render(tab) {
   const c = compactOf(tab);
   if (!c.el) return;
+  c.waits = inHiddenWorkspace(c.el);
+  if (c.waits) return;
   // The frame of the window it shows in: one of its own may be in front while the main window is minimized. A frame
   // asked of another window (the pane came back from one that closed) may never come: it's asked again here.
   const win = c.el.ownerDocument.defaultView ?? window;
@@ -642,31 +1155,100 @@ function render(tab) {
 }
 
 /**
- * What each feed shows now, as drawn.
- * @type {WeakMap<HTMLElement, string>}
+ * Draws the view now, in place of a draw waiting for the next frame: that one would draw the lines again over what is
+ * done to them meanwhile (a line found marked).
+ * @param {Tab} tab
  */
-const drawn = new WeakMap();
+function drawNow(tab) {
+  const c = compactOf(tab);
+  if (c.frame && c.frameWin && !c.frameWin.closed) c.frameWin.cancelAnimationFrame(c.frame);
+  c.frame = 0;
+  draw(tab);
+}
+
+/**
+ * How the feed's lines are drawn now.
+ * @param {Tab} tab
+ * @returns {import('./compactsteps.js').How}
+ */
+const howDrawn = tab => ({
+  amount: pickedView(tab), style: styleNow(), toggled: compactOf(tab).toggled, picks: picksOf(tab),
+  live: waitsForAnswer(tab) || tab.agent?.state === AGENT_STATE.working,
+});
+
+/**
+ * What the agent asked through Termilly, at the feed's end (compactquestions.js): what it asked since the newest line.
+ * @param {Tab} tab
+ */
+function askedHtml(tab) {
+  const newest = compactOf(tab).lines.reduce((at, line) => Math.max(at, line.at ?? 0), 0);
+  return questionsHtml(tab, agentKind(runningAgent(tab)).short, newest);
+}
 
 /** @param {Tab} tab */
 function draw(tab) {
   const c = compactOf(tab);
   if (!c.el || c.el.hidden) return;
+  Object.assign(c.el.dataset, { style: styleNow(), amount: pickedView(tab), under: underShown(howDrawn(tab)) });
   const feed = find(c.el, FEED);
   const following = isFollowing(feed);
-  const html = c.lines.length || waitsForAnswer(tab)
-    ? linesHtml(c.lines, lineLinks(tab, c.lines, () => render(tab)), { minimal: isMinimal(tab), live: waitsForAnswer(tab) || tab.agent?.state === AGENT_STATE.working })
-      + workingHtml(tab)
-    : emptyHtml(tab);
+  const parts = c.lines.length || waitsForAnswer(tab) ? linesParts(c.lines, lineLinks(tab, c.lines, () => render(tab)), howDrawn(tab), c.made) : null;
+  const rest = parts
+    ? `${workersHtml(tab)}${setupHtml(tab)}${doneHtml(tab)}${workingHtml(tab)}${askedHtml(tab)}${stoppedNote(tab)}`
+    : `${setupHtml(tab) || emptyHtml(tab)}${workersHtml(tab)}${doneHtml(tab)}${askedHtml(tab)}${stoppedNote(tab)}`;
   // Drawn again only when it changed: new elements under a pressed mouse button would lose its click (a press on a
   // card moves the focus about, which draws the view again), and a selection in the feed would be lost.
-  if (drawn.get(feed) !== html) {
+  if (feedDiffers(feed, parts, rest)) {
     const scrolled = cardScroll(feed);
-    feed.innerHTML = html;
-    drawn.set(feed, html);
+    const typed = typedDraft(feed);
+    // The list of changed files a footer opened goes with the footer.
+    closeAnchoredIn(feed);
+    // Patched, not replaced: while the agent works this runs several times a second, and a whole new feed each time
+    // had the page lay out the whole Chat again, so scrolling lagged. Lines that stay the same are kept as they are.
+    followers.get(feed)?.watchLines(drawFeed(feed, parts, rest));
     keepCardScroll(feed, scrolled);
+    keepTypedDraft(feed, typed);
   }
+  countTimes(tab, feed);
   if (following) feed.scrollTop = feed.scrollHeight;
   updateComposer(tab, c.el);
+}
+
+/**
+ * Writes how long the steps that run have taken so far, now and each second until none does. Only their text changes: the
+ * feed isn't drawn again, which would lose a selection in it.
+ * @param {Tab} tab
+ * @param {HTMLElement} feed
+ */
+function countTimes(tab, feed) {
+  const c = compactOf(tab);
+  clearTimeout(c.counting);
+  const running = /** @type {NodeListOf<HTMLElement>} */ (feed.querySelectorAll(SINCE));
+  // A selection over a time would change with it: the time waits.
+  const selection = feed.ownerDocument.getSelection();
+  for (const el of running) {
+    if (!selection || selection.isCollapsed || !selection.containsNode(el, true)) el.textContent = elapsedText(Date.now() - Number(el.dataset.since));
+  }
+  if (running.length && !c.el?.hidden) c.counting = window.setTimeout(() => countTimes(tab, feed), COUNT_MS);
+}
+
+/**
+ * Shows or hides what's under a clicked step, the rest of its lines, or a chapter's steps. A click that ended a selection
+ * does nothing.
+ * @param {Tab} tab
+ * @param {Element} target
+ */
+function toggle(tab, target) {
+  const el = /** @type {HTMLElement | null} */ (target.closest?.(TOGGLES));
+  const selection = el?.ownerDocument.getSelection();
+  const c = compactOf(tab);
+  if (!c.el || !el?.dataset.toggle || (selection && !selection.isCollapsed)) return;
+  (c.toggled ??= new Map()).set(el.dataset.toggle, el.getAttribute(EXPANDED) !== String(true));
+  // What was clicked stays under the mouse: a feed at its end would follow it.
+  const feed = find(c.el, FEED);
+  const top = feed.scrollTop;
+  draw(tab);
+  feed.scrollTop = top;
 }
 
 /** @param {string} s */
@@ -681,21 +1263,152 @@ const flat = s => s.replace(/\s+/g, ' ').trim().toLowerCase();
  * @param {number} nth which of the lines starting so, oldest first (a prompt sent twice)
  */
 export function revealInView(tab, text, nth) {
-  const c = compactOf(tab);
-  if (!isCompact(tab) || !c.el || c.el.hidden) return false;
-  draw(tab);
   const want = flat(text).slice(0, FIND_CHARS);
   if (!want) return false;
-  const hits = [.../** @type {NodeListOf<HTMLElement>} */ (c.el.querySelectorAll(FINDABLE))].filter(el => {
-    const shown = flat((el.matches(TITLED) ? el.title : el.textContent) ?? '');
-    return shown.startsWith(want) || (shown.length >= FIND_CHARS / 2 && want.startsWith(shown));
+  return revealPicked(tab, lines => {
+    const hits = lines.filter(el => {
+      const shown = shownText(el);
+      return shown.startsWith(want) || (shown.length >= FIND_CHARS / 2 && want.startsWith(shown));
+    });
+    return hits[Math.min(nth, hits.length - 1)];
   });
-  const hit = hits[Math.min(nth, hits.length - 1)];
-  if (!hit) return false;
-  hit.scrollIntoView({ block: 'center' });
-  hit.classList.add(FOUND_CLASS);
-  setTimeout(() => hit.classList.remove(FOUND_CLASS), FOUND_MS);
+}
+
+/**
+ * Scrolls the compact or minimal view to the line a terminal printed and marks it for a moment (search's jump to it:
+ * the terminal it would scroll is hidden under the view). False when the terminal shows its own screen, or the view
+ * doesn't have that line (it keeps only so many lines; for a step, not even in Full): only a line with the
+ * same words counts, not one that shares a word with it (printedline.js).
+ * @param {Tab} tab
+ * @param {string} printed printedText of the terminal's line
+ * @param {number} newer how many copies of it the terminal printed after it (isCopy)
+ */
+export function revealPrintedInView(tab, printed, newer) {
+  /** @param {HTMLElement[]} lines */
+  const pick = lines => pickSame(lines, printed, newer, shownText);
+  if (revealPicked(tab, pick)) return true;
+  // A step's line in an amount without the steps: Full shows it; if Full hasn't it either, the amount stays.
+  const amount = pickedView(tab);
+  if (!isCompact(tab) || amount === VIEW.detailed) return false;
+  setView(tab, VIEW.detailed);
+  if (revealPicked(tab, pick)) return true;
+  setView(tab, amount);
+  return false;
+}
+
+/**
+ * Shows a terminal's own screen in place of its agent view (search's jump to a line the view doesn't have). True when
+ * it switched; the terminal is drawn at its next frame.
+ * @param {Tab} tab
+ */
+export function showTerminalScreen(tab) {
+  if (!isCompact(tab)) return false;
+  setView(tab, VIEW.full);
   return true;
+}
+
+/** A line's words as the view's search reads them: a tool's whole text is in its title. @param {HTMLElement} el */
+const shownText = el => flat((el.matches(TITLED) ? el.title : el.textContent) ?? '');
+
+/**
+ * Scrolls the view to the line picked from its findable lines (in a folded chapter, opened first) and marks it.
+ * @param {Tab} tab
+ * @param {(lines: HTMLElement[]) => HTMLElement | undefined} pick
+ * @returns {boolean} false when the view isn't shown or none was picked
+ */
+function revealPicked(tab, pick) {
+  const c = compactOf(tab);
+  if (!isCompact(tab) || !c.el || c.el.hidden) return false;
+  drawNow(tab);
+  const hit = pick([.../** @type {NodeListOf<HTMLElement>} */ (c.el.querySelectorAll(FINDABLE))]);
+  if (!hit) return false;
+  // In a folded chapter: opened first, then found again in what's drawn.
+  const folded = /** @type {HTMLElement | null | undefined} */ (hit.closest(FOLDED_STEPS)?.previousElementSibling);
+  if (folded?.dataset.toggle) {
+    (c.toggled ??= new Map()).set(folded.dataset.toggle, true);
+    return revealPicked(tab, pick);
+  }
+  layOutForJump(find(c.el, FEED));
+  hit.scrollIntoView({ block: 'center' });
+  mark(hit, FOUND_CLASS);
+  return true;
+}
+
+/**
+ * The feed's own links, when one was clicked: the terminal, the prompt before or after, a turn's changed files.
+ * @param {Tab} tab
+ * @param {Element} target what was clicked
+ */
+function pressLink(tab, target) {
+  if (target.closest?.(OPEN_TERMINAL)) setView(tab, VIEW.full);
+  goToPrompt(target);
+  openChanges(tab, target);
+}
+
+/**
+ * A reply's copy button, when it was clicked: the reply's text to the clipboard. Handled first, so a click on
+ * it in a chapter's heading doesn't fold the chapter too.
+ * @param {Tab} tab
+ * @param {Element} target what was clicked
+ * @returns {boolean} whether it was the button
+ */
+function copyReply(tab, target) {
+  const button = /** @type {HTMLElement | null} */ (target.closest?.(COPY_REPLY));
+  if (!button) return false;
+  const reply = compactOf(tab).lines.find(line => line.kind === COMPACT_KIND.reply && line.key === button.dataset.reply);
+  if (reply) {
+    copyOut(replyCopyText(reply.text), REPLY_SOURCE);
+    showToast({ text: COPIED }, target.ownerDocument);
+  }
+  return true;
+}
+
+/**
+ * A footer's changed files, when it was clicked: the Git window, on the files the agent changed here; when the change
+ * preview keeps no list, on the changes of the folder's repository.
+ * @param {Tab} tab
+ * @param {Element} target what was clicked
+ */
+function openChanges(tab, target) {
+  if (!target.closest?.(CHANGES_BUTTON)) return;
+  const kept = state.settings.changes.enabled && !!tab.changes?.length;
+  if (showsAgentChanges({ kept, inRepo: !!repoOf(tab.cwd) })) emit(EVENTS.openAgentChanges, { tab });
+  else emit(EVENTS.openGit, { folder: tab.cwd, show: GIT_TAB.changes, agent: tab });
+}
+
+/** The timers that take each marked line's mark away. */
+/** @type {WeakMap<HTMLElement, ReturnType<typeof setTimeout>>} */
+const foundTimers = new WeakMap();
+
+/**
+ * Marks a line the view scrolled to, for a moment: My prompts' outline (FOUND_CLASS) or the arrows' glow (REACHED_CLASS).
+ * @param {HTMLElement} line
+ * @param {string} how the mark's class
+ */
+function mark(line, how) {
+  // A line marked again keeps its mark for the whole time from then, its animation started over.
+  clearTimeout(foundTimers.get(line));
+  line.classList.remove(how);
+  void line.offsetWidth;
+  line.classList.add(how);
+  foundTimers.set(line, setTimeout(() => line.classList.remove(how), FOUND_MS));
+}
+
+/**
+ * Scrolls to the user's prompt before or after the one whose button (GOTO) was clicked, and marks it; any other click
+ * does nothing.
+ * @param {Element} target what was clicked
+ */
+function goToPrompt(target) {
+  const button = /** @type {HTMLButtonElement | null} */ (target.closest?.(GOTO.selector));
+  const feed = /** @type {HTMLElement | null | undefined} */ (button?.closest(FEED));
+  if (!button || !feed) return;
+  const prompts = [.../** @type {NodeListOf<HTMLElement>} */ (feed.querySelectorAll(PROMPT))];
+  const to = prompts[prompts.indexOf(/** @type {HTMLElement} */ (button.closest(PROMPT))) + Number(button.dataset.goto)];
+  if (!to) return;
+  layOutForJump(feed);
+  to.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  mark(to, REACHED_CLASS);
 }
 
 /** The parts of a card that scroll on their own: the card itself (in a short feed), its question and what it's about. */
@@ -805,9 +1518,9 @@ function pendingPlan(tab) {
 /**
  * The question the agent waits on, as the card shows it. Claude Code's own questions come from the session file, as
  * the agent asked them, since a short terminal scrolls their choices out of sight: the one whose title the screen
- * shows, or the only one there is. Questions with several picks, a question the screen doesn't name, the review
- * after the last question, and everything else (permissions, plan approval's choices, Codex's approvals) are read
- * off the screen.
+ * shows, or the only one there is; the screen adds only how it stands (ticked boxes, the pointer). A question the
+ * screen doesn't name, the review after the last question, and everything else (permissions, plan approval's
+ * choices, Codex's approvals) are read off the screen.
  * @param {Tab} tab
  * @returns {import('./compactcard.js').Menu & { last?: boolean } | null}
  */
@@ -822,6 +1535,8 @@ export function menuOf(tab) {
  * @returns {import('./compactcard.js').Menu & { last?: boolean } | null}
  */
 function questionOf(tab) {
+  const dialog = copilotDialog(tab);
+  if (dialog) return dialog;
   const screen = screenMenu(tab);
   // A plan up for approval: its choices from the screen, the plan itself from its file (the screen has room for neither).
   const plan = pendingPlan(tab);
@@ -833,33 +1548,298 @@ function questionOf(tab) {
   // A screen that asks another question than these (the next AskUserQuestion, before its line is here) wins.
   if (!named && screen?.title.endsWith('?')) return screen;
   const question = named ?? only;
-  if (!question || question.multi) return screen;
+  if (!question) return screen;
   // Claude Code goes on to its next question, or to its review of them, after this one; the last one is answered.
-  return { ...questionMenu(question), last: question === only };
+  return { ...questionMenu(question, { screen: named ? screen : null, only: !!only }), last: question === only };
 }
 
 /**
  * Picks a choice of the question the agent waits on (or the menu it shows as it starts), by pressing its number as
  * the user would: only while the agent still waits on the very menu the card showed (the screen may have moved on to another question with a "1. Yes" of
- * its own), and once per menu (its number pressed twice would answer the next question too).
+ * its own), and once per menu (its number pressed twice would answer the next question too). From a Preview, the menu it
+ * showed: the same question, the rest of its choices drawn since it opened, is still the one it answers (stillAsks).
  * @param {Tab} tab
  * @param {string} key
  * @param {string} shown the card's menu, by menuKey
+ * @param {import('./compactcard.js').Menu | null} [opened] the menu a Preview showed
  */
-export function pick(tab, key, shown) {
-  if (!(waitsForAnswer(tab) || !atPrompt(tab)) || tab.exited) return;
-  const menu = menuOf(tab);
-  const c = compactOf(tab);
-  const now = menu ? menuKey(menu) : '';
-  if (!menu || !now || now !== shown || !menu.choices.some(choice => choice.key === key)
-      || (c.picked?.menu === now && Date.now() - c.picked.at < REPICK_MS)) {
-    render(tab);
+export function pick(tab, key, shown, opened = null) {
+  const dialog = copilotDialog(tab);
+  if (dialog) {
+    const now = menuKey({ ...dialog, asked: compactOf(tab).asked ?? 0 });
+    const target = dialog.choices.findIndex(choice => choice.key === key);
+    if (!claim(tab, now, target >= 0 && now === (opened ? menuKey(opened) : shown))) return;
+    if (dialog.blocked) {
+      viewThenPick(tab, dialog.title, key, Date.now() + COPILOT_VIEW_MS);
+      return;
+    }
+    const delta = Number(key) - pointerOf(dialog);
+    if (!delta) {
+      send(PAGE.input, { id: tab.id, data: ENTER });
+      return;
+    }
+    send(PAGE.input, { id: tab.id, data: arrowsTo(delta) });
+    confirmOncePointed(tab, key, now, true);
     return;
   }
-  c.picked = { menu: now, at: Date.now() };
-  send(PAGE.input, { id: tab.id, data: key });
-  // Answered, as from the keyboard: no longer waiting. Not while Claude Code goes on to its next question or review.
-  if (menu.last !== false) agentInput(tab, key);
+  if (!(waitsForAnswer(tab) || !atPrompt(tab)) || tab.exited) return;
+  const menu = menuOf(tab);
+  const now = menu ? menuKey(menu) : '';
+  const same = opened ? stillAsks(menu, opened, key) : now === shown && menu?.choices.some(choice => choice.key === key);
+  if (!menu || !claim(tab, now, !!same, !picksAnswer(menu))) return;
+  // A menu as the agent starts: its number may only move the pointer there (Codex's hooks review, where Enter
+  // confirms), so Enter takes the choice the pointer is on, now or once the number has moved it there.
+  const starting = !waitsForAnswer(tab);
+  const pointed = starting && !!menu.choices.find(choice => choice.key === key)?.picked;
+  send(PAGE.input, { id: tab.id, data: pointed ? ENTER : key });
+  if (starting && !pointed) confirmOncePointed(tab, key, now);
+  // Answered, as from the keyboard: no longer waiting. Not while Claude Code goes on to its next question or review,
+  // nor for a box ticked (the question waits for its Next or Submit row).
+  if (menu.last !== false && picksAnswer(menu)) agentInput(tab, key);
+}
+
+/**
+ * Presses a question's row that goes on (Next, Submit), under its choices with several picks, as the user would: the
+ * pointer moved down onto it, then Enter. Only while it's still the question the card showed, and once (as pick).
+ * @param {Tab} tab
+ * @param {string} shown the card's menu, by menuKey
+ */
+function goOn(tab, shown) {
+  if (!waitsForAnswer(tab) || tab.exited) return;
+  const menu = menuOf(tab);
+  const now = menu ? menuKey(menu) : '';
+  if (!menu?.step || !claim(tab, now, now === shown)) return;
+  if (!menu.stepPointed) send(PAGE.input, { id: tab.id, data: toLastRow(menu) });
+  // Read off the screen's rows, not the menu: in a short terminal the step's row shows while the rest has scrolled away.
+  const until = Date.now() + POINTER_WAIT_MS;
+  const check = () => {
+    const term = tab.view?.term;
+    if (!term || !sameQuestion(tab, menu)) return;
+    if (!stepPointedIn(screenRows(term))) {
+      if (Date.now() < until) setTimeout(check, POINTER_CHECK_MS);
+      return;
+    }
+    send(PAGE.input, { id: tab.id, data: ENTER });
+    if (menu.step === SUBMIT_STEP) agentInput(tab, ENTER);
+  };
+  check();
+}
+
+/**
+ * Answers Yes to the permission Copilot asks in its dialog: its first row, wherever the pointer is, once all of it was
+ * paged through. False when its screen shows no dialog that asks one.
+ * @param {Tab} tab
+ */
+export function approveDialog(tab) {
+  const dialog = copilotDialog(tab);
+  if (!dialog || !asksYes(dialog)) return false;
+  pick(tab, dialog.choices[0].key, menuKey({ ...dialog, asked: compactOf(tab).asked ?? 0 }));
+  return true;
+}
+
+/** The key that pages a Copilot dialog down, and how long paging to its end may take (ms). */
+const PAGE_DOWN = '\x1b[6~';
+const COPILOT_VIEW_MS = 4000;
+
+/**
+ * Pages a Copilot dialog down to its end, then picks the choice: Copilot takes no answer while part of what it asks
+ * is out of sight ("to view before approving"), so the card's button would do nothing. Stops when the dialog is gone
+ * or another took its place.
+ * @param {Tab} tab
+ * @param {string} title the dialog's title
+ * @param {string} key the choice's number
+ * @param {number} until when to give up (ms)
+ */
+function viewThenPick(tab, title, key, until) {
+  const dialog = copilotDialog(tab);
+  if (!dialog || dialog.title !== title) return;
+  if (!dialog.blocked) {
+    pick(tab, key, menuKey({ ...dialog, asked: compactOf(tab).asked ?? 0 }));
+    return;
+  }
+  if (Date.now() > until) return;
+  send(PAGE.input, { id: tab.id, data: PAGE_DOWN });
+  setTimeout(() => viewThenPick(tab, title, key, until), POINTER_CHECK_MS);
+}
+
+/**
+ * The row of a Copilot dialog the pointer is on, by its key: its question with choices says it, the typed row too.
+ * @param {import('./compactcard.js').Menu} dialog
+ */
+const pointerOf = dialog => Number(dialog.pointer ?? dialog.choices.find(choice => choice.picked)?.key);
+
+/** The arrow presses that move a pointer that many rows down (up when less than 0). @param {number} rows */
+const arrowsTo = rows => (rows > 0 ? ARROW_DOWN : ARROW_UP).repeat(Math.abs(rows));
+
+/**
+ * The arrow presses that take a question's pointer to its last row (the step's): more than it has rows, since the
+ * pointer stops there.
+ * @param {import('./compactcard.js').Menu} menu
+ */
+const toLastRow = menu => ARROW_DOWN.repeat(menu.choices.length + 2);
+
+/**
+ * Whether the agent still waits on the same question as a menu read before: the same words, the same count of questions
+ * asked (a key may change meanwhile, as boxes are ticked or words typed).
+ * @param {Tab} tab
+ * @param {import('./compactcard.js').Menu} menu
+ */
+function sameQuestion(tab, menu) {
+  if (!waitsForAnswer(tab) || tab.exited) return false;
+  const now = menuOf(tab);
+  // Not read at all (one of several questions, its title scrolled out of a short terminal): still the same while no
+  // other has been asked since.
+  return now ? now.title === menu.title && now.asked === menu.asked : (compactOf(tab).asked ?? 0) === menu.asked;
+}
+
+/** How often a start menu is looked at for its pointer to reach the choice picked, and for how long at most (ms). */
+const POINTER_CHECK_MS = 100;
+const POINTER_WAIT_MS = 1500;
+
+/**
+ * Presses Enter once the pointer reaches the requested choice: only while it's still the
+ * menu the card showed (a number that took the choice at once has moved the screen on, and gets no Enter).
+ * @param {Tab} tab
+ * @param {string} key the choice's number
+ * @param {string} shown the menu, by menuKey
+ * @param {boolean} [copilot]
+ */
+function confirmOncePointed(tab, key, shown, copilot = false) {
+  const until = Date.now() + POINTER_WAIT_MS;
+  const check = () => {
+    const menu = tab.exited ? null : copilot ? menuOf(tab) : startMenu(tab);
+    if (!menu || menuKey(menu) !== shown) return;
+    if (menu.choices.find(choice => choice.key === key)?.picked) send(PAGE.input, { id: tab.id, data: ENTER });
+    else if (Date.now() < until) setTimeout(check, POINTER_CHECK_MS);
+  };
+  setTimeout(check, POINTER_CHECK_MS);
+}
+
+/**
+ * Takes the menu the agent asks now for an answer, once (its key pressed twice would answer the next question too):
+ * false, and the card drawn again, when it isn't the one the card showed or was just answered.
+ * @param {Tab} tab
+ * @param {string} now the menu it asks now, by menuKey
+ * @param {boolean} same whether that's the one the card showed, and it has what was picked
+ * @param {boolean} [stays] the press doesn't move the agent on (a box ticked, words typed in its row): it may come again
+ */
+function claim(tab, now, same, stays = false) {
+  const c = compactOf(tab);
+  // Not while words are typed in: a key now would land among them.
+  if (!now || !same || c.typing || (!stays && c.picked?.menu === now && Date.now() - c.picked.at < REPICK_MS)) {
+    render(tab);
+    return false;
+  }
+  if (!stays) c.picked = { menu: now, at: Date.now() };
+  return true;
+}
+
+/** After its row's key, the agent takes a moment to move there before words typed take its place. */
+const TYPED_ROW_MS = 200;
+/** Ctrl+U: clears the words already in a row for a typed answer, so new ones replace them. */
+const CLEAR_LINE = '';
+/** Arrow up, as a terminal sends it. */
+const ARROW_UP = '[A';
+
+/**
+ * Answers the question the agent waits on in the user's own words, as they would: the key of its row for a typed
+ * answer, the words, then Enter. Only while it still asks what the card showed, and once per menu (as pick). With
+ * several picks the row's key would tick it instead: the pointer goes there (the last row, then one up), the words
+ * replace what it had, and Enter keeps them and leaves the question waiting, its pointer on Next or Submit.
+ * @param {Tab} tab
+ * @param {string} key the row's key
+ * @param {string} text
+ * @param {string} shown the card's menu, by menuKey
+ * @returns {Promise<boolean>} whether it was all typed (not when the question changed or was dismissed meanwhile)
+ */
+export async function answerTyped(tab, key, text, shown) {
+  const c = compactOf(tab);
+  // One at a time: a second one's keys would land among the first's (its Enter on Next or Submit).
+  if (!waitsForAnswer(tab) || tab.exited || c.typing) return false;
+  const menu = menuOf(tab);
+  // Several picks but no Next or Submit read: its last row, where the words go, is unknown.
+  if (menu && !picksAnswer(menu) && !menu.step) return false;
+  const now = menu ? menuKey(menu) : '';
+  if (!menu || !claim(tab, now, now === shown && menu.typed === key, !picksAnswer(menu))) return false;
+  c.typing = true;
+  try {
+    return await typeAnswer(tab, menu, key, text);
+  } finally {
+    c.typing = false;
+  }
+}
+
+/**
+ * Answers the question in the user's own words, from where there's no card to press Next or Submit on (the phone, the
+ * notification center): as answerTyped, then a question with several picks goes on too, its words being the answer.
+ * @param {Tab} tab
+ * @param {string} key the row's key
+ * @param {string} text
+ * @param {string} shown the question's menu, by menuKey
+ * @returns {Promise<boolean>} whether it was all typed, and the question went on where it has a step
+ */
+export async function replyInWords(tab, key, text, shown) {
+  const menu = menuOf(tab);
+  if (!await answerTyped(tab, key, text, shown)) return false;
+  if (!menu || picksAnswer(menu)) return true;
+  // Another answer waits until this one went on: its keys would land on the step.
+  const c = compactOf(tab);
+  c.typing = true;
+  try {
+    return await goOnOnce(tab, menu);
+  } finally {
+    c.typing = false;
+  }
+}
+
+/**
+ * Presses the step (Next, Submit) of a question once the words typed in it have settled: their Enter moves the pointer
+ * there. Not claimed by its menu, as the typed words already claimed this question.
+ * @param {Tab} tab
+ * @param {import('./compactcard.js').Menu} menu
+ * @returns {Promise<boolean>} whether it was pressed (not when the pointer never got there, or the question changed)
+ */
+function goOnOnce(tab, menu) {
+  let looks = Math.ceil(POINTER_WAIT_MS / POINTER_CHECK_MS);
+  return new Promise(resolve => {
+    const check = () => {
+      const term = tab.view?.term;
+      if (!term || !sameQuestion(tab, menu)) return resolve(false);
+      if (!stepPointedIn(screenRows(term))) {
+        if (--looks > 0) setTimeout(check, POINTER_CHECK_MS);
+        else resolve(false);
+        return;
+      }
+      send(PAGE.input, { id: tab.id, data: ENTER });
+      if (menu.step === SUBMIT_STEP) agentInput(tab, ENTER);
+      resolve(true);
+    };
+    setTimeout(check, POINTER_CHECK_MS);
+  });
+}
+
+/**
+ * Types an answer in the user's own words into the question's row (answerTyped), while it's still the same question.
+ * @param {Tab} tab
+ * @param {import('./compactcard.js').Menu & { last?: boolean }} menu
+ * @param {string} key the row's key
+ * @param {string} text
+ */
+async function typeAnswer(tab, menu, key, text) {
+  // Its key changes as the words replace the row's label; which question it is doesn't.
+  const stillThis = () => sameQuestion(tab, menu);
+  // Copilot's question with choices has no numbers: its pointer moved onto the row opens the box for the words.
+  const toRow = menu.form ? arrowsTo(Number(key) - pointerOf(menu)) : picksAnswer(menu) ? key : toLastRow(menu) + ARROW_UP;
+  send(PAGE.input, { id: tab.id, data: toRow });
+  // Esc meanwhile (the question dismissed), another question, or the agent gone: the rest would go there.
+  await new Promise(resolve => setTimeout(resolve, TYPED_ROW_MS));
+  if (!stillThis()) return false;
+  send(PAGE.input, { id: tab.id, data: (picksAnswer(menu) ? '' : CLEAR_LINE) + asTyped(text) });
+  await beforeEnter(tab, true, true);
+  if (!stillThis()) return false;
+  send(PAGE.input, { id: tab.id, data: ENTER });
+  if (menu.last !== false && picksAnswer(menu)) agentInput(tab, ENTER);
+  return true;
 }
 
 /**
@@ -867,7 +1847,12 @@ export function pick(tab, key, shown) {
  * @param {Tab} tab
  * @param {string} name the agent's short name, escaped
  */
-const cardOf = (tab, name) => cardHtml(menuOf(tab), name, CARD_BUTTONS);
+function cardOf(tab, name) {
+  // A Copilot dialog gets it when it asks a permission: its Yes is what the button gives from then on.
+  const dialog = copilotDialog(tab);
+  const allowAll = (!dialog || asksYes(dialog)) && offersAllowAll(tab);
+  return cardHtml(menuOf(tab), name, CARD_BUTTONS, allowAll ? allowAllHtml(ALLOW_ALL.slice(1)) : '', asksPermission(tab.agent));
+}
 
 /**
  * Shows all the question on a card says, with its choices: only while the agent still shows the menu the card did.
@@ -880,7 +1865,17 @@ function preview(tab, shown) {
     render(tab);
     return;
   }
-  showPreview(menu, agentKind(runningAgent(tab)).short, key => pick(tab, key, shown));
+  showPreview(menu, agentKind(runningAgent(tab)).short, key => pick(tab, key, shown, menu), tab.agent?.asked,
+    (key, text) => answerTyped(tab, key, text, shown));
+}
+
+/**
+ * Whether a step the feed shows says the agent works: the newest line is a step still running, of a kind the view shows.
+ * @param {Tab} tab
+ */
+function stepRuns(tab) {
+  const newest = compactOf(tab).lines.at(-1);
+  return tab.agent?.state === AGENT_STATE.working && newest?.done === false && showsStep(howDrawn(tab), newest);
 }
 
 /**
@@ -890,11 +1885,16 @@ function preview(tab, shown) {
 function workingHtml(tab) {
   const name = escapeHtml(agentKind(runningAgent(tab)).short);
   if (waitsForAnswer(tab)) return cardOf(tab, name);
-  if (tab.agent?.state === AGENT_STATE.working) return `<div class="cv-working"><i></i>${name} is working</div>`;
+  // It waits for an answer to its own question, whose card says so.
+  if (waitingIn(tab) || stepRuns(tab)) return '';
+  if (tab.agent?.state === AGENT_STATE.working) return `<div class="cv-working">${WORKING_DOT}${name} is working</div>`;
   // Started again on a session the feed already shows (a resume): a menu it shows first comes under it, or else the
   // note that what it shows is in the terminal (an update it runs).
-  return isStarting(tab) ? startingHtml(tab, name) : '';
+  return startMenu(tab) || isStarting(tab) ? startingHtml(tab, name) : '';
 }
+
+/** @param {Tab} tab */
+const stoppedNote = tab => stoppedHtml(tab, escapeHtml(agentKind(runningAgent(tab)).short));
 
 /**
  * The feed before the session has anything in it.
@@ -913,8 +1913,12 @@ function emptyHtml(tab) {
  * @param {string} name the agent's short name, escaped
  */
 function startingHtml(tab, name) {
-  const menu = screenMenu(tab);
-  if (menu && menuKey(menu)) return cardHtml(menu, name, CARD_BUTTONS);
+  const menu = startMenu(tab);
+  if (menu) return cardHtml(menu, name, CARD_BUTTONS);
+  // A screen of its own the drawer shows whole: nothing to say above it.
+  if (showsOwnScreen(tab)) return '';
+  // A list the user asked for before the agent's first report is the drawer's: nothing to say above it.
+  if (enteredSinceStart(tab) && screenMenu(tab)) return '';
   return `<div class="cv-empty">${name} is starting. Anything it asks first is in the terminal.<br><button class="${OPEN_TERMINAL.slice(1)}">Open terminal</button></div>`;
 }
 
@@ -933,6 +1937,33 @@ function updateComposer(tab, el) {
   input.placeholder = waiting ? `${name} is waiting for your answer above` : starting ? `${name} is starting` : suggestion ?? `Message ${name}`;
   // Read-only, not disabled: its keys still go to the agent (Esc, Up and Down, Enter on a question's choices).
   input.readOnly = waiting || starting || !!tab.exited;
+  showPictures(el, isCompact(tab) ? picturesOf(pictureLine(tab) ?? '') : []);
+  showMode(tab, el);
+  showWorksIn(tab, el, hasPrompt(tab));
+  showSendOrStopFollowing(tab, el);
+}
+
+/**
+ * The line's button and its note for what the agent does now; the feed stays at its end if it was (the note takes a row).
+ * Stop only in a turn with no question's card in the feed: Esc there would dismiss the question, which an answer
+ * just given (the agent shows as working at once) may still leave on screen.
+ * @param {Tab} tab
+ * @param {HTMLElement} el the view
+ */
+function showSendOrStopFollowing(tab, el) {
+  const feed = find(el, FEED);
+  const following = isFollowing(feed);
+  updateSendButton(tab, el);
+  if (following) feed.scrollTop = feed.scrollHeight;
+}
+
+/**
+ * @param {Tab} tab
+ * @param {HTMLElement} el
+ */
+function updateSendButton(tab, el) {
+  const inTurn = tab.agent?.state === AGENT_STATE.working && !el.querySelector(CARD);
+  showSendOrStop(el, agentKind(runningAgent(tab)).short, inTurn, shownPictures(el).length);
 }
 
 /**
@@ -940,16 +1971,17 @@ function updateComposer(tab, el) {
  * Codex's dim text there is only a hint.
  * @param {Tab} tab
  */
-const suggestionOf = tab => (runningAgent(tab) === AGENT_KIND.claude && tab.view?.term ? suggestedPrompt(tab.view.term) : null);
+const suggestionOf = tab => (runningAgent(tab) && agentKind(runningAgent(tab)).suggestsPrompts && tab.view?.term ? suggestedPrompt(tab.view.term) : null);
 
 /**
  * The view that shows now: the one picked, or Full where the agent has left.
  * @param {Tab} tab
  */
-const shownView = tab => (isCompact(tab) ? pickedView(tab) : COMPACT_VIEW.full);
+const shownView = tab => (isCompact(tab) ? pickedView(tab) : VIEW.full);
 
 /**
- * The header's view button: shown where an agent runs, with the icon of the view that shows.
+ * The view picker: the title bar's button, wherever an agent runs, in every view (so it stays in one place when the
+ * view changes). It shows the icon of the view on.
  * @param {Tab} tab
  */
 export function updateSwitch(tab) {
@@ -966,13 +1998,14 @@ export function updateSwitch(tab) {
 }
 
 /**
- * The view button's menu: the three views, the one that shows ticked.
+ * The view picker's menu: Chat or Native, how much Chat shows, then its styles, the ones on ticked.
  * @param {Tab} tab
  * @param {HTMLElement} anchor
  */
 export function openViewMenu(tab, anchor) {
-  const shown = shownView(tab);
-  showMenu(VIEWS.map(v => ({ label: v.label, icon: v.icon, title: v.title, picked: v.view === shown, pickHint: ICONS.tick, action: () => setView(tab, v.view) })), anchor);
+  const items = viewMenuItems({ shown: shownView(tab), amount: amountFor(tab), style: styleNow(), onView: view => setView(tab, view), onStyle: style => setSetting(STYLE_SETTING, style),
+    onEditOutput: () => emit(EVENTS.openSettings, SECTION.appearanceAgents) });
+  showMenu(items, anchor);
 }
 
 /**
@@ -1000,31 +2033,57 @@ onHost(HOST.compactLines, m => {
   if (!tab) return;
   const c = compactOf(tab);
   if (m.session !== c.session) return; // an answer for a session the view has left
+  // Asked before the lines are taken in: they join the ones known.
+  const stop = !m.reset && stoppedNow(c.lines, m.lines);
   takeLines(c, m);
+  if (stop) stopped(tab);
   render(tab);
 });
+
+/**
+ * The session file says the turn was stopped: the agent no longer works. Its progress report goes too, which Claude Code
+ * doesn't always clear when stopped, or its spinner would turn on.
+ * @param {Tab} tab
+ */
+function stopped(tab) {
+  if (tab.agent?.state !== AGENT_STATE.working) return;
+  tab.agent.state = AGENT_STATE.idle;
+  tab.progress = null;
+  agentChanged(tab);
+}
 
 // The agent started, changed session (a /clear, a resume), changed state or left: the view follows.
 on(EVENTS.agent, apply);
 on(EVENTS.terminalOpened, apply);
+// Its workers changed (js/workers.js): their cards follow.
+on(EVENTS.workers, tab => { if (tab.compact?.el) render(tab); });
 on(EVENTS.settings, () => {
   for (const tab of state.tabs.values()) {
     const c = tab.compact;
     if (c?.el) {
       sizeText(c.el);
       refitInput(c.el);
+      render(tab); // in the style picked
     }
   }
 });
+// Their workspace shows, or they moved to one that does: the views that waited are drawn, before the next frame shows.
+on(EVENTS.layerShown, () => { for (const tab of state.tabs.values()) if (tab.compact?.waits) render(tab); });
+// A question asked, answered or put away: the Chats show it.
+watchQuestions(() => { for (const tab of state.tabs.values()) if (tab.compact?.el) render(tab); });
 // Termilly saw the agent's program start or stop (a session restored at start: Codex reports nothing before its first
 // prompt), so the view comes or goes with it.
 on(EVENTS.tab, tab => {
-  if (tab.compact && !runningAgent(tab)) tab.compact.started = false;
+  if (tab.compact) noteRunning(tab);
   if (tab.view && isCompact(tab) !== tab.view.el.classList.contains(SHOWN_CLASS)) apply(tab);
 });
 on(EVENTS.tabClosed, tab => {
+  tab.compact?.mentions?.close();
   tab.compact?.writes?.dispose();
   tab.compact?.resizes?.dispose();
   tab.compact?.keys?.dispose();
+  clearTimeout(tab.compact?.counting);
+  clearTimeout(tab.compact?.copilotPaging);
+  clearTimeout(tab.compact?.takeLater); // a closed terminal gets no words moved out of it
   if (tab.compact?.session) send(PAGE.compactWatch, { id: tab.id, session: null });
 });

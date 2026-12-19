@@ -9,7 +9,7 @@ namespace Termilly.Desktop;
 /// </summary>
 public partial class MainWindow
 {
-    /// <summary>The tray icon: there only while the window is hidden in the tray (Settings › Workspaces › Minimize and Close).</summary>
+    /// <summary>The tray icon: there only while the window is hidden in the tray (Settings › General › Minimize and Close).</summary>
     private TrayIcon CreateTray()
     {
         var tray = new TrayIcon(BringToFront, RequestQuit);

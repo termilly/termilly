@@ -7,23 +7,35 @@
 import { PAGE } from './protocol.js';
 import { request } from './host.js';
 import { state, activeWs } from './store.js';
-import { escapeHtml } from './ui.js';
+import { escapeHtml, ICONS } from './ui.js';
 import { modal, FORM_DIALOG } from './dialogs.js';
 import { find, field, showError } from './dom.js';
 import { toastHere, TOAST } from './toasts.js';
 import { addTasks, updateTask, findTask, findIssueTask, workspaceList, openTodo } from './todo.js';
 import { implement, implementPlaceIn, implementing, cantImplement, planOf, ALREADY_IMPLEMENTING } from './todoactions.js';
-import { planWords } from './todoplan.js';
+import { planHow } from './todoplan.js';
+import { agentKind } from './agentkinds.js';
 import { markWorktree } from './worktree.js';
 import { issueBranch, issueDetails } from './githubtext.js';
+import { dropdown } from './popups.js';
+import { teamChoices, implementWithTeam } from './teamtodo.js';
+import { TEAM_ICON } from './teamviews.js';
 
 /** @typedef {import('./github.js').Issue} Issue */
 /** @typedef {import('./github.js').IssueContext} IssueContext */
+/** @typedef {import('./todoplan.js').ImplementPlan} ImplementPlan */
 
 /** How much of an issue's text goes into its task's details (the agent can read the rest on GitHub). */
 const DETAILS_MOST = 4000;
 /** The Implement dialog's fields (their names). */
-const FIELD = Object.freeze({ branch: 'branch', base: 'base', worktree: 'worktree' });
+const FIELD = Object.freeze({ branch: 'branch', base: 'base', worktree: 'worktree', who: 'who' });
+/** The worktree's branch fields, hidden unless it's made in one; the switch that says so. */
+const BRANCH_FIELDS = '.gh-branch-fields';
+const WORKTREE_ROW = '.ii-worktree';
+/** What a team picked says instead: it makes its own. */
+const TEAM_NOTE = '.ii-team-note';
+/** "Who does it": the To do list's plan, else an agent team by its id (js/teamtodo.js). */
+const LIST_PLAN = '';
 
 /** @param {string} path */
 const folderKey = path => path.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
@@ -39,9 +51,14 @@ const inRepository = (folder, root) => folderKey(folder) === folderKey(root) || 
  * The To do list an issue's task goes in: the workspace whose folder is in the repository, else the one in front.
  * @param {string} root
  */
-export function listFor(root) {
-  const ws = state.workspaces.find(w => w.cwd && inRepository(w.cwd, root)) ?? activeWs() ?? state.workspaces[0];
-  return workspaceList(ws);
+export const listFor = root => workspaceList(workspaceFor(root));
+
+/**
+ * The workspace a repository's issues belong to: the one whose folder is in the repository, else the one in front.
+ * @param {string} root
+ */
+export function workspaceFor(root) {
+  return state.workspaces.find(w => w.cwd && inRepository(w.cwd, root)) ?? activeWs() ?? state.workspaces[0];
 }
 
 /**
@@ -61,23 +78,62 @@ export function addIssueTask(issue, ctx) {
   return found;
 }
 
+/** How many characters fit on Who does it's button: a team's name and its members in words. */
+const WHO_ROOM = 52;
+/** The worktree switch's words. */
+const IN_WORKTREE = 'In its own worktree, on a new branch';
+
 /**
- * The Implement dialog's inside.
+ * The Implement dialog's inside. Who does it: the list's plan's agent, then each team; From starts with the branch the
+ * repository is on and gets the others once git lists them (fillBases).
  * @param {Issue} issue
  * @param {IssueContext} ctx
- * @param {string} plan the list's plan in words
+ * @param {ImplementPlan} plan the list's plan
  */
 function implementHtml(issue, ctx, plan) {
   return `<h3>Implement #${issue.number}</h3>
     <p class="dialog-sub">${escapeHtml(issue.title)}</p>
-    <label class="dialog-check"><input type="checkbox" name="${FIELD.worktree}" checked> In its own worktree, on a new branch</label>
+    <label class="dialog-field">Who does it<select class="field" name="${FIELD.who}" aria-label="Who does it"><option value="${LIST_PLAN}">${escapeHtml(agentKind(plan.by).name)}</option>${teamChoices().map(t => `<option value="${escapeHtml(t.id)}">${escapeHtml(t.name)}</option>`).join('')}</select></label>
+    <label class="ii-worktree"><span>${IN_WORKTREE}</span><button type="button" class="switch" role="switch" aria-checked="true" name="${FIELD.worktree}" data-no-enter aria-label="${IN_WORKTREE}"><span></span></button></label>
+    <p class="dialog-sub ii-team-note" hidden>The team makes its own branch and worktree.</p>
     <div class="gh-branch-fields">
       <label class="dialog-field">Branch<input class="field" name="${FIELD.branch}" value="${escapeHtml(issueBranch(issue))}" spellcheck="false"></label>
-      <label class="dialog-field">From<input class="field" name="${FIELD.base}" value="${escapeHtml(ctx.branch ?? ctx.defaultBranch ?? '')}" spellcheck="false"></label>
+      <label class="dialog-field">From<select class="field" name="${FIELD.base}" aria-label="From"><option>${escapeHtml(ctx.branch ?? ctx.defaultBranch ?? '')}</option></select></label>
     </div>
-    <p class="dialog-sub">${escapeHtml(plan)}, as the To do list's Implement plan says. The task goes to Review when it's done.</p>
     <p class="dialog-error" data-error hidden></p>
     <div class="dialog-actions"><button class="btn" data-cancel data-no-enter>Cancel</button><button class="btn primary" data-ok>Start</button></div>`;
+}
+
+/**
+ * How Who does it shows each choice: the list's plan with its agent's terminal and how it runs; a team with its members,
+ * all of them on hover.
+ * @param {ImplementPlan} plan
+ * @returns {(option: HTMLOptionElement) => import('./popups.js').OptionLook}
+ */
+function whoLook(plan) {
+  const choices = new Map(teamChoices(WHO_ROOM).map(t => [t.id, t]));
+  return option => {
+    const team = choices.get(option.value);
+    return team ? { icon: TEAM_ICON, detail: team.members.short, listDetail: team.members.all, title: team.members.all } : { icon: ICONS.terminal, detail: planHow(plan) };
+  };
+}
+
+/**
+ * From: the repository's local branches, the one it's on first, then as git sorted them (newest first); the branch shown
+ * stays picked. When git can't list them, From keeps the one branch it has.
+ * @param {HTMLElement} dialog
+ * @param {IssueContext} ctx
+ */
+async function fillBases(dialog, ctx) {
+  const m = await request(PAGE.gitviewBranches, { root: ctx.root });
+  const select = /** @type {HTMLSelectElement} */ (find(dialog, `[name=${FIELD.base}]`));
+  if (m.error || !Array.isArray(m.data) || !dialog.isConnected) return;
+  const picked = select.value;
+  /** @type {import('./gitsearch.js').Branch[]} */
+  const local = m.data.filter((/** @type {import('./gitsearch.js').Branch} */ b) => !b.remote);
+  const names = [...new Set([picked, ...local.filter(b => b.current).map(b => b.name), ...local.map(b => b.name)].filter(Boolean))];
+  select.innerHTML = names.map(n => `<option${n === picked ? ' selected' : ''}>${escapeHtml(n)}</option>`).join('');
+  dropdown(select);
 }
 
 /**
@@ -95,6 +151,35 @@ async function makeWorktree(dialog, ctx) {
 }
 
 /**
+ * The dialog's choices brought to life: the worktree switch shows and hides Branch and From; a team picked hides the
+ * worktree choice (a team makes its own branches and worktrees) and says so; From gets the repository's branches.
+ * @param {HTMLElement} dialog
+ * @param {IssueContext} ctx
+ * @param {ImplementPlan} plan
+ */
+function wireChoices(dialog, ctx, plan) {
+  const worktreeSwitch = find(dialog, `[name=${FIELD.worktree}]`);
+  let worktreeOn = true;
+  const inWorktree = () => worktreeOn;
+  worktreeSwitch.addEventListener('click', () => {
+    worktreeOn = !worktreeOn;
+    worktreeSwitch.setAttribute('aria-checked', String(worktreeOn));
+    find(dialog, BRANCH_FIELDS).hidden = !worktreeOn;
+  });
+  const who = /** @type {HTMLSelectElement} */ (find(dialog, `[name=${FIELD.who}]`));
+  dropdown(who, whoLook(plan));
+  who.addEventListener('change', () => {
+    const team = who.value !== LIST_PLAN;
+    find(dialog, WORKTREE_ROW).hidden = team;
+    find(dialog, TEAM_NOTE).hidden = !team;
+    find(dialog, BRANCH_FIELDS).hidden = team || !worktreeOn;
+  });
+  dropdown(/** @type {HTMLSelectElement} */ (find(dialog, `[name=${FIELD.base}]`)));
+  void fillBases(dialog, ctx);
+  return { who, inWorktree };
+}
+
+/**
  * Implement from an issue: asks where (a worktree on a new branch, or the repository as it is), then the To do list's
  * plan starts on the issue's task. True when it started.
  * @param {Issue} issue
@@ -103,15 +188,17 @@ async function makeWorktree(dialog, ctx) {
 export function openImplementIssue(issue, ctx) {
   // The plan shown is the list the task would go in; a task linked already keeps its own list (and that list's plan).
   const shownPlan = planOf(findIssueTask(ctx.repo, issue.number)?.ref ?? listFor(ctx.root));
-  return modal(FORM_DIALOG, implementHtml(issue, ctx, planWords(shownPlan)), (dialog, close) => {
+  return modal(FORM_DIALOG, implementHtml(issue, ctx, shownPlan), (dialog, close) => {
     const ok = /** @type {HTMLButtonElement} */ (find(dialog, '[data-ok]'));
     const error = find(dialog, '[data-error]');
-    const inWorktree = () => /** @type {HTMLInputElement} */ (find(dialog, `[name=${FIELD.worktree}]`)).checked;
-    find(dialog, `[name=${FIELD.worktree}]`).addEventListener('change', () => {
-      find(dialog, '.gh-branch-fields').hidden = !inWorktree();
-    });
+    const { who, inWorktree } = wireChoices(dialog, ctx, shownPlan);
     const submit = async () => {
       if (ok.disabled) return;
+      if (who.value !== LIST_PLAN) {
+        const { ref, task } = addIssueTask(issue, ctx);
+        implementWithTeam({ team: who.value, task, owner: ref.id, folder: ctx.root });
+        return close(true);
+      }
       if (!implementPlaceIn(listFor(ctx.root), ctx.root)) return showError(error, cantImplement(listFor(ctx.root)));
       ok.disabled = true;
       const worktree = inWorktree() ? await makeWorktree(dialog, ctx) : null;

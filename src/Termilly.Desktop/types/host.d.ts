@@ -21,10 +21,6 @@ interface AppSettings {
   session: SessionSettings;
   /** Production safety and the paste warning. */
   safety: SafetySettings;
-  /** Terminal logs. */
-  logging: LoggingSettings;
-  /** Recordings. */
-  recording: RecordingSettings;
   /** SSH connections and forwards. */
   ssh: SshSettings;
   /** Coding agents. */
@@ -52,6 +48,8 @@ interface TerminalSettings {
   lineHeight: number;
   scrollback: number;
   textSmoothing: string;
+  /** How bright its text is: steps dimmer or brighter than the theme's own colour, 0 for that colour. */
+  textBrightness: number;
   /** Terminals drawn on the GPU (xterm's WebGL add-on, js/gpu.js): smoother scrolling; text is greyscale-smoothed then. */
   gpuRendering: boolean;
   /** No graphics card for the window or its terminals (Windows: WebView2's --disable-gpu, Linux: WebKit's compositing off; macOS can only draw terminals on the CPU): least memory and no VRAM, more CPU for fast output. Applies at the next start. */
@@ -66,13 +64,19 @@ interface TerminalSettings {
   autocomplete: boolean;
   /** The autocomplete list also offers words on the screen. */
   autocompleteScreenWords: boolean;
+  /** New terminals show the time each line arrived, left of the output (js/lineinfo.js); each terminal can turn it on or off for itself. */
+  lineTimes: boolean;
+  /** New terminals show each line's number, left of the output (js/lineinfo.js); each terminal can turn it on or off for itself. */
+  lineNumbers: boolean;
   /** What opens a web address in a terminal’s output (js/weblinks.js): Ctrl+click, or a plain click. */
   linkClick: string;
+  /** Where a new terminal opens (js/panes.js): beside the terminal in use, or as a tab with it. */
+  newTerminals: string;
   /** The terminal colour scheme's id (js/themes.js); null: the theme's own. */
   colors: string | null;
   /** A terminal's row shows the ports its programs listen on. */
   ports: boolean;
-  /** A bar under each terminal: its agent's session, files changed, the git branch (js/statusbar.js). */
+  /** A bar under each terminal: its agent's session, files changed, the git branch (js/statusbar.js). The window's bar has its own switch. */
   statusBar: boolean;
   /** The status bar shows how full the agent's context is. */
   statusContext: boolean;
@@ -99,10 +103,34 @@ interface InterfaceSettings {
   layout: string;
   /** In Minimal, a terminal's name on a line over it or on a bar shown on hover (). */
   paneNames: string;
+  /** In Minimal, the title bar's buttons in the strip or in a floating dock (); null in settings saved before the choice, when it follows the layout then (). */
+  minimalButtons: string | null;
+  /** In Minimal, the Quick bar's buttons in the strip, after the workspace's name. */
+  minimalQuickBar: boolean;
+  /** How a tab group marks its shown tab (). */
+  tabMark: string;
+  /** The Files panel's icons in colour or grey (). */
+  fileIcons: string;
+  /** Space and rounded corners between the sidebar, terminals and docked panels (Normal layout); off, they meet on a line. */
+  panelGaps: boolean;
+  /** With gaps off, outline the focused pane on all four sides. */
+  fullPaneOutline: boolean;
+  /** The bar along the window's bottom: the version, the plan's limits, the branch (js/windowbar.js). The terminals' bars have their own switch. */
+  windowStatusBar: boolean;
   /** Each workspace's colour dot: in the sidebar (Normal) and on the dock's workspace button (Minimal). */
   workspaceDots: boolean;
+  /** Workspaces' names in the sidebar are in their own colours. */
+  workspaceNameColors: boolean;
   /** The line down the sidebar that ties a workspace's terminals to it (Normal). */
   treeLines: boolean;
+  /** How many closed agents the sidebar lists (). */
+  recentlyClosedRows: number;
+  /** How the sidebar marks the terminal you're in (). */
+  sidebarMark: string;
+  /** How the sidebar marks the open workspace (). */
+  workspaceMark: string;
+  /** Going to another workspace is animated (js/workspaceswitch.js); off, it's there at once. */
+  workspaceAnimation: boolean;
   /** How menus that pick one of several mark the chosen one (). */
   menuPick: string;
   /** The app's font; null: the system's. */
@@ -124,6 +152,8 @@ interface InterfaceSettings {
   runAsX11: boolean;
   /** The whole app's size, in percent (Ctrl+Shift+= and -): its text, icons and terminals together, in every window. */
   zoom: number;
+  /** How bright its text is: steps dimmer or brighter than the theme's own colour, 0 for that colour. */
+  textBrightness: number;
   /** Termilly's shortcuts with keys of the user's own (js/keymap.js, Settings › Keyboard): a shortcut's id to its keys ("Ctrl+Shift+T"), "" for none. One not here has its default. */
   shortcuts: Record<string, string> | null;
 }
@@ -190,8 +220,18 @@ interface NotificationSettings {
   error: boolean;
   done: boolean;
   jumpHotkey: boolean;
+  /** The notification center opens when something needs the user or fails; off, only its button flashes. */
+  openCenter: boolean;
+  /** When a terminal's news goes to the notification center (js/inbox.js). */
+  centerWhen: string;
+  /** What a schedule's row in the notification center shows of its run's output (js/inboxschedule.js). */
+  scheduleOutput: string;
+  /** A click on a closed terminal's notification brings its session back at once; off, it asks first (js/inboxreplies.js). */
+  restoreOnClick: boolean;
   /** The sound (wwwroot/sounds, js/sounds.js) when an agent needs the user or wants attention; Off by choosing none. */
   soundNeedsInput: string;
+  /** When the sounds play (js/sounds.js), by where the user is: the same choices as . */
+  soundWhen: string;
   soundError: string;
   soundDone: string;
   /** When quitting asks first, because something is still running. */
@@ -228,29 +268,6 @@ interface SafetySettings {
   pasteWarningOff: string[] | null;
 }
 
-/** Terminal logs: where, in which format, with timestamps, redacted, for how long, for which terminals. */
-interface LoggingSettings {
-  /** Null: Documents\Termilly\logs. */
-  folder: string | null;
-  format: string;
-  timestamps: boolean;
-  redact: boolean;
-  /** 0: logs are kept. */
-  keepDays: number;
-  /** Terminals with these tags, or of these profiles, are logged from the start. */
-  tags: string[] | null;
-  profiles: string[] | null;
-}
-
-/** Recordings (asciicast): where, redacted, agents' terminals recorded too, and the size they stop at. */
-interface RecordingSettings {
-  /** Null: Documents\Termilly\recordings. */
-  folder: string | null;
-  redact: boolean;
-  agents: boolean;
-  maxMb: number;
-}
-
 /** SSH: keepalives, reconnecting, tmux on each host, the connections and port forwards defined in Settings. */
 interface SshSettings {
   keepAlive: boolean;
@@ -277,14 +294,58 @@ interface AgentSettings {
   claudeUsage: boolean;
   /** A Codex terminal's status bar shows its session (read from Codex's rollout files). */
   codexUsage: boolean;
+  /** A GitHub Copilot terminal's status bar shows its session (read from Copilot's session events). */
+  copilotUsage: boolean;
+  /** An OpenCode terminal's status bar shows its session (OpenCode's own export of it). */
+  openCodeUsage: boolean;
   /** The plan's 5-hour and weekly limits, Claude's and Codex's. */
   claudeLimits: boolean;
   /** The limits asked for while Termilly is in front, so they're always there: Codex's for free, Claude's with a tiny Haiku prompt at most every 15 minutes (Features/PlanRefresh.cs). */
   refreshLimits: boolean;
+  /** An agent terminal the user didn't name is called after its task: a name in a few words its agent gives the session's topic after each prompt (Features/TaskNames.cs), and the first prompt's first words until one comes (js/taskname.js). */
+  nameByTask: boolean;
   /** An agent's background tasks as rows under its terminal in the sidebar (Features/BackgroundTasks.cs). */
   tasksInSidebar: boolean;
   /** An agent's background tasks as a chip in its terminal's bar, which lists them. */
   tasksInBar: boolean;
+  /** Where the task viewer shows a subagent or background task (js/taskviewer.js). */
+  taskView: string;
+  /** Each repository's set-up command, by its folder (js/worktreesetuprules.js repoKey): run in a new worktree before its agent starts (WorktreeSetup.cs). */
+  setupCommands: Record<string, string> | null;
+  /** How the branch of an agent's worktree is named; null: SettingValues.AgentBranchNames.Default. */
+  branchNames: string | null;
+  /** How many worktrees agents may work in at once; 0: no limit. */
+  worktreeLimit: number;
+  mergeRemovesWorktree: boolean | null;
+  mergeDeletesBranch: boolean | null;
+  /** What Merge and close on the done card leaves, Keep removing the worktree too (Merge keeps it all), and a merge picked in the pull request dialog (SettingValues.AfterMerge); null in a file from before it. */
+  afterMerge: string | null;
+  /** How the done card merges a branch (SettingValues.MergeKind). */
+  mergeKind: string;
+  /** Which way the done card picks first (SettingValues.FinishSuggest). */
+  finishSuggest: string;
+  /** The way last picked on a done card, by repository folder (js/worktreesetuprules.js repoKey). */
+  finishLast: Record<string, string> | null;
+  /** The reviewer last picked on a done card's Review first, by repository folder. */
+  finishReviewer: Record<string, AgentPick> | null;
+  /** Pull requests opened from the done card start as drafts. */
+  draftPullRequests: boolean;
+  /** The agent guides the user edited, by kind (SettingValues.GuideKind); the rest are our defaults. */
+  guides: Record<string, GuideEdit> | null;
+  /** The permission dialog shows a command as written, or as steps (js/compactpreview.js). */
+  askView: string;
+  /** The view agents in new terminals open in (js/agentview.js). */
+  openIn: string;
+  /** What the Custom view shows, for all agents and for the ones set apart (Settings › Appearance › Agents). */
+  customView: CustomView;
+  /** How the Chat view draws an agent's steps. */
+  viewStyle: string;
+  /** The Chat view's font (js/agentfont.js); null: the terminals'. */
+  font: string | null;
+  /** The Chat view's text size in pixels; null: the terminals'. */
+  fontSize: number | null;
+  /** How bright its text is: steps dimmer or brighter than the theme's own colour, 0 for that colour. */
+  textBrightness: number;
 }
 
 /** The change preview (Changes/, js/preview.js): where it opens, what it compares, and how it shows a change. */
@@ -352,6 +413,35 @@ interface ThemeWindowColors {
   id: string | null;
 }
 
+/** The kinds of line the Custom view shows (js/customview.js); your prompts and the final answer always show. As it starts: every kind, and under a step only why a command failed. */
+interface ViewPicks {
+  /** What the agent says before its final answer. */
+  words: boolean;
+  thinking: boolean;
+  /** Steps that read or list files. */
+  read: boolean;
+  /** Searches, in the files and on the web. */
+  search: boolean;
+  /** Edits and new files. */
+  edit: boolean;
+  /** Commands and tests. */
+  run: boolean;
+  /** Every other step: subagents, plans, questions, MCP tools. */
+  other: boolean;
+  /** When a prompt or a reply was written. */
+  time: boolean;
+  /** A turn's footer: how long it took and what it changed. */
+  end: boolean;
+  /** What shows under a step (SettingValues.ViewUnder). */
+  under: string;
+}
+
+/** The Custom view's picks: the ones all agents show, and those of each agent set apart, by its kind (AgentKinds). An agent with none follows All. */
+interface CustomView {
+  all: ViewPicks;
+  agents: Record<string, ViewPicks> | null;
+}
+
 /** A colour scheme imported from another terminal (Settings › Appearance › Theme): its terminal colours (#RRGGBB, the 16 ANSI ones in order); the page works out the app's colours from them (js/themes.js). */
 interface CustomTheme {
   id: string;
@@ -368,13 +458,15 @@ interface CostDay {
   ws: Record<string, number> | null;
 }
 
-/** A saved command with {{placeholders}} (js/snippets.js); Enter pressed after it unless told not to. */
+/** A saved command or prompt with {{placeholders}} (js/snippets.js); Enter pressed after it unless told not to. Kind is SettingValues.SnippetKind's (none: a command). Fill: whether the values Termilly knows ({{repo}}, {{branch}}) are filled in rather than asked for; none means a prompt's are and a command's aren't, as before there were any. */
 interface SnippetSetting {
   id: string;
   name: string;
   command: string;
   description: string | null;
   enter: boolean;
+  kind: string | null;
+  fill: boolean | null;
 }
 
 /** An environment terminals can be on (js/environments.js): production, staging. A terminal is on it when tagged with its id, or its SSH host matches one of the glob patterns (*-prod*, 10.20.*). */
@@ -417,6 +509,19 @@ interface ActionSetting {
   shortcut: string | null;
   menu: boolean;
   enabled: boolean;
+}
+
+/** The user's own text for one of the agent guides (SettingValues.GuideKind), and the version of our default it was made from: when our default changes later, Settings says so and keeps the user's (js/guiderules.js). */
+interface GuideEdit {
+  text: string;
+  version: number;
+}
+
+/** An agent picked to start on something later (the done card's reviewer, js/worktreereviewrules.js): its kind (ProfileIcons' agents), its model and its effort, each empty for the agent's own. */
+interface AgentPick {
+  agent: string;
+  model: string | null;
+  effort: string | null;
 }
 
 /** The window's background (Settings › Appearance › Background): how see-through it is and what shows through, and a picture behind the terminals or the whole window. The defaults are a solid window with no picture, as before. */

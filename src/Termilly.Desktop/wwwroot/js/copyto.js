@@ -15,6 +15,7 @@ import {
 } from './filepaths.js';
 import { rootOf, childPath, signHtml, indentRows, readFolders, pathDown } from './foldertree.js';
 import { FILE_OP, FOLDER_PATH } from './constants.js';
+import { entryIconHtml, folderIconHtml } from './fileicons.js';
 import { fileTargets, fileTarget } from './remotepc.js';
 
 /** What to do about the items already in the folder. */
@@ -97,7 +98,7 @@ export async function planInto(source, items, tab, dir) {
  * @returns {Promise<string | null>}
  */
 function askConflict(clashes, dir, samePlace) {
-  const names = clashes.slice(0, CLASHES_SHOWN).map(c => `<li>${c.isDirectory ? '📁' : '📄'} ${escapeHtml(c.name)}</li>`).join('');
+  const names = clashes.slice(0, CLASHES_SHOWN).map(c => `<li>${entryIconHtml(c)}${escapeHtml(c.name)}</li>`).join('');
   const more = clashes.length > CLASHES_SHOWN ? `<li class="copyto-more">and ${clashes.length - CLASHES_SHOWN} more</li>` : '';
   const title = clashes.length === 1 ? `${clashes[0].name} is already there` : `${clashes.length} items are already there`;
   return modal('copyto-clash', `
@@ -212,7 +213,7 @@ function treeHtml(p) {
     if (node.error) rows.push(noteRow(depth, `<span class="files-error">${escapeHtml(node.error)}</span>`));
     for (const f of node.folders) {
       const child = childPath(path, f.name);
-      const name = f.label != null ? `${DRIVE_ICON}${escapeHtml(`${f.label} (${f.name.replace(/\\$/, '')})`)}` : `📁 ${escapeHtml(f.name)}`;
+      const name = f.label != null ? `${DRIVE_ICON}${escapeHtml(`${f.label} (${f.name.replace(/\\$/, '')})`)}` : `${folderIconHtml(p.open.has(child))}${escapeHtml(f.name)}`;
       // One made here since it was read has folders now.
       rows.push(nodeRow(p, child, name, depth, f.hasFolders || !!p.nodes.get(child)?.folders.length));
       walk(child, depth + 1);

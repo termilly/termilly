@@ -1,27 +1,22 @@
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
 using System.Windows.Media.Animation;
-using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 
 namespace Termilly.Desktop;
 
 /// <summary>
-/// The start-up screen's moving parts (MainWindow.xaml's Loader): its mark at the display's scale, and "Loading"
+/// The update window's moving parts (UpdateGateWindow.xaml's Loader): its mark at the display's scale, and a line
 /// typed a letter at a time, then its dots cycling ("Loading", "Loading." … "Loading..."), with the caret blinking
-/// after it, as js/loader.js does on Linux. It runs even with Windows' animations off: still text would look stuck.
+/// after it. It runs even with Windows' animations off: still text would look stuck.
 /// </summary>
-internal sealed class StartupLoader(Image mark, TextBlock text, Rectangle caret)
+internal sealed class StartupLoader(TextBlock text, Rectangle caret)
 {
     private const string Loading = "Loading";
     private const int MaxDots = 3;
     /// <summary>The dots at their most, for sizing a line before it's typed.</summary>
     public static readonly string AllDots = new('.', MaxDots);
-    /// <summary>The mark's size at 100%, and pre-rendered at each display scale from 100% to 200%.</summary>
-    private const int MarkSize = 48;
-    private static readonly int[] MarkSizes = [48, 60, 72, 84, 96];
     private static readonly TimeSpan LetterDelay = TimeSpan.FromMilliseconds(85);
     private static readonly TimeSpan WordPause = TimeSpan.FromMilliseconds(320);
     private static readonly TimeSpan BlinkCycle = TimeSpan.FromSeconds(1.1);
@@ -55,24 +50,10 @@ internal sealed class StartupLoader(Image mark, TextBlock text, Rectangle caret)
     /// </summary>
     public static StartupLoader StartIn(Window window, UIElement screen, Image mark, TextBlock text, Rectangle caret)
     {
-        var loader = new StartupLoader(mark, text, caret);
-        loader.ShowMark(VisualTreeHelper.GetDpi(window).DpiScaleX);
-        window.DpiChanged += (_, e) => loader.ShowMark(e.NewDpi.DpiScaleX);
-        screen.MouseLeftButtonDown += (_, _) => window.DragMove();
+        StartupMark.ShowIn(window, screen, mark);
+        var loader = new StartupLoader(text, caret);
         loader.Start();
         return loader;
-    }
-
-    /// <summary>
-    /// Uses the mark pre-rendered at this display's pixel size, shown 1:1 so it stays sharp. Scales without an exact
-    /// image fall back to the next size up, scaled down smoothly.
-    /// </summary>
-    public void ShowMark(double dpiScale)
-    {
-        var wanted = (int)Math.Round(MarkSize * dpiScale);
-        var size = MarkSizes.FirstOrDefault(s => s >= wanted, MarkSizes[^1]);
-        mark.Source = new BitmapImage(new Uri($"pack://application:,,,/Assets/loader/mark-{size}.png"));
-        RenderOptions.SetBitmapScalingMode(mark, size == wanted ? BitmapScalingMode.NearestNeighbor : BitmapScalingMode.HighQuality);
     }
 
     public void Start()

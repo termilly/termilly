@@ -31,6 +31,8 @@ internal sealed class PhoneHandler : IMessageHandler, IStartable, IDisposable
         public const string Tag = "tag";
         /// <summary>What a tap on it opens: the app on its terminal (phone/app.js OPEN_PARAM).</summary>
         public const string Url = "url";
+        /// <summary>It sounds again, though it replaces one still shown.</summary>
+        public const string Again = "again";
     }
 
     /// <summary>The phone app, opening on this terminal.</summary>
@@ -185,17 +187,23 @@ internal sealed class PhoneHandler : IMessageHandler, IStartable, IDisposable
     {
         if (hideDetails)
         {
-            return new JsonObject { [Alert.Title] = AlertTitle, [Alert.Body] = m.State == ScheduleAlert ? "A schedule ran." : Finished.Contains(m.State) ? "An agent finished." : "An agent needs you.", [Alert.Tag] = m.Id, [Alert.Url] = OpenUrl(m.Id) };
+            return new JsonObject { [Alert.Title] = AlertTitle, [Alert.Body] = m.State == ScheduleAlert ? "A schedule ran." : Finished.Contains(m.State) ? "An agent finished." : "An agent needs you.", [Alert.Tag] = m.Id, [Alert.Url] = OpenUrl(m.Id), [Alert.Again] = m.Again };
         }
         var body = SecretRedactor.Redact(m.Body ?? "");
         return new JsonObject
         {
-            [Alert.Title] = m.Title ?? AlertTitle, [Alert.Body] = body.Length > MaxBody ? body[..(MaxBody - 1)].TrimEnd() + "…" : body, [Alert.Tag] = m.Id, [Alert.Url] = OpenUrl(m.Id),
+            [Alert.Title] = m.Title ?? AlertTitle, [Alert.Body] = body.Length > MaxBody ? body[..(MaxBody - 1)].TrimEnd() + "…" : body, [Alert.Tag] = m.Id, [Alert.Url] = OpenUrl(m.Id), [Alert.Again] = m.Again,
         };
     }
 
-    /// <summary>What a phone may ask: an answer to a waiting agent (approve, always, reject), or a reply in its own words.</summary>
-    private static readonly string[] Choices = ["approve", "always", "reject", "reply"];
+    /// <summary>
+    /// What a phone may ask: an answer to a waiting agent (approve, always, reject), "Allow all from now on" (allowAll:
+    /// the terminal allows everything, which answers Yes now), or a reply in its own words.
+    /// </summary>
+    private static readonly string[] Choices = ["approve", "always", "reject", "allowAll", "reply"];
+
+    /// <summary>Whether a phone may send this answer to an agent: a known choice, with a reply not too long.</summary>
+    internal static bool CanAnswer(string? choice, string text) => Choices.Contains(choice) && text.Length <= MaxReply;
     /// <summary>The fields of a phone's answer to an agent, and of what it hears back.</summary>
     private static class Answer
     {
@@ -233,7 +241,10 @@ internal sealed class PhoneHandler : IMessageHandler, IStartable, IDisposable
     /// closing), renames or moves a terminal or adds an SSH host (Allow typing). The page does it and says how it went
     /// (js/phonemanage.js).
     /// </summary>
-    private async Task<JsonObject> ManageAsync(string device, JsonObject message)
+    private async Task<JsonObject> ManageAsync(string device, JsonObject message) =>
+        ManageAnswers.WithAsk(await DoManageAsync(device, message).ConfigureAwait(false), message);
+
+    private async Task<JsonObject> DoManageAsync(string device, JsonObject message)
     {
         var action = message[ActionField].AsText();
         if (PhoneManage.Refused(action, _settings.Current.Phone) is { } setting)
@@ -288,7 +299,7 @@ internal sealed class PhoneHandler : IMessageHandler, IStartable, IDisposable
     {
         var choice = message[Answer.Choice].AsText();
         var text = message[Answer.Text].AsText() ?? "";
-        if (!Choices.Contains(choice) || text.Length > MaxReply)
+        if (!CanAnswer(choice, text))
         {
             return new JsonObject { [Answer.Ok] = false, [Answer.Error] = "Not something a phone can ask." };
         }

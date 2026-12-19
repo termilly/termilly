@@ -31,8 +31,11 @@ public sealed class BackgroundTasksTests : IDisposable
 
     public BackgroundTasksTests() => _tasks = NewTasks();
 
+    private AgentSessionReaders Readers() => new(
+        [new(Termilly.Shared.AgentDefinitions.Claude) { Tasks = _output }, new(Termilly.Shared.AgentDefinitions.Codex) { Tasks = _codex }]);
+
     /// <summary>The app's task follower, as one starting again finds it (the same saved tasks).</summary>
-    private BackgroundTasks NewTasks() => new(new PageChannel(_sink), _terminals, new TaskOutputs(_output, _codex), _processes, _clock, _saved);
+    private BackgroundTasks NewTasks() => new(new PageChannel(_sink), _terminals, Readers(), _processes, _clock, _saved);
 
     private sealed class MemorySaved : ISavedTasks
     {
@@ -65,8 +68,14 @@ public sealed class BackgroundTasksTests : IDisposable
         /// <summary>What the next Stops answer, one each, before <see cref="Finds"/> answers the rest.</summary>
         public ConcurrentQueue<Func<bool>> Answers { get; } = [];
         public int Stops { get; private set; }
+        /// <summary>What each StopCommand was told: when an older task running its command started, if one does.</summary>
+        public List<DateTimeOffset?> OlderTaskStarted { get; } = [];
         public bool Stop(int terminalPid, string outputFile) => Stopped();
-        public bool StopCommand(int terminalPid, string command, DateTimeOffset started) => Stopped();
+        public bool StopCommand(int terminalPid, string command, DateTimeOffset started, DateTimeOffset? olderTaskStarted = null)
+        {
+            OlderTaskStarted.Add(olderTaskStarted);
+            return Stopped();
+        }
         private bool Stopped()
         {
             Stops++;
@@ -107,8 +116,8 @@ public sealed class BackgroundTasksTests : IDisposable
 
     private static AgentEvent Event(string hookEvent, string? taskId = null) => AgentHooks.Parse(Protocol.Message(Pane, hookEvent, Payload(taskId)))!;
 
-    private static AgentEvent CodexEvent(string hookEvent) => AgentHooks.Parse(Protocol.Message(Pane, hookEvent, $$"""
-        { "session_id": "{{Session}}", "tool_name": "Bash", "tool_use_id": "{{CodexId}}", "tool_input": { "command": "npm run dev" } }
+    private static AgentEvent CodexEvent(string hookEvent, string useId = CodexId) => AgentHooks.Parse(Protocol.Message(Pane, hookEvent, $$"""
+        { "session_id": "{{Session}}", "tool_name": "Bash", "tool_use_id": "{{useId}}", "tool_input": { "command": "npm run dev" } }
         """, "codex"))!;
 
     private bool TasksSent() => _sink.Sent.Any(j => j.Contains("\"agent:tasks\"", StringComparison.Ordinal));
@@ -148,6 +157,23 @@ public sealed class BackgroundTasksTests : IDisposable
         _output.Reading = new TaskReading("x.output", "all good", 0);
         _tasks.Tick();
         Assert.Equal(TaskStates.Done, (string?)LastList().Single()!["state"]);
+    }
+
+    [Fact]
+    public void A_terminal_runs_its_sessions_task_until_it_ends()
+    {
+        _tasks.OnEvent(Event("PostToolUse", TaskId));
+        _output.Reading = new TaskReading("x.output", "Reading files", null);
+        _tasks.Tick();
+
+        Assert.True(_tasks.Runs(Pane, Session));
+        Assert.True(_tasks.Runs(Pane, null));
+        Assert.False(_tasks.Runs(Pane, "another session"));
+        Assert.False(_tasks.Runs("another pane", null));
+
+        _output.Reading = new TaskReading("x.output", "all good", 0);
+        _tasks.Tick();
+        Assert.False(_tasks.Runs(Pane, Session)); // shown a minute more, but over
     }
 
     [Fact]
@@ -391,6 +417,39 @@ public sealed class BackgroundTasksTests : IDisposable
         {
             File.Delete(path);
         }
+    }
+
+    [Fact]
+    public async Task Stop_on_the_newer_of_two_tasks_with_one_command_never_takes_the_older_ones_process()
+    {
+        const string Newer = "exec-newer";
+        _terminals.Started(Pane, new FakeShell(), 42);
+        var olderStarted = _clock.Now;
+        _tasks.OnEvent(CodexEvent("PreToolUse"));
+        _tasks.OnEvent(CodexEvent("Stop"));
+        _clock.Now += TimeSpan.FromMinutes(1);
+        _tasks.OnEvent(CodexEvent("PreToolUse", Newer));
+        _tasks.OnEvent(CodexEvent("Stop", Newer));
+
+        await _tasks.Stop(Pane, Newer);
+        await _tasks.Stop(Pane, CodexId);
+        Assert.Equal([olderStarted, null], _processes.OlderTaskStarted);
+    }
+
+    [Fact]
+    public async Task Stop_right_after_a_task_starts_finds_its_output_file_itself()
+    {
+        // The task's row shows as its hook arrives; its output file is looked for on the next tick, seconds later.
+        _terminals.Started(Pane, new FakeShell(), 42);
+        _tasks.OnEvent(Event("PostToolUse", TaskId));
+        _tasks.Tick();
+        _output.Reading = new TaskReading("x.output", null, null);
+
+        await _tasks.Stop(Pane, UseId);
+
+        Assert.Equal(1, _processes.Stops);
+        Assert.False((bool?)Task0()["stopFailed"]);
+        Assert.True((bool?)Task0()["stopping"]);
     }
 
     [Fact]

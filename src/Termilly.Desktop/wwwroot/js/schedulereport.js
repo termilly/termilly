@@ -5,8 +5,7 @@
 import { PAGE, HOST } from './protocol.js';
 import { send, onHost } from './host.js';
 import { newId } from './store.js';
-import { readResult } from './agentcli.js';
-import { AGENT_KIND } from './constants.js';
+import { replyIn } from './agentcli.js';
 
 /** The size it's played at: wide enough for a hidden shell's lines (ScheduleRunner.Columns). */
 const COLUMNS = 160;
@@ -69,8 +68,8 @@ onHost(HOST.scheduleReport, m => {
  */
 export async function shownText(report) {
   const text = await plainText(report.output, report.columns);
-  // Whichever agent's result it is (the report doesn't say which ran): its reply.
-  return readResult(text)?.reply || readResult(text, AGENT_KIND.codex)?.reply || text;
+  // The report doesn't say which agent ran.
+  return replyIn(text) || text;
 }
 
 /**

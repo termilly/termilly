@@ -4,13 +4,15 @@
 // change a setting from here; the Settings page (settings.js) is only one of them.
 
 import { PAGE } from './protocol.js';
-import { send } from './host.js';
+import { send, mac } from './host.js';
 import { state } from './store.js';
 import { debounce } from './util.js';
 import { TERMINAL_SETTINGS, INTERFACE_SETTINGS } from './constants.js';
 
-/** The terminals' text size: the host's default and the sizes it accepts (C#: TerminalSettings). */
-export const { defaultFontSize: DEFAULT_FONT_SIZE, minFontSize: MIN_FONT_SIZE, maxFontSize: MAX_FONT_SIZE } = TERMINAL_SETTINGS;
+/** The terminals' text size: the sizes the host accepts (C#: TerminalSettings). */
+export const { minFontSize: MIN_FONT_SIZE, maxFontSize: MAX_FONT_SIZE } = TERMINAL_SETTINGS;
+/** The size Ctrl+0 goes back to: a new installation's, a Mac's own (C#: NewInstallDefaults). */
+export const DEFAULT_FONT_SIZE = mac ? TERMINAL_SETTINGS.macDefaultFontSize : TERMINAL_SETTINGS.newInstallFontSize;
 /** The whole app's size in percent (Ctrl+Shift+= and -, Settings › Appearance): as designed, its range and a step. */
 export const { defaultZoom: DEFAULT_ZOOM, minZoom: MIN_ZOOM, maxZoom: MAX_ZOOM, zoomStep: ZOOM_STEP } = INTERFACE_SETTINGS;
 /** How long changes gather before they're saved. */

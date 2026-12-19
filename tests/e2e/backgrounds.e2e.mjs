@@ -1,4 +1,5 @@
 // @ts-check
+// Covers: js/backgrounds.js js/workspacebackground.js js/settings/appearancebackground.js css/backgrounds*.css css/teams.css
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -112,8 +113,11 @@ test('a workspace’s own background, from its right-click menu, wins over the w
 test('Theme gradient paints the accent, background and magenta until its colours are picked from the theme', () => withApp('background-gradient-colors', async app => {
   await app.eval(async t => (await t.import('settings.js')).openSettings('appearance-background'));
   await app.waitFor('[data-setting="background.gradientGlow"]');
-  const glowRow = '[data-setting="background.gradientGlow"]';
-  assert.equal(await app.eval((t, s) => t.$$(`${s} [data-value]`).length, glowRow), 11, 'every theme colour');
+  const glowRow = '[data-setting="background.gradientGlow"]', secondRow = '[data-setting="background.gradientSecondGlow"]';
+  const offered = row => app.eval((t, s) => t.$$(`${s} [data-value]`).map(b => b.dataset.value), row);
+  // The theme's own colours, not the terminal's; a terminal colour already set (Second glow's magenta) still shows.
+  assert.deepEqual(await offered(glowRow), ['accent', 'background', 'surface', 'text', 'muted'], "the theme's colours");
+  assert.deepEqual(await offered(secondRow), ['accent', 'background', 'surface', 'text', 'muted', 'magenta'], 'and the magenta it has');
   assert.ok(await app.eval((t, s) => t.$(s).closest('.set-row').classList.contains('needs-off'), glowRow), 'waits for Theme gradient');
 
   await app.click('[data-setting="background.themeGradient"]');
@@ -124,13 +128,32 @@ test('Theme gradient paints the accent, background and magenta until its colours
   await app.screenshot('gradient-default');
 
   await app.click(`${glowRow} [data-value="background"]`);
-  await app.click('[data-setting="background.gradientSecondGlow"] [data-value="blue"]');
-  await until(async () => /var\(--hl-number\) 85%/.test((await rootState(app)).image), 'blue at the bottom right');
+  await app.click(`${secondRow} [data-value="text"]`);
+  await until(async () => /var\(--text\) 85%/.test((await rootState(app)).image), 'the text colour at the bottom right');
   assert.match((await rootState(app)).image, /var\(--bg\) 65%, var\(--bg\)/, 'no accent left in it');
-  await until(() => app.eval(t => t.$('[data-setting="background.gradientSecondGlow"] .on')?.dataset.value === 'blue'), 'Blue shows as picked');
+  await until(() => app.eval((t, s) => t.$(`${s} .on`)?.dataset.value === 'text', secondRow), 'Text shows as picked');
   assert.ok(await app.eval((t, s) => t.$(`${s} [data-value="background"]`).classList.contains('on'), glowRow));
   const saved = await app.eval(async t => (await t.import('store.js')).state.settings.background);
   assert.equal(saved.gradientGlow, 'background');
-  assert.equal(saved.gradientSecondGlow, 'blue');
+  assert.equal(saved.gradientSecondGlow, 'text');
   await app.screenshot('gradient-picked');
+}));
+
+/** The team page's own colour as the browser draws it. */
+const teamPageFill = app => app.eval(t => globalThis.getComputedStyle(t.$('.team-page')).backgroundColor);
+/** Whether a computed colour lets what's behind show through: an alpha below 1. @param {string} color */
+const seeThrough = color => /rgba\(.*, 0?\.\d+\)$|\/ 0?\.\d+\)$/.test(color);
+
+test('a team’s page shows the background through it, as the terminals and panels do', () => withApp('background-team-page', async app => {
+  await app.eval(async t => (await t.import('teampage.js')).openStart((await t.import('store.js')).state.activeId));
+  await app.waitFor('.team-page .tm-start');
+  assert.ok(!seeThrough(await teamPageFill(app)), 'solid without a background, as before');
+  await setBackground(app, { picture: PICTURE });
+  await until(async () => seeThrough(await teamPageFill(app)), 'the picture shows through the team page');
+  await setBackground(app, { picture: null, themeGradient: true });
+  await until(async () => seeThrough(await teamPageFill(app)), 'Theme gradient shows through it');
+  await setBackground(app, { themeGradient: false, opacity: 70 });
+  await until(async () => seeThrough(await teamPageFill(app)), 'and the desktop, see-through');
+  await setBackground(app, { opacity: 100 });
+  await until(async () => !seeThrough(await teamPageFill(app)), 'solid again');
 }));

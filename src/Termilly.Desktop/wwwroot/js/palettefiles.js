@@ -4,7 +4,8 @@
 // it up from where the terminal works, as Ctrl+click does, so the list holds real files with their whole paths. Web
 // addresses count as they are. Each shows once, with the terminal that printed it last, and leads back there.
 
-import { findLinks, resolvePath, openChange } from './changes.js';
+import { resolvePath, openChange } from './changes.js';
+import { findLinks } from './pathlinks.js';
 import { focusedTab } from './panes.js';
 import { findWebLinks } from './webaddress.js';
 import { send } from './host.js';
@@ -80,6 +81,7 @@ function* printed(sources) {
   for (const { tab, lines, entry } of sources) {
     for (let index = lines.length - 1; index >= 0; index--) {
       const line = lines[index];
+      if (!/[.\\/]/.test(line)) continue;
       const at = { tab, entry, lines, index, line };
       for (const w of findWebLinks(line)) yield { ...at, text: w.text, web: true, dirs: /** @type {string[]} */ ([]) };
       const paths = findLinks(line);

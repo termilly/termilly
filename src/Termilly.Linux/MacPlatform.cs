@@ -51,7 +51,7 @@ internal sealed class MacPlatform(Action<string> send, string? startFolder, IPro
 
     public void OpenFile(string file) => Run(Open, file);
 
-    public void OpenUrl(Uri url) => Run(Open, url.AbsoluteUri);
+    public override void OpenUrl(Uri url) => Run(Open, url.AbsoluteUri);
 
     /// <summary>The Trash, as the Finder's Move to Trash does (it can be put back from there). The path is made full so it can't read as an option.</summary>
     public void Trash(string path)

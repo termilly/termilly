@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using Termilly.Desktop.Messaging;
 using Termilly.Desktop.Platform;
+using Termilly.Desktop.Services;
 using Termilly.Desktop.Features;
 
 namespace Termilly.Desktop;
@@ -48,6 +49,8 @@ internal sealed class WindowsPlatform(MainWindow window) :
 
     public void ShowBadge(int count) => window.ShowBadge(count);
 
+    public void WorkspaceSent() => window.ShowStartupLine(StartupLinePercent.Workspace);
+
     public void PageReady()
     {
         window.RevealPage();
@@ -58,6 +61,11 @@ internal sealed class WindowsPlatform(MainWindow window) :
 
     public void ShowDragPicture(FromPage.DragPicture picture) => window.Dispatcher.Invoke(() => window.ShowDragPicture(picture));
 
+    /// <summary>No menu bar on Windows.</summary>
+    public void ShowMenuState(FromPage.MenuState state)
+    {
+    }
+
     // ---- Dialogs: the page's messages arrive on the window's thread, so they open there and answer at once ----
 
     public Task<string?> PickFolderAsync(string title, string initial, string? over = null)
@@ -65,6 +73,12 @@ internal sealed class WindowsPlatform(MainWindow window) :
         var dialog = new Microsoft.Win32.OpenFolderDialog { Title = title, InitialDirectory = initial };
         // Over the window it was asked from: owned by the main window, that one would come up over a detached window.
         return Task.FromResult(dialog.ShowDialog(window.WindowNamed(over)) == true ? dialog.FolderName : null);
+    }
+
+    public Task<IReadOnlyList<string>> PickFilesAsync(string title, string initial, string? over = null)
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog { Title = title, InitialDirectory = initial, Multiselect = true };
+        return Task.FromResult<IReadOnlyList<string>>(dialog.ShowDialog(window.WindowNamed(over)) == true ? dialog.FileNames : []);
     }
 
     public Task<string?> PickLayoutToSaveAsync(string fileName)
@@ -107,7 +121,7 @@ internal sealed class WindowsPlatform(MainWindow window) :
         {
             Title = "Save note",
             FileName = fileName,
-            Filter = TextFilter,
+            Filter = SaveTextFilter,
             DefaultExt = AppPaths.TextExtension,
         };
         if (folder is not null)
@@ -120,7 +134,38 @@ internal sealed class WindowsPlatform(MainWindow window) :
     public Task<string?> PickTextToOpenAsync()
     {
         // Any file: the Notepad says so when one isn't text (Features/Notepad.cs).
-        var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Open in the Notepad", Filter = OpenFilter };
+        var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Open in the Notepad", Filter = OpenTextFilter };
+        return Task.FromResult(dialog.ShowDialog(window) == true ? dialog.FileName : null);
+    }
+
+    public Task<string?> PickMarkdownToOpenAsync()
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Markdown file for the goal", Filter = MarkdownFilter };
+        return Task.FromResult(dialog.ShowDialog(window) == true ? dialog.FileName : null);
+    }
+
+    private static readonly string MarkdownFilter = NotepadFiles.WindowsFilter([NotepadFiles.Markdown]);
+
+    public Task<string?> PickRoleToOpenAsync()
+    {
+        var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Import instructions", Filter = MarkdownFilter };
+        return Task.FromResult(dialog.ShowDialog(window) == true ? dialog.FileName : null);
+    }
+
+    public Task<string?> PickRoleToSaveAsync(string fileName, string? folder)
+    {
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = "Export instructions",
+            FileName = fileName,
+            Filter = MarkdownFilter,
+            DefaultExt = MediaTypes.Extensions.Markdown,
+            OverwritePrompt = true,
+        };
+        if (folder is not null)
+        {
+            dialog.InitialDirectory = folder;
+        }
         return Task.FromResult(dialog.ShowDialog(window) == true ? dialog.FileName : null);
     }
 
@@ -145,10 +190,10 @@ internal sealed class WindowsPlatform(MainWindow window) :
 
     public string PictureBase => WindowBackdrop.PictureBase;
 
-    private const string TextFilter = "Text files (*.txt;*.md)|*.txt;*.md|All files (*.*)|*.*";
+    private static readonly string SaveTextFilter = NotepadFiles.WindowsFilter(NotepadFiles.ToSave);
     private static readonly string SchemePatterns = string.Join(';', SchemeFiles.Extensions.Select(e => "*" + e));
     private static readonly string SchemeFilter = $"Colour schemes ({SchemePatterns})|{SchemePatterns}|All files (*.*)|*.*";
-    private const string OpenFilter = "All files (*.*)|*.*|Text files (*.txt;*.md)|*.txt;*.md";
+    private static readonly string OpenTextFilter = NotepadFiles.WindowsFilter(NotepadFiles.ToOpen);
 
     /// <summary>Never asked on Windows: the page's file input gives the files' paths.</summary>
     public Task<IReadOnlyList<string>> PickFilesAsync(string title) => Task.FromResult<IReadOnlyList<string>>([]);

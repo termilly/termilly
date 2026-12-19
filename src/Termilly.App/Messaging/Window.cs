@@ -29,6 +29,11 @@ internal static class WindowActions
     /// window.open gave it).
     /// </summary>
     public const string Opened = "opened";
+    /// <summary>
+    /// A detached window taller by the message's By, staying on its screen (WindowGrowth): what it shows was made
+    /// taller than it has room for (the Schedules window's command box).
+    /// </summary>
+    public const string Grow = "grow";
 }
 
 /// <summary>
@@ -69,7 +74,8 @@ internal static partial class FromPage
     /// A detached window's name (window.open's target, js/windows.js): the action is that window's (its title bar is the
     /// page's), not the main window's. Focus always names one.
     /// </param>
-    internal sealed record Window(string? Action = null, string? Edge = null, string? Name = null) : IPageMessage
+    /// <param name="By">For a grow, how much taller, in the page's pixels.</param>
+    internal sealed record Window(string? Action = null, string? Edge = null, string? Name = null, double? By = null) : IPageMessage
     {
         public static string Type => "window";
     }
@@ -166,6 +172,12 @@ internal static partial class FromPage
         public static string Type => "dialog:pickFolder";
     }
 
+    /// <summary>A picker for any files, starting in a folder; Window as for <see cref="PickFolder"/>.</summary>
+    internal sealed record PickFiles(string? RequestId = null, string? Initial = null, string? Window = null) : IPageMessage
+    {
+        public static string Type => "dialog:pickFiles";
+    }
+
     internal sealed record MemoryMeasure : IPageMessage
     {
         public static string Type => "memory:measure";
@@ -235,6 +247,12 @@ internal static partial class ToPage
     internal sealed record FolderPicked(string? RequestId, string? Path) : IHostMessage
     {
         public static string Type => "folderPicked";
+    }
+
+    /// <summary>The files picked for <see cref="FromPage.PickFiles"/>; none when cancelled.</summary>
+    internal sealed record FilesPicked(string? RequestId, IReadOnlyList<string> Paths) : IHostMessage
+    {
+        public static string Type => "filesPicked";
     }
 
     /// <summary>The window is closing: the page sends a last snapshot of its terminals.</summary>

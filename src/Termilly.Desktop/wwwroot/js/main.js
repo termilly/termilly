@@ -2,32 +2,44 @@
 // Start-up, host messages, shortcuts, the shell menu and window chrome.
 
 import { PAGE, HOST } from './protocol.js';
-import { send, onHost } from './host.js';
+import { send, onHost, mac } from './host.js';
 import './macwindow.js';
 import './browsermenu.js';
 import './workspacelook.js';
 import './menulook.js';
+import './ownconversations.js';
+import './windowbar.js';
+import './panelgaps.js';
+import './hairline.js';
+import { showScrollbarsWhileScrolling } from './feedscroll.js';
 import {
-  state, restore, newId, emit, saveNow, WORKSPACE_COLORS, PROFILE_SOURCES, agentChanged, markSeen, GROUPS, EVENTS, sourceOf, SPLIT, runsClaude,
+  state, restore, newId, emit, saveNow, WORKSPACE_COLORS, agentChanged, markSeen, GROUPS, EVENTS, SPLIT, runsClaude, wsById,
 } from './store.js';
 import { setWindowState } from './windowshown.js';
-import { scriptsLoaded } from './startuplog.js';
-import { setFocusRestorer, openPopover, closePopover } from './popups.js';
+import { scriptsLoaded, startupStep } from './startuplog.js';
+import { showStartupLine, endStartupScreen } from './startupline.js';
+import { setFocusRestorer } from './popups.js';
 import { setKeyHandler, scheduleFit, clearActivity, keptRunning, holdOpening, openHeld } from './terminals.js';
 import { consoleDefaults } from './consolecolors.js';
 import {
-  newTab, closeTab, focusedTab, splitFocused, moveFocus, renderAll, switchWorkspace, restoreFocus, noteOutput, agentReported,
+  newTab, closeTab, focusedTab, splitFocused, moveFocus, renderAll, switchWorkspace, restoreFocus, noteOutput,
   cycleGroupTab, moveAllToTabs, reopenWindows, setAsideTab, DIRECTION,
 } from './panes.js';
 import { initSidebar, toggleSidebar } from './sidebar.js';
 import { initToolbar } from './toolbar.js';
+import { initQuickBar } from './quickbar.js';
+import './quickbardrag.js';
 import { initMinimal } from './minimal.js';
 import './remotepc.js';
 import { openPalette, setCommands, openGoTo, openCommandHistory, PALETTE_VIEW } from './palette.js';
 import { jumpToPrompt, copyLastOutput } from './commands.js';
+import { selectAllShown } from './compact.js';
 import { jumpToNext } from './inbox.js';
 import { toggleInbox, initInbox } from './inboxpanel.js';
+import { askedSince, askedCommand } from './inboxanswered.js';
 import './inboxalert.js';
+import './alloweverything.js';
+import './screenapprovals.js';
 import { applySnapshot, resumeAfterHost } from './snapshot.js';
 import { keepEarlierOfOpen } from './earlier.js';
 import { toggleCaptures, outputSeen } from './triggers.js';
@@ -37,14 +49,28 @@ import { openGitWindow, openAgentChanges, GIT_BUTTON_ID, gitFolderOf, onServer, 
 import { toggleFiles, initFiles } from './filepanel.js';
 import { toggleNotepad, toggleNotepadFromKeys, initNotepad } from './notepad.js';
 import { toggleTodo, initTodo } from './todopanel.js';
+import { initTeams } from './teampage.js';
+import { renderNewMenu } from './newmenu.js';
+import { START_RUN_COMMAND } from './teamcommands.js';
+import { NUMBERED_SHORTCUTS } from './newkinds.js';
+import './emptyworkspace.js';
+import { switchTeam } from './teamswitch.js';
+import { SECTION } from './settings/page.js';
+import './teamterminals.js';
+import './teamalerts.js';
 import './todoagent.js';
 import './scheduleagent.js';
 import './notepadagent.js';
 import './agentask.js';
+import './workers.js';
+import './guidesatstart.js';
+import './codexrestart.js';
 import { openAgentRules } from './agentrules.js';
 import { toggleClips, initClips } from './clipboard.js';
 import { chordOf, commandOf, keyHint, KEY_ID } from './keymap.js';
-import { openNewWorktree } from './worktree.js';
+import { keyCommands, terminalInSight } from './keycommands.js';
+import { initMenuBar } from './menubar.js';
+import { stepTextSize, resetTextSize } from './textsize.js';
 import { openChangedFiles } from './changes.js';
 import { openSnippetsWindow, initSnippetsWindow } from './snippetswindow.js';
 import { initSchedules, nobodyAsksIn } from './schedules.js';
@@ -79,7 +105,6 @@ import './cost.js';
 import './quit.js';
 import './gitstatus.js';
 import { openViewer } from './viewer.js';
-import { openRecordings, openRewind } from './replay.js';
 import { handleExit as handleSshExit } from './reconnect.js';
 import { openAttach } from './tmux.js';
 import { applySettings, toggleSettings, toggleTheme, settingEntries, openSetting } from './settings.js';
@@ -87,21 +112,29 @@ import { updateHeader } from './header.js';
 import './statusbar.js';
 import './planrefresh.js';
 import { beginRename } from './rename.js';
-import { TAG_BUTTON } from './tabmenu.js';
-import { openTagPicker } from './tagpicker.js';
-import { badgeHtml, escapeHtml, keysHtml } from './ui.js';
-import { updateSettings, DEFAULT_FONT_SIZE, DEFAULT_ZOOM, MIN_ZOOM, MAX_ZOOM, ZOOM_STEP } from './preferences.js';
+import { closeByHand } from './closeterminal.js';
+import { openTerminalTags } from './tabmenu.js';
+import { keysHtml } from './ui.js';
+import { updateSettings, DEFAULT_ZOOM, ZOOM_STEP } from './preferences.js';
+import { clampZoom, zoomOf } from './zoomrules.js';
 import { openNewWorkspace } from './newworkspace.js';
 import { remoteGit } from './remotehost.js';
-import { AGENT_KIND, AGENT_STATE, SETTING_VALUES, WINDOW_ACTION } from './constants.js';
+import { AGENT_KIND, AGENT_STATE, MENU_COMMAND, SETTING_VALUES, STARTUP_LINE_PERCENT, WINDOW_ACTION } from './constants.js';
 import { recordReport } from './agentturns.js';
+import { agentReported } from './agentstatus.js';
 import { inEachDocument } from './windows.js';
 import { rememberSession, recordPrompt } from './myprompts.js';
+import { taskNameReport } from './taskname.js';
+import { nameWorktree } from './worktreeopen.js';
+import { linkPromptTasks } from './worktreetasks.js';
+import { promptReport } from './prompttasks.js';
+import './worktreeclose.js';
 import './tooltips.js';
 import { outputArrived } from './reprint.js';
-import { byId, find, targetOf, WORKSPACE_ID, TITLEBAR_ID } from './dom.js';
+import { byId, find, targetOf, TITLEBAR_ID } from './dom.js';
 import { loadBackdropInfo } from './backgrounds.js';
 
+/** @typedef {import('./keycommands.js').KeysIn} KeysIn */
 /** @typedef {import('./protocol.js').Host_agent_1} Host_agent_1 */
 
 /** The choices of the settings used here (C#'s SettingValues). */
@@ -109,11 +142,6 @@ const { restoreSession, theme } = SETTING_VALUES;
 
 /** The name of the first workspace, made when there is nothing to restore. */
 const FIRST_WORKSPACE_NAME = 'workspace';
-const LOADER_ID = 'loader';
-/** The rows of the shell menu. */
-const MENU_ITEM = '.menu-item';
-/** How many profiles (and workspaces) get a Ctrl+Shift+digit (Ctrl+Alt+digit) shortcut. */
-const NUMBERED_SHORTCUTS = 9;
 /** The start of a digit key's code (Digit1), before the digit. */
 const DIGIT_CODE = 'Digit';
 /** The keys that zoom in and out with Ctrl, and split with Alt+Shift (by their codes: = and -, and the keypad's). */
@@ -126,7 +154,7 @@ const ZERO_KEYS = ['Digit0', 'Numpad0'];
  * @param {number} step
  */
 const zoomBy = step => updateSettings(GROUPS.interface, {
-  zoom: Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, (state.settings.interface.zoom ?? DEFAULT_ZOOM) + step)),
+  zoom: clampZoom(zoomOf(state.settings) + step),
 });
 const MINUS_KEYS = ['Minus', 'NumpadSubtract'];
 /**
@@ -134,6 +162,13 @@ const MINUS_KEYS = ['Minus', 'NumpadSubtract'];
  * @type {Readonly<Record<string, string>>}
  */
 const ARROWS = Object.freeze({ ArrowLeft: DIRECTION.left, ArrowRight: DIRECTION.right, ArrowUp: DIRECTION.up, ArrowDown: DIRECTION.down });
+/**
+ * Whether a key moves the focus to the pane on that side: Alt+arrows. On macOS Option+Left/Right move a word (as in
+ * any text there), so Cmd+Option+Left/Right move between panes; Option+Up/Down still do too.
+ * @param {KeyboardEvent} e
+ */
+const movesFocus = e => !!ARROWS[e.key] && e.altKey && !e.ctrlKey && !e.shiftKey
+  && (!mac || e.metaKey || e.key === 'ArrowUp' || e.key === 'ArrowDown');
 /** The maximize button's title while the window is maximized. */
 const RESTORE_LABEL = 'Restore';
 /** How long the palette keeps its list of settings before building it again. */
@@ -144,6 +179,7 @@ const READY_PAINT_MS = 150;
 const READY_AT_MOST_MS = 5000;
 
 setFocusRestorer(restoreFocus);
+showScrollbarsWhileScrolling(document);
 
 
 /** Ctrl+Shift+D and the palette commands for the change preview (Settings › Change preview). */
@@ -151,19 +187,29 @@ const changeShortcutOn = () => state.settings.changes.enabled && state.settings.
 
 // ---- Commands (buttons, shortcuts and the search palette) ----
 
+/** @param {Tab | null} tab */
+const closeIfAny = tab => { if (tab) closeByHand(tab); };
+/** @param {Tab | null} tab */
+const renameIfAny = tab => { if (tab) beginRename(tab); };
+/**
+ * Broadcast to the workspace from a terminal, or stops it.
+ * @param {Tab | null} tab
+ */
+function toggleBroadcast(tab) {
+  if (isBroadcasting()) stopBroadcast(); else if (tab) startBroadcast(BROADCAST_SCOPE.workspace, tab);
+}
+
 /** The app's commands, by name (a data-command button names one). */
 const commands = {
   newTerminal: () => newTab(),
   splitRight: () => splitFocused(SPLIT.row),
   splitDown: () => splitFocused(SPLIT.column),
-  closeTerminal: () => { const tab = focusedTab(); if (tab) closeTab(tab); },
-  setAsideTerminal: () => { const tab = focusedTab(); if (tab) setAsideTab(tab); },
-  renameTerminal: () => { const tab = focusedTab(); if (tab) beginRename(tab); },
+  closeTerminal: () => closeIfAny(terminalInSight()),
+  setAsideTerminal: () => { const tab = terminalInSight(); if (tab) setAsideTab(tab); },
+  renameTerminal: () => renameIfAny(terminalInSight()),
   tagTerminal: () => {
-    const tab = focusedTab();
-    if (tab) {
-      openTagPicker(tab, /** @type {Element} */ (/** @type {TabView} */ (tab.view).header.querySelector(TAG_BUTTON)));
-    }
+    const tab = terminalInSight();
+    if (tab) openTerminalTags(tab);
   },
   newWorkspace: () => openNewWorkspace(),
   toggleSidebar,
@@ -174,9 +220,9 @@ const commands = {
   nextPrompt: () => jumpToPrompt(focusedTab(), 1),
   copyLastOutput: () => copyLastOutput(focusedTab()),
   recentlyClosed: () => openPalette({ filter: PALETTE_VIEW.closed }),
-  fontLarger: () => updateSettings(GROUPS.terminal, { fontSize: state.settings.terminal.fontSize + 1 }),
-  fontSmaller: () => updateSettings(GROUPS.terminal, { fontSize: state.settings.terminal.fontSize - 1 }),
-  fontReset: () => updateSettings(GROUPS.terminal, { fontSize: DEFAULT_FONT_SIZE }),
+  fontLarger: (keysIn = /** @type {KeysIn} */ (document)) => stepTextSize(1, keysIn),
+  fontSmaller: (keysIn = /** @type {KeysIn} */ (document)) => stepTextSize(-1, keysIn),
+  fontReset: (keysIn = /** @type {KeysIn} */ (document)) => resetTextSize(keysIn),
   // The whole app, text, icons and terminals together (its host zooms every window).
   zoomIn: () => zoomBy(ZOOM_STEP),
   zoomOut: () => zoomBy(-ZOOM_STEP),
@@ -184,10 +230,7 @@ const commands = {
   settings: () => toggleSettings(),
   toggleTheme,
   inbox: () => toggleInbox(),
-  broadcastWorkspace: () => {
-    const tab = focusedTab();
-    if (isBroadcasting()) stopBroadcast(); else if (tab) startBroadcast(BROADCAST_SCOPE.workspace, tab);
-  },
+  broadcastWorkspace: () => toggleBroadcast(focusedTab()),
   nextNeedingMe: () => jumpToNext(),
 };
 
@@ -205,7 +248,7 @@ setCommands(() => [
   { label: 'Rename terminal', keywords: 'tab name title', hint: keyHint(KEY_ID.renameTerminal), run: commands.renameTerminal },
   { label: 'Tag terminal', keywords: 'label tags', run: commands.tagTerminal },
   { label: 'Close terminal', keywords: 'tab kill', hint: keyHint(KEY_ID.closeTerminal), run: commands.closeTerminal },
-  { label: 'Set aside terminal', keywords: 'hide park keep later pause minimize', run: commands.setAsideTerminal },
+  { label: 'Hide terminal', keywords: 'set aside park keep later pause minimize', run: commands.setAsideTerminal },
   { label: 'New workspace', keywords: 'project group', hint: keyHint(KEY_ID.newWorkspace), run: commands.newWorkspace },
   { label: 'Toggle workspace sidebar', keywords: 'navigator hide show rail', hint: keyHint(KEY_ID.toggleSidebar), run: commands.toggleSidebar },
   { label: 'Agents: next terminal that needs me', keywords: 'inbox waiting attention jump claude', hint: keyHint(KEY_ID.nextNeedingMe), run: () => setTimeout(commands.nextNeedingMe) },
@@ -217,8 +260,6 @@ setCommands(() => [
   { label: 'Copy the last command’s output', keywords: 'clipboard result', run: commands.copyLastOutput },
   { label: 'Stop all agents in this workspace', keywords: 'interrupt escape claude codex halt', run: () => setTimeout(() => stopAllAgents()) },
   { label: 'Open the last command’s output in a viewer', keywords: 'output viewer filter follow log json grep tail', run: () => setTimeout(() => openViewer(focusedTab())) },
-  { label: 'Open a recording', keywords: 'replay asciicast cast asciinema recording play', run: () => setTimeout(openRecordings) },
-  { label: 'Rewind this terminal', keywords: 'replay instant back history screen earlier', run: () => setTimeout(() => focusedTab() && openRewind(/** @type {Tab} */ (focusedTab()))) },
   { label: 'Attach tmux', keywords: 'tmux control mode -CC attach session server remote panes windows wsl ssh', run: () => setTimeout(openAttach) },
   { label: 'Run a snippet or task', keywords: 'snippets saved commands run snippet macro button bar vs code tasks repo', hint: keyHint(KEY_ID.snippets), run: () => setTimeout(openSnippetPick) },
   { label: 'Schedules', keywords: 'schedule cron timer run on time report recurring nightly', hint: keyHint(KEY_ID.schedules), run: () => setTimeout(toggleSchedules) },
@@ -233,6 +274,8 @@ setCommands(() => [
   { label: 'Git: changes and history', keywords: 'git status diff log commits branches repository staged', hint: keyHint(KEY_ID.git), run: () => setTimeout(openGitHere) },
   { label: 'Move this workspace’s terminals to tabs', keywords: 'tabs group stack stacked accordion collapse panes too many', run: () => moveAllToTabs(state.workspaces.find(w => w.id === state.activeId)) },
   { label: 'Files of this terminal (on / off)', keywords: 'files folder explorer browse sftp upload download remote scp', hint: keyHint(KEY_ID.files), run: () => setTimeout(() => toggleFiles()) },
+  { label: 'New team', keywords: 'agent team create make', run: () => setTimeout(() => switchTeam('', () => emit(EVENTS.openSettings, SECTION.teams))) },
+  START_RUN_COMMAND,
   { label: 'Notepad (on / off)', keywords: 'notes notepad write jot scratch text memo pad', hint: keyHint(KEY_ID.notepad), run: () => setTimeout(toggleNotepad) },
   { label: 'To do (on / off)', keywords: 'todo tasks task list notes checklist work issue', hint: keyHint(KEY_ID.todo), run: () => setTimeout(toggleTodo) },
   { label: 'Take the tour', keywords: 'tour help guide introduction tutorial walkthrough start learn', run: () => setTimeout(startTour) },
@@ -242,15 +285,14 @@ setCommands(() => [
     { label: 'Show the files Claude changed here, in the Git window', keywords: 'change preview diff edits claude files last all tree folders agent changes search', hint: keyHint(KEY_ID.agentChanges), run: () => setTimeout(() => openAgentChanges(focusedTab())) },
     { label: 'Show files Claude changed', keywords: 'change preview diff edits claude files list', run: () => setTimeout(() => openChangedFiles()) },
   ] : []),
-  { label: 'New agent in worktree', keywords: 'git branch worktree agent claude isolate', run: () => setTimeout(openNewWorktree) },
   { label: 'Show captured lines', keywords: 'triggers errors matches alerts', run: () => setTimeout(() => toggleCaptures()) },
   { label: 'Show recently closed', keywords: 'history reopen restore', run: () => setTimeout(commands.recentlyClosed) },
   { label: 'Settings', keywords: 'preferences options font theme privacy history security', hint: keyHint(KEY_ID.settings), run: () => setTimeout(toggleSettings) },
   { label: 'Switch light / dark theme', keywords: 'appearance colour color mode', run: commands.toggleTheme },
   ...[{ id: theme.system, name: 'System', like: '' }, ...allThemes()].map(t => ({ label: `Theme: ${t.name}`, keywords: `appearance colour color look palette ${t.like ?? ''}`, run: () => updateSettings(GROUPS.interface, { theme: t.id }) })),
-  { label: 'Bigger text', keywords: 'font zoom in', hint: keysHtml('Ctrl +'), run: commands.fontLarger },
-  { label: 'Smaller text', keywords: 'font zoom out', hint: keysHtml('Ctrl -'), run: commands.fontSmaller },
-  { label: 'Reset text size', keywords: 'font zoom', hint: keysHtml('Ctrl 0'), run: commands.fontReset },
+  { label: 'Bigger text', keywords: 'font zoom in', hint: keysHtml('Ctrl +'), run: () => commands.fontLarger() },
+  { label: 'Smaller text', keywords: 'font zoom out', hint: keysHtml('Ctrl -'), run: () => commands.fontSmaller() },
+  { label: 'Reset text size', keywords: 'font zoom', hint: keysHtml('Ctrl 0'), run: () => commands.fontReset() },
   { label: 'Zoom in (app and terminals)', keywords: 'zoom bigger scale ui app font', hint: keysHtml('Ctrl Shift +'), run: commands.zoomIn },
   { label: 'Zoom out (app and terminals)', keywords: 'zoom smaller scale ui app font', hint: keysHtml('Ctrl Shift -'), run: commands.zoomOut },
   { label: 'Reset zoom', keywords: 'zoom scale ui app', hint: keysHtml('Ctrl Shift 0'), run: commands.zoomReset },
@@ -280,99 +322,36 @@ document.addEventListener('click', e => {
   }
 });
 
-// ---- Shell menu (+ button) ----
-
-const profileMenu = byId('profile-menu');
-const profileItems = byId('profile-items');
-const newButton = byId('new-button');
-
-/** Profiles grouped by where they come from (shells, WSL, yours, SSH); Ctrl+Shift+1–9 follow the overall order. */
-function renderProfileMenu() {
-  const groups = PROFILE_SOURCES
-    .map(([source, label]) =>
-      /** @type {[string, SessionProfile[]]} */ ([label, state.profiles.filter(p => sourceOf(p) === source)]))
-    .filter(([, profiles]) => profiles.length);
-  profileItems.innerHTML = groups.map(([label, profiles]) => `
-    ${groups.length > 1 ? `<div class="menu-group">${escapeHtml(label)}</div>` : ''}
-    ${profiles.map(p => {
-      const i = state.profiles.indexOf(p);
-      return `<button class="menu-item" role="menuitem" data-profile="${escapeHtml(p.id)}">
-        ${badgeHtml(p, '')}
-        <span class="label"><span class="name">${escapeHtml(p.name)}</span><span class="description">${escapeHtml(p.description)}</span></span>
-        ${i < NUMBERED_SHORTCUTS ? `<span class="keys">${keysHtml(`Ctrl Shift ${i + 1}`)}</span>` : ''}
-      </button>`;
-    }).join('')}`).join('')
-    + '<button class="menu-item" data-worktree><span class="label"><span class="name">New agent in worktree</span><span class="description">A new branch in its own folder, with an agent there</span></span></button>'
-    + (state.settings.shells.dynamicSources !== false
-      ? '<button class="menu-item refresh-sources" data-refresh-sources><span class="label"><span class="name">Refresh containers and pods</span><span class="description">docker ps · kubectl get pods</span></span></button>'
-      : '');
-}
-
-newButton.addEventListener('click', () => {
-  if (closePopover(profileMenu)) return;
-  openPopover(profileMenu, newButton);
-  /** @type {HTMLElement | null} */ (profileItems.querySelector(MENU_ITEM))?.focus();
-});
-profileItems.addEventListener('click', e => {
-  if (targetOf(e).closest('[data-worktree]')) {
-    closePopover(profileMenu);
-    openNewWorktree();
-    return;
-  }
-  if (targetOf(e).closest('[data-refresh-sources]')) {
-    send(PAGE.profilesRefresh);
-    closePopover(profileMenu);
-    return;
-  }
-  const item = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-profile]'));
-  if (!item) return;
-  closePopover(profileMenu);
-  newTab({ profile: item.dataset.profile });
-});
-profileMenu.addEventListener('keydown', e => {
-  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-  e.preventDefault();
-  const items = [.../** @type {NodeListOf<HTMLElement>} */ (profileItems.querySelectorAll(MENU_ITEM))];
-  const step = e.key === 'ArrowDown' ? 1 : -1;
-  items[(items.indexOf(/** @type {HTMLElement} */ (document.activeElement)) + step + items.length)
-    % items.length]?.focus();
-});
-
 // ---- Keyboard shortcuts ----
 // Plain Ctrl+letter combinations are left to the shell (Ctrl+B, Ctrl+K etc. are line-editing keys there).
 
-/** The Git window on the focused terminal's repository (else its workspace's). */
-function openGitHere() {
-  const ws = state.workspaces.find(w => w.id === state.activeId);
-  const tab = focusedTab();
+/**
+ * The Git window on a terminal's repository (else its workspace's).
+ * @param {Tab | null} [tab] the focused terminal by default
+ */
+function openGitHere(tab = focusedTab()) {
+  // The terminal's own workspace: a team member's can be shown while another workspace is active.
+  const ws = (tab && wsById(tab.wsId)) ?? wsById(state.activeId);
   // Git on the server, over ssh (a remote repository means a terminal).
   const git = remoteGit(tab);
   if (git) openGitWindow(git.root, { remote: /** @type {Tab} */ (tab).id, agent: tab });
   else if (onServer(tab)) openRemoteGitNotice();
   else openGitWindow(gitFolderOf(tab, ws), { agent: tab });
 }
-byId(GIT_BUTTON_ID).addEventListener('click', openGitHere);
+byId(GIT_BUTTON_ID).addEventListener('click', () => openGitHere());
 
-/**
- * What each shortcut of the keymap does (keymap.js; its keys are Settings › Keyboard's). One answering false doesn't
- * apply now, and its keys go on to the shell.
- * @type {Record<string, () => unknown>}
- */
-const RUN = {
-  [KEY_ID.newTerminal]: commands.newTerminal, [KEY_ID.closeTerminal]: commands.closeTerminal, [KEY_ID.renameTerminal]: commands.renameTerminal,
-  [KEY_ID.splitRight]: commands.splitRight, [KEY_ID.splitDown]: commands.splitDown, [KEY_ID.broadcastWorkspace]: commands.broadcastWorkspace,
-  [KEY_ID.newWorkspace]: commands.newWorkspace, [KEY_ID.toggleSidebar]: commands.toggleSidebar, [KEY_ID.nextNeedingMe]: commands.nextNeedingMe,
-  [KEY_ID.inbox]: commands.inbox, [KEY_ID.search]: commands.search, [KEY_ID.commandHistory]: commands.commandHistory,
-  [KEY_ID.previousPrompt]: commands.previousPrompt, [KEY_ID.nextPrompt]: commands.nextPrompt, [KEY_ID.goTo]: commands.goTo,
-  [KEY_ID.settings]: commands.settings, [KEY_ID.hints]: toggleHints, [KEY_ID.scratch]: toggleScratch, [KEY_ID.notepad]: toggleNotepadFromKeys, [KEY_ID.todo]: toggleTodo,
-  [KEY_ID.schedules]: toggleSchedules, [KEY_ID.clips]: toggleClips, [KEY_ID.snippets]: toggleSnippetPick, [KEY_ID.suggestions]: () => toggleSuggestions(focusedTab()),
-   [KEY_ID.files]: () => toggleFiles(), [KEY_ID.git]: openGitHere,
-  [KEY_ID.agentChanges]: () => {
-    if (!changeShortcutOn()) return false;
-    if (isPreviewOpen()) closePreview(); else openAgentChanges(focusedTab());
-    return true;
-  },
-};
+/** Runs a shortcut of the keymap, from where its keys were pressed (keycommands.js). */
+const runKeyCommand = keyCommands({
+  ...commands,
+  closeTerminal: closeIfAny, renameTerminal: renameIfAny, toggleBroadcast, jumpToPrompt, toggleHints, toggleScratch,
+  toggleNotepad: toggleNotepadFromKeys, toggleTodo, toggleSchedules, toggleClips, toggleSnippetPick, toggleSuggestions,
+  toggleFiles, openGit: openGitHere, selectAll: selectAllShown, changeShortcutOn, isPreviewOpen, closePreview, openAgentChanges,
+});
+initMenuBar(runKeyCommand, {
+  [MENU_COMMAND.fontLarger]: commands.fontLarger,
+  [MENU_COMMAND.fontSmaller]: commands.fontSmaller,
+  [MENU_COMMAND.fontReset]: commands.fontReset,
+});
 
 /**
  * Runs the shortcut for a keydown. Returns true when it handled the key.
@@ -380,15 +359,14 @@ const RUN = {
  */
 function runShortcut(e) {
   const altGr = e.getModifierState?.('AltGraph'); // AltGr arrives as Ctrl+Alt; it types characters
-  const alt = e.altKey && !e.ctrlKey;
   const ctrl = e.ctrlKey && !e.shiftKey && !e.altKey;
   const ctrlShift = e.ctrlKey && e.shiftKey && !e.altKey;
   const ctrlAlt = e.ctrlKey && e.altKey && !e.shiftKey && !altGr;
 
   // The keymap's shortcuts first (Settings › Keyboard); AltGr types characters, so it runs none.
   const id = altGr ? null : commandOf(chordOf(e));
-  if (id && RUN[id]?.() !== false) return true;
-  if (alt && !e.shiftKey && ARROWS[e.key]) moveFocus(ARROWS[e.key]);
+  if (id && runKeyCommand(id, e.target) !== false) return true;
+  if (movesFocus(e)) moveFocus(ARROWS[e.key]);
   // The digit is text; subtracting makes it a number.
   else if (ctrlShift && /^Digit[1-9]$/.test(e.code) && state.profiles[/** @type {any} */ (e.code.slice(DIGIT_CODE.length)) - 1]) {
     newTab({ profile: state.profiles[/** @type {any} */ (e.code.slice(DIGIT_CODE.length)) - 1].id });
@@ -402,9 +380,9 @@ function runShortcut(e) {
   else if (ctrlShift && PLUS_KEYS.includes(e.code)) commands.zoomIn();
   else if (ctrlShift && MINUS_KEYS.includes(e.code)) commands.zoomOut();
   else if (ctrlShift && ZERO_KEYS.includes(e.code)) commands.zoomReset();
-  else if (ctrl && PLUS_KEYS.includes(e.code)) commands.fontLarger();
-  else if (ctrl && MINUS_KEYS.includes(e.code)) commands.fontSmaller();
-  else if (ctrl && ZERO_KEYS.includes(e.code)) commands.fontReset();
+  else if (ctrl && PLUS_KEYS.includes(e.code)) commands.fontLarger(e.target);
+  else if (ctrl && MINUS_KEYS.includes(e.code)) commands.fontSmaller(e.target);
+  else if (ctrl && ZERO_KEYS.includes(e.code)) commands.fontReset(e.target);
   else if (ctrl && e.code === 'Comma') commands.settings();
   // Last, so Termilly’s own keys win (Settings › Actions refuses them anyway).
   else if (runActionShortcut(e)) { /* done */ }
@@ -437,14 +415,6 @@ inEachDocument(doc => doc.addEventListener('keydown', e => {
   if (!target.closest?.(COMPACT_INPUT) && target.closest?.('.xterm, input, select, textarea')) return;
   if (runShortcut(e)) e.preventDefault();
 }));
-
-// Ctrl+wheel zooms the font, like most terminals.
-byId(WORKSPACE_ID).addEventListener('wheel', e => {
-  if (!e.ctrlKey || /** @type {HTMLElement} */ (e.target).closest?.('.notepad-panel')) return; // the Notepad sizes its own text
-  e.preventDefault();
-  e.stopPropagation(); // keep xterm from also scrolling
-  if (e.deltaY < 0) commands.fontLarger(); else commands.fontSmaller();
-}, { passive: false, capture: true });
 
 // ---- Window chrome (forwarded to the host) ----
 
@@ -482,12 +452,20 @@ onHost(HOST.windowState, m => {
 
 // ---- Terminal output ----
 
+/** How much of the output that gave a terminal its dot startup.log shows. */
+const DOT_LOG_CHARS = 120;
+
 onHost(HOST.output, m => {
   const tab = state.tabs.get(m.id);
-  if (!tab?.view?.term) return;
+  const { id, sequence } = m;
+  const parsed = () => send(PAGE.parsed, { id, sequence });
+  if (!tab?.view?.term) return parsed();
   outputArrived(tab);
-  tab.view.term.write(consoleDefaults(m.data));
+  tab.view.term.write(consoleDefaults(m.data), parsed);
+  const dotBefore = tab.attention;
   noteOutput(tab);
+  // In a start's first minute, startup.log says what gave a terminal its new-output dot (a prompt that came late?).
+  if (!dotBefore && tab.attention) startupStep(`new-output dot ${tab.id}, ${Date.now() - (tab.startedAt ?? 0)} ms after its start: ${JSON.stringify(m.data.slice(0, DOT_LOG_CHARS))}`);
   // The first prompt is on screen: let it paint, then show. Only until then: one timer per output piles up thousands
   // during a flood, and WebKit re-times every pending timer for each message the host sends (macOS froze for minutes).
   if (!readySent && tab === focusedTab()) setTimeout(signalReady, READY_PAINT_MS);
@@ -517,12 +495,8 @@ function signalReady() {
   send(PAGE.ready);
   send(PAGE.testReady);
   openHeld();
-  const loader = document.getElementById(LOADER_ID); // Linux's (js/loader.js); Windows's is the window's own
-  if (loader) {
-    // js/loader.js keeps its timer on the element.
-    clearTimeout(/** @type {HTMLElement & { timer?: number }} */ (loader).timer);
-    loader.remove();
-  }
+  endStartupScreen(); // Linux's and macOS's (js/loader.js); Windows's is the window's own
+
 }
 
 // The page is laid out while the host keeps it hidden; refit once it can actually be seen.
@@ -554,7 +528,8 @@ function refusedByItself(tab, m) {
 // `claude agents --json` for a Claude Code the hooks don't reach (source "poll", see ClaudeAgentsPoller.cs).
 onHost(HOST.agent, report => {
   const tab = state.tabs.get(report.id);
-  if (!tab) return;
+  // One whose shell Termilly ended keeps its Chat until it closes: its agent leaving would take that away.
+  if (!tab || tab.ending) return;
   const { m, line: refused } = refusedByItself(tab, report);
   // Counted for waits on the agent (js/agentturns.js): its reports, the turns its prompts start, and its last answer,
   // which a wait still gives after the agent has exited.
@@ -566,10 +541,16 @@ onHost(HOST.agent, report => {
       // The hooks' message has the event, tool and reason; the poll's doesn't (they stay undefined then).
       state: m.state, source: m.source, event: /** @type {Partial<Host_agent_1>} */ (m).event,
       tool: /** @type {Partial<Host_agent_1>} */ (m).tool, message: m.message,
+      // The whole last reply when the message was cut (Stop), for the notification center.
+      reply: /** @type {Partial<Host_agent_1>} */ (m).reply ?? null,
       // What the tool works on (a command, a file), for the phones: PreToolUse says; a permission request after it doesn't.
       target: /** @type {Partial<Host_agent_1>} */ (m).target ?? tab.agent?.target ?? null,
       reason: /** @type {Partial<Host_agent_1>} */ (m).reason,
       session: m.session ?? tab.agent?.session, at: Date.now(),
+      // Which question it asks: the notification center's Preview answers only the one it showed (inboxpreview.js).
+      askedAt: askedSince(tab.agent, m.state, Date.now()),
+      // The command it asks to run, exactly: the permission dialog shows it and reads it out as steps.
+      asked: askedCommand(tab.agent, /** @type {Partial<Host_agent_1> & { state: string }} */ (m)),
       // The sidebar's activity line (agentline.js): kept until an event says something new.
       line: refused ?? activityLine(m) ?? tab.agent?.line ?? null,
       // Whether this session has had a turn: only then is there a conversation to resume (hibernate.js).
@@ -578,9 +559,15 @@ onHost(HOST.agent, report => {
       folder: /** @type {Partial<Host_agent_1>} */ (m).folder ?? tab.agent?.folder ?? null,
       // Claude Code or Codex: what resumes it and its badge. The poll only knows Claude Code.
       kind: /** @type {Partial<Host_agent_1>} */ (m).agent ?? AGENT_KIND.claude,
+      // Reported from a server or WSL: its plan limits are its own account's, never this PC's (plan.js).
+      remote: /** @type {Partial<Host_agent_1>} */ (m).remote ?? tab.agent?.remote ?? false,
     };
   rememberSession(tab);
   recordPrompt(tab, /** @type {Partial<Host_agent_1>} */ (m));
+  taskNameReport(tab, /** @type {Partial<Host_agent_1>} */ (m));
+  nameWorktree(tab, /** @type {Partial<Host_agent_1>} */ (m));
+  linkPromptTasks(tab, /** @type {Partial<Host_agent_1>} */ (m));
+  promptReport(tab, /** @type {Partial<Host_agent_1>} */ (m));
   // Its shell is back, and its prompt may have come before this report, while the agent's output didn't count.
   if (!tab.agent) noteOutput(tab);
   agentReported(tab, reportedBefore);
@@ -643,7 +630,9 @@ function boot(saved, snapshot, liveSessions = [], earlyStarted = []) {
   renderAll();
   initSidebar();
   initToolbar();
+  initQuickBar();
   initNotepad();
+  initTeams();
   initTodo();
   initClips();
   initInbox();
@@ -673,7 +662,7 @@ onHost(HOST.securityLocked, signalReady);
 onHost(HOST.settings, m => {
   state.settings = m.settings;
   state.profiles = m.profiles ?? [];
-  renderProfileMenu();
+  renderNewMenu();
   if (booted) {
     for (const tab of state.tabs.values()) updateHeader(tab);
     emit(EVENTS.workspaces);
@@ -681,6 +670,7 @@ onHost(HOST.settings, m => {
     return;
   }
   // The host sends liveSessions; protocol.js's Host_settings misnames it.
+  showStartupLine(STARTUP_LINE_PERCENT.workspace);
   loadBackdropInfo(); // the effects this system has, and where background pictures load from
   boot(m.workspaces, m.snapshot,
     /** @type {{ liveSessions?: string[] }} */ (/** @type {unknown} */ (m)).liveSessions ?? [], m.earlyStarted ?? []);
@@ -692,7 +682,7 @@ onHost(HOST.settings, m => {
 onHost(HOST.profiles, m => {
   // The host sends its profiles' summaries, which the page keeps as its profiles.
   state.profiles = /** @type {SessionProfile[]} */ (/** @type {unknown} */ (m.profiles ?? []));
-  renderProfileMenu();
+  renderNewMenu();
   for (const tab of state.tabs.values()) updateHeader(tab);
   emit(EVENTS.profiles);
   emit(EVENTS.workspaces);
@@ -700,3 +690,4 @@ onHost(HOST.profiles, m => {
 
 send(PAGE.settingsLoad);
 scriptsLoaded(); // every module has run by now: the page's own share of the start
+showStartupLine(STARTUP_LINE_PERCENT.page);

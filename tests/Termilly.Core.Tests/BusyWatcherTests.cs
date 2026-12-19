@@ -5,6 +5,7 @@ using Termilly.Desktop;
 namespace Termilly.Core.Tests;
 
 /// <summary>The activity spinner on Linux and macOS: what a terminal's shell runs, from /proc or sysctl.</summary>
+[Collection(OwnChildren.Name)]
 public sealed class BusyWatcherTests
 {
     [Fact]

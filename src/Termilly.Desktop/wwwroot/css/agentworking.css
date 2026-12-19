@@ -1,0 +1,3 @@
+/* The dot beside "is working" in the Chat view (js/agentworking.js), in the line's own colour so it follows the theme.
+   Its 16px box keeps the words after it in one place. */
+.cv-glyph { display: inline-grid; flex: none; place-items: center; width: 16px; height: 16px; color: inherit; }

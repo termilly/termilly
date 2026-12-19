@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO.Enumeration;
 using System.Text.RegularExpressions;
 using Termilly.Pty.Unix;
 
@@ -39,14 +40,18 @@ internal interface ITaskProcesses
     /// Ends the task that runs <paramref name="command"/> (Codex's: it has no output file), under an agent in the
     /// terminal, started nearest <paramref name="started"/>: false when none is found.
     /// </summary>
-    bool StopCommand(int terminalPid, string command, DateTimeOffset started);
+    /// <param name="olderTaskStarted">
+    /// When another, older task (a row still running) started the same command: a process started nearer that time is
+    /// that task's, never taken for this one, however close together the two started.
+    /// </param>
+    bool StopCommand(int terminalPid, string command, DateTimeOffset started, DateTimeOffset? olderTaskStarted = null);
 }
 
 /// <summary>
 /// Claude Code's task output files: &lt;temp&gt;/claude*/&lt;project&gt;/&lt;session&gt;/tasks/&lt;task id&gt;.output, which end
 /// with "[exited with code N]" when the task does, or "[killed]". Only the end of a file is read.
 /// </summary>
-internal sealed partial class ClaudeTaskOutput : ITaskOutput
+internal sealed partial class ClaudeTaskOutput : ITaskOutput, ITaskFiles
 {
     /// <summary>How much of a file's end is read: enough for its last line and its exit.</summary>
     private const int TailBytes = 8 * 1024;
@@ -89,6 +94,48 @@ internal sealed partial class ClaudeTaskOutput : ITaskOutput
         (_tempRoot, _folderPattern) = (tempRoot, folderPattern);
 
     public bool ReadsWhileRunning => true;
+
+    /// <summary>Whether a file is one of these: &lt;temp&gt;/claude*/&lt;project&gt;/&lt;session&gt;/tasks/*.output.</summary>
+    public bool Knows(string path)
+    {
+        try
+        {
+            var file = new FileInfo(Path.GetFullPath(path));
+            var claude = file.Directory?.Parent?.Parent?.Parent;
+            return FilePaths.Comparer.Equals(file.Extension, Extension) && file.Directory?.Name == TasksFolder
+                && claude?.Parent is { } root && FileSystemName.MatchesSimpleExpression(_folderPattern, claude.Name, ignoreCase: false)
+                && FilePaths.Comparer.Equals(Path.TrimEndingDirectorySeparator(root.FullName), Path.TrimEndingDirectorySeparator(Path.GetFullPath(_tempRoot)))
+                && !Linked(file, claude);
+        }
+        catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException or IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Whether the file, or a folder from it up to Claude Code's, is a link or junction: it could lead anywhere.</summary>
+    private static bool Linked(FileInfo file, DirectoryInfo claude)
+    {
+        if (IsLink(file))
+        {
+            return true;
+        }
+        // The folders under the temp folder: tasks, session, project, claude*. The temp folder itself may be a link (macOS's /tmp).
+        for (var folder = file.Directory; folder is not null; folder = folder.Parent)
+        {
+            if (IsLink(folder))
+            {
+                return true;
+            }
+            if (FilePaths.Comparer.Equals(folder.FullName, claude.FullName))
+            {
+                return false;
+            }
+        }
+        return false;
+    }
+
+    private static bool IsLink(FileSystemInfo entry) => entry.Exists && entry.Attributes.HasFlag(FileAttributes.ReparsePoint);
 
     public void Forget(string session)
     {
@@ -175,7 +222,7 @@ internal sealed partial class ClaudeTaskOutput : ITaskOutput
 internal sealed class TaskProcesses : ITaskProcesses
 {
     /// <summary>The programs that start tasks: the agents (Claude Code's may run under node).</summary>
-    private static readonly string[] AgentPrograms = [AgentKinds.Claude, AgentKinds.Codex, "node"];
+    private static readonly string[] AgentPrograms = [.. AgentDefinitions.All.Select(a => a.Id), "node"];
 
     private readonly string[] _starters;
 
@@ -249,7 +296,7 @@ internal sealed class TaskProcesses : ITaskProcesses
         return KillChecked(tree.Topmost(holders), () => FileHolders.Of(outputFile, tree.Below.Keys).ToHashSet());
     }
 
-    public bool StopCommand(int terminalPid, string command, DateTimeOffset started)
+    public bool StopCommand(int terminalPid, string command, DateTimeOffset started, DateTimeOffset? olderTaskStarted = null)
     {
         // The hook's command may have been cut short ("…" at its end): its start is what's looked for.
         var cut = command.TrimEnd().EndsWith('…');
@@ -265,6 +312,12 @@ internal sealed class TaskProcesses : ITaskProcesses
         // started since the task first, then one bash ran in its shell's place (an older shell with the same text is
         // another task's), and an older one only when there's nothing else.
         var running = tree.Topmost(Running());
+        if (olderTaskStarted is { } older)
+        {
+            // Each process is the task's it started nearest: one nearer the older task is that one's (this task's own
+            // may have just ended, its row not yet updated).
+            running = [.. running.Where(pid => StartOffset(pid, started) < StartOffset(pid, older))];
+        }
         var recent = running.Where(pid => StartedSince(pid, started)).ToList();
         if (recent.Count > 0)
         {
@@ -274,7 +327,7 @@ internal sealed class TaskProcesses : ITaskProcesses
         {
             return true;
         }
-        return Closest(running, started) is { } older && KillChecked([older], Running);
+        return Closest(running, started) is { } earlier && KillChecked([earlier], Running);
     }
 
     /// <summary>

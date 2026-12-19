@@ -12,6 +12,7 @@ import { state, emit, EVENTS } from './store.js';
 import { focusedTab } from './panes.js';
 import { callApi } from './api.js';
 import { escapeHtml } from './ui.js';
+import { WORKER_METHOD } from './workerrules.js';
 
 export const PLUGIN_API = 1;
 const START_TIMEOUT = 3000;
@@ -189,7 +190,9 @@ window.addEventListener('message', e => {
       let result;
       let error;
       try {
-        if ((m.method === 'send' || m.method === 'open' || m.method === 'snippet') && !state.settings.agents.apiAllowInput) throw new Error('Opening and typing into terminals is off (Settings › Terminal › Let scripts and agents type).');
+        // Workers are an agent's: a plugin is no terminal's agent, and could name any terminal as the one that asks.
+        if (Object.values(WORKER_METHOD).includes(m.method)) throw new Error('Workers are started by agents, not plugins.');
+        if ((m.method === 'send' || m.method === 'open' || m.method === 'snippet') && !state.settings.agents.apiAllowInput) throw new Error('Opening and typing into terminals is off (Settings › Agents › Let scripts and agents type).');
         result = await callApi(String(m.method), m.args ?? {});
       } catch (err) {
         error = /** @type {Error} */ (err).message;

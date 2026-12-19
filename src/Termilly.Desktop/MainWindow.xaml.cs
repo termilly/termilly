@@ -24,7 +24,8 @@ namespace Termilly.Desktop;
 [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA1001", Justification = "WPF never disposes a window: OnClosing disposes what it owns.")]
 public partial class MainWindow : Window
 {
-    private const string HostName = "termilly.local";
+    // .local can stall the first resource requests for two seconds in WebView2.
+    private const string HostName = "termilly.example";
 
     private readonly ServiceProvider _services;
     private readonly ISettingsStore _settings;
@@ -45,7 +46,7 @@ public partial class MainWindow : Window
     /// <summary>How long a closing window waits for the page's last snapshot.</summary>
     private static readonly TimeSpan SnapshotWait = TimeSpan.FromSeconds(1.5);
     private const string WebViewFolder = "WebView2";
-    private readonly StartupLoader _loader;
+    private readonly StartupLine _line;
     private WindowPlacement.Target? _target;
     private readonly DispatcherTimer _revealFallback;
     private bool _closing;
@@ -60,6 +61,9 @@ public partial class MainWindow : Window
             .AddSingleton<IFontCatalog, WindowsFonts>()
             .AddSingleton<IAudioOutputs, WindowsAudio>()
             .AddSingleton<IUpdateInstaller, WindowsUpdateInstaller>()
+            .AddSingleton<IGraphicsCards, WindowsGraphicsCards>()
+            .AddSingleton<IMotionSetting, WindowsMotionSetting>()
+            .AddSingleton<MotionFollower>()
             .AddSingleton<IClipboardWatch>(new WindowsClipboard(this))
             .BuildServiceProvider();
         _settings = _services.GetRequiredService<ISettingsStore>();
@@ -81,7 +85,9 @@ public partial class MainWindow : Window
         Stage.SizeChanged += (_, _) => FitPageToWindow();
         ApplyTheme();
 
-        _loader = StartupLoader.StartIn(this, Loader, LoaderMark, LoaderText, LoaderCaret);
+        StartupMark.ShowIn(this, Loader, LoaderMark);
+        _line = new StartupLine(LoaderTrack, LoaderFill);
+        _line.Show(StartupLinePercent.Window);
 
         _revealFallback = StartRevealFallback();
 
@@ -117,7 +123,7 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// Colours the window and start-up screen to match the page's theme, so a light theme doesn't start with a black
-    /// flash. Matches --bg, --text and --accent in app.css.
+    /// flash. Matches --bg and --accent in app.css.
     /// </summary>
     private void ApplyTheme()
     {
@@ -129,8 +135,8 @@ public partial class MainWindow : Window
         // No frame while starting: the start-up screen may fill the whole screen (a window closed maximized).
         // The frame is drawn in the background's colour rather than taken away, so the page keeps its size.
         Frame.BorderBrush = Loader.Visibility == Visibility.Visible ? background : Brush(colors.Frame);
-        LoaderText.Foreground = Brush(colors.Text);
-        LoaderCaret.Fill = Brush(colors.Accent);
+        LoaderTrack.Background = Brush(colors.Frame);
+        LoaderFill.Fill = Brush(colors.Accent);
         Web.DefaultBackgroundColor = System.Drawing.ColorTranslator.FromHtml(colors.Background);
         ApplyBackdrop();
     }
@@ -169,12 +175,12 @@ public partial class MainWindow : Window
             Canvas.SetLeft(Web, 0);
             Canvas.SetTop(Web, 0);
             Loader.Visibility = Visibility.Collapsed;
-            _loader.Stop();
             Frame.BorderBrush = Brush(_theme.Palette.Frame);
             Activate();
             Web.Focus();
             RaiseDetached();
         };
+        _line.Show(StartupLinePercent.FirstTerminal, RevealFade);
         LoaderBox.BeginAnimation(OpacityProperty, fade);
     }
 
@@ -182,70 +188,6 @@ public partial class MainWindow : Window
     {
         Web.Width = Stage.ActualWidth;
         Web.Height = Stage.ActualHeight;
-    }
-
-    private async Task InitializeWebViewAsync()
-    {
-        try
-        {
-            int? devtools = null;
-#if DEBUG
-            // Debug builds only: TERMILLY_DEVTOOLS_PORT opens the page to the DevTools protocol, for live tests
-            // against a throwaway instance (TERMILLY_DATA_DIR). WebView2 doesn't always honour its own variable.
-            if (int.TryParse(Environment.GetEnvironmentVariable("TERMILLY_DEVTOOLS_PORT"), out var devtoolsPort))
-            {
-                devtools = devtoolsPort;
-            }
-#endif
-            // Detached windows share this environment, so Low memory reaches them too (it applies at the next start).
-            var options = PageCrashes.Options(BrowserArguments.For(Settings.Terminal.LowMemory, devtools));
-            var env = await CoreWebView2Environment.CreateAsync(
-                userDataFolder: Path.Combine(AppPaths.DataDirectory, WebViewFolder), options: options);
-            StartupLog.Mark("WebView2 environment created");
-            await Web.EnsureCoreWebView2Async(env);
-            StartupLog.Mark("WebView2 ready");
-        }
-        catch (WebView2RuntimeNotFoundException)
-        {
-            RevealPage();
-            MessageBox.Show(this, "The Microsoft Edge WebView2 Runtime is required.", Product.Name);
-            Close();
-            return;
-        }
-
-        var core = Web.CoreWebView2;
-        BackgroundMemory.Follow(this, Web);
-        PageCrashes.Follow(core);
-        Web.ZoomFactor = Zoom;
-        core.Settings.AreBrowserAcceleratorKeysEnabled = false; // let F5, Ctrl+F etc. reach the terminal
-        core.Settings.IsStatusBarEnabled = false;
-        core.Settings.IsZoomControlEnabled = false;
-        core.Settings.IsPinchZoomEnabled = false; // a touchpad pinch would zoom the whole window
-        core.SetVirtualHostNameToFolderMapping(
-            HostName, AppPaths.WebRoot, CoreWebView2HostResourceAccessKind.Deny);
-        WindowBackdrop.MapPictures(core);
-        core.WebMessageReceived += OnWebMessage;
-        ClipboardReadPermission.AllowForPage(core, HostName);
-        core.NewWindowRequested += OnNewWindowRequested;
-        core.NavigationCompleted += (_, _) =>
-        {
-            StartupLog.Mark("page loaded");
-            PostWindowState();
-        };
-        core.Navigate($"https://{HostName}/index.html");
-    }
-
-    private void OnWebMessage(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
-    {
-        // Only Termilly's own page talks to the host (not a plugin's sandboxed frame, nor anything navigated to).
-        if (!e.Source.StartsWith($"https://{HostName}/", StringComparison.OrdinalIgnoreCase))
-        {
-            return;
-        }
-        using var doc = JsonDocument.Parse(e.WebMessageAsJson);
-        // Dropped or picked files come with the message, with their real paths (files:drop, sftp:put).
-        var files = e.AdditionalObjects?.OfType<CoreWebView2File>().Select(f => f.Path).ToList();
-        _page.OnMessage(doc.RootElement, files);
     }
 
     /// <summary>A message for the page, on the window's thread; dropped once the window is closing.</summary>

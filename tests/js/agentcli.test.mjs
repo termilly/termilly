@@ -1,7 +1,7 @@
 // Tests for agentcli.js: how Claude Code is asked with nobody watching, and what its answer says.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { agentCommand, readResult, noticeOf } from '../../src/Termilly.Desktop/wwwroot/js/agentcli.js';
+import { agentCommand, agentInput, readResult, noticeOf } from '../../src/Termilly.Desktop/wwwroot/js/agentcli.js';
 
 const result = (extra = {}) => JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: 'All good.\nSecond line.', permission_denials: [], total_cost_usd: 0.02, ...extra });
 
@@ -95,4 +95,26 @@ test('a notification gets the start of a long reply', () => {
 
 test('a prompt typed into a terminal is one line', () => {
   assert.match(agentCommand('one\n  two', { shell: 'bash' }), /^claude --print 'one two' /);
+});
+
+test('a prompt too long for a command line goes to the agent\'s input, whole, not on its command line', () => {
+  const long = 'a "quoted" line of 100%\n'.repeat(4000);
+  for (const shell of ['powershell', 'cmd', 'bash', 'wsl']) {
+    for (const kind of ['claude', 'codex']) {
+      const line = agentCommand(long, { kind, shell, json: true });
+      assert.ok(line.length < 600, `${kind} in ${shell}: ${line.length}`);
+      assert.equal(agentInput(long, shell), long.trim());
+    }
+  }
+  assert.match(agentCommand(long, { kind: 'codex', shell: 'bash', json: true }), / -$/);
+  assert.match(agentCommand(long, { kind: 'codex', shell: 'bash', json: true, resume: 'abc' }), / abc -$/);
+});
+
+test('a short prompt, one typed in a terminal and one for a server stay on the command line', () => {
+  const long = 'word '.repeat(4000);
+  assert.equal(agentInput('Short', 'bash'), null);
+  assert.match(agentCommand('Short', { shell: 'bash', json: true }), /--print Short/);
+  assert.equal(agentInput(long, 'ssh'), null);
+  assert.match(agentCommand(long, { shell: 'ssh', json: true }), /word word/);
+  assert.match(agentCommand(long, { shell: 'bash' }), /word word/);
 });

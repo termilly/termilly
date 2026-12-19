@@ -93,6 +93,14 @@ function readRecords() {
   return records;
 }
 
+/**
+ * Every message of one side with its type, one a line: on one long line, two branches that each add a message always
+ * conflict, with tens of thousands of characters on each side.
+ */
+const messageMap = (messages, side) => [
+  '/**', ' * @typedef {{', ...[...messages.keys()].sort().map(t => ` *   '${t}': ${side}_${keyOf(t)},`), ` * }} ${side}Messages`, ' */',
+];
+
 function generate() {
   const records = readRecords();
   const page = new Map(); // type -> [record]
@@ -143,8 +151,7 @@ function generate() {
     }
   }
   lines.push('');
-  lines.push(`/** @typedef {{ ${[...page.keys()].sort().map(t => `'${t}': Page_${keyOf(t)}`).join(', ')} }} PageMessages */`);
-  lines.push(`/** @typedef {{ ${[...host.keys()].sort().map(t => `'${t}': Host_${keyOf(t)}`).join(', ')} }} HostMessages */`);
+  lines.push(...messageMap(page, 'Page'), ...messageMap(host, 'Host'));
   return lines.join('\n') + '\n';
 }
 

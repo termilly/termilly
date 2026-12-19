@@ -22,6 +22,16 @@ export function pickFolder(initial, window) {
 }
 
 /**
+ * Asks the host for files (native picker), starting in a folder. Resolves to their paths, none when cancelled.
+ * @param {string} [initial]
+ * @param {string} [window] as for pickFolder
+ * @returns {Promise<string[]>}
+ */
+export function pickFiles(initial, window) {
+  return request(PAGE.dialogPickFiles, { initial, window }).then(m => m.paths ?? []);
+}
+
+/**
  * Shows a modal; `build` fills it and returns { submit }, what Enter and the OK button ([data-ok]) do, and `ok` when
  * the button does something Enter mustn't, and `key` for the dialog's own keys (true when it took one; other keys
  * stay in the dialog either way). The Cancel button ([data-cancel]) closes it, as Escape does. Resolves with
@@ -247,7 +257,7 @@ function profileEditorHtml(p, editing) {
     </label>
     <div class="dialog-field">Badge
       <span class="seg" data-icon-choice>${PROFILE_ICONS.map(icon =>
-        `<button data-value="${icon}" data-no-enter class="${icon === p.icon ? 'on' : ''}">${badgeHtml({ icon })}</button>`).join('')}</span>
+        `<button data-value="${icon}" data-no-enter aria-label="${icon}" class="${icon === p.icon ? 'on' : ''}">${badgeHtml({ icon })}</button>`).join('')}</span>
     </div>
     <p class="dialog-note">Saved in settings.json without encryption. Keep passwords and tokens out of the variables;
       ssh keys, kubeconfig and cloud logins already work through the commands themselves.</p>

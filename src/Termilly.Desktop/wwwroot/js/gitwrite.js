@@ -92,6 +92,20 @@ export async function commitFrom(box, ctx) {
 }
 
 /**
+ * While a merge is under way the box holds its message ("Merge <from> into <into>"), unless one is being written,
+ * and commits only what's staged: the merge bar's Commit the merge commits from it.
+ * @param {HTMLElement} box
+ * @param {string} root
+ * @param {string} text
+ */
+export function fillMergeMessage(box, root, text) {
+  const message = /** @type {HTMLTextAreaElement | null} */ (box.querySelector(`[data-commit="${BOX.message}"]`));
+  const all = /** @type {HTMLInputElement | null} */ (box.querySelector(`[data-commit="${BOX.all}"]`));
+  if (message && !message.value.trim() && !drafts.get(root)) message.value = text;
+  if (all) all.checked = false;
+}
+
+/**
  * All changes follows what's staged: ticked while nothing is (a commit of everything), unticked once something is (a
  * commit of just that), until it's set by hand.
  * @param {HTMLElement} box

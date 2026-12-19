@@ -14,7 +14,7 @@ import { playSound } from '../sounds.js';
 import { row, toggle, group, setRange } from './controls.js';
 import { SECTION, body, takenChords } from './page.js';
 
-const { sound, soundVolume } = SETTING_VALUES;
+const { sound, soundVolume, centerWhen, scheduleOutput } = SETTING_VALUES;
 
 /** The sound settings' keys start with this. */
 const SOUND_SETTING = 'notifications.sound';
@@ -27,6 +27,25 @@ const VOLUME_VALUE = '#sound-volume-value';
 /** The global shortcut, and Termilly's own one for the same. */
 const JUMP_CHORD = 'Ctrl+Alt+J';
 
+const WHEN_SETTING = 'notifications.centerWhen';
+const WHEN_LABEL = 'Add terminal notifications';
+/** When a terminal's news goes to the notification center, and when its agent's sounds play. */
+const WHEN_CHOICES = [
+  [centerWhen.always, 'Always'],
+  [centerWhen.terminal, 'When the terminal isn’t in focus'],
+  [centerWhen.workspace, 'When the workspace isn’t in focus'],
+  [centerWhen.app, 'When Termilly isn’t in focus'],
+];
+/** What a schedule's row in the notification center shows of its run's output (js/inboxschedule.js). */
+const OUTPUT_SETTING = 'notifications.scheduleOutput';
+const OUTPUT_LABEL = 'Schedule output';
+const OUTPUT_CHOICES = [
+  [scheduleOutput.lastLine, 'Last line, expand for all'],
+  [scheduleOutput.lastLines, 'Last three lines'],
+];
+const SOUND_WHEN_SETTING = 'notifications.soundWhen';
+const SOUND_WHEN_LABEL = 'Play sounds';
+
 /** The sounds to pick from: none, then ping-1…ping-5 as Ping 1…Ping 5. */
 const SOUND_CHOICES = sound.all.map(v => [v, v === sound.none ? 'Off' : v.replace(/^ping-/, 'Ping ')]);
 
@@ -34,10 +53,18 @@ const SOUND_CHOICES = sound.all.map(v => [v, v === sound.none ? 'Off' : v.replac
 let outputs = [];
 
 /**
+ * A setting's dropdown.
+ * @param {string} key
+ * @param {string[][]} options [value, label]
+ * @param {string} [label] its name for a screen reader
+ */
+const picker = (key, options, label = '') => `<select class="field" data-setting="${key}"${label ? ` aria-label="${label}"` : ''}>${options.map(([v, l]) => `<option value="${v}"${v === getSetting(key) ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
+
+/**
  * A sound setting's dropdown, and a button to hear the chosen sound.
  * @param {string} key notifications.sound…
  */
-const soundPicker = key => `<span class="sound-pick"><select class="field" data-setting="${key}">${SOUND_CHOICES.map(([v, l]) => `<option value="${v}"${v === getSetting(key) ? ' selected' : ''}>${l}</option>`).join('')}</select>
+const soundPicker = key => `<span class="sound-pick">${picker(key, SOUND_CHOICES)}
   <button class="btn small" data-play-sound="${key}" title="Play it" aria-label="Play it">${ICONS.play}</button></span>`;
 
 /** The output list's choices: the system's default, each output, and the chosen one while it's unplugged. */
@@ -98,11 +125,15 @@ const NOTIFICATIONS = {
   html: () => group('Show notifications when', row('Agent needs you', '', toggle('notifications.needsInput'), { keywords: 'notification toast agent waits permission input attention' })
       + row('Agent stopped with an error', '', toggle('notifications.error'), { keywords: 'notification toast error' })
       + row('Agent finished', '', toggle('notifications.done'), { keywords: 'notification toast done finished' }))
+    + group('Notification center', row(WHEN_LABEL, 'For one terminal: Always send notifications in its menu.', picker(WHEN_SETTING, WHEN_CHOICES, WHEN_LABEL), { keywords: 'notification center inbox when always focus focused terminal workspace termilly in view skip' })
+      + row(OUTPUT_LABEL, '', picker(OUTPUT_SETTING, OUTPUT_CHOICES, OUTPUT_LABEL), { keywords: 'notification center schedule run output lines expand show all' })
+      + row('Restore closed sessions on click', 'Off: asks first.', toggle('notifications.restoreOnClick'), { keywords: 'notification center restore reopen resume closed terminal session chat ask' }))
     + group('Shortcut', row('Next terminal that needs you, from any app', takenChords.has(JUMP_CHORD)
         ? '<span class="warn">Another app uses Ctrl Alt J. Inside Termilly, Ctrl Shift J works.</span>'
         : 'Ctrl Alt J, bringing Termilly forward. Inside it: Ctrl Shift J.',
       toggle('notifications.jumpHotkey'), { keywords: 'global shortcut hotkey jump ctrl alt j' }))
-    + group('Sounds', row('Agent needs you', '', soundPicker('notifications.soundNeedsInput'), { keywords: 'sound ping beep audio agent waits' })
+    + group('Sounds', row(SOUND_WHEN_LABEL, '', picker(SOUND_WHEN_SETTING, WHEN_CHOICES, SOUND_WHEN_LABEL), { keywords: 'sound ping audio when always focus focused terminal workspace termilly in view' })
+      + row('Agent needs you', '', soundPicker('notifications.soundNeedsInput'), { keywords: 'sound ping beep audio agent waits' })
       + row('Agent stopped with an error', '', soundPicker('notifications.soundError'), { keywords: 'sound ping audio error' })
       + row('Agent finished', '', soundPicker('notifications.soundDone'), { keywords: 'sound ping audio done finished' })
       + row('Quitting while something runs', '', soundPicker('notifications.soundQuit'), { keywords: 'sound ping audio quit close busy' })
@@ -125,7 +156,7 @@ const NOTIFICATIONS = {
   changed(key) {
     // A sound chosen: hear it; an output chosen: hear it there.
     if (key === DEVICE_SETTING) playSample();
-    else if (key.startsWith(SOUND_SETTING)) playSound(getSetting(key));
+    else if (key.startsWith(SOUND_SETTING) && key !== SOUND_WHEN_SETTING) playSound(getSetting(key));
   },
 };
 

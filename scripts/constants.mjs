@@ -15,7 +15,10 @@ const app = path.join(repo, 'src/Termilly.App');
 const target = path.join(desktop, 'wwwroot/js/constants.js');
 const typesTarget = path.join(desktop, 'types/host.d.ts');
 
-/** The C# classes the page gets, and the name each has there. A class with nested classes becomes nested objects. */
+/**
+ * The C# classes the page gets, and the name each has there. A class with nested classes becomes nested objects; a
+ * partial class names each of its files.
+ */
 const SOURCES = [
   { file: 'GitSnapshots.cs', cls: 'SnapshotReasons', js: 'SNAPSHOT_REASON' },
   { file: 'GitBackups.cs', cls: 'BackupEvents', js: 'BACKUP_EVENT' },
@@ -23,13 +26,36 @@ const SOURCES = [
   { file: 'GitHubChecks.cs', cls: 'GitHubRunStatus', js: 'GITHUB_RUN_STATUS' },
   { file: 'GitHubChecks.cs', cls: 'GitHubRunConclusion', js: 'GITHUB_RUN_CONCLUSION' },
   { file: 'GitHub.cs', cls: 'GitHubUnavailable', js: 'GITHUB_UNAVAILABLE' },
+  { file: 'Features/TodoLinks.cs', cls: 'GitHubLinkStates', js: 'GITHUB_LINK_STATE' },
   { file: 'GitHub.cs', cls: 'GitHubIssueStates', js: 'GITHUB_ISSUE_STATE' },
   { file: 'GitHub.cs', cls: 'GitHubIssueActions', js: 'GITHUB_ISSUE_ACTION' },
+  { file: 'DeviceKinds.cs', cls: 'DeviceKinds', js: 'DEVICE_KIND' },
+  { file: 'Conversations/Conversation.cs', cls: 'Speaker', js: 'SPEAKER' },
+  { file: 'StartupLinePercent.cs', cls: 'StartupLinePercent', js: 'STARTUP_LINE_PERCENT' },
   { file: 'ProfileKinds.cs', cls: 'ProfileSources', js: 'PROFILE_SOURCE' },
   { file: 'ProfileKinds.cs', cls: 'ProfileIcons', js: 'PROFILE_ICON' },
   { file: 'ProfileKinds.cs', cls: 'ProfileIds', js: 'PROFILE_ID_PREFIX' },
   { file: 'ProfileKinds.cs', cls: 'StreamCommands', js: 'STREAM_COMMAND' },
   { file: 'AgentStates.cs', cls: 'AgentStates', js: 'AGENT_STATE' },
+  { file: '../Shared/AgentReplies.cs', cls: 'AgentReplies', js: 'AGENT_REPLY' },
+  { file: 'Teams/TeamWords.cs', cls: 'TeamRoles', js: 'TEAM_ROLE' },
+  { file: 'Teams/TeamWords.cs', cls: 'TeamStarts', js: 'TEAM_STARTS' },
+  { file: 'Teams/TeamWords.cs', cls: 'RunStates', js: 'RUN_STATE' },
+  { file: 'Teams/TeamWords.cs', cls: 'FinishChanges', js: 'FINISH_CHANGES' },
+  { file: 'Teams/TeamWords.cs', cls: 'FinishStepKinds', js: 'FINISH_STEP_KIND' },
+  { file: 'Teams/TeamWords.cs', cls: 'FinishStepStates', js: 'FINISH_STEP_STATE' },
+  { file: 'Teams/TeamWords.cs', cls: 'TeamTaskStates', js: 'TEAM_TASK_STATE' },
+  { file: 'Teams/TeamWords.cs', cls: 'InboxKinds', js: 'TEAM_INBOX' },
+  { file: 'Teams/TeamWords.cs', cls: 'MemberStates', js: 'MEMBER_STATE' },
+  { file: 'Teams/TeamWords.cs', cls: 'MessageKinds', js: 'TEAM_MESSAGE' },
+  { file: 'Teams/TeamWords.cs', cls: 'TeamParties', js: 'TEAM_PARTY' },
+  { file: 'Teams/TeamWords.cs', cls: 'StartCheckStates', js: 'START_CHECK' },
+  { file: 'Teams/TeamWords.cs', cls: 'SharedChoices', js: 'SHARED_CHOICE' },
+  { file: 'Teams/TeamWords.cs', cls: 'CheckChoices', js: 'CHECK_CHOICE' },
+  { file: 'Teams/TeamWords.cs', cls: 'LimitWindows', js: 'LIMIT_WINDOW' },
+  { file: 'Teams/Specialists.cs', cls: 'SpecialistFields', js: 'SPECIALIST_FIELD' },
+  { file: 'Teams/TeamStores.cs', cls: 'BuiltInTeams', js: 'BUILT_IN_TEAM' },
+  { file: 'Messaging/Teams.cs', cls: 'TeamActions', js: 'TEAM_ACTION' },
   { file: 'Messaging/Agents.cs', cls: 'AgentSources', js: 'AGENT_SOURCE' },
   { file: 'Messaging/Prompts.cs', cls: 'AgentStepKind', js: 'AGENT_STEP' },
   { file: 'Messaging/Compact.cs', cls: 'CompactKinds', js: 'COMPACT_KIND' },
@@ -41,8 +67,11 @@ const SOURCES = [
   { file: 'Changes/ChangeModel.cs', cls: 'ChangeKinds', js: 'CHANGE_KIND' },
   { file: '../Shared/HookEvents.cs', cls: 'HookEvents', js: 'HOOK_EVENT' },
   { file: '../Shared/AgentLookup.cs', cls: 'AgentKinds', js: 'AGENT_KIND' },
+  { file: '../Shared/AgentLookup.cs', cls: 'AgentStartVariables', js: 'AGENT_START_VARIABLE' },
+  { file: 'Teams/TeamWords.cs', cls: 'TeamAgents', js: 'TEAM_AGENT' },
   { file: '../Shared/ClaudeTools.cs', cls: 'CodexTools', js: 'CODEX_TOOL' },
   { file: '../Shared/ClaudeTools.cs', cls: 'ClaudeTools', js: 'CLAUDE_TOOL' },
+  { file: '../Shared/ClaudeTools.cs', cls: 'CopilotTools', js: 'COPILOT_TOOL' },
   { file: '../Shared/Questions.cs', cls: 'QuestionKinds', js: 'QUESTION_KIND' },
   { file: '../Shared/Questions.cs', cls: 'QuestionFields', js: 'QUESTION_FIELD' },
   { file: '../Shared/Questions.cs', cls: 'QuestionLimits', js: 'QUESTION_LIMIT' },
@@ -53,11 +82,12 @@ const SOURCES = [
   { file: 'Messaging/Connections.cs', cls: 'ForwardStates', js: 'FORWARD_STATE' },
   { file: 'Messaging/Files.cs', cls: 'FileOperations', js: 'FILE_OP' },
   { file: 'Messaging/Files.cs', cls: 'FolderPaths', js: 'FOLDER_PATH' },
+  { file: 'Messaging/Menu.cs', cls: 'MenuCommands', js: 'MENU_COMMAND' },
   { file: 'Messaging/Window.cs', cls: 'WindowActions', js: 'WINDOW_ACTION' },
   { file: 'Messaging/Window.cs', cls: 'QuitAnswers', js: 'QUIT_ANSWER' },
   { file: 'Messaging/Window.cs', cls: 'DetachedWindowNames', js: 'DETACHED_WINDOW' },
   { file: 'UpdateInstall.cs', cls: 'UpdateStates', js: 'UPDATE_STATE' },
-  { file: 'Settings/SettingValues.cs', cls: 'SettingValues', js: 'SETTING_VALUES' },
+  { file: ['Settings/SettingValues.cs', 'Settings/SettingValues.Changes.cs', 'Settings/SettingValues.Agents.cs', 'Settings/SettingValues.Notifications.cs'], cls: 'SettingValues', js: 'SETTING_VALUES' },
   { file: 'Settings/SettingGroups.cs', cls: 'TerminalSettings', js: 'TERMINAL_SETTINGS' },
   { file: 'Settings/SettingGroups.cs', cls: 'InterfaceSettings', js: 'INTERFACE_SETTINGS' },
   { file: 'Actions.cs', cls: 'ActionPlaceholders', js: 'ACTION_PLACEHOLDER' },
@@ -67,6 +97,7 @@ const SOURCES = [
   { file: 'AgentStarts.cs', cls: 'SnapshotFields', js: 'SNAPSHOT_FIELD' },
   { file: 'AgentStarts.cs', cls: 'PromptTiming', js: 'PROMPT_TIMING' },
   { file: 'BackgroundTaskView.cs', cls: 'TaskStates', js: 'TASK_STATE' },
+  { file: 'BackgroundTaskView.cs', cls: 'TaskOutputLimits', js: 'TASK_OUTPUT_LIMIT' },
 ];
 
 /** The files with the records the page gets as they are: AppSettings and every record it holds, and SessionProfile. */
@@ -129,8 +160,9 @@ function read() {
   const all = new Map();
   const out = [];
   for (const source of SOURCES) {
-    const text = fs.readFileSync(path.join(app, source.file), 'utf8').replaceAll('\r\n', '\n');
-    const { own, nested } = split(classBody(text, source.cls));
+    const body = [source.file].flat()
+      .map(file => classBody(fs.readFileSync(path.join(app, file), 'utf8').replaceAll('\r\n', '\n'), source.cls)).join('\n');
+    const { own, nested } = split(body);
     const object = members(own, all);
     all.set(source.cls, object);
     for (const n of nested) {
@@ -154,7 +186,7 @@ function objectJs(object, indent) {
 }
 
 function generate() {
-  const parts = read().map(s => `/** C#: ${s.cls} (${s.file}). */\nexport const ${s.js} = ${objectJs(s.object, 2)};\n`);
+  const parts = read().map(s => `/** C#: ${s.cls} (${[s.file].flat().join(', ')}). */\nexport const ${s.js} = ${objectJs(s.object, 2)};\n`);
   return `// @ts-check
 // Generated by scripts/constants.mjs from the host's C# constant classes; don't edit it by hand. The values the page and
 // the host share are written once, in C#: a setting's choices, an agent's states, where a profile comes from.

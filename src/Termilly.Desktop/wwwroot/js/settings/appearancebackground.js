@@ -8,7 +8,7 @@ import { getSetting } from '../store.js';
 import { setSetting } from '../preferences.js';
 import { ICONS, escapeHtml } from '../ui.js';
 import { row, seg, swatchChoice, toggle, group, slider, greyOut } from './controls.js';
-import { SECTION, redraw } from './page.js';
+import { SECTION, redraw, body } from './page.js';
 import { BACKGROUND } from '../constants.js';
 import { targetOf, showError } from '../dom.js';
 import { effects, pictureUrl, GRADIENT_COLOR_VAR } from '../backgrounds.js';
@@ -42,17 +42,39 @@ function pictureControl() {
     <p class="set-desc bg-error" hidden></p>`;
 }
 
-/** Copies a picture the user picks into Termilly's backgrounds and shows it; an error says why it couldn't. */
-async function choosePicture() {
+/**
+ * Copies a picture the user picks into Termilly's backgrounds; an error says why it couldn't, under the picture row in
+ * `root`. True once the picture is set.
+ * @param {ParentNode} root
+ */
+async function choosePicture(root) {
   const reply = await request(PAGE.backgroundPick, {});
   if (reply.error) {
-    const error = document.querySelector(PICTURE_ERROR);
+    const error = root.querySelector(PICTURE_ERROR);
     if (error instanceof HTMLElement) showError(error, reply.error);
-    return;
+    return false;
   }
-  if (!reply.picture) return; // cancelled
+  if (!reply.picture) return false; // cancelled
   setSetting(PICTURE_SETTING, reply.picture);
-  redraw();
+  return true;
+}
+
+/**
+ * The picture row's buttons, wherever Background's rows are (Settings, the Quick bar's theme picker): Choose picture or
+ * Remove. True when the click was one of them; `changed` runs once the picture changed, to draw the rows again.
+ * @param {Element} target
+ * @param {ParentNode} root where the rows are
+ * @param {() => void} changed
+ */
+export function pictureClick(target, root, changed) {
+  if (target.closest(CHOOSE)) {
+    choosePicture(root).then(set => { if (set) changed(); });
+    return true;
+  }
+  if (!target.closest(REMOVE)) return false;
+  setSetting(PICTURE_SETTING, null);
+  changed();
+  return true;
 }
 
 /**
@@ -60,18 +82,13 @@ async function choosePicture() {
  * terminals it doesn't: the desktop still shows around them). Theme gradient greys them out by itself (their needs).
  * @param {HTMLElement} body
  */
-function syncSeeThrough(body) {
+export function syncSeeThrough(body) {
   if (!getSetting(PICTURE_SETTING) || getSetting('background.behind') !== BEHIND.window) return;
   for (const key of SEE_THROUGH_SETTINGS) {
-    const row = body.querySelector(`[data-setting="${key}"], [data-range-setting="${key}"]`)?.closest('.set-row');
+    const row = body.querySelector(`[data-setting="${key}"], [data-range-setting="${key}"]`)?.closest('[data-needs]'); // its row, in Settings or the theme picker
     if (row instanceof HTMLElement) greyOut(row, true);
   }
 }
-
-/** The effects this system has, if any beyond plain see-through. */
-const effectRow = () => (effects().length > 1
-  ? row('Effect', 'What shows through.', seg('background.effect', effects().map(e => [e, EFFECT_LABEL[e] ?? e]), { firstIfNone: true }), { keywords: 'blur acrylic vibrancy glass frosted', needs: NO_GRADIENT })
-  : '');
 
 /**
  * Each theme colour's name in the gradient's colour choices.
@@ -95,39 +112,60 @@ const gradientColors = key => swatchChoice(key,
   GRADIENT_COLOR.all.filter(c => PICKABLE.has(c) || c === getSetting(key))
     .map(c => [c, GRADIENT_COLOR_LABEL[c] ?? c, `var(${GRADIENT_COLOR_VAR[c]})`]));
 
-/** Theme gradient's three colours, each picked from the theme's own. */
-const gradientRows = () =>
-  row('Glow', 'Top left.', gradientColors('background.gradientGlow'), { keywords: GRADIENT_KEYWORDS, needs: WITH_GRADIENT })
-  + row('Base', 'Underneath, darkened.', gradientColors('background.gradientBase'), { keywords: GRADIENT_KEYWORDS, needs: WITH_GRADIENT })
-  + row('Second glow', 'Bottom right.', gradientColors('background.gradientSecondGlow'), { keywords: GRADIENT_KEYWORDS, needs: WITH_GRADIENT });
+/**
+ * One of Background's options: its name, what it does, its control, the other words the search finds it by, and the
+ * switch it depends on (controls.js row).
+ * @typedef {{ label: string, description: string, control: string, keywords: string, needs?: string }} BackgroundOption
+ */
+/**
+ * An option as written below: its control made when it's shown (it shows the settings as they are then), and whether
+ * this system offers it.
+ * @typedef {{ label: string, description: string, control: () => string, keywords: string, needs?: string,
+ *   shows?: () => boolean }} BackgroundOptionSpec
+ */
+
+/** @type {ReadonlyArray<{ heading: string, options: BackgroundOptionSpec[] }>} */
+const BACKGROUND_GROUPS = Object.freeze([
+  { heading: 'Window', options: [
+    { label: 'Theme gradient', description: 'Frosted glass over the theme\'s colours.', control: () => toggle('background.themeGradient'), keywords: 'gradient glow glass frosted theme colours colors' },
+    // Theme gradient's three colours, each picked from the theme's own.
+    { label: 'Glow', description: 'Top left.', control: () => gradientColors('background.gradientGlow'), keywords: GRADIENT_KEYWORDS, needs: WITH_GRADIENT },
+    { label: 'Base', description: 'Underneath, darkened.', control: () => gradientColors('background.gradientBase'), keywords: GRADIENT_KEYWORDS, needs: WITH_GRADIENT },
+    { label: 'Second glow', description: 'Bottom right.', control: () => gradientColors('background.gradientSecondGlow'), keywords: GRADIENT_KEYWORDS, needs: WITH_GRADIENT },
+    { label: 'Opacity', description: 'Below 100%, the desktop shows through.', control: () => slider('background.opacity', OPACITY, PERCENT, 'Opacity'), keywords: 'transparent transparency see-through translucent opacity alpha', needs: NO_GRADIENT },
+    // Only the effects this system has, if any beyond plain see-through.
+    { label: 'Effect', description: 'What shows through.', control: () => seg('background.effect', effects().map(e => [e, EFFECT_LABEL[e] ?? e]), { firstIfNone: true }), keywords: 'blur acrylic vibrancy glass frosted', needs: NO_GRADIENT, shows: () => effects().length > 1 },
+    { label: 'Solid terminals', description: 'Only the window around them shows through.', control: () => toggle('background.solidTerminals'), keywords: 'terminal solid opaque', needs: NO_GRADIENT },
+  ] },
+  { heading: 'Picture', options: [
+    { label: 'Picture', description: 'Behind the terminals or the whole window.', control: pictureControl, keywords: 'background image picture wallpaper photo', needs: NO_GRADIENT },
+    { label: 'Fit', description: '', control: () => seg('background.fit', [[FIT.fill, 'Fill'], [FIT.contain, 'Fit'], [FIT.center, 'Center'], [FIT.tile, 'Tile']]), keywords: 'picture fill stretch tile center', needs: NO_GRADIENT },
+    { label: 'Dim', description: 'Keeps text readable.', control: () => slider('background.dim', DIM, PERCENT, 'Dim'), keywords: 'picture dim darken shade', needs: NO_GRADIENT },
+    { label: 'Blur', description: '', control: () => slider('background.blur', BLUR, PIXELS, 'Blur'), keywords: 'picture blur soften', needs: NO_GRADIENT },
+    { label: 'Show behind', description: '', control: () => seg('background.behind', [[BEHIND.terminals, 'Terminals'], [BEHIND.window, 'Whole window']]), keywords: 'picture behind window terminals', needs: NO_GRADIENT },
+  ] },
+]);
+
+/**
+ * Background's options in their groups, as they are now: one list, shown as Settings' rows and in the Quick bar's theme
+ * picker (js/themepickerbg.js).
+ * @returns {Array<{ heading: string, options: BackgroundOption[] }>}
+ */
+export const backgroundGroups = () => BACKGROUND_GROUPS.map(g => ({
+  heading: g.heading,
+  options: g.options.filter(o => o.shows?.() ?? true).map(o => ({ label: o.label, description: o.description, control: o.control(), keywords: o.keywords, needs: o.needs })),
+}));
+
+/** @param {BackgroundOption} o */
+const asRow = o => row(o.label, o.description, o.control, { keywords: o.keywords, needs: o.needs });
 
 /** @type {import('./page.js').Section} */
 const BACKGROUND_TAB = {
   id: SECTION.appearanceBackground,
   label: 'Background', tab: 'Background', parent: SECTION.appearance, icon: ICONS.appearance,
-  html: () => group('Window',
-    row('Theme gradient', 'Frosted glass over the theme\'s colours.', toggle('background.themeGradient'), { keywords: 'gradient glow glass frosted theme colours colors' })
-    + gradientRows()
-    + row('Opacity', 'Below 100%, the desktop shows through.', slider('background.opacity', OPACITY, PERCENT, 'Opacity'), { keywords: 'transparent transparency see-through translucent opacity alpha', needs: NO_GRADIENT })
-    + effectRow()
-    + row('Solid terminals', 'Only the window around them shows through.', toggle('background.solidTerminals'), { keywords: 'terminal solid opaque', needs: NO_GRADIENT }))
-    + group('Picture',
-      row('Picture', 'Behind the terminals or the whole window.', pictureControl(), { keywords: 'background image picture wallpaper photo', needs: NO_GRADIENT })
-      + row('Fit', '', seg('background.fit', [[FIT.fill, 'Fill'], [FIT.contain, 'Fit'], [FIT.center, 'Center'], [FIT.tile, 'Tile']]), { keywords: 'picture fill stretch tile center', needs: NO_GRADIENT })
-      + row('Dim', 'Keeps text readable.', slider('background.dim', DIM, PERCENT, 'Dim'), { keywords: 'picture dim darken shade', needs: NO_GRADIENT })
-      + row('Blur', '', slider('background.blur', BLUR, PIXELS, 'Blur'), { keywords: 'picture blur soften', needs: NO_GRADIENT })
-      + row('Show behind', '', seg('background.behind', [[BEHIND.terminals, 'Terminals'], [BEHIND.window, 'Whole window']]), { keywords: 'picture behind window terminals', needs: NO_GRADIENT })),
+  html: () => backgroundGroups().map(g => group(g.heading, g.options.map(asRow).join(''))).join(''),
   sync: syncSeeThrough,
-  click(e) {
-    if (targetOf(e).closest(CHOOSE)) {
-      choosePicture();
-      return true;
-    }
-    if (!targetOf(e).closest(REMOVE)) return false;
-    setSetting(PICTURE_SETTING, null);
-    redraw();
-    return true;
-  },
+  click: e => pictureClick(targetOf(e), body, redraw),
 };
 
 export default BACKGROUND_TAB;

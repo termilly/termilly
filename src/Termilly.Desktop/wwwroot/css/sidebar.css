@@ -11,6 +11,10 @@
 
 /* ---- Sidebar (open, or the icon rail) ---- */
 
+/* Rows end this near the sidebar's right edge: its scrollbar is drawn over them (js/overlayscroll.js). Each row keeps
+   --row-end after its last icon. On :root, as the rail's flyout shows the same rows. */
+:root { --side-right: 2px; --row-end: 13px; }
+
 #sidebar {
   --sidebar-width: 236px;
   position: relative;
@@ -64,148 +68,146 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 3px 8px 8px 14px; /* centred on the 30px terminal title bar beside it */
+  flex: none;
+  height: 30px;
+  padding: 0 calc(var(--side-right) + var(--row-end) - 5px) 0 12px; /* the + over the rows' icons */
+  border-bottom: 1px solid var(--border);
+  background: var(--header);
   color: var(--muted);
-  font-size: 11px;
+  font-size: var(--title-size);
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   white-space: nowrap;
+  transition: color 0.15s;
 }
+/* In use (the keys are in it), as a terminal or a tool is. */
+#sidebar:focus-within { border-color: var(--border-strong); box-shadow: 0 0 0 var(--hairline) var(--accent-soft); }
+/* An odd 23px button around a 13px icon: the icons' middle lines (the + and the funnel's stem) sit on the button's
+   middle pixel, and the button lands on whole pixels in the header's 29px. */
 .side-actions { display: flex; gap: 2px; }
+.side-actions > .side-btn { width: 23px; height: 23px; }
+.side-actions > .side-btn svg { width: 13px; height: 13px; }
 .side-btn { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; color: var(--muted); }
 .side-btn:hover { background: var(--hover); color: var(--text); }
 /* Drawn on a 14-unit grid at 14 px: one unit per pixel, lines on half pixels, centred on whole pixels. */
-.side-btn svg { width: 14px; height: 14px; stroke-width: 1.3; }
+.side-btn svg { width: 14px; height: 14px; stroke-width: 1; }
 
-.side-list { flex: 1; padding: 0 6px 6px; overflow-y: auto; }
+.side-list { flex: 1; padding: 0 0 6px 6px; overflow: hidden auto; }
+/* As wide with a scrollbar as without (the sidebar less its borders, 6px at the left and --side-right): the scrollbar
+   is drawn over the rows' right end, so the icons there stay in line with the header's +. */
+.side-list > :is(.ws-item, .mc-item, .mc-add) { width: calc(var(--sidebar-width) - 8px - var(--side-right)); }
 
-/* ---- Remote (js/remote.js): SSH hosts, WSL, containers, pods and serial ports below the workspaces ---- */
-.remote { position: relative; display: flex; flex: 0 1 auto; flex-direction: column; min-height: 0; max-height: 45%; border-top: 1px solid var(--border); }
-/* Its top edge: drag to make it taller or shorter (js/remote.js); its list scrolls inside. */
-.remote.sized { flex: none; max-height: none; }
-.rm-grip { position: absolute; top: -3px; right: 0; left: 0; z-index: 2; height: 6px; cursor: row-resize; }
-.rm-grip:hover, .rm-grip.dragging { background: color-mix(in srgb, var(--accent) 45%, transparent); }
-.remote.folded .rm-grip { display: none; }
-.remote[hidden] { display: none; }
-.rm-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 4px; }
-.rm-fold {
-  display: flex; align-items: center; gap: 6px; height: 24px; padding: 0 6px; border-radius: 6px;
-  color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
-}
-.rm-fold:hover { color: var(--text); }
-.rm-chev { width: 12px; height: 12px; stroke-width: 1.2; transform: rotate(90deg); transition: transform 0.15s; }
-.remote.folded .rm-chev { transform: none; }
-.rm-count { color: var(--faint); font-weight: 500; letter-spacing: 0; }
-.rm-filter { flex: none; height: 26px; margin: 2px 8px 6px; font-size: 12px; }
-.rm-filter[hidden] { display: none; }
-.rm-body { min-height: 0; padding: 0 6px 6px; overflow-y: auto; }
-.rm-body::-webkit-scrollbar { width: 6px; }
-.rm-body::-webkit-scrollbar-thumb { border-radius: 3px; background: var(--scroll-thumb); }
-/* Other Termilly computers (js/remotepc.js): a tree of each computer, its workspaces and their terminals. */
-.pc-chev { display: grid; flex: none; place-items: center; width: 12px; color: var(--faint); }
-.pc-chev svg { width: 12px; height: 12px; transition: transform 0.15s; }
-.pc-chev.open svg { transform: rotate(90deg); }
-.pc-icon { display: grid; place-items: center; color: var(--muted); }
-.pc-icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
-.pc-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); }
-.pc-dot.on { background: #3fb950; }
-.rm-row.pc-ws { padding-left: 22px; }
-.pc-wsdot { width: 8px; height: 8px; border-radius: 3px; }
-.rm-row.pc-term { padding-left: 44px; }
-/* The computer's terminal in front here: selected, as this PC's terminal in focus is in the sidebar. */
-.rm-row.pc-term.on { background: var(--hover); color: var(--text); }
-.pc-add { color: var(--muted); }
-.pc-add svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.2; }
-/* The section's own groups (Termilly computers, Discovered): headings that fold; what's inside sits a little in. */
-.rm-group-fold { display: flex; gap: 6px; align-items: center; width: 100%; border: 0; background: none; cursor: pointer; text-align: left; }
-.rm-group-fold:hover { color: var(--muted); }
-.rm-group-fold .rm-count { margin-left: auto; font-weight: 500; letter-spacing: 0; }
-.rm-sub { padding-left: 8px; }
-.rm-sub .rm-group { padding-top: 6px; font-size: 10px; }
-.rm-group { padding: 8px 8px 3px; color: var(--faint); font-size: 10.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
-.rm-row {
-  display: flex; align-items: center; gap: 7px; width: 100%; padding: 4px 6px; border-radius: 6px;
-  color: var(--muted); font-size: 12.5px; text-align: left; white-space: nowrap;
-}
-.rm-row:hover { background: var(--hover); color: var(--text); }
-.rm-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.rm-row.env .rm-name { color: color-mix(in srgb, var(--env) 70%, var(--text)); }
-.rm-chips { display: flex; flex: none; align-items: center; gap: 4px; margin-left: auto; }
+/*
+ * Discovered's list (js/discoveredmenu.js): the find box and Add a computer stay put; Pinned and the rest scroll each on
+ * their own. Never taller than the window: the rest gives up room first, Pinned keeps two rows and the rest three.
+ */
+.dc-pop { display: flex; flex-direction: column; width: 260px; max-height: calc(100vh - 64px); padding: 0 5px 5px; }
+.dc-pop[hidden] { display: none; }
+.dc-pop .bp-search { flex: none; margin: 6px 1px 4px; }
+.dc-head { display: flex; flex: none; align-items: center; justify-content: space-between; padding: 7px 8px 3px; color: var(--muted); font-size: var(--detail-size); font-weight: 400; }
+.dc-head[hidden] { display: none; }
+.dc-count { font-weight: 400; }
+.dc-list { min-height: 0; overflow-y: auto; }
+.dc-list[hidden] { display: none; }
+.dc-pinned { flex: 0 1 auto; min-height: 60px; max-height: 150px; }
+.dc-rest { flex: 1 1 auto; min-height: 90px; }
+/* A kind's heading stays at the top of the rest while its places scroll under it. */
+.dc-kind { position: sticky; top: 0; z-index: 1; background: var(--raised); }
+.dc-row { cursor: default; }
+.dc-row.sel { background: var(--hover); }
+.dc-row .menu-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dc-empty { padding: 8px; color: var(--faint); font-size: var(--body-size); }
+/* The pin shows on the row under the pointer, and stays lit on a pinned place. Drawn at 16px, as its grid is. */
+.dc-pin { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 4px; color: var(--muted); opacity: 0; }
+.dc-row.sel .dc-pin, .dc-pin.on { opacity: 1; }
+.dc-pin.on { color: var(--accent); }
+.dc-pin:hover { background: var(--border); color: var(--text); }
+.dc-pin svg { width: 16px; height: 16px; stroke-width: 1; }
+@media (max-height: 360px) { .dc-pinned, .dc-rest { min-height: 30px; } }
+/* A place's environment (prod, staging) in Discovered's list. */
 .rm-env {
-  padding: 0 5px; border-radius: 4px; font-size: 10.5px; line-height: 16px;
+  padding: 0 5px; border-radius: 4px; font-size: var(--detail-size); line-height: 16px;
   background: color-mix(in srgb, var(--env) 18%, transparent); color: color-mix(in srgb, var(--env) 80%, var(--text));
 }
-/* How many terminals are open on it; a click goes to the next one. */
-.rm-open {
-  min-width: 18px; padding: 0 5px; border-radius: 9px; text-align: center;
-  background: var(--accent-fill); color: var(--accent); font-size: 10.5px; line-height: 16px;
-}
-.rm-open:hover { background: var(--accent); color: #fff; }
-/* The pin shows on hover, and stays when the place is pinned. Drawn at 16px, centred in 18px: whole pixels. */
-.rm-pin { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 4px; color: var(--faint); opacity: 0; }
-.rm-row:hover .rm-pin, .rm-pin.on { opacity: 1; }
-.rm-pin.on { color: var(--accent); }
-.rm-pin:hover { background: var(--hover); color: var(--text); }
-.rm-pin svg { width: 16px; height: 16px; stroke-width: 1; }
-.rm-empty { padding: 6px 8px; color: var(--faint); font-size: 12px; }
-.rail-remote { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: 9px; color: var(--muted); }
-.rail-remote:hover, .rail-remote.open { background: var(--hover); color: var(--text); }
-.rail-remote svg { width: 16px; height: 16px; stroke-width: 1; }
-.menu-icon .badge.small { width: 16px; height: 16px; border-radius: 4px; font-size: 7.5px; }
+.menu-icon .badge.small { width: 16px; height: 16px; font-size: 7.5px; }
 /* A pixel word (COM, SSH, WSL) or mark (Codex) keeps its own size: stretched to the menu's 16px icons, it outgrew its tile. */
-.menu-icon .badge-word, .menu-icon .badge-mark { width: auto; height: auto; }
-.side-list::-webkit-scrollbar { width: 6px; }
-.side-list::-webkit-scrollbar-thumb { border-radius: 3px; background: var(--scroll-thumb); }
+.menu-icon .badge-mark { width: auto; height: auto; }
 
 .ws-row {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 5px 8px 5px 4px;
+  padding: 3px var(--row-end) 3px 4px; /* 24px with the 18px chevron, as a terminal's row */
   border-radius: 8px;
-  color: var(--muted);
-  font-size: 13px;
+  color: var(--text-name);
+  font-size: var(--title-size);
   white-space: nowrap;
   cursor: pointer;
   transition: background 0.12s, color 0.12s;
 }
 .ws-row:hover { background: var(--hover); color: var(--text); }
-.ws-row.active { background: var(--accent-fill); color: var(--text-strong); }
+/* What stands at a row's right: the icons of workspaces and terminals are in one line, each in the middle of 11px. */
+.ws-end { display: flex; flex: none; align-items: center; gap: 3px; margin-left: auto; }
+/* Wider than the others (17px, so it is easy to hit): it reaches 3px past them on each side. */
+.ws-end > .ws-new { margin: 0 -3px; }
+:is(.ws-row, .tab-row) .activity.mini { margin: 0 1px; }
+/* Narrower than the others (4.5px) and drawn turned: its margins make up the same 11px, so the marks before it line up
+   with those on rows with a spinner. */
+:is(.ws-row, .tab-row) .activity.done.mini { margin: 0 3px 0 3.5px; }
+:is(.ws-row, .tab-row) .attn { margin: 0 2px 0 3px; }
 .ws-chev { display: grid; flex: none; place-items: center; width: 18px; height: 18px; border-radius: 5px; color: var(--faint); transition: transform 0.15s; }
 .ws-chev:hover { background: var(--hover); color: var(--text); }
 .ws-chev svg { width: 11px; height: 11px; stroke-width: 1.7; }
 .ws-row.open .ws-chev { transform: rotate(90deg); }
+/* Each level starts under the name above it: a workspace's arrow under its computer's icon and its name under the
+   computer's, a terminal's icon under its workspace's name (.mc-tree, .tab-tree). */
+.ws-row:not(.mc-row) > .ws-chev { margin-right: -1px; }
+/* A computer's arrow is drawn as far from its icon as the icon is from the name: the arrow is small in its 18px. */
+.mc-row > .ws-chev { margin-right: -6px; }
 .ws-dot { width: 9px; height: 9px; flex: none; border-radius: 3px; }
 /* Settings › Appearance › Layout can turn the dots off (js/workspacelook.js). */
 :root.no-ws-dots .ws-dot { display: none; }
-.ws-name { overflow: hidden; text-overflow: ellipsis; }
-.ws-count { margin-left: auto; color: var(--faint); font-size: 11.5px; font-variant-numeric: tabular-nums; }
-.ws-row.active .ws-count { color: var(--accent); }
-.ws-key { display: none; margin-left: auto; }
-.ws-key kbd { min-width: 0; padding: 0 3px; font-size: 9.5px; }
-.ws-row:hover .ws-key { display: inline-flex; gap: 2px; }
-.ws-row:hover .ws-count { display: none; }
+.ws-name, .mc-name { overflow: hidden; text-overflow: ellipsis; }
 :is(.ws-row, .tab-row) .rename-input { flex: 1; min-width: 0; }
-.rename-error { padding: 2px 8px 6px 30px; color: var(--danger-text); font-size: 11.5px; white-space: normal; }
+.rename-error { padding: 2px 8px 6px 29px; color: var(--danger-text); font-size: 11.5px; white-space: normal; }
 :is(.rename-input, .field).invalid { border-color: var(--danger); box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 22%, transparent); }
 
-.tab-tree { margin: 2px 0 8px 17px; padding-left: 8px; border-left: 1px solid var(--border-strong); }
-:root.no-tree-lines .tab-tree { border-left-color: transparent; }
+/* The tree by computer (js/sidebar.js, js/remotepc.js): with a computer paired, This PC and each paired one hold their
+   workspaces, under a row with the computer's kind (js/machines.js). An offline one is greyed, with nothing under it. */
+/* Three steps by weight (research/mockups/sidebar-weights, C): a computer 600, a workspace 500, a terminal 400. */
+.mc-row, .mc-row:hover { color: var(--text-strong); font-weight: 600; }
+.ws-row:not(.mc-row) { color: var(--text); font-weight: 500; }
+button:is(.mc-row, .mc-ws) { width: 100%; text-align: left; }
+.mc-name { min-width: 0; }
+.mc-icon { display: grid; flex: none; place-items: center; width: 16px; height: 16px; color: var(--muted); }
+.mc-icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+.mc-row.offline { color: var(--faint); font-weight: 400; }
+.mc-row.offline .ws-chev { visibility: hidden; }
+.mc-off { margin-left: auto; color: var(--faint); font-size: var(--detail-size); font-weight: 400; }
+.mc-tree { margin-left: 19px; }
+.mc-item + .mc-item { margin-top: 6px; }
+/* Its + under the computers' icons, its text under their names. */
+.tab-row.mc-add { gap: 9px; min-height: 24px; margin-top: 4px; padding-left: 25px; color: var(--faint); }
+.mc-add svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.2; }
+
+.tab-tree { margin: 0 0 4px 13px; padding-left: 9px; border-left: 1px solid var(--border-strong); }
+/* Team members unfolded under a run (css/teams.css) hang from a line of the same kind. */
+:root.no-tree-lines :is(.tab-tree, .run-members) { border-left-color: transparent; }
 .tab-row {
   display: flex;
   align-items: center;
   gap: 7px;
   width: 100%;
-  padding: 4px 6px;
+  padding: 3px var(--row-end) 3px 6px;
   border-radius: 6px;
-  color: var(--muted);
-  font-size: 12.5px;
+  color: var(--text-name);
+  font-size: var(--title-size);
   text-align: left;
   white-space: nowrap;
   transition: background 0.12s, color 0.12s;
 }
-.tab-row:hover, .tab-row.focused { background: var(--hover); color: var(--text); }
+/* A terminal's icon reads 1px too far left under its workspace's name: it moves right, its name stays. */
+.tab-tree > .tab-row > .badge:first-child { margin: 0 -1px 0 1px; }
+.tab-row:hover { background: var(--hover); color: var(--text); }
 .tab-row .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .tab-row .chips { display: flex; flex: none; align-items: center; gap: 3px; margin-left: auto; }
 /* All tags show while they fit; a narrow sidebar keeps the first tag and a "+N" that opens the full list. */
@@ -214,15 +216,65 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
 .tab-row.collapsed .chips > .tag ~ .tag:not(.more-tags) { display: none; }
 .tab-row.collapsed .more-tags { display: inline-flex; }
 .menu.tags-menu { width: auto; min-width: 170px; max-width: 260px; }
-.tab-empty { padding: 4px 6px; color: var(--faint); font-size: 12px; }
+.tab-empty { padding: 4px 6px; color: var(--faint); font-size: var(--body-size); }
 /* Terminals set aside (js/panes.js setAsideTab): under a heading of their own that folds, dimmed until hovered. */
-.aside-head { display: flex; align-items: center; gap: 5px; width: 100%; margin-top: 4px; padding: 3px 6px 3px 2px; border-radius: 6px; color: var(--faint); font-size: 11px; letter-spacing: .03em; text-transform: uppercase; }
-.aside-head:hover { background: var(--hover); color: var(--text); }
-.aside-head svg { flex: none; width: 11px; height: 11px; stroke-width: 1.7; transition: transform 0.15s; }
-.aside-head.open svg { transform: rotate(90deg); }
-.aside-head .ws-count { text-transform: none; }
-.aside-rows .tab-row { opacity: .6; }
-.aside-rows .tab-row:hover { opacity: 1; }
+/* A hidden terminal (js/sidebar.js treeHtml): in its place, dimmed, with a crossed eye at its end. */
+.tab-row.hidden-tab { opacity: .55; }
+.tab-row.hidden-tab:hover { opacity: 1; }
+/* Workers, under the agent that started them (js/workerrows.js): a line from the agent's mark down their rows, and
+   "N workers" that folds them. */
+.tab-row.worker-row { padding-left: 16px; }
+.worker-tree { position: relative; margin-left: 14px; }
+.worker-tree::before { content: ''; position: absolute; top: 0; bottom: 10px; left: 0; border-left: var(--hairline) solid var(--border-strong); }
+.worker-tree > .tab-row.worker-row:not(.env)::before { content: ''; position: absolute; top: 50%; left: 0; width: 9px; border-top: var(--hairline) solid var(--border-strong); }
+.worker-tree > .tab-row.worker-row { position: relative; }
+.worker-tree > .agent-line { margin-left: 41px; }
+.worker-fold { display: flex; align-items: center; gap: 4px; height: 18px; margin: -1px 0 1px 14px; padding: 0 6px 0 2px; border-radius: 5px; color: var(--faint); font-size: var(--detail-size); }
+.worker-fold:hover { background: var(--hover); color: var(--text); }
+.worker-fold svg { width: 11px; height: 11px; stroke-width: 1.7; transition: transform 0.15s; }
+.worker-fold.folded svg { transform: rotate(-90deg); }
+.worker-fold-need { width: 6px; height: 6px; margin-left: 2px; border-radius: 50%; background: var(--attention); }
+.agent-line.worker-line.done { color: var(--ok, #7ee787); }
+.agent-line.worker-line.stopped { color: var(--danger, #ff7b72); }
+.tab-eye { display: grid; flex: none; color: var(--muted); }
+/* Allow everything on (js/allowmark.js): an open lock right after the name. */
+.allow-lock { display: grid; flex: none; margin-left: 4px; color: var(--muted); }
+/* On a terminal's row (not a team run's), one pixel further right: from the name, and into the room before the row's
+   marks, so it moves that pixel when a long name is cut short too. */
+.tab-row:not(.run-row) > .allow-lock { margin: 0 -1px 0 5px; }
+/* With no activity mark on the row it stands in that mark's place: the mark takes 11px with its margins, the lock's
+   16px box 5px more, which it takes from both sides (whole pixels keep it sharp). */
+.tab-row .chips > .allow-lock.at-end { margin: 0 -2px 0 -3px; }
+/* A terminal in a worktree: the branch mark at its row's end (js/worktreeplace.js), green once its work is ready. The
+   mark of what works in its background (js/backgroundmark.js) comes before it, and stands in its place on a row with
+   no branch. */
+.wt-mark, .tasks-mark { flex: none; color: var(--faint); }
+.wt-mark { display: grid; }
+.wt-mark.ready { color: var(--ok, #7ee787); }
+.tasks-mark { display: flex; align-items: center; height: 18px; padding: 0 2px 0 1px; border-radius: 4px; cursor: pointer; }
+.tasks-mark.running { color: var(--accent); }
+.tasks-mark.failed { color: var(--danger, #ff7b72); }
+.tasks-mark.needs { color: var(--attention); }
+.tasks-mark:hover { background: var(--hover); }
+.tasks-count { margin-left: 2px; font-size: var(--detail-size); font-weight: 400; font-variant-numeric: tabular-nums; }
+/* Shown only under the mouse and while the list is open, so the mark takes little room. */
+.tasks-chev { display: none; color: var(--muted); transition: transform 0.15s; }
+.tasks-mark:is(:hover, [aria-expanded="true"]) .tasks-chev { display: grid; }
+.tasks-mark[aria-expanded="true"] .tasks-chev { transform: rotate(90deg); }
+/* Before the spinner, so the spinner keeps the row's end; spaced by the chips' own gap. */
+.tab-row .chips > :is(.wt-mark, .tasks-mark) { margin: 0; }
+/* With no activity mark after it, the background mark keeps that mark's room (the 3px gap and the mark's 11px), so
+   the marks of all rows stay in one column. */
+.tab-row .chips > .tasks-mark:last-child { margin-right: 14px; }
+/* The branch mark stands in the activity mark's place instead: its 12px drawing is 11px wide, the mark's room. */
+.tab-row .chips > .wt-mark:last-child { margin: 0 -1px 0 0; }
+/* On a workspace's row: its agents get a worktree each. As near its name as the To do count is. */
+.ws-row > .ws-wt { margin-left: -1px; }
+.ws-row > .ws-wt + .note-mark { margin-left: 2px; }
+.tab-eye svg, .allow-lock svg, .wt-mark svg, .tasks-mark > svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+/* A 12px whole-pixel mark (js/pixelicon.js) stays at the 12px it was drawn for: any other size blurs it. */
+svg.px-icon-small.px-icon-small { width: 12px; height: 12px; }
+.tasks-chev svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.2; }
 
 /* New output out of sight: grey, so yellow only ever means "needs you". */
 .attn {
@@ -249,50 +301,55 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
 
 /* Same spot as the header's toggle, so reopening is where closing was (give or take the rail's width). */
 .rail-toggle { flex: none; align-self: center; margin-top: 12px; }
-.rail-list { display: flex; flex: 1; flex-direction: column; align-items: center; gap: 8px; padding: 10px 0; overflow-y: auto; }
-.rail-tile {
-  position: relative;
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border: 1.5px solid color-mix(in srgb, var(--c) 35%, transparent);
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--c) 12%, transparent);
-  color: var(--c);
-  font: 700 12px var(--ui-font);
-  transition: transform 0.12s, border-color 0.12s, background-color 0.12s;
-}
-.rail-tile:hover { transform: translateY(-1px); }
-/* One square: the open workspace gets a solid border and a stronger fill, not a second ring around it. */
-.rail-tile.active { border-color: var(--c); background: color-mix(in srgb, var(--c) 26%, transparent); }
-/* Workspace colours off (js/workspacelook.js): the tiles take the plain text colour, the open one still the strongest. */
-:root.no-ws-dots .rail-tile { --c: var(--muted) !important; }
-.rail-tile .attn { position: absolute; top: -3px; right: -3px; box-shadow: 0 0 0 2px var(--surface); }
-/* Agent news nobody has looked at: bold in the sidebar, and a ring on the rail tile. */
-.tab-row.unread .name, .ws-row.unread .ws-name { color: var(--text-strong); font-weight: 600; }
-.rail-tile.unread, .rail-tile.active.unread { border-color: var(--attention); }
-.rail-count {
-  position: absolute;
-  right: -5px;
-  bottom: -4px;
-  min-width: 15px;
-  height: 15px;
-  padding: 0 3px;
-  border: 1px solid var(--border-strong);
-  border-radius: 8px;
-  background: var(--raised-2);
-  color: var(--muted);
-  font: 600 9px/13px var(--ui-font);
-}
-.rail-sep { width: 22px; height: 1px; margin: 2px 0; background: var(--border-strong); }
-.rail-add { display: grid; place-items: center; width: 34px; height: 34px; flex: none; border: 1px dashed var(--border-strong); border-radius: 9px; color: var(--muted); }
-.rail-add:hover { color: var(--text); border-color: var(--hover-border); }
+.rail-list { display: flex; flex: 1; flex-direction: column; align-items: center; gap: 4px; padding: 10px 0; overflow-y: auto; }
+/* A workspace's two letters: no box till it's open or pointed at. */
+.rail-tile, .rail-add { display: grid; flex: none; place-items: center; width: 36px; height: 32px; border-radius: 8px; color: var(--muted); }
+.rail-tile { position: relative; color: color-mix(in srgb, var(--c) 80%, var(--text)); font: 600 12.5px var(--ui-font); }
+/* Workspace colours off (js/workspacelook.js): plain letters, and the open one's bar in the accent. */
+:root.no-ws-dots .rail-tile { --c: var(--accent) !important; color: var(--text-name); }
+.rail-tile:hover, .rail-add:hover { background: var(--hover); }
+:root .rail-tile:is(:hover, .active, .unread), .rail-add:hover { color: var(--text-strong); }
+.rail-tile.active { background: var(--pressed); }
+/* The open one's bar, on the sidebar's edge. */
+.rail-tile.active::before { content: ""; position: absolute; top: 8px; bottom: 8px; left: -7px; width: 2px; border-radius: 0 2px 2px 0; background: var(--c); }
+/* New output, under the state's corner. */
+.rail-tile .attn { position: absolute; right: 2px; bottom: 3px; width: 5px; height: 5px; box-shadow: none; }
+/* Agent news nobody has looked at: bold in the sidebar, and bright letters in the rail. */
+.tab-row.unread .name { color: var(--text-strong); font-weight: 600; }
+/* The selected workspace's is bolder already (css/sidebarmark.css). */
+.ws-row.unread:not(.active) .ws-name { color: var(--text-strong); font-weight: 600; }
 .rail-add svg { width: 14px; height: 14px; stroke-width: 1.3; }
 .rail-foot { display: grid; place-items: center; padding: 10px 0; border-top: 1px solid var(--border); color: var(--muted); }
 .rail-foot:hover { color: var(--text); }
 .rail-foot svg { width: 15px; height: 15px; stroke-width: 1.5; }
+
+/* The Quick bar at the foot (js/quickbar.js): a row of icon buttons, then an empty square to add one, shown only with
+   the pointer or the keyboard on the row (a + there would read as the title bar's New terminal); the rail stacks them.
+   Icons from the title bar are drawn on 16 units at 16px. */
+.qb-row { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 2px; min-width: 0; padding: 6px 8px; border-top: 1px solid var(--border); }
+.qb-btn { position: relative; display: grid; flex: none; place-items: center; width: 30px; height: 28px; border-radius: 6px; color: var(--muted); }
+.qb-btn:hover, .qb-btn.open { background: var(--hover); color: var(--text); }
+/* While a button is dragged along the row, the ones under the pointer stay as they are (js/quickbardrag.js). */
+.qb-dragging .qb-btn:not(.qb-dragged):hover { background: none; color: var(--muted); }
+.qb-btn > svg { width: 16px; height: 16px; stroke-width: 1; }
+.qb-add { flex: none; width: 30px; height: 28px; border: 1px dashed var(--border-strong); border-radius: 6px; opacity: 0; transition: opacity 0.12s; }
+.qb-row:hover .qb-add, .qb-row:focus-within .qb-add, .qb-add.open, .qb-row:not(:has(.qb-btn)) .qb-add { opacity: 1; }
+.qb-add:hover, .qb-add.open { border-style: solid; background: var(--hover); }
+.rail-quick { display: flex; flex: 0 1 auto; flex-direction: column; align-items: center; gap: 2px; min-height: 0; overflow-y: auto; padding: 6px 0; border-top: 1px solid var(--border); }
+.rail-quick:empty { display: none; }
+/* A title bar button dragged onto the row (js/quickbardrag.js): the row lights up, with a place opened where it goes. */
+.qb-row.drop { margin: 4px 6px; padding: 5px 6px; border: 1px dashed var(--accent); border-radius: 8px; background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.qb-slot { width: 30px; height: 28px; flex: none; border-radius: 6px; background: color-mix(in srgb, var(--accent) 22%, transparent); box-shadow: inset 0 0 0 var(--hairline) var(--accent); }
+.qb-drop-label { min-width: 0; margin-left: 6px; overflow: hidden; color: var(--accent); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
+.qb-row.drop .qb-add { display: none; }
+.qb-ghost {
+  position: fixed; z-index: 3000; display: grid; place-items: center; width: 32px; height: 30px; pointer-events: none;
+  border: 1px solid var(--accent); border-radius: 7px; background: var(--raised-2); color: var(--text); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+.qb-ghost svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; stroke-linecap: round; stroke-linejoin: round; }
+/* A button dragged along the row; off it, it shows it will go. */
+.qb-btn.qb-dragged { z-index: 1; background: var(--raised-2); color: var(--text); }
+.qb-btn.qb-leaving { opacity: 0.35; }
 
 /* Rail flyout: a workspace's tabs, shown when hovering its tile. */
 .ws-flyout {
@@ -310,6 +367,6 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
   transition: opacity 0.12s, transform 0.12s var(--ease);
 }
 .ws-flyout.show { opacity: 1; transform: none; pointer-events: auto; }
-.fly-head { display: flex; align-items: center; gap: 8px; padding: 6px 8px 8px; font-size: 13px; font-weight: 600; }
+.fly-head { display: flex; align-items: center; gap: 8px; padding: 6px 8px 8px; font-size: var(--title-size); font-weight: 600; }
 .fly-key { display: flex; gap: 2px; margin-left: auto; font-weight: 400; }
 .fly-key kbd { min-width: 0; padding: 0 3px; font-size: 9.5px; }

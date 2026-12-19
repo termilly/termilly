@@ -2,6 +2,7 @@
 // own history, worktrees in Branches (removing one keeps its work in Local history), Clean up branches with Undo,
 // and Local history putting a file back.
 // Run with: npm run e2e (on Linux, under Xvfb; see tests/e2e/harness.mjs).
+// Covers: js/githistory.js js/gitgraph.js js/branchpicker.js js/gitlist.js js/gitworktrees.js js/gitworktreepick.js js/gitprune.js src/Termilly.App/Features/GitView*.cs src/Termilly.App/Git*.cs
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -96,6 +97,33 @@ step('a file\'s menu shows its own history, and Whole repository goes back', asy
   await app.waitFor('.gw-graph-row', { text: 'Side work' });
 });
 
+step('the title\'s branch picks another worktree: the window moves there, and back', async () => {
+  /** The title's branch, as read. */
+  const branch = () => app.eval(t => t.$('.git-win .gw-branch-name')?.textContent);
+  await tab(app, 'Changes');
+  await app.waitFor('.git-win .gw-branch.pick');
+  await app.click('.git-win .gw-branch.pick');
+  await app.waitFor('.gw-worktree-menu:not([hidden]) .menu-row');
+  const listed = await app.eval(t => ({
+    headings: t.$$('.gw-worktree-menu .menu-group').map(h => h.textContent),
+    rows: t.$$('.gw-worktree-menu .menu-row').map(r => r.querySelector('.menu-name')?.textContent),
+    details: t.$$('.gw-worktree-menu .menu-detail').map(d => d.textContent),
+    picked: t.$$('.gw-worktree-menu .menu-row[aria-checked="true"]').length,
+  }));
+  assert.deepEqual(listed, { headings: ['Your folder', 'No terminal'], rows: [path.basename(repo.path), path.basename(linked)], details: ['main', 'task'], picked: 1 });
+  await new Promise(r => setTimeout(r, 400)); // the menu fades in
+  await app.screenshot('worktree-picker');
+  await clickText(app, '.gw-worktree-menu .menu-row', path.basename(linked));
+  await until(async () => await branch() === 'task', 'the window on the worktree\'s branch');
+  await app.waitFor('.gw-list .gw-file', { text: 'task.txt' });
+  // And back: the repository's own folder, with its own changed file.
+  await app.click('.git-win .gw-branch.pick');
+  await app.waitFor('.gw-worktree-menu:not([hidden]) .menu-row');
+  await clickText(app, '.gw-worktree-menu .menu-row', path.basename(repo.path));
+  await until(async () => await branch() === 'main', 'the window back on main');
+  await app.waitFor('.gw-list .gw-file', { text: 'b.txt' });
+});
+
 step('Branches lists the worktrees; removing one with work in it keeps that work in Local history', async () => {
   await tab(app, 'Branches');
   await app.waitFor('.gw-section', { text: 'Worktrees' });
@@ -119,6 +147,11 @@ step('Clean up branches offers the merged ones ticked, deletes them, and Undo br
   const rows = await app.eval(t => t.$$('.gw-prune-row').map(r => [r.querySelector('.gw-prune-name').textContent, r.querySelector('input').checked]));
   assert.deepEqual(Object.fromEntries(rows).done, true, 'a merged branch is ticked');
   assert.notEqual(Object.fromEntries(rows).wip, true, 'a branch with its own work isn\'t ticked');
+  const ticked = () => app.eval(t => t.$$('.gw-prune-row input').filter(i => i.checked).length);
+  await app.click('.git-prune [data-all]');
+  assert.equal(await ticked(), 0, 'Deselect all unticks every one');
+  await app.click('.git-prune [data-all]');
+  assert.equal(await ticked(), rows.length, 'Select all ticks every one');
   await confirm(app);
   await until(async () => !(await repo.git('branch', '--list', 'done')), 'done deleted');
   assert.ok(await repo.git('branch', '--list', 'wip'), 'wip stays');

@@ -36,6 +36,9 @@ internal interface IAppWindow
     /// <summary>How many terminals need the user, for the taskbar or dock (0: none).</summary>
     void ShowBadge(int count);
 
+    /// <summary>The saved workspaces went to the page: a start-up screen the window draws itself moves on.</summary>
+    void WorkspaceSent();
+
     /// <summary>The page reported in (its first terminal is on screen).</summary>
     void PageReady();
 
@@ -47,6 +50,9 @@ internal interface IAppWindow
     /// system can't show one (Linux and macOS for now: there a terminal goes out at the window's edge).
     /// </summary>
     void ShowDragPicture(FromPage.DragPicture picture);
+
+    /// <summary>What the menu bar's items can do now (macOS; nothing where the window has no menu bar).</summary>
+    void ShowMenuState(FromPage.MenuState state);
 }
 
 /// <summary>The system's file dialogs. Each answers null (or nothing) when cancelled.</summary>
@@ -54,6 +60,9 @@ internal interface IFileDialogs
 {
     /// <param name="over">The page's window it's over: a detached one by its name, else the main window.</param>
     Task<string?> PickFolderAsync(string title, string initial, string? over = null);
+
+    /// <summary>Any files, to name to an agent (the Chat view's @ button); none when cancelled.</summary>
+    Task<IReadOnlyList<string>> PickFilesAsync(string title, string initial, string? over = null);
 
     /// <summary>Where to export a workspace layout (a .termilly.yml file).</summary>
     Task<string?> PickLayoutToSaveAsync(string fileName);
@@ -68,6 +77,15 @@ internal interface IFileDialogs
 
     /// <summary>A text file to open in the Notepad.</summary>
     Task<string?> PickTextToOpenAsync();
+
+    /// <summary>A Markdown file for a team run's goal (the start page's Add menu).</summary>
+    Task<string?> PickMarkdownToOpenAsync();
+
+    /// <summary>A role file to import a team member's instructions from (Settings › Teams).</summary>
+    Task<string?> PickRoleToOpenAsync();
+
+    /// <summary>Where to export a member's role file, asking before it replaces one.</summary>
+    Task<string?> PickRoleToSaveAsync(string fileName, string? folder);
 
     /// <summary>Other terminals' colour scheme files to import (Settings › Appearance › Theme); none when cancelled.</summary>
     Task<IReadOnlyList<string>> PickSchemesToOpenAsync();
@@ -161,7 +179,7 @@ internal interface ISystemProcesses
     bool IsBrowserEngine(ProcessEntry process);
 }
 
-/// <summary>Starting the background host when the user signs in (Settings › Workspaces).</summary>
+/// <summary>Starting the background host when the user signs in (Settings › General).</summary>
 internal interface ISignInStart
 {
     void Set(bool wanted, string hostExe);
@@ -207,7 +225,7 @@ internal static class ListeningPorts
         try
         {
             using var process = System.Diagnostics.Process.GetProcessById(pid);
-            return process.ProcessName.ToLowerInvariant() is AgentKinds.Claude or AgentKinds.Codex;
+            return AgentDefinitions.Find(process.ProcessName) is not null;
         }
         catch (Exception e) when (e is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
         {

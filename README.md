@@ -2,8 +2,8 @@
 
 <h1 align="center">Termilly</h1>
 
-<p align="center"><b>Every shell. One window.</b><br>
-Termilly groups your terminals into workspaces, brings them back after a restart with their output, and shows you which coding agent is waiting on you.</p>
+<p align="center"><b>Run shells. Orchestrate agents.</b><br>
+Termilly brings terminals and AI agents together in a unified workspace where you can run, search, manage, and coordinate them.</p>
 
 <p align="center">
   <a href="https://termilly.com"><img src="docs/images/link-website.svg" alt="termilly.com"></a>

@@ -4,8 +4,12 @@ namespace Termilly.Desktop.Messaging;
 // .termilly/snippets.yml, the ones its .termilly.yml shares, and its VS Code tasks (.vscode/tasks.json and the
 // workspace files in its folder, *.code-workspace).
 
-/// <summary>A saved command as a repository keeps it: name and command, optionally a description and enter: false.</summary>
-internal sealed record RepoSnippet(string Name, string Command, string? Description = null, bool? Enter = null);
+/// <summary>
+/// A saved command or prompt as a repository keeps it: name and command, optionally a description, enter: false, its
+/// kind (SettingValues.SnippetKind's, none for a command) and fill (SnippetSetting's).
+/// </summary>
+internal sealed record RepoSnippet(string Name, string Command, string? Description = null, bool? Enter = null,
+    string? Kind = null, bool? Fill = null);
 
 /// <summary>
 /// A VS Code task, as Termilly runs it: its command with args (quoted), variables filled in and each ${input:id} as a
@@ -44,9 +48,11 @@ internal static partial class ToPage
 {
     /// <summary>The repository a folder is in (Root null when it's in none), with its snippets and tasks.</summary>
     /// <param name="Shared">The snippets: list of its .termilly.yml (the workspace layout a team shares).</param>
+    /// <param name="SnippetsRoot">The checkout its .termilly/snippets.yml is in, and saved to: for a worktree without one, the main checkout.</param>
+    /// <param name="TasksRoot">The checkout its .vscode/tasks.json is in, the same way.</param>
     internal sealed record RepoSnippetsFound(string? RequestId, string? Root, IReadOnlyList<RepoSnippet> Snippets,
         IReadOnlyList<RepoSnippet> Shared, IReadOnlyList<RepoTask> Tasks, IReadOnlyList<TaskInput> Inputs, bool OnlyMe,
-        IReadOnlyList<string> Warnings) : IHostMessage
+        IReadOnlyList<string> Warnings, string? SnippetsRoot = null, string? TasksRoot = null) : IHostMessage
     {
         public static string Type => "reposnippets:found";
     }

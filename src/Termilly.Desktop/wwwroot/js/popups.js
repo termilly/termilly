@@ -4,8 +4,9 @@
 // for the moment opens in the window it's for: its anchor's, else the one the user is in (js/windows.js).
 
 import { hereDoc, inEachDocument } from './windows.js';
-import { barSideOf, DOCK_SIDE } from './dom.js';
+import { barSideOf, DOCK_SIDE, SIDE } from './dom.js';
 import { SETTING_VALUES } from './constants.js';
+import { followsBar, hangAsTab, onBarMoved, unhangTab, watchMenuSize, WINDOW_EDGE } from './menutab.js';
 
 /**
  * Where a popover shows: next to an element, a rectangle, or a point.
@@ -16,23 +17,25 @@ import { SETTING_VALUES } from './constants.js';
  * One of a menu's entries, or 'separator'. `checked` makes it a checkbox (on or off); `picked` makes it one of a
  * group that picks one (true on the chosen one), marked as Settings › Appearance › Layout says (MENU_PICK). With
  * ticks, the chosen row's tick takes its icon's place, unless it has a `pickHint`: then it keeps its icon and shows that
- * as its hint. `submenu` opens more entries beside it. `key` picks it while its menu has the focus (a digit, shown as
- * its hint). `more` is what a right-click on it offers, in a menu of its own over this one.
- * @typedef {{ label: string, icon?: string, hint?: string, checked?: boolean, picked?: boolean, pickHint?: string, danger?: boolean, disabled?: boolean,
- *   title?: string, action?: () => unknown, submenu?: () => MenuEntry[], key?: string, more?: () => MenuEntry[] }} MenuItem
+ * as its hint. `submenu` opens more entries beside it; `panel` opens a popover of its own there, with the options given. `key` picks it while its menu has the focus (a digit, shown as
+ * its hint). `more` is what a right-click on it offers, in a menu of its own over this one. `detail` is a line under its
+ * label, in smaller text (up to two lines). `heading` makes it a small title over the entries after it, not a choice.
+ * @typedef {{ label: string, icon?: string, hint?: string, checked?: boolean, picked?: boolean, pickHint?: string, danger?: boolean, disabled?: boolean, heading?: boolean,
+ *   title?: string, action?: () => unknown, submenu?: () => MenuEntry[], panel?: (row: HTMLElement, options: BesideOptions) => void, key?: string, more?: () => MenuEntry[], detail?: string }} MenuItem
  * @typedef {MenuItem | typeof SEPARATOR} MenuEntry
+ * @typedef {{ side: 'right' | 'left', nested: true, onClose: () => void }} BesideOptions how a popover opens beside a menu's row (openPopover)
  */
 
 /** A menu entry that draws a line between groups of entries. */
 export const SEPARATOR = 'separator';
+/** A menu row's label, and a dropdown button's. */
+const MENU_LABEL = '.menu-label';
+const DROPDOWN_LABEL = '.dropdown-label';
 /** The class of a menu a dropdown button opens (its items' width follows the button). */
 export const DROPDOWN_MENU = 'dropdown-menu';
 
-/**
- * Which side of its anchor a popover opens on: below it, or to its right (a submenu). Left and above are for the title
- * bar's buttons docked on the right or the bottom edge (awayFromBar).
- */
-export const SIDE = Object.freeze({ below: 'below', right: 'right', left: 'left', above: 'above' });
+/** Which side of its anchor a popover opens on (js/dom.js). */
+export { SIDE };
 /**
  * A popover below one of the title bar's buttons opens away from the edge they're docked on instead.
  * @type {Readonly<Record<string, string>>}
@@ -41,7 +44,7 @@ const AWAY_FROM_BAR = Object.freeze({
   [DOCK_SIDE.top]: SIDE.below, [DOCK_SIDE.left]: SIDE.right, [DOCK_SIDE.right]: SIDE.left, [DOCK_SIDE.bottom]: SIDE.above,
 });
 
-/** @type {Array<{ el: HTMLElement, anchorEl: Element | null, onClose?: () => void, dynamic: boolean, refocus?: () => void, side?: string }>} */
+/** @type {Array<{ el: HTMLElement, anchorEl: Element | null, onClose?: () => void, dynamic: boolean, refocus?: () => void, side?: string, unwatch?: () => void }>} */
 const stack = [];
 let restoreFocus = () => {};
 
@@ -49,7 +52,7 @@ let restoreFocus = () => {};
 const GAP_BESIDE = 4;
 const GAP_BELOW = 6;
 /** How close a popover may come to the window's edges. */
-const EDGE = 8;
+const EDGE = WINDOW_EDGE;
 /** The edge a rectangle has and a point { x, y } doesn't: how place() tells them apart. */
 const RECT_EDGE = 'left';
 
@@ -62,6 +65,32 @@ export function setFocusRestorer(fn) {
 }
 
 /**
+ * A button clicked through a copy of it elsewhere (the Quick bar's): what it opens next hangs from the copy instead.
+ * @type {{ button: Element, by: HTMLElement, side: 'below' | 'right' | 'left' | 'above' } | null}
+ */
+let standIn = null;
+
+/**
+ * Runs `act` (which clicks `button`) so that what the button opens is placed against `by`, on `side`, instead of
+ * against the button: a title bar button on the Quick bar opens its menu there. Only the next popover the button
+ * anchors is moved; one opened later (after a wait) or by something else is left alone.
+ * @param {Element} button
+ * @param {HTMLElement} by
+ * @param {'below' | 'right' | 'left' | 'above'} side
+ * @param {() => void} act
+ */
+export function openFrom(button, by, side, act) {
+  // Clicked again while what it opened is open: that closes, as the button's own second click would.
+  if (stack.some(entry => entry.anchorEl === by)) return closeAll();
+  standIn = { button, by, side };
+  try {
+    act();
+  } finally {
+    standIn = null;
+  }
+}
+
+/**
  * Shows `el` (position: fixed) next to `anchor`: an element, a DOMRect, or a point { x, y }.
  * Options: side ('below' | 'right'), nested (keep the popovers under it open), onClose, dynamic (remove on close),
  * refocus (where the keyboard focus goes when it closes, instead of the terminal).
@@ -70,6 +99,10 @@ export function setFocusRestorer(fn) {
  * @param {{ side?: 'below' | 'right' | 'left' | 'above', nested?: boolean, onClose?: () => void, dynamic?: boolean, refocus?: () => void }} [options]
  */
 export function openPopover(el, anchor, { side = SIDE.below, nested = false, onClose, dynamic = false, refocus } = {}) {
+  if (standIn && anchor === standIn.button) {
+    ({ by: anchor, side } = standIn);
+    standIn = null;
+  }
   if (!nested) closeAll();
   // Not instanceof: an element made in a detached window is of that window's Element.
   const anchorEl = 'nodeType' in anchor ? /** @type {Element} */ (anchor) : null;
@@ -78,8 +111,11 @@ export function openPopover(el, anchor, { side = SIDE.below, nested = false, onC
   anchorEl?.classList.add('open');
   keepWheel(el);
   const where = anchorEl && side === SIDE.below ? AWAY_FROM_BAR[barSideOf(anchorEl)] ?? side : side;
-  place(el, anchorEl ? anchorEl.getBoundingClientRect() : /** @type {DOMRect | { x: number, y: number }} */ (anchor), where);
-  stack.push({ el, anchorEl, onClose, dynamic, refocus: refocus ?? focusBackIn(el.ownerDocument), side: where });
+  // A title bar button's menu hangs from the bar as its tab (js/menutab.js); any other, or one with no room there, floats.
+  if (!hangAsTab(el, anchorEl, where)) place(el, anchorEl ? anchorEl.getBoundingClientRect() : /** @type {DOMRect | { x: number, y: number }} */ (anchor), where);
+  // It stays against its button as what's in it changes size (js/menutab.js).
+  const unwatch = followsBar(anchorEl) ? watchMenuSize(el, () => placeAgain(el)) : undefined;
+  stack.push({ el, anchorEl, onClose, dynamic, refocus: refocus ?? focusBackIn(el.ownerDocument), side: where, unwatch });
 }
 
 /**
@@ -102,7 +138,9 @@ function focusBackIn(doc) {
  */
 export function placeAgain(el) {
   const entry = stack.find(e => e.el === el);
-  if (entry?.anchorEl?.isConnected) place(el, entry.anchorEl.getBoundingClientRect(), entry.side ?? SIDE.below);
+  if (!entry?.anchorEl?.isConnected) return;
+  const side = entry.side ?? SIDE.below;
+  if (!hangAsTab(el, entry.anchorEl, side)) place(el, entry.anchorEl.getBoundingClientRect(), side);
 }
 
 /** The popovers whose wheel is kept to them (keepWheel). */
@@ -158,6 +196,16 @@ export function closeAll() {
 export const isOpen = el => stack.some(entry => entry.el === el);
 export const anyOpen = () => stack.length > 0;
 
+/**
+ * Closes the popovers opened from an element inside this one, and those opened over them: before it's drawn again,
+ * which takes their element away.
+ * @param {Element} container
+ */
+export function closeAnchoredIn(container) {
+  const lost = stack.findIndex(entry => entry.anchorEl && container.contains(entry.anchorEl));
+  if (lost >= 0) closeFrom(lost);
+}
+
 /** @param {number} index */
 function closeFrom(index) {
   if (index >= stack.length) return;
@@ -165,6 +213,8 @@ function closeFrom(index) {
   for (const entry of closing) {
     entry.el.hidden = true;
     entry.anchorEl?.classList.remove('open');
+    entry.unwatch?.();
+    unhangTab(entry.el, entry.anchorEl);
     if (entry.dynamic) entry.el.remove();
     entry.onClose?.();
   }
@@ -208,12 +258,20 @@ function place(el, rect, side) {
  */
 const viewOf = el => /** @type {Window} */ (el.ownerDocument.defaultView ?? window);
 
+/**
+ * A title bar button's menu follows the bar when it moves under it (js/menutab.js), a card too: it turns back into a
+ * tab where there's room again.
+ * @param {Document} doc the window the bar moved in
+ */
+const followBar = doc => { for (const { el, anchorEl } of stack) if (el.ownerDocument === doc && followsBar(anchorEl)) placeAgain(el); };
+
 inEachDocument(doc => {
+  onBarMoved(doc, () => followBar(doc));
   doc.addEventListener('mousedown', e => {
     if (!stack.length) return;
-    const top = stack[stack.length - 1];
     const target = /** @type {Node | null} */ (e.target);
-    if (stack.some(entry => entry.el.contains(target)) || top.anchorEl?.contains(target)) return;
+    // A popover's own button closes it by its click, also with a submenu open over it.
+    if (stack.some(entry => entry.el.contains(target) || entry.anchorEl?.contains(target))) return;
     closeAll();
   }, true);
 
@@ -229,7 +287,9 @@ inEachDocument(doc => {
 
 // Drawn at the size the menu shows them (16px and 12px), so they stay sharp.
 const CHECK = '<svg viewBox="0 0 16 16"><path d="M4 8.5l2.5 2.5L12 5.5"/></svg>';
-const CHEVRON = '<svg viewBox="0 0 12 12"><path d="M4.5 3L7.5 6 4.5 9"/></svg>';
+/** The tick a row that keeps its icon shows at its end instead (a hint's size, 12px). */
+export const HINT_CHECK = '<svg class="pick-tick" viewBox="0 0 12 12"><path d="M2.5 6.5l2.5 2.5 4.5-5"/></svg>';
+export const CHEVRON = '<svg viewBox="0 0 12 12"><path d="M4.5 3L7.5 6 4.5 9"/></svg>';
 
 /**
  * How a pick-one group marks its chosen row (C#'s SettingValues.MenuPick): the root element's data-menu-pick, which
@@ -276,22 +336,22 @@ function menuLayout(items) {
  * submenu: () => items }, or 'separator'. Arrow keys move, Enter/Space run, Right opens a submenu. keepFocus leaves the
  * keyboard focus where it is (a text box keeps showing its selection), and refocus says where it goes on closing. alone: picking
  * from it closes only it, not the popover it was opened over (a card it picks for stays put instead of closing and opening again).
- * onClose runs as it closes.
+ * onClose runs as it closes. footer goes under the rows: a control of its own (the model picker's effort slider);
+ * header above them (the agent picker's tabs).
  * @param {MenuEntry[]} items
  * @param {Anchor} anchor
- * @param {{ side?: 'below' | 'right' | 'left' | 'above', nested?: boolean, alone?: boolean, className?: string, keepFocus?: boolean, refocus?: () => void, onClose?: () => void }} [options]
+ * @param {{ side?: 'below' | 'right' | 'left' | 'above', nested?: boolean, alone?: boolean, className?: string, keepFocus?: boolean, refocus?: () => void, onClose?: () => void, footer?: HTMLElement, header?: HTMLElement }} [options]
  */
-export function showMenu(items, anchor, { side = SIDE.below, nested = false, alone = false, className = '', keepFocus = false, refocus, onClose } = {}) {
+export function showMenu(items, anchor, { side = SIDE.below, nested = false, alone = false, className = '', keepFocus = false, refocus, onClose, footer, header } = {}) {
   const menu = document.createElement('div');
   if (alone) menu.dataset.alone = '1';
   const { noIcons, ticksAtEnd } = menuLayout(items);
   menu.className = `popover menu context-menu ${className}${noIcons ? ` ${NO_ICONS}` : ''}`;
   menu.setAttribute('role', 'menu');
   menu.hidden = true;
-  for (const item of items) {
-    if (item === SEPARATOR) menu.insertAdjacentHTML('beforeend', '<div class="menu-separator"></div>');
-    else menu.append(menuRow(menu, item, ticksAtEnd));
-  }
+  menu.append(...menuEntries(menu, items, ticksAtEnd));
+  if (footer) menu.append(footer);
+  if (header) menu.prepend(header);
 
   // Picking from a menu that leaves the focus where it is doesn't take it either: a name being edited would lose it,
   // and end, before the pick (Paste, Select all) could act on it.
@@ -317,6 +377,38 @@ export function showMenu(items, anchor, { side = SIDE.below, nested = false, alo
   fitAndScroll(menu);
   if (!keepFocus) /** @type {HTMLButtonElement | null} */ (menu.querySelector('.menu-row:not(:disabled)'))?.focus();
   return menu;
+}
+
+/**
+ * The menus that stay open while their rows are picked (showStayingMenu), and what each one's entries are now.
+ * @type {WeakMap<HTMLElement, () => MenuEntry[]>}
+ */
+const stayingMenus = new WeakMap();
+
+/**
+ * A menu of things to tick that stays open while they're picked, drawn again after each: a click outside it, Escape or
+ * its own button closes it.
+ * @param {() => MenuEntry[]} itemsNow
+ * @param {Element} button
+ */
+export function showStayingMenu(itemsNow, button) {
+  const open = stack.find(entry => entry.anchorEl === button);
+  if (open) closePopover(open.el);
+  else stayingMenus.set(showMenu(itemsNow(), button), itemsNow);
+}
+
+/**
+ * Draws a staying menu's entries again after a pick, and leaves the keys on the row picked.
+ * @param {HTMLElement} menu
+ * @param {MenuEntry[]} items
+ * @param {HTMLElement} pickedRow
+ */
+function redrawEntries(menu, items, pickedRow) {
+  const before = [...menu.querySelectorAll(ENTRIES)];
+  const now = menuEntries(menu, items, menuLayout(items).ticksAtEnd);
+  before[0].before(...now);
+  now[before.indexOf(pickedRow)]?.focus({ preventScroll: true });
+  for (const entry of before) entry.remove();
 }
 
 /** How far a scroll arrow moves the menu per step while the mouse rests on it (px), and how often (ms). */
@@ -362,6 +454,36 @@ function fitAndScroll(menu) {
   ends();
 }
 
+/** What menuEntries makes, among a menu's other children (its scroll arrows, its footer). */
+const ENTRIES = ':scope > :is(.menu-row, .menu-group, .menu-separator)';
+
+/**
+ * A menu's entries, drawn: rows, headings and the lines between groups.
+ * @param {HTMLElement} menu
+ * @param {MenuEntry[]} items
+ * @param {boolean} ticksAtEnd
+ * @returns {HTMLElement[]}
+ */
+const menuEntries = (menu, items, ticksAtEnd) => items.map(item => {
+  if (item === SEPARATOR) return separatorLine();
+  return item.heading ? headingRow(item.label) : menuRow(menu, item, ticksAtEnd);
+});
+
+/** The line between two groups of entries. */
+function separatorLine() {
+  const line = document.createElement('div');
+  line.className = 'menu-separator';
+  return line;
+}
+
+/** A heading over the entries after it. @param {string} text */
+function headingRow(text) {
+  const row = document.createElement('div');
+  row.className = 'menu-group';
+  row.textContent = text;
+  return row;
+}
+
 /**
  * One of a menu's rows: its icon (or tick), label and hint (or a submenu's chevron), and what choosing it does.
  * @param {HTMLElement} menu
@@ -378,38 +500,55 @@ function menuRow(menu, item, ticksAtEnd) {
   button.innerHTML = `
       <span class="menu-icon${ticksAtEnd ? '' : tick}">${ticksAtEnd ? '' : kind.icon}</span>
       <span class="menu-label"></span>
-      <span class="menu-hint">${item.submenu ? CHEVRON : kind.hint}</span>
+      <span class="menu-hint">${item.panel ? `${kind.hint}${CHEVRON}` : item.submenu ? CHEVRON : kind.hint}</span>
       ${ticksAtEnd ? `<span class="menu-end${tick}">${tick ? CHECK : ''}</span>` : ''}`;
-  /** @type {HTMLElement} */ (button.querySelector('.menu-label')).textContent = item.label;
+  /** @type {HTMLElement} */ (button.querySelector(MENU_LABEL)).textContent = item.label;
+  if (item.detail) withDetail(button, item.detail);
   // Shown but greyed out and not clickable (a disabled button gets no clicks); title says why.
   if (item.disabled) button.disabled = true;
   if (item.title) button.title = item.title;
   if (item.key) button.dataset.key = item.key;
   const closeSubmenus = () => { for (const other of menu.querySelectorAll('.menu-row.open')) closePopoverAt(other); };
-  const { submenu } = item;
-  if (submenu) {
+  const { submenu, panel } = item;
+  if (submenu || panel) {
     const openSub = () => {
       if (button.classList.contains('open')) return;
       closeSubmenus();
       // A menu opened leftwards (from a dock on the window's right edge) goes on that way, not back over itself.
       const side = stack.find(entry => entry.el === menu)?.side === SIDE.left ? SIDE.left : SIDE.right;
-      showMenu(submenu(), button, { side, nested: true });
+      // Closed on its own, the panel gives its row the keys back, so the menu under it has them.
+      if (panel) panel(button, { side, nested: true, onClose: () => { if (isOpen(menu)) button.focus(); } });
+      else if (submenu) showMenu(submenu(), button, { side, nested: true });
     };
     button.addEventListener('mouseenter', openSub);
+    // Pointing at it opened the panel, which has the keys (its find box): a click on the row leaves them there.
+    if (panel) button.addEventListener('mousedown', e => e.preventDefault());
     button.addEventListener('click', openSub);
     button.addEventListener('keydown', e => {
       if (e.key === 'ArrowRight') { e.preventDefault(); openSub(); }
     });
   } else {
     button.addEventListener('mouseenter', closeSubmenus);
-    button.addEventListener('click', () => {
-      if (menu.dataset.alone) closePopover(menu);
-      else closeAll();
-      item.action?.();
-    });
+    button.addEventListener('click', () => pickRow(menu, button, item));
   }
   if (item.more) wireMore(menu, button, item.more, closeSubmenus);
   return button;
+}
+
+/**
+ * Does what a row is for: its menu closes first, or stays and shows what changed (showStayingMenu).
+ * @param {HTMLElement} menu
+ * @param {HTMLElement} row
+ * @param {MenuItem} item
+ */
+function pickRow(menu, row, item) {
+  const itemsNow = stayingMenus.get(menu);
+  if (!itemsNow) {
+    if (menu.dataset.alone) closePopover(menu);
+    else closeAll();
+  }
+  item.action?.();
+  if (itemsNow && isOpen(menu)) redrawEntries(menu, itemsNow(), row);
 }
 
 /**
@@ -447,16 +586,50 @@ function closePopoverAt(row) {
   if (i >= 0) closeFrom(i);
 }
 
+/**
+ * Puts a line under a menu row's label (MenuItem.detail).
+ * @param {HTMLElement} button
+ * @param {string} detail
+ */
+function withDetail(button, detail) {
+  const label = /** @type {HTMLElement} */ (button.querySelector(MENU_LABEL));
+  const name = document.createElement('span');
+  name.className = 'menu-name';
+  name.textContent = label.textContent;
+  const more = document.createElement('span');
+  more.className = 'menu-detail';
+  more.textContent = detail;
+  label.replaceChildren(name, more);
+  button.classList.add('two-line');
+}
+
 // ---- Dropdowns ----
+
+/**
+ * How a dropdown shows one of its options, besides its text: an icon (svg markup), a dimmer line after it (on the
+ * button) or under it (in the menu, where `listDetail` takes its place when given: it has two lines there), and a tooltip.
+ * @typedef {{ icon?: string, detail?: string, listDetail?: string, title?: string }} OptionLook
+ */
+
+/** The dropdowns given a look (dropdown's second argument), and that look. */
+const looks = new WeakMap();
+/** The dropdowns given extra rows (dropdown's third argument), and those rows. @type {WeakMap<HTMLSelectElement, MenuItem[]>} */
+const extras = new WeakMap();
 
 
 /**
  * Shows `select` as a button that opens the app's own menu instead of Windows' list. The <select> stays in the page,
  * hidden, and keeps the value: picking sets it and fires its change event. Optgroups become separated sections.
- * Safe to call again after the value changed in code; it just refreshes the button's label.
+ * Safe to call again after the value changed in code; it just refreshes the button's label. `look`, given once, says
+ * how each option shows (an icon, a detail, a tooltip); without one an option shows its text alone. `more`, given
+ * once, adds rows after the options, under a line: actions (Manage teams) that pick nothing.
  * @param {HTMLSelectElement} select
+ * @param {(option: HTMLOptionElement) => OptionLook} [look]
+ * @param {MenuItem[]} [more]
  */
-export function dropdown(select) {
+export function dropdown(select, look, more) {
+  if (look) looks.set(select, look);
+  if (more) extras.set(select, more);
   const next = select.nextElementSibling;
   // By tag, not instanceof: a select in a detached window is of that window's elements.
   let button = next?.tagName === 'BUTTON' && next.classList.contains('dropdown') ? /** @type {HTMLButtonElement} */ (next) : null;
@@ -474,21 +647,57 @@ export function dropdown(select) {
     select.addEventListener('change', () => dropdown(select));
     made.addEventListener('click', () => openDropdown(select, made));
   }
-  /** @type {HTMLElement} */ (button.querySelector('.dropdown-label')).textContent = select.selectedOptions[0]?.textContent ?? '';
+  /** @type {HTMLElement} */ (button.querySelector(DROPDOWN_LABEL)).textContent = select.selectedOptions[0]?.textContent ?? '';
+  const lookOf = looks.get(select);
+  if (lookOf) showLook(button, select.selectedOptions[0] ? lookOf(select.selectedOptions[0]) : {});
 }
 
 /**
- * A dropdown's menu: the select's options (a section per optgroup), the chosen one ticked and in view.
- * @param {HTMLSelectElement} select
- * @param {HTMLButtonElement} button
+ * What a menu row takes of an option's look; a row with an icon keeps it when picked, its tick at its end.
+ * @param {OptionLook | undefined} look
+ * @returns {Partial<MenuItem>}
  */
-function openDropdown(select, button) {
-  if (button.classList.contains('open')) return closeAll();
+const menuLook = look => (look ? { icon: look.icon, detail: look.listDetail ?? look.detail, title: look.title, ...(look.icon ? { pickHint: HINT_CHECK } : {}) } : {});
+
+/**
+ * A dropdown button showing its option's look: the icon before the text, the detail after it, the tooltip.
+ * @param {HTMLButtonElement} button
+ * @param {OptionLook} look
+ */
+function showLook(button, look) {
+  const label = /** @type {HTMLElement} */ (button.querySelector(DROPDOWN_LABEL));
+  let icon = button.querySelector('.dropdown-icon');
+  if (!icon) {
+    icon = document.createElement('span');
+    icon.className = 'dropdown-icon';
+    button.prepend(icon);
+  }
+  icon.innerHTML = look.icon ?? '';
+  if (look.detail) {
+    const detail = document.createElement('span');
+    detail.className = 'dropdown-detail';
+    detail.textContent = look.detail;
+    label.append(' ', detail);
+  }
+  button.title = look.title ?? '';
+}
+
+/**
+ * A dropdown's rows: the select's options (a section per optgroup), the chosen one ticked, then its extra rows under a
+ * line. Picking an option sets the select and fires its change event; an extra row only does its own action.
+ * @param {HTMLSelectElement} select
+ * @param {MenuItem[]} [more]
+ * @returns {MenuEntry[]}
+ */
+export function dropdownItems(select, more = []) {
+  /** @type {((option: HTMLOptionElement) => OptionLook) | undefined} */
+  const lookOf = looks.get(select);
   /** @type {ParentNode[]} */
   const groups = select.querySelector('optgroup') ? [...select.querySelectorAll('optgroup')] : [select];
-  const items = groups.filter(g => g.querySelector('option')).flatMap((group, i) => [
+  const options = groups.filter(g => g.querySelector('option')).flatMap((group, i) => [
     ...(i ? /** @type {MenuEntry[]} */ ([SEPARATOR]) : []),
-    ...[...group.querySelectorAll('option')].map(option => ({
+    .../** @type {HTMLOptionElement[]} */ ([...group.querySelectorAll('option')]).map(option => ({
+      ...menuLook(lookOf?.(option)),
       label: option.textContent ?? '',
       picked: option.value === select.value,
       action: () => {
@@ -498,8 +707,21 @@ function openDropdown(select, button) {
       },
     })),
   ]);
-  const menu = showMenu(items, button, { className: DROPDOWN_MENU });
+  return more.length ? [...options, SEPARATOR, ...more] : options;
+}
+
+/**
+ * A dropdown's menu: the select's options (a section per optgroup), the chosen one ticked and in view.
+ * @param {HTMLSelectElement} select
+ * @param {HTMLButtonElement} button
+ */
+function openDropdown(select, button) {
+  if (button.classList.contains('open')) return closeAll();
+  const lookOf = looks.get(select);
+  const menu = showMenu(dropdownItems(select, extras.get(select)), button, { className: DROPDOWN_MENU });
   menu.style.minWidth = `${button.offsetWidth}px`;
+  // Details wrap within the button's width; the menu would otherwise widen to fit each on one line.
+  if (lookOf) menu.style.width = `${button.offsetWidth}px`;
   /** @type {HTMLElement | null} */
   const current = menu.querySelector('[aria-checked="true"]');
   current?.focus();

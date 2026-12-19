@@ -15,7 +15,7 @@ namespace Termilly.Desktop.Features;
 /// </summary>
 internal sealed class PageBoot(
     PageChannel page, ISettingsStore settings, Vault vault, WorkspaceStore workspaces, SessionSnapshot snapshot, ProfileCatalog profiles,
-    BackgroundHost host, IFontCatalog fonts, EarlyShells early)
+    BackgroundHost host, IFontCatalog fonts, EarlyShells early, TodoLists todo, IAppWindow window)
 {
     private bool _fontsSent;
 
@@ -29,17 +29,21 @@ internal sealed class PageBoot(
         {
             var current = settings.Current;
             using var saved = workspaces.Load();
+            todo.Load();
+            // The To do lists the host keeps go on the saved terminals and workspaces (TodoLists).
+            JsonElement? withLists = saved is null ? null : JsonSerializer.SerializeToElement(todo.Merge(saved.RootElement));
             StartupLog.Mark("boot: waiting for the background host");
             var liveSessions = await host.LiveSessionsAsync().ConfigureAwait(false);
             StartupLog.Mark($"boot: the host keeps {liveSessions.Length} shell(s)");
             using var last = current.Session.Restore == SettingValues.RestoreSession.Scrollback ? snapshot.Load() : null;
             profiles.Detect(); // picks up hosts added to ~/.ssh/config since start-up when the page reloads
             page.Post(new ToPage.Boot(
-                current, profiles.Summaries(), saved?.RootElement, last?.RootElement, liveSessions,
+                current, profiles.Summaries(), withLists, last?.RootElement, liveSessions,
                 new ToPage.SecurityInfo(vault.IsNew ? vault.RecoveryCode() : null, vault.Archives.Count),
                 new ToPage.AboutInfo(AppVersion.Current, AppPaths.DataDirectory, RemoteIntegration.VersionIn(),
                     CrashLog.Recent(AppPaths.DataDirectory, DateTimeOffset.Now - CrashLog.RecentFor)), early.Ids));
             StartupLog.Mark("boot sent to the page");
+            window.WorkspaceSent();
         }
 
         if (!_fontsSent)
@@ -89,7 +93,7 @@ internal sealed class SettingsHandler(
 /// <summary>What the page keeps and the host stores: workspaces, the snapshot of the terminals, closed terminals and commands.</summary>
 internal sealed class HistoryHandler(
     PageChannel page, ISettingsStore settings, Vault vault, WorkspaceStore workspaces, SessionSnapshot snapshot, HistoryStore history,
-    CommandHistory commands, PromptHistory prompts, SyncHandler sync, LastSnapshot last) : IMessageHandler
+    CommandHistory commands, PromptHistory prompts, SyncHandler sync, LastSnapshot last, TodoLists todo) : IMessageHandler
 {
     private const string NoEntries = "[]";
 
@@ -106,16 +110,24 @@ internal sealed class HistoryHandler(
         await Task.Run(() => Storage.Try(() => snapshot.Save(saved, redact))).ConfigureAwait(false);
         if (final)
         {
+            Storage.Try(commands.Compact);
             last.Arrived();
         }
     }
 
     public void Register(MessageRouter router)
     {
-        router.On<FromPage.StateSave>(m => Storage.Try(() => workspaces.Save(m.State)));
+        router.On<FromPage.StateSave>(m =>
+        {
+            Storage.Try(() => workspaces.Save(m.State));
+            Storage.Try(() => todo.Keep(m.State));
+        });
+        todo.Changed += change => page.Post(new ToPage.TodoChanged(change.Owner, change.Tasks, change.Rev));
         // Messages arrive one at a time on the window's thread: each save goes after the one before.
         router.On<FromPage.SnapshotSave>(m => _snapshotWrite = SaveSnapshotAsync(_snapshotWrite, m.Snapshot.Clone(), settings.Current.Session.RedactSecrets, m.Final));
         router.On<FromPage.HistoryAdd>(m => Storage.Try(() => history.Add(m.Entry, settings.Current.Session.RedactSecrets)));
+        router.On<FromPage.HistoryOutput>(m => Task.Run(() =>
+            page.Post(new ToPage.HistoryLines(m.RequestId, history.Output(m.Id, settings.Current.Session.HistoryDays)))));
         router.On<FromPage.HistoryList>(_ => SendHistory());
         router.On<FromPage.HistoryCommand>(m =>
         {
@@ -136,18 +148,33 @@ internal sealed class HistoryHandler(
     /// <summary>Closed terminals, newest first; none while history is locked or can't be read.</summary>
     public void SendHistory()
     {
+        var request = Interlocked.Increment(ref _historyRequest);
+        _ = Task.Run(() => PostHistory(request));
+    }
+
+    private int _historyRequest;
+
+    private void PostHistory(int request)
+    {
+        if (request != Volatile.Read(ref _historyRequest)) { return; }
         try
         {
             if (vault.IsLocked)
             {
                 throw new InvalidOperationException("History is locked.");
             }
-            using var entries = history.List(settings.Current.Session.HistoryDays);
-            page.Post(new ToPage.History(entries.RootElement));
+            using var entries = history.List(settings.Current.Session.HistoryDays, preview: true);
+            if (request == Volatile.Read(ref _historyRequest) && !vault.IsLocked)
+            {
+                page.Post(new ToPage.History(entries.RootElement));
+            }
         }
         catch (Exception e) when (Storage.IsFileError(e) || e is JsonException or InvalidOperationException)
         {
-            page.Post(new ToPage.History(Array.Empty<object>()));
+            if (request == Volatile.Read(ref _historyRequest))
+            {
+                page.Post(new ToPage.History(Array.Empty<object>()));
+            }
         }
     }
 
@@ -246,6 +273,7 @@ internal sealed class SecurityHandler(
 internal sealed class WindowHandler : IMessageHandler
 {
     private const string FolderPickerTitle = "Choose the folder new terminals start in";
+    private const string FilePickerTitle = "Files for the agent";
     private static readonly string[] WebSchemes = [Uri.UriSchemeHttp, Uri.UriSchemeHttps];
     /// <summary>The files Ctrl+click opens in the browser rather than the File Explorer (js/changes.js WEB_PAGE).</summary>
     private static readonly string[] WebPages = [".html", ".htm"];
@@ -273,6 +301,7 @@ internal sealed class WindowHandler : IMessageHandler
     public void Register(MessageRouter router)
     {
         router.On<FromPage.Window>(_window.Act);
+        router.On<FromPage.MenuState>(_window.ShowMenuState);
         router.On<FromPage.Ready>(_ => Ready());
         router.On<FromPage.WindowCapture>(async m => _page.Post(new ToPage.WindowCaptured(m.RequestId, await _window.CapturePageAsync())));
         router.On<FromPage.DragPicture>(_window.ShowDragPicture);
@@ -308,6 +337,7 @@ internal sealed class WindowHandler : IMessageHandler
         });
         router.On<FromPage.DataDirOpen>(_ => _desktop.OpenFolder(AppPaths.DataDirectory));
         router.On<FromPage.PickFolder>(m => PickFolderAsync(m.RequestId, m.Initial, m.Window));
+        router.On<FromPage.PickFiles>(PickFilesAsync);
     }
 
     /// <summary>The page reported in: tmux clients a reloaded page had are gone, and folders handed over meanwhile open.</summary>
@@ -323,5 +353,11 @@ internal sealed class WindowHandler : IMessageHandler
     {
         var path = await _dialogs.PickFolderAsync(FolderPickerTitle, AppPaths.ResolveWorkingDirectory(initial), window).ConfigureAwait(false);
         _page.Post(new ToPage.FolderPicked(requestId, path));
+    }
+
+    private async Task PickFilesAsync(FromPage.PickFiles m)
+    {
+        var paths = await _dialogs.PickFilesAsync(FilePickerTitle, AppPaths.ResolveWorkingDirectory(m.Initial), m.Window).ConfigureAwait(false);
+        _page.Post(new ToPage.FilesPicked(m.RequestId, paths));
     }
 }

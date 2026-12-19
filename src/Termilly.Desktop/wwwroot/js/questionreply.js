@@ -13,6 +13,9 @@ import { QUESTION_KIND, QUESTION_LIMIT } from './constants.js';
  * @typedef {{ ui: string, choices: { label: string }[] }} Asked
  */
 
+/** An approve question's two buttons, in the notification center and the Chat. */
+export const ANSWER_LABEL = Object.freeze({ approve: 'Approve', deny: 'Deny' });
+
 /** @param {unknown} value */
 export const text = value => (typeof value === 'string' ? value.trim() : '');
 

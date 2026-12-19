@@ -20,6 +20,8 @@ import { GIT_ACTION } from './constants.js';
 /** The most rows a search shows of each group: a repository can have thousands of remote branches. */
 const MAX_ROWS = 50;
 const ROW = '.bp-row';
+/** The list of branches in a picker (and in js/branchlist.js). */
+export const BRANCH_LIST = '.bp-list';
 /** The group of local branches, above the remotes' (named after their remote). */
 const LOCAL_GROUP = 'Local';
 /** The current branch's tick, drawn at the size it shows (12px). */
@@ -48,7 +50,7 @@ pop.innerHTML = `
   </div>`;
 
 const input = field(pop, 'input');
-const listEl = find(pop, '.bp-list');
+const listEl = find(pop, BRANCH_LIST);
 const hintEl = find(pop, '.bp-hint');
 const errorEl = find(pop, '.bp-error');
 
@@ -73,14 +75,14 @@ async function ask(type, payload) {
 }
 
 /**
- * Opens the picker over a terminal's branch in its status bar.
- * @param {Tab} tab
+ * Opens the picker over a branch in a status bar: a terminal's, or the window's for the workspace's repository.
+ * @param {Tab | null} tab the terminal, or null for the window's bar
  * @param {HTMLElement} anchor
+ * @param {import('./gitstatus.js').RepoState | null} [repo] the repository; a terminal's own when left out
  */
-export async function openBranchPicker(tab, anchor) {
-  const repo = tabRepo(tab);
+export async function openBranchPicker(tab, anchor, repo = tab ? tabRepo(tab) : null) {
   if (!repo) return;
-  Object.assign(picker, { tab, root: repo.root, remote: onServer(tab) ? tab.id : undefined, current: repo.branch ?? null, branches: [], shown: [], cursor: 0, busy: false });
+  Object.assign(picker, { tab, root: repo.root, remote: tab && onServer(tab) ? tab.id : undefined, current: repo.branch ?? null, branches: [], shown: [], cursor: 0, busy: false });
   setMode(MODE.pick);
   showError(null);
   listEl.innerHTML = '<div class="bp-empty">Loading</div>';

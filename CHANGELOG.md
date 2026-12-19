@@ -2,6 +2,27 @@
 
 What changed in each release. Termilly says in its title bar when a newer one is out.
 
+## 1.11.0 (2026-12-19)
+
+Main features:
+
+- **Team runs:** give one goal to a team of agents. An Orchestrator plans it, builders build each task in its own worktree, and a reviewer checks every change.
+- **Workers:** an agent hands part of its job to other agents and gets their reports back.
+- **Worktree per agent:** each agent can work on a branch of its own. When it's done, you choose where its work goes.
+- **Chat view:** Interact with your agent in a chat-style interface, answer its questions directly, and choose how much of its output you see. Switch between chat and native mode from terminal's titlebar.
+- **Agent guides:** set the rules every agent follows.
+- **Merge conflicts:** resolve them in the Git window, or have an agent suggest a fix.
+- **GitHub Copilot and OpenCode:** they run alongside Claude Code and Codex, with the same Termilly tools (MCP)
+
+Smaller features:
+
+- **Terminal name by task:** agent terminals are named after what they're working on.
+- **Prompts as snippets:** save prompts as snippets and send them to an agent.
+- **To do task page:** you can now attach files to To do items and implement tasks directly from chat by typing todo:
+- **Quick bar:** pin what you use most.
+- **Sidebar:** groups and a filter.
+- **Restart or reconnect:** restart or reconnect a terminal in place.
+
 ## 1.10.1 (2026-11-27)
 
 - **Background tasks:** see the commands Claude Code and Codex run in the background, with their output.

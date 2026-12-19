@@ -3,6 +3,9 @@
 // stay laid out so their terminals keep the right size), the split layout inside it, and tab actions.
 
 import { PAGE } from './protocol.js';
+import { movedOut, takeFocus } from './dragout.js';
+import { keepElementScroll } from './scrollkeep.js';
+import { SETTING_VALUES } from './constants.js';
 import { send, request, platform, PLATFORM, mac } from './host.js';
 import {
   state, on, emit, persist, newId, activeWs, isAway, firstShown, wsById, tabsOf, tabTitle, defaultProfile, ensureTag, activityOf, leaves, runsClaude,
@@ -10,12 +13,20 @@ import {
   SPLIT_EVEN, TAB_WINDOW,
 } from './store.js';
 import { ICONS, tabBadgeHtml, activityHtml } from './ui.js';
-import { openTerminal, disposeTerminal, bufferLines, scheduleFit, prepareStart, holdBack, isHeld } from './terminals.js';
+import { closingLines } from './scrollback.js';
+import { openTerminal, disposeTerminal, scheduleFit, fitSoon, prepareStart, holdBack, isHeld } from './terminals.js';
+import { isQuiet } from './outputquiet.js';
+import { savedWhenClosed } from './agentoutput.js';
 import { wake, restAside } from './hibernate.js';
-import { byId, find, targetOf, WORKSPACE_ID, CANVAS_2D, dragPointer, onMiddleClick, opensMenu, keepingSelectionIn } from './dom.js';
+import { byId, find, targetOf, WORKSPACE_ID, CANVAS_2D, dragPointer, onMiddleClick, opensMenu, keepingSelectionIn, fullNameWhenCut } from './dom.js';
 import { ENV_CLASS, ENV_COLOR } from './environments.js';
 import { detach, closeWindow, focusWindow, setWindowTitle, OFFSET_PX, MIN_WIDTH_PX } from './windows.js';
 import { followGpu } from './gpu.js';
+import { openingView } from './agentview.js';
+import { closedAgentSessionOf } from './agentsession.js';
+import { savedWorktreeOf } from './worksinrules.js';
+import { WS_LAYER, ACTIVE_LAYER, bringToFront, stopLeaving } from './workspacelayer.js';
+import { animatesSwitch } from './workspaceswitch.js';
 
 /** A pane's drop zones: beside it on a side, in it as a tab (center), or out into a window of its own. */
 const ZONE = Object.freeze({ left: 'left', right: 'right', top: 'top', bottom: 'bottom', center: 'center', window: 'window' });
@@ -30,12 +41,16 @@ export const NO_WORKSPACES = 'workspaceless';
 const TAB_HIDDEN = 'tab-hidden';
 /** A tab in a group's strip. */
 const STRIP_TAB = 'strip-tab';
+/** A strip tab's name (cut with an ellipsis when it's long). */
+const STRIP_NAME = '.strip-name';
 /** The body's class while a pane is dragged, and the dragged pane's own. */
 const DRAGGING_PANE = 'dragging-pane';
 const DRAG_SOURCE = 'drag-source';
 /** The drop preview while it's shown, and while it's put in place without sliding there. */
 const VISIBLE = 'visible';
 const PLACING = 'placing';
+/** The outline of a window going out follows the pointer: no sliding after it (css/tags.css). */
+const FOLLOWS = 'follows';
 /** A strip tab whose terminal wants attention. */
 const ATTENTION = 'attention';
 
@@ -79,14 +94,21 @@ const JPEG = 'image/jpeg';
  * Where a dragged pane would land: the pane it goes to, the zone, and the area the drop preview covers. Out into a
  * window of its own, `over` is the pane whose compass cell it's on (none at the app window's edge). home: a detached
  * terminal back into a workspace with nothing on screen (target is itself).
- * @typedef {{ target: Tab, zone: Zone, rect: DOMRect, over?: Tab, home?: boolean }} Drop
+ * @typedef {{ target: Tab, zone: Zone, rect: DOMRect, over?: Tab, home?: boolean, inPlace?: boolean }} Drop
  */
 
 /**
- * What newTab is given: all of it optional. restore is a reopened terminal's saved output.
+ * What newTab is given: all of it optional. restore is a reopened terminal's saved output; setUp readies the new tab
+ * before its shell starts (a reopened terminal's agent session to resume). briefed: its command starts an agent on a prompt
+ * of Termilly's, which says all the agent is to know. reopened: the agent a closed terminal resumes and the worktree it
+ * worked in (js/worktreeopen.js puts it where its workspace's agents work). worktree: open it in a new worktree,
+ * whatever its workspace says (the + menu's row button): on the branch given (none: a placeholder the first prompt
+ * names), from the base given (null: the branch checked out; undefined: what the workspace says).
  * @typedef {{ profile?: string | null, wsId?: string | null, dir?: 'row' | 'column', name?: string | null,
  *   tags?: string[], restore?: { lines: string[], closedAt: number }, cwd?: string | null, command?: string | null,
- *   note?: Note | null, tasks?: TodoTask[], virtual?: Tab['virtual'], env?: Record<string, string> | null }} NewTabOptions
+ *   note?: Note | null, tasks?: TodoTask[], briefed?: boolean, virtual?: Tab['virtual'], env?: Record<string, string> | null, team?: Tab['team'],
+ *   setUp?: (tab: Tab) => void, reopened?: import('./worksinrules.js').ReopenedAgent, worktree?: AskedWorktree }} NewTabOptions
+ * @typedef {import('./worksinrules.js').AskedWorktree} AskedWorktree
  */
 
 /**
@@ -125,7 +147,25 @@ on(EVENTS.showTab, tab => focusTab(tab));
 on(EVENTS.dialogClosed, () => restoreFocus());
 
 const container = byId(WORKSPACE_ID);
-const emptyTemplate = /** @type {HTMLTemplateElement} */ (byId('empty-state'));
+/**
+ * Draws a workspace with no terminals into its layer: js/emptyworkspace.js registers its page (it opens terminals, so
+ * it sits above this module). It keeps what the layer shows when nothing changed, so a chip keeps the keys.
+ * @type {(layer: HTMLElement, ws: Workspace) => void}
+ */
+let drawEmpty = layer => layer.replaceChildren();
+/** What takes the keys on an empty workspace's page. */
+let emptyFocus = '';
+
+/**
+ * Registers the empty workspace's page, and draws it in the workspaces empty now.
+ * @param {(layer: HTMLElement, ws: Workspace) => void} draw
+ * @param {string} focusSelector what takes the keys on it
+ */
+export function setEmptyPage(draw, focusSelector) {
+  drawEmpty = draw;
+  emptyFocus = focusSelector;
+  for (const ws of [...state.workspaces, ...state.remoteSpaces]) if (!ws.root) renderWorkspace(ws);
+}
 const dockGuideTemplate = /** @type {HTMLTemplateElement} */ (byId('dock-guide'));
 // The compass's corner cell drops the pane into a window of its own: the same icon as its menu entry.
 find(dockGuideTemplate.content, '[data-zone="window"]').innerHTML = ICONS.detach;
@@ -133,18 +173,22 @@ const dropPreview = byId('drop-preview');
 const dragGhost = byId('drag-ghost');
 /** @type {Map<string, HTMLElement>} */
 const layers = new Map(); // workspace id -> layer element
+stopLeaving(container);
 
 export const focusedTab = () => {
   const ws = activeWs();
   return ws ? state.tabs.get(/** @type {string} */ (ws.focusId)) ?? null : null;
 };
 
+/** Whether a page covers the active workspace: its focused terminal is out of sight then. */
+export const isCovered = () => !!front;
+
 /** @param {Workspace} ws */
 function layerOf(ws) {
   let layer = layers.get(ws.id);
   if (!layer) {
     layer = document.createElement('div');
-    layer.className = 'ws-layer';
+    layer.className = WS_LAYER;
     layer.dataset.ws = ws.id;
     container.append(layer);
     layers.set(ws.id, layer);
@@ -189,17 +233,21 @@ export function createView(tab, { draggable = true } = {}) {
  * focused tab. dir 'row' puts it to the right, 'column' below; with no dir, it splits along the longer side.
  * @param {NewTabOptions} [options]
  */
-export function newTab({ profile = defaultProfile(), wsId = state.activeId, dir, name = null, tags = [], restore, cwd = null, command = null, note = null, tasks, virtual = null, env = null } = {}) {
+export function newTab({ profile = defaultProfile(), wsId = state.activeId, dir, name = null, tags = [], restore, cwd = null, command = null, note = null, tasks, virtual = null, env = null, team = undefined, briefed = false, setUp, reopened, worktree } = {}) {
   const ws = /** @type {Workspace} */ (wsById(wsId) ?? activeWorkspace());
   // A fresh terminal starts with its profile's tags (an SSH host to production gets "prod").
   if (!restore && !tags.length) tags = state.profiles.find(p => p.id === profile)?.tags ?? [];
   for (const tag of tags) ensureTag(tag);
   const tab = /** @type {Tab} */ ({
-    id: newId('t'), wsId: ws.id, profile, name, tags: [...tags], noHistory: !!virtual, attention: false, startedAt: Date.now(), view: null, note, ...(tasks?.length ? { tasks } : {}),
-    startCwd: cwd, virtual, ...(env ? { env } : {}),
+    id: newId('t'), wsId: ws.id, profile, name, tags: [...tags], noHistory: !!virtual || !!team, attention: false, startedAt: Date.now(), view: null, note, ...(tasks?.length ? { tasks } : {}),
+    startCwd: cwd, virtual, ...(env ? { env } : {}), ...(team ? { team } : {}), ...(briefed ? { briefed } : {}),
   });
+  if (!restore) tab.compactView = openingView(tab);
+  // Before its view starts its shell: a workspace whose agents get a worktree each holds the start for it.
+  emit(EVENTS.placing, { tab, plain: !restore && !cwd && !command && !virtual && !team && !env && !setUp, reopened: reopened ?? null, asked: worktree ?? null });
   // A reopened terminal's output; a command from the API (termilly open), or the profile's own (Claude Code: claude).
   prepareStart(tab, { output: restore ?? null, command: command ?? (restore ? null : state.profiles.find(p => p.id === profile)?.startCommand ?? null) });
+  setUp?.(tab);
   state.tabs.set(tab.id, tab);
   createView(tab);
   insertLeaf(ws, tab, dir);
@@ -225,6 +273,7 @@ export function createTab({ wsId, profile = defaultProfile(), name = null, tags 
     id: newId('t'), wsId, profile, name, tags: [...tags], noHistory: false, attention: false, startedAt: Date.now(), view: null,
     startCwd: cwd, env, startCommand: command, note,
   });
+  tab.compactView = openingView(tab);
   prepareStart(tab, { command: command ?? state.profiles.find(p => p.id === profile)?.startCommand ?? null });
   state.tabs.set(tab.id, tab);
   createView(tab);
@@ -232,7 +281,44 @@ export function createTab({ wsId, profile = defaultProfile(), name = null, tags 
 }
 
 /**
- * Puts a tab's leaf into a workspace's tree, splitting the workspace's focused tab (or the tab group it's in).
+ * Makes a leaf a tab with another, shown: the two become a tab group, or it joins the other's group after its tab.
+ * @param {Workspace} ws
+ * @param {LeafNode} target
+ * @param {LeafNode} leaf
+ */
+function joinAsTab(ws, target, leaf) {
+  const group = groupOf(ws, target.tabId);
+  if (group) {
+    group.items.splice(group.items.findIndex(i => i.tabId === target.tabId) + 1, 0, leaf);
+    group.active = leaf.tabId;
+  } else {
+    ws.root = replaceNode(ws.root, target, { kind: NODE.tabs, items: [target, leaf], active: leaf.tabId });
+  }
+}
+
+/** Whether new terminals open as a tab with the one in use (Settings, Terminal, New terminals open). */
+const opensAsTab = () => state.settings.terminal.newTerminals === SETTING_VALUES.newTerminals.tab;
+
+/**
+ * The terminal on screen a tab coming into a workspace becomes a tab with, when new terminals open as tabs: the one
+ * in use, or the one its tabs show while it's set aside or in a window of its own. None when there is nothing on
+ * screen to share a place with, when the tab coming in isn't on screen itself (a tab group shows one that is), and on
+ * a team's page, which lays its members out itself: the tab goes beside, as it always did.
+ * @param {Workspace} ws
+ * @param {Tab} tab
+ * @param {LeafNode} near
+ * @returns {LeafNode | null}
+ */
+function tabPlaceFor(ws, tab, near) {
+  if (!opensAsTab() || ws.team || isAway(tab)) return null;
+  const onScreen = (/** @type {LeafNode | undefined} */ leaf) => (leaf && !isAway(state.tabs.get(leaf.tabId)) ? leaf : null);
+  const group = groupOf(ws, near.tabId);
+  return onScreen(near) ?? onScreen(group?.items.find(i => i.tabId === group.active)) ?? group?.items.find(onScreen) ?? null;
+}
+
+/**
+ * Puts a tab's leaf into a workspace's tree, splitting the workspace's focused tab (or the tab group it's in), or
+ * joining it as a tab when new terminals open that way and no side is asked for.
  * @param {Workspace} ws
  * @param {Tab} tab
  * @param {'row' | 'column'} [dir]
@@ -244,6 +330,12 @@ function insertLeaf(ws, tab, dir) {
   if (!near) {
     // An empty workspace, or one with only the change preview left in it.
     ws.root = ws.root ? { kind: NODE.split, dir: SPLIT.row, ratio: SPLIT_EVEN, a: leaf, b: ws.root } : leaf;
+    return;
+  }
+  // No side asked for, and new terminals open as tabs (Settings, Terminal): a tab with the one in use, after it.
+  const shown = dir ? null : tabPlaceFor(ws, tab, near);
+  if (shown) {
+    joinAsTab(ws, shown, leaf);
     return;
   }
   const anchor = groupOf(ws, near.tabId) ?? near;
@@ -267,11 +359,13 @@ export function splitFocused(dir, profile) {
 /**
  * Closes a tab: records it as a closed session (unless it opted out), then kills its shell.
  * @param {Tab} tab
+ * @param {boolean} [wholeWorkspace]
  */
-export function closeTab(tab) {
+export function closeTab(tab, wholeWorkspace = false) {
   if (!state.tabs.has(tab.id)) return;
   // Its window goes with it (one still opening too); the pane isn't wanted back.
   tab.detached = false;
+  keepScroll(tab);
   closeWindow(windowKey(tab), { quiet: true });
   const ws = wsById(tab.wsId);
   if (!ws) {
@@ -284,7 +378,8 @@ export function closeTab(tab) {
     restoreFocus();
     return;
   }
-  recordHistory(tab);
+  // A team member's terminal is its run's: it leaves no entry in closed terminals' history.
+  if (!tab.team) recordHistory(tab, !wholeWorkspace);
   const sibling = detachLeaf(ws, tab.id);
   dropLonePreview(ws);
   disposeTerminal(tab);
@@ -294,6 +389,8 @@ export function closeTab(tab) {
   // take it back in.
   emit(EVENTS.tabClosed, tab);
   if (ws.focusId === tab.id) ws.focusId = sibling ? shownIn(sibling) ?? firstShown(ws)?.id ?? null : null;
+  // Closing the entire workspace drops its layer and chooses the next focus once.
+  if (wholeWorkspace) return;
   renderWorkspace(ws);
   if (ws.id === state.activeId) {
     const next = state.tabs.get(/** @type {string} */ (ws.focusId));
@@ -313,11 +410,12 @@ function shownIn(node) {
   return [...leaves(node)].find(leaf => !state.tabs.get(leaf.tabId)?.setAside)?.tabId ?? null;
 }
 
-/** @param {Tab} tab */
-function recordHistory(tab) {
+/** @param {Tab} tab @param {boolean} notify */
+function recordHistory(tab, notify) {
   const ws = wsById(tab.wsId);
   const keepsOutput = !tab.noHistory && !!state.settings.session.saveOutput;
-  const lines = keepsOutput ? bufferLines(tab) : [];
+  // An agent's screen isn't saved (js/agentoutput.js); what its shell showed before it started is, as earlier output.
+  const lines = keepsOutput && savedWhenClosed(tab) ? closingLines(tab.view?.term, state.settings.terminal.scrollback) : [];
   // Its earlier output (js/earlier.js) stays with the entry; when output isn't kept, it goes.
   if (!keepsOutput) send(PAGE.earlierDelete, { id: tab.id });
   send(PAGE.historyAdd, {
@@ -339,20 +437,26 @@ function recordHistory(tab) {
       noHistory: !keepsOutput,
       lines,
       earlier: keepsOutput ? tab.id : null,
+      // Reopening it resumes its agent's conversation (palette.js reopen), in its worktree while that's there.
+      ...closedAgentSessionOf(tab),
+      worktree: savedWorktreeOf(tab),
     },
   });
-  emit(EVENTS.history);
+  if (notify) emit(EVENTS.history);
 }
 
 /**
  * Moves a tab to another workspace; its shell keeps running.
  * @param {Tab} tab
  * @param {string} targetWsId
+ * @param {{ follow?: boolean }} [options] follow: that workspace is shown too (by default)
  */
-export function moveTab(tab, targetWsId) {
+export function moveTab(tab, targetWsId, { follow = true } = {}) {
   const from = /** @type {Workspace} */ (wsById(tab.wsId));
   const to = wsById(targetWsId);
   if (!to || from === to) return;
+  // A team member stays in its run's workspaces; nothing else goes into them.
+  if ((tab.team || to.team) && to.team?.run !== tab.team?.run) return;
   const sibling = detachLeaf(from, tab.id);
   dropLonePreview(from);
   if (from.focusId === tab.id) from.focusId = sibling ? shownIn(sibling) ?? firstShown(from)?.id ?? null : null;
@@ -361,7 +465,8 @@ export function moveTab(tab, targetWsId) {
   to.focusId = tab.id;
   renderWorkspace(from);
   renderWorkspace(to);
-  switchWorkspace(to.id);
+  // A team member shown or hidden on the run's page stays out of the sidebar's workspaces (js/teamterminals.js).
+  if (follow) switchWorkspace(to.id);
   persist();
 }
 
@@ -390,6 +495,8 @@ export function detachTab(tab, at, place) {
   const ws = wsById(tab.wsId);
   if (!ws || !tab.view || tab.detached) return;
   const { el } = tab.view;
+  // Moved to another page its scroll is lost, the terminal's and its agent view's, as a hidden one's (restoreScroll).
+  keepScroll(tab);
   detach(windowKey(tab), {
     // It remembers its place: it opens there again (after a restart too, reopenWindows).
     el, title: tabTitle(tab), at, place, remember: true, onClosed: () => attachTab(tab), onResize: scheduleFit, onMoved: () => moved(tab),
@@ -423,6 +530,7 @@ function moved(tab) {
   takeBackHeader(tab);
   view.el.classList.remove(TAB_HIDDEN);
   rehome(tab);
+  restoreScroll(tab);
   view.term?.focus();
   if (!ws) return;
   // The workspace's focus moves to a terminal still in it.
@@ -440,12 +548,14 @@ function moved(tab) {
 export function attachTab(tab) {
   if (!tab.detached) return;
   tab.detached = false;
+  keepScroll(tab);
   closeWindow(windowKey(tab), { quiet: true });
   persist();
   const ws = wsById(tab.wsId);
   if (!ws || !state.tabs.has(tab.id)) return;
   renderWorkspace(ws);
   rehome(tab);
+  restoreScroll(tab);
   emit(EVENTS.tab, tab);
   emit(EVENTS.workspaces);
   if (ws.id === state.activeId) focusTab(tab); else ws.focusId = tab.id;
@@ -472,6 +582,7 @@ function rehome(tab) {
   followGpu(tab);
   scheduleFit();
   requestAnimationFrame(() => term.refresh(0, term.rows - 1));
+  emit(EVENTS.layerShown);
 }
 
 /**
@@ -483,9 +594,9 @@ function allAwayNote(ws) {
   const el = document.createElement('div');
   el.className = 'empty';
   const tabs = tabsOf(ws);
-  const where = tabs.every(t => t.setAside) ? 'are set aside'
-    : tabs.some(t => t.setAside) ? 'are set aside or in windows of their own' : 'are in windows of their own';
-  el.innerHTML = `<p>This workspace’s terminals ${where}</p><button>Bring them back</button>`;
+  const where = tabs.every(t => t.setAside) ? 'are hidden'
+    : tabs.some(t => t.setAside) ? 'are hidden or in windows of their own' : 'are in windows of their own';
+  el.innerHTML = `<p>This workspace’s terminals ${where}</p><button>Show them</button>`;
   find(el, 'button').addEventListener('click', () => {
     for (const tab of tabsOf(ws)) {
       if (tab.setAside) bringBack(tab, false); else attachTab(tab);
@@ -495,11 +606,11 @@ function allAwayNote(ws) {
   return el;
 }
 
-// ---- Set aside ----
+// ---- Hide (set aside) ----
 
-/** The menu entry that sets a terminal aside, and the pane's button for it (js/tabmenu.js, js/header.js). */
-export const SET_ASIDE_LABEL = 'Set aside';
-export const SET_ASIDE_TITLE = 'Set aside: out of the layout, kept in the workspace’s list';
+/** The menu entry that hides a terminal, and the pane's button for it (js/tabmenu.js, js/header.js). */
+export const SET_ASIDE_LABEL = 'Hide';
+export const SET_ASIDE_TITLE = 'Hide: out of the layout, still in the workspace’s list, dimmed. Click it there to show it';
 
 /**
  * Sets a terminal aside: out of its workspace's layout (it keeps its place there), listed under the workspace until
@@ -540,6 +651,7 @@ export function bringBack(tab, focus = true) {
   tab.setAside = undefined;
   renderWorkspace(ws);
   rehome(tab);
+  restoreScroll(tab);
   emit(EVENTS.tab, tab);
   emit(EVENTS.workspaces);
   persist();
@@ -554,11 +666,11 @@ export function bringBack(tab, focus = true) {
  */
 const asideScroll = new WeakMap();
 /** And where what scrolls in its pane was (its agent view's feed). */
-/** @type {WeakMap<Tab, Array<[Element, number, number]>>} */
+/** @type {WeakMap<Tab, Array<() => void>>} */
 const asideScrolled = new WeakMap();
 
 /**
- * Notes where a terminal is scrolled to as it's set aside: off the page, its scroll is lost.
+ * Notes where a terminal is scrolled to as it's set aside or moves to another window: off the page, its scroll is lost.
  * @param {Tab} tab
  */
 function keepScroll(tab) {
@@ -607,6 +719,19 @@ function focusDetached(tab) {
 }
 
 /**
+ * A team member's terminal is on its run's page, never in a workspace: going to it goes there (js/teampage.js).
+ * @param {Workspace} ws
+ * @param {Tab} tab
+ */
+function focusTeamTab(ws, tab) {
+  ws.focusId = tab.id;
+  markSeen(tab);
+  for (const t of tabsOf(ws)) t.view?.el.classList.toggle('focused', t === tab);
+  emit(EVENTS.teamTab, tab);
+  tab.view?.term?.focus();
+}
+
+/**
  * Focuses a tab, switching to its workspace if needed. Looking at a tab clears its attention dot.
  * @param {Tab | null | undefined} tab
  */
@@ -630,6 +755,8 @@ export function focusTab(tab) {
     focusDetached(tab);
     return;
   }
+  if (ws.team) return focusTeamTab(ws, tab);
+  front?.leave();
   const wsChanged = ws.id !== state.activeId;
   const focusChanged = ws.focusId !== tab.id;
   ws.focusId = tab.id;
@@ -661,7 +788,11 @@ export function focusTab(tab) {
 /** @param {string} id */
 export function switchWorkspace(id) {
   const ws = wsById(id);
-  if (!ws) return;
+  // A team run's terminals are shown on its page, never as a workspace (js/teampage.js).
+  if (!ws || ws.team) return;
+  // Nothing fades away from under a page that covered it: the workspace left wasn't in sight. Nor with the animation off.
+  const animated = !front && animatesSwitch();
+  front?.leave();
   state.activeId = id;
   // Its terminals on screen now have had their new output seen, not just the focused one: not one set aside or in a
   // window of its own, nor a group's tab that isn't the one it shows.
@@ -669,8 +800,9 @@ export function switchWorkspace(id) {
     shown.attention = false;
     emit(EVENTS.tab, shown);
   }
-  for (const [wsId, layer] of layers) layer.classList.toggle('active', wsId === id);
+  bringToFront(layers, id, animated);
   emit(EVENTS.workspaces);
+  emit(EVENTS.layerShown);
   persist();
   scheduleFit();
   const tab = state.tabs.get(/** @type {string} */ (ws.focusId)) ?? firstShown(ws);
@@ -685,12 +817,31 @@ export function switchWorkspace(id) {
   }
 }
 
-/** Gives keyboard focus back to where it belongs: the focused terminal, or an empty state's button. */
+/** The terminals' area while a page covers the active workspace. */
+const FRONT_CLASS = 'page-in-front';
+/**
+ * What covers the terminals' area in place of the active workspace (an agent team run's page, js/teampage.js), if
+ * anything: the focus goes back to it, and going to a workspace or one of its terminals leaves it.
+ * @type {{ focus: () => void, leave: () => void } | null}
+ */
+let front = null;
+
+/**
+ * Puts a page in front of the active workspace, or takes it away (null).
+ * @param {{ focus: () => void, leave: () => void } | null} page
+ */
+export function setFront(page) {
+  front = page;
+  byId(WORKSPACE_ID).classList.toggle(FRONT_CLASS, !!page);
+}
+
+/** Gives keyboard focus back to where it belongs: the page in front, the focused terminal, or an empty workspace's page. */
 export function restoreFocus() {
+  if (front) return front.focus();
   const tab = focusedTab();
   const ws = activeWs();
   if (tab?.view?.term) tab.view.term.focus();
-  else if (ws) /** @type {HTMLElement | null} */ (layerOf(ws).querySelector('.empty button'))?.focus();
+  else if (ws && emptyFocus) /** @type {HTMLElement | null} */ (layerOf(ws).querySelector(emptyFocus))?.focus();
   else {
     // Show the no-workspaces state now (the sidebar would on its next frame) so its button can take focus.
     document.body.classList.add(NO_WORKSPACES);
@@ -702,30 +853,28 @@ export function restoreFocus() {
 const SCROLLERS = '*';
 
 /**
- * The elements under one that are scrolled, and where to: an element off the page loses its scroll, so it's noted
- * before the layout is drawn again (or a terminal set aside) and put back after.
+ * The elements under one that are scrolled, each with what puts back what it shows: an element off the page loses its
+ * scroll, and laid out at another width its lines wrap again, so it's noted before the layout is drawn again (or a
+ * terminal set aside) and shown again after, the same row at its top or its end (keepElementScroll).
  * @param {Element} root
- * @returns {Array<[Element, number, number]>}
+ * @returns {Array<() => void>}
  */
 function scrolledIn(root) {
-  /** @type {Array<[Element, number, number]>} */
+  /** @type {Array<() => void>} */
   const found = [];
   for (const el of root.querySelectorAll(SCROLLERS)) {
-    if (el.scrollTop || el.scrollLeft) found.push([el, el.scrollTop, el.scrollLeft]);
+    const restore = keepElementScroll(el);
+    if (restore) found.push(restore);
   }
   return found;
 }
 
 /**
- * Puts back where the elements were scrolled to, those on the page again.
- * @param {Array<[Element, number, number]>} scrolled
+ * Shows again what the elements showed, those on the page again.
+ * @param {Array<() => void>} scrolled
  */
 function rescroll(scrolled) {
-  for (const [el, top, left] of scrolled) {
-    if (!el.isConnected) continue;
-    el.scrollTop = top;
-    el.scrollLeft = left;
-  }
+  for (const restore of scrolled) restore();
 }
 
 /**
@@ -759,22 +908,22 @@ export function moveFocus(direction) {
 // ---- Rendering ----
 
 export function renderAll() {
-  for (const ws of [...state.workspaces, ...state.remoteSpaces]) renderWorkspace(ws);
+  for (const ws of [...state.workspaces, ...state.remoteSpaces, ...state.teamSpaces]) renderWorkspace(ws);
   for (const [wsId, layer] of layers) {
     if (!wsById(wsId)) {
       layer.remove();
       layers.delete(wsId);
     }
   }
-  for (const [wsId, layer] of layers) layer.classList.toggle('active', wsId === state.activeId);
+  for (const [wsId, layer] of layers) layer.classList.toggle(ACTIVE_LAYER, wsId === state.activeId);
 }
 
 /** @param {Workspace} ws */
 export function renderWorkspace(ws) {
   const layer = layerOf(ws);
-  layer.classList.toggle('active', ws.id === state.activeId);
+  layer.classList.toggle(ACTIVE_LAYER, ws.id === state.activeId);
   if (!ws.root) {
-    layer.replaceChildren(emptyTemplate.content.cloneNode(true));
+    drawEmpty(layer, ws);
     return;
   }
   for (const tab of tabsOf(ws)) if (!tab.view) createView(tab);
@@ -796,6 +945,7 @@ export function renderWorkspace(ws) {
     if (!(/** @type {TabView} */ (tab.view).term) && (opensFirst(ws, tab) || !holdBack(tab))) openTerminal(tab);
   }
   scheduleFit();
+  emit(EVENTS.layerShown);
 }
 
 /**
@@ -814,6 +964,32 @@ function takeBackHeader(tab) {
   const { el, header } = /** @type {TabView} */ (tab.view);
   if (header && header.parentElement !== el) el.prepend(header);
 }
+
+/**
+ * A terminal moved into another window's document (shown on a run's page while that's in a window of its own): told so.
+ * @param {Tab} tab
+ */
+export const rehomeTab = tab => rehome(tab);
+
+/**
+ * Lends a workspace's terminals to another place on the page, or a window of its own (an agent team run's, in the
+ * run's page: js/teampage.js): its layer goes there, drawn as before, and its terminals are told where they are now.
+ * @param {Workspace} ws
+ * @param {HTMLElement} place
+ */
+export function lendLayer(ws, place) {
+  const layer = layerOf(ws);
+  // Already there, in the same window: nothing to do (drawn again, its terminals would flicker and lose the caret).
+  if (layer.parentElement === place && lentTo.get(layer) === place.ownerDocument) return;
+  lentTo.set(layer, place.ownerDocument);
+  if (layer.parentElement !== place) place.append(layer);
+  renderWorkspace(ws);
+  for (const tab of tabsOf(ws)) rehome(tab);
+}
+
+/** The window (its document) each lent layer was last put in, so a move into another window tells its terminals. */
+const lentTo = new WeakMap();
+
 
 /**
  * Removes a workspace's layer (its tabs must already be closed or moved).
@@ -913,12 +1089,15 @@ function renderNode(node) {
   divider.addEventListener('pointerdown', e => {
     e.preventDefault();
     divider.classList.add('dragging');
+    const affected = new Set([...leaves(node)].map(leaf => leaf.tabId));
     dragPointer(divider, e, ev => {
       const r = split.getBoundingClientRect();
       const ratio = node.dir === SPLIT.row ? (ev.clientX - r.left) / r.width : (ev.clientY - r.top) / r.height;
-      node.ratio = Math.min(MAX_RATIO, Math.max(MIN_RATIO, ratio));
+      const next = Math.min(MAX_RATIO, Math.max(MIN_RATIO, ratio));
+      if (node.ratio === next) return;
+      node.ratio = next;
       setSizes();
-      scheduleFit();
+      fitSoon(affected);
     }, () => {
       divider.classList.remove('dragging');
       persist();
@@ -1026,6 +1205,7 @@ function stripTab(tab) {
   onMiddleClick(el, () => closeTab(tab));
   el.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); });
   wireDrag(tab, el);
+  fullNameWhenCut(find(el, STRIP_NAME), el);
   updateStripTab(tab, el);
   return el;
 }
@@ -1035,8 +1215,7 @@ function stripTab(tab) {
  * @param {HTMLElement} el
  */
 function updateStripTab(tab, el) {
-  find(el, '.strip-name').textContent = tabTitle(tab);
-  el.title = tabTitle(tab);
+  find(el, STRIP_NAME).textContent = tabTitle(tab);
   const activity = activityOf(tab);
   if (activity) el.dataset.activity = activity.kind; else delete el.dataset.activity;
   // Only touched when they change, so a spinner isn't restarted by every update.
@@ -1236,6 +1415,13 @@ function wireSystemDrag(tab, header) {
     setTimeout(() => { if (systemDragged?.tab === tab && !tab.detached) enterMain(systemDragged); });
   });
   header.addEventListener('dragend', e => endSystemDrag(e));
+  // Shown and in use when clicked, as the pointer drag's press does elsewhere. On a click, not the press: changing the
+  // page as the press starts can cancel the system's drag, and a drag ends with no click.
+  header.addEventListener('click', e => {
+    const at = targetOf(e);
+    if (at.closest('button, input') || (header.classList.contains(STRIP_TAB) && at.closest(PANE_HEADER))) return;
+    focusTab(tab);
+  });
 }
 
 /**
@@ -1434,6 +1620,8 @@ const ZONE_LABELS = { left: 'Split left', right: 'Split right', top: 'Split up',
  * @param {HTMLElement} header
  */
 function wireDrag(tab, header) {
+  // A team member's terminal stays where its run's page puts it: resized, never moved.
+  if (tab.team) return;
   if (systemDrag) return wireSystemDrag(tab, header);
   header.addEventListener('pointerdown', e => {
     // A terminal in a window of its own has no layout to be dragged in.
@@ -1456,6 +1644,8 @@ function trackDrag(tab, header, e) {
   /** @type {Drop | null} */
   let drop = null;
   let outside = false;
+  /** Where the terminal was as the drag began: a fifth of it out of there, and over nowhere else to land, it goes out. */
+  const from = /** @type {TabView} */ (tab.view).el.getBoundingClientRect();
   followDrag(header, e, {
     // A lone terminal can go nowhere but out into a window of its own; that works too.
     begin: () => beginDrag(tab, e),
@@ -1463,6 +1653,7 @@ function trackDrag(tab, header, e) {
       // Out of the main window (its picture follows the pointer there): let go, it opens in a window of its own.
       outside = followsPicture && outOfWindow(x, y);
       drop = outside ? null : findDropTarget(tab, x, y);
+      if (!outside && !drop && !tab.detached && movedOut(from, x - e.clientX, y - e.clientY)) drop = { target: tab, zone: ZONE.window, rect: openingAt(from, x, y), inPlace: true };
       showDrop(drop);
     },
     end: (commit, screen) => {
@@ -1572,12 +1763,29 @@ function followDrag(header, e, { begin, move, end }) {
  * @param {PanelDrag} drag
  */
 export function wireDragOut(header, panel, drag) {
+  header.addEventListener('pointerdown', e => { if (e.button === 0 && !targetOf(e).closest(CONTROLS)) takeFocus(panel); });
   if (systemDrag) return wireSystemPanelDrag(header, drag);
   header.addEventListener('pointerdown', e => {
     if (e.button !== 0 || panel.ownerDocument !== document || targetOf(e).closest(CONTROLS)) return;
     e.preventDefault();
     trackPanelDrag(header, panel, drag, e);
   });
+}
+
+/**
+ * Where a dragged panel lands now: another dock it's over, however far it went; or out into a window of its own once a
+ * fifth of it has left where it was (over its own dock or nowhere); else nowhere yet.
+ * @param {PanelDrag} drag
+ * @param {DOMRect} from where it was as the drag began
+ * @param {PointerEvent} e the press that began the drag
+ * @param {number} x
+ * @param {number} y
+ * @returns {{ out: boolean, spot: DockSpot | null }}
+ */
+function panelLanding(drag, from, e, x, y) {
+  const found = drag.dockAt(x, y);
+  const out = (!found || found.side === drag.side()) && movedOut(from, x - e.clientX, y - e.clientY);
+  return { out, spot: out ? null : found };
 }
 
 /**
@@ -1596,15 +1804,13 @@ function trackPanelDrag(header, panel, drag, e) {
   let pickedUp = false;
   /** @type {{ x: number, y: number } | null} */
   let last = null;
+  const from = panel.getBoundingClientRect(); // where it was as the drag began (panelLanding)
   /**
-   * Near an edge it docks there, outlined. Anywhere else: out into a window of its own (its picture shows where, on
-   * Windows; an outline elsewhere).
-   * @param {number} x
-   * @param {number} y
+   * Near an edge it docks there, outlined. Out of where it was: the window it goes out into, outlined where it opens (on Windows its picture shows it).
    */
-  const outline = (x, y) => {
+  const outline = () => {
     if (spot && spot.side !== drag.side()) showOutline(spot.zone, ZONE.window, null, spot.label);
-    else showOutline(out && !followsPicture && !outOfWindow(x, y) ? windowOutline(panel, x, y) : null, ZONE.window);
+    else showOutline(out && last && !followsPicture ? openingAt(from, last.x, last.y) : null, ZONE.window);
   };
   followDrag(header, e, {
     begin: () => {
@@ -1615,14 +1821,13 @@ function trackPanelDrag(header, panel, drag, e) {
         if (!live) return;
         pickedUp = true;
         document.body.classList.add(DRAGGING_PANE);
-        if (last) outline(last.x, last.y);
+        outline();
       });
     },
     move: (x, y) => {
-      spot = drag.dockAt(x, y);
-      out = !spot;
+      ({ out, spot } = panelLanding(drag, from, e, x, y));
       last = { x, y };
-      if (pickedUp) outline(x, y);
+      if (pickedUp) outline();
     },
     end: (commit, screen) => {
       live = false;
@@ -1814,7 +2019,8 @@ function landBack(tab, drop) {
     return;
   }
   if (drop.target.wsId !== tab.wsId) moveTab(tab, drop.target.wsId);
-  movePane(tab, drop.target, drop.zone);
+  // Only beside a terminal of its own workspace (a team member can't go into another one: moveTab refused it).
+  if (drop.target.wsId === tab.wsId) movePane(tab, drop.target, drop.zone);
 }
 
 /**
@@ -1956,6 +2162,18 @@ function windowOutline(el, x, y, fullSize = false) {
 }
 
 /**
+ * The window a terminal or panel dragged out opens in, let go at x, y: its size, where it opens (on Windows where its
+ * picture is, held where the pointer took it; elsewhere just before the pointer, js/windows.js).
+ * @param {DOMRect} from its place as the drag began (its size)
+ * @param {number} x
+ * @param {number} y
+ */
+function openingAt(from, x, y) {
+  const at = followsPicture ? { x: x - grip.x, y: y - grip.y } : { x: x - OFFSET_PX, y: y - OFFSET_PX };
+  return new DOMRect(at.x, at.y, from.width, from.height);
+}
+
+/**
  * At the app window's very edge (or past it): where a dragged thing goes out into a window of its own.
  * @param {number} x
  * @param {number} y
@@ -1989,7 +2207,8 @@ function showDrop(drop) {
     }
   }
   // A terminal going out into a window of its own shows its picture in the outline.
-  showOutline(drop?.rect ?? null, drop?.zone ?? ZONE.center, drop?.zone === ZONE.window && drop.target === dragged ? shot : null);
+  // On Windows the dragged picture is the window's preview: an outline over it would only blur its edges.
+  showOutline(drop?.inPlace && followsPicture ? null : drop?.rect ?? null, drop?.zone ?? ZONE.center, drop?.zone === ZONE.window && drop.target === dragged && !drop.inPlace ? shot : null);
 }
 
 /**
@@ -2020,6 +2239,7 @@ function showOutline(r, zone, picture = null, label = ZONE_LABELS[zone]) {
   // Shown afresh, it's at its place at once rather than sliding from where it was last.
   const appearing = !dropPreview.classList.contains(VISIBLE);
   dropPreview.classList.toggle(PLACING, appearing);
+  dropPreview.classList.toggle(FOLLOWS, zone === ZONE.window);
   Object.assign(dropPreview.style, { left: `${box.x}px`, top: `${box.y}px`, width: `${box.w}px`, height: `${box.h}px` });
   /** @type {Element} */ (dropPreview.firstElementChild).textContent = label;
   dropPreview.classList.add(VISIBLE);
@@ -2043,14 +2263,7 @@ function movePane(source, target, zone) {
   if (zone === ZONE.center) {
     if (groupOf(ws, source.id) && groupOf(ws, source.id) === groupOf(ws, target.id)) return;
     detachLeaf(ws, source.id);
-    const group = groupOf(ws, target.id);
-    if (group) {
-      group.items.splice(group.items.findIndex(i => i.tabId === target.id) + 1, 0, leaf);
-      group.active = source.id;
-    } else {
-      const targetLeaf = /** @type {LeafNode} */ (findLeaf(ws, target.id));
-      ws.root = replaceNode(ws.root, targetLeaf, { kind: NODE.tabs, items: [targetLeaf, leaf], active: source.id });
-    }
+    joinAsTab(ws, /** @type {LeafNode} */ (findLeaf(ws, target.id)), leaf);
   } else {
     // Leaving its own group, the pane goes beside what's left of the group.
     const rest = detachLeaf(ws, source.id);
@@ -2078,23 +2291,12 @@ function movePane(source, target, zone) {
  * @param {Tab} tab
  */
 export function noteOutput(tab) {
-  if (tab.wsId === state.activeId || tab.attention || Date.now() < (tab.quietUntil ?? 0)) return;
+  const quietNow = isQuiet(tab);
+  if (tab.wsId === state.activeId || tab.attention || quietNow) return;
   // An agent that reports (hooks, or Claude Code's poll) redraws its screen on its own: what it has to say comes in the
   // notification center, not from new output. One that doesn't report keeps the dot, and a shell back at its prompt
   // after the agent exited gets it at once.
   if (runsClaude(tab)) return;
   tab.attention = true;
-  emit(EVENTS.tab, tab);
-}
-
-/**
- * An agent reported in. The first report after it starts takes back the dot its own start drew: a resumed Claude Code
- * draws its screen for a few seconds before its hooks say it's there, longer than a new terminal's quiet start.
- * @param {Tab} tab
- * @param {boolean} reportedBefore whether its agent was already reporting before this report
- */
-export function agentReported(tab, reportedBefore) {
-  if (reportedBefore || !runsClaude(tab) || !tab.attention) return;
-  tab.attention = false;
   emit(EVENTS.tab, tab);
 }

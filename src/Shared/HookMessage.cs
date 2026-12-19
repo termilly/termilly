@@ -1,3 +1,6 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
 namespace Termilly.Shared;
 
 /// <summary>
@@ -18,6 +21,12 @@ internal static class HookMessage
     /// <summary>The longest background command passed on (its row shows the start; its output file has the rest).</summary>
     public const int MaxTaskCommand = 300;
 
+    /// <summary>
+    /// The longest command passed on while the agent asks to run it (the permission dialog shows it whole): a cut
+    /// command would show something else than what runs, so a longer one is dropped and the dialog shows the screen.
+    /// </summary>
+    public const int MaxAskedCommand = 20000;
+
     /// <summary>The most folders passed for one shell command.</summary>
     public const int MaxFolders = 10;
 
@@ -31,12 +40,16 @@ internal static class HookMessage
         public const string Tool = "tool";
         public const string Message = "message";
         public const string Reason = "reason";
+        // Stop: the whole last reply, when the message had to be cut.
+        public const string Reply = "reply";
         public const string Target = "target";
         public const string File = "file";
         public const string Cwd = "cwd";
         public const string Dirs = "dirs";
         // SessionStart: the folder the session belongs to, as its shell sees it (also on a server), for resuming it.
         public const string Folder = "folder";
+        // SessionStart: why it started (SessionSources), so a session the agent switched to is told from another agent's.
+        public const string Source = "source";
         // UserPromptSubmit: what the user sent, for My prompts (kept in Termilly's own encrypted history).
         public const string Prompt = "prompt";
         // Which agent sent it (AgentKinds); a message without one is Claude Code's, as all were before Codex.
@@ -69,6 +82,16 @@ internal static class HookMessage
         public const string Cost = "cost";
         public const string Usd = "usd";
         public const string DurationMs = "durationMs";
+        public const string Model = "model";
+        /// <summary>The status line's effort level (EffortLevels).</summary>
+        public const string Effort = "effort";
+
+        // A server's Claude account (Account): its organization, how it pays, its plan, and the machine it runs on.
+        public const string Account = "account";
+        public const string Org = "org";
+        public const string Billing = "billing";
+        public const string Plan = "plan";
+        public const string Machine = "machine";
 
         // An edit.
         public const string Edit = "edit";
@@ -94,9 +117,30 @@ internal static class HookReplies
     public const string Unknown = "{\"ok\":false}";
     /// <summary>Known, and please send the edit itself (the change preview's "full edit" mode).</summary>
     public const string SendEdit = "{\"ok\":true,\"send\":\"edit\"}";
+    /// <summary>Known, and the terminal allows everything: the hook tells Claude Code to run what it asks for.</summary>
+    public const string Allow = "{\"ok\":true,\"allow\":true}";
 
     public const string OkMark = "\"ok\":true";
     public const string SendEditMark = "\"send\":\"edit\"";
+    public const string AllowMark = "\"allow\":true";
+
+    private const string ContextField = "context";
+
+    /// <summary>Known, with a text for the agent to read besides the user's prompt (its guides).</summary>
+    public static string WithContext(string text) => new JsonObject { ["ok"] = true, [ContextField] = text }.ToJsonString();
+
+    /// <summary>The text for the agent in a reply; null when it has none.</summary>
+    public static string? ContextOf(string? reply)
+    {
+        try
+        {
+            return reply is not null && JsonNode.Parse(reply) is JsonObject fields && fields[ContextField] is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
 }
 
 /// <summary>How long each side of the pipe waits.</summary>
@@ -104,6 +148,12 @@ internal static class PipeTimeouts
 {
     /// <summary>A hook gives up on the app after this: an agent must never wait on Termilly.</summary>
     public static readonly TimeSpan Hook = TimeSpan.FromSeconds(1);
+    /// <summary>The page gives an agent's guides within this, so its hook still gets its answer in time.</summary>
+    public static readonly TimeSpan HookGuides = TimeSpan.FromMilliseconds(700);
+    /// <summary>An agent without hooks asks for its guides once, before it starts: it waits a little longer.</summary>
+    public static readonly TimeSpan StartGuides = TimeSpan.FromMilliseconds(1800);
+    /// <summary>The page gives those within this.</summary>
+    public static readonly TimeSpan PageStartGuides = TimeSpan.FromMilliseconds(1500);
     /// <summary>An edit carries whole files.</summary>
     public static readonly TimeSpan Edit = TimeSpan.FromSeconds(3);
     /// <summary>The app reads a message's line within this.</summary>
@@ -116,11 +166,13 @@ internal static class PipeTimeouts
     public static readonly TimeSpan Asking = TimeSpan.FromHours(1);
     /// <summary>An agent's question in the notification center waits for the user a working day.</summary>
     public static readonly TimeSpan Question = TimeSpan.FromHours(8);
+    /// <summary>An agent lets a call to Termilly's MCP server take this long: a question outlasts its own wait a little.</summary>
+    public static readonly TimeSpan QuestionTool = Question + TimeSpan.FromSeconds(10);
 
     /// <summary>How long a call to <paramref name="method"/> may take.</summary>
     public static TimeSpan ForApi(string? method) => method switch
     {
-        ApiMethods.Send or ApiMethods.Snippet or ApiMethods.Wait or ApiMethods.Ask or ApiMethods.AgentAsk => ApiWaiting,
+        ApiMethods.Send or ApiMethods.Snippet or ApiMethods.Wait or ApiMethods.Ask or ApiMethods.AgentAsk or ApiMethods.WorkerStart => ApiWaiting,
         ApiMethods.TaskAsk => Asking,
         ApiMethods.Notify => Question,
         _ => Api,
@@ -134,6 +186,10 @@ internal static class TerminalEnvironment
     public const string PaneId = "TERMILLY_PANE_ID";
     /// <summary>The named pipe of the Termilly window that owns the terminal.</summary>
     public const string Pipe = "TERMILLY_PIPE";
+    /// <summary>Set in an agent team member's terminal: its MCP server offers the team tools (Termilly.Agent/Mcp.cs).</summary>
+    public const string TeamMember = "TERMILLY_TEAM";
+    /// <summary>Set in a worker's terminal to the terminal that started it: its MCP server offers report_back and ask_parent (Termilly.Agent/Mcp.Workers.cs).</summary>
+    public const string Worker = "TERMILLY_WORKER";
     /// <summary>The run out of sight an MCP server serves: it offers only ask_permission, for that run (Termilly.Agent/Mcp.cs).</summary>
     public const string Run = "TERMILLY_RUN";
     /// <summary>Claude Code settings file holding Termilly's hooks; the shim passes it with --settings.</summary>
@@ -156,6 +212,17 @@ internal static class AgentFiles
     public const string ClaudeSettings = "claude-settings.json";
     /// <summary>Termilly's MCP server (--mcp-config), next to the settings.</summary>
     public const string ClaudeMcp = "claude-mcp.json";
+    /// <summary>GitHub Copilot's plugin of Termilly's hooks (--plugin-dir): a folder next to the settings.</summary>
+    public const string CopilotPlugin = "copilot-plugin";
+    /// <summary>Termilly's MCP server for GitHub Copilot (--additional-mcp-config), next to the settings.</summary>
+    public const string CopilotMcp = "copilot-mcp.json";
+    /// <summary>The guides of agents without hooks, a file for each terminal (Termilly.Agent/Agents/GuidesFile.cs): a folder next to the settings.</summary>
+    public const string Guides = "guides";
+    private const string GuidesExtension = ".md";
+
+    /// <summary>A terminal's file in the guides' folder; null for an id that's no plain file name (a saved window's ids are read from a file).</summary>
+    public static string? GuidesFile(string folder, string pane) =>
+        pane.Length > 0 && pane.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_') ? Path.Combine(folder, pane + GuidesExtension) : null;
 }
 
 /// <summary>

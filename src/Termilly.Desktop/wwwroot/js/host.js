@@ -64,6 +64,12 @@ function dispatch(message) {
 }
 
 /**
+ * A message taken as if the host sent it: only the test driver's t.fromHost uses it, for the one step a test can't take
+ * in the app itself (picking a file in the system's dialog).
+ */
+export const receiveFromHost = dispatch;
+
+/**
  * Sends the host a message: one of PAGE, with what that message carries.
  * @template {keyof PageMessages} K
  * @param {K} type
@@ -100,6 +106,24 @@ export function request(type, payload) {
   return new Promise(resolve => {
     pending.set(requestId, resolve);
     send(type, /** @type {PageMessages[K]} */ ({ ...payload, requestId }));
+  });
+}
+
+/**
+ * Like request, with files the user dropped (Windows: the host gets their paths, see sendWithFiles). Resolves with the
+ * answer; with no web view to carry the files, with nothing.
+ * @template {keyof PageMessages} K
+ * @param {K} type
+ * @param {PageMessages[K]} payload
+ * @param {FileList | File[]} files
+ * @returns {Promise<any>}
+ */
+export function requestWithFiles(type, payload, files) {
+  if (!webview) return Promise.resolve(null);
+  const requestId = `r${++requests}`;
+  return new Promise(resolve => {
+    pending.set(requestId, resolve);
+    sendWithFiles(type, /** @type {PageMessages[K]} */ ({ ...payload, requestId }), files);
   });
 }
 

@@ -85,24 +85,82 @@ public sealed class CodexUsageTests : IDisposable
             {"models":[
               {"slug":"gpt-6-astra","display_name":"GPT-6-Astra","visibility":"list","priority":2},
               {"slug":"gpt-reserve","display_name":"GPT-Reserve","visibility":"hide","priority":1},
-              {"slug":"gpt-6.1-sol","display_name":"GPT-6.1-Sol","description":"Workhorse","visibility":"list","priority":1}
+              {"slug":"gpt-6.1-sol","display_name":"GPT-6.1-Sol","description":"Workhorse","visibility":"list","priority":1,
+               "default_reasoning_level":"medium","supported_reasoning_levels":[{"effort":"low","description":"Fast"},{"effort":"medium"},{"effort":"ultra"}]}
             ]}
             """);
         var models = CodexModels.Read(_dir);
         Assert.Equal(["gpt-6.1-sol", "gpt-6-astra"], models.Select(m => m.Slug));
         Assert.Equal("Workhorse", models[0].Description);
+        Assert.Equal(["low", "medium", "ultra"], models[0].Efforts);
+        Assert.Equal("medium", models[0].DefaultEffort);
+        Assert.Empty(models[1].Efforts); // a model that lists none has no effort to pick
+        Assert.Null(models[1].DefaultEffort);
         Assert.Empty(CodexModels.Read(Path.Combine(_dir, "missing")));
     }
 
     [Fact]
     public void A_new_session_starts_with_configs_model_else_the_first_listed()
     {
-        IReadOnlyList<CodexModel> models = [new("gpt-6.1-sol", "GPT-6.1-Sol", null), new("gpt-6-astra", "GPT-6-Astra", null)];
+        IReadOnlyList<CodexModel> models = [new("gpt-6.1-sol", "GPT-6.1-Sol", null, [], null), new("gpt-6-astra", "GPT-6-Astra", null, [], null)];
         Assert.Equal("gpt-6.1-sol", CodexModels.Default(models, _dir)); // no config.toml
         File.WriteAllText(Path.Combine(_dir, "config.toml"), "approval_policy = \"never\"\n\n[profiles.fast]\nmodel = \"gpt-5.6-luna\"\n");
         Assert.Equal("gpt-6.1-sol", CodexModels.Default(models, _dir)); // a profile's model isn't the default
         File.WriteAllText(Path.Combine(_dir, "config.toml"), "model = \"gpt-6-astra\"\n[profiles.fast]\nmodel = \"gpt-5.6-luna\"\n");
         Assert.Equal("gpt-6-astra", CodexModels.Default(models, _dir));
         Assert.Null(CodexModels.Default([], Path.Combine(_dir, "missing")));
+    }
+
+    [Fact]
+    public void A_new_session_starts_with_configs_effort_when_it_says_one()
+    {
+        Assert.Null(CodexModels.DefaultEffort(_dir)); // no config.toml
+        File.WriteAllText(Path.Combine(_dir, "config.toml"), "model = \"gpt-6-astra\"\nmodel_reasoning_effort = \"high\"\n[profiles.fast]\nmodel_reasoning_effort = \"low\"\n");
+        Assert.Equal("high", CodexModels.DefaultEffort(_dir));
+        File.WriteAllText(Path.Combine(_dir, "config.toml"), "[profiles.fast]\nmodel_reasoning_effort = \"low\"\n");
+        Assert.Null(CodexModels.DefaultEffort(_dir)); // a profile's effort isn't the default
+    }
+
+    [Fact]
+    public void A_new_session_starts_with_what_Termillys_profile_file_says_over_configs()
+    {
+        IReadOnlyList<CodexModel> models = [new("gpt-6.1-sol", "GPT-6.1-Sol", null, [], null)];
+        File.WriteAllText(Path.Combine(_dir, "config.toml"), "model = \"gpt-6-astra\"\nmodel_reasoning_effort = \"high\"\n");
+        File.WriteAllText(Path.Combine(_dir, "termilly.config.toml"), "# ours\nline=1\n\n[hooks.state]\nmodel = \"not-this\"\n");
+        Assert.Equal("gpt-6-astra", CodexModels.Default(models, _dir)); // the file says none: config's
+        Assert.Equal("high", CodexModels.DefaultEffort(_dir));
+        File.WriteAllText(Path.Combine(_dir, "termilly.config.toml"), "# ours\nline=1\nmodel = \"gpt-6.2-sol\"\nmodel_reasoning_effort = \"low\"\n\n[hooks.state]\n");
+        Assert.Equal("gpt-6.2-sol", CodexModels.Default(models, _dir));
+        Assert.Equal("low", CodexModels.DefaultEffort(_dir));
+    }
+
+    [Fact]
+    public void A_picked_model_and_effort_are_saved_where_Codex_saves_its_own_pick()
+    {
+        var path = Path.Combine(_dir, "termilly.config.toml");
+        Assert.False(CodexStartSettings.Save("gpt-6.2-sol", "high", _dir)); // no file of Termilly's: Codex doesn't run with it
+        Assert.False(File.Exists(path));
+
+        const string tables = "\n[hooks.state]\ntrusted_hash = \"sha256:44ce\"\n";
+        File.WriteAllText(path, "# ours\nline=1\n" + tables);
+        Assert.True(CodexStartSettings.Save("gpt-6.2-sol", "high", _dir));
+        Assert.Equal("# ours\nline=1\nmodel = \"gpt-6.2-sol\"\nmodel_reasoning_effort = \"high\"\n" + tables, File.ReadAllText(path));
+
+        // The next pick takes their place; a model with no effort of its own leaves none.
+        Assert.True(CodexStartSettings.Save("gpt-6.3-astra", "low", _dir));
+        Assert.Equal("# ours\nline=1\nmodel = \"gpt-6.3-astra\"\nmodel_reasoning_effort = \"low\"\n" + tables, File.ReadAllText(path));
+        Assert.True(CodexStartSettings.Save("gpt-6.1-terra", null, _dir));
+        Assert.Equal("# ours\nline=1\nmodel = \"gpt-6.1-terra\"\n" + tables, File.ReadAllText(path));
+        Assert.Equal("gpt-6.1-terra", CodexModels.Default([], _dir));
+    }
+
+    [Fact]
+    public void A_pick_that_is_no_models_name_is_not_saved()
+    {
+        var path = Path.Combine(_dir, "termilly.config.toml");
+        File.WriteAllText(path, "# ours\n");
+        Assert.False(CodexStartSettings.Save("x\"\nevil = 1", "high", _dir));
+        Assert.False(CodexStartSettings.Save("gpt-6.2-sol", "hi gh", _dir));
+        Assert.Equal("# ours\n", File.ReadAllText(path));
     }
 }

@@ -9,7 +9,62 @@ globalThis.window = /** @type {any} */ ({ addEventListener() {}, external: { rec
 globalThis.document = /** @type {any} */ ({ documentElement: { dataset: {} }, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] });
 globalThis.localStorage = /** @type {any} */ ({ getItem: () => null, setItem() {} });
 globalThis.addEventListener = () => {};
-const { readMenu, menuKey, keyedByWhatShows, previewLines, cardHtml, PROMPT_START } = await import('../../src/Termilly.Desktop/wwwroot/js/compactcard.js');
+const { readMenu, copilotMenu, menuKey, keyedByWhatShows, previewLines, cardHtml, stepPointedIn, PROMPT_START } = await import('../../src/Termilly.Desktop/wwwroot/js/compactcard.js');
+const { questionMenu } = await import('../../src/Termilly.Desktop/wwwroot/js/compactaskmenu.js');
+
+test('Copilot path access displays its single selected choice and keys it to the requested path', () => {
+  const path = 'D:\\Development\\termilly';
+  const rows = [
+    ' ┃Path confirmation (1 remaining)', '', '╭────────────────╮',
+    '│ Allow path access │', '│ ──────────────── │',
+    '│ This action may read the following path outside the paths currently allowed for this session. │',
+    '│ ╭────────────────╮ │', `│ │ ${path} │ │`, '│ ╰────────────────╯ │',
+    '│ Read access covers this directory and its descendants: │',
+    `│ │ ${path} │ │`, '│ Do you want to allow this? │', '',
+    '│ ❯ 1. Yes │',
+    '│ ↑/↓ to navigate · pgup/pgdn to scroll · enter to select · esc to cancel │',
+    '╰────────────────╯', '',
+  ];
+  const menu = copilotMenu(rows);
+  assert.equal(menu.title, 'Allow path access');
+  assert.deepEqual(menu.choices, [{ key: '1', label: 'Yes', detail: '', picked: true }]);
+  assert.ok(menu.context.includes(path));
+  assert.notEqual(menuKey(menu), menuKey(copilotMenu(rows.map(row => row.replace(path, 'C:\\other')))));
+  assert.equal(copilotMenu(rows.map(row => row.replace('❯ 1.', '1.'))), null);
+  assert.equal(copilotMenu([...rows, '❯ ']), null);
+  assert.equal(copilotMenu(['Other menu', '> 1. Yes', 'enter to select · esc to cancel']), null);
+});
+
+test('a Copilot dialog too tall to show whole says it takes no answer yet; paged to its end, it does', () => {
+  const rows = more => [
+    '╭────╮', '│ Allow path access │', '│ Check worktree and recent commits │', '│ │ D:/Development/termilly │ │',
+    ...(more ? [`│ ↓ ${more} below · pgdn/space to view before approving │`] : ['│ │ D:/other │ │']),
+    '│ Do you want to allow this? │', '│ ❯ 1. Yes │', '│   2. Yes, and remember these paths for this session │', '│   3. No (Esc) │',
+    '│ ↑/↓ to navigate · pgup/pgdn to scroll · enter to select · esc to cancel │', '╰────╯',
+  ];
+  assert.equal(copilotMenu(rows('3 more lines'))?.blocked, true);
+  assert.equal(copilotMenu(rows('1 more line'))?.blocked, true);
+  assert.equal(copilotMenu(rows(''))?.blocked, undefined);
+  assert.deepEqual(copilotMenu(rows('3 more lines'))?.choices.map(c => c.label), ['Yes', 'Yes, and remember these paths for this session', 'No (Esc)']);
+});
+
+test('Copilot keys arbitrary dialogs to their contents, independent of pointer movement', () => {
+  const rows = [
+    '╭────╮', '│ Inspect repository │', '│ Full-script review required │',
+    '│ ╭────╮ │', '│ │ Get-ChildItem | Select-Object Name │ │', '│ ╰────╯ │',
+    '│ Run this? │', '│ ❯ 1. Yes │', '│   2. No, and tell Copilot │',
+    '│      what to do differently │', '│ ↑/↓ to navigate · enter to select · esc to cancel │', '╰────╯',
+  ];
+  const menu = copilotMenu(rows);
+  assert.deepEqual(menu.context, ['Full-script review required', 'Get-ChildItem | Select-Object Name', 'Run this?']);
+  assert.equal(menu.choices[1].detail, 'what to do differently');
+  const move = rows.map(row => row.replace('❯ 1.', '  1.').replace('  2.', '❯ 2.'));
+  assert.equal(menuKey(menu), menuKey(copilotMenu(move)));
+  assert.notEqual(menuKey(menu), menuKey(copilotMenu(move.map(row => row.replace('Name', 'Mode')))));
+  assert.equal(copilotMenu(rows.slice(1)), null);
+  assert.equal(copilotMenu(rows.slice(0, -1)), null);
+  assert.equal(copilotMenu(rows.map(row => row.replace('2.', '3.'))), null);
+});
 
 test('a Claude Code permission prompt: its question, the command, and its three choices', () => {
   const menu = readMenu([
@@ -137,6 +192,17 @@ test('a menu keeps its key while the pointer moves, and another question gets an
   assert.equal(menuKey({ ...menu, asked: 1 }), menuKey({ ...at(2), asked: 1 }));
 });
 
+test('a menu keeps its key while Claude Code counts down to blocking it (auto mode), so a Preview open meanwhile still answers', () => {
+  const at = time => readMenu(['──────────', ' Bash command', ' rm -rf build', '',
+    ` ⚠ Claude Code will automatically block this request in ${time}, to avoid holding`, ' up an unattended session', '',
+    'Do you want to proceed?', '> 1. Yes', '  2. No']);
+  assert.equal(menuKey(/** @type {any} */ (at('1:13'))), menuKey(/** @type {any} */ (at('1:12'))));
+  assert.equal(menuKey(/** @type {any} */ (keyedByWhatShows({ .../** @type {any} */ (at('0:59')), whole: null }, ['Bash', null]))),
+    menuKey(/** @type {any} */ (keyedByWhatShows({ .../** @type {any} */ (at('0:58')), whole: null }, ['Bash', null]))), 'a prompt cut at the top too');
+  const other = readMenu(['──────────', ' Bash command', ' rm -rf dist', '', 'Do you want to proceed?', '> 1. Yes', '  2. No']);
+  assert.notEqual(menuKey(/** @type {any} */ (at('1:13'))), menuKey(/** @type {any} */ (other)));
+});
+
 test('a menu is known by all its prompt says, not only the lines the card shows; one whose start is off the screen has no key', () => {
   const prompt = command => ['────────────────────', 'Bash command', command, ...Array.from({ length: 13 }, (_, i) => `# line ${i}`), '', 'Do you want to proceed?', '> 1. Yes', '  2. No'];
   assert.notEqual(menuKey(readMenu(prompt('rm -rf a'))), menuKey(readMenu(prompt('rm -rf b'))));
@@ -233,6 +299,14 @@ test('the preview has all the prompt says; a question without one has its title 
   assert.match(cardHtml(/** @type {any} */ (menu), 'Claude', { open: 'o', preview: 'p' }), /class="p"[^>]*>Preview</);
 });
 
+test("a permission whose prompt wasn't read off the screen gets Allow and Deny, as the notification center has", () => {
+  const classes = { open: 'o', preview: 'p', allow: 'a', deny: 'd' };
+  const html = cardHtml(null, 'Claude', classes, '<button class="all">All</button>', true);
+  assert.match(html, /<button class="cv-choice a">Allow<\/button><button class="all">All<\/button><button class="cv-choice d">Deny<\/button><button class="o">Open terminal<\/button>/);
+  // Not a permission: as it was.
+  assert.equal(cardHtml(null, 'Claude', classes), '<div class="cv-card"><div class="cv-question">Claude needs you</div><div class="cv-choices"><button class="o">Open terminal</button></div></div>');
+});
+
 test('blank lines inside a command do not end the prompt where a rule starts it', () => {
   const prompt = command => ['─'.repeat(20), 'Bash command', command, '', '', 'echo done', '', 'Do you want to proceed?', '> 1. Yes', '  2. No'];
   assert.notEqual(menuKey(readMenu(prompt('rm -rf a'))), menuKey(readMenu(prompt('rm -rf b'))));
@@ -251,4 +325,217 @@ test('a prompt with its question above a gap still says what it asks: the neares
   ]);
   assert.equal(menu?.title, 'Allow the termilly MCP server to run tool "list_tasks"?');
   assert.deepEqual(menu?.choices.map(c => c.label), ['Allow', 'Allow for this session', 'Cancel']);
+});
+
+test('the countdown keeps the key steady when the terminal wraps its time onto the next line', () => {
+  const at = time => readMenu(['──────────', ' Bash command', ' rm -rf build', '',
+    ' ⚠ Claude Code will automatically block this request in', ` ${time}, to avoid holding up an unattended session`, '',
+    'Do you want to proceed?', '> 1. Yes', '  2. No']);
+  assert.equal(menuKey(/** @type {any} */ (at('1:13'))), menuKey(/** @type {any} */ (at('1:12'))));
+});
+
+test('a choice picked in a Preview opened while the agent still drew its menu answers the same question, not another', async () => {
+  const { stillAsks } = await import('../../src/Termilly.Desktop/wwwroot/js/compactcard.js');
+  const menu = (/** @type {string[]} */ choices, asked = 1) => /** @type {any} */ ({ ...readMenu(['──────────', 'Do you want to proceed?',
+    ...choices.map((c, i) => `${i ? ' ' : '>'} ${i + 1}. ${c}`)]), asked });
+  const drawing = menu(['Yes', 'Yes, and always allow', 'Yes, and switch to auto mode']);
+  const drawn = menu(['Yes', 'Yes, and always allow', 'Yes, and switch to auto mode', 'No']);
+  assert.ok(stillAsks(drawn, drawing, '1'), 'the rest of its choices drawn since');
+  assert.ok(stillAsks(drawn, drawn, '4'), 'the very menu');
+  assert.ok(!stillAsks(menu(['Yes', 'No'], 2), drawing, '1'), 'the next question, though Yes is 1 there too');
+  assert.ok(!stillAsks(menu(['No', 'Yes']), drawing, '1'), 'its 1 says something else now');
+  assert.ok(!stillAsks(drawn, drawing, '4'), 'a choice the Preview didn\'t show');
+  assert.ok(!stillAsks(null, drawing, '1'), 'no question any more');
+});
+
+test('a command that itself says "request in" and a time is another question when that time differs', () => {
+  const asks = time => readMenu(['──────────', ' Bash command', ` echo "retry the request in ${time}"`, '',
+    'Do you want to proceed?', '> 1. Yes', '  2. No']);
+  assert.notEqual(menuKey(/** @type {any} */ (asks('1:13'))), menuKey(/** @type {any} */ (asks('1:12'))));
+});
+
+test('a Preview\'s choice doesn\'t answer the next question of the same call, though its choices read the same', async () => {
+  const { stillAsks } = await import('../../src/Termilly.Desktop/wwwroot/js/compactcard.js');
+  const question = (/** @type {string} */ title, /** @type {string[]} */ choices) => /** @type {any} */ ({ ...readMenu(['──────────',
+    title, ...choices.map((c, i) => `${i ? ' ' : '>'} ${i + 1}. ${c}`)]), asked: 1 });
+  const first = question('Which database?', ['Yes', 'No']);
+  assert.ok(!stillAsks(question('Run the migrations?', ['Yes', 'No', 'Type something']), first, '1'));
+});
+
+// Claude Code 2.1.345 draws a row of its own under a question's choices where the user types an answer.
+const TYPED_ANSWER_SCREEN = [
+  '────────────────────────────────────────────────────────────',
+  ' [ ] Indentation',
+  '',
+  '  Do you prefer tabs or spaces for indentation?',
+  '  > 1. Tabs',
+  '       Indent with tab characters.',
+  '    2. Spaces',
+  '       Indent with space characters.',
+  '    3. Type something else',
+  '',
+  '  ↑/↓ to navigate · enter to select · esc to cancel',
+];
+
+test('a question\'s "Type something else" row is where an answer is typed, not a choice', () => {
+  const menu = readMenu(TYPED_ANSWER_SCREEN);
+  assert.deepEqual(menu?.choices.map(c => c.label), ['Tabs', 'Spaces']);
+  assert.equal(menu?.typed, '3');
+});
+
+test('a question from the session file: its typed answer comes after its choices, with several picks too', () => {
+  const options = [{ label: 'Tabs', description: null }, { label: 'Spaces', description: null }];
+  assert.equal(questionMenu({ question: 'Tabs or spaces?', header: null, multi: false, options }).typed, '3');
+  assert.equal(questionMenu({ question: 'Which ones?', header: null, multi: true, options }).typed, '3');
+});
+
+test('the card has a box for a typed answer, with the key that starts it', () => {
+  const html = cardHtml(/** @type {any} */ (readMenu(TYPED_ANSWER_SCREEN)), 'Claude', { open: 'o', preview: 'p' });
+  assert.match(html, /<kbd>3<\/kbd><input class="cv-typed-input"[^>]*data-typed="3"[^>]*placeholder="Type something else"/);
+  assert.doesNotMatch(html, /data-choice="3"/);
+});
+
+test('a menu without a typed answer has no box', () => {
+  const menu = readMenu(['Run it?', '', '> 1. Yes', '  2. No', '', 'Esc to cancel']);
+  assert.equal(menu?.typed, undefined);
+  assert.doesNotMatch(cardHtml(/** @type {any} */ (menu), 'Claude', { open: 'o', preview: 'p' }), /cv-typed/);
+});
+
+test('a choice that only starts like the typed-answer row stays a choice', () => {
+  const menu = readMenu(['Which way?', '', '> 1. Type something manually', '  2. Pick from a list', '', 'Esc to cancel']);
+  assert.deepEqual(menu?.choices.map(c => c.key), ['1', '2']);
+  assert.equal(menu?.typed, undefined);
+});
+
+test('Enter in the typed-answer box is the box\'s, not a dialog\'s (the notification center\'s Preview shows it too)', () => {
+  const html = cardHtml(/** @type {any} */ (readMenu(TYPED_ANSWER_SCREEN)), 'Claude', { open: 'o', preview: 'p' });
+  assert.match(html, /<div class="cv-typed" data-no-enter>/);
+});
+
+// A question with several picks, as Claude Code 2.1.339 draws it: a box per choice, then a row that goes on to the
+// next question ("Next") or, for its only question, sends the answers ("Submit").
+const MULTI_SCREEN = [
+  '───────────────────────────────────────────────────────────────',
+  '  Ask  Which text ✔   When   Since when   Submit',
+  '  In the Chat view, which text gets dimmer while you type?',
+  '  ❯ 1. [✔] Prompt box text',
+  '           The text you are typing in the input box',
+  '    2. [ ] Chat above',
+  '           The messages already shown above the prompt box',
+  '    3. [ ] Whole terminal',
+  '           Everything on screen',
+  '    4. [ ] Type something else',
+  '       Next',
+  '  ←/→ to switch · Space to toggle · Esc to cancel',
+];
+
+test('a question with several picks: boxes ticked or not, its Next row, its row for a typed answer', async () => {
+  const menu = readMenu(MULTI_SCREEN);
+  assert.equal(menu?.multi, true);
+  assert.deepEqual(menu?.choices.map(c => [c.key, c.label, c.detail, c.checked]), [
+    ['1', 'Prompt box text', 'The text you are typing in the input box', true],
+    ['2', 'Chat above', 'The messages already shown above the prompt box', false],
+    ['3', 'Whole terminal', 'Everything on screen', false],
+  ]);
+  assert.equal(menu?.step, 'Next');
+  assert.equal(menu?.typed, '4');
+  assert.equal(menu?.typedChecked, false);
+});
+
+test('ticking a box makes it another menu, so a card drawn before it can\'t press its keys', () => {
+  const ticked = MULTI_SCREEN.map(row => row.replace('2. [ ]', '2. [✔]'));
+  assert.notEqual(menuKey(/** @type {any} */ (readMenu(ticked))), menuKey(/** @type {any} */ (readMenu(MULTI_SCREEN))));
+});
+
+test('the only question with several picks: its Submit row, with the pointer on it', () => {
+  const menu = readMenu([
+    '───────────────────────────────────────────────────────────────',
+    '  Ask · Fruits',
+    '  Which fruits do you like?',
+    '    1. [ ] Apple',
+    '    2. [✔] Pear',
+    '    3. [ ] Plum',
+    '    4. [ ] Type something else',
+    '  ❯    Submit',
+    '  ↑/↓ to navigate · Enter to confirm · Esc to cancel',
+  ]);
+  assert.deepEqual(menu?.choices.map(c => c.checked), [false, true, false]);
+  assert.equal(menu?.step, 'Submit');
+  assert.equal(menu?.stepPointed, true);
+});
+
+test('the card for several picks: ticked boxes, and a button for the Next row', () => {
+  const html = cardHtml(/** @type {any} */ (readMenu(MULTI_SCREEN)), 'Claude', { open: 'o', preview: 'p' });
+  assert.match(html, /class="cv-choice picked checked"[^>]*aria-pressed="true"[^>]*data-choice="1"/);
+  assert.match(html, /class="cv-choice"[^>]*aria-pressed="false"[^>]*data-choice="2"/);
+  assert.match(html, /<button class="cv-choice cv-step" data-step>Next<\/button>/);
+  assert.doesNotMatch(html, /data-choice="4"/);
+  assert.match(html, /data-typed="4"/);
+});
+
+test('a single pick question\'s card is as before: no boxes, no step', () => {
+  const html = cardHtml(/** @type {any} */ (readMenu(TYPED_ANSWER_SCREEN)), 'Claude', { open: 'o', preview: 'p' });
+  assert.doesNotMatch(html, /aria-pressed|data-step/);
+});
+
+test('a pick answers the question unless it only ticks a box', async () => {
+  const { picksAnswer } = await import('../../src/Termilly.Desktop/wwwroot/js/compactcard.js');
+  assert.equal(picksAnswer(/** @type {any} */ (readMenu(MULTI_SCREEN))), false);
+  assert.equal(picksAnswer(/** @type {any} */ (readMenu(TYPED_ANSWER_SCREEN))), true);
+});
+
+test('a box ticked changes the key of a question whose start is off the screen too', () => {
+  const cut = (/** @type {string[]} */ rows) => menuKey(keyedByWhatShows(/** @type {any} */ ({ ...readMenu(rows), whole: null }), ['AskUserQuestion']));
+  assert.notEqual(cut(MULTI_SCREEN.map(row => row.replace('2. [ ]', '2. [✔]'))), cut(MULTI_SCREEN));
+});
+
+test('a Preview\'s choice doesn\'t press a box ticked or not since it opened', async () => {
+  const { stillAsks } = await import('../../src/Termilly.Desktop/wwwroot/js/compactcard.js');
+  const opened = /** @type {any} */ ({ ...readMenu(MULTI_SCREEN), asked: 1 });
+  const now = /** @type {any} */ ({ ...readMenu(MULTI_SCREEN.map(row => row.replace('2. [ ]', '2. [✔]'))), asked: 1 });
+  assert.ok(!stillAsks(now, opened, '2'));
+  assert.ok(stillAsks(now, opened, '3'));
+});
+
+test('the pointer on Next or Submit is found where the rest of the question has scrolled out of a short terminal', () => {
+  assert.ok(stepPointedIn(['           The text you are typing in the input box', '  ❯    Next', ' ↑ 5 more lines']));
+  assert.ok(stepPointedIn(['│ ❯    Submit │']));
+  assert.ok(!stepPointedIn(['       Next', '  ❯ 1. [ ] Apple']));
+  assert.ok(!stepPointedIn(['❯ Next steps for the build']));
+});
+
+test('the card\'s Next is lit with the pointer on it, and its typed box holds the words already in the row', () => {
+  const menu = /** @type {any} */ ({ ...readMenu(MULTI_SCREEN), stepPointed: true, typedText: 'Fig "ripe"', typedChecked: true });
+  const html = cardHtml(menu, 'Claude', { open: 'o', preview: 'p' });
+  assert.match(html, /<button class="cv-choice cv-step picked" data-step>Next<\/button>/);
+  assert.match(html, /<div class="cv-typed checked"[^>]*><kbd>4<\/kbd><input [^>]*value="Fig &quot;ripe&quot;"/);
+});
+
+test('a Copilot choice wrapped onto a row of its own, at the choices\' indent, is still that choice', () => {
+  const rows = [
+    '╭────╮', '│ Run JavaScript and repository quality checks │', '│ ──────── │',
+    '│ ╭────╮ │', '│ │ npm run check │ │', '│ ╰────╯ │', '│ │',
+    '│ Do you want to run this command? │', '│ │',
+    '│ ❯ 1. Yes │', '│   2. Yes, and don\'t ask again for `npm run` in this repo │', '│   (D:\\Development\\termilly) │',
+    '│   3. No, and tell Copilot what to do differently (Esc to stop) │', '│ │',
+    '│ ↑/↓ to navigate · enter to select · esc to cancel │', '╰────╯',
+  ];
+  const menu = copilotMenu(rows);
+  assert.deepEqual(menu?.choices.map(c => c.label), [
+    'Yes', 'Yes, and don\'t ask again for `npm run` in this repo (D:\\Development\\termilly)',
+    'No, and tell Copilot what to do differently (Esc to stop)',
+  ]);
+  assert.deepEqual(menu?.context, ['npm run check', 'Do you want to run this command?']);
+});
+
+test('in a narrow terminal a Copilot title wrapped over rows is whole, up to the rule under it', () => {
+  const rows = ['╭────╮', '│ Run JavaScript and repository quality │', '│ checks │', '│ ──────────── │', '│ │',
+    '│ ╭────╮ │', '│ │ npm run check │ │', '│ ╰────╯ │', '│ Do you want to run this command? │',
+    '│ ❯ 1. Yes │', '│   2. Yes, and don\'t ask again for │', '│   `npm run` in this repo │',
+    '│   3. No, and tell Copilot what to do │', '│   differently (Esc to stop) │',
+    '│ ↑/↓ to navigate · enter to select · │', '│ esc to cancel │', '╰────╯'];
+  const menu = copilotMenu(rows);
+  assert.equal(menu?.title, 'Run JavaScript and repository quality checks');
+  assert.deepEqual(menu?.context, ['npm run check', 'Do you want to run this command?']);
+  assert.equal(menu?.choices[1].label, 'Yes, and don\'t ask again for `npm run` in this repo');
 });

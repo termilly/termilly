@@ -2,18 +2,17 @@
 // Keeps the plans' 5-hour and weekly limits fresh in the status bar (Settings › Terminal › Status bar › Keep limits
 // up to date): while Termilly is in front and a terminal runs the agent, its limits are asked for once they're old.
 // Codex's cost nothing (its app server says them); Claude's take a tiny Haiku prompt, so they're asked for at most every
-// 15 minutes, and Claude's own replies keep them fresh for free meanwhile (Features/PlanRefresh.cs).
+// 15 minutes (Features/PlanRefresh.cs). That asks the account signed in on this PC: so Claude's are asked for only while
+// a terminal runs Claude on it (on this PC, or a server signed in to the same account; plan.js).
 
 import { PAGE } from './protocol.js';
 import { send } from './host.js';
 import { state, runningAgent, on, EVENTS } from './store.js';
-import { planLimits } from './plan.js';
+import { planLimits, localPlanLimits, refreshedByThisPc } from './plan.js';
 import { MINUTE_MS, SECOND_MS, debounce } from './util.js';
-import { AGENT_KIND } from './constants.js';
+import { agentKind } from './agentkinds.js';
+import { limitsShown } from './statusbarrules.js';
 
-/** How old an agent's limits may get before they're asked for again. */
-/** @type {Readonly<Record<string, number>>} */
-const MAX_AGE_MS = Object.freeze({ [AGENT_KIND.claude]: 15 * MINUTE_MS, [AGENT_KIND.codex]: 5 * MINUTE_MS });
 /** How often the figures' age is looked at, and how soon after an agent starts in a terminal. */
 const CHECK_MS = MINUTE_MS;
 const SOON_MS = 2 * SECOND_MS;
@@ -24,20 +23,26 @@ const asked = new Map();
 /** @param {string} kind */
 const wanted = kind => {
   const a = state.settings.agents;
-  return !!(state.settings.terminal.statusBar !== false && a.integration && a.claudeLimits && a.refreshLimits
-    && (kind === AGENT_KIND.codex ? a.codexUsage : a.claudeUsage));
+  const { usage } = agentKind(kind);
+  return !!(limitsShown(state.settings) && a.integration && a.claudeLimits && a.refreshLimits && usage && a[usage.setting]);
 };
 
-/** The agents running in some terminal now. */
-const agentsRunning = () => new Set([...state.tabs.values()].map(t => runningAgent(t)).filter(Boolean));
+/**
+ * The agents running in some terminal now whose limits the refresh would show: in any terminal, or for one with limits by
+ * account (Claude) in one on the account signed in on this PC.
+ */
+const agentsWaiting = () => new Set([...state.tabs.values()]
+  .filter(t => !agentKind(runningAgent(t)).limits?.byAccount || refreshedByThisPc(t))
+  .map(t => runningAgent(t)).filter(Boolean));
 
 function check() {
   if (!document.hasFocus()) return;
   const now = Date.now();
-  for (const kind of agentsRunning()) {
-    if (!kind || !wanted(kind)) continue;
-    const maxAge = MAX_AGE_MS[kind] ?? MAX_AGE_MS[AGENT_KIND.claude];
-    const came = planLimits(kind)?.at ?? 0;
+  for (const kind of agentsWaiting()) {
+    const limits = kind ? agentKind(kind).limits : null;
+    if (!kind || !limits || !wanted(kind)) continue;
+    const maxAge = limits.maxAgeMs;
+    const came = (limits.byAccount ? localPlanLimits() : planLimits(kind))?.at ?? 0;
     if (now - came < maxAge || now - (asked.get(kind) ?? 0) < maxAge) continue;
     asked.set(kind, now);
     send(PAGE.limitsRefresh, { agent: kind });

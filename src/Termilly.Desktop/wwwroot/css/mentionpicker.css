@@ -1,0 +1,32 @@
+/* Top-layer surfaces stay attached to the owning Chat view in detached windows too. */
+.mention-picker, .mp-dialog {
+  position: fixed; inset: auto; margin: 0; padding: 0; width: min(366px, calc(100vw - 16px));
+  border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--raised);
+  color: var(--text); font: var(--body-size)/1.35 var(--ui-font); box-shadow: var(--shadow-pop); overflow: auto;
+}
+.mention-picker:popover-open, .mp-dialog[open] { display: flex; flex-direction: column; }
+.mention-picker [hidden] { display: none !important; }
+.mp-head, .mp-foot, .mp-actions { display: flex; align-items: center; gap: 6px; padding: 8px 12px; }
+.mp-head { border-bottom: 1px solid var(--border); }
+.mp-head span, .mp-foot, .mp-actions span, .mp-list small { color: var(--muted); font-size: var(--detail-size); }
+.mp-list [data-mention]:hover { background: var(--pressed); }
+.mp-search.btn svg, .mp-filter.pane-btn svg { width: 16px; height: 16px; }
+.mp-search, .mp-foot span { margin-left: auto; }
+.mp-head input { flex: 1; min-width: 0; }
+.mp-title { color: var(--text-strong); font-weight: 600; }
+.mention-picker .mp-clear { align-self: flex-start; margin: 6px 10px 0; color: var(--accent); font-size: var(--detail-size); }
+.mp-list { max-height: min(300px, 44vh); overflow: auto; padding: 5px; }
+.mp-list [data-mention], .mp-list > small { display: block; padding: 9px 10px; border-radius: var(--radius); cursor: default; }
+.mp-list [data-mention] div, .mp-list small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mp-list small { margin-top: 3px; }
+.mp-list .mp-note { color: var(--accent); }
+.mp-foot, .mp-actions { border-top: 1px solid var(--border); }
+.mp-dialog::backdrop { background: rgb(0 0 0 / 24%); }
+.mp-dialog .mp-title { padding: 14px; }
+.mp-dialog input { margin: 0 14px 12px; }
+.mp-tags { display: flex; flex-wrap: wrap; gap: 6px; align-content: flex-start; padding: 3px 14px 14px; overflow: auto; height: 224px; }
+.mp-tags:not(:has(button:not([hidden])))::after { content: "No matching tags"; color: var(--muted); }
+.mp-tags button { border-radius: var(--radius); white-space: normal; height: auto; min-height: 26px; overflow-wrap: anywhere; max-width: 100%; }
+.mp-tags button[aria-pressed=true], .mp-list [data-mention].on { background: color-mix(in srgb, var(--accent) 20%, var(--raised)); border-color: var(--accent); }
+.mp-tags button[aria-pressed=true]::before { content: "✓"; }
+.mp-actions span { margin-right: auto; }

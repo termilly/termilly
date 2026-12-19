@@ -205,6 +205,7 @@ class TmuxSession {
     if (!tab) {
       tab = createTab({ wsId: ws.id, profile: defaultProfile(), name: `${win.name ?? TMUX} ${paneId}` });
       tab.noHistory = true;
+      tab.compactView = undefined; // its agent's session may be on another machine
       tab.virtual = { kind: TMUX, client: this.id, pane: paneId, cols: node.w, rows: node.h };
       this.panes.set(paneId, tab);
       setTimeout(() => this.fill(/** @type {Tab} */ (tab), paneId), FILL_AFTER_MS);

@@ -31,6 +31,25 @@ interface PreviewNode {
 /** A node of a workspace's layout tree. Trees hold only plain data, so they're saved as they are. */
 type LayoutNode = LeafNode | SplitNode | TabsNode | PreviewNode;
 
+/** A file or picture attached to a task: the host keeps it (TaskFiles.cs) under its name, with its size in bytes. */
+interface TaskFile {
+  name: string;
+  size: number;
+  /** How many lines of text it is, when it was made from text (a terminal's output, a long paste). */
+  lines?: number;
+  /** The agent that attached it when it finished, for Review; the user otherwise. */
+  by?: string;
+}
+
+/** Something that happened to a task (js/todohistory.js): when, what (EVENT), who did it when not the user, and a word about it. */
+interface TaskEvent {
+  at: number;
+  what: string;
+  by?: string;
+  /** The file attached, the terminal its output came from, or the issue made. */
+  name?: string;
+}
+
 /** A task in a To do list (js/todo.js). Tags are To do's own; an issue is one made from it on GitHub. */
 interface TodoTask {
   id: string;
@@ -67,6 +86,12 @@ interface TodoTask {
   };
   /** What its run out of sight asks the user for and waits on (js/todoask.js): what the tool would do, and with what. */
   ask?: { verb: string; what: string };
+  /** The files and pictures attached to it. */
+  files?: TaskFile[];
+  /** What happened to it, oldest first. */
+  history?: TaskEvent[];
+  /** The terminal whose output it was made from, and what it was called then. */
+  from?: { tab: string; title: string };
 }
 
 /** A note pinned to a terminal, a host or a workspace (js/notes.js). */
@@ -76,6 +101,13 @@ interface Note {
 }
 
 /** A workspace's own background: BACKGROUND.workspaceKind, with its gradient's name or picture's file. */
+/** The name of what an agent's session works on: its first prompt's first words (js/taskname.js). */
+interface TaskName {
+  /** The session it names, or null when the agent didn't say. */
+  session: string | null;
+  name: string;
+}
+
 interface WorkspaceBackground {
   kind: string;
   gradient?: string;
@@ -85,25 +117,37 @@ interface WorkspaceBackground {
 interface Workspace {
   id: string;
   name: string;
+  /** An agent team run's: its shown terminals, or those hidden (js/teamterminals.js). */
+  team?: { run: string, shown: boolean };
   color: string;
   /** Its folder: where its terminals start. */
   cwd: string | null;
+  /** Where its new agents work (js/worksinrules.js WORKS_IN): this folder, or each in a worktree of its own. None: this folder. */
+  agentsWorkIn?: string;
+  /** The branch its agents' worktrees start from; none: the one its folder has checked out. */
+  worktreesFrom?: string | null;
+  /** The agent that reviews a worker's branch before its report goes on, when start_worker names none (js/workerreview.js); none: no review. */
+  reviewWorkers?: string;
+  /** Agents' worktrees set aside from their done card: their terminals closed, the worktrees kept (js/worktreeaside.js). */
+  setAside?: import('../wwwroot/js/worktreeaside.js').SetAside[];
   focusId: string | null;
   root: LayoutNode | null;
   note?: Note | null;
   tasks?: TodoTask[];
+  /** The rev of the host's copy of its list this one has (TodoLists.cs). */
+  tasksRev?: number;
   /** Its own snippets (js/snippets.js). */
   snippets?: SnippetSetting[];
   /** Folded in the sidebar. */
   collapsed?: boolean;
-  /** Its set-aside terminals folded in the sidebar. */
-  asideCollapsed?: boolean;
   /** Where "Copy to" last copied from here (js/copyto.js): the terminal picked, and the folder picked in each. */
   copyTo?: { tab: string | null; dirs: Record<string, string> };
   /** Its own background (js/backgrounds.js): none means the window's (Settings › Appearance › Background). */
   background?: WorkspaceBackground;
   /** Another Termilly computer's terminals open here (js/remotepc.js): its id. Not listed with this PC's; never saved. */
   remote?: string;
+  /** That computer's workspace this one was opened for from its row (js/remotepc.js): where its empty page opens terminals there. */
+  remoteWs?: string;
   /** A tmux window shown as this workspace (js/tmux.js); never saved. */
   tmux?: { client: string; window: string };
   /** Saved by older versions, which could stack a workspace's terminals; read once, then dropped (store.js). */
@@ -122,14 +166,22 @@ interface AgentInfo {
   state: string;
   /** One of AGENT_SOURCE. */
   source?: string;
+  /** What an agent that speaks for itself said last (PROGRAM_STATE, js/programstatus.js). */
+  reported?: string;
   event?: string | null;
   tool?: string | null;
   /** What the tool works on: a command, a file or a pattern (PreToolUse). */
   target?: string | null;
   message?: string | null;
+  /** The whole last reply when message is cut (Stop): the notification center opens it. */
+  reply?: string | null;
   reason?: string | null;
   session?: string | null;
   at: number;
+  /** While it needs input: when it began asking, kept through the reports that follow (js/inboxanswered.js askedSince). */
+  askedAt?: number | null;
+  /** The shell command it asks the user to allow, exactly as its hook passed it, while it asks (js/inboxanswered.js askedCommand). */
+  asked?: string | null;
   /** The sidebar's activity line (js/agentline.js). */
   line?: string | null;
   /** The session has had a turn, so there's a conversation to resume (js/hibernate.js). */
@@ -140,8 +192,12 @@ interface AgentInfo {
   unread?: boolean;
   /** Its turn ended while background tasks ran: "done" waits for them (store.js tasksEnded). */
   heldDone?: boolean;
+  /** Typing answered its bell (js/inboxanswered.js afterInput): its Needs you row goes, though it's idle. */
+  replied?: boolean;
   /** Which agent it is: one of AGENT_KIND (Claude Code when not said). */
   kind?: string;
+  /** It reports through the terminal (a server, WSL), not on this PC: it may be signed in to another account. */
+  remote?: boolean;
 }
 
 /** A terminal's pane: its element, header and body, and xterm with its fit add-on (js/panes.js, js/terminals.js). */
@@ -160,10 +216,47 @@ interface TabView {
  * shell is doing. A feature's state is a group of its own, made and written by that feature's module alone (others
  * read it, or call the module); a group is missing until the module first needs it.
  */
+/** A remote terminal's offer to take this pane's size (js/phone.js drawWho): its label's text and what Fit here does. */
+interface FitHere {
+  text: string;
+  run: () => void;
+}
+
+/** A worker: an agent another agent started for part of its job (js/workerrules.js). */
+interface WorkerInfo {
+  /** The terminal of the agent that started it. */
+  parent: string;
+  agent: string;
+  /** Its job in a few words. */
+  job: string;
+  /** WORKER_STATE. */
+  state: string;
+  /** Whether its agent has begun a turn, and whether one is open now. */
+  started: boolean;
+  turnOpen: boolean;
+  /** What it reported, and what it asks its starter. */
+  report: string | null;
+  question: string | null;
+  /** Its report goes to the done card's review (js/worktreereview.js), not to its starter's agent, which nobody asks. */
+  toCard?: boolean;
+  /** The agent that reviews its branch before its report goes on (js/workerreview.js), how often notes went back to it, and what the last review found. */
+  review?: string | null;
+  rounds?: number;
+  reviewed?: string | null;
+  /** Its agent quit while its branch was in review: the report goes on, and nobody fixes notes. */
+  gone?: boolean;
+}
+
 interface Tab {
   id: string;
   /** The workspace it's in. */
   wsId: string;
+  /** An agent team member's terminal: its run and member (js/teamterminals.js). */
+  team?: { run: string, member: string };
+  /** A worker's terminal: the agent that started it, its job and where it stands (js/workers.js). */
+  worker?: WorkerInfo;
+  /** Its workers are folded under its row in the list (js/workerrows.js). */
+  workersFolded?: boolean;
   /** The shell profile it runs. */
   profile: string;
   /** Its own name; null shows the shell's. */
@@ -173,8 +266,12 @@ interface Tab {
   noHistory: boolean;
   note?: Note | null;
   tasks?: TodoTask[];
+  /** The rev of the host's copy of its list this one has (TodoLists.cs). */
+  tasksRev?: number;
   /** Its agent's background tasks, running and just ended (js/backgroundtasks.js). */
   shellTasks?: TaskView[];
+  /** Its subagents and background tasks are listed under its row in the sidebar (js/backgroundmark.js). */
+  tasksOpen?: boolean;
   /** The folder it was opened in (a layout's, the API's). */
   startCwd?: string | null;
   /** A layout's variables for its shell. */
@@ -182,7 +279,18 @@ interface Tab {
   /** A layout's command for its first prompt. */
   startCommand?: string | null;
   /** The git worktree it was made for (js/worktree.js). */
-  worktree?: { repo: string; path: string; branch: string; copied?: number } | null;
+  worktree?: { repo: string; path: string; branch: string; copied?: number;
+    /** The branch it started from and is held against; none: the one the repository's folder is on. */
+    base?: string | null;
+    /** Made when the terminal opened: its branch has a placeholder's name until the first prompt names it. */
+    unnamed?: boolean;
+    /** The To do tasks its prompts were given with {{todo}}: a merge finishes them (js/worktreetasks.js). */
+    tasks?: string[]; merged?: import('../wwwroot/js/worktreedonerules.js').Merged | null;
+    ask?: import('../wwwroot/js/worktreeaskrules.js').WorkAsk | null } | null;
+  /** Termilly starts its next agent on a prompt of its own, so that one gets no guides besides; its session once it asked. */
+  briefed?: boolean | string | null;
+  /** Whether agents had Termilly's hooks when its shell started. */
+  hooksOn?: boolean;
   /** Whether agents may read it, when its menu says (js/together.js). */
   agentRead?: boolean;
   /** The terminal whose agent or script opened this one (the API's open): it may read it and type into it (js/together.js). */
@@ -218,12 +326,16 @@ interface Tab {
   interactive?: string | null;
   /** Progress a program reported (OSC 9;4). */
   progress?: { state: number; percent: number } | null;
-  /** Output until then isn't news (js/terminals.js). */
+  /** Output until then isn't news (js/outputquiet.js). */
   quietUntil?: number;
+  /** A starting shell, quiet until its first prompt: waiting for its first output, then for the prompt (js/outputquiet.js). */
+  starting?: string;
   /** How many replays of a kept shell's missed output xterm is still drawing: old news, not answered (js/main.js). */
   replaying?: number;
   /** Its shell ended (and it waits for a key to start again). */
   exited?: boolean;
+  /** Termilly ended its shell and closes it once its worktree is removed (js/worktree.js): what is said of it meanwhile changes nothing. Never saved. */
+  ending?: boolean;
   agent?: AgentInfo | null;
   /** How many turns (prompts taken) its agent has started, for waits on them (js/agentturns.js). */
   agentTurns?: number;
@@ -232,8 +344,27 @@ interface Tab {
   agentReply?: { turn: number; text: string | null };
   /** An agent has run in it. */
   agentSeen?: boolean;
-  /** It shows its agent's compact view (true) or minimal view ('minimal') instead of the terminal (js/compact.js); kept across restarts. */
-  compactView?: boolean | 'minimal';
+  /** How much of its agent the Chat view shows instead of the terminal, true being Tools from before Custom took its place (js/agentview.js); kept across restarts. */
+  compactView?: boolean | 'minimal' | 'messages' | 'detailed' | 'custom';
+  /** It shows the time each line arrived, left of its output (js/lineinfo.js); kept across restarts. */
+  lineTimes?: boolean;
+  /** It shows each line's number, left of its output (js/lineinfo.js); kept across restarts. */
+  lineNumbers?: boolean;
+  /** Its news goes to the notification center even while it's in focus (js/inbox.js); kept across restarts. */
+  alwaysNotify?: boolean;
+  /** Its agent runs every command without asking (js/alloweverything.js); kept across restarts, gone with the terminal. */
+  allowEverything?: boolean;
+  /**
+   * What its agent's last sessions work on, the newest last: the running one's is its name while the user gave it none
+   * (js/taskname.js); kept across restarts.
+   */
+  taskNames?: TaskName[];
+  /** It isn't named by its task, whatever Settings say (js/taskname.js); kept across restarts. */
+  taskNameOff?: boolean;
+  /** Its worktree is being made and set up: its shell starts once this settles (js/worktreeopen.js). Never saved. */
+  placing?: Promise<unknown> | null;
+  /** Where its new agent will work, picked beside its box: this folder or a worktree of its own (js/worksin.js). */
+  worksIn?: string;
   /** Set aside (js/panes.js setAsideTab): out of the layout, listed under its workspace until brought back; when. */
   setAside?: number;
   /** Its compact view's lines and elements (js/compact.js). */
@@ -249,6 +380,8 @@ interface Tab {
   promptsClearedAt?: number | null;
   /** When its Replies and its Tool calls were last cleared, each on its own (by AgentStepKind): older ones are hidden. */
   stepsClearedAt?: Record<string, number>;
+  /** The last agent session resumed in it (js/terminals.js prepareStart): a conversation, with or without a turn since. */
+  resumedSession?: string | null;
   /** Its agent was ended, to resume (js/hibernate.js). */
   hibernated?: { session: string; at: number; folder?: string | null; kind?: string } | null;
   /**
@@ -264,8 +397,12 @@ interface Tab {
   status?: string | null;
   /** The files Claude changed in it (js/changes.js). */
   changes?: import('../wwwroot/js/changes.js').ChangedFile[];
+  /** The Claude account a server's or WSL's Claude in it runs on, as it said when its session started (js/plan.js). */
+  account?: import('../wwwroot/js/planchoice.js').Account | null;
   /** What its agent's session has cost, as Claude reported (js/cost.js). */
   cost?: { usd: number; durationMs: number | null; session: string | null } | null;
+  /** Each session's last cost total in it, so the day's totals add only what each grew by (js/sessioncost.js). */
+  costSeen?: Record<string, number>;
   /** The last notification sent for it (js/notify.js). */
   notified?: string | null;
   /** The last news sent to the phones for it (js/notify.js). */
@@ -290,10 +427,12 @@ interface Tab {
   sizedBy?: { label: string, computer: boolean } | null;
   /** That size is another computer's: Take back shows (js/phone.js). */
   takeBack?: boolean;
+  /** A remote terminal drawn at its computer's size: what its label says while shrunk, and Fit here (js/remotepc.js). */
+  fitHere?: FitHere | null;
   /** Who has it open: the paired phones' and computers' names (js/phone.js). */
   viewers?: string[];
-  /** Its agent's session (Claude Code, Codex: kind) is resuming after a restart, until it runs (js/resuming.js). */
-  resuming?: { session: string; kind: string; command: string | null; retried: boolean; timer: number; prompted?: boolean; early?: boolean } | null;
+  /** Its agent is starting (fresh), or its session (Claude Code, Codex: kind) resuming after a restart, until it runs (js/resuming.js). */
+  resuming?: { session: string | null; kind: string; command: string | null; retried: boolean; timer: number; prompted?: boolean; early?: boolean; fresh?: boolean } | null;
   /** What it brings back and types as its shell starts (js/terminals.js). */
   start?: import('../wwwroot/js/terminals.js').ShellStart;
   /** js/terminals.js's timers for its shell. */
@@ -304,14 +443,16 @@ interface Tab {
   scan?: import('../wwwroot/js/triggers.js').TriggerScan;
   /** Its one-off alerts (js/triggers.js). */
   alerts?: import('../wwwroot/js/triggers.js').OneOffAlerts;
-  /** Its session log (js/logging.js). */
-  log?: import('../wwwroot/js/logging.js').SessionLog;
-  /** Its recording (js/replay.js). */
-  recording?: import('../wwwroot/js/replay.js').Recording;
-  /** Its recent output kept in memory (js/replay.js). */
-  rewind?: import('../wwwroot/js/replay.js').RewindBuffer;
   /** Its agent's subagents (js/subagents.js). */
   subagents?: import('../wwwroot/js/subagents.js').Subagents;
+  /** Its finished subagents and tasks the task viewer lists till cleared, by key (js/tasklist.js). */
+  taskHistory?: Map<string, import('../wwwroot/js/tasklist.js').TaskItem>;
+  /** Finished ones cleared from that list while the host still lists them. */
+  taskCleared?: Set<string>;
+  /** The keys of the ones its task viewer shows, one per part (js/taskviewer.js). */
+  taskShown?: Set<string>;
+  /** The keys of its subagents and tasks in windows of their own (js/taskwindow.js). */
+  taskWindows?: Set<string>;
   /** Claude's usage and context figures (js/claudeusage.js). */
   claude?: import('../wwwroot/js/claudeusage.js').ClaudeFigures;
   /** Other terminals' agents using it (js/together.js). */
@@ -406,6 +547,8 @@ interface SchedulesState {
   open: boolean;
   list: Schedule[];
   runs: ScheduleRunRecord[];
+  /** The command and prompt boxes' heights as the user dragged them, in pixels, by the box's name (js/scheduleboxsize.js). */
+  boxHeights: Record<string, number>;
 }
 
 /** A run going on: its record, its schedule, and its terminal if it has one. */

@@ -2,7 +2,7 @@
 // The workspace navigator: a sidebar that toggles between open, an icon rail, or hidden.
 
 import {
-  state, on, emit, persist, wsById, tabsOf, tabTitle, tagColor, WORKSPACE_COLORS, activityOf, mostUrgentActivity,
+  state, on, emit, persist, wsById, tabsOf, tagColor, WORKSPACE_COLORS, mostUrgentActivity,
   isUnread, EVENTS, ACTIVITY,
 } from './store.js';
 import { showMenu, SEPARATOR } from './popups.js';
@@ -16,22 +16,50 @@ import {
   renameWorkspace, setWorkspaceColor, nameTakenMessage, MAX_WORKSPACE_NAME,
 } from './workspaces.js';
 import { askCloseWorkspace, CLOSE_WORKSPACE_LABEL } from './workspaceclose.js';
-import { openPalette, PALETTE_VIEW } from './palette.js';
+import { openPalette } from './palette.js';
 import { firstLine } from './notes.js';
 import { openTodo, isMarked, markedList, tabHover, workspaceList } from './todo.js';
 import { openCount, hoverLines } from './todolist.js';
 import { environmentOf } from './environments.js';
-import { showsLine, isAgentWorking, stopAgent, stopAllAgents } from './agentline.js';
-import { subagentRowsHtml, runningSubagents } from './subagents.js';
-import { taskRowsHtml } from './backgroundtasks.js';
+import { showsLine, isAgentWorking, stopAgent, stopTitle, stopAllAgents } from './agentline.js';
+import { backgroundMarkHtml, backgroundRowsHtml, onBackgroundMarkClick, BACKGROUND_MARK_ATTR } from './backgroundmark.js';
 import { costOf, costText, costTitle, workspaceCost, dollars, costMode } from './cost.js';
 import { tabProjectHtml, openPort, repoOf } from './gitstatus.js';
-import { remoteRailHtml, openRemoteMenu } from './remote.js';
+import { worktreeMarkHtml } from './worktreeplace.js';
+import { workspaceWorktreeMarkHtml, worktreeMenuItems } from './workspaceworktrees.js';
+import { asideMenuItems } from './worktreeaside.js';
 import { openNewWorkspace } from './newworkspace.js';
+import { overlayScrollbar } from './overlayscroll.js';
 import { SETTING_VALUES } from './constants.js';
-import { byId, find, targetOf, dragPointer, showError, MOUSE_OVER, CRUMB_ID } from './dom.js';
-import { RENAME_INPUT_CLASS, RENAME_IN, shownName } from './rename.js';
+import { TEAM_ICON } from './teamviews.js';
+import { byId, find, targetOf, dragPointer, showError, MOUSE_OVER, CRUMB_ID, WORKSPACE_LIST_ID, fullNamesInRows } from './dom.js';
+import { beginRename, RENAME_INPUT_CLASS, RENAME_IN, shownName } from './rename.js';
 import { backgroundMenuItem } from './workspacebackground.js';
+import { runRowsHtml, waitingIn, onRunClick, onRunMenu, pageInFront, runInFront } from './teamrows.js';
+import { openNewMenu } from './newmenu.js';
+import { patchHtml } from './patchdom.js';
+import { pairedCount, computersHtml } from './remotepc.js';
+import { addComputer } from './addcomputer.js';
+import { THIS_PC, thisKind, machineIcon, kindMenu } from './machines.js';
+import { families } from './workerrules.js';
+import { familyHtml, workerLineHtml, onWorkerFoldClick } from './workerrows.js';
+import { openTaskViewer } from './taskviewer.js';
+import { countCircleHtml, COUNT_KIND } from './countcircles.js';
+import { unclear } from './tasklist.js';
+import { TASK_KEY_ATTR } from './taskkeys.js';
+import { workspaceLetters } from './workspaceletters.js';
+import { lockOnRow } from './allowmark.js';
+import { keepsTab, keepsRemote, sidebarFilter } from './sidebarfilter.js';
+import { isFiltering, keepsRuns } from './sidebarfilterrules.js';
+import { listActivityOf } from './listactivity.js';
+import { groupsHtml, onGroupClick, onGroupMenu } from './sidebargroups.js';
+import { wireGroupDrag } from './sidebargroupdrag.js';
+import { wireWorkspaceDrag } from './workspacedrag.js';
+import { drawSidebarBar } from './sidebarbar.js';
+import { onScaleChange } from './scalewatch.js';
+
+/** The + on a workspace's row: drawn at its own 13px, an odd size, so its lines are on whole pixels and in the middle. */
+const ROW_PLUS = '<svg viewBox="0 0 13 13"><path d="M6.5 2v9M2 6.5h9"/></svg>';
 
 /** The choices of the settings used here (C#'s SettingValues). */
 const { costDisplay } = SETTING_VALUES;
@@ -47,8 +75,10 @@ const COLLAPSED = 'collapsed';
 const RESIZING = 'resizing-sidebar';
 
 const sidebar = byId('sidebar');
-const list = byId('ws-list');
+const list = byId(WORKSPACE_LIST_ID);
+wireGroupDrag(list);
 const rail = byId('ws-rail');
+wireWorkspaceDrag(list, rail);
 const flyout = byId('ws-flyout');
 // In the sidebar header, and atop the icon rail.
 const toggles = /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('.sidebar-toggle'));
@@ -56,7 +86,11 @@ const crumb = byId(CRUMB_ID);
 /** The rail's "+", on a 14-unit grid drawn at 14 px so its lines land on whole pixels (as in the sidebar header). */
 const RAIL_PLUS = '<svg viewBox="0 0 14 14"><path d="M7.5 3v9M3 7.5h9"/></svg>';
 
-const CHEVRON = '<svg viewBox="0 0 12 12"><path d="M4.5 3L7.5 6 4.5 9"/></svg>';
+const CHEVRON = ICONS.rowChevron;
+/** A terminal's name in its row. */
+const ROW_NAME = '.name';
+/** A hidden terminal's row says so. */
+const HIDDEN_TITLE = 'Hidden. Click to show';
 /** Names for WORKSPACE_COLORS, in the same order. */
 const COLOR_NAMES = ['Violet', 'Red', 'Amber', 'Green', 'Blue', 'Pink', 'Cyan', 'Grey'];
 const hasAttention = (/** @type {Workspace} */ ws) => tabsOf(ws).some(t => t.attention);
@@ -71,7 +105,7 @@ const unreadCount = ws => tabsOf(ws).filter(isUnread).length;
  * @param {string} [extraClass]
  */
 function wsActivityHtml(ws, extraClass = MINI_ACTIVITY) {
-  const activity = mostUrgentActivity(tabsOf(ws));
+  const activity = mostUrgentActivity(tabsOf(ws), listActivityOf);
   if (!activity) return '';
   const busy = activity.kind === ACTIVITY.spin || activity.kind === ACTIVITY.percent;
   const title = busy ? 'A terminal here is busy' : activity.title;
@@ -110,38 +144,44 @@ function applyMode() {
  * @param {string} hover
  * @param {TodoTask[] | undefined} tasks
  */
-const markHtml = (attr, id, hover, tasks) => `<span class="note-mark" ${attr}="${escapeHtml(id)}" title="${escapeHtml(`${hover}\nClick to open`)}">${ICONS.todo}${openCount(tasks) ? `<span>${openCount(tasks)}</span>` : ''}</span>`;
+const markHtml = (attr, id, hover, tasks) => `<span class="note-mark" ${attr}="${escapeHtml(id)}" title="${escapeHtml(`${hover}\nClick to open`)}">${ICONS.todoMark}${openCount(tasks) ? `<span>${openCount(tasks)}</span>` : ''}</span>`;
 
 /**
  * @param {Tab} tab
  * @param {Workspace} ws
  */
-function tabRowHtml(tab, ws) {
-  const focused = ws.id === state.activeId && ws.focusId === tab.id;
+function tabRowHtml(tab, ws, child = false) {
+  const focused = ws.id === state.activeId && ws.focusId === tab.id && !pageInFront();
   const env = environmentOf(tab);
-  return `<button class="tab-row${focused ? ' focused' : ''}${isUnread(tab) ? ' unread' : ''}${env ? ' env' : ''}" data-tab="${escapeHtml(tab.id)}" title="${escapeHtml(tabTitle(tab))}${env ? ` · ${escapeHtml(env.label)}` : ''}"${env ? ` style="--env:${cssColor(env.color)}"` : ''}>
-    ${tabBadgeHtml(tab)}<span class="name">${escapeHtml(shownName(tab))}</span>${markedList(tab) ? markHtml('data-note-tab', tab.id, tabHover(tab), tab.tasks) : ''}
+  // Only what the row doesn't show: its name is there already (cut short, fullNamesInRows has it whole).
+  const tip = [tab.setAside && HIDDEN_TITLE, env?.label].filter(Boolean).join(' · ');
+  // A worker that reported, is in review or stopped says so in place of what its agent does (js/workerrows.js).
+  const ownLine = child ? workerLineHtml(tab) : '';
+  const activity = activityHtml(listActivityOf(tab), MINI_ACTIVITY);
+  // The lock stands where the activity mark does while the row shows none (js/allowmark.js).
+  const lock = lockOnRow(tab, !!activity);
+  // Shown on hover in the spinner's place, in the same slot of the chips, so the row's other marks stay still (css/agents.css).
+  const stop = isAgentWorking(tab) ? `<span class="agent-stop" data-stop="${escapeHtml(tab.id)}" title="${stopTitle(tab)}" role="button"></span>` : '';
+  return `<button class="tab-row${focused ? ' focused' : ''}${isUnread(tab) ? ' unread' : ''}${env ? ' env' : ''}${tab.setAside ? ' hidden-tab' : ''}${child ? ' worker-row' : ''}" data-tab="${escapeHtml(tab.id)}"${tip ? ` title="${escapeHtml(tip)}"` : ''}${env ? ` style="--env:${cssColor(env.color)}"` : ''}>
+    ${tabBadgeHtml(tab)}<span class="name">${escapeHtml(shownName(tab))}</span>${lock.afterName}${markedList(tab) ? markHtml('data-note-tab', tab.id, tabHover(tab), tab.tasks) : ''}
     <span class="chips">${tabProjectHtml(tab)}${tab.tags.map(t => tagChipHtml(t, { mini: true })).join('')}${tab.tags.length > 1
-      ? `<span class="tag mini more-tags" data-more-tags title="Show all tags">+${tab.tags.length - 1}</span>` : ''}${activityHtml(activityOf(tab), MINI_ACTIVITY)}${tab.attention ? '<span class="attn"></span>' : ''}${costText(costOf(tab)) ? `<span class="cost-chip" title="${escapeHtml(costTitle(costOf(tab)))}">${escapeHtml(costText(costOf(tab)))}</span>` : ''}${runningSubagents(tab) ? `<span class="sub-badge" title="Subagents running">${runningSubagents(tab)} agent${runningSubagents(tab) === 1 ? '' : 's'}</span>` : ''}</span>
-    ${isAgentWorking(tab) ? `<span class="agent-stop" data-stop="${escapeHtml(tab.id)}" title="Stop the agent (Esc)" role="button"></span>` : ''}
-  </button>${showsLine(tab) ? `<div class="agent-line ${escapeHtml(/** @type {AgentInfo} */ (tab.agent).state)}" data-tab="${escapeHtml(tab.id)}" title="${escapeHtml(/** @type {AgentInfo} */ (tab.agent).line)}">${escapeHtml(/** @type {AgentInfo} */ (tab.agent).line)}</div>` : ''}${subagentRowsHtml(tab)}${taskRowsHtml(tab)}`;
+      ? `<span class="tag mini more-tags" data-more-tags title="Show all tags">+${tab.tags.length - 1}</span>` : ''}${costText(costOf(tab)) ? `<span class="cost-chip" title="${escapeHtml(costTitle(costOf(tab), tab))}">${escapeHtml(costText(costOf(tab)))}</span>` : ''}${tab.attention ? '<span class="attn"></span>' : ''}${backgroundMarkHtml(tab)}${worktreeMarkHtml(tab)}${activity}${stop}${lock.atEnd}</span>
+    ${tab.setAside ? `<span class="tab-eye">${ICONS.setAside}</span>` : ''}
+  </button>${ownLine || !showsLine(tab) ? ownLine : `<div class="agent-line ${escapeHtml(/** @type {AgentInfo} */ (tab.agent).state)}" data-tab="${escapeHtml(tab.id)}" title="${escapeHtml(/** @type {AgentInfo} */ (tab.agent).line)}">${escapeHtml(/** @type {AgentInfo} */ (tab.agent).line)}</div>`}${backgroundRowsHtml(tab)}`;
 }
 
 /**
- * A workspace's terminals in the list: those in its layout, then those set aside (panes.js setAsideTab) under a heading
- * of their own that folds; a click on one brings it back.
+ * A workspace's terminals in the list, in their order: a hidden one (panes.js setAsideTab) stays in its place, dimmed,
+ * with Hide's dotted screen; a click on it shows it again (research/mockups/hide-terminal A).
  * @param {Workspace} ws
  * @param {Tab[]} tabs
+ * @param {boolean} [filtered] the list with a filter on (js/sidebarfilter.js)
  */
-function treeHtml(ws, tabs) {
-  if (!tabs.length) return '<div class="tab-empty">No terminals</div>';
-  const shown = tabs.filter(t => !t.setAside);
-  const aside = tabs.filter(t => t.setAside);
-  if (!aside.length) return shown.map(t => tabRowHtml(t, ws)).join('');
-  const open = !ws.asideCollapsed;
-  return `${shown.map(t => tabRowHtml(t, ws)).join('')}
-    <button class="aside-head${open ? ' open' : ''}" data-aside="${escapeHtml(ws.id)}" title="${open ? 'Hide' : 'Show'} the terminals set aside. Click one to bring it back" tabindex="-1">${CHEVRON}<span>Set aside</span><span class="ws-count">${aside.length}</span></button>
-    ${open ? `<div class="aside-rows">${aside.map(t => tabRowHtml(t, ws)).join('')}</div>` : ''}`;
+function treeHtml(ws, tabs, filtered = false) {
+  // Filtered (the list, not the rail's flyout), a workspace is listed for what the filter keeps: it doesn't say it has no terminals.
+  if (!tabs.length) return filtered ? '' : '<div class="tab-empty">No terminals</div>';
+  // A worker comes right under the agent that started it (js/workerrows.js).
+  return families(tabs).map(f => familyHtml(f, (tab, child) => tabRowHtml(tab, ws, child))).join('');
 }
 
 /** A tab name keeps at least this much room before its tags collapse to the first one and "+N". */
@@ -155,7 +195,7 @@ function fitTags(root) {
   for (const row of root.querySelectorAll('.tab-row')) {
     if (!row.querySelector('.more-tags')) continue;
     row.classList.remove(COLLAPSED);
-    const name = find(row, '.name');
+    const name = find(row, ROW_NAME);
     if (name.clientWidth < Math.min(name.scrollWidth, MIN_NAME_WIDTH)) row.classList.add(COLLAPSED);
   }
 }
@@ -192,42 +232,78 @@ export function render() {
   // A name being typed in the list stays: finishing it draws the list again.
   if (list.contains(document.activeElement) && document.activeElement?.classList.contains(RENAME_INPUT_CLASS)) return;
   document.body.classList.toggle(NO_WORKSPACES, !state.workspaces.length);
-  list.innerHTML = state.workspaces.map((ws, i) => {
-    const active = ws.id === state.activeId;
-    // Each workspace stays open or closed as the user left it, active or not (saved with the workspace).
-    const open = !ws.collapsed;
-    const tabs = tabsOf(ws);
-    const unread = unreadCount(ws);
-    return `<div class="ws-item" data-ws="${escapeHtml(ws.id)}">
-        <div class="ws-row${active ? ' active' : ''}${open ? ' open' : ''}${unread ? ' unread' : ''}" data-ws="${escapeHtml(ws.id)}" role="button" tabindex="-1">
-          <button class="ws-chev" data-collapse="${escapeHtml(ws.id)}" title="${open ? 'Hide tabs' : 'Show tabs'}" tabindex="-1">${CHEVRON}</button>
-          <span class="ws-dot" style="background:${cssColor(ws.color)}"></span>
-          <span class="ws-name">${escapeHtml(ws.name)}</span>${isMarked(workspaceList(ws)) ? markHtml('data-note-ws', ws.id, workspaceHover(ws), ws.tasks) : ''}
-          ${!open ? wsActivityHtml(ws) : ''}${!open && hasAttention(ws) ? '<span class="attn"></span>' : ''}
-          ${costMode() === costDisplay.cost && workspaceCost(ws) >= 0.005 ? `<span class="ws-cost" title="What this workspace’s agents have cost so far">${dollars(workspaceCost(ws))}</span>` : ''}<span class="ws-count">${tabs.length}</span>
-          ${i < 9 ? `<span class="ws-key"><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>${i + 1}</kbd></span>` : ''}
-        </div>
-        ${open ? `<div class="tab-tree">${treeHtml(ws, tabs)}</div>` : ''}
-      </div>`;
-  }).join('');
-
-  rail.innerHTML = state.workspaces.map(ws => `
-    <button class="rail-tile${ws.id === state.activeId ? ' active' : ''}${unreadCount(ws) ? ' unread' : ''}" data-ws="${escapeHtml(ws.id)}" style="--c:${cssColor(ws.color)}" aria-label="${escapeHtml(ws.name)}${unreadCount(ws) ? `, ${unreadCount(ws)} unread` : ''}">
-      ${escapeHtml([...ws.name][0]?.toUpperCase() ?? '?')}
-      ${wsActivityHtml(ws, 'mini rail-activity')}${hasAttention(ws) ? '<span class="attn"></span>' : ''}
-      <span class="rail-count">${tabsOf(ws).length}</span>
-    </button>`).join('') + `<div class="rail-sep"></div>${remoteRailHtml()}<button class="rail-add" title="New workspace (Ctrl+Shift+N)">${RAIL_PLUS}</button>`;
-
-  const ws = wsById(state.activeId);
-  if (ws) {
-    find(crumb, '.crumb-dot').style.background = ws.color;
-    find(crumb, '.crumb-name').textContent = ws.name;
-    const n = tabsOf(ws).length;
-    find(crumb, '.crumb-count').textContent = `${n} tab${n === 1 ? '' : 's'}`;
-  }
+  // Patched, not replaced: the row under the pointer keeps its hover while spinners elsewhere redraw the list.
+  patchHtml(list, listHtml());
+  drawSidebarBar();
+  renderRail();
+  renderCrumb();
   fitTags(list);
   if (flyout.classList.contains(SHOWN)) {
     showFlyout(/** @type {HTMLElement | null} */ (rail.querySelector(`[data-ws="${flyout.dataset.ws}"]`)));
+  }
+}
+
+/**
+ * The list: this PC's workspaces, or with paired computers a tree by computer, This PC first (each computer's
+ * workspaces under it: js/remotepc.js).
+ */
+function listHtml() {
+  const workspaces = state.workspaces.map(workspaceHtml).join('');
+  if (!pairedCount()) return workspaces + groupsHtml();
+  const open = !state.sidebar.localFolded;
+  return `<div class="mc-item"><button class="ws-row mc-row${open ? ' open' : ''}" data-machine="${THIS_PC}" aria-expanded="${open}">
+      <span class="ws-chev">${CHEVRON}</span><span class="mc-icon">${machineIcon(thisKind())}</span><span class="mc-name">This PC</span>
+    </button>${open ? `<div class="mc-tree">${workspaces}</div>` : ''}</div>${computersHtml(isFiltering(sidebarFilter()) ? keepsRemote : null)}${groupsHtml()}`;
+}
+
+/**
+ * A workspace's row, and its terminals and team runs under it while it's open.
+ * @param {Workspace} ws
+ * @param {number} i its place in the list (the first nine have keys)
+ */
+function workspaceHtml(ws, i) {
+  const active = ws.id === state.activeId;
+  // Each workspace stays open or closed as the user left it, active or not (saved with the workspace).
+  const open = !ws.collapsed;
+  // With a filter on: the terminals it keeps, its team runs when it keeps those, and no workspace with neither.
+  const filter = sidebarFilter();
+  const tabs = isFiltering(filter) ? tabsOf(ws).filter(keepsTab) : tabsOf(ws);
+  const runs = keepsRuns(filter, waitingIn(ws)) ? runRowsHtml(ws) : '';
+  if (isFiltering(filter) && !tabs.length && !runs) return '';
+  const unread = unreadCount(ws);
+  const waiting = open ? 0 : waitingIn(ws);
+  return `<div class="ws-item" data-ws="${escapeHtml(ws.id)}">
+      <div class="ws-row${active ? ' active' : ''}${open ? ' open' : ''}${unread ? ' unread' : ''}" data-ws="${escapeHtml(ws.id)}" style="--ws-color:${cssColor(ws.color)}" role="button" tabindex="-1" draggable="true"${i < 9 ? ` title="Ctrl+Alt+${i + 1}"` : ''}>
+        <button class="ws-chev" data-collapse="${escapeHtml(ws.id)}" title="${open ? 'Hide tabs' : 'Show tabs'}" tabindex="-1">${CHEVRON}</button>
+        <span class="ws-dot" style="background:${cssColor(ws.color)}"></span>
+        <span class="ws-name">${escapeHtml(ws.name)}</span>${workspaceWorktreeMarkHtml(ws)}${isMarked(workspaceList(ws)) ? markHtml('data-note-ws', ws.id, workspaceHover(ws), ws.tasks) : ''}
+        <span class="ws-end">${costMode() === costDisplay.cost && workspaceCost(ws) >= 0.005 ? `<span class="ws-cost" title="What this workspace’s agents have cost so far">${dollars(workspaceCost(ws))}</span>` : ''}
+        ${!open && hasAttention(ws) ? '<span class="attn"></span>' : ''}${!open ? wsActivityHtml(ws) : ''}${waiting ? countCircleHtml(COUNT_KIND.needs, waiting, `${waiting} in its team runs need${waiting === 1 ? 's' : ''} you`) : ''}
+        <button class="ws-new" data-new-in="${escapeHtml(ws.id)}" title="New terminal, agent or team run here" tabindex="-1">${ROW_PLUS}</button></span>
+      </div>
+      ${open ? `<div class="tab-tree">${treeHtml(ws, tabs, isFiltering(filter))}${runs}</div>` : ''}
+    </div>`;
+}
+
+/** The rail: each workspace's two letters, then New workspace. */
+function renderRail() {
+  const letters = workspaceLetters(state.workspaces.map(ws => ws.name));
+  patchHtml(rail, state.workspaces.map((ws, i) => `
+    <button class="rail-tile${ws.id === state.activeId ? ' active' : ''}${unreadCount(ws) ? ' unread' : ''}" data-ws="${escapeHtml(ws.id)}" draggable="true" style="--c:${cssColor(ws.color)}" aria-label="${escapeHtml(ws.name)}${unreadCount(ws) ? `, ${unreadCount(ws)} unread` : ''}">
+      ${escapeHtml(letters[i])}
+      ${wsActivityHtml(ws, 'rail-activity')}${hasAttention(ws) ? '<span class="attn"></span>' : ''}
+    </button>`).join('') + `<button class="rail-add" title="New workspace (Ctrl+Shift+N)">${RAIL_PLUS}</button>`);
+}
+
+/** The title bar's crumb: the workspace (or team run) on screen, while the sidebar is closed. */
+function renderCrumb() {
+  const ws = wsById(state.activeId);
+  if (ws) {
+    find(crumb, '.crumb-dot').style.background = ws.color;
+    const run = runInFront();
+    find(crumb, '.crumb-name').textContent = run?.name ?? ws.name;
+    const n = tabsOf(ws).length;
+    find(crumb, '.crumb-count').textContent = run ? 'Team run' : `${n} tab${n === 1 ? '' : 's'}`;
   }
 }
 
@@ -244,7 +320,8 @@ const renderSoon = () => {
   cancelAnimationFrame(frame);
   frame = requestAnimationFrame(render);
 };
-for (const event of [EVENTS.workspaces, EVENTS.tab, EVENTS.tags, EVENTS.focus]) on(event, renderSoon);
+// The sidebar's own event: its filter or its groups changed. The schedules: the Coming up group names the next ones.
+for (const event of [EVENTS.workspaces, EVENTS.tab, EVENTS.tags, EVENTS.focus, EVENTS.teams, EVENTS.teamPage, EVENTS.machines, EVENTS.computers, EVENTS.sidebar, EVENTS.schedules, EVENTS.scheduleClock]) on(event, renderSoon);
 
 /**
  * The settings the rows show, as one value to compare: agent cost, the activity line, background tasks, the spinner,
@@ -252,7 +329,7 @@ for (const event of [EVENTS.workspaces, EVENTS.tab, EVENTS.tags, EVENTS.focus]) 
  */
 const shownSettings = () => {
   const { agents, interface: ui, terminal, safety } = state.settings;
-  return JSON.stringify([costMode(), agents.line, agents.tasksInSidebar, ui.showActivity, terminal.ports, safety.environments]);
+  return JSON.stringify([costMode(), agents.line, agents.tasksInSidebar, ui.showActivity, ui.recentlyClosedRows, terminal.ports, safety.environments]);
 };
 // Settings change often in the background (saves of the window's state, the cost ledger): drawn again only when one the
 // rows show did, so focus, a click under way and a menu's row stay as they are otherwise.
@@ -274,9 +351,9 @@ function showFlyout(tile) {
   const i = state.workspaces.indexOf(ws);
   const tabs = tabsOf(ws);
   flyout.dataset.ws = ws.id;
-  flyout.innerHTML = `<div class="fly-head"><span class="ws-dot" style="background:${cssColor(ws.color)}"></span>${escapeHtml(ws.name)}
+  patchHtml(flyout, `<div class="fly-head"><span class="ws-dot" style="background:${cssColor(ws.color)}"></span>${escapeHtml(ws.name)}
       ${i < 9 ? `<span class="fly-key"><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>${i + 1}</kbd></span>` : ''}</div>
-    ${treeHtml(ws, tabs)}`;
+    ${treeHtml(ws, tabs)}`);
   const r = tile.getBoundingClientRect();
   flyout.style.left = `${r.right + 10}px`;
   flyout.style.top = `${Math.min(r.top - 6, innerHeight - flyout.offsetHeight - 8)}px`;
@@ -294,9 +371,20 @@ function hideFlyout() {
  * @param {Workspace} ws
  * @param {import('./popups.js').Anchor} at
  */
-function openWorkspaceMenu(ws, at) {
-  showMenu([
-    { label: 'New terminal here', icon: ICONS.plus, action: () => newTab({ wsId: ws.id }) },
+export const openWorkspaceMenu = (ws, at) => showMenu(workspaceMenuItems(ws), at);
+
+/**
+ * A workspace's menu entries (exported for the tests).
+ * @param {Workspace} ws
+ * @returns {import('./popups.js').MenuEntry[]}
+ */
+export function workspaceMenuItems(ws) {
+  return [
+    { label: 'New terminal here', icon: ICONS.plus, panel: (row, beside) => openNewMenu(row, ws.id, beside) },
+    { label: 'New default terminal here', icon: ICONS.terminal, action: () => newTab({ wsId: ws.id }) },
+    { label: 'Start a team run here', icon: TEAM_ICON, action: () => emit(EVENTS.startRun, ws.id) },
+    ...worktreeMenuItems(ws),
+    ...asideMenuItems(ws),
     { label: RENAME_LABEL, icon: ICONS.rename, action: () => beginWorkspaceRename(ws) },
     { label: NOTE_LABEL, icon: ICONS.todo, action: () => openTodo(workspaceList(ws)) },
     ...(repoOf(ws.cwd) ? [{ label: GIT_LABEL, icon: ICONS.git, hint: '<kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>G</kbd>', action: () => emit(EVENTS.openGit, { folder: ws.cwd }) }] : []),
@@ -315,12 +403,13 @@ function openWorkspaceMenu(ws, at) {
     backgroundMenuItem(ws),
     SEPARATOR,
     { label: CLOSE_WORKSPACE_LABEL, icon: ICONS.trash, danger: true, action: () => askCloseWorkspace(ws) },
-  ], at);
+  ];
 }
 
 /** @param {Workspace} ws */
 function beginWorkspaceRename(ws) {
   if (!state.sidebar.open) setSidebarOpen(true);
+  delete state.sidebar.localFolded;
   render();
   const label = list.querySelector(`.ws-row[data-ws="${ws.id}"] .ws-name`);
   if (!label) return;
@@ -371,9 +460,6 @@ function beginWorkspaceRename(ws) {
 
 for (const toggle of toggles) toggle.addEventListener('click', toggleSidebar);
 byId('ws-add').addEventListener('click', () => openNewWorkspace());
-for (const el of document.querySelectorAll('[data-open-history]')) {
-  el.addEventListener('click', () => openPalette({ filter: PALETTE_VIEW.closed }));
-}
 
 /**
  * The hover of a workspace's mark: its note's first line, then its open tasks.
@@ -398,20 +484,6 @@ function onNoteClick(e) {
   return true;
 }
 
-/**
- * Folds or unfolds a workspace's terminals set aside; true when the click was on their heading.
- * @param {MouseEvent} e
- */
-function onAsideClick(e) {
-  const head = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-aside]'));
-  const ws = head ? wsById(head.dataset.aside) : undefined;
-  if (!ws) return false;
-  ws.asideCollapsed = !ws.asideCollapsed || undefined;
-  render();
-  persist();
-  return true;
-}
-
 /** @param {MouseEvent} e */
 function onTabClick(e) {
   const port = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-port]'));
@@ -426,11 +498,26 @@ function onTabClick(e) {
   }
   const row = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-tab]'));
   if (!row) return false;
-  focusTab(state.tabs.get(/** @type {string} */ (row.dataset.tab)));
+  const tab = state.tabs.get(/** @type {string} */ (row.dataset.tab));
+  focusTab(tab);
+  // A subagent's or background task's row: the task viewer shows it.
+  const key = row.getAttribute(TASK_KEY_ATTR);
+  if (tab && key) {
+    unclear(tab, key);
+    openTaskViewer(tab, key);
+  }
   return true;
 }
 
+for (const rows of [list, flyout]) fullNamesInRows(rows, '.tab-row:is([data-tab], [data-pc-terminal])', ROW_NAME);
+
 list.addEventListener('click', e => {
+  if (targetOf(e).closest('[data-machine]')) {
+    state.sidebar.localFolded = !state.sidebar.localFolded || undefined;
+    render();
+    persist();
+    return;
+  }
   const chev = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-collapse]'));
   if (chev) {
     const ws = wsById(chev.dataset.collapse);
@@ -441,11 +528,28 @@ list.addEventListener('click', e => {
     }
     return;
   }
-  if (onAsideClick(e) || onNoteClick(e) || onMoreTagsClick(e) || onTabClick(e)) return;
+  const newIn = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-new-in]'));
+  if (newIn) return openNewMenu(newIn, newIn.dataset.newIn);
+  if (onBackgroundMarkClick(e, render) || onWorkerFoldClick(e, render) || onGroupClick(e) || onRunClick(e) || onNoteClick(e) || onMoreTagsClick(e) || onTabClick(e)) return;
   const row = /** @type {HTMLElement | null} */ (targetOf(e).closest(WS_ROW));
   if (row && !targetOf(e).closest('input')) switchWorkspace(/** @type {string} */ (row.dataset.ws));
 });
+/** What a terminal's row has with a click of its own: a double-click there isn't the row's. */
+const ROW_CONTROLS = `[data-port], [data-stop], [data-note-tab], [data-more-tags], [${BACKGROUND_MARK_ATTR}]`;
+
+/**
+ * A double-click on a terminal's row renames it there. Not one in a window of its own: the clicks go to that window,
+ * which takes the keys (its menu here still has Rename).
+ * @param {MouseEvent} e
+ */
+function onTabDoubleClick(e) {
+  const row = /** @type {HTMLElement | null} */ (targetOf(e).closest('.tab-row[data-tab]'));
+  const tab = row && !targetOf(e).closest(ROW_CONTROLS) ? state.tabs.get(/** @type {string} */ (row.dataset.tab)) : undefined;
+  if (tab && !tab.team && !tab.detached) beginRename(tab, RENAME_IN.sidebar);
+}
+
 list.addEventListener('dblclick', e => {
+  onTabDoubleClick(e);
   const name = targetOf(e).closest('.ws-name');
   if (name) beginWorkspaceRename(/** @type {Workspace} */ (wsById(
     /** @type {HTMLElement} */ (name.closest(WS_ROW)).dataset.ws)));
@@ -454,6 +558,11 @@ list.addEventListener('contextmenu', e => {
   // A name being edited in its row gets the text menu (js/browsermenu.js), not the row's.
   if (targetOf(e).closest('input')) return;
   e.preventDefault();
+  if (onRunMenu(e) || onGroupMenu(e)) return;
+  if (targetOf(e).closest('[data-machine]')) {
+    showMenu([...kindMenu(THIS_PC), { label: 'Add a computer', icon: ICONS.plus, action: addComputer }], { x: e.clientX, y: e.clientY });
+    return;
+  }
   const tabRow = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-tab]'));
   if (tabRow) return openTabMenu(/** @type {Tab} */ (state.tabs.get(/** @type {string} */ (tabRow.dataset.tab))),
     { x: e.clientX, y: e.clientY }, RENAME_IN.sidebar);
@@ -463,11 +572,6 @@ list.addEventListener('contextmenu', e => {
 
 rail.addEventListener('click', e => {
   if (targetOf(e).closest('.rail-add')) return openNewWorkspace();
-  const remote = targetOf(e).closest('.rail-remote');
-  if (remote) {
-    hideFlyout();
-    return openRemoteMenu(remote);
-  }
   const tile = /** @type {HTMLElement | null} */ (targetOf(e).closest(RAIL_TILE));
   if (tile) {
     switchWorkspace(/** @type {string} */ (tile.dataset.ws));
@@ -493,7 +597,7 @@ flyout.addEventListener('mouseleave', e => {
   if (!sidebar.contains(/** @type {Node | null} */ (e.relatedTarget))) hideFlyout();
 });
 flyout.addEventListener('click', e => {
-  if (onMoreTagsClick(e) || onAsideClick(e)) return;
+  if (onMoreTagsClick(e) || onBackgroundMarkClick(e, render) || onWorkerFoldClick(e, render)) return;
   if (onNoteClick(e) || onTabClick(e)) hideFlyout();
 });
 
@@ -544,7 +648,10 @@ sidebar.addEventListener('transitionend', e => {
 });
 
 export function initSidebar() {
+  overlayScrollbar(list);
   applyMode();
   applyWidth();
   render();
+  // Its branch marks are drawn in screen pixels: another scale needs them drawn again.
+  onScaleChange(globalThis, render);
 }

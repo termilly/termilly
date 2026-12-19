@@ -7,11 +7,11 @@ namespace Termilly.Desktop;
 /// <summary>A file in the Git window's Changes tab: its path, its old path when renamed, and a status letter.</summary>
 internal sealed record GitFile(string Path, string? OldPath, string Status);
 
-/// <summary>What the Git window's Changes tab lists (js/gitwindow.js).</summary>
+/// <summary>What the Git window's Changes tab lists (js/gitwindow.js), and the merge under way, if one is.</summary>
 internal sealed record GitWorkingTree(
     string Root, string Name, string? Branch, bool Detached, string? Upstream, int Ahead, int Behind, bool HasCommits,
     IReadOnlyList<GitFile> Staged, IReadOnlyList<GitFile> Unstaged, IReadOnlyList<GitFile> Untracked, IReadOnlyList<GitFile> Conflicted,
-    string? Head = null);
+    string? Head = null, GitMergeState? Merge = null);
 
 /// <summary>A commit in the History tab.</summary>
 internal sealed record GitCommit(string Hash, string Short, IReadOnlyList<string> Parents, string Author, string Date, string Subject, IReadOnlyList<string> Refs);
@@ -32,7 +32,8 @@ internal sealed record GitCommitDetail(
 /// Which change of a file to show: its path (and its old path when renamed), the side (one of <see cref="DiffSides"/>)
 /// and, for a commit, its hash.
 /// </summary>
-internal sealed record GitDiffTarget(string Path, string? OldPath, string Side, string? Hash = null);
+/// <param name="Since">For a commit: the change since this one, not since its parent (a team task's whole branch).</param>
+internal sealed record GitDiffTarget(string Path, string? OldPath, string Side, string? Hash = null, string? Since = null);
 
 /// <summary>A Git window action's answer when it worked (a failure answers with git's error instead).</summary>
 /// <summary>An action done; <see cref="Kept"/> is the local history snapshot holding what it threw away, for its Undo.</summary>
@@ -87,8 +88,8 @@ internal static partial class GitView
     public static GitWorkingTree Status(string folder, GitRunner git)
     {
         var root = git.RootOf(folder) ?? throw new ArgumentException("Not in a git repository.");
-        var raw = Text(git, root, StatusCommand);
-        return GitOutput.Status(root, raw);
+        var tree = GitOutput.Status(root, Text(git, root, StatusCommand));
+        return tree with { Merge = GitConflicts.State(root, tree.Detached ? null : tree.Branch, git) };
     }
 
     // ---- Diffs ----
@@ -125,7 +126,7 @@ internal static partial class GitView
                 break;
             case DiffSides.Commit:
                 hash = CheckHash(hash);
-                var parent = Parents(git, root, hash).FirstOrDefault();
+                var parent = target.Since is null ? Parents(git, root, hash).FirstOrDefault() : CheckHash(target.Since);
                 before = parent is null ? Blob.Missing : Object(git, root, GitCommands.Object(parent, from), maxBytes, keep);
                 after = Object(git, root, GitCommands.Object(hash, path), maxBytes, keep);
                 break;
@@ -276,12 +277,15 @@ internal static partial class GitView
         }
     }
 
-    public static GitCommitDetail Commit(string root, string hash, GitRunner git)
+    /// <param name="since">The files changed since this commit, not since the parent (a team task's whole branch).</param>
+    public static GitCommitDetail Commit(string root, string hash, GitRunner git, string? since = null)
     {
         hash = CheckHash(hash);
         var head = GitOutput.CommitHead(Text(git, root, GitCommands.Show, GitCommands.Options.SizeOnly, GitOutput.CommitFormat, GitCommands.Options.EndOfOptions, hash));
         // Against the first parent (a merge's changes as the branch received them); the first commit against nothing.
-        string[] range = head.Parents.Count > 0 ? [head.Parents[0], head.Hash] : ["--root", head.Hash];
+        var parent = head.Parents.Count > 0 ? head.Parents[0] : null;
+        var before = since is null ? parent : CheckHash(since);
+        string[] range = before is not null ? [before, head.Hash] : ["--root", head.Hash];
         var names = Encoding.UTF8.GetString(git.Run(root, [.. CommitNames, .. range]));
         var all = GitOutput.CommitFiles(names, "");
         if (all.Count > MostCommitFiles)

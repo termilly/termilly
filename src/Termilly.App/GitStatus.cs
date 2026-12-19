@@ -4,8 +4,12 @@ using Termilly.Desktop.Services;
 
 namespace Termilly.Desktop;
 
-/// <summary>A repository's state for the sidebar: branch, changed files, ahead and behind its upstream, last commit.</summary>
-internal sealed record GitState(string Root, string? Branch, bool Detached, int Changed, int Ahead, int Behind, string? Upstream, string? LastCommit);
+/// <summary>
+/// A repository's state for the status bars: branch, changed files, ahead and behind its upstream, last commit, and
+/// whether its folder is a linked worktree of another one (git worktree add).
+/// </summary>
+internal sealed record GitState(string Root, string? Branch, bool Detached, int Changed, int Ahead, int Behind, string? Upstream, string? LastCommit,
+    bool Worktree = false);
 
 /// <summary>A folder the sidebar shows and the repository it's in (null when it isn't in one).</summary>
 internal sealed record GitFolderState(string Folder, GitState? State);
@@ -24,7 +28,7 @@ internal sealed class GitStatus(LocalGit git)
     private static readonly string[] StatusCommand =
         [GitCommands.Options.NoOptionalLocks, GitCommands.Status, GitCommands.Options.PorcelainV2, GitCommands.Options.WithBranch, "--untracked-files=normal"];
     private static readonly string[] LastCommitCommand = [GitCommands.Log, "-1", "--format=%h %s"];
-    private readonly ConcurrentDictionary<string, (DateTime At, GitState? State)> _cache = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, (DateTime At, GitState? State)> _cache = new(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
 
     /// <summary>The repository root a folder is in (where .git is), or null outside a repository.</summary>
     public static string? RootOf(string? folder)
@@ -51,6 +55,23 @@ internal sealed class GitStatus(LocalGit git)
         return null;
     }
 
+    /// <summary>In a linked worktree .git is a file pointing into the repository's .git/worktrees (a submodule's points into modules).</summary>
+    private const string WorktreesFolder = "/worktrees/";
+
+    /// <summary>Whether a repository root is a linked worktree of another repository.</summary>
+    public static bool IsWorktree(string root)
+    {
+        try
+        {
+            var dotGit = Path.Combine(root, GitCommands.DotGit);
+            return File.Exists(dotGit) && File.ReadAllText(dotGit).Replace('\\', '/').Contains(WorktreesFolder, StringComparison.Ordinal);
+        }
+        catch (Exception e) when (Storage.IsFileError(e))
+        {
+            return false; // unreadable: said to be a repository of its own
+        }
+    }
+
     /// <summary>The state of the repository a folder is in (cached a few seconds unless <paramref name="force"/>), or null.</summary>
     public GitState? Of(string? folder, bool force = false)
     {
@@ -58,6 +79,24 @@ internal sealed class GitStatus(LocalGit git)
         {
             return null;
         }
+        return ForRoot(root, force);
+    }
+
+    // Even a forced refresh only needs one pair of git commands per worktree.
+    public List<GitFolderState> ForFolders(IEnumerable<string> folders, bool force)
+    {
+        var seen = new Dictionary<string, GitState?>(_cache.Comparer);
+        GitState? State(string folder)
+        {
+            if (RootOf(folder) is not { } root) { return null; }
+            return seen.TryGetValue(root, out var state) ? state : seen[root] = ForRoot(root, force);
+        }
+        return folders.Distinct(_cache.Comparer).Take(MaxFolders)
+            .Select(folder => new GitFolderState(folder, State(folder))).ToList();
+    }
+
+    private GitState? ForRoot(string root, bool force)
+    {
         if (!force && _cache.TryGetValue(root, out var cached) && DateTime.UtcNow - cached.At < Fresh)
         {
             return cached.State;
@@ -75,13 +114,25 @@ internal sealed class GitStatus(LocalGit git)
             {
                 // A repository without commits yet.
             }
-            state = Parse(root, porcelain, last);
+            state = Parse(root, porcelain, last) with { Worktree = IsWorktree(root) };
         }
         catch (IOException)
         {
             state = null; // git missing, or the folder isn't readable
         }
-        _cache[root] = (DateTime.UtcNow, state);
+        var now = DateTime.UtcNow;
+        if (_cache.Count >= MaxFolders * 2)
+        {
+            // Only remove the sampled value: a concurrent lookup may have refreshed it.
+            foreach (var entry in _cache)
+            {
+                if (now - entry.Value.At >= Fresh)
+                {
+                    _cache.TryRemove(entry);
+                }
+            }
+        }
+        _cache[root] = (now, state);
         return state;
     }
 

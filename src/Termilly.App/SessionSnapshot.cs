@@ -1,5 +1,5 @@
+using System.Buffers;
 using System.Text.Json;
-using System.Text.Json.Nodes;
 using Termilly.Desktop.Security;
 
 namespace Termilly.Desktop;
@@ -25,27 +25,59 @@ internal sealed class SessionSnapshot(Vault vault)
 
     public void Save(JsonElement snapshot, bool redactSecrets)
     {
-        if (vault.IsLocked || JsonNode.Parse(snapshot.GetRawText()) is not JsonObject root)
+        if (vault.IsLocked || snapshot.ValueKind != JsonValueKind.Object)
         {
             return;
         }
-        if (root[TabsField] is JsonObject tabs)
+        // Copy metadata directly. Only one terminal's lines need to become strings at once.
+        var bytes = new ArrayBufferWriter<byte>();
+        using (var writer = new Utf8JsonWriter(bytes))
         {
-            foreach (var (_, tab) in tabs)
+            writer.WriteStartObject();
+            foreach (var field in snapshot.EnumerateObject())
             {
-                if (tab?[TerminalRecordFields.Lines] is not JsonArray lines)
+                if (!field.NameEquals(TabsField) || field.Value.ValueKind != JsonValueKind.Object)
                 {
+                    field.WriteTo(writer);
                     continue;
                 }
-                var text = lines.Select(l => l?.ToString() ?? "").TakeLast(MaxLines).ToList();
-                if (redactSecrets)
+                writer.WriteStartObject(TabsField);
+                foreach (var tab in field.Value.EnumerateObject())
                 {
-                    text = SecretRedactor.Redact(text).ToList();
+                    WriteTab(writer, tab, redactSecrets);
                 }
-                tab[TerminalRecordFields.Lines] = new JsonArray(text.Select(l => (JsonNode)l).ToArray());
+                writer.WriteEndObject();
             }
+            writer.WriteEndObject();
         }
-        vault.WriteSealed(FilePath, root.ToJsonString());
+        vault.WriteSealed(FilePath, bytes.WrittenSpan, keepPrevious: true);
+    }
+
+    private static void WriteTab(Utf8JsonWriter writer, JsonProperty tab, bool redactSecrets)
+    {
+        if (tab.Value.ValueKind != JsonValueKind.Object)
+        {
+            tab.WriteTo(writer);
+            return;
+        }
+        writer.WriteStartObject(tab.Name);
+        foreach (var field in tab.Value.EnumerateObject())
+        {
+            if (!field.NameEquals(TerminalRecordFields.Lines) || field.Value.ValueKind != JsonValueKind.Array)
+            {
+                field.WriteTo(writer);
+                continue;
+            }
+            var rows = field.Value.EnumerateArray().Skip(Math.Max(0, field.Value.GetArrayLength() - MaxLines));
+            writer.WriteStartArray(TerminalRecordFields.Lines);
+            var text = rows.Select(row => row.ToString());
+            foreach (var line in redactSecrets ? SecretRedactor.Redact(text.ToArray()) : text)
+            {
+                writer.WriteStringValue(line);
+            }
+            writer.WriteEndArray();
+        }
+        writer.WriteEndObject();
     }
 
     /// <summary>The last snapshot; null when there's none, or it's damaged or from another key.</summary>

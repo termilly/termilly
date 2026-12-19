@@ -50,6 +50,21 @@ internal static class Checks
         }
     }
 
+    /// <summary>
+    /// Whether Install should stop at the checks page: a check warns, rules installing out, or offers to close a
+    /// running Termilly. Prerequisites setup will install on its own need no stop.
+    /// </summary>
+    public static bool NeedsTheUser(IEnumerable<CheckItem> items) =>
+        items.Any(i => i.State is CheckState.Warning or CheckState.Blocked || i.CanCloseTermilly);
+
+    public static void WriteToLog(IEnumerable<CheckItem> items)
+    {
+        foreach (var item in items)
+        {
+            Log.Write($"check: {item.Title}: {item.Tag} {item.Detail}");
+        }
+    }
+
     public static List<CheckItem> Run(SetupOptions options, Payload payload)
     {
         var items = new List<CheckItem>();

@@ -14,7 +14,8 @@ import { remoteGit } from './remotehost.js';
 /**
  * A repository's state, as GitStatus.cs (or a server's shell, remotehost.js) reports it.
  * @typedef {{ root: string, branch?: string | null, detached?: boolean, upstream?: string | null, ahead?: number,
- *   behind?: number, changed?: number, lastCommit?: string | null, remote?: boolean }} RepoState
+ *   behind?: number, changed?: number, lastCommit?: string | null, remote?: boolean, worktree?: boolean }} RepoState
+ * worktree: its folder is a linked worktree of another repository.
  */
 
 /**
@@ -42,6 +43,7 @@ function folders() {
     if (lookable(ws.cwd)) list.push(ws.cwd); // for the workspace menu's Git
     if (ws.collapsed && ws.id !== state.activeId) continue;
     for (const tab of tabsOf(ws)) {
+      if (tab.ending) continue; // its worktree is being removed: a git at work in the folder would hold it
       const folder = folderOf(tab, ws);
       if (!isRemote(tab) && !remoteGit(tab) && lookable(folder)) list.push(folder);
     }
@@ -63,6 +65,16 @@ const FIRST_LOOK_MS = 2 * SECOND_MS;
 
 const askGit = debounce(force => {
   const list = folders();
+  // Shells can visit thousands of directories. Retain the last known branch for
+  // collapsed workspaces too, but forget folders that no open terminal uses.
+  if (byFolder.size > list.length) {
+    const used = new Set(list);
+    for (const tab of state.tabs.values()) {
+      const folder = tabFolder(tab);
+      if (folder) used.add(folder);
+    }
+    for (const folder of byFolder.keys()) if (!used.has(folder)) byFolder.delete(folder);
+  }
   if (list.length) send(PAGE.gitStatus, { folders: list, force });
 }, GIT_DELAY);
 /** Asks the host for the visible folders' repositories (soon, once, however many things ask). */
@@ -71,6 +83,7 @@ export function refreshGit(force = false) {
 }
 
 const askPorts = debounce(() => send(PAGE.portsTerminals), PORTS_DELAY);
+on(EVENTS.tabClosed, tab => { if (tab) portsByTab.delete(tab.id); });
 export function refreshPorts() {
   if (portsOn()) askPorts();
 }
@@ -104,6 +117,8 @@ onHost(HOST.portsTerminals, m => {
 // workspace changed; and every 15 s while Termilly is in front.
 on(EVENTS.commandEnding, () => { refreshGit(true); refreshPorts(); });
 on(EVENTS.gitChanged, () => refreshGit(true)); // the Git window changed a repository
+// An agent in a worktree changed files: its row counts them (js/worktreeplace.js).
+on(EVENTS.changes, tab => { if (/** @type {Tab | undefined} */ (tab)?.worktree) refreshGit(true); });
 on(EVENTS.commandStarted, () => setTimeout(refreshPorts, PORTS_AFTER_START_MS)); // a server takes a moment to listen
 on(EVENTS.workspaces, () => { if (!refreshing) { refreshing = true; refreshGit(); setTimeout(() => { refreshing = false; }, WORKSPACES_QUIET_MS); } });
 let refreshing = false;
@@ -149,6 +164,22 @@ const folderOf = (tab, ws) => tab.cwd ?? tab.startCwd ?? ws.cwd;
  * @returns {RepoState | null}
  */
 const tabGit = (tab, ws) => remoteGit(tab) ?? (isRemote(tab) ? null : gitOf(folderOf(tab, ws)));
+
+/**
+ * The folder a terminal works in now, or null when its workspace is gone.
+ * @param {Tab} tab
+ */
+export const tabFolder = tab => {
+  const ws = wsById(tab.wsId);
+  return ws ? folderOf(tab, ws) : null;
+};
+
+/**
+ * The repository a workspace's folder is in, for the window's status bar; null when it's in none, on another
+ * computer, or git status is off.
+ * @param {Workspace | null | undefined} ws
+ */
+export const workspaceRepo = ws => (gitOn() && ws ? gitOf(ws.cwd) : null);
 
 /**
  * The repository a terminal works in, for its status bar; null when it's in none, or git status is off.

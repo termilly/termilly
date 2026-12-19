@@ -34,7 +34,10 @@ internal sealed class TranscriptUsage : IUsageReader
     /// <summary>In the requested model's name, the 1M-token context ("claude-opus-5-5[1m]").</summary>
     private const string LongContextMark = "[1m]";
     private const long DefaultContextWindow = 200_000;
+    private const long MidContextWindow = 400_000;
     private const long LongContextWindow = 1_000_000;
+    /// <summary>The windows Claude's models come in, smallest first: what a context past the guessed one is measured against.</summary>
+    private static readonly long[] ContextWindows = [DefaultContextWindow, MidContextWindow, LongContextWindow];
 
     private static readonly byte[] AssistantMark = "\"type\":\"assistant\""u8.ToArray();
     private static readonly byte[] CompactMark = "\"compact_boundary\""u8.ToArray();
@@ -141,7 +144,12 @@ internal sealed class TranscriptUsage : IUsageReader
         {
             _window = requested.Contains(LongContextMark, StringComparison.OrdinalIgnoreCase) ? LongContextWindow : DefaultContextWindow;
         }
-        _window = Math.Max(_window, _context); // a window we guessed too small
+        // More than the guessed window: the model has a larger one, the next size up (Opus 5.5 has 400k without "[1m]" in
+        // its name). Taking the context itself as the window would show it full.
+        if (_context > _window)
+        {
+            _window = ContextWindows.FirstOrDefault(size => size >= _context, _context);
+        }
         _version = Str(root, Fields.Version) ?? _version;
         // Not the transcript's gitBranch: Claude Code writes "HEAD" for a folder that isn't a repo.
         _cwd = Str(root, Fields.Cwd) ?? _cwd;
@@ -335,27 +343,31 @@ internal sealed partial class UsageTracker : IDisposable
 
     public void Dispose() => _timer.Dispose();
 
-    // Session ids are GUIDs; anything else isn't looked up (it becomes part of a file pattern).
-    [GeneratedRegex(@"^[A-Za-z0-9-]{8,64}$")]
+    // Session ids are GUIDs, or OpenCode's ses_ ids; anything else isn't looked up (it becomes part of a file pattern).
+    [GeneratedRegex(@"^[A-Za-z0-9_-]{8,64}$")]
     private static partial Regex SessionId();
 }
 
 /// <summary>
-/// The Claude plan the user is signed in with ("pro", "max", "team"...), from `claude auth status`. Only that and how
-/// they sign in are read; the e-mail and organization it also prints are not kept.
+/// The Claude plan the user is signed in with ("pro", "max", "team"...), from `claude auth status`: that, how they sign
+/// in, and the organization's id (so terminals on one account share its limits) are read; the e-mail is not.
 /// </summary>
 internal sealed class ClaudePlan(IProcessRunner runner)
 {
     /// <summary>How long `claude auth status` may take.</summary>
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
 
-    public sealed record Info(string? Subscription, string? AuthMethod);
+    /// <summary>The plan's name, how Claude is signed in, and the account (<see cref="ClaudeAccount"/>).</summary>
+    public sealed record Info(string? Subscription, string? AuthMethod, string? Org = null, string? Billing = null);
+
+    /// <summary>`claude auth status`: how Claude is signed in, as JSON.</summary>
+    private static readonly string[] AuthStatus = ["auth", "status"];
 
     public async Task<Info?> ReadAsync(string claude)
     {
         try
         {
-            var result = await runner.RunAsync(new ProcessRequest(claude, ["auth", "status"]) { Timeout = Timeout }).ConfigureAwait(false);
+            var result = await runner.RunAsync(new ProcessRequest(claude, AuthStatus) { Timeout = Timeout }).ConfigureAwait(false);
             return Parse(result.Text);
         }
         catch (IOException)
@@ -366,6 +378,38 @@ internal sealed class ClaudePlan(IProcessRunner runner)
 
     /// <summary>The longest plan or sign-in name taken from `claude auth status`.</summary>
     private const int MaxPlanText = 40;
+
+    /// <summary>
+    /// Whether Claude, started in <paramref name="folder"/>, is surely signed in so that each prompt is billed (an API
+    /// key, or Bedrock or Vertex), so it has no plan limits. False when that can't be told: a long-lived subscription
+    /// token, for one, names no plan either.
+    /// </summary>
+    public async Task<bool> PaysPerPromptAsync(string claude, string folder)
+    {
+        try
+        {
+            var result = await runner.RunAsync(new ProcessRequest(claude, AuthStatus) { Timeout = Timeout, WorkingDirectory = folder })
+                .ConfigureAwait(false);
+            return result.Succeeded && !result.Truncated && PaysPerPrompt(result.Text);
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+    }
+
+    public static bool PaysPerPrompt(string? json)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json ?? "");
+            return ClaudeAccount.PaysPerPrompt(doc.RootElement);
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
 
     public static Info? Parse(string? json)
     {
@@ -379,7 +423,8 @@ internal sealed class ClaudePlan(IProcessRunner runner)
             }
             static string? Str(JsonElement e, string name) =>
                 e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String && v.GetString() is { Length: > 0 and <= MaxPlanText } s ? s : null;
-            return new Info(Str(root, "subscriptionType"), Str(root, "authMethod"));
+            var account = ClaudeAccount.FromStatus(root);
+            return new Info(Str(root, "subscriptionType"), Str(root, "authMethod"), account?.Org, account?.Billing);
         }
         catch (JsonException)
         {

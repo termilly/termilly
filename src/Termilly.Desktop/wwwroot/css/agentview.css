@@ -1,0 +1,144 @@
+/* The Chat view's styles (js/agentview.js): Margin, Thread, Chapters and Small terminals, on the Compact view's base
+   (statusbar.css). The view says its style, how much it shows and what shows under a step: data-style, data-amount, data-under. */
+
+/* ---- What every style shares ---- */
+.compact-view { --cv-verb: 6.5ch; --cv-gap: 16px; }
+.cv-lines { position: relative; }
+.compact-view .cv-tool { --cv-mark: var(--faint); height: auto; min-height: 1.76em; margin: 0; padding: 0; border-radius: 0; }
+.compact-view .cv-tool:hover { background: none; }
+.compact-view .cv-tool { align-items: baseline; }
+.cv-tool[data-toggle], .cv-chapter-head { cursor: pointer; }
+.cv-tool[data-toggle]:hover :is(.cv-verb, .cv-detail) { color: var(--text); }
+.cv-feed .cv-prompt { padding: 0; border: 0; border-radius: 0; background: none; }
+/* When a prompt or a reply was written: at its end, in the Margin style in the margin. Drawn from its attribute, so
+   copying and finding see only the words. */
+.cv-feed :is(.cv-prompt, .cv-reply) { position: relative; }
+/* A prompt scrolled to (its arrows, My prompts) sits as far from the top or bottom as the feed's text from its right
+   edge: the feed's side padding and its scroll bar. */
+.cv-feed .cv-prompt { scroll-margin-block: calc(var(--cv-side) + var(--term-scroll-width, 8px)); }
+/* A prompt its arrows reached: its words light up in the accent colour, then settle back. */
+.cv-prompt.cv-reached { animation: cv-reached 1.4s ease-out; }
+@keyframes cv-reached { 0%, 35% { color: var(--accent); text-shadow: 0 0 10px var(--accent-soft); } 100% { text-shadow: none; } }
+@media (prefers-reduced-motion: reduce) { .cv-prompt.cv-reached { animation-duration: .01s; } }
+/* A prompt's time and arrows: laid out as if loose in the prompt, except where a style moves them (Small terminals). */
+.cv-meta { display: contents; }
+.cv-time { margin-left: 1ch; color: var(--faint); font-weight: 400; font-variant-numeric: tabular-nums; white-space: nowrap; -webkit-user-select: none; user-select: none; }
+.cv-time::before { font-size: .85em; content: attr(data-time); }
+/* A prompt's buttons to the prompts before and after it, while it's hovered or one has the keyboard; its words keep
+   clear of them. Hidden by opacity, so Tab still reaches them. */
+.cv-feed .cv-prompt { padding-right: 3.6em; }
+.cv-gotos { position: absolute; top: 0; right: 0; display: flex; gap: 2px; opacity: 0; pointer-events: none; border-radius: 4px; background: var(--surface); font-weight: 400; -webkit-user-select: none; user-select: none; }
+.cv-prompt:is(:hover, :focus-within) .cv-gotos { opacity: 1; pointer-events: auto; }
+.cv-goto { display: grid; place-items: center; width: 1.5em; height: 1.5em; padding: 0; border-radius: 4px; color: var(--muted); }
+.cv-goto svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+.cv-goto:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+.cv-goto:disabled { color: var(--border-strong); cursor: default; }
+.compact-view .cv-dot { border-radius: 0; }
+/* A view that shows everything under a step (Full, or Custom set so) shows a long command whole; the others cut it at the pane's edge. */
+[data-under="all"] .cv-subject { line-height: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* A footer's changed files: a link to them (the list of the files the agent changed, or the Git window). */
+.cv-changes { padding: 0; color: inherit; font: inherit; text-align: left; }
+.cv-changes:hover { color: var(--text); text-decoration: underline; }
+.cv-took { color: var(--faint); }
+.cv-step:has(> .cv-under) { margin-bottom: 8px; }
+.cv-under { color: var(--muted); }
+.cv-command, .cv-out { white-space: pre-wrap; overflow-wrap: anywhere; }
+.cv-command { color: var(--text); }
+.cv-command + .cv-out, .cv-more + .cv-more { margin-top: 4px; }
+.cv-more { display: block; padding: 0; color: var(--faint); font: inherit; text-align: left; }
+.cv-more:hover { color: var(--text); text-decoration: underline; }
+.cv-short { color: var(--faint); font-style: italic; }
+.cv-diff > div { display: grid; grid-template-columns: minmax(3ch, max-content) 2ch minmax(0, 1fr); white-space: pre-wrap; overflow-wrap: anywhere; }
+.cv-diff i { padding-right: 1ch; color: var(--faint); font-style: normal; text-align: right; -webkit-user-select: none; user-select: none; }
+.cv-diff b { font-weight: 400; }
+.cv-diff .add { color: var(--ok); }
+.cv-diff .del { color: var(--danger); }
+
+/* Lines out of sight aren't laid out until they're scrolled to: long Chats made every resize slow. Each keeps the height
+   it last had, a guess before it's first seen. They draw into the margin beside them (You, the thread's marks), which
+   this would cut off, so only where the engine lets them reach past their box (not WebKit). */
+@supports (content-visibility: auto) and (overflow-clip-margin: 1px) {
+  .cv-feed > .cv-lines > * { contain-intrinsic-height: auto 3em; overflow-clip-margin: 12em; }
+  .cv-feed > .cv-lines:not(.laid-out) > * { content-visibility: auto; }
+}
+
+/* ---- Margin: what happened on the left, what it was in the middle, what came of it on the right ---- */
+[data-style="margin"] .cv-lines { padding-left: calc(var(--cv-verb) + var(--cv-gap)); }
+[data-style="margin"] .cv-feed > .cv-card { margin-left: calc(var(--cv-verb) + var(--cv-gap)); }
+/* Its text is .92 of the lines': their margin, in its own ch. */
+[data-style="margin"] .cv-working { margin-left: calc(var(--cv-verb) / .92 + var(--cv-gap)); }
+[data-style="margin"] .cv-prompt { position: relative; margin-top: 18px; font-weight: 600; }
+[data-style="margin"] .cv-prompt:first-child { margin-top: 2px; }
+[data-style="margin"] .cv-prompt::before { position: absolute; left: calc(-1 * (var(--cv-verb) + var(--cv-gap))); width: var(--cv-verb); color: var(--accent); font-weight: 400; text-align: right; content: "You"; }
+/* Under "You" for a prompt (which grows a line to hold it), beside a reply. */
+[data-style="margin"] .cv-time { position: absolute; left: calc(-1 * (var(--cv-verb) + var(--cv-gap))); width: var(--cv-verb); margin: 0; text-align: right; }
+[data-style="margin"] .cv-prompt .cv-time { top: 1.5em; }
+[data-style="margin"] .cv-reply .cv-time { top: 0; }
+[data-style="margin"] .cv-prompt:has(> .cv-meta > .cv-time) { min-height: 3em; }
+[data-style="margin"] .cv-tool { grid-template-columns: var(--cv-verb) minmax(0, 1fr) auto; column-gap: var(--cv-gap); margin-left: calc(-1 * (var(--cv-verb) + var(--cv-gap))); }
+[data-style="margin"] .cv-dot { display: none; }
+[data-style="margin"] .cv-verb { color: var(--faint); text-align: right; }
+[data-style="margin"] .cv-tool.failed .cv-verb { color: var(--danger); }
+[data-style="margin"] .cv-tool.running .cv-verb { color: var(--accent); }
+
+/* ---- Thread: every step hangs on one line, a square in its state's colour ---- */
+[data-style="thread"] .cv-lines { padding-left: 22px; }
+[data-style="thread"] .cv-lines:not(:empty)::before { position: absolute; top: 10px; bottom: 6px; left: 5px; width: var(--hairline); background: var(--border-strong); content: ""; }
+[data-style="thread"] .cv-feed > :is(.cv-card, .cv-working) { margin-left: 22px; }
+[data-style="thread"] .cv-prompt { position: relative; margin-top: 18px; font-weight: 600; }
+[data-style="thread"] .cv-prompt:first-child { margin-top: 2px; }
+[data-style="thread"] .cv-prompt::before { position: absolute; top: calc(0.75em - 5px); left: -22px; width: 11px; height: 11px; background: var(--text-strong); box-shadow: 0 0 0 3px var(--surface); content: ""; }
+[data-style="thread"] .cv-tool { position: relative; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 10px; }
+[data-style="thread"] .cv-dot { position: absolute; top: calc(0.88em - 4px); left: -20px; width: 7px; height: 7px; box-shadow: 0 0 0 3px var(--surface); }
+
+/* ---- Chapters: the agent's words are the headings, their steps fold into a row of marks ---- */
+[data-style="chapters"] .cv-prompt { margin: 18px 0 12px; padding-bottom: 8px; border-bottom: 1px solid var(--border-strong); color: var(--muted); }
+[data-style="chapters"] .cv-prompt:first-child { margin-top: 2px; }
+.cv-chapter { margin-bottom: 8px; }
+.cv-chapter-head { display: flex; flex-wrap: wrap; gap: 14px; align-items: baseline; }
+.cv-chapter-head > .cv-reply { flex: 1; min-width: 0; margin: 0; color: var(--text-strong); font-weight: 600; }
+.cv-marks { display: inline-flex; flex: none; gap: 3px; align-items: center; margin-left: auto; padding: 0; color: var(--faint); font: inherit; }
+.cv-marks span { margin-left: 7px; }
+.cv-chapter-head:hover .cv-marks { color: var(--text); }
+.cv-mark { width: 7px; height: 7px; background: var(--faint); }
+.cv-mark.worked { background: var(--ok); }
+.cv-mark.failed { background: var(--danger); }
+.cv-mark.running { background: var(--accent); animation: cv-pulse 1.4s infinite; }
+.cv-chapter-steps { padding: 4px 0 4px 2ch; }
+.cv-chapter-steps[hidden] { display: none; }
+[data-style="chapters"] .cv-tool { grid-template-columns: var(--cv-verb) minmax(0, 1fr) auto; column-gap: 10px; }
+[data-style="chapters"] .cv-dot { display: none; }
+[data-style="chapters"] .cv-under { margin-left: calc(var(--cv-verb) + 10px); }
+
+/* ---- Small terminals: each command in a terminal of its own, with its title bar; your prompt on the right ---- */
+[data-style="terminals"] .cv-prompt { width: fit-content; max-width: 78%; margin: 18px 0 12px auto; padding: 7px 11px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--raised); }
+[data-style="terminals"] .cv-prompt:first-child { margin-top: 2px; }
+/* The box holds only your words, padded evenly. Its time sits under its right end, the arrows before the time on
+   hover; the meta's top padding bridges the gap, so the pointer keeps the arrows on its way down to them. */
+[data-style="terminals"] .cv-prompt { margin-bottom: calc(10px + 1.5em); padding-right: 11px; }
+[data-style="terminals"] .cv-meta { position: absolute; top: calc(100% + 1px); right: 2px; display: flex; flex-direction: row-reverse; gap: 4px; align-items: center; padding-top: 2px; font-weight: 400; white-space: nowrap; }
+[data-style="terminals"] .cv-meta .cv-time { margin: 0; }
+[data-style="terminals"] .cv-gotos { position: static; background: none; }
+[data-style="terminals"] .cv-goto { width: 1.4em; height: 1.4em; }
+[data-style="terminals"] .cv-tool { grid-template-columns: 7px auto minmax(0, 1fr) auto; column-gap: 10px; padding: 0 10px; }
+[data-style="terminals"] .cv-dot { align-self: start; margin-top: calc(0.75em - 3px); width: 7px; height: 7px; }
+[data-style="terminals"] .cv-step:has(> .cv-tool[data-toggle]) { margin: 8px 0; overflow: hidden; border: 1px solid var(--border-strong); border-radius: 7px; }
+[data-style="terminals"] .cv-tool[data-toggle] { padding-block: 3px; background: var(--header); }
+[data-style="terminals"] .cv-step.failed:has(> .cv-tool[data-toggle]) { border-color: color-mix(in srgb, var(--danger) 50%, var(--border)); }
+[data-style="terminals"] .cv-under { padding: 6px 10px; border-top: 1px solid var(--border); }
+/* A table in a reply (js/replytables.js): on lines of its own, as wide as its words; one too wide scrolls sideways. */
+.cv-reply .md-table { margin: 6px 0; overflow-x: auto; white-space: normal; overflow-wrap: normal; }
+.cv-reply table { border-collapse: collapse; }
+.cv-reply :is(th, td) { padding: 4px 10px; border: 1px solid var(--border); text-align: left; vertical-align: top; }
+.cv-reply th { background: var(--surface); color: var(--text-strong); font-weight: 600; }
+
+/* The newest reply's copy button, under it: the prompt box's copy button (.cv-tool-btn, css/statusbar.css). */
+.cv-reply-tools { display: flex; margin: -2px 0 6px; }
+/* In a chapter's heading the button goes under the reply too, not beside it. */
+.cv-chapter-head > .cv-reply-tools { order: 1; flex-basis: 100%; margin: 0; }
+/* A table's copy buttons, under it (js/tablecopy.js). The labels come from aria-label, so a search or a copy of the
+   reply doesn't read them as its words. */
+.cv-table-tools { display: flex; gap: 2px; margin: -2px 0 6px; white-space: normal; user-select: none; }
+.cv-table-copy { padding: 1px 6px; border-radius: 5px; color: var(--muted); font-size: 0.9em; }
+.cv-table-copy::after { content: attr(aria-label); }
+.cv-table-copy:hover { background: var(--hover); color: var(--text); }

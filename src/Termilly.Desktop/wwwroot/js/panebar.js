@@ -16,6 +16,9 @@ const OFF = 'bar-off';
 export const PANE_HEADER = '.pane-header';
 const { paneNames, layout } = SETTING_VALUES;
 
+/** The layout's setting, by its path (Settings › Appearance › Layout, the Quick bar's layout switch). */
+export const LAYOUT_SETTING = 'interface.layout';
+
 /** Whether the window is in Minimal (Settings › Appearance › Layout). */
 export const isMinimal = () => state.settings.interface.layout === layout.minimal;
 
@@ -23,12 +26,10 @@ export const isMinimal = () => state.settings.interface.layout === layout.minima
 const PARTS = /** @type {const} */ ([
   ['badge', 'Shell badge', '.badge-slot'],
   ['name', 'Name', '.pane-name'],
-  ['tags', 'Tags', '.pane-tags'],
   ['note', 'Pinned note', '.pane-note'],
   ['view', 'Agent view switch', '.view-btn'],
   ['prompts', 'My prompts', '.prompts-btn'],
   ['todo', 'To do', '.note-btn'],
-  ['tag', 'Tag button', '.tag-btn'],
   ['menu', 'Menu button', '.menu-btn'],
 ]);
 

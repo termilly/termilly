@@ -1,5 +1,8 @@
 # Shell scripts and server configs run on Linux: always LF.
 *.sh   text eol=lf
+installer/linux/postinst text eol=lf
+installer/linux/postrm text eol=lf
+*.ttf  binary
 *.conf text eol=lf
 *.zsh  text eol=lf
 src/Termilly.Desktop/shell/zsh/.z* text eol=lf

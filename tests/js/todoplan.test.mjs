@@ -2,7 +2,7 @@
 // work, and how a reviewer's reply is read. And for agentcli.js: how Codex and a review are asked.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fitPlan, reviewersFor, planWords, stageWords, reviewPrompt, fixPrompt, answerReviewPrompt, answerFixPrompt, readReview, verdictOf, RUN, STAGE, ROUNDS } from '../../src/Termilly.Desktop/wwwroot/js/todoplan.js';
+import { fitPlan, reviewersFor, planWords, planHow, stageWords, reviewPrompt, fixPrompt, answerReviewPrompt, answerFixPrompt, readReview, verdictOf, RUN, STAGE, ROUNDS } from '../../src/Termilly.Desktop/wwwroot/js/todoplan.js';
 import { agentCommand, readResult } from '../../src/Termilly.Desktop/wwwroot/js/agentcli.js';
 
 const BOTH = ['claude', 'codex'];
@@ -34,6 +34,11 @@ test('reviewers are offered only when another agent is installed', () => {
 test('a plan in words', () => {
   assert.equal(planWords({ by: 'claude', reviewers: ['codex'], rounds: 3, run: RUN.silent }), 'Claude Code, reviewed by Codex, silently');
   assert.equal(planWords({ by: 'codex', reviewers: [], rounds: 3, run: RUN.terminal }), 'Codex, in a new terminal');
+});
+
+test('how a plan runs, its agent left out', () => {
+  assert.equal(planHow({ by: 'claude', reviewers: ['codex'], rounds: 3, run: RUN.silent }), 'reviewed by Codex, silently');
+  assert.equal(planHow({ by: 'codex', reviewers: [], rounds: 3, run: RUN.terminal }), 'in a new terminal');
 });
 
 test('a task\'s row says who has it now', () => {

@@ -9,11 +9,12 @@
 import { PAGE, HOST } from './protocol.js';
 import { send, onHost } from './host.js';
 import { state, on, newId, sourceOf, EVENTS } from './store.js';
-import { PROFILE_SOURCE, PROFILE_ICON, AGENT_KIND } from './constants.js';
+import { PROFILE_SOURCE, PROFILE_ICON } from './constants.js';
+import { agentKind } from './agentkinds.js';
 import { quoteArg } from './quoting.js';
 import { addApiMethods } from './api.js';
 import { askUser, endAsking } from './todoask.js';
-import { agentCommand, readResult } from './agentcli.js';
+import { agentCommand, agentInput, readResult } from './agentcli.js';
 import { plainText } from './schedulereport.js';
 import { findTask, releaseClosed } from './todo.js';
 
@@ -63,20 +64,21 @@ const loginShell = command => `"$SHELL" -l -c ${quoteArg(`${command} < /dev/null
 /**
  * Starts an agent in a hidden shell on a task.
  * @param {{ taskId: string, line?: number, role: string, kind: string, place: RunPlace, prompt: string, keep?: boolean,
- *   resume?: string | null }} run a review reads and changes nothing; the work and a fix may change files. keep: its session is
- *   kept, for a fix to go on from; resume: the session it goes on from
+ *   resume?: string | null, reads?: string | null }} run a review reads and changes nothing; the work and a fix may change files. keep: its session is
+ *   kept, for a fix to go on from; resume: the session it goes on from; reads: the folder of the task's attached files
  * @returns {string} the run's id
  */
-export function runHidden({ taskId, line, role, kind, place, prompt, keep = false, resume = null }) {
+export function runHidden({ taskId, line, role, kind, place, prompt, keep = false, resume = null, reads = null }) {
   const { folder, profile } = place;
   const id = newId('t');
   const review = role === ROLE.review;
   // A shell on this computer reaches Termilly's pipe, so Claude Code there can ask the user. A reviewer has nothing to ask for.
-  const ask = !review && kind === AGENT_KIND.claude && sourceOf(profile) === PROFILE_SOURCE.local;
+  const ask = !review && agentKind(kind).asksUnattended && sourceOf(profile) === PROFILE_SOURCE.local;
   const all = !ask && state.todo.allowAll === true;
-  const agent = agentCommand(prompt, { kind, shell: profile.shellIcon ?? profile.icon, changes: !review, all, json: true, ask, review, keep, resume });
+  const shell = profile.shellIcon ?? profile.icon;
+  const agent = agentCommand(prompt, { kind, shell, changes: !review, all, json: true, ask, review, keep, resume, reads });
   going.set(id, { taskId, line, role, kind, resumed: !!resume });
-  send(PAGE.scheduleRun, { runId: id, profile: profile.id, cwd: folder, command: place.server ? loginShell(agent) : agent, limitSeconds: LIMIT_SECONDS, ask });
+  send(PAGE.scheduleRun, { runId: id, profile: profile.id, cwd: folder, command: place.server ? loginShell(agent) : agent, limitSeconds: LIMIT_SECONDS, ask, input: agentInput(prompt, shell) });
   return id;
 }
 

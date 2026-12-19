@@ -98,9 +98,10 @@ internal static partial class Protocol
     /// <summary>
     /// The one-line message for an agent event: the pane, the event and the few payload fields Termilly shows.
     /// Transcripts and tool input are never passed on, apart from the path of the file an edit tool changes, and the
-    /// folder Claude works in for edit and shell tools, which the change preview needs. The prompt the user sent
-    /// (UserPromptSubmit) is, for My prompts; a subagent's prompt never is. Codex's payloads have the same fields as
-    /// Claude Code's; its message says it's Codex's (<paramref name="agent"/>), Claude Code's says nothing, as before.
+    /// folder Claude works in for edit and shell tools (the change preview), and a shell command it asks the user to
+    /// allow (the permission dialog). The prompt the user sent (UserPromptSubmit) is, for My prompts; a subagent's prompt
+    /// never is. Codex's payloads have the same fields as Claude Code's; its message says it's Codex's
+    /// (<paramref name="agent"/>), Claude Code's says nothing, as before.
     /// </summary>
     public static string Message(string paneId, string hookEvent, string? payloadJson, string agent = AgentKinds.Claude)
     {
@@ -118,7 +119,8 @@ internal static partial class Protocol
             [HookMessage.Fields.Message] = Text(payload, Payload.Message, MaxMessage) ?? Text(payload, Payload.LastAssistantMessage, MaxMessage),
             [HookMessage.Fields.Reason] = Text(payload, Payload.Reason, MaxId) ?? Text(payload, Payload.Error, MaxError),
         };
-        if (agent != AgentKinds.Claude)
+        AddReply(message, payload);
+        if (agent != AgentDefinitions.Claude.Id)
         {
             message[HookMessage.Fields.Agent] = agent;
         }
@@ -136,6 +138,7 @@ internal static partial class Protocol
             }
         }
         AddToolFields(message, payload, hookEvent, tool, agent);
+        AddAskedCommand(message, payload, hookEvent, tool);
         AddSessionFields(message, payload, hookEvent);
         return message.ToJsonString();
     }
@@ -167,13 +170,19 @@ internal static partial class Protocol
 
     /// <summary>
     /// SessionStart: where `claude --resume` runs again after a restart, as the session starts or resumes (not after a
-    /// compaction or /clear: those say where Claude has cd-ed to). UserPromptSubmit: the prompt sent, for My prompts.
+    /// compaction or /clear: those say where Claude has cd-ed to), and why it started. UserPromptSubmit: the prompt sent,
+    /// for My prompts.
     /// </summary>
     private static void AddSessionFields(JsonObject message, JsonObject? payload, string hookEvent)
     {
-        if (hookEvent == HookEvents.SessionStart && Text(payload, Payload.Source, MaxId) is not ("compact" or "clear"))
+        if (hookEvent == HookEvents.SessionStart)
         {
-            message[HookMessage.Fields.Folder] = Text(payload, Payload.Cwd, MaxPath, cut: false);
+            var source = Text(payload, Payload.Source, MaxId);
+            message[HookMessage.Fields.Source] = source;
+            if (source is not (SessionSources.Compact or SessionSources.Clear))
+            {
+                message[HookMessage.Fields.Folder] = Text(payload, Payload.Cwd, MaxPath, cut: false);
+            }
         }
         else if (hookEvent == HookEvents.UserPromptSubmit)
         {
@@ -194,14 +203,14 @@ internal static partial class Protocol
 
     /// <summary>
     /// A shell command run in the background: its call, its command (the start of it) and description, and once it has
-    /// started the task id it got, which names its output file. Null for one that runs in the foreground. Codex doesn't
-    /// say which run on: each of its commands is sent, and one still running when the turn ends is a task.
+    /// started the task id it got, which names its output file. Null for one that runs in the foreground. An agent
+    /// that doesn't say which run on (Codex) has each of its commands sent, and one still running when the turn ends is a task.
     /// </summary>
     private static JsonObject? ShellTask(JsonObject? payload, string agent)
     {
         var input = payload?[Payload.ToolInput] as JsonObject;
         var background = input?[Input.RunInBackground] is JsonValue bg && bg.TryGetValue<bool>(out var flag) && flag;
-        if (!background && agent != AgentKinds.Codex)
+        if (!background && AgentDefinitions.Find(agent) is not { MarksBackgroundCommands: false })
         {
             return null;
         }
@@ -347,12 +356,8 @@ internal static partial class Protocol
         return Text(input, Input.FilePath, MaxPath, cut: false) ?? Text(input, Input.NotebookPath, MaxPath, cut: false);
     }
 
-    /// <summary>
-    /// A Codex subagent's own event: Codex reports a subagent's start and tools with the subagent's id, and its session
-    /// is the subagent's thread. Termilly shows Codex's subagents in no way yet, and taken as the terminal's they would
-    /// say the agent waits (its SessionStart) and give the terminal a session that isn't the one to resume.
-    /// </summary>
-    public static bool IsCodexSubagent(string? payloadJson) => Text(Parse(payloadJson), Payload.AgentId, MaxId) is not null;
+    /// <summary>Whether a payload names a subagent: the event is that subagent's own.</summary>
+    public static bool HasSubagent(string? payloadJson) => Text(Parse(payloadJson), Payload.AgentId, MaxId) is not null;
 
     private static JsonObject? Parse(string? json)
     {

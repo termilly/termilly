@@ -17,6 +17,8 @@ sw.addEventListener('push', e => {
   }
   e.waitUntil(sw.registration.showNotification(alert.title || 'Termilly', {
     body: alert.body || '', tag: alert.tag, icon: 'icon-192.png', data: { url: alert.url || '/' },
+    // One that replaces another is silent unless it says so; without a tag there's nothing to replace.
+    renotify: !!alert.tag && !!alert.again,
   }));
 });
 

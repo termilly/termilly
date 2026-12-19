@@ -12,30 +12,37 @@ import { serialMenuItems } from './serial.js';
 import { toggleFiles } from './filepanel.js';
 import { hasFiles } from './filepaths.js';
 import { openCleanup } from './worktree.js';
+import { BRANCH_ICON, BRANCH_MARK, branchIcon, scaleOf } from './branchicon.js';
 import { openTodo, terminalList } from './todo.js';
 import { editHostNote, profileNote } from './notes.js';
-import { isLogging, toggleLog, toggleProfileLogging } from './logging.js';
 import { saveAsSnippet } from './snippets.js';
 import { openSnippetPick } from './snippetpick.js';
 import { portsOf, openPort, repoOf } from './gitstatus.js';
 import { openViewer } from './viewer.js';
 import { togetherMenuItems } from './together.js';
-import { replayMenuItems } from './replay.js';
-import { editAttach } from './reconnect.js';
+import { editAttach, canStartOver, startOverLabel, startOver } from './reconnect.js';
 import { remoteMenuItems, remoteGit } from './remotehost.js';
 import { openNewWorkspace } from './newworkspace.js';
 import { beginRename, RENAME_IN } from './rename.js';
 import { openTagPicker } from './tagpicker.js';
 import { systemClipboard } from './sysclipboard.js';
 import { isMinimal, paneBarItem } from './panebar.js';
+import { lineInfoMenuItems } from './lineinfo.js';
+import { allowEverythingItems } from './allowmark.js';
+import { taskNameItems } from './taskname.js';
 /** How many of the last commands "Open output in viewer" lists, and how much of each it shows. */
 const RECENT_COMMANDS = 12;
 const COMMAND_LABEL = 60;
 /** What a command's entry says when its line wasn't recorded. */
 const UNNAMED_COMMAND = 'command';
 
-/** The header's tag button, where the tag picker opens (header.js shows it). */
-export const TAG_BUTTON = '.tag-btn';
+/**
+ * Opens its tag picker under its title bar, which shows no tags: the sidebar does.
+ * @param {Tab} tab
+ */
+export function openTerminalTags(tab) {
+  openTagPicker(tab, /** @type {TabView} */ (tab.view).header);
+}
 
 /** Menu labels written in more than one menu (the sidebar's workspace menu has its own). */
 export const RENAME_LABEL = 'Rename';
@@ -69,8 +76,8 @@ export function openTabMenu(tab, at, from = RENAME_IN.header) {
     tab.detached
       ? { label: ATTACH_LABEL, icon: ICONS.attach, action: () => attachTab(tab) }
       : { label: DETACH_LABEL, icon: ICONS.detach, action: () => detachTab(tab) },
-    ...replayMenuItems(tab),
     ...keepingItems(tab),
+    ...lineInfoMenuItems(tab),
     ...serialMenuItems(tab),
     ...toolItems(tab),
     ...commandItems(tab),
@@ -78,6 +85,9 @@ export function openTabMenu(tab, at, from = RENAME_IN.header) {
     { label: 'Run snippet', icon: ICONS.snippet, action: () => openSnippetPick() },
     ...snippetItems(tab),
     alertItem(tab),
+    alwaysNotifyItem(tab),
+    ...taskNameItems(tab),
+    ...allowEverythingItems(tab),
     broadcastItem(tab),
     // The id the termilly command and the MCP server take (--pane), to copy into a script.
     {
@@ -89,10 +99,26 @@ export function openTabMenu(tab, at, from = RENAME_IN.header) {
     // Minimal's name line or bar picks its parts here (a terminal in a window of its own keeps the Normal header).
     ...(isMinimal() && !tab.detached ? [paneBarItem()] : []),
     SEPARATOR,
+    // A session that stalled with its connection up (a frozen btop): the same profile again, here (issue #114).
+    ...(canStartOver(tab) ? [{ label: startOverLabel(tab), title: 'End what runs here and start it again, the output kept', action: () => startOver(tab) }] : []),
     { label: SET_ASIDE_LABEL, icon: ICONS.setAside, title: SET_ASIDE_TITLE, action: () => setAsideTab(tab) },
     { label: 'Close', icon: ICONS.cross, hint: keysHtml('Ctrl Shift W'), action: () => closeTab(tab) },
   ], at);
 }
+
+/**
+ * Its news goes to the notification center even while it's in focus, whatever Settings › Notifications says.
+ * @param {Tab} tab
+ * @returns {MenuItem}
+ */
+const alwaysNotifyItem = tab => ({
+  label: 'Always send notifications', icon: ICONS.bell, checked: !!tab.alwaysNotify,
+  action: () => {
+    tab.alwaysNotify = !tab.alwaysNotify || undefined;
+    emit(EVENTS.tab, tab);
+    persist();
+  },
+});
 
 /**
  * Saving the last command as a snippet, when there is one.
@@ -115,7 +141,7 @@ function nameItems(tab, from) {
     { label: RENAME_LABEL, icon: ICONS.rename, hint: keysHtml('Ctrl Shift R'), action: () => beginRename(tab, from) },
     {
       label: 'Tags', icon: ICONS.tag,
-      action: () => openTagPicker(tab, /** @type {Element} */ (/** @type {TabView} */ (tab.view).header.querySelector(TAG_BUTTON))),
+      action: () => openTerminalTags(tab),
     },
     { label: NOTE_LABEL, icon: ICONS.todo, action: () => openTodo(terminalList(tab)) },
     ...(isSsh(tab)
@@ -139,14 +165,12 @@ function moveItem(tab) {
 }
 
 /**
- * What's kept of it: a log file, and history after it closes.
+ * What's kept of it: history after it closes.
  * @param {Tab} tab
  * @returns {MenuEntry[]}
  */
 function keepingItems(tab) {
   return [
-    { label: 'Log to file', icon: ICONS.history, checked: isLogging(tab), action: () => toggleLog(tab) },
-    { label: `Always log ${profileOf(tab)?.name ?? 'this shell'}`, checked: (state.settings.logging.profiles ?? []).includes(tab.profile), action: () => toggleProfileLogging(tab) },
     {
       label: 'Keep in history after closing', icon: ICONS.history, checked: !tab.noHistory,
       action: () => {
@@ -182,7 +206,7 @@ function toolItems(tab) {
  * @returns {MenuEntry[]}
  */
 function gitItems(tab) {
-  const git = { label: GIT_LABEL, icon: ICONS.git, hint: keysHtml('Ctrl Shift G') };
+  const git = { label: GIT_LABEL, icon: branchIcon(BRANCH_ICON.terminalMenu, BRANCH_MARK.none, scaleOf(/** @type {TabView | undefined} */ (tab.view)?.header)), hint: keysHtml('Ctrl Shift G') };
   const remote = remoteGit(tab);
   if (remote) return [{ ...git, action: () => emit(EVENTS.openGit, { folder: remote.root, remote: tab.id, agent: tab }) }];
   if (repoOf(tab.cwd)) return [{ ...git, action: () => emit(EVENTS.openGit, { folder: tab.cwd, agent: tab }) }];

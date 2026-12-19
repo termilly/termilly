@@ -2,6 +2,19 @@
 import { spawn } from 'node:child_process';
 import { setTimeout } from 'node:timers/promises';
 
+/** Termilly's terminal variables (TERMILLY_PANE_ID, TERMILLY_PIPE, TERMILLY_TEAM...). */
+const TERMILLY_VARIABLE = /^TERMILLY_/i;
+
+/**
+ * This process's environment without Termilly's terminal variables, and `extra`: tests run in a Termilly terminal
+ * inherit them, and a fake agent started with them would speak to that Termilly as its terminal.
+ * @param {Record<string, string | undefined>} [extra]
+ */
+export const testEnv = (extra = {}) => ({
+  ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !TERMILLY_VARIABLE.test(name))),
+  ...extra,
+});
+
 export function run(command, args, options = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, { ...options, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -39,7 +52,10 @@ export async function terminate(child) {
     try {
       if (process.platform === 'win32') child.kill(value);
       else process.kill(-child.pid, value);
-    } catch (error) { if (error.code !== 'ESRCH') throw error; }
+    } catch (error) {
+      // Gone; or, on macOS, a group whose processes have all ended but aren't reaped yet (it answers EPERM then).
+      if (error.code !== 'ESRCH' && !(error.code === 'EPERM' && process.platform === 'darwin')) throw error;
+    }
   };
   signal('SIGTERM');
   const controller = new AbortController();

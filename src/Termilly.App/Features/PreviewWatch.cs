@@ -13,7 +13,7 @@ internal sealed class PreviewWatchHandler(PageChannel page) : IMessageHandler, I
 {
     /// <summary>How long a file must stay still before its change is told (an editor's save is several writes).</summary>
     private static readonly TimeSpan Settle = TimeSpan.FromMilliseconds(300);
-    private static readonly StringComparer Paths = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+    private static readonly StringComparer Paths = FilePaths.Comparer;
 
     private readonly Lock _lock = new();
     /// <summary>A watched file's full path: the path as the page sent it, which it's told by.</summary>

@@ -133,8 +133,9 @@ internal static partial class FromPage
     }
 
     /// <param name="Side">"staged", "unstaged", "untracked" or "commit" (with <paramref name="Hash"/>).</param>
+    /// <param name="Since">For a commit: the change since this one, not since its parent.</param>
     internal sealed record GitViewDiff(string? RequestId = null, string? Remote = null, string? Root = null, string? Path = null,
-        string? OldPath = null, string? Side = null, string? Hash = null) : IPageMessage
+        string? OldPath = null, string? Side = null, string? Hash = null, string? Since = null) : IPageMessage
     {
         public static string Type => "gitview:diff";
     }
@@ -147,7 +148,8 @@ internal static partial class FromPage
         public static string Type => "gitview:log";
     }
 
-    internal sealed record GitViewCommit(string? RequestId = null, string? Remote = null, string? Root = null, string? Hash = null) : IPageMessage
+    /// <param name="Since">The files changed since this commit, not since the parent.</param>
+    internal sealed record GitViewCommit(string? RequestId = null, string? Remote = null, string? Root = null, string? Hash = null, string? Since = null) : IPageMessage
     {
         public static string Type => "gitview:commit";
     }
@@ -197,20 +199,131 @@ internal static partial class FromPage
         public static string Type => "gitview:undoCommit";
     }
 
+    /// <summary>A conflicted file, read as its parts (GitConflicts.Read).</summary>
+    internal sealed record GitViewConflict(string? RequestId = null, string? Remote = null, string? Root = null, string? Path = null) : IPageMessage
+    {
+        public static string Type => "gitview:conflict";
+    }
+
+    /// <summary>A conflicted file as settled so far: its whole text, written (and staged once every conflict is settled) while it's still the version that was read.</summary>
+    internal sealed record GitViewResolve(string? RequestId = null, string? Remote = null, string? Root = null, string? Path = null,
+        string? Text = null, string? Version = null, bool Stage = true) : IPageMessage
+    {
+        public static string Type => "gitview:resolve";
+    }
+
+    /// <summary>Abort the merge (or rebase, cherry-pick, revert) under way.</summary>
+    internal sealed record GitViewMergeAbort(string? RequestId = null, string? Remote = null, string? Root = null) : IPageMessage
+    {
+        public static string Type => "gitview:mergeAbort";
+    }
+
     internal sealed record WorktreeCreate(string? RequestId = null, string? Folder = null, string? Branch = null, string? Base = null) : IPageMessage
     {
         public static string Type => "worktree:create";
     }
 
-    internal sealed record WorktreeStatus(string? RequestId = null, string? Repo = null, string? Path = null, string? Branch = null) : IPageMessage
+    /// <summary>Into: the branch it is held against, when not the one the repository's folder is on.</summary>
+    internal sealed record WorktreeStatus(string? RequestId = null, string? Repo = null, string? Path = null, string? Branch = null, string? Into = null) : IPageMessage
     {
         public static string Type => "worktree:status";
     }
 
     internal sealed record WorktreeRemove(string? RequestId = null, string? Repo = null, string? Path = null, string? Branch = null,
-        bool DeleteBranch = false, bool Force = false) : IPageMessage
+        bool DeleteBranch = false, bool Force = false, bool BranchMerged = false) : IPageMessage
     {
         public static string Type => "worktree:remove";
+    }
+
+    /// <summary>What an agent's worktree holds, for its done card (WorktreeWork.cs).</summary>
+    internal sealed record WorktreeWork(string? RequestId = null, string? Repo = null, string? Path = null, string? Branch = null, string? Into = null, string? Since = null) : IPageMessage
+    {
+        public static string Type => "worktree:work";
+    }
+
+    /// <summary>The agent's commits on Branch that Into hasn't, newest first: the pull request dialog's list.</summary>
+    internal sealed record WorktreeCommits(string? RequestId = null, string? Repo = null, string? Branch = null, string? Into = null) : IPageMessage
+    {
+        public static string Type => "worktree:commits";
+    }
+
+    /// <summary>Branch brought up to origin's, after its pull request was merged on GitHub.</summary>
+    internal sealed record WorktreePullBase(string? RequestId = null, string? Repo = null, string? Branch = null) : IPageMessage
+    {
+        public static string Type => "worktree:pullBase";
+    }
+
+    /// <summary>Only the agent's commits on Branch since From, up to Head (the one the dialog showed), put onto origin's Onto and pushed as Branch.</summary>
+    internal sealed record WorktreePushOnto(string? RequestId = null, string? Repo = null, string? Branch = null, string? From = null, string? Onto = null, string? Head = null) : IPageMessage
+    {
+        public static string Type => "worktree:pushOnto";
+    }
+
+    /// <summary>
+    /// Merges a worktree's branch (its folder Path) into the local branch Into, as Kind says (SettingValues.MergeKind);
+    /// Message names a squashed commit.
+    /// </summary>
+    internal sealed record WorktreeMerge(string? RequestId = null, string? Repo = null, string? Path = null, string? Branch = null, string? Into = null,
+        string? Kind = null, string? Message = null) : IPageMessage
+    {
+        public static string Type => "worktree:merge";
+    }
+
+    /// <summary>
+    /// Update the branch: the base Into merged into the worktree's branch in its folder Path, unless it conflicts;
+    /// KeepConflicts leaves a conflicting merge in the folder for the Git window.
+    /// </summary>
+    internal sealed record WorktreeUpdate(string? RequestId = null, string? Path = null, string? Into = null, bool? KeepConflicts = null) : IPageMessage
+    {
+        public static string Type => "worktree:update";
+    }
+
+    /// <summary>Takes a merge out again, while nothing came after it: Into goes back to Before (null: the merge commit's first parent).</summary>
+    internal sealed record WorktreeUndoMerge(string? RequestId = null, string? Repo = null, string? Commit = null, string? Into = null, string? Before = null) : IPageMessage
+    {
+        public static string Type => "worktree:undoMerge";
+    }
+
+    /// <summary>Names a worktree's branch after its first prompt (it starts with a placeholder's).</summary>
+    internal sealed record WorktreeRename(string? RequestId = null, string? Repo = null, string? Branch = null, string? To = null) : IPageMessage
+    {
+        public static string Type => "worktree:rename";
+    }
+
+    /// <summary>The branches of the repository at an address, for a workspace that will clone it (RepoClone.cs).</summary>
+    internal sealed record RepoBranches(string? RequestId = null, string? Url = null) : IPageMessage
+    {
+        public static string Type => "repo:branches";
+    }
+
+    /// <summary>What a folder is to git: whether a repository, and its branches.</summary>
+    internal sealed record RepoFolder(string? RequestId = null, string? Folder = null) : IPageMessage
+    {
+        public static string Type => "repo:folder";
+    }
+
+    /// <summary>Clones a repository into a folder; answered when it ends.</summary>
+    internal sealed record RepoClone(string? RequestId = null, string? Url = null, string? Into = null) : IPageMessage
+    {
+        public static string Type => "repo:clone";
+    }
+
+    /// <summary>Ends the clone into a folder: its RepoClone is answered as stopped.</summary>
+    internal sealed record RepoCloneStop(string? Into = null) : IPageMessage
+    {
+        public static string Type => "repo:cloneStop";
+    }
+
+    /// <summary>Runs a repository's set-up command in a new worktree (WorktreeSetup.cs); answered when it ends.</summary>
+    internal sealed record WorktreeSetup(string? RequestId = null, string? Path = null, string? Command = null) : IPageMessage
+    {
+        public static string Type => "worktree:setup";
+    }
+
+    /// <summary>Ends the set-up command running in a worktree: its WorktreeSetup is answered as stopped.</summary>
+    internal sealed record WorktreeSetupStop(string? Path = null) : IPageMessage
+    {
+        public static string Type => "worktree:setupStop";
     }
 }
 
@@ -310,9 +423,89 @@ internal static partial class ToPage
         public bool Ok { get; } = true;
     }
 
+    /// <summary>The branch was brought up to date (Updated), or wasn't, as it would conflict: the agent is asked then.</summary>
+    internal sealed record WorktreeUpdated(string? RequestId, bool Updated) : IHostMessage
+    {
+        public static string Type => "worktree:reply";
+
+        public bool Ok { get; } = true;
+    }
+
+    /// <summary>The agent's commits, newest first.</summary>
+    internal sealed record WorktreeCommitList(string? RequestId, IReadOnlyList<WorkCommit> Commits, int Total) : IHostMessage
+    {
+        public static string Type => "worktree:reply";
+
+        public bool Ok { get; } = true;
+    }
+
+    /// <summary>What a worktree's branch holds.</summary>
+    internal sealed record WorktreeWorkInfo(string? RequestId, object Work) : IHostMessage
+    {
+        public static string Type => "worktree:reply";
+
+        public bool Ok { get; } = true;
+    }
+
+    /// <summary>A branch merged: where the branch is now and was before, where it went, how many commits it brought, and how (MergePlaces).</summary>
+    internal sealed record WorktreeMerged(string? RequestId, string Commit, string Base, int Commits, string Before, string Place, string Head) : IHostMessage
+    {
+        public static string Type => "worktree:reply";
+
+        public bool Ok { get; } = true;
+    }
+
+    /// <summary>How a worktree's set-up command ended.</summary>
+    internal sealed record WorktreeSetupDone(string? RequestId, int ExitCode, string Output, bool Stopped) : IHostMessage
+    {
+        public static string Type => "worktree:reply";
+
+        public bool Ok { get; } = true;
+    }
+
     internal sealed record WorktreeFailed(string? RequestId, string Message) : IHostMessage
     {
         public static string Type => "worktree:reply";
+
+        public bool Ok { get; }
+    }
+
+    /// <summary>A worktree's branch got its name.</summary>
+    internal sealed record WorktreeRenamed(string? RequestId, string Name) : IHostMessage
+    {
+        public static string Type => "worktree:reply";
+
+        public bool Ok { get; } = true;
+    }
+
+    /// <summary>A repository's branches, by its address: the one it checks out by itself, and all of them.</summary>
+    internal sealed record RepoBranchList(string? RequestId, string? Default, IReadOnlyList<string> Branches) : IHostMessage
+    {
+        public static string Type => "repo:reply";
+
+        public bool Ok { get; } = true;
+    }
+
+    /// <summary>What a folder is to git; Home is the user's folder, where a first clone goes.</summary>
+    internal sealed record RepoFolderInfo(string? RequestId, bool IsRepo, string? Current, IReadOnlyList<string> Branches, string Home) : IHostMessage
+    {
+        public static string Type => "repo:reply";
+
+        public bool Ok { get; } = true;
+    }
+
+    /// <summary>A repository was cloned into Path.</summary>
+    internal sealed record RepoCloned(string? RequestId, string Path) : IHostMessage
+    {
+        public static string Type => "repo:reply";
+
+        public bool Ok { get; } = true;
+    }
+
+    /// <summary>It couldn't be done; Stopped when the user ended the clone.</summary>
+    internal sealed record RepoFailed(string? RequestId, string Message, bool Stopped = false) : IHostMessage
+    {
+        public static string Type => "repo:reply";
 
         public bool Ok { get; }
     }

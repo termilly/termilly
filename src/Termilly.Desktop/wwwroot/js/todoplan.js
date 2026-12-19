@@ -21,8 +21,8 @@ export const ROUNDS = Object.freeze({ min: 1, max: 5, usual: 3 });
  *   how many findings it named, null when it didn't say
  */
 
-/** The agents Termilly knows, in the order they're offered. */
-export const KNOWN_AGENTS = Object.freeze(Object.keys(AGENTS));
+/** The agents Implement can start on a task, in the order they're offered. */
+export const KNOWN_AGENTS = Object.freeze(Object.keys(AGENTS).filter(kind => AGENTS[kind].takesPrompt));
 
 /**
  * A plan that can run with the agents there are: the saved one where it still fits, else the first agent, nobody reviewing,
@@ -33,17 +33,17 @@ export const KNOWN_AGENTS = Object.freeze(Object.keys(AGENTS));
  */
 export function fitPlan(saved, installed) {
   const by = saved?.by && installed.includes(saved.by) ? saved.by : installed[0] ?? KNOWN_AGENTS[0];
-  const reviewers = [...new Set(saved?.reviewers ?? [])].filter(kind => kind !== by && installed.includes(kind));
+  const reviewers = [...new Set(saved?.reviewers ?? [])].filter(kind => kind !== by && installed.includes(kind) && agentKind(kind).unattended);
   const rounds = Math.min(ROUNDS.max, Math.max(ROUNDS.min, Math.round(Number(saved?.rounds) || ROUNDS.usual)));
-  return { by, reviewers, rounds, run: saved?.run === RUN.silent ? RUN.silent : RUN.terminal };
+  return { by, reviewers, rounds, run: saved?.run === RUN.silent && agentKind(by).unattended ? RUN.silent : RUN.terminal };
 }
 
 /**
- * The agents that can review another's work: every installed one but the one doing it. Empty with one agent installed.
+ * The agents that can review another's work: every installed one that can run out of sight, but the one doing it. Empty with one agent installed.
  * @param {string} by
  * @param {readonly string[]} installed
  */
-export const reviewersFor = (by, installed) => installed.filter(kind => kind !== by);
+export const reviewersFor = (by, installed) => installed.filter(kind => kind !== by && agentKind(kind).unattended);
 
 /**
  * Names as a sentence has them: "Codex", "Codex and Claude Code", "A, B and C".
@@ -58,8 +58,13 @@ export function namesOf(kinds) {
  * A plan in a few words, for a tooltip: "Claude Code, reviewed by Codex, silently".
  * @param {ImplementPlan} plan
  */
-export const planWords = plan => [
-  agentKind(plan.by).name,
+export const planWords = plan => `${agentKind(plan.by).name}, ${planHow(plan)}`;
+
+/**
+ * How a plan runs, its agent left out: "reviewed by Codex, silently".
+ * @param {ImplementPlan} plan
+ */
+export const planHow = plan => [
   plan.reviewers.length ? `reviewed by ${namesOf(plan.reviewers)}` : '',
   plan.run === RUN.silent ? 'silently' : 'in a new terminal',
 ].filter(Boolean).join(', ');
@@ -94,7 +99,7 @@ const MAX_QUOTED = 4000;
 /** @param {string} text */
 const quoted = text => (text.length > MAX_QUOTED ? `${text.slice(0, MAX_QUOTED)} (cut short)` : text).trim();
 /** How every review ends: its verdict, on a line of its own. */
-const VERDICT_ASK = ` End your reply with one last line, exactly '${VERDICT.agree}' when nothing has to change, or '${VERDICT.findings} N' with the number of findings when something does.`;
+export const VERDICT_ASK = ` End your reply with one last line, exactly '${VERDICT.agree}' when nothing has to change, or '${VERDICT.findings} N' with the number of findings when something does.`;
 
 /**
  * What a reviewer is asked: to check the work on a task without changing anything, and to end with its verdict.
@@ -150,6 +155,19 @@ export function answerFixPrompt(question, reviews, answer) {
 export function fixPrompt(task, reviews, finish) {
   const found = reviews.map(r => `${agentKind(r.kind).name} found: ${quoted(r.text)}`).join(' ');
   return `Your work on the task '${oneLine(task)}' was reviewed. ${found} Fix what is right in these findings; where a finding is wrong, leave the code and say why.`
+    + (finish || ' Nobody is watching, so do not wait for answers. When you finish, reply with a short summary of what you changed and what you left, first line first.');
+}
+
+/**
+ * What the agent that did the work is asked when the user sends it back from Review, saying what's still wrong.
+ * @param {string} task the task's text
+ * @param {{ words: string, files: string }} said what the user says, and the files that go with it, as a prompt says them
+ * @param {string | null} reply what it said it did, when it goes on in a new session; null when it's in the one it worked in
+ * @param {string} finish how it says it's done: what a terminal's agent calls, or '' for a reply
+ */
+export function sendBackPrompt(task, { words, files }, reply, finish) {
+  const done = reply === null ? '' : ` An agent worked on it and said: ${quoted(reply) || '(nothing)'}`;
+  return `I looked at the work on the task '${oneLine(task)}' and it isn't done yet.${done} What I say about it: ${words.trim() || 'look at the files.'}${files} Go on from the work as it is and fix that.`
     + (finish || ' Nobody is watching, so do not wait for answers. When you finish, reply with a short summary of what you changed and what you left, first line first.');
 }
 

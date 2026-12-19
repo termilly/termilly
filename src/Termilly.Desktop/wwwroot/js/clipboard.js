@@ -24,8 +24,10 @@ import { isShortcut, KEY_ID } from './keymap.js';
 import { pathActions } from './actions.js';
 import { copyToNotepadItem, PASTE_TO_NOTEPAD } from './notepad.js';
 import { parentOf } from './filepaths.js';
+import { CLIP_ICON_SIZE, clipIconHtml, clipPath } from './clipicons.js';
 import { inEachDocument } from './windows.js';
 import { systemClipboard } from './sysclipboard.js';
+import { SIDEBAR_DOCK } from './sidebardock.js';
 
 /** @typedef {import('./protocol.js').ClipView} Clip */
 
@@ -52,17 +54,8 @@ const PINNED_LABEL = 'Pinned';
 /** A clip's age under a minute. */
 const JUST_NOW = 'now';
 
-/** 16px icons at a 1px line on the pixel grid: the panel, each kind of clip, and the panel's tools. */
+/** 16px icons at a 1px line on the pixel grid: the panel and its tools (the clips' own are in js/clipicons.js). */
 export const CLIP_ICON = '<svg viewBox="0 0 16 16"><path d="M3.5 4.5h-1v10h8v-1"/><rect x="4.5" y="2.5" width="9" height="11" rx="1"/><path d="M7.5 1.5h3v2h-3zM6.5 6.5h5M6.5 9.5h4"/></svg>';
-/** @type {Readonly<Record<string, string>>} */
-const KIND_ICONS = Object.freeze({
-  [CLIP_KIND.text]: '<svg viewBox="0 0 16 16"><path d="M2.5 4.5h11M2.5 8.5h11M2.5 12.5h7"/></svg>',
-  [CLIP_KIND.command]: '<svg viewBox="0 0 16 16"><path d="M3.5 4.5l3 3-3 3M8.5 11.5h4"/></svg>',
-  [CLIP_KIND.path]: ICONS.folder,
-  [CLIP_KIND.url]: ICONS.link,
-  [CLIP_KIND.image]: '<svg viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11" rx="1"/><path d="M1.5 11.5l4-4 3 3 2-2 4 4"/><rect x="10" y="5" width="2" height="2" fill="currentColor" stroke="none"/></svg>',
-  [CLIP_KIND.secret]: ICONS.lock,
-});
 /** A clip's text shown in full (a chevron down) or folded (a chevron right), 16px at a 1px line. */
 const EXPAND_ICON = ICONS.chevronRight;
 const COLLAPSE_ICON = '<svg viewBox="0 0 16 16"><path d="M3.5 6l4.5 4.5L12.5 6"/></svg>';
@@ -112,6 +105,17 @@ async function take(clip, as) {
   const answer = await request(PAGE.clipTake, { id: clip.id, as });
   if (answer?.text == null) showToast({ text: answer?.error ?? 'That clip is gone', state: TOAST.failed });
   return answer?.text ?? null;
+}
+
+/**
+ * What a clip dragged into To do is: a picture's file, or its text; null (and a note) when it's gone.
+ * @param {string} id
+ * @returns {Promise<{ path?: string | null, text?: string | null } | null>}
+ */
+export async function takeClip(id) {
+  const clip = clipById(id);
+  if (!clip) return null;
+  return clip.kind === CLIP_KIND.image ? { path: await take(clip, CLIP_FORM.path) } : { text: await take(clip, CLIP_FORM.text) };
 }
 
 /**
@@ -196,9 +200,6 @@ const titleOf = clip => (clip.kind === CLIP_KIND.image ? `Image ${clip.width} ×
 const metaOf = clip => [KIND_LABELS[clip.kind] ?? '', clip.source, clip.lines > 1 ? `${clip.lines.toLocaleString()} lines` : '',
   clip.chars >= SIZE_FROM ? fileSize(clip.chars) : '', age(clip.at)].filter(Boolean).join(' · ');
 
-/** @param {Clip} clip */
-const iconOf = clip => KIND_ICONS[clip.kind] ?? KIND_ICONS[CLIP_KIND.text];
-
 // ---- The right-click menu ----
 
 /**
@@ -215,7 +216,7 @@ const tabOf = body => (body ? [...state.tabs.values()].find(t => t.view?.body.co
  */
 function menuEntries(body, paste) {
   const recent = clips.slice(0, MENU_COUNT).map((c, i) => ({
-    label: titleOf(c).slice(0, MENU_CHARS), icon: iconOf(c), hint: String(i + 1), key: String(i + 1),
+    label: titleOf(c).slice(0, MENU_CHARS), icon: clipIconHtml(c, CLIP_ICON_SIZE.menu), hint: String(i + 1), key: String(i + 1),
     title: `${c.kind === CLIP_KIND.image ? 'Pastes the image’s file path' : c.text.slice(0, TIP_CHARS)}\n${metaOf(c)}`,
     action: async () => {
       const text = await pasteText(c, tabOf(body));
@@ -290,7 +291,7 @@ function rowHtml(c) {
   const mono = c.kind !== CLIP_KIND.text ? ' mono' : '';
   const open = openOf(c);
   return `<div class="clip-row${c.id === selected ? ' selected' : ''}" data-clip="${escapeHtml(c.id)}" draggable="true" title="${ROW_TIP}">
-    <span class="clip-kind k-${escapeHtml(c.kind)}">${iconOf(c)}</span>
+    <span class="clip-kind">${clipIconHtml(c, CLIP_ICON_SIZE.panel)}</span>
     <span class="clip-body"><span class="clip-text${mono}">${escapeHtml(titleOf(c))}</span><span class="clip-meta">${escapeHtml(metaOf(c))}</span></span>
     <span class="clip-acts">${expandHtml(c)}${open ? `<button class="pane-btn" data-clip-act="${CLIP_ACTION.open}" title="${open.label}">${ICONS.launch}</button>` : ''}${runnable(c) ? `<button class="pane-btn" data-clip-act="${CLIP_ACTION.run}" title="Paste and run">${ICONS.play}</button>` : ''}
       ${c.kind === CLIP_KIND.secret ? '' : `<button class="pane-btn${c.pinned ? ' on' : ''}" data-clip-act="${CLIP_ACTION.pin}" title="${c.pinned ? UNPIN_LABEL : 'Pin to top, won’t be deleted'}">${TOOL_ICONS.pin}</button>`}
@@ -311,7 +312,7 @@ const previewHtml = c => `<div class="clip-preview"><pre>${escapeHtml(c.text)}</
 
 /** An image in the grid: its picture once it's here. @param {Clip} c */
 const pictureHtml = c => `<div class="clip-pic${c.pinned ? ' pinned' : ''}${c.id === selected ? ' selected' : ''}" data-clip="${escapeHtml(c.id)}" draggable="true" title="Image ${c.width} × ${c.height} · ${escapeHtml(c.source)} · ${age(c.at)}. Double-click to paste its file path">
-  ${pictures.has(c.id) ? `<img src="${escapeHtml(/** @type {string} */ (pictures.get(c.id)))}" alt="">` : iconOf(c)}</div>`;
+  ${pictures.has(c.id) ? `<img src="${escapeHtml(/** @type {string} */ (pictures.get(c.id)))}" alt="">` : clipIconHtml(c, CLIP_ICON_SIZE.panel)}</div>`;
 
 /** @param {string} title @param {string} body */
 const groupHtml = (title, body) => (body ? `<div class="clips-group">${title}</div>${body}` : '');
@@ -366,7 +367,7 @@ function render() {
         ${switchHtml(PANEL_ACTION.keep, 'Listen', keeping, 'Watch Clipboard')}
         ${focusOnlySwitch()}
         <button class="pane-btn" data-clips="${PANEL_ACTION.clear}" title="Clear history (pinned clips stay)"${clips.some(c => !c.pinned) ? '' : ' disabled'}>${ICONS.trash}</button>
-        <button class="pane-btn" data-clips="${PANEL_ACTION.close}" title="Close (${KEYS_TEXT})">${ICONS.close}</button>
+        <button class="pane-btn" data-clips="${PANEL_ACTION.close}" title="Close (${KEYS_TEXT})">${ICONS.closeWindow}</button>
       </span>
     </div>
     <div class="files-bar"><input class="field files-search" type="search" placeholder="Search clips" spellcheck="false" autocomplete="off" data-clips-search value="${escapeHtml(query)}"></div>
@@ -424,9 +425,6 @@ export function initClips() {
   if (state.clips.open) setOpen(true);
 }
 
-/** A path clip's path, without the quotes it may have been copied with. @param {Clip} c */
-const pathOf = c => c.text.trim().replace(/^["']|["']$/g, '');
-
 /**
  * What opening a clip does: a link in the browser, a folder in the file manager, a file shown there, an image in the
  * image viewer; null for the rest (and a path that isn't on this PC).
@@ -437,7 +435,7 @@ function openOf(c) {
   if (c.kind === CLIP_KIND.url) return { label: 'Open in browser', run: () => send(PAGE.openUrl, { url: c.text.trim() }) };
   if (c.kind === CLIP_KIND.image) return { label: 'Open the image', run: () => send(PAGE.clipOpen, { id: c.id }) };
   if (c.kind !== CLIP_KIND.path || c.folder == null) return null;
-  return { label: c.folder ? 'Open folder' : 'Show in the file manager', run: () => send(PAGE.openPath, { path: pathOf(c) }) };
+  return { label: c.folder ? 'Open folder' : 'Show in the file manager', run: () => send(PAGE.openPath, { path: clipPath(c) }) };
 }
 
 /**
@@ -450,7 +448,7 @@ function openOf(c) {
  */
 function kindEntries(c, text, image) {
   const open = openOf(c);
-  const folder = c.kind === CLIP_KIND.path && c.folder != null ? (c.folder ? pathOf(c) : parentOf(pathOf(c))) : null;
+  const folder = c.kind === CLIP_KIND.path && c.folder != null ? (c.folder ? clipPath(c) : parentOf(clipPath(c))) : null;
   const tab = focusedTab();
   const entries = [
     ...(open ? [{ label: open.label, icon: c.kind === CLIP_KIND.url ? ICONS.link : c.kind === CLIP_KIND.image ? ICONS.launch : ICONS.folder, action: open.run }] : []),
@@ -602,7 +600,7 @@ onHost(HOST.clipClips, m => {
 button.addEventListener('click', () => toggleClips());
 
 dockRight(panel, {
-  dockVar: '--clips-dock', minWidth: MIN_WIDTH_PX, resized: scheduleFit,
+  dockVar: SIDEBAR_DOCK.clips, minWidth: MIN_WIDTH_PX, resized: scheduleFit,
   dragged: width => { state.clips.width = width; persist(); },
 });
 

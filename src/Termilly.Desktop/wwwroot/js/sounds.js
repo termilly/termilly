@@ -1,15 +1,19 @@
 // @ts-check
 // Notification sounds (Settings › Notifications › Sounds): a short ping when an agent needs you, stops with an error or
-// finishes in a terminal you aren't looking at, and when quitting asks first because something still runs. The
+// finishes, and when quitting asks first because something still runs. An agent's sound plays always, or only while its
+// terminal, its workspace or Termilly isn't in focus (the setting Play sounds, as for the notification center). The
 // sounds are wwwroot/sounds/ping-1.mp3 to ping-5.mp3, chosen per event, or none. On the default output the page plays
 // them; on another one the host does (Features/Sounds.cs), as the browser engine can't name the outputs.
 
 import { state, on, isInView, EVENTS } from './store.js';
 import { AGENT_STATE, SETTING_VALUES } from './constants.js';
+import { statusOf } from './inboxhistory.js';
+import { staysOut } from './inboxskip.js';
+import { inFocus } from './focusnow.js';
 import { send } from './host.js';
 import { PAGE } from './protocol.js';
 
-const { sound } = SETTING_VALUES;
+const { sound, soundWhen } = SETTING_VALUES;
 const FOLDER = 'sounds/';
 const EXTENSION = '.mp3';
 const PERCENT = 100;
@@ -54,10 +58,22 @@ export function playSound(name) {
 /** The sound for quitting when Termilly asks first (quit.js). */
 export const playQuitSound = () => playSound(state.settings.notifications.soundQuit);
 
+/**
+ * Whether a terminal's agent sound stays quiet now, by Play sounds. The workspace choice is how sounds went before the
+ * setting (isInView: a hidden terminal, or one in an unfocused window of its own, still pings), so it stays exactly so.
+ * A terminal's own Always send notifications is for the notification center: sounds go by their own setting.
+ * @param {Tab} tab
+ */
+function staysQuiet(tab) {
+  const when = state.settings.notifications.soundWhen;
+  return when === soundWhen.default ? isInView(tab) : staysOut(when, inFocus(tab), false);
+}
+
 on(EVENTS.agent, tab => {
   const agent = tab.agent;
-  const setting = agent ? FOR_STATE[agent.state] : undefined;
-  if (!setting || isInView(tab) || Date.now() - startedAt < QUIET_AT_START_MS) return;
+  // A team member's finished turn is its team's business: no sound, as no notification.
+  const setting = agent && statusOf(agent.state, !!tab.team) !== null ? FOR_STATE[agent.state] : undefined;
+  if (!setting || staysQuiet(tab) || Date.now() - startedAt < QUIET_AT_START_MS) return;
   const news = `${agent.state}@${agent.at}`;
   if (played.get(tab) === news) return;
   played.set(tab, news);

@@ -36,6 +36,8 @@ internal sealed class LinuxWindow
     private volatile bool _closing;
     /// <summary>The closing handler (<see cref="Closing"/>): true keeps the window open for now.</summary>
     private Func<bool>? _keepOpen;
+    /// <summary>What the app ends as it quits (Run's).</summary>
+    private Action? _ending;
     /// <summary>Linux: where the window was last, and whether it was maximized (macOS has MacPlacement).</summary>
     private readonly LinuxPlacement? _placement = OperatingSystem.IsLinux() ? new LinuxPlacement(TimeProvider.System) : null;
     // The window's state the page last heard (see PostState): it starts in front.
@@ -123,10 +125,15 @@ internal sealed class LinuxWindow
         }
     }
 
-    /// <summary>Shows the window and returns when it has closed.</summary>
-    public void Run(PhotinoPlatform platform, WindowTheme theme, PageChannel channel, PageHost host, QuitGate quit)
+    /// <summary>
+    /// Shows the window and returns when it has closed. <paramref name="ending"/> runs as the app ends: on macOS the app
+    /// quits from inside Cocoa once the window has closed, and Run never returns, so whatever the app ends on its way
+    /// out (the background host, with background shells off) is ended there.
+    /// </summary>
+    public void Run(PhotinoPlatform platform, WindowTheme theme, PageChannel channel, PageHost host, QuitGate quit, Action ending)
     {
-        var window = _window = Create(theme, channel, host, quit);
+        _ending = ending;
+        var window = _window = Create(platform, theme, channel, host, quit);
         var icon = Path.Combine(AppContext.BaseDirectory, "icons", "hicolor", "256x256", "apps", "termilly.png");
         if (File.Exists(icon))
         {
@@ -150,7 +157,7 @@ internal sealed class LinuxWindow
         }
     }
 
-    private PhotinoWindow Create(WindowTheme theme, PageChannel channel, PageHost host, QuitGate quit)
+    private PhotinoWindow Create(PhotinoPlatform platform, WindowTheme theme, PageChannel channel, PageHost host, QuitGate quit)
     {
         PhotinoWindow? window = null;
         var start = _placement?.Start(StartFrame) ?? StartFrame;
@@ -169,7 +176,7 @@ internal sealed class LinuxWindow
             .SetDevToolsEnabled(Environment.GetEnvironmentVariable(DevToolsVariable) == "1")
             .SetContextMenuEnabled(false)
             .RegisterCustomSchemeHandler(AppScheme.Scheme, (object _, string _, string url, out string contentType) => AppScheme.Serve(url, () => theme.Palette, out contentType))
-            .RegisterWindowCreatedHandler((_, _) => OnCreated(window!, channel))
+            .RegisterWindowCreatedHandler((_, _) => OnCreated(window!, platform, channel))
             .RegisterWebMessageReceivedHandler((_, message) =>
             {
                 using var doc = JsonDocument.Parse(message);
@@ -231,7 +238,7 @@ internal sealed class LinuxWindow
     }
 
     /// <summary>The window exists: messages may go to it, and its page may open windows of its own (DetachedWindows).</summary>
-    private void OnCreated(PhotinoWindow window, PageChannel channel)
+    private void OnCreated(PhotinoWindow window, PhotinoPlatform platform, PageChannel channel)
     {
         // The page's own windows say where they are as they move and resize, to open there again (after a restart
         // too), as the Windows host's do.
@@ -259,15 +266,16 @@ internal sealed class LinuxWindow
             }
             else if (OperatingSystem.IsMacOS())
             {
-                // Rounded corners, maximize, and the page's own windows (Photino does none of them on macOS).
+                // The system's frame and lights, corners, and the page's own windows (Photino does none of them on macOS).
                 MacWindows.Hook(action => window.Invoke(action), _zoom / (double)InterfaceSettings.DefaultZoom);
-                MacMenus.Set(GtkWindow.Title);
+                MacMenus.Set(MacMenuTarget.Hook(platform, channel));
                 ApplyBackdrop();
                 // Cmd+Q quits as Close does: asking first, after the last snapshot. Once the window has closed, it may.
                 MacQuit.Hook(() =>
                 {
                     if (_closing)
                     {
+                        _ending?.Invoke(); // Cocoa ends the process from here: Program's own end never comes
                         return true;
                     }
                     Task.Run(() => window.Invoke(() => CloseMain(window)));
@@ -292,7 +300,7 @@ internal sealed class LinuxWindow
         channel.Post(new ToPage.WindowState(IsMaximized(window), _minimized, _active && !_minimized));
     }
 
-    /// <summary>Photino on macOS fills the screen to maximize but never says it did (it asks for full screen): MacWindows knows.</summary>
+    /// <summary>On macOS the page's maximized is full screen, which Photino doesn't see: MacWindows knows.</summary>
     private static bool IsMaximized(PhotinoWindow window) => OperatingSystem.IsMacOS() ? MacWindows.IsMaximized(MacWindows.Main) : window.Maximized;
 
     /// <summary>What the page asks of the window: close, come to the front, and the title bar's buttons and edges.</summary>
@@ -313,30 +321,34 @@ internal sealed class LinuxWindow
             window.SetTopMost(true);
             window.SetTopMost(false);
         });
-        platform.WindowActionRequested += action => window.Invoke(() => Do(window, action, () => PostState(channel, window)));
+        platform.WindowActionRequested += action => window.Invoke(() => Do(window, action));
+        if (OperatingSystem.IsMacOS())
+        {
+            // Into full screen or out of it (the green light, View's Enter Full Screen): Photino doesn't say.
+            MacWindows.MainStateChanged = () => PostState(channel, window);
+        }
         platform.Loaded += () => window.Invoke(() => PostState(channel, window));
     }
 
     /// <summary>One of the title bar's buttons or edges, on the window's thread.</summary>
-    /// <param name="changed">Tells the page the window's state, where Photino doesn't (macOS's maximize).</param>
-    private void Do(PhotinoWindow window, FromPage.Window action, Action changed)
+    private void Do(PhotinoWindow window, FromPage.Window action)
     {
         // A detached window's title bar (the page names the window): that window does it.
         if (action.Name is not null)
         {
             if (OperatingSystem.IsMacOS())
             {
-                MacWindows.Act(action.Name, action.Action, action.Edge);
+                MacWindows.Act(action.Name, action.Action, action.By);
             }
             else
             {
-                DetachedWindows.Act(action.Name, action.Action, action.Edge);
+                DetachedWindows.Act(action.Name, action.Action, action.Edge, action.By);
             }
             return;
         }
         if (OperatingSystem.IsMacOS())
         {
-            DoOnMac(window, action, changed);
+            DoOnMac(window, action);
             return;
         }
         switch (action.Action)
@@ -360,35 +372,28 @@ internal sealed class LinuxWindow
         }
     }
 
-    /// <summary>The main window's buttons and edges on macOS: maximize, moves and sizes are MacWindows'.</summary>
+    /// <summary>
+    /// The main window's title bar on macOS: its double-click and moves are MacWindows'; the system's frame resizes it,
+    /// and its green light zooms it and takes it to full screen (MacTitleBar).
+    /// </summary>
     [System.Runtime.Versioning.SupportedOSPlatform("macos")]
-    private void DoOnMac(PhotinoWindow window, FromPage.Window action, Action changed)
+    private void DoOnMac(PhotinoWindow window, FromPage.Window action)
     {
         var main = MacWindows.Main;
-        void OnMain(Action run) => window.Invoke(run);
         switch (action.Action)
         {
             case WindowActions.Minimize:
                 window.SetMinimized(true);
                 break;
             case WindowActions.Maximize:
-                MacWindows.ToggleMaximized(main);
-                changed();
+                MacTitleBar.DoubleClicked(main);
                 break;
             case WindowActions.Close:
             case WindowActions.Quit:
                 CloseMain(window); // asks first when something is running (the closing handler)
                 break;
             case WindowActions.Drag:
-                if (MacWindows.IsMaximized(main))
-                {
-                    MacWindows.Unmaximized(main);
-                    changed();
-                }
-                MacWindowDrag.BeginMove(main, OnMain);
-                break;
-            case WindowActions.Resize when !MacWindows.IsMaximized(main) && action.Edge is { } edge:
-                MacWindowDrag.BeginResize(main, edge, new Size(MinWidth, MinHeight), OnMain);
+                MacWindowDrag.BeginMove(main, run => window.Invoke(run));
                 break;
         }
     }

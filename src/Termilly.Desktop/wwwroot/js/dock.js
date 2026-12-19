@@ -1,10 +1,11 @@
 // @ts-check
 // Minimal's floating dock (Settings › Appearance › Layout): the workspace on screen, which opens the list of them all,
 // search, and the title bar's buttons (lent by js/toolbar.js), floating on an edge of the window. Dragged, it goes to
-// the nearest edge; right-click picks the edge and whether it hides. Hidden, it's a short line on its edge (amber while a
+// the nearest edge; right-click picks the strip or the dock, the edge and whether it hides
+// (on one of the buttons, pinning it to the Quick bar too). Hidden, it's a short line on its edge (amber while a
 // terminal needs you) and comes back when the pointer reaches it there.
 
-import { state, persist, on, wsById, tabsOf, activityOf, EVENTS, ACTIVITY } from './store.js';
+import { state, persist, on, wsById, tabsOf, EVENTS, ACTIVITY } from './store.js';
 import { showMenu, anyOpen, closeAll, SEPARATOR, SIDE } from './popups.js';
 import { setToolbarHost } from './toolbar.js';
 import { switchWorkspace } from './panes.js';
@@ -16,6 +17,10 @@ import { targetOf, find, byId, nearestEdge, swallowNextClick, DOCK_SIDE, TITLEBA
 import { AGENT_STATE } from './constants.js';
 import { workspaceSwatch, stateWord } from './workspacelist.js';
 import { showsWorkspaceDots } from './workspacelook.js';
+import { runMenuRows, pageInFront, runInFront } from './teamrows.js';
+import { dockRows, placeRows, minimalMenu, PLACE_SETTING } from './minimalmenu.js';
+import { setSetting } from './preferences.js';
+import { listActivityOf } from './listactivity.js';
 
 /** @typedef {import('./popups.js').MenuEntry} MenuEntry */
 
@@ -35,8 +40,6 @@ const TUCKED = 'tucked';
 const DOCK = 'dock';
 const HOVER = ':hover';
 const MOVING = 'moving';
-/** The edges its menu offers, in order. */
-const EDGES = /** @type {const} */ ([[DOCK_SIDE.top, 'Top'], [DOCK_SIDE.bottom, 'Bottom'], [DOCK_SIDE.left, 'Left'], [DOCK_SIDE.right, 'Right']]);
 /** Where its menus open, away from its edge. */
 /** @type {Readonly<Record<string, 'below' | 'above' | 'right' | 'left'>>} */
 const AWAY = Object.freeze({ [DOCK_SIDE.top]: SIDE.below, [DOCK_SIDE.bottom]: SIDE.above, [DOCK_SIDE.left]: SIDE.right, [DOCK_SIDE.right]: SIDE.left });
@@ -76,11 +79,11 @@ function sideNow() {
 const hides = () => state.dock.hide !== false;
 
 /**
- * Whether a terminal waits for the user: an agent asking (a permission, a question) or wanting attention, as its
- * header and the sidebar show it. Not tab.attention, which only says a hidden workspace printed something new.
+ * Whether a terminal waits for the user: an agent asking (a permission, a question) or wanting attention, or its
+ * done card, as the sidebar shows it. Not tab.attention, which only says a hidden workspace printed something new.
  * @param {Tab} tab
  */
-export const needsYou = tab => activityOf(tab)?.kind === ACTIVITY.needs;
+export const needsYou = tab => listActivityOf(tab)?.kind === ACTIVITY.needs;
 
 /** Whether any of a workspace's terminals needs the user, or else works. @param {Workspace} ws */
 function stateOf(ws) {
@@ -93,7 +96,7 @@ function stateOf(ws) {
 function drawWorkspace() {
   const ws = wsById(state.activeId);
   find(wsButton, '.dock-ws-dot').style.background = ws ? cssColor(ws.color) : '';
-  find(wsButton, '.dock-ws-name').textContent = ws?.name ?? '';
+  find(wsButton, '.dock-ws-name').textContent = runInFront()?.name ?? ws?.name ?? '';
   const others = state.workspaces.filter(w => w.id !== state.activeId).map(stateOf);
   const badge = find(wsButton, '.dock-badge');
   const worst = others.includes(AGENT_STATE.needsInput) ? AGENT_STATE.needsInput : others.includes(AGENT_STATE.working) ? AGENT_STATE.working : '';
@@ -112,7 +115,7 @@ function draw() {
   // Hidden, its buttons are out of reach of Tab and Enter too, not only of the mouse.
   dock.inert = tucked;
   line.hidden = !shown || !tucked;
-  setToolbarHost(shown ? { el: tools, side } : null);
+  setToolbarHost(shown ? { el: tools, side, menu: dockMenu } : null);
 }
 
 /**
@@ -210,12 +213,23 @@ function setDock(change) {
   draw();
 }
 
+/**
+ * The dock's menu, with a button's pin entry first when it's opened on one.
+ * @param {MenuEntry} [pin]
+ */
+function dockMenu(pin) {
+  return minimalMenu({
+    pin,
+    place: placeRows(false, value => setSetting(PLACE_SETTING, value)),
+    dock: dockRows({ side: sideNow(), hides: hides(), set: setDock }),
+  });
+}
+
 dock.addEventListener('contextmenu', e => {
+  // One of the buttons' own right-click has opened it already (js/toolbar.js).
+  if (e.defaultPrevented) return;
   e.preventDefault();
-  /** @type {MenuEntry[]} */
-  const items = EDGES.map(([side, label]) => ({ label, picked: side === sideNow(), action: () => setDock({ side }) }));
-  items.push(SEPARATOR, { label: 'Hide when not in use', checked: hides(), action: () => setDock({ hide: !hides() }) });
-  showMenu(items, { x: e.clientX, y: e.clientY });
+  showMenu(dockMenu(), { x: e.clientX, y: e.clientY });
 });
 
 /**
@@ -248,13 +262,13 @@ export function setDockWorkspaces(rows) {
  */
 export function showWorkspaceList(anchor, side) {
   /** @type {MenuEntry[]} */
-  const items = state.workspaces.map(ws => ({
+  const items = state.workspaces.flatMap(ws => [{
     // Colour dots off: no swatch, so the list has no icon column (js/popups.js menuLayout).
-    label: ws.name, icon: showsWorkspaceDots() ? workspaceSwatch(ws.color) : undefined, hint: rowHint(ws), picked: ws.id === state.activeId,
+    label: ws.name, icon: showsWorkspaceDots() ? workspaceSwatch(ws.color) : undefined, hint: rowHint(ws), picked: ws.id === state.activeId && !pageInFront(),
     action: () => switchWorkspace(ws.id),
     // Right-click: as the sidebar's menu, which Minimal hides, closes it.
     more: () => [{ label: CLOSE_WORKSPACE_LABEL, icon: ICONS.trash, danger: true, action: () => askCloseWorkspace(ws) }],
-  }));
+  }, ...runMenuRows(ws)]); // its team runs after it, as the sidebar lists them
   const more = moreWorkspaces();
   if (more.length) items.push(SEPARATOR, ...more);
   items.push(SEPARATOR, { label: 'New workspace', hint: 'Ctrl+Shift+N', action: () => openNewWorkspace() });
@@ -266,5 +280,7 @@ wsButton.addEventListener('click', () => showWorkspaceList(wsButton, AWAY[sideNo
 find(dock, '.dock-search').addEventListener('click', () => openPalette());
 
 on(EVENTS.workspaces, drawWorkspace);
+on(EVENTS.teamPage, drawWorkspace);
+on(EVENTS.teams, drawWorkspace);
 on(EVENTS.tab, drawWorkspace);
 on(EVENTS.agent, drawWorkspace);

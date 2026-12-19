@@ -12,5 +12,5 @@ internal sealed class WorkspaceStore(Vault vault)
     /// <summary>The saved workspaces; null when there are none, or they can't be read (a damaged file starts afresh).</summary>
     public JsonDocument? Load() => vault.ReadJson(vault.WorkspacesPath);
 
-    public void Save(JsonElement state) => vault.WriteSealed(vault.WorkspacesPath, state.GetRawText());
+    public void Save(JsonElement state) => vault.WriteSealed(vault.WorkspacesPath, state.GetRawText(), keepPrevious: true);
 }

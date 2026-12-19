@@ -69,4 +69,22 @@ public sealed class BusyWatcherTests
         Assert.Null(BusyWatcher.Running(wsl, 100));
         Assert.Equal(new ChildProgram("ssh.exe", true), BusyWatcher.Running([.. wsl, new(500, 200, "ssh.exe")], 100));
     }
+
+    /// <summary>When each test process started, by id.</summary>
+    private sealed class Starts(Dictionary<int, DateTimeOffset> at) : IProcessStarts
+    {
+        public DateTimeOffset? StartOf(int pid) => at.TryGetValue(pid, out var t) ? t : null;
+    }
+
+    [Fact]
+    public void A_process_older_than_the_shell_isnt_its_child_but_its_dead_parents_whose_id_came_back()
+    {
+        var shell = new DateTimeOffset(2026, 12, 3, 14, 16, 6, TimeSpan.Zero);
+        var starts = new Starts(new() { [100] = shell, [200] = shell.AddDays(-3), [300] = shell.AddMinutes(1) });
+
+        Assert.Null(BusyWatcher.BusyChild(Tree(new ProcessEntry(200, 100, "DiscordSystemHelper.exe")), 100, starts));
+        Assert.Equal("node.exe", BusyWatcher.BusyChild(Tree(new ProcessEntry(300, 100, "node.exe")), 100, starts));
+        // One whose start can't be read still counts, as before.
+        Assert.Equal("app.exe", BusyWatcher.BusyChild(Tree(new ProcessEntry(400, 100, "app.exe")), 100, starts));
+    }
 }

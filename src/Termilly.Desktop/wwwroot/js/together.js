@@ -11,19 +11,19 @@
 
 import { PAGE } from './protocol.js';
 import { send } from './host.js';
-import { state, on, emit, tabTitle, profileOf, activityChanged, EVENTS, sourceOf, runsClaude, runningAgent } from './store.js';
-import { bufferLines } from './terminals.js';
+import { state, on, emit, tabTitle, shellTitle, profileOf, activityChanged, EVENTS, sourceOf, runsClaude, runningAgent } from './store.js';
+import { bufferLines, lastLines } from './terminals.js';
 import { lastOutput } from './commands.js';
 import { environmentOf } from './environments.js';
 import { showMenu } from './popups.js';
 import { switchWorkspace, focusTab } from './panes.js';
 import { noticeDialog } from './dialogs.js';
 import { PROFILE_SOURCE, AGENT_STATE } from './constants.js';
-import { agentKind, agentOfProgram } from './agentkinds.js';
+import { agentKind, agentOfCommand } from './agentkinds.js';
 import { noteTyping, planWait, isOver, replyOf, waitDone } from './agentturns.js';
 import { showToast, TOAST } from './toasts.js';
 import { SECOND_MS } from './util.js';
-import { lineFrom } from './buffer.js';
+import { lineFrom, showsInputMark } from './buffer.js';
 
 /**
  * One use of a terminal by another's agent or a script: when, by whom, and what ("read", "typed into").
@@ -60,7 +60,7 @@ const MENU_OFFSET_PX = 120;
 function who(from) {
   const tab = from && state.tabs.get(from);
   if (!tab) return 'a script';
-  return `${tab.agent ? agentKind(tab.agent.kind).short : 'a script'} in ${tabTitle(tab)}`;
+  return `${tab.agent ? agentKind(tab.agent.kind).short : 'a script'} in ${shellTitle(tab)}`;
 }
 
 /**
@@ -172,7 +172,7 @@ function snapshot(tab, what, count) {
     return { ...base, command: tab.lastCommand.command ?? null, exitCode: tab.lastCommand.exitCode ?? null, lines: lines.slice(-MAX_LINES), truncated: lines.length > MAX_LINES };
   }
   const n = Math.min(MAX_LINES, Math.max(1, Number(count) || DEFAULT_LINES));
-  return { ...base, lines: bufferLines(tab).slice(-n) };
+  return { ...base, lines: lastLines(tab, n) };
 }
 
 /**
@@ -336,11 +336,11 @@ function isReady(tab, quietSince) {
   if (start && !start.done || start?.command) return false; // its shell, or its start command, still to come
   // The agent a start command typed a moment ago starts (the host reports its program a little after it's typed).
   const typed = start?.typed && Date.now() - start.typed.at < STARTING_MS ? start.typed.command : '';
-  const starts = agentOfProgram(typed.trim().split(/\s+/)[0]);
+  const starts = agentOfCommand(typed);
   const agent = runningAgent(tab);
   if (starts && !agent) return false; // typed, its program not up yet
   const still = Date.now() - quietSince >= READY_QUIET_MS;
-  if (!agent) return !!tab.lastCommand || promptAt.has(tab) || (still && bufferLines(tab).some(line => line.trim()));
+  if (!agent) return !!tab.lastCommand || promptAt.has(tab) || (still && lastLines(tab, 1).length > 0);
   const kind = agentKind(agent);
   return !!tab.agent || !kind.hookAtStart && still && showsInput(tab, kind);
 }
@@ -353,11 +353,17 @@ function isReady(tab, quietSince) {
  * @param {import('./agentkinds.js').AgentKind} kind
  */
 export function showsInput(tab, kind) {
-  const mark = kind.inputMark;
-  if (!mark) return true;
+  // A prompt longer than a row puts the cursor on a later row of it: the mark is on the row it starts on.
+  return showsInputMark(tab.view?.term?.buffer.active, kind.inputMark);
+}
+
+/**
+ * The row a terminal's cursor is on, as text.
+ * @param {Tab} tab
+ */
+export function cursorRow(tab) {
   const buffer = tab.view?.term?.buffer.active;
-  const row = buffer?.getLine(buffer.baseY + buffer.cursorY)?.translateToString(true) ?? '';
-  return row.trimStart().startsWith(mark);
+  return buffer?.getLine(buffer.baseY + buffer.cursorY)?.translateToString(true) ?? '';
 }
 
 /**
@@ -461,7 +467,7 @@ const hooksWaitForReview = tab => HOOKS_NEED_REVIEW.test(bufferLines(tab, REVIEW
  * @param {Tab} tab
  */
 function reviewWords(tab) {
-  const where = `${agentKind(runningAgent(tab)).name} in ${tabTitle(tab)}`;
+  const where = `${agentKind(runningAgent(tab)).name} in ${shellTitle(tab)}`;
   if (!toldOfReview.has(tab)) showToast({ text: `${where} waits for you: review Termilly’s hooks there, once, so Termilly can tell when it’s done`, state: TOAST.failed });
   toldOfReview.add(tab);
   return `${where} is waiting for the user: its screen asks them to review its hooks before they can run. The user has been told; only they can answer it, in that terminal.`;
@@ -490,7 +496,7 @@ function firstReport(tab, agent, limit) {
       if (runsClaude(tab) || !runningAgent(tab)) return void resolve();
       const fallback = 'Wait for an output line instead (until = output_matches), or read its screen.';
       if (hooksWaitForReview(tab)) reject(new Error(`${reviewWords(tab)} Until then it can't tell Termilly when its turn ends. ${fallback}`));
-      else reject(new Error(`${agentKind(agent).name} in ${tabTitle(tab)} hasn't reported a turn (waited ${Math.round(limit / SECOND_MS)} seconds): the text may not have reached it, or its hooks are off. Its screen says which: the text in its input or its answer means the hooks are off. ${fallback}`));
+      else reject(new Error(`${agentKind(agent).name} in ${shellTitle(tab)} hasn't reported a turn (waited ${Math.round(limit / SECOND_MS)} seconds): the text may not have reached it, or its hooks are off. Its screen says which: the text in its input or its answer means the hooks are off. ${fallback}`));
     }, limit);
     turnWaiters.add(check);
   });

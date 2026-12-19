@@ -14,4 +14,7 @@ internal static class AgentStates
     public const string Exited = "exited";
     /// <summary>Set by the page, not an agent: a program, a trigger or an alert wants the user (the amber dot).</summary>
     public const string Attention = "attention";
+
+    /// <summary>The states an agent itself reports (not <see cref="Attention"/>, the page's own).</summary>
+    public static readonly IReadOnlySet<string> Reported = new HashSet<string> { Idle, Working, NeedsInput, Done, Error, Exited };
 }

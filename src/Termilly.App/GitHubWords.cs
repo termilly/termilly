@@ -43,5 +43,6 @@ internal static class GitHubWords
     public const string UpdatedAt = "updatedAt";
     public const string Method = "-X";
     public const string Get = "GET";
+    public const string Put = "PUT";
     public const string Field = "-f";
 }

@@ -39,6 +39,15 @@ public class OptionsTests
     }
 
     [Fact]
+    public void Agent_integration_is_on_and_prerequisites_are_downloaded_by_default()
+    {
+        var defaults = new SetupOptions();
+
+        Assert.True(defaults.AgentIntegration);
+        Assert.False(defaults.PreferIncluded);
+    }
+
+    [Fact]
     public void An_all_users_install_without_a_folder_goes_to_Program_Files()
     {
         Assert.Equal(SetupOptions.DefaultDir(true), SetupOptions.FromArgument("allUsers=True").InstallDir);

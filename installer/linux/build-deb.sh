@@ -27,7 +27,7 @@ rm -rf "$root/opt/termilly/conpty"
 find "$root/opt" -type d -exec chmod 755 {} +
 find "$root/opt" -type f -exec chmod 644 {} +
 chmod 755 "$root/opt/termilly/termilly" "$root/opt/termilly/host/termilly-host" "$root"/opt/termilly/agent/claude \
-    "$root"/opt/termilly/agent/codex "$root"/opt/termilly/agent/termilly "$root"/opt/termilly/agent/termilly-askpass "$root"/opt/termilly/agent/termilly-hook
+    "$root"/opt/termilly/agent/codex "$root"/opt/termilly/agent/copilot "$root"/opt/termilly/agent/opencode "$root"/opt/termilly/agent/termilly "$root"/opt/termilly/agent/termilly-askpass "$root"/opt/termilly/agent/termilly-hook
 
 install -Dm755 "$here/termilly-launcher.sh" "$root/usr/bin/termilly"
 install -Dm644 "$here/termilly.desktop" "$root/usr/share/applications/termilly.desktop"
@@ -38,6 +38,8 @@ done
 install -Dm644 "$here/copyright" "$root/usr/share/doc/termilly/copyright"
 
 mkdir -p "$root/DEBIAN"
+# The fonts Termilly brings (/opt/termilly/fonts): postinst links the families the computer lacks, postrm removes them.
+install -m755 "$here/postinst" "$here/postrm" "$root/DEBIAN/"
 size=$(du -sk "$root" --exclude=DEBIAN | cut -f1)
 cat > "$root/DEBIAN/control" <<CONTROL
 Package: termilly
@@ -46,7 +48,7 @@ Architecture: amd64
 Maintainer: Termilly <hello@termilly.com>
 Installed-Size: $size
 Depends: dotnet-runtime-10.0, libwebkit2gtk-4.1-0, libgtk-3-0, libnotify4, libsecret-1-0
-Recommends: openssh-client, libnotify-bin, xdg-utils, pciutils, gnome-keyring | kwalletmanager
+Recommends: fontconfig, openssh-client, libnotify-bin, xdg-utils, pciutils, gnome-keyring | kwalletmanager
 Section: utils
 Priority: optional
 Homepage: https://termilly.com

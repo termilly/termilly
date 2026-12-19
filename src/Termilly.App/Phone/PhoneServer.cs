@@ -102,7 +102,7 @@ internal sealed partial class PhoneServer : IDisposable
     }
 
     /// <summary>This PC on the local network by name (mDNS), also in the certificate.</summary>
-    private static string HostName => $"{Dns.GetHostName().ToLowerInvariant()}.local";
+    private static string HostName => NetworkName(Dns.GetHostName());
 
     /// <summary>Starts on the local network address (TERMILLY_PHONE_BIND overrides it, for tests). IOException when it can't.</summary>
     /// <summary>The app's build: the newest of its files' times, so a rebuilt app is a new one.</summary>

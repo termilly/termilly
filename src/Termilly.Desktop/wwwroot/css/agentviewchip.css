@@ -1,0 +1,12 @@
+/* The agent's message line (js/compactcomposer.js): the box takes the first row; in the row under it a gap keeps the
+   tools at the left and pushes the agent's place, its mode and Send to the right. In a narrow pane the branch
+   is cut. The view picker is in the title bar (js/header.js). */
+.cv-composer > .cv-input { flex-basis: 100%; }
+.cv-row { display: flex; flex: 0 0 100%; align-items: center; gap: 8px; min-width: 0; }
+/* The first icon lines up with the text over it: its button's own air hangs outside. */
+.cv-row > .cv-tools { margin-left: -4px; }
+.cv-agent-state { display: flex; flex: 0 1 auto; align-items: center; gap: 2px; min-width: 0; }
+.cv-agent-state:not(:has(> button:not([hidden]))) { display: none; }
+.cv-gap { flex: 1; }
+/* Too narrow for the buttons alone: the row wraps, so Send never leaves the pane. */
+@container (max-width: 210px) { .cv-row { flex-wrap: wrap; } .cv-row > .cv-send { margin-left: auto; } }

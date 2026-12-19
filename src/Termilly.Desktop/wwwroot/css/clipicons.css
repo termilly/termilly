@@ -1,0 +1,14 @@
+/* ---- The Clipboard's icons (js/clipicons.js): its panel's, and Paste from Clipboard's in the terminal's menu ---- */
+
+/* One colour a kind, all equally light, so none stands out more than the others; text and files are grey. */
+.clip-icon { --ci-light: .8; --ci-strength: .105; flex: none; color: var(--muted); stroke-width: 1; stroke-linecap: butt; }
+:root[data-theme="light"] .clip-icon { --ci-light: .52; --ci-strength: .125; }
+.clip-icon[data-icon="command"] { color: oklch(var(--ci-light) var(--ci-strength) 152); }
+.clip-icon[data-icon="folder"] { color: oklch(var(--ci-light) var(--ci-strength) 255); }
+.clip-icon[data-icon="url"] { color: oklch(var(--ci-light) var(--ci-strength) 205); }
+.clip-icon[data-icon="image"] { color: oklch(var(--ci-light) var(--ci-strength) 310); }
+.clip-icon[data-icon="secret"] { color: oklch(var(--ci-light) var(--ci-strength) 80); }
+
+.clip-icon .ci-body { fill: color-mix(in srgb, currentColor 18%, transparent); }
+.clip-icon .ci-soft { opacity: .55; }
+.clip-icon .ci-dot { fill: currentColor; stroke: none; }

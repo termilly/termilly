@@ -6,6 +6,11 @@ namespace Termilly.Desktop.Messaging;
 
 internal static partial class FromPage
 {
+    internal sealed record Parsed(string Id = "", long Sequence = 0) : IPageMessage
+    {
+        public static string Type => "parsed";
+    }
+
     /// <param name="Cwd">The folder it was last in, or the workspace's.</param>
     /// <param name="FallbackCwd">Where to start when <paramref name="Cwd"/> is gone.</param>
     /// <param name="Env">A layout's own variables for this terminal.</param>
@@ -87,7 +92,7 @@ internal static partial class FromPage
 
 internal static partial class ToPage
 {
-    internal sealed record Output(string Id, string Data) : IHostMessage
+    internal sealed record Output(string Id, string Data, long Sequence) : IHostMessage
     {
         public static string Type => "output";
     }

@@ -1,36 +1,42 @@
 // @ts-check
-// Other Termilly computers, under Remote › Termilly computers (Features/RemotePcs.cs): each paired computer, its
-// workspaces and their terminals, as a tree. A terminal opened from it is a pane here that shows the one there live
+// Other Termilly computers (Features/RemotePcs.cs): each paired computer, its workspaces and their terminals, as a
+// tree in the sidebar's list under This PC (js/sidebar.js draws it there; until one is paired, Remote offers Add a
+// computer), each with its kind's icon (js/machines.js). A terminal opened from it is a pane here that shows the one there live
 // (what it shows, then what it prints) and types into it, with the computer's name in its title. Pairing takes the
 // other computer's address and the code its Settings › Remote › Pair a computer shows; what may be typed is up to it.
 
 import { PAGE, HOST } from './protocol.js';
 import { send, request, onHost } from './host.js';
-import { state, on, EVENTS, ACTIVITY, WORKSPACE_COLORS, tabsOf, activityChanged } from './store.js';
+import { state, on, emit, EVENTS, ACTIVITY, WORKSPACE_COLORS, tabsOf, wsById, activityChanged } from './store.js';
 import { newTab, focusTab, closeTab, switchWorkspace, renderWorkspace, renderAll } from './panes.js';
 import { setVirtualInput } from './terminals.js';
-import { escapeHtml, ICONS, activityHtml, MINI_ACTIVITY, badgeHtml } from './ui.js';
-import { modal, FORM_DIALOG, DIALOG_ERROR, confirmDialog } from './dialogs.js';
+import { escapeHtml, cssColor, ICONS, activityHtml, MINI_ACTIVITY, badgeHtml } from './ui.js';
+import { modal, FORM_DIALOG, confirmDialog } from './dialogs.js';
 import { showMenu, SEPARATOR } from './popups.js';
-import { byId, targetOf } from './dom.js';
-import { renderRemote, setRemoteExtra, REMOTE_ID, REMOTE_GROUP, groupHead, isGroupFolded } from './remote.js';
+import { byId, targetOf, WORKSPACE_LIST_ID } from './dom.js';
 import { showToast, TOAST } from './toasts.js';
 import { FOLDER_PATH, SETTING_VALUES } from './constants.js';
 import { showAtSize } from './phone.js';
 import { setDockWorkspaces } from './dock.js';
 import { computerRows, offlineRow } from './workspacelist.js';
+import { kindOf, kindMenu, machineIcon } from './machines.js';
+import { addComputer } from './addcomputer.js';
+import { openWaits } from './remoteopens.js';
+import { reconnects, REACH } from './remotelost.js';
 
 /** @typedef {import('./protocol.js').PcView} Pc */
 /** @typedef {import('./popups.js').MenuEntry} MenuEntry */
 /** A computer's state, as its phone app gets it (js/phone.js snapshot): what the tree shows of it. */
 /** Where a terminal's files are there: an SSH host it reaches (by name) or its own disk, and its shell's folder. */
 /** @typedef {{ ssh: boolean, place: string | null, cwd: string }} PcFiles */
-/** @typedef {{ opening?: boolean, closing?: boolean, places?: { id: string, name: string }[], os?: string, workspaces: { id: string, name: string, color: string }[], terminals: { id: string, ws: string, title: string, badge?: string, icon?: string, prompts?: boolean, sizedBy?: { label: string, computer: boolean } | null, cols?: number | null, rows?: number | null, activity?: string | null, hint?: string | null, files?: PcFiles | null }[] }} PcState */
+/** A shell, agent or host a computer offers to open a terminal on (js/phonemanage.js placesForPhone there). */
+/** @typedef {{ id: string, name: string, source?: string | null, icon?: string | null }} PcPlace */
+/** @typedef {{ opening?: boolean, closing?: boolean, places?: PcPlace[], os?: string, device?: string, workspaces: { id: string, name: string, color: string, cwd?: string | null }[], terminals: { id: string, ws: string, title: string, badge?: string, icon?: string, prompts?: boolean, sizedBy?: { label: string, computer: boolean } | null, cols?: number | null, rows?: number | null, activity?: string | null, hint?: string | null, files?: PcFiles | null }[] }} PcState */
 
 /** A virtual terminal's kind (tab.virtual): another computer's. */
 export const PC_KIND = 'pc';
-/** A computer, on the 16px grid: a screen on a stand. */
-const COMPUTER_ICON = '<svg viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="9" rx="1.5"/><path d="M5.5 14.5h5M8.5 11.5v3"/></svg>';
+/** A computer's icon: its kind's (desktop, laptop, server, cloud). @param {Pc} pc */
+const iconOf = pc => machineIcon(kindOf(pc.id, stateOf(pc).device));
 /** What the tree's rows do (data-pc-*). */
 const ROW = Object.freeze({ computer: 'pcComputer', workspace: 'pcWorkspace', terminal: 'pcTerminal', add: 'pcAdd' });
 /** What's asked of a computer (js/phonemanage.js there). */
@@ -43,14 +49,17 @@ let pcs = [];
 /** Folded computers and workspaces (all open to start). */
 const folded = new Set();
 
-/** @param {Pc} pc @returns {PcState} */
-function stateOf(pc) {
+/** What a computer last said it has; nothing while Termilly there is still starting. @param {Pc} pc @returns {Partial<PcState>} */
+function saidBy(pc) {
   try {
-    return pc.state ? JSON.parse(pc.state) : { workspaces: [], terminals: [] };
+    return pc.state ? JSON.parse(pc.state) : {};
   } catch {
-    return { workspaces: [], terminals: [] };
+    return {};
   }
 }
+
+/** @param {Pc} pc @returns {PcState} */
+const stateOf = pc => ({ workspaces: [], terminals: [], ...saidBy(pc) });
 
 /** Copy to's stand-ins for the computers' terminals (js/copyto.js), by their ids, so a choice stays the same one. */
 /** @type {Map<string, Tab>} */
@@ -108,14 +117,17 @@ const watching = new Map();
 let lastLocal = null;
 
 /**
- * A computer's own workspace here, where its terminals open: not listed with this PC's (the tree lists them).
+ * One of a computer's workspaces, here: where its terminals open, each of its workspaces in a space of its own (not
+ * listed with this PC's; the tree lists them). Named and coloured as it is there.
  * @param {Pc} pc
+ * @param {string} wsId its workspace there
  * @returns {Workspace}
  */
-function spaceOf(pc) {
-  let ws = state.remoteSpaces.find(w => w.remote === pc.id);
+function spaceOf(pc, wsId) {
+  const there = stateOf(pc).workspaces.find(w => w.id === wsId);
+  let ws = state.remoteSpaces.find(w => w.remote === pc.id && w.remoteWs === wsId);
   if (!ws) {
-    ws = { id: `pc-${pc.id}`, name: pc.name, color: WORKSPACE_COLORS[0], cwd: null, focusId: null, root: null, remote: pc.id };
+    ws = { id: `pc-${pc.id}-${wsId}`, name: there?.name ?? pc.name, color: there?.color ?? WORKSPACE_COLORS[0], cwd: null, focusId: null, root: null, remote: pc.id, remoteWs: wsId };
     state.remoteSpaces.push(ws);
     renderWorkspace(ws);
   }
@@ -134,70 +146,85 @@ function showSpace(ws) {
  * @param {string} pane
  */
 function inFront(pc, pane) {
-  const ws = state.remoteSpaces.find(w => w.remote === pc.id);
-  return !!ws && state.activeId === ws.id && state.tabs.get(ws.focusId ?? '')?.virtual?.pane === pane;
+  const ws = state.remoteSpaces.find(w => w.remote === pc.id && w.id === state.activeId);
+  return !!ws && state.tabs.get(ws.focusId ?? '')?.virtual?.pane === pane;
 }
 
 /** A terminal's activity there (busy, waiting), as this PC's sidebar shows its own. @param {PcState['terminals'][number]} t */
 const activityOfRemote = t => (t.activity && Object.values(ACTIVITY).includes(/** @type {any} */ (t.activity))
   ? activityHtml({ kind: /** @type {any} */ (t.activity === ACTIVITY.percent ? ACTIVITY.spin : t.activity), title: t.hint ?? '' }, MINI_ACTIVITY) : '');
 
-/** @param {string} key @param {string} html */
-const chev = (key, html) => `<span class="pc-chev${folded.has(key) ? '' : ' open'}">${ICONS.chevronRight}</span>${html}`;
+/** A row's chevron: turned down while the rows below it show (css/sidebar.css). */
+const CHEV_HTML = `<span class="ws-chev">${ICONS.rowChevron}</span>`;
 
-/** @param {Pc} pc */
-function computerHtml(pc) {
+/** A workspace's terminals there, as this PC's terminals are listed. @param {Pc} pc @param {PcState['terminals']} terms */
+const terminalsHtml = (pc, terms) => terms.map(t => `<button class="tab-row${inFront(pc, t.id) ? ' focused' : ''}" data-pc-terminal="${escapeHtml(pc.id)}" data-pane="${escapeHtml(t.id)}">
+  ${badgeHtml({ icon: t.icon ?? '' })}<span class="name">${escapeHtml(t.title)}</span><span class="chips">${activityOfRemote(t)}</span></button>`).join('');
+
+/**
+ * A computer's workspaces, each with its terminals unless folded. With the sidebar's filter on (`keeps`), only the
+ * terminals it keeps, and no workspace without one.
+ * @param {Pc} pc @param {PcState} s @param {KeepsTerminal | null} keeps
+ */
+const workspacesHtml = (pc, s, keeps) => s.workspaces.map(w => {
+  const key = `${pc.id}/${w.id}`;
+  const terms = s.terminals.filter(t => t.ws === w.id && (!keeps || keeps(t)));
+  if (keeps && !terms.length) return '';
+  const open = !folded.has(key);
+  const active = terms.some(t => inFront(pc, t.id));
+  return `<div class="ws-item"><button class="ws-row mc-ws${active ? ' active' : ''}${open ? ' open' : ''}" data-pc-workspace="${escapeHtml(key)}" style="--ws-color:${cssColor(w.color)}" aria-expanded="${open}">${CHEV_HTML}<span class="ws-dot" style="background:${cssColor(w.color)}"></span>
+    <span class="mc-name">${escapeHtml(w.name)}</span></button>${open && terms.length ? `<div class="tab-tree">${terminalsHtml(pc, terms)}</div>` : ''}</div>`;
+}).join('');
+
+/**
+ * A paired computer in the sidebar's tree: its row (its kind's icon, offline greyed), then its workspaces while it's
+ * reachable and unfolded. Filtered (`keeps`), a computer with no terminal kept is left out.
+ * @param {Pc} pc
+ * @param {KeepsTerminal | null} keeps
+ */
+function computerHtml(pc, keeps) {
   const s = stateOf(pc);
-  const head = `<button class="rm-row pc-row" data-pc-computer="${escapeHtml(pc.id)}" title="${escapeHtml(`${pc.name} · ${pc.address}${pc.online ? '' : ` · ${pc.error ?? 'offline'}`}`)}">
-    ${chev(pc.id, `<span class="pc-icon">${COMPUTER_ICON}</span>`)}<span class="rm-name">${escapeHtml(pc.name)}</span>
-    <span class="rm-chips"><span class="pc-dot${pc.online ? ' on' : ''}"></span></span></button>`;
-  if (folded.has(pc.id) || !pc.online) return head;
-  return head + s.workspaces.map(w => {
-    const key = `${pc.id}/${w.id}`;
-    const terms = s.terminals.filter(t => t.ws === w.id);
-    return `<button class="rm-row pc-ws" data-pc-workspace="${escapeHtml(key)}">${chev(key, `<span class="pc-wsdot" style="background:${escapeHtml(w.color)}"></span>`)}
-      <span class="rm-name">${escapeHtml(w.name)}</span><span class="rm-chips"><span class="rm-count">${terms.length}</span></span></button>`
-      + (folded.has(key) ? '' : terms.map(t => `<button class="rm-row pc-term${inFront(pc, t.id) ? ' on' : ''}" data-pc-terminal="${escapeHtml(pc.id)}" data-pane="${escapeHtml(t.id)}" title="Open ${escapeHtml(t.title)} from ${escapeHtml(pc.name)} here">
-        ${badgeHtml({ icon: t.icon ?? '' })}<span class="rm-name">${escapeHtml(t.title)}</span><span class="rm-chips">${activityOfRemote(t)}</span></button>`).join(''));
-  }).join('');
+  const spaces = workspacesHtml(pc, s, keeps);
+  if (keeps && !spaces) return '';
+  const open = pc.online && !folded.has(pc.id);
+  const head = `<button class="ws-row mc-row${open ? ' open' : ''}${pc.online ? '' : ' offline'}" data-pc-computer="${escapeHtml(pc.id)}" aria-expanded="${open}" title="${escapeHtml(`${pc.name} · ${pc.address}${pc.online ? '' : ` · ${pc.error ?? 'offline'}`}`)}">
+    ${CHEV_HTML}<span class="mc-icon">${iconOf(pc)}</span><span class="mc-name">${escapeHtml(pc.name)}</span>
+    ${pc.online ? '' : '<span class="mc-off">offline</span>'}</button>`;
+  return `<div class="mc-item">${head}${open ? `<div class="mc-tree">${spaces}</div>` : ''}</div>`;
 }
 
-/** The group in Remote: each computer's tree, and adding one. */
-const groupHtml = () => groupHead(REMOTE_GROUP.computers, 'Termilly computers', pcs.length) + (isGroupFolded(REMOTE_GROUP.computers) ? ''
-  : `<div class="rm-sub">${pcs.map(computerHtml).join('')}
-  <button class="rm-row pc-add" data-pc-add>${ICONS.plus}<span class="rm-name">Add a computer</span></button></div>`);
+/** A paired computer's terminal, as that computer lists it. @typedef {PcState['terminals'][number]} RemoteTerminal */
+/** Whether the sidebar's filter keeps one (js/sidebarfilter.js). @typedef {(t: RemoteTerminal) => boolean} KeepsTerminal */
 
-setRemoteExtra(groupHtml);
+/** The terminals on the reachable paired computers, each with its computer. */
+export const remoteTerminalsByComputer = () => pcs.filter(pc => pc.online).flatMap(pc => {
+  const s = stateOf(pc); // read once: it is the computer's whole state
+  return s.terminals.map(t => ({ pc, t, workspace: s.workspaces.find(w => w.id === t.ws)?.name ?? '' }));
+});
+/** Those terminals alone. */
+export const remoteTerminals = () => remoteTerminalsByComputer().map(r => r.t);
+
+/** What each terminal on the reachable paired computers is doing (its sidebar row's spinner or dot), for the window bar. */
+export const remoteActivities = () => pcs.filter(pc => pc.online).flatMap(pc => stateOf(pc).terminals.map(t => t.activity ?? null));
+
+/** How many computers are paired: with any, the sidebar lists workspaces by computer. */
+export const pairedCount = () => pcs.length;
+
+/**
+ * The paired computers' trees, and adding another, for the sidebar's list under This PC.
+ * @param {KeepsTerminal | null} [keeps] the sidebar's filter, while one is on
+ */
+export const computersHtml = (keeps = null) => pcs.map(pc => computerHtml(pc, keeps)).join('')
+  + `<button class="tab-row mc-add" data-pc-add>${ICONS.plus}<span class="name">Add a computer</span></button>`;
+
+/** Draws the computers again, in the sidebar's list. */
+const redraw = () => emit(EVENTS.computers);
 
 // Minimal hides the sidebar, so its dock lists the computers' workspaces too, with what the tree's rows and menus do.
 setDockWorkspaces(() => computerRows(pcs, {
-  computer: id => pcs.find(pc => pc.id === id), stateOf, icon: COMPUTER_ICON, open: openTerminal, inFront,
-  newWorkspace: newWorkspaceItem, newTerminal: newTerminalItem,
+  computer: id => pcs.find(pc => pc.id === id), stateOf, iconOf, open: openTerminal, inFront,
+  newWorkspace: newWorkspaceItem, newTerminal: newTerminalItem, showHere: showHereItem,
 }));
-
-/** Pairs with another computer: its address and the code it shows. */
-function addComputer() {
-  modal(FORM_DIALOG, `
-    <h3>Add a Termilly computer</h3>
-    <p class="dialog-sub">On the other computer, turn on Settings › Remote › Remote access. Pair a computer there shows what to type here.</p>
-    <label class="dialog-field">Address<input class="field" data-pc-address placeholder="192.168.0.20 or desktop.local" spellcheck="false" autocomplete="off" autofocus></label>
-    <label class="dialog-field">Code<input class="field mono" data-pc-code placeholder="ABCD-1234" spellcheck="false" autocomplete="off"></label>
-    <p class="dialog-error" hidden></p>
-    <div class="dialog-actions"><button class="btn" data-cancel>Cancel</button><button class="btn primary" data-ok>Pair</button></div>`, (dialog, close) => {
-    const error = /** @type {HTMLElement} */ (dialog.querySelector(DIALOG_ERROR));
-    const value = (/** @type {string} */ sel) => /** @type {HTMLInputElement} */ (dialog.querySelector(sel)).value.trim();
-    return {
-      submit: async () => {
-        error.hidden = true;
-        const answer = await request(PAGE.pcAdd, { address: value('[data-pc-address]'), code: value('[data-pc-code]') });
-        if (answer?.error) {
-          error.textContent = answer.error;
-          error.hidden = false;
-        } else close(true);
-      },
-    };
-  });
-}
 
 /**
  * Opens another computer's terminal in a pane here (the one already open, if there is one).
@@ -205,11 +232,11 @@ function addComputer() {
  * @param {string} pane
  */
 function openTerminal(pc, pane) {
-  const ws = spaceOf(pc);
-  showSpace(ws);
-  const open = [...state.tabs.values()].find(t => t.virtual?.kind === PC_KIND && t.virtual.client === pc.id && t.virtual.pane === pane);
-  if (open) return focusTab(open);
   const t = stateOf(pc).terminals.find(x => x.id === pane);
+  const open = [...state.tabs.values()].find(x => x.virtual?.kind === PC_KIND && x.virtual.client === pc.id && x.virtual.pane === pane);
+  const ws = open ? wsById(open.wsId) ?? spaceOf(pc, t?.ws ?? '') : spaceOf(pc, t?.ws ?? '');
+  showSpace(ws);
+  if (open) return focusTab(open);
   newTab({ wsId: ws.id, name: `${t?.title ?? 'Terminal'} · ${pc.name}`, virtual: { kind: PC_KIND, client: pc.id, pane, cols: t?.cols ?? START_SIZE.cols, rows: t?.rows ?? START_SIZE.rows, icon: t?.icon ?? null, prompts: !!t?.prompts } });
 }
 
@@ -224,7 +251,7 @@ function followTerminals() {
     const t = pc ? stateOf(pc).terminals.find(x => x.id === v?.pane) : null;
     if (!v || !t) continue;
     // Drawn at the size it has there: that size changed there.
-    if (tab.phoneSize && (keepsTheirs() || paused.has(tab.id))) drawAtTheirSize(tab);
+    if (tab.phoneSize && (keepsTheirs(tab) || paused.has(tab.id))) drawAtTheirSize(tab);
     const icon = t.icon || v.icon, prompts = !!t.prompts;
     if (icon === v.icon && prompts === !!v.prompts) continue;
     Object.assign(v, { icon, prompts });
@@ -239,9 +266,9 @@ function followTerminals() {
 // Keep remote size (the default): it's drawn here at the size it has there, smaller to fit. When that computer takes it back
 // (its Take back), it's drawn at its own size here under Paused, until Resume.
 
-/** Its terminals here the other computer took back: paused until Resume. */
-/** @type {Set<string>} */
-const paused = new Set();
+/** Its terminals here the other computer took back, and who has each now (none: that computer): paused until Resume. */
+/** @type {Map<string, string | null | undefined>} */
+const paused = new Map();
 /** The size each last told the other computer ("cols x rows", "0 x 0" for none), so it isn't told twice. */
 /** @type {Map<string, string>} */
 const told = new Map();
@@ -250,8 +277,15 @@ const REDRAWN_MS = 250;
 /** The paused screen over a terminal. */
 const PAUSED_CLASS = 'pc-paused';
 
-/** Settings › Remote keeps the other computer's size for its terminals here. */
-const keepsTheirs = () => state.settings.phone?.pcSize === SETTING_VALUES.pcSize.keep;
+/** Its terminals here whose Fit here was clicked: they give this pane's size, whatever Settings › Remote says. */
+/** @type {Set<string>} */
+const fittedHere = new Set();
+
+/**
+ * Its terminal here keeps the other computer's size: Settings › Remote says so, and its Fit here wasn't clicked.
+ * @param {Tab} tab
+ */
+const keepsTheirs = tab => state.settings.phone?.pcSize === SETTING_VALUES.pcSize.keep && !fittedHere.has(tab.id);
 
 /**
  * The size its terminal here gives the one there: this one's, while it fits this computer, isn't paused and is on
@@ -260,7 +294,7 @@ const keepsTheirs = () => state.settings.phone?.pcSize === SETTING_VALUES.pcSize
  */
 function sizeToGive(tab) {
   const term = tab.view?.term;
-  const gives = !!term && !keepsTheirs() && !paused.has(tab.id) && onScreen(tab) && !document.hidden;
+  const gives = !!term && !keepsTheirs(tab) && !paused.has(tab.id) && onScreen(tab) && !document.hidden;
   return gives && term ? { cols: term.cols, rows: term.rows } : { cols: 0, rows: 0 };
 }
 
@@ -272,8 +306,8 @@ function sizeToGive(tab) {
 function settleSize(tab) {
   const v = tab.virtual;
   if (v?.kind !== PC_KIND || !tab.view?.term) return;
-  if (keepsTheirs() && paused.has(tab.id)) resume(tab); // it never gives its size: nothing to resume
-  if (keepsTheirs() || paused.has(tab.id)) drawAtTheirSize(tab);
+  if (keepsTheirs(tab) && paused.has(tab.id)) resume(tab); // it never gives its size: nothing to resume
+  if (keepsTheirs(tab) || paused.has(tab.id)) drawAtTheirSize(tab);
   else if (tab.phoneSize) showAtSize(tab, null);
   const size = sizeToGive(tab), key = `${size.cols} x ${size.rows}`;
   if (told.get(tab.id) === key) return;
@@ -289,11 +323,23 @@ function drawAtTheirSize(tab) {
   const t = pc ? stateOf(pc).terminals.find(x => x.id === v?.pane) : null;
   if (!pc || !t?.cols || !t.rows) return;
   // A phone (or another computer) has it there: drawn here as it's drawn there, in its phone, with who has it.
-  const who = t.sizedBy ?? { label: '', computer: true }; // its own size there: nothing to say
-  if (tab.phoneSize?.cols === t.cols && tab.phoneSize.rows === t.rows && tab.sizedBy?.label === who.label) return;
-  showAtSize(tab, { cols: t.cols, rows: t.rows }, { ...who, takeBack: false }); // taken back there, not here
+  const who = t.sizedBy ?? { label: '', computer: true }; // its own size there: nothing to say, unless it's shrunk
+  // Its own size there, not paused: Fit here, shown while that size is drawn shrunk here.
+  const offers = !who.label && !paused.has(tab.id);
+  if (tab.phoneSize?.cols === t.cols && tab.phoneSize.rows === t.rows && tab.sizedBy?.label === who.label && !!tab.fitHere === offers) return;
+  const fitHere = offers ? { text: `Drawn at ${pc.name}’s size`, run: () => fitHereNow(tab) } : undefined;
+  showAtSize(tab, { cols: t.cols, rows: t.rows }, { ...who, takeBack: false, fitHere }); // taken back there, not here
   // What it printed for that size came before it was drawn at it here: what it shows, again, once drawn.
   setTimeout(() => send(PAGE.pcRefresh, { tab: tab.id }), REDRAWN_MS);
+}
+
+/**
+ * Fit here: its terminal there takes this pane's size from now on, as with Fit local window, until it closes here.
+ * @param {Tab} tab
+ */
+function fitHereNow(tab) {
+  fittedHere.add(tab.id);
+  settleSize(tab);
 }
 
 /**
@@ -331,7 +377,7 @@ for (const event of [EVENTS.settings, EVENTS.workspaces, EVENTS.focus]) on(event
 function pause(tab, by) {
   const body = tab.view?.body;
   if (!body) return;
-  paused.add(tab.id);
+  paused.set(tab.id, by);
   told.delete(tab.id); // it has no size from here now
   body.querySelector(`:scope > .${PAUSED_CLASS}`)?.remove();
   const name = pcs.find(p => p.id === tab.virtual?.client)?.name ?? 'That computer';
@@ -352,9 +398,37 @@ function resume(tab) {
 /** The cover over a remote terminal whose connection is gone. */
 const LOST_CLASS = 'pc-lost';
 
+/** Starts watching its terminal there, at no size yet: settleSize gives its own once it's on screen. @param {Tab} tab */
+function watch(tab) {
+  const v = tab.virtual;
+  if (!v) return;
+  told.set(tab.id, '0 x 0');
+  send(PAGE.pcWatch, { id: v.client, tab: tab.id, pane: v.pane, cols: 0, rows: 0 });
+}
+
+/** Whether a lost terminal's computer is back, and still has it. @param {string} id its tab here */
+function reachOf(id) {
+  const v = state.tabs.get(id)?.virtual;
+  const pc = pcs.find(p => p.id === v?.client);
+  const there = pc?.online ? saidBy(pc).terminals : null;
+  if (!there) return REACH.away;
+  return there.some(t => t.id === v?.pane) ? REACH.back : REACH.closed;
+}
+
+/** Its terminals here that lost their connection, until their computer is back. */
+const lostOnes = reconnects({
+  reach: reachOf,
+  again: id => {
+    const tab = state.tabs.get(id);
+    if (!tab) return;
+    watch(tab);
+    settleSize(tab);
+  },
+});
+
 /**
- * A remote terminal lost its connection to its local terminal (or never had it): a message over it, with only Close
- * terminal, so it doesn't look alive.
+ * A remote terminal lost its connection to its local terminal (or never had it): a message over it, so it doesn't look
+ * alive, until it's connected again.
  * @param {Tab} tab
  * @param {string} error
  */
@@ -362,9 +436,42 @@ function lost(tab, error) {
   const body = tab.view?.body;
   if (!body) return;
   for (const cover of body.querySelectorAll(`:scope > .${PAUSED_CLASS}, :scope > .${LOST_CLASS}`)) cover.remove();
-  paused.delete(tab.id);
-  body.insertAdjacentHTML('beforeend', `<div class="${LOST_CLASS}"><p>${escapeHtml(error)}</p><button class="btn small primary">Close terminal</button></div>`);
+  body.insertAdjacentHTML('beforeend', `<div class="${LOST_CLASS}"><p></p><button class="btn small primary">Close terminal</button></div>`);
   body.querySelector(`:scope > .${LOST_CLASS} button`)?.addEventListener('click', () => closeTab(tab));
+  lostWhy.set(tab.id, error);
+  lostOnes.add(tab.id);
+  sayLost(tab);
+}
+
+/** Why each lost one was lost, as the host said. */
+/** @type {Map<string, string>} */
+const lostWhy = new Map();
+
+/** What a lost terminal's message says now: why, and whether it comes back. @param {Tab} tab */
+function sayLost(tab) {
+  const text = tab.view?.body.querySelector(`:scope > .${LOST_CLASS} p`);
+  if (!text) return;
+  const name = pcs.find(p => p.id === tab.virtual?.client)?.name;
+  const why = lostWhy.get(tab.id) ?? '';
+  if (!name) text.textContent = why; // not paired any more
+  else if (reachOf(tab.id) === REACH.closed) text.textContent = `This terminal was closed on ${name}.`;
+  else text.textContent = `${why} It reconnects when ${name} is online.`;
+}
+
+/** The computers changed: the lost terminals of those that are back connect again, the others say how they stand. */
+function followLost() {
+  lostOnes.check();
+  for (const id of lostOnes.ids()) {
+    const tab = state.tabs.get(id);
+    if (tab) sayLost(tab);
+  }
+}
+
+/** A lost terminal is connected again: its message goes, and one that was paused still is. @param {Tab} tab */
+function backAgain(tab) {
+  lostWhy.delete(tab.id);
+  tab.view?.body.querySelector(`:scope > .${LOST_CLASS}`)?.remove();
+  if (paused.has(tab.id)) pause(tab, paused.get(tab.id));
 }
 
 onHost(HOST.pcLost, m => {
@@ -385,8 +492,7 @@ on(EVENTS.terminalOpened, (/** @type {Tab} */ tab) => {
   if (v?.kind !== PC_KIND || !term || !tab.view) return;
   tab.noHistory = true;
   watching.set(tab.id, tab.wsId);
-  told.set(tab.id, '0 x 0');
-  send(PAGE.pcWatch, { id: v.client, tab: tab.id, pane: v.pane, cols: 0, rows: 0 });
+  watch(tab);
   bodies.set(tab.view.body, tab);
   seen.observe(tab.view.body);
   term.onResize(() => settleSize(tab));
@@ -402,7 +508,7 @@ function closedHere() {
   const left = new Set();
   for (const [id, wsId] of [...watching].filter(([id]) => !state.tabs.has(id))) {
     watching.delete(id);
-    for (const kept of [paused, told]) kept.delete(id);
+    for (const kept of [paused, told, fittedHere, lostOnes, lostWhy]) kept.delete(id);
     left.add(wsId);
     send(PAGE.pcUnwatch, { tab: id });
   }
@@ -412,9 +518,9 @@ function closedHere() {
   renderAll();
   if (empty.some(w => w.id === state.activeId)) switchWorkspace(lastLocal && state.workspaces.some(w => w.id === lastLocal) ? lastLocal : state.workspaces[0]?.id ?? '');
 }
-on(EVENTS.workspaces, () => { closedHere(); renderRemote(); });
+on(EVENTS.workspaces, closedHere);
 // Which of its terminals is in front here: the tree marks it.
-on(EVENTS.focus, () => renderRemote());
+on(EVENTS.focus, redraw);
 
 /**
  * What a terminal sends by itself, not typed: answers to the shell's questions (where the cursor is, what terminal it
@@ -425,17 +531,37 @@ const AUTOMATIC = /^\x1b(?:\[\??[\d;]*[cnRIO]|\[[<M]|\][\s\S]*(?:\x07|\x1b\\)$|P
 setVirtualInput(PC_KIND, (tab, data) => { if (!AUTOMATIC.test(data)) send(PAGE.pcInput, { tab: tab.id, data }); });
 
 onHost(HOST.pcOutput, m => {
-  const term = state.tabs.get(m.tab)?.view?.term;
+  const tab = state.tabs.get(m.tab);
+  const term = tab?.view?.term;
   if (!term) return;
+  if (lostOnes.connected(m.tab)) {
+    term.write('\x1bc'); // a full-screen program may have started or ended there meanwhile: its modes start afresh
+    backAgain(tab);
+  }
   term.write(m.screen ? `\x1b[H\x1b[2J\x1b[3J${m.data}` : m.data);
 });
 onHost(HOST.pcRefused, m => showToast({ text: m.error, state: TOAST.failed }));
 onHost(HOST.pcList, m => {
   pcs = m.items;
   followTerminals();
-  renderRemote();
+  followNames();
+  followLost();
+  showAwaited();
+  redraw();
 });
 onHost(HOST.pcAdded, () => {});
+
+/** Each computer's workspace here keeps the name and colour it has there, as they change. */
+function followNames() {
+  for (const ws of state.remoteSpaces) {
+    const pc = pcs.find(p => p.id === ws.remote);
+    const there = pc && stateOf(pc).workspaces.find(w => w.id === ws.remoteWs);
+    if (!there || (there.name === ws.name && there.color === ws.color)) continue;
+    ws.name = there.name;
+    ws.color = there.color;
+    emit(EVENTS.workspaces);
+  }
+}
 
 /**
  * Asks a computer to do something there; what it answers shows only when it refused.
@@ -445,6 +571,59 @@ onHost(HOST.pcAdded, () => {});
 async function manage(pc, args) {
   const answer = await request(PAGE.pcManage, { id: pc.id, args });
   if (answer?.error) showToast({ text: answer.error, state: TOAST.failed });
+  return answer;
+}
+
+/** Terminals asked for on computers from their empty workspaces here, shown here once each computer lists its own. */
+const waits = openWaits();
+
+/**
+ * What one of a computer's workspaces here offers to open (js/emptyworkspace.js): its shells, agents and hosts, or why
+ * none, and that workspace's folder there. A shell the computer found says no source, as this PC's do.
+ * @param {string} pcId
+ * @param {string} [wsId] its workspace there
+ * @returns {{ name: string, folder: string | null, places: PcPlace[], why: string | null }}
+ */
+export function computerOffer(pcId, wsId) {
+  const pc = pcs.find(p => p.id === pcId);
+  if (!pc) return { name: '', folder: null, places: [], why: null };
+  const s = stateOf(pc);
+  const there = s.workspaces.find(w => w.id === wsId);
+  const folder = there?.cwd ?? null;
+  if (!pc.online || !saidBy(pc).workspaces) return { name: pc.name, folder, places: [], why: `${pc.name} is offline.` };
+  // Closed there since it was shown here: nothing opens in it.
+  if (wsId && !there) return { name: pc.name, folder, places: [], why: `This workspace was closed on ${pc.name}.` };
+  const why = refusal(pc, s.opening) ?? null;
+  return { name: pc.name, folder, places: why ? [] : (s.places ?? []).map(p => ({ ...p, source: p.source || null })), why };
+}
+
+/**
+ * Opens a terminal on a computer, on one of its places, in one of its workspaces there, then shows it here (in that
+ * workspace's space).
+ * @param {string} pcId
+ * @param {string} placeId
+ * @param {string} wsId its workspace there
+ */
+export async function openThere(pcId, placeId, wsId) {
+  const pc = pcs.find(p => p.id === pcId);
+  if (!pc) return;
+  const opened = (await manage(pc, { action: MANAGE.open, profile: placeId, ws: wsId }))?.opened;
+  if (!opened) return;
+  waits.add(pc.id, opened);
+  showAwaited(); // its new state may have come before its answer
+}
+
+/** Shows each terminal asked for there once its computer lists it. */
+function showAwaited() {
+  /** @param {string} id */
+  const listed = id => {
+    const pc = pcs.find(p => p.id === id);
+    return pc?.online ? stateOf(pc).terminals.map(t => t.id) : [];
+  };
+  for (const w of waits.take(listed)) {
+    const pc = pcs.find(p => p.id === w.pc);
+    if (pc) openTerminal(pc, w.pane);
+  }
 }
 
 /**
@@ -505,8 +684,22 @@ function newTerminalItem(pc, wsId) {
  */
 function placesNow(pc, wsId) {
   const now = pcs.find(p => p.id === pc.id);
-  if (!now?.online) return [offlineRow(now ?? pc, COMPUTER_ICON)];
+  if (!now?.online) return [offlineRow(now ?? pc, iconOf(now ?? pc))];
   return (stateOf(now).places ?? []).map(p => ({ label: p.name, action: () => { manage(now, { action: MANAGE.open, profile: p.id, ws: wsId }); } }));
+}
+
+/** The menu item that shows one of a computer's workspaces here. */
+const SHOW_HERE = 'Show here';
+
+/**
+ * Show here: the computer's workspace in front here, its empty page offering what the computer can open (in that
+ * workspace there) when none of its terminals is open here yet.
+ * @param {Pc} pc
+ * @param {string} wsId its workspace there
+ * @returns {MenuEntry}
+ */
+function showHereItem(pc, wsId) {
+  return { label: SHOW_HERE, icon: ICONS.monitor, action: () => showSpace(spaceOf(pc, wsId)) };
 }
 
 /**
@@ -518,6 +711,9 @@ function newWorkspaceItem(pc) {
   const why = refusal(pc, stateOf(pc).opening);
   return { label: `New workspace on ${pc.name}`, icon: ICONS.workspaces, disabled: !!why, title: why, action: () => { newWorkspaceThere(pc); } };
 }
+
+/** What Close on a computer closes there, as its menu item says it. */
+const CLOSING = Object.freeze({ workspace: 'workspace', terminal: 'terminal' });
 
 /**
  * Close on a computer: greyed, saying why, when it doesn't allow it.
@@ -535,14 +731,15 @@ function closeItem(pc, what, action) {
 function computerMenu(pc, e) {
   showMenu([
     ...(pc.online ? /** @type {MenuEntry[]} */ ([newWorkspaceItem(pc), SEPARATOR]) : []),
+    ...kindMenu(pc.id, stateOf(pc).device),
     { label: 'Forget this computer', icon: ICONS.trash, danger: true, action: async () => {
       if (await confirmDialog({ title: `Forget ${pc.name}?`, body: 'Its terminals open here close. Pair it again with a new code.', confirm: 'Forget' })) send(PAGE.pcRemove, { id: pc.id });
     } },
   ], { x: e.clientX, y: e.clientY });
 }
 
-const section = byId(REMOTE_ID);
-section.addEventListener('click', e => {
+/** Opens, folds or adds from a row of the computers' tree. @param {MouseEvent} e */
+function onTreeClick(e) {
   const el = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-pc-computer], [data-pc-workspace], [data-pc-terminal], [data-pc-add]'));
   if (!el) return;
   e.stopPropagation();
@@ -551,13 +748,15 @@ section.addEventListener('click', e => {
   if (el.dataset[ROW.add] !== undefined) addComputer();
   else if (key) {
     if (!folded.delete(key)) folded.add(key);
-    renderRemote();
+    redraw();
   } else if (pcTerminal && pane) {
     const pc = pcs.find(p => p.id === pcTerminal);
     if (pc) openTerminal(pc, pane);
   }
-}, true);
-section.addEventListener('contextmenu', e => {
+}
+
+/** A row's menu in the computers' tree. @param {MouseEvent} e */
+function onTreeMenu(e) {
   const el = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-pc-computer], [data-pc-workspace], [data-pc-terminal]'));
   if (!el) return;
   const { pcComputer, pcWorkspace, pcTerminal, pane } = el.dataset;
@@ -571,11 +770,16 @@ section.addEventListener('contextmenu', e => {
   else if (pcWorkspace) {
     const id = pcWorkspace.slice(pc.id.length + 1);
     const ws = s.workspaces.find(w => w.id === id);
-    if (ws) showMenu([newTerminalItem(pc, id), SEPARATOR, closeItem(pc, 'workspace', () => closeThere(pc, ws.name, s.terminals.filter(t => t.ws === id), { action: MANAGE.closeWorkspace, ws: id }))], at);
+    if (ws) showMenu([showHereItem(pc, id), newTerminalItem(pc, id), SEPARATOR, closeItem(pc, CLOSING.workspace, () => closeThere(pc, ws.name, s.terminals.filter(t => t.ws === id), { action: MANAGE.closeWorkspace, ws: id }))], at);
   } else {
     const t = s.terminals.find(x => x.id === pane);
-    if (t) showMenu([closeItem(pc, 'terminal', () => closeThere(pc, t.title, [t], { action: MANAGE.close, pane: t.id }))], at);
+    if (t) showMenu([closeItem(pc, CLOSING.terminal, () => closeThere(pc, t.title, [t], { action: MANAGE.close, pane: t.id }))], at);
   }
-}, true);
+}
+
+// The tree is in the sidebar's list once a computer is paired (before, Add a computer is in Discovered's menu).
+const list = byId(WORKSPACE_LIST_ID);
+list.addEventListener('click', onTreeClick, true);
+list.addEventListener('contextmenu', onTreeMenu, true);
 
 send(PAGE.pcList);

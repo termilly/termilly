@@ -10,13 +10,14 @@ import { send } from './host.js';
 import { PAGE } from './protocol.js';
 import { state, on, emit, runningAgent, EVENTS } from './store.js';
 import { agentKind } from './agentkinds.js';
-import { atPrompt } from './buffer.js';
+import { startingAgent, coverTitle, drawCover, removeCover, showDidntStart } from './agentstart.js';
+import { atPrompt, showsInputMark } from './buffer.js';
 import { resumeStep } from './startuplog.js';
 
 /** Typed this long ago and still at a prompt: once more. */
 const RETRY_AFTER_MS = 15_000;
-/** The overlay on the terminal. */
-const OVERLAY_CLASS = 'resume-overlay';
+/** A new agent's cover goes after this long whatever happened (a shell that doesn't mark its commands can't say one failed). */
+const FRESH_MAX_MS = 60_000;
 /** The key that cancels, as the terminal sends it. */
 export const CANCEL_KEY = '\x1b';
 
@@ -30,7 +31,21 @@ export const CANCEL_KEY = '\x1b';
 export function startResuming(tab, session, kind, early = false) {
   tab.resuming = { session, kind, command: null, retried: false, timer: 0, early };
   resumeStep(tab.id, `${kind} waits for its terminal`);
-  drawOverlay(tab);
+  drawCover(tab);
+}
+
+/**
+ * A new agent is starting in a terminal (its first command, as resuming does for a saved session): until it runs, or
+ * Esc, which shows the terminal and lets it go on starting.
+ * @param {Tab} tab
+ * @param {string} kind which agent (AGENT_KIND)
+ */
+function startStarting(tab, kind) {
+  const r = { session: null, kind, command: null, retried: false, timer: 0, fresh: true };
+  tab.resuming = r;
+  r.timer = window.setTimeout(() => { if (tab.resuming === r && !settling.has(tab)) done(tab, false, 'still not running, the terminal shown'); }, FRESH_MAX_MS);
+  resumeStep(tab.id, `${kind} starts`);
+  drawCover(tab);
 }
 
 /** @param {Tab | null | undefined} tab */
@@ -45,6 +60,8 @@ export function resumeTyped(tab, command) {
   const r = tab.resuming;
   if (!r) return;
   r.command = command;
+  // A new agent's command isn't typed again: one that doesn't start says so (commandEnding).
+  if (r.fresh) return void watchScreen(tab, r);
   // Whether the shell has left its prompt for it at a check.
   let took = false;
   const check = () => {
@@ -99,15 +116,16 @@ const typedLine = term => {
   return text.trimEnd();
 };
 
-/** Whether the agents report through their hooks (Settings › Terminal › Agent integration): off, Claude's don't. */
+/** Whether the agents report through their hooks (Settings › Agents › Agent integration): off, Claude's don't. */
 const hooksOn = () => state.settings.agents.integration !== false;
 
 /**
  * Whether a resume waits for the agent's program to be seen, its screen drawn: Codex's (its first hook waits for a
- * prompt), one started early, and one whose hooks are off.
+ * prompt), one started early, one whose hooks are off, and a new agent (its hook may not come: a hook left out).
+ * A hook that reports first ends it all the same.
  * @param {NonNullable<Tab['resuming']>} r
  */
-const waitsForScreen = r => !agentKind(r.kind).hookAtStart || r.early || !hooksOn();
+const waitsForScreen = r => !!r.fresh || !agentKind(r.kind).hookAtStart || r.early || !hooksOn();
 
 /**
  * With Show activity off (now, or turned off while it resumes) the host never says the agent runs, which ends a resume
@@ -190,8 +208,24 @@ on(EVENTS.commandStarted, (/** @type {Tab} */ tab) => {
  * @param {Tab} tab
  */
 function gaveUp(tab) {
+  const r = tab.resuming;
   if (tab.start) tab.start.resumeSession = null;
   done(tab, false, 'gave up, the shell still at its prompt');
+  if (r?.fresh && r.command) didntStart(tab, r.kind, r.command);
+}
+
+/**
+ * A new agent didn't start: a bar says so, and its Try again types the command once more, under the cover again.
+ * @param {Tab} tab
+ * @param {string} kind
+ * @param {string} command
+ */
+function didntStart(tab, kind, command) {
+  showDidntStart(tab, kind, () => {
+    startStarting(tab, kind);
+    send(PAGE.input, { id: tab.id, data: `${command}\r` });
+    resumeTyped(tab, command);
+  });
 }
 
 /**
@@ -202,7 +236,8 @@ function gaveUp(tab) {
  */
 export function cancelResume(tab) {
   const typed = !!tab.resuming?.command;
-  if (tab.start) {
+  // A new agent goes on starting, in sight.
+  if (tab.start && !tab.resuming?.fresh) {
     tab.start.command = null;
     if (!typed) tab.start.resumeSession = null;
   }
@@ -228,7 +263,7 @@ function done(tab, resumed = false, how = resumed ? 'agent back' : 'over without
   if (!tab.resuming) return;
   clearTimeout(tab.resuming.timer);
   tab.resuming = null;
-  tab.view?.body.querySelector(`.${OVERLAY_CLASS}`)?.remove();
+  removeCover(tab);
   if (resumed) {
     resumedTabs.add(tab);
     tab.view?.term?.scrollToBottom();
@@ -247,23 +282,13 @@ const resumedTabs = new WeakSet();
  */
 export const wasResumed = tab => resumedTabs.has(tab);
 
-/** @param {Tab} tab */
-function drawOverlay(tab) {
-  const body = tab.view?.body;
-  if (!body || !tab.resuming || body.querySelector(`.${OVERLAY_CLASS}`)) return;
-  const overlay = document.createElement('div');
-  overlay.className = OVERLAY_CLASS;
-  overlay.innerHTML = `<span class="resume-spinner"></span><span class="resume-text">${resumingText(tab)}</span><span class="resume-hint">Press ESC to cancel session resume</span>`;
-  // A click keeps the keyboard with the terminal, where Esc is heard.
-  overlay.addEventListener('mousedown', e => {
-    e.preventDefault();
-    tab.view?.term?.focus();
-  });
-  body.append(overlay);
-}
-
-// Its view is made after the snapshot is read: the overlay goes on once it's there.
-on(EVENTS.terminalOpened, drawOverlay);
+// Its view is made after the snapshot is read: the overlay goes on once it's there. A new agent's terminal is covered
+// from the start too.
+on(EVENTS.terminalOpened, tab => {
+  const kind = startingAgent(tab);
+  if (kind) startStarting(tab, kind);
+  else drawCover(tab);
+});
 // The session is back. Claude Code's hooks report in once it has loaded it (SessionStart). Codex's first hook waits
 // for a prompt, which the overlay holds back: once its program runs (the host sees it), the session is back when its
 // screen goes quiet, the conversation drawn.
@@ -281,6 +306,13 @@ on(EVENTS.tab, tab => {
   if (tab.resuming && !settling.has(tab) && runningAgent(tab) && waitsForScreen(tab.resuming)) settle(tab);
 });
 
+// A terminal closed while it waits: its timers and watching stop with it.
+on(EVENTS.tabClosed, (/** @type {Tab} */ tab) => {
+  settling.get(tab)?.();
+  if (tab.resuming) clearTimeout(tab.resuming.timer);
+  tab.resuming = null;
+});
+
 /** How long an agent's screen stays still before its resumed session counts as drawn, and the longest wait for it. */
 const QUIET_MS = 1000;
 const MAX_SETTLE_MS = 20_000;
@@ -288,8 +320,9 @@ const MAX_SETTLE_MS = 20_000;
 const settling = new WeakMap();
 
 /**
- * Ends the resume once the agent's screen has been still for a moment (or after MAX_SETTLE_MS), after it has changed
- * from what it showed as the resume command began: an agent that loads silently first isn't taken for one that's back.
+ * Ends the resume once the agent's screen has been still for a moment with its input line up (or after MAX_SETTLE_MS),
+ * after it has changed from what it showed as the resume command began: an agent that loads silently first isn't taken
+ * for one that's back.
  * anyScreen: it changed nothing for long already, so the quiet alone counts.
  * @param {Tab} tab
  * @param {{ anyScreen?: boolean }} [how]
@@ -312,14 +345,21 @@ function settle(tab, { anyScreen = false } = {}) {
     stop();
     done(tab, true);
   };
+  // An agent with an input line is back once that shows: Copilot goes quiet for seconds while it loads a session, and
+  // a prompt typed then is spoiled. One that never shows it is let go at MAX_SETTLE_MS, as before.
+  const mark = tab.resuming ? agentKind(tab.resuming.kind).inputMark : null;
+  const ready = () => showsInputMark(term.buffer.active, mark);
+  const quietThenBack = () => {
+    if (ready()) back();
+  };
   const before = startScreens.get(tab);
   const drawn = () => anyScreen || before === undefined || changedSince(term, before);
   const writes = term.onWriteParsed(() => {
     clearTimeout(quiet);
-    if (drawn()) quiet = window.setTimeout(back, QUIET_MS);
+    if (drawn()) quiet = window.setTimeout(quietThenBack, QUIET_MS);
   });
   const cap = window.setTimeout(back, MAX_SETTLE_MS);
-  if (drawn()) quiet = window.setTimeout(back, QUIET_MS);
+  if (drawn()) quiet = window.setTimeout(quietThenBack, QUIET_MS);
   settling.set(tab, stop);
 }
 
@@ -327,4 +367,4 @@ function settle(tab, { anyScreen = false } = {}) {
  * What a resuming terminal says, on the PC and the phone: Resuming the Codex session.
  * @param {Tab} tab
  */
-export const resumingText = tab => `Resuming the ${agentKind(tab.resuming?.kind).short} session`;
+export const resumingText = tab => (tab.resuming ? coverTitle(tab.resuming) : '');

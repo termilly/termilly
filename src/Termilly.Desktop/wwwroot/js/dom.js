@@ -3,6 +3,8 @@
 // is a bug in the markup, so nothing checks for it here (using it fails, as it would without these). Where an element
 // may well be missing, query for it and check. Also dragging with the pointer, which several panels do the same way.
 
+import { patchChildren, fragmentOf } from './patchdom.js';
+
 /** The id of index.html's element the workspace's panes are in. */
 export const WORKSPACE_ID = 'workspace';
 /** xterm's element the cells are drawn in: its size over the terminal's columns and rows is a cell's. */
@@ -11,8 +13,17 @@ export const XTERM_SCREEN = '.xterm-screen';
 export const CANVAS_2D = '2d';
 /** The mouse coming over an element (it bubbles, unlike mouseenter). */
 export const MOUSE_OVER = 'mouseover';
+/** Comes before mouseover, for what has to be there when a tooltip shows. */
+export const POINTER_OVER = 'pointerover';
+/** The pointer coming onto an element, and leaving it (neither bubbles, unlike pointerover). */
+export const POINTER_ENTER = 'pointerenter';
+export const POINTER_LEAVE = 'pointerleave';
+/** A tooltip's bold first line (js/tooltips.js), above its title's text: a row's whole name, say, when the row cuts it. */
+export const TIP_HEAD_ATTR = 'data-tip-head';
 /** What a file or folder dragged from the Files panel carries: its path (a terminal types it where it's dropped). */
 export const PATH_DRAG = 'application/x-termilly-path';
+/** What such a drag carries too when the files are on another computer (a server, a paired one): their paths aren't this one's. */
+export const SERVER_PATHS = 'application/x-termilly-server-paths';
 /** What a clip dragged from Clipboard carries: its id. */
 export const CLIP_DRAG = 'application/x-termilly-clip';
 
@@ -92,6 +103,19 @@ export const titleIconHtml = button => `<span class="title-icon">${/** @type {El
 export const find = (root, selector) => /** @type {HTMLElement} */ (root.querySelector(selector));
 
 /**
+ * Brings a list's row into sight by scrolling the list alone. scrollIntoView also scrolls every box around it, even
+ * ones with overflow hidden: a list taller than the room above the Chat box moved the whole window up.
+ * @param {Pick<HTMLElement, 'scrollTop' | 'getBoundingClientRect'>} list
+ * @param {Pick<Element, 'getBoundingClientRect'>} row
+ */
+export function scrollIntoList(list, row) {
+  const box = list.getBoundingClientRect();
+  const at = row.getBoundingClientRect();
+  if (at.top < box.top) list.scrollTop -= box.top - at.top;
+  else if (at.bottom > box.bottom) list.scrollTop += at.bottom - box.bottom;
+}
+
+/**
  * The form field (an input) a selector finds in `root`, for its value or checked state.
  * @param {ParentNode} root
  * @param {string} selector
@@ -144,7 +168,8 @@ const DOCK_GRIP_TITLE = 'Drag to resize';
 
 /**
  * Fills a docked panel that redraws while it's resized (its layout changes with its width), keeping its grip: a grip
- * drawn anew mid-drag loses the pointer it holds, and the drag stops.
+ * drawn anew mid-drag loses the pointer it holds, and the drag stops. The rest is patched (js/patchdom.js), not drawn
+ * anew: it redraws as often as what it shows changes, and the row under the pointer would blink each time.
  * @param {HTMLElement} panel
  * @param {string} html everything but the grip
  */
@@ -156,8 +181,10 @@ export function fillDockedPanel(panel, html) {
     grip.title = DOCK_GRIP_TITLE;
     panel.prepend(grip);
   }
-  for (const node of [...panel.childNodes]) if (node !== grip) node.remove();
-  grip.insertAdjacentHTML('afterend', html);
+  const now = fragmentOf(panel.ownerDocument, html);
+  // The grip as it is, first, so the patch keeps it.
+  now.prepend(grip.cloneNode(true));
+  patchChildren(panel, now);
 }
 
 /** A docked panel's header, and the count on a title bar button. */
@@ -171,6 +198,11 @@ export const DOCK_AWAY = 'dock-away';
 export const DOCK_SIDE = Object.freeze({ right: 'right', left: 'left', top: 'top', bottom: 'bottom' });
 /** @param {string} side */
 export const isAcross = side => side === DOCK_SIDE.top || side === DOCK_SIDE.bottom;
+/**
+ * Which side of its anchor a popover opens on: below it, or to its right (a submenu). Left and above are for the title
+ * bar's buttons docked on the right or the bottom edge (js/popups.js).
+ */
+export const SIDE = Object.freeze({ below: 'below', right: 'right', left: 'left', above: 'above' });
 
 /**
  * The window's edge nearest a point (a bar or dock dragged there).
@@ -202,6 +234,9 @@ export const TOOLBAR = '.toolbar';
 export const TITLEBAR_ID = 'titlebar';
 /** The workspace on screen in the title bar (index.html): js/sidebar.js fills it in, Minimal makes it open the list. */
 export const CRUMB_ID = 'crumb';
+
+/** The sidebar's list of workspaces (index.html): this PC's (js/sidebar.js), then other computers' (js/remotepc.js). */
+export const WORKSPACE_LIST_ID = 'ws-list';
 /** The title bar's Schedules button (index.html): js/scheduleswindow.js's, and its icon in the notification center. */
 export const SCHEDULES_BUTTON_ID = 'schedules-button';
 /**
@@ -338,3 +373,40 @@ export function typeInto(box, text) {
   box.focus();
   box.ownerDocument.execCommand('insertText', false, text);
 }
+
+/** Whether an element's text is cut short. @param {Element} el */
+const isCut = el => el.scrollWidth > el.clientWidth;
+
+/**
+ * Shows a name's whole text on hover, but only while it's cut short (its ellipsis shows): a short name needs no tooltip.
+ * Checked as the pointer comes over it, since a pane's width, and so where the name is cut, changes all the time.
+ * @param {HTMLElement} name the element whose text may be cut
+ * @param {HTMLElement} [hovered] what the pointer comes over and gets the tooltip: the name itself by default
+ */
+export function fullNameWhenCut(name, hovered = name) {
+  hovered.addEventListener('mouseenter', () => {
+    // An empty title, not none: none would let an outer element's tooltip (the header's "Opened from") show over a
+    // name that fits. The rest of the header still shows that one.
+    hovered.title = isCut(name) ? name.textContent ?? '' : '';
+  });
+}
+
+/**
+ * The same for a list whose rows are drawn again and again: a row with its name cut short has it whole as its tooltip's
+ * head, over what its title says. Set on pointerover, which comes before the mouseover that shows tooltips.
+ * @param {HTMLElement} list
+ * @param {string} rows
+ * @param {string} names the name in a row
+ */
+export function fullNamesInRows(list, rows, names) {
+  list.addEventListener(POINTER_OVER, e => {
+    const row = targetOf(e).closest(rows);
+    const name = row?.querySelector(names);
+    if (!row || !name) return;
+    if (isCut(name)) row.setAttribute(TIP_HEAD_ATTR, name.textContent ?? '');
+    else row.removeAttribute(TIP_HEAD_ATTR);
+  });
+}
+
+/** The title bar's left end, where the new version's notice is (update.js) and the toolbar docks after (toolbar.js). */
+export const BRAND = '.brand';

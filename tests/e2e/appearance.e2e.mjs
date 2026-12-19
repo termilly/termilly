@@ -1,4 +1,5 @@
 // @ts-check
+// Covers: js/themes.js js/settings/appearance*.js js/preferences.js css/settings*.css
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { startApp } from './harness.mjs';
@@ -32,7 +33,7 @@ test('Appearance has Theme, Background, Text and Layout tabs, and a tab keeps th
   assert.deepEqual(await app.eval(t => t.$$('.set-tab').map(b => b.textContent)), ['Theme', 'Background', 'Text', 'Layout']);
   assert.equal(await app.text('.set-tab.on'), 'Theme');
   await app.eval(t => t.click('.set-tab[data-section="appearance-text"]'));
-  await app.waitFor('.font-picker');
+  await app.waitFor('#font-card');
   assert.equal(await app.text('.set-tab.on'), 'Text');
   assert.equal(await app.eval(t => t.$('#set-title').textContent), 'Appearance');
   await app.eval(t => t.click('.set-tab[data-section="appearance-layout"]'));
@@ -139,7 +140,8 @@ test('the search and buttons stay on top while the cards scroll, and a long name
   assert.equal(card.same, true, 'the card keeps its column width');
   assert.match(card.title, new RegExp(`^${long}`), 'the whole name in the tooltip');
   // A short body, so the gallery always has room to scroll whatever the window's size.
-  await app.eval((t, px) => { t.$('#set-body').style.maxHeight = `${px}px`; }, SHORT_BODY_PX);
+  // From its top: WebKit on macOS has already scrolled the shorter body to keep the focused search box in sight.
+  await app.eval((t, px) => { t.$('#set-body').style.maxHeight = `${px}px`; t.$('#set-body').scrollTop = 0; }, SHORT_BODY_PX);
   const before = await app.eval(t => t.$('.theme-tools').getBoundingClientRect().top - t.$('#set-body').getBoundingClientRect().top);
   await app.eval((t, by) => { t.$('#set-body').scrollTop = t.$('.theme-tools').offsetTop + by; }, SCROLL_PAST);
   await until(() => app.eval(t => t.$('#set-body').scrollTop > 0), 'scrolled');

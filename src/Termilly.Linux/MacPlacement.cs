@@ -14,7 +14,7 @@ internal static class MacPlacement
 {
     private const string VisibleFrame = "visibleFrame";
 
-    /// <summary>Puts the main window back where it was, maximized if it was; fitted to its screen either way.</summary>
+    /// <summary>Puts the main window back where it was, zoomed if it was; fitted to its screen either way.</summary>
     public static void Restore(IntPtr window)
     {
         var areas = UsableAreas();
@@ -27,23 +27,33 @@ internal static class MacPlacement
         }
         if (back is not null && saved!.Maximized)
         {
-            MacWindows.ToggleMaximized(window);
+            Send(window, Cocoa.Zoom, IntPtr.Zero); // from the frame just set, which Zoom's second click goes back to
         }
     }
 
-    /// <summary>Remembers where the main window is now; called as it closes.</summary>
-    public static void Save(IntPtr window, Rect? beforeMaximized)
+    /// <summary>
+    /// Remembers where the main window is; called as it closes. <paramref name="normal"/> is its last frame neither
+    /// zoomed nor in full screen (else where it is now), and <paramref name="maximized"/> whether it's either.
+    /// </summary>
+    public static void Save(IntPtr window, Rect? normal, bool maximized)
     {
         if (window == IntPtr.Zero)
         {
             return;
         }
-        var frame = beforeMaximized ?? SendRect(window, Cocoa.Frame);
-        SavedPlacement.Write(new SavedPlacement.Saved(frame.X, frame.Y, frame.Width, frame.Height, beforeMaximized is not null));
+        var frame = normal ?? SendRect(window, Cocoa.Frame);
+        SavedPlacement.Write(new SavedPlacement.Saved(frame.X, frame.Y, frame.Width, frame.Height, maximized));
     }
 
     /// <summary>Whether the middle of the frame's title bar is on one of the screens (their usable areas).</summary>
     internal static bool TitleBarShows(Rect frame) => WindowFit.TitleBarOn(frame, UsableAreas()) is not null;
+
+    /// <summary>The window's screen (else the main screen) but the Dock and the menu bar.</summary>
+    internal static Rect UsableArea(IntPtr window)
+    {
+        var screen = Send(window, "screen");
+        return SendRect(screen != IntPtr.Zero ? screen : Send(Class(Cocoa.Screen), "mainScreen"), VisibleFrame);
+    }
 
     /// <summary>Each screen but its menu bar and Dock.</summary>
     private static List<Rect> UsableAreas()

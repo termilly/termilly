@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text;
 using Termilly.Desktop.Messaging;
 using Termilly.Desktop.Platform;
 using Termilly.Desktop.Services;
@@ -14,7 +15,7 @@ internal sealed class NotepadHandler(PageChannel page, IFileDialogs dialogs) : I
     public void Register(MessageRouter router)
     {
         router.On<FromPage.NotepadSave>(SaveAsync);
-        router.On<FromPage.NotepadOpen>(m => OpenAsync(m.RequestId));
+        router.On<FromPage.NotepadOpen>(m => OpenAsync(m.RequestId, m.Path));
     }
 
     private async Task SaveAsync(FromPage.NotepadSave message)
@@ -40,9 +41,10 @@ internal sealed class NotepadHandler(PageChannel page, IFileDialogs dialogs) : I
         }
     }
 
-    private async Task OpenAsync(string? requestId)
+    /// <summary>Opens <paramref name="path"/>, or with none the file picked in the open dialog.</summary>
+    internal async Task OpenAsync(string? requestId, string? path = null)
     {
-        if (await dialogs.PickTextToOpenAsync().ConfigureAwait(false) is not { } file)
+        if ((string.IsNullOrEmpty(path) ? await dialogs.PickTextToOpenAsync().ConfigureAwait(false) : path) is not { } file)
         {
             page.Post(new ToPage.NotepadOpened(requestId, null));
             return;
@@ -55,7 +57,7 @@ internal sealed class NotepadHandler(PageChannel page, IFileDialogs dialogs) : I
                 return;
             }
             var bytes = await File.ReadAllBytesAsync(file).ConfigureAwait(false);
-            if (NotText(file, bytes) is { } why)
+            if ((NotText(file, bytes) ?? (string.IsNullOrEmpty(path) ? null : NotUtf8(file, bytes))) is { } why)
             {
                 page.Post(new ToPage.NotepadOpened(requestId, null, Error: why));
                 return;
@@ -98,6 +100,35 @@ internal sealed class NotepadHandler(PageChannel page, IFileDialogs dialogs) : I
             ? $"{name} isn't a text file. The Notepad opens text files only."
             : null;
     }
+
+    /// <summary>UTF-8 that refuses bytes it can't read, instead of putting a stand-in character for them.</summary>
+    private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
+
+    /// <summary>
+    /// Why a file named by the Files panel can't be opened: it's in an older encoding (Windows-1252, say), which the
+    /// page would read with stand-in characters that Save would then write over the file's own. Null for UTF-8, and for
+    /// a file with a byte order mark, which says its encoding. The open dialog's files are taken as before.
+    /// </summary>
+    private static string? NotUtf8(string file, byte[] bytes)
+    {
+        if (HasByteOrderMark(bytes))
+        {
+            return null;
+        }
+        try
+        {
+            StrictUtf8.GetCharCount(bytes);
+            return null;
+        }
+        catch (DecoderFallbackException)
+        {
+            return $"{Path.GetFileName(file)} isn't UTF-8 text.";
+        }
+    }
+
+    private static bool HasByteOrderMark(byte[] bytes) =>
+        bytes.AsSpan().StartsWith(Encoding.UTF8.Preamble) || bytes.AsSpan().StartsWith(Encoding.Unicode.Preamble)
+        || bytes.AsSpan().StartsWith(Encoding.BigEndianUnicode.Preamble);
 
     /// <summary>The name the save dialog offers: the file's own, else the page's (as a .txt file).</summary>
     private static string FileName(string? name, string? file)

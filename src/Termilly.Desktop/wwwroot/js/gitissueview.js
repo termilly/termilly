@@ -14,7 +14,7 @@ import { askGitHub } from './github.js';
 import { ago } from './gitsearch.js';
 import { GITHUB_ISSUE_STATE, GITHUB_ISSUE_ACTION } from './constants.js';
 import { findIssueTask, openTodo } from './todo.js';
-import { statusOf, STATUS_NAME } from './todolist.js';
+import { statusOf, STATUS_NAME, IMPLEMENT_LABEL } from './todolist.js';
 import { openImplementIssue, addIssueTask } from './issueimplement.js';
 import { markdownHtml, LINK_HREF } from './markdown.js';
 import { LOADING, ISSUE_ACT, labelsHtml, stateIconHtml, isClosed } from './gitissues.js';
@@ -57,7 +57,7 @@ function issueActionsHtml(issue, ctx) {
   const button = (/** @type {string} */ act, /** @type {string} */ label, primary = false) =>
     `<button class="btn small${primary ? ' primary' : ''}" data-issue="${act}">${label}</button>`;
   return [
-    open && !linked ? button(ISSUE_ACT.implement, 'Implement', true) + button(ISSUE_ACT.todo, 'Add to To do') : '',
+    open && !linked ? button(ISSUE_ACT.implement, IMPLEMENT_LABEL, true) + button(ISSUE_ACT.todo, 'Add to To do') : '',
     linked ? `<span class="gh-linked">In To do: ${STATUS_NAME[statusOf(linked.task)]}</span>${button(ISSUE_ACT.showTask, 'Show task')}` : '',
     button(ISSUE_ACT.comment, 'Comment'),
     button(open ? ISSUE_ACT.close : ISSUE_ACT.reopen, open ? CLOSE_LABEL : REOPEN_LABEL),

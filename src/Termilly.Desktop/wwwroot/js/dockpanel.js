@@ -6,18 +6,23 @@
 import { persist } from './store.js';
 import { wireDragOut, systemDrag, dockDrop, restoreFocus } from './panes.js';
 import { scheduleFit } from './terminals.js';
-import { byId, dockRight, isAcross, edgeAt, DOCK_AWAY, DOCK_SIDE, WORKSPACE_ID } from './dom.js';
+import { byId, dockRight, isAcross, DOCK_AWAY, DOCK_SIDE, WORKSPACE_ID } from './dom.js';
 import { detach, closeWindow, focusWindow, isDetached } from './windows.js';
 import { isShortcut } from './keymap.js';
+import { dockArea, dockEdgeAt } from './sidebardock.js';
 
-/** The room the Notepad takes: To do docks just inside it. */
-export const NOTEPAD_DOCK = '--notepad-dock';
 /** Its narrowest width, and its width until it's dragged; its widest is half the terminals' area (app.css). */
 const MIN_WIDTH_PX = 280;
 const DEFAULT_WIDTH_PX = 360;
 /** On the top or bottom edge: its lowest height, and its height until it's dragged (app.css). */
 const MIN_HEIGHT_PX = 180;
 const DEFAULT_HEIGHT_PX = 260;
+
+/**
+ * The room in pixels a docked panel takes, as its CSS variable on the workspace says (dockRight); 0 when unset.
+ * @param {string} cssVar
+ */
+const workspaceRoom = cssVar => parseFloat(byId(WORKSPACE_ID).style.getPropertyValue(cssVar)) || 0;
 /** How near an edge of the terminals' area a drag docks it there. */
 const EDGE_BAND_PX = 120;
 
@@ -36,12 +41,14 @@ const EDGE_BAND_PX = 120;
  * @property {string} handle its handle in a window of its own on Linux: dragged back into the main window (js/panes.js)
  * @property {string} dockVar the CSS variable with the room it takes (dockRight)
  * @property {string} [inside] the CSS variable of a panel it docks just inside of: it lands past that one's room
+ * @property {string} beside the CSS variable of the other such panel: on the top or bottom it ends where that one starts on a side
  * @property {() => DockKept} stored
  * @property {HTMLElement} button its title bar button
  * @property {() => void} [showCount] shows what its button counts, if it counts anything
  * @property {(options?: { quiet?: boolean, here?: boolean }) => void} show opens it
  * @property {() => void} render draws what it shows
  * @property {() => void} focus the focus into it
+ * @property {() => void} [resized] its own window was opened or sized
  */
 
 /** A panel that docks on an edge and goes out into a window of its own. */
@@ -110,17 +117,13 @@ class DockPanel {
     if (!this.o.panel.hidden) this.o.render();
   }
 
-  /** The terminals' area, less the room of a panel it docks inside of. */
-  dockArea() {
-    const workspace = byId(WORKSPACE_ID);
-    const { left, top, right, bottom } = workspace.getBoundingClientRect();
-    /** @param {string} [edge] */
-    const room = edge => {
-      const { inside } = this.o;
-      return inside ? parseFloat(workspace.style.getPropertyValue(edge ? `${inside}-${edge}` : inside)) || 0 : 0;
-    };
-    const [x, y] = [left + room(DOCK_SIDE.left), top + room(DOCK_SIDE.top)];
-    return new DOMRect(x, y, right - room() - x, bottom - room(DOCK_SIDE.bottom) - y);
+  /**
+   * What's free for it on an edge of the terminals' area: inside the sidebars, and past the other panel's room.
+   * @param {string} side
+   */
+  dockArea(side) {
+    const { left, top, right, bottom } = dockArea(byId(WORKSPACE_ID).getBoundingClientRect(), side, this.o, workspaceRoom);
+    return new DOMRect(left, top, right - left, bottom - top);
   }
 
   /**
@@ -129,7 +132,7 @@ class DockPanel {
    * @param {string} side
    */
   dockZone(side) {
-    const area = this.dockArea();
+    const area = this.dockArea(side);
     const kept = this.o.stored();
     if (isAcross(side)) {
       const height = Math.min(area.height / 2, Math.max(MIN_HEIGHT_PX, kept.height ?? DEFAULT_HEIGHT_PX));
@@ -151,7 +154,7 @@ class DockPanel {
     // Docked, its dock is where it is: another panel can be between it and the edge.
     const zone = this.isDetached() ? this.dockZone(now) : this.o.panel.getBoundingClientRect();
     const inZone = x >= zone.left && x <= zone.right && y >= zone.top && y <= zone.bottom;
-    const side = inZone ? now : edgeAt(byId(WORKSPACE_ID).getBoundingClientRect(), x, y, EDGE_BAND_PX);
+    const side = inZone ? now : dockEdgeAt(byId(WORKSPACE_ID).getBoundingClientRect(), x, y, EDGE_BAND_PX, workspaceRoom);
     return side ? { side, zone: this.dockZone(side), label: `Dock ${isAcross(side) ? 'at' : 'on'} the ${side}` } : null;
   }
 
@@ -203,15 +206,19 @@ class DockPanel {
    * @param {{ x: number, y: number }} [place] exactly where its picture was let go (its top left corner)
    */
   detach(at, place) {
-    const { panel, head, key, name, handle, show, focus } = this.o;
+    const { panel, head, key, name, handle, show, focus, resized } = this.o;
     if (panel.hidden) show({ quiet: true, here: true });
     if (!this.isDetached() && !isAcross(this.side())) this.dockedWidth = panel.offsetWidth;
     // Its room here is given back once it's in its window, and as that window is resized.
     return detach(key, {
-      el: panel, title: name, onClosed: () => this.dockBack(), onResize: () => this.refreshDock(),
+      el: panel, title: name, onClosed: () => this.dockBack(), onResize: () => {
+        this.refreshDock();
+        resized?.();
+      },
       onMoved: () => {
         panel.classList.remove(DOCK_AWAY);
         this.keepDetached(true);
+        resized?.();
         focus();
       },
       at, place, remember: true,
@@ -259,11 +266,15 @@ class DockPanel {
 
   /** The panel on or off; in a window of its own, that window to the front. */
   toggle() {
-    if (this.isDetached()) {
-      focusWindow(this.o.key);
-      this.o.focus();
-    } else if (!this.o.panel.hidden) this.hide();
+    if (this.isDetached()) this.toFront();
+    else if (!this.o.panel.hidden) this.hide();
     else this.o.show();
+  }
+
+  /** In a window of its own: that window to the front, the panel focused. */
+  toFront() {
+    focusWindow(this.o.key);
+    this.o.focus();
   }
 }
 

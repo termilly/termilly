@@ -22,6 +22,8 @@ internal static class ProfileSources
 internal static class ProfileIcons
 {
     public const string PowerShell = "powershell";
+    /// <summary>PowerShell 7: its own badge, its logo; it runs as <see cref="PowerShell"/> (SessionProfile.ShellIcon).</summary>
+    public const string Pwsh = "pwsh";
     public const string Cmd = "cmd";
     public const string Bash = "bash";
     public const string Wsl = ProfileSources.Wsl;
@@ -34,6 +36,10 @@ internal static class ProfileIcons
     public const string Claude = "claude";
     /// <summary>Codex (SessionProfiles.Agent), in a shell.</summary>
     public const string Codex = "codex";
+    /// <summary>GitHub Copilot CLI (SessionProfiles.Agent), in a shell.</summary>
+    public const string Copilot = "copilot";
+    /// <summary>OpenCode (SessionProfiles.Agent), in a shell.</summary>
+    public const string OpenCode = "opencode";
 }
 
 /// <summary>

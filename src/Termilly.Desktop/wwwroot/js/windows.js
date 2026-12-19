@@ -10,9 +10,11 @@
 // buttons, copied), and the window's edges resize it, as the main window's do (the host moves and sizes it).
 
 import { PAGE, HOST } from './protocol.js';
+import { pixelIcon, stair } from './pixelicon.js';
 import { send, onHost, mac } from './host.js';
 import { MAC_LIGHTS, MAC_LIGHT_ORDER } from './macwindow.js';
 import { WINDOW_ACTION, DETACHED_WINDOW } from './constants.js';
+import { showScrollbarsWhileScrolling } from './feedscroll.js';
 
 /**
  * A detached window: what it shows, its title, and what happens around it. onMoved runs once the element is in it
@@ -56,8 +58,12 @@ const WATCH_MS = 1000;
 export const OFFSET_PX = 24;
 /** A page going away: a detached window's closing, or the main page's. */
 const PAGE_GONE = 'pagehide';
-/** Return's icon (back into the main window), 16px at a 1px line: an arrow going into a frame. ui.js's ICONS.attach. */
-export const RETURN_ICON = '<svg viewBox="0 0 16 16"><path d="M8.5 2.5h5v11h-11v-5"/><path d="M2.5 2.5l5 5M7.5 3.5v4h-4"/></svg>';
+/** The frame Open in a window and Return share, its arrow going out (ui.js ICONS.detach) or coming back in (ICONS.attach). */
+const WINDOW_FRAME = '2 5 5 1,2 6 1 8,3 13 8 1,10 9 1 4';
+export const DETACH_ICON = pixelIcon(WINDOW_FRAME, `9 2 5 1,13 3 1 4,${stair(12, 3, 6, -1, 1)}`);
+export const RETURN_ICON = pixelIcon(WINDOW_FRAME, `8 4 1 4,9 7 3 1,${stair(13, 2, 5, -1, 1)}`);
+/** Every title bar's own close (ui.js ICONS.closeWindow): a cross of single pixels. */
+export const CLOSE_ICON = pixelIcon(`${stair(4, 4, 8, 1, 1)},${stair(11, 4, 8, -1, 1)}`);
 export const RETURN_LABEL = 'Back to the main window';
 /** The pin that keeps a window above every other one: 16px at a 1px line, on the pixel grid. */
 const PIN_ICON = '<svg viewBox="0 0 16 16"><path d="M5.5 2.5h5M6.5 2.5v4l-2 2v1h7v-1l-2-2v-4M8 9.5v4"/></svg>';
@@ -90,6 +96,18 @@ export const hereDoc = () => (here !== document && here.defaultView && !here.def
 /** The live documents, including detached windows whose content has moved in. */
 export const openDocuments = () => [document, ...[...open.values()]
   .filter(d => d.ready && !d.win.closed).map(d => d.win.document)];
+
+/**
+ * The document of the window in front, for the menu bar: the one with the focus. While none says it has it, the one the
+ * user was in last (hereDoc), unless it's out of sight (minimized): then the main page's, or another that isn't.
+ * Null while every window is out of sight.
+ * @returns {Document | null}
+ */
+export function frontDoc() {
+  const last = hereDoc();
+  const inSight = [last, ...openDocuments()].filter(doc => !doc.hidden);
+  return inSight.find(doc => doc.hasFocus()) ?? inSight[0] ?? null;
+}
 
 /**
  * Runs `install` on the main page's document and on each detached window's, now and as they open: listeners that
@@ -172,6 +190,16 @@ export function closeWindow(key, { quiet = false } = {}) {
  */
 export const windowName = key => NAME_PREFIX + key;
 
+/**
+ * Makes a detached window taller by `by` of its page's pixels, within its screen (the host does). Nothing until what it
+ * shows is in it: measured before that, it was measured in the main page.
+ * @param {string} key
+ * @param {number} by
+ */
+export function growWindow(key, by) {
+  if (open.get(key)?.ready) send(PAGE.window, { action: WINDOW_ACTION.grow, name: NAME_PREFIX + key, by });
+}
+
 /** @param {string} key */
 export function focusWindow(key) {
   const d = open.get(key);
@@ -210,6 +238,7 @@ function build(win) {
   Object.assign(win, { termillyClose: () => askClose(win.name) });
   // Shown while its styles load, before the page's own listeners are in (ready): no browser menu meanwhile either.
   doc.addEventListener('contextmenu', e => { if (!entryOf(win)?.ready) e.preventDefault(); });
+  showScrollbarsWhileScrolling(doc);
   Promise.all(loaded).then(() => ready(win));
 }
 
@@ -233,6 +262,7 @@ function ready(win) {
   doc.body.append(d.el);
   for (const install of installers) install(doc);
   addChrome(d, doc);
+  markActive(d, doc);
   win.addEventListener('focus', () => { here = doc; });
   win.addEventListener('resize', () => {
     showMaximized(d);
@@ -287,7 +317,7 @@ function hideOwnClose(header, signal) {
   const own = /** @type {HTMLElement | null} */ (header.querySelector(`:scope > .${OWN_CLOSE}`));
   if (!own) return;
   own.hidden = true;
-  signal.addEventListener('abort', () => { own.hidden = false; });
+  signal.addEventListener(ABORT, () => { own.hidden = false; });
 }
 
 /**
@@ -303,7 +333,10 @@ function addChrome(d, doc) {
     send(PAGE.window, { action, name: NAME_PREFIX + d.key, edge: edge || null });
   const controls = doc.createElement('div');
   controls.className = 'window-controls detached-controls';
-  // The pin that keeps the window above every other one, Return, a separator, then the window's own buttons.
+  // One line after what the window shows, then the pin (kept above every other window), Return, the window's buttons.
+  const separator = doc.createElement('div');
+  separator.className = 'separator';
+  controls.append(separator);
   controls.append(pinButton(doc, d.key, act));
   hideOwnClose(d.header, signal);
   if (d.returnable !== false) {
@@ -313,10 +346,7 @@ function addChrome(d, doc) {
     back.addEventListener('click', () => closeWindow(d.key));
     controls.append(back);
   }
-  const separator = doc.createElement('div');
-  separator.className = 'separator';
-  if (!mac) controls.append(separator);
-  // macOS: the traffic lights at the start of the header, as the main window's; Return and the pin stay at the end.
+  // macOS: room for the system's traffic lights (the red one clicks Close); Return and the pin stay at the end.
   const lights = mac ? doc.createElement('div') : controls;
   if (mac) {
     lights.className = `window-controls ${MAC_LIGHTS}`;
@@ -345,6 +375,30 @@ function addChrome(d, doc) {
     doc.body.append(copy);
   }
   showMaximized(d);
+}
+
+/** A chrome's signal, once the window goes. */
+const ABORT = 'abort';
+/** The class a window's body has while it is the window in use (css/windows.css lights its title bar then). */
+const ACTIVE_CLASS = 'window-active';
+
+/**
+ * Lights the title bar whenever the window has the focus, wherever in it the click was, and dims it when another window
+ * takes it; undone with the chrome.
+ * @param {Detached} d
+ * @param {Document} doc
+ */
+function markActive(d, doc) {
+  const win = doc.defaultView;
+  if (!win || !d.chrome) return;
+  const { signal } = d.chrome;
+  const set = (/** @type {boolean} */ on) => doc.body.classList.toggle(ACTIVE_CLASS, on);
+  win.addEventListener('focus', () => set(true), { signal });
+  win.addEventListener('blur', () => set(false), { signal });
+  // A press on the title bar moves the window and may not hand the page the focus: it's the window in use all the same.
+  d.header?.addEventListener('pointerdown', () => set(true), { signal });
+  signal.addEventListener(ABORT, () => set(false));
+  set(doc.hasFocus());
 }
 
 /**

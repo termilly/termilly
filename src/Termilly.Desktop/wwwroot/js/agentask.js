@@ -1,16 +1,16 @@
 // @ts-check
-// One agent asks another (the termilly MCP server's ask_agent): the other agent, Claude Code or Codex, runs once out of sight in
+// One agent asks another (the termilly MCP server's ask_agent): the other agent (any that runs out of sight) runs once out of sight in
 // the asking terminal's folder, as a schedule's agent prompt does (the host's ScheduleRunner), and its answer goes back. It reads
 // and changes nothing, keeps no session, and no terminal is opened, read or typed into, so no terminal has to allow anything.
 // Only an agent in a terminal on this computer can ask: a run out of sight has no terminal, so one asked can't ask on.
 
 import { PAGE, HOST } from './protocol.js';
 import { send, onHost } from './host.js';
-import { state, newId, tabTitle, lastFolderOf, wsById, isSsh, defaultProfile, installedAgents, sourceOf } from './store.js';
+import { state, newId, tabTitle, lastFolderOf, wsById, isSsh, defaultProfile, unattendedAgents, sourceOf } from './store.js';
 import { PROFILE_SOURCE } from './constants.js';
 import { agentKind } from './agentkinds.js';
 import { addApiMethods } from './api.js';
-import { agentCommand, readResult } from './agentcli.js';
+import { agentCommand, agentInput, readResult } from './agentcli.js';
 import { plainText } from './schedulereport.js';
 import { showToast } from './toasts.js';
 import { SECOND_MS } from './util.js';
@@ -24,7 +24,7 @@ const LEAD = 'Another coding agent working in this folder asks you this. Nobody 
 
 /**
  * The asks going, by run: what settles each.
- * @type {Map<string, { kind: string, at: number, resolve: (answer: object) => void, reject: (why: Error) => void }>}
+ * @type {Map<string, { kind: string, at: number, limitSeconds: number, resolve: (answer: { agent: string, answer: string, seconds: number }) => void, reject: (why: Error) => void }>}
  */
 const asking = new Map();
 
@@ -34,7 +34,7 @@ const asking = new Map();
  */
 function agentNamed(name) {
   const wanted = String(name ?? '').trim().toLowerCase();
-  const installed = installedAgents();
+  const installed = unattendedAgents();
   const kind = installed.find(k => k === wanted || agentKind(k).name.toLowerCase() === wanted || agentKind(k).short.toLowerCase() === wanted);
   if (kind) return kind;
   const there = installed.map(k => `${k} (${agentKind(k).name})`).join(', ');
@@ -66,12 +66,24 @@ function askAgent({ agent, question, from }) {
   if (!text) throw new Error('ask_agent needs a question.');
   const kind = agentNamed(agent);
   const { tab, folder, profile } = placeOf(from);
-  const id = newId('q');
-  const command = agentCommand(`${LEAD} ${text}`, { kind, shell: profile.shellIcon ?? profile.icon, json: true });
   showToast({ text: `${tabTitle(tab)} asks ${agentKind(kind).name}` });
+  return askOutOfSight({ kind, folder, profile, prompt: `${LEAD} ${text}` })
+    .then(answer => ({ ...answer, note: NOTE }));
+}
+
+/**
+ * Runs an agent once out of sight in a folder, read-only and with no session, and gives its answer (the Git
+ * window's Ask an agent asks this way too).
+ * @param {{ kind: string, folder: string, profile: SessionProfile, prompt: string, limitSeconds?: number }} ask limitSeconds: how long it may take
+ * @returns {Promise<{ agent: string, answer: string, seconds: number }>}
+ */
+export function askOutOfSight({ kind, folder, profile, prompt, limitSeconds = LIMIT_SECONDS }) {
+  const id = newId('q');
+  const shell = profile.shellIcon ?? profile.icon;
+  const command = agentCommand(prompt, { kind, shell, json: true });
   return new Promise((resolve, reject) => {
-    asking.set(id, { kind, at: Date.now(), resolve, reject });
-    send(PAGE.scheduleRun, { runId: id, profile: profile.id, cwd: folder, command, limitSeconds: LIMIT_SECONDS, ask: false });
+    asking.set(id, { kind, at: Date.now(), limitSeconds, resolve, reject });
+    send(PAGE.scheduleRun, { runId: id, profile: profile.id, cwd: folder, command, limitSeconds, ask: false, input: agentInput(prompt, shell) });
   });
 }
 
@@ -82,14 +94,14 @@ onHost(HOST.scheduleEnded, async m => {
   asking.delete(id);
   send(PAGE.scheduleForget, { runIds: [id] });
   const name = agentKind(ask.kind).name;
-  if (m.stopped) return void ask.reject(new Error(`${name} took longer than ${LIMIT_SECONDS} seconds and was stopped. Ask something smaller, or open a terminal for it.`));
+  if (m.stopped) return void ask.reject(new Error(`${name} took longer than ${ask.limitSeconds} seconds and was stopped. Ask something smaller, or open a terminal for it.`));
   const text = await plainText(m.tail ?? '');
   const result = m.error ? null : readResult(text, ask.kind);
   if (!result || result.errored) {
     const last = text.split(/\r?\n/).map(line => line.trim()).filter(Boolean).at(-1) ?? '';
     return void ask.reject(new Error(`${name} gave no answer. ${m.error || result?.why || last || 'It didn’t say why.'}`));
   }
-  ask.resolve({ agent: name, answer: result.reply.trim(), note: NOTE, seconds: Math.round((Date.now() - ask.at) / SECOND_MS) });
+  ask.resolve({ agent: name, answer: result.reply.trim(), seconds: Math.round((Date.now() - ask.at) / SECOND_MS) });
 });
 
 addApiMethods({ agent_ask: args => askAgent(args) });

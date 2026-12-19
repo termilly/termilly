@@ -1,8 +1,10 @@
 extern alias agent;
 
 using System.IO;
+using System.Text;
 using System.Text.Json.Nodes;
 using agent::Termilly.Agent;
+using Termilly.Shared;
 
 namespace Termilly.Desktop.Tests;
 
@@ -34,9 +36,53 @@ public sealed class AgentHooksTests : IDisposable
     public void Events_map_to_pane_states(string hookEvent, string? state) =>
         Assert.Equal(state, AgentHooks.StateFor(Event(hookEvent)));
 
+    [Theory]
+    [InlineData("Interrupt", AgentStates.Done)]
+    [InlineData("SessionStart", AgentStates.Idle)]
+    public void To_a_team_an_interrupted_turn_is_over_and_a_started_agent_only_idle(string hook, string state)
+    {
+        Assert.Equal(AgentStates.Idle, AgentHooks.StateFor(Event(hook)));
+        Assert.Equal(state, AgentHooks.ToListener(Event(hook), AgentStates.Idle));
+    }
+
     [Fact]
     public void Claude_asking_a_question_needs_the_user() =>
         Assert.Equal("needs-input", AgentHooks.StateFor(Event("PreToolUse", "AskUserQuestion")));
+
+    [Fact]
+    public void Each_agent_asks_with_its_own_question_tool()
+    {
+        Assert.Equal("needs-input", AgentHooks.StateFor(Event("PreToolUse", "ask_user") with { Agent = "copilot" }));
+        Assert.Equal("working", AgentHooks.StateFor(Event("PreToolUse", "AskUserQuestion") with { Agent = "copilot" }));
+        Assert.Equal("working", AgentHooks.StateFor(Event("PreToolUse", "ask_user")));
+    }
+
+    /// <summary>Copilot's events come as Claude Code's do: the same states, and its session.</summary>
+    [Fact]
+    public void A_copilot_event_says_it_is_copilots()
+    {
+        const string Prompt = """{"hook_event_name":"UserPromptSubmit","session_id":"13d6ee90-bd62-47c3-b24a-70133836d9e3","cwd":"C:\\w","prompt":"Run echo hi"}""";
+        var copilot = AgentHooks.Parse(Protocol.Message("p", "UserPromptSubmit", Prompt, "copilot"))!;
+        Assert.Equal("copilot", copilot.Agent);
+        Assert.Equal("13d6ee90-bd62-47c3-b24a-70133836d9e3", copilot.Session);
+        Assert.Equal("Run echo hi", copilot.Prompt);
+        Assert.Equal("working", AgentHooks.StateFor(copilot));
+    }
+
+    [Fact]
+    public void Copilots_plugin_runs_the_helper_for_each_event()
+    {
+        var hooks = CopilotPlugin.Hooks(@"C:\T\agent\termilly-hook.exe")["hooks"]!.AsObject();
+        Assert.Equal(HookEvents.Copilot.Select(e => e.Event), hooks.Select(h => h.Key));
+        var stop = hooks["Stop"]![0]!;
+        Assert.Equal("& \"C:/T/agent/termilly-hook.exe\" hook 1 Stop copilot", (string?)stop["powershell"]);
+        Assert.Equal("\"C:/T/agent/termilly-hook.exe\" hook 1 Stop copilot", (string?)stop["bash"]);
+        Assert.Null(stop["matcher"]);
+        Assert.Equal(".*", (string?)hooks["PreToolUse"]![0]!["matcher"]);
+        Assert.Equal("*", (string?)CopilotPlugin.Mcp()["mcpServers"]!["termilly"]!["tools"]![0]);
+        // A question for the user (notify_user) waits for them as long as Termilly lets it.
+        Assert.Equal((long)PipeTimeouts.QuestionTool.TotalMilliseconds, (long?)CopilotPlugin.Mcp()["mcpServers"]!["termilly"]!["timeout"]);
+    }
 
     // ---- Codex ----
 
@@ -62,25 +108,41 @@ public sealed class AgentHooksTests : IDisposable
     }
 
     [Fact]
-    public void Only_codex_is_taken_as_another_agent() =>
-        Assert.Equal("claude", AgentHooks.Parse("""{ "v": 1, "pane": "p", "event": "Stop", "agent": "something" }""")!.Agent);
+    public void An_agent_this_version_doesnt_know_is_never_taken_for_claude_code()
+    {
+        Assert.Null(AgentHooks.Parse("""{ "v": 1, "pane": "p", "event": "Stop", "agent": "something" }"""));
+        Assert.Equal("claude", AgentHooks.Parse("""{ "v": 1, "pane": "p", "event": "Stop" }""")!.Agent); // an older helper's
+    }
+
+    /// <summary>What a start can use, with the parts a test is about.</summary>
+    private static AgentLaunch Launch(string settings = "", string hook = "", string cli = "", bool windows = true) => new(settings, hook, cli, windows);
+
+    private static IReadOnlyList<string> Codex(string cli, bool windows) => new CodexStarter(new FakeCodexInstall(null)).Arguments(Launch(cli: cli, windows: windows));
+
+    [Fact]
+    public void Only_codex_gets_the_hook_program_in_a_variable()
+    {
+        Assert.Equal(new Dictionary<string, string> { ["TERMILLY_HOOK_EXE"] = "h.exe" }, new CodexStarter(new FakeCodexInstall(null)).Variables(Launch(hook: "h.exe")));
+        Assert.Empty(((IAgentStarter)new ClaudeStarter()).Variables(Launch(hook: "h.exe")));
+    }
 
     [Fact]
     public void A_codex_subagents_own_events_are_told_apart() =>
-        Assert.True(Protocol.IsCodexSubagent("""{ "session_id": "sub", "agent_id": "a1", "agent_type": "worker" }""")
-            && !Protocol.IsCodexSubagent(CodexPrompt) && !Protocol.IsCodexSubagent(null));
+        Assert.Equal([null, "UserPromptSubmit", "UserPromptSubmit"],
+            new[] { """{ "session_id": "sub", "agent_id": "a1", "agent_type": "worker" }""", CodexPrompt, null }
+                .Select(p => new CodexEvents().Read("UserPromptSubmit", p)?.Event));
 
     [Fact]
     public void Claude_gets_the_mcp_server_only_once_termilly_wrote_it_beside_the_hooks()
     {
         Directory.CreateDirectory(_dir);
         var settings = Path.Combine(_dir, "claude-settings.json");
-        Assert.Equal(["--settings", settings], Shim.ClaudeArguments(settings));
+        Assert.Equal(["--settings", settings], new ClaudeStarter().Arguments(Launch(settings)));
 
         var mcp = Path.Combine(_dir, "claude-mcp.json");
         ClaudeMcpConfig.Write(mcp);
         // --mcp-config takes several files: --settings after it ends its list, so a prompt or subcommand after them stays one.
-        Assert.Equal(["--mcp-config", mcp, "--settings", settings], Shim.ClaudeArguments(settings));
+        Assert.Equal(["--mcp-config", mcp, "--settings", settings], new ClaudeStarter().Arguments(Launch(settings)));
         // One stdio server named termilly, with no environment of its own: it gets Claude Code's, which names its terminal.
         var server = JsonNode.Parse(File.ReadAllText(mcp))!["mcpServers"]!["termilly"]!;
         Assert.Equal("stdio", server["type"]!.GetValue<string>());
@@ -91,7 +153,7 @@ public sealed class AgentHooksTests : IDisposable
     [Fact]
     public void Codex_gets_a_hook_for_each_event_and_the_mcp_server()
     {
-        var args = Shim.CodexArguments(@"C:\a\termilly.exe", windows: true);
+        var args = Codex(@"C:\a\termilly.exe", windows: true);
         var values = args.Where((_, i) => i % 2 == 1).ToList();
         Assert.All(args.Where((_, i) => i % 2 == 0), a => Assert.Equal("-c", a));
         Assert.Equal(Termilly.Shared.HookEvents.Codex.Count + 2, values.Count);
@@ -100,18 +162,18 @@ public sealed class AgentHooksTests : IDisposable
         // PowerShell runs a hook's command on Windows: the helper is in a variable, which needs & to be run.
         Assert.Contains("""hooks.SessionStart=[{hooks=[{type='command',command='& $env:TERMILLY_HOOK_EXE hook 1 SessionStart codex',timeout=3}]}]""", values);
         Assert.Contains("""hooks.PreToolUse=[{matcher='*',hooks=[{type='command',command='& $env:TERMILLY_HOOK_EXE hook 1 PreToolUse codex',timeout=3}]}]""", values);
-        Assert.Contains("""mcp_servers.termilly={command='C:\a\termilly.exe',args=['mcp'],env_vars=['TERMILLY_PANE_ID','TERMILLY_PIPE'],tool_timeout_sec=28810,default_tools_approval_mode='approve'}""", values);
+        Assert.Contains("""mcp_servers.termilly={command='C:\a\termilly.exe',args=['mcp'],env_vars=['TERMILLY_PANE_ID','TERMILLY_PIPE','TERMILLY_TEAM','TERMILLY_WORKER'],tool_timeout_sec=28810,default_tools_approval_mode='approve'}""", values);
         // npm's codex.cmd goes through cmd, which a double quote would let run what follows an &.
         Assert.All(values, v => Assert.DoesNotContain("\"", v));
         // The same every run: Codex remembers a trusted hook by its exact definition.
-        Assert.Equal(args, Shim.CodexArguments(@"C:\a\termilly.exe", windows: true));
+        Assert.Equal(args, Codex(@"C:\a\termilly.exe", windows: true));
     }
 
     [Fact]
     public void Codex_hooks_are_the_same_wherever_termilly_runs_from()
     {
         // The helper's path isn't in them: an update's new folder, or a build of one's own, isn't a hook to review again.
-        static List<string> Hooks(string cli, bool windows) => Shim.CodexArguments(cli, windows).Where(a => a.StartsWith("hooks.", StringComparison.Ordinal)).ToList();
+        static List<string> Hooks(string cli, bool windows) => Codex(cli, windows).Where(a => a.StartsWith("hooks.", StringComparison.Ordinal)).ToList();
         Assert.Equal(Hooks(@"C:\Program Files\Termilly\agent\termilly.exe", windows: true), Hooks(@"D:\dev\bin\Debug\agent\termilly.exe", windows: true));
         Assert.Equal(Hooks("/opt/termilly/agent/termilly", windows: false), Hooks("/home/u/build/agent/termilly", windows: false));
         Assert.All(Hooks(@"C:\x\termilly.exe", windows: true), h => Assert.DoesNotContain("termilly-hook", h));
@@ -120,7 +182,109 @@ public sealed class AgentHooksTests : IDisposable
     [Fact]
     public void Codex_hooks_elsewhere_run_the_helper_through_sh() =>
         Assert.Contains("""hooks.Stop=[{hooks=[{type='command',command='"$TERMILLY_HOOK_EXE" hook 1 Stop codex',timeout=3}]}]""",
-            Shim.CodexArguments("/opt/termilly", windows: false));
+            Codex("/opt/termilly", windows: false));
+
+    private static IReadOnlyList<string> CodexStarting(FakeCodexInstall install, params string[] own) =>
+        new CodexStarter(install).Arguments(Launch(cli: @"C:\a\termilly.exe") with { Agent = @"C:\npm\codex.cmd", UserArguments = own });
+
+    [Fact]
+    public void Codex_from_0_175_gets_termillys_settings_as_its_own_profile_file_since_it_drops_most_of_c()
+    {
+        var install = new FakeCodexInstall(new Version(0, 175, 0));
+        Assert.Equal(["-p", "termilly"], CodexStarting(install));
+        Assert.Equal([@"C:\npm\codex.cmd"], install.Asked);
+        var (path, text) = Assert.Single(install.Written);
+        Assert.Equal(Path.Combine("home", ".codex", "termilly.config.toml"), path);
+        // The same settings the -c values gave, a line each: hooks, the MCP server, the inline screen.
+        var legacy = CodexStarting(new FakeCodexInstall(new Version(0, 174, 2))).Where((_, i) => i % 2 == 1);
+        Assert.All(legacy, value => Assert.Contains(value, text.Split('\n').Select(l => l.TrimEnd('\r'))));
+        Assert.Contains("""hooks.SessionStart=[{hooks=[{type='command',command='& $env:TERMILLY_HOOK_EXE hook 1 SessionStart codex',timeout=3}]}]""", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Older_codex_a_profile_of_the_users_own_or_a_file_that_cant_be_written_keep_the_c_values()
+    {
+        static bool AllC(IReadOnlyList<string> args) => args.Count > 2 && args.Where((_, i) => i % 2 == 0).All(a => a == "-c");
+        Assert.True(AllC(CodexStarting(new FakeCodexInstall(new Version(0, 174, 0)))));
+        Assert.True(AllC(CodexStarting(new FakeCodexInstall(null))));
+        Assert.True(AllC(CodexStarting(new FakeCodexInstall(new Version(0, 175, 0), writes: false))));
+        foreach (var own in new[] { new[] { "-p", "work" }, ["--profile", "work"], ["--profile=work"], ["-pwork"] })
+        {
+            var install = new FakeCodexInstall(new Version(0, 176, 0));
+            Assert.True(AllC(CodexStarting(install, own)));
+            Assert.Empty(install.Written);
+        }
+    }
+
+    [Fact]
+    public void Codex_gets_the_profile_for_its_sessions_and_a_prompt_but_c_for_commands_that_refuse_p()
+    {
+        static bool Profile(params string[] own) => CodexStarting(new FakeCodexInstall(new Version(0, 175, 0)), own).SequenceEqual(["-p", "termilly"]);
+        Assert.True(Profile("exec", "fix it"));
+        Assert.True(Profile("resume", "--last"));
+        Assert.True(Profile("fix the failing test"));
+        Assert.True(Profile("exec", "--", "-print this"));
+        Assert.False(Profile("login"));
+        Assert.False(Profile("features", "list"));
+    }
+
+    [Fact]
+    public void Codexs_folder_gets_termillys_file_once_and_a_file_of_the_users_own_is_left_alone()
+    {
+        Directory.CreateDirectory(_dir);
+        var path = Path.Combine(_dir, "termilly.config.toml");
+        var install = new CodexInstall();
+        Assert.True(install.Write(path, "# ours\nline=1\n"));
+        Assert.True(install.Write(path, "# ours\nline=2\n"));
+        Assert.Equal("# ours\nline=2\n", File.ReadAllText(path));
+        File.WriteAllText(path, "model='mine'\n");
+        Assert.False(install.Write(path, "# ours\nline=3\n"));
+        Assert.Equal("model='mine'\n", File.ReadAllText(path));
+    }
+
+    [Fact]
+    public void Termillys_file_in_Codexs_folder_keeps_the_hooks_Codex_was_told_to_trust()
+    {
+        Directory.CreateDirectory(_dir);
+        var path = Path.Combine(_dir, "termilly.config.toml");
+        var install = new CodexInstall();
+        Assert.True(install.Write(path, "# ours\nline=1\n"));
+        // What Codex adds once the user picks "Trust all and continue": tables after Termilly's lines.
+        const string trusted = "\n[hooks.state]\n\n[hooks.state.'termilly.config.toml:stop:0:0']\ntrusted_hash = \"sha256:44ce\"\n";
+        File.AppendAllText(path, trusted);
+
+        Assert.True(install.Write(path, "# ours\nline=1\n"));
+        Assert.Equal("# ours\nline=1\n" + trusted, File.ReadAllText(path));
+        Assert.True(install.Write(path, "# ours\nline=2\n"));
+        Assert.Equal("# ours\nline=2\n" + trusted, File.ReadAllText(path));
+    }
+
+    [Fact]
+    public void Termillys_file_in_Codexs_folder_keeps_the_model_and_effort_Codex_saved()
+    {
+        Directory.CreateDirectory(_dir);
+        var path = Path.Combine(_dir, "termilly.config.toml");
+        var install = new CodexInstall();
+        Assert.True(install.Write(path, "# ours\nline=1\ngone=1\n"));
+        // What Codex's /model adds when its pick is saved as the default: values after Termilly's lines, before its tables.
+        const string saved = "tui.screen_reader_detection_done = true\nmodel = \"gpt-6.2-astra\"\nmodel_reasoning_effort = \"high\"\n";
+        const string trusted = "\n[hooks.state]\ntrusted_hash = \"sha256:44ce\"\n";
+        File.AppendAllText(path, saved + trusted);
+
+        // A line Termilly no longer writes goes; Codex's stay, through a start that changes nothing too.
+        Assert.True(install.Write(path, "# ours\nline=2\n"));
+        Assert.Equal("# ours\nline=2\n" + saved + trusted, File.ReadAllText(path));
+        Assert.True(install.Write(path, "# ours\nline=2\n"));
+        Assert.Equal("# ours\nline=2\n" + saved + trusted, File.ReadAllText(path));
+    }
+
+    [Fact]
+    public void Termillys_file_in_Codexs_folder_has_each_value_once()
+    {
+        // A value of Termilly's that Codex wrote again in its own form would be there twice, and Codex reads no such file.
+        Assert.Equal("# ours\nline=2\nmodel = \"m\"\n", CodexInstall.WithCodexsOwn("# ours\nline=1\nline = 1\nmodel = \"m\"\n", "# ours\nline=2\n"));
+        Assert.Equal("# ours\nline=2\n", CodexInstall.WithCodexsOwn("# ours\nline=1\n", "# ours\nline=2\n"));
+    }
 
     // ---- The hooks Termilly adds to Claude Code ----
 
@@ -161,6 +325,25 @@ public sealed class AgentHooksTests : IDisposable
         File.WriteAllText(user, """{ "tui": "default" }""");
         ClaudeHookSettings.Write(path, @"C:\app\agent\termilly-hook.exe", userSettings: user);
         Assert.Null(View());
+    }
+
+    [Fact]
+    public void Claude_takes_the_terminals_colours_unless_the_user_picked_a_theme_beyond_light_or_dark()
+    {
+        var path = Path.Combine(_dir, "claude-settings.json");
+        var user = Path.Combine(_dir, "settings.json");
+        string? Theme() => JsonNode.Parse(File.ReadAllText(path))!["theme"]?.GetValue<string>();
+
+        ClaudeHookSettings.Write(path, @"C:\app\agent\termilly-hook.exe", userSettings: user);
+        Assert.Null(Theme()); // not told the window's mode: as before
+        ClaudeHookSettings.Write(path, @"C:\app\agent\termilly-hook.exe", userSettings: user, lightWindow: false);
+        Assert.Equal("dark-ansi", Theme());
+        File.WriteAllText(user, """{ "theme": "dark" }""");
+        ClaudeHookSettings.Write(path, @"C:\app\agent\termilly-hook.exe", userSettings: user, lightWindow: true);
+        Assert.Equal("light-ansi", Theme());
+        File.WriteAllText(user, """{ "theme": "dark-daltonized" }""");
+        ClaudeHookSettings.Write(path, @"C:\app\agent\termilly-hook.exe", userSettings: user, lightWindow: true);
+        Assert.Null(Theme()); // theirs: --settings would win over it
     }
 
     [Fact]
@@ -266,7 +449,39 @@ public sealed class AgentHooksTests : IDisposable
     public void The_plan_is_read_without_the_account_details()
     {
         var plan = ClaudePlan.Parse("""{ "loggedIn": true, "authMethod": "claude.ai", "email": "a@b.c", "orgName": "Org", "subscriptionType": "max" }""");
-        Assert.Equal(new ClaudePlan.Info("max", "claude.ai"), plan);
+        Assert.Equal(new ClaudePlan.Info("max", "claude.ai", null, ClaudeAccount.Billings.Plan), plan);
+    }
+
+    [Fact]
+    public void The_account_is_its_organization_and_how_it_pays_never_the_email()
+    {
+        const string org = "a95fb640-86c9-4af8-9432-a0e406a8cbfa";
+        var plan = ClaudePlan.Parse($$"""{ "loggedIn": true, "authMethod": "claude.ai", "apiProvider": "firstParty", "email": "a@b.c", "orgId": "{{org}}", "subscriptionType": "max" }""");
+        Assert.Equal(new ClaudePlan.Info("max", "claude.ai", org, ClaudeAccount.Billings.Plan), plan);
+
+        var apiKey = ClaudePlan.Parse("""{ "loggedIn": true, "authMethod": "api_key", "apiProvider": "firstParty", "orgId": "not a guid" }""");
+        Assert.Equal(new ClaudePlan.Info(null, "api_key", null, ClaudeAccount.Billings.Api), apiKey);
+        var bedrock = ClaudePlan.Parse("""{ "loggedIn": true, "authMethod": "third_party", "apiProvider": "bedrock" }""");
+        Assert.Equal(ClaudeAccount.Billings.Api, bedrock!.Billing);
+        // A long-lived token names no plan: how it pays can't be told.
+        Assert.Null(ClaudePlan.Parse("""{ "loggedIn": true, "authMethod": "oauth_token", "apiProvider": "firstParty" }""")!.Billing);
+    }
+
+    [Fact]
+    public void A_servers_account_is_kept_only_where_it_is_what_it_should_be()
+    {
+        static string Base64(string text) => Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(text));
+        var sent = Base64("""{"session":"s1","account":{"org":"A95FB640-86C9-4AF8-9432-A0E406A8CBFA","billing":"plan","plan":"max","machine":"me@box/Ubuntu"}}""");
+        var e = AgentHooks.ParseRemote("tab-1", "Account", sent)!;
+        Assert.Equal("Account", e.Event);
+        Assert.Equal("s1", e.Session);
+        Assert.Equal(new ClaudeAccount("a95fb640-86c9-4af8-9432-a0e406a8cbfa", "plan", "max", "me@box/Ubuntu"), e.Account);
+        Assert.Null(AgentHooks.StateFor(e)); // it changes nothing about what the agent does
+
+        // Anything printed in the terminal can send this: odd fields are dropped, the rest stays.
+        var odd = Base64("""{"account":{"org":"../../x","billing":"free","plan":"<b>max</b>","machine":"me\u001b]0;x\u0007"}}""");
+        Assert.Equal(new ClaudeAccount(null, null, null, null), AgentHooks.ParseRemote("t", "Account", odd)!.Account);
+        Assert.Null(AgentHooks.ParseRemote("t", "Stop", Base64("{}"))!.Account);
     }
 
     // ---- What reaches the app ----
@@ -377,6 +592,19 @@ public sealed class AgentHooksTests : IDisposable
     }
 
     [Theory]
+    [InlineData("startup", false)]
+    [InlineData("compact", false)]
+    [InlineData("clear", true)]
+    [InlineData("resume", false)]
+    public void Session_start_says_whether_the_agent_switched_sessions_itself(string source, bool replaces)
+    {
+        var payload = $$"""{"session_id":"abc","cwd":"D:/work","source":"{{source}}"}""";
+        var e = AgentHooks.Parse(Protocol.Message("pane-1", "SessionStart", payload))!;
+        Assert.Equal(source, e.Source);
+        Assert.Equal(replaces, Termilly.Shared.SessionSources.Replaces(e.Source));
+    }
+
+    [Theory]
     [InlineData("""{"session_id":"abc","cwd":"D:/work","source":"resume"}""")]
     [InlineData("""{"session_id":"abc","cwd":"D:/work"}""")]
     public void Session_start_on_a_resume_or_from_an_older_claude_names_the_folder(string payload) =>
@@ -398,6 +626,36 @@ public sealed class AgentHooksTests : IDisposable
         Assert.Equal("Copy-Item", e.Target);
         Assert.DoesNotContain("Verbose", message);
     }
+
+    [Theory]
+    [InlineData("Bash")]
+    [InlineData("PowerShell")]
+    public void A_shell_command_the_agent_asks_to_run_passes_whole_only_while_it_asks(string tool)
+    {
+        // Its line breaks, indents and a backslash before a space all kept: the screen loses them.
+        const string command = "cd /tmp &&\n  rm -rf old \\ \n  build";
+        var payload = Asking(tool, command);
+
+        Assert.Equal(command, AgentHooks.Parse(Protocol.Message("p", "PermissionRequest", payload))!.Command);
+        Assert.Null(AgentHooks.Parse(Protocol.Message("p", "PreToolUse", payload))!.Command);
+        Assert.Null(AgentHooks.Parse(Protocol.Message("p", "PostToolUse", payload))!.Command);
+        Assert.Null(AgentHooks.Parse(Protocol.Message("p", "PermissionRequest", Asking("Read", command)))!.Command);
+    }
+
+    [Fact]
+    public void An_asked_command_too_long_to_pass_whole_is_not_passed_at_all()
+    {
+        var command = new string('x', Termilly.Shared.HookMessage.MaxAskedCommand + 1);
+
+        var message = Protocol.Message("p", "PermissionRequest", Asking("Bash", command));
+
+        Assert.Null(AgentHooks.Parse(message)!.Command);
+        Assert.DoesNotContain(command[..100], message);
+    }
+
+    /// <summary>A PermissionRequest payload of a tool with this command.</summary>
+    private static string Asking(string tool, string command) =>
+        new JsonObject { ["tool_name"] = tool, ["tool_input"] = new JsonObject { ["command"] = command } }.ToJsonString();
 
     [Fact]
     public void A_codex_patch_passes_only_the_folders_of_its_files()
@@ -498,6 +756,44 @@ public sealed class AgentHooksTests : IDisposable
 
         Assert.Equal(new AgentEvent("p", "Stop", null, null, null, null), AgentHooks.Parse(Protocol.Message("p", "Stop", "not json")));
     }
+
+    [Fact]
+    public void A_long_last_reply_comes_whole_beside_its_cut_message()
+    {
+        var reply = string.Join("\n", Enumerable.Repeat("A line of the agent's reply.", 100));
+        var e = AgentHooks.Parse(Protocol.Message("p", "Stop", new JsonObject { ["last_assistant_message"] = reply }.ToJsonString()))!;
+
+        Assert.Equal(Protocol.MaxMessage + 1, e.Message!.Length);
+        Assert.Equal(reply, e.Reply);
+    }
+
+    [Fact]
+    public void A_short_reply_comes_once_and_a_huge_one_is_cut()
+    {
+        Assert.Null(AgentHooks.Parse(Protocol.Message("p", "Stop", """{"last_assistant_message":"Done."}"""))!.Reply);
+
+        var huge = new string('x', AgentReplies.MaxChars * 2);
+        var e = AgentHooks.Parse(Protocol.Message("p", "Stop", $$"""{"last_assistant_message":"{{huge}}"}"""))!;
+        Assert.Equal(AgentReplies.MaxChars + 1, e.Reply!.Length);
+    }
+
+    [Fact]
+    public void A_reply_in_any_script_leaves_the_stop_event_within_a_line()
+    {
+        // Escaped, each of these takes six characters: the whole of it would be over the app's longest line.
+        var reply = new string('\u4e2d', AgentReplies.MaxChars);
+        var line = Protocol.Message("p", "Stop", new JsonObject { ["last_assistant_message"] = reply }.ToJsonString());
+
+        Assert.True(Encoding.UTF8.GetByteCount(line) < 64 * 1024);
+        var e = AgentHooks.Parse(line)!;
+        Assert.Equal("Stop", e.Event);
+        Assert.EndsWith("\u2026", e.Reply);
+        Assert.True(e.Reply!.Length > Protocol.MaxMessage);
+    }
+
+    [Fact]
+    public void A_notification_has_no_reply() =>
+        Assert.Null(AgentHooks.Parse(Protocol.Message("p", "Notification", $$"""{"message":"{{new string('x', 2000)}}"}"""))!.Reply);
 
     [Theory]
     [InlineData(null)]
@@ -614,6 +910,56 @@ public sealed class AgentHooksTests : IDisposable
 
         Assert.Equal(Path.Combine(native, "claude.exe"), Shim.FindReal("claude", $"{shim};{outer};{shim};{native}", ".EXE", shim));
         Assert.Null(Shim.FindReal("claude", $"{shim};{outer}", ".EXE", shim));
+    }
+
+    [Fact]
+    public void An_agent_off_path_is_found_in_the_places_after_path()
+    {
+        var shim = Directory.CreateDirectory(Path.Combine(_dir, "agent")).FullName;
+        var onPath = Directory.CreateDirectory(Path.Combine(_dir, "on-path")).FullName;
+        var saved = Directory.CreateDirectory(Path.Combine(_dir, "saved-path")).FullName;
+        File.WriteAllText(Path.Combine(shim, "codex.exe"), "");
+        File.WriteAllText(Path.Combine(saved, "codex.cmd"), "");
+        var places = new agent::Termilly.Shared.AgentPlaces([saved], []);
+
+        Assert.Null(Shim.FindReal("codex", shim, ".EXE;.CMD", shim));
+        Assert.Equal(Path.Combine(saved, "codex.cmd"), Shim.FindReal("codex", shim, ".EXE;.CMD", shim, places));
+        // PATH still comes first: the agent the shell would start.
+        File.WriteAllText(Path.Combine(onPath, "codex.exe"), "");
+        Assert.Equal(Path.Combine(onPath, "codex.exe"), Shim.FindReal("codex", $"{shim};{onPath}", ".EXE;.CMD", shim, places));
+    }
+
+    [Fact]
+    public void A_winget_package_without_its_alias_is_found_by_its_platform_named_program()
+    {
+        var packages = Directory.CreateDirectory(Path.Combine(_dir, "Packages")).FullName;
+        var codex = Directory.CreateDirectory(Path.Combine(packages, "OpenAI.Codex_Microsoft.Winget.Source_8wekyb3d8bbwe")).FullName;
+        File.WriteAllText(Path.Combine(codex, "codex-command-runner.exe"), "");
+        File.WriteAllText(Path.Combine(codex, "codex-windows-sandbox-setup.exe"), "");
+        Assert.Null(agent::Termilly.Shared.AgentLookup.FindPackaged("codex", [packages])); // its helpers aren't codex
+
+        File.WriteAllText(Path.Combine(codex, "codex-x86_64-pc-windows-msvc.exe"), "");
+        Assert.Equal(Path.Combine(codex, "codex-x86_64-pc-windows-msvc.exe"), agent::Termilly.Shared.AgentLookup.FindPackaged("codex", [packages]));
+        Assert.Null(agent::Termilly.Shared.AgentLookup.FindPackaged("claude", [packages]));
+        Assert.Null(agent::Termilly.Shared.AgentLookup.FindPackaged("codex", [Path.Combine(_dir, "missing")]));
+        Assert.Null(agent::Termilly.Shared.AgentLookup.FindPackaged("codex", [packages], codex)); // the shim's own folder
+
+        // Another package's program of the same name isn't Codex.
+        var other = Directory.CreateDirectory(Path.Combine(packages, "Another.Tool_8wekyb3d8bbwe")).FullName;
+        File.WriteAllText(Path.Combine(other, "claude.exe"), "");
+        Assert.Null(agent::Termilly.Shared.AgentLookup.FindPackaged("claude", [packages]));
+
+        // A codex.exe of its own (a later release, or a link made by hand) is taken first.
+        File.WriteAllText(Path.Combine(codex, "codex.exe"), "");
+        Assert.Equal(Path.Combine(codex, "codex.exe"), agent::Termilly.Shared.AgentLookup.FindPackaged("codex", [packages]));
+    }
+
+    [Fact]
+    public void Saved_path_folders_have_their_variables_expanded()
+    {
+        var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        Assert.Equal([Path.Combine(profile, ".local", "bin"), @"C:\Tools"],
+            agent::Termilly.Shared.AgentPlaces.PathFolders(@"%USERPROFILE%\.local\bin;; ""C:\Tools"" "));
     }
 
     [Fact]

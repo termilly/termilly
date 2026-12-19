@@ -6,17 +6,24 @@ import { state, on, emit, getSetting, GROUPS, EVENTS } from './store.js';
 import { closeAll, dropdown } from './popups.js';
 import { applyTerminalSettings, isLight, onSystemThemeChange } from './terminals.js';
 import { THEME_VARIABLES, currentTheme, TERM_FONT_VAR } from './themes.js';
+import { applyTextBrightness, MAC_TEXT_STEP } from './textbrightness.js';
 import { cssString, escapeHtml } from './ui.js';
 import { compileTriggers } from './triggers.js';
 import { applyBackdrop } from './backgrounds.js';
+import { zoomOf } from './zoomrules.js';
+
+import { applyCountCentre, watchCountCircles } from './countcircles.js';
 import { updateSettings, setSetting, saveSoon, onApply } from './preferences.js';
 import { layer, body, button, page, setRedraw, closeSettings } from './settings/page.js';
 import { SECTIONS } from './settings/sections.js';
-import { setRange, needsUnmet, greyOut } from './settings/controls.js';
+import { syncBound, greyByNeeds, boundClick, boundInput } from './settings/bound.js';
 import { SETTING_VALUES, PRODUCT } from './constants.js';
-import { send } from './host.js';
+import { send, mac } from './host.js';
 import { PAGE } from './protocol.js';
 import { byId, field, find, targetOf } from './dom.js';
+
+/** The CSS variable with the app's zoom in percent. */
+const APP_ZOOM_VAR = '--app-zoom';
 
 /** The choices of the settings used here (C#'s SettingValues). */
 const { textSmoothing, theme } = SETTING_VALUES;
@@ -53,6 +60,7 @@ export function applySettings() {
     if (current.vars[name]) root.style.setProperty(name, current.vars[name]);
     else root.style.removeProperty(name);
   }
+  applyTextBrightness(root, { app: (state.settings.interface.textBrightness ?? 0) + (mac ? MAC_TEXT_STEP : 0), agents: state.settings.agents.textBrightness ?? 0, light: current.base === theme.light });
   // The host colours its window and start-up loader with these before the page draws (saved with the settings).
   const windowColors = { ...current.window, light: current.base === theme.light, id: current.id };
   if (JSON.stringify(state.settings.uiState.windowColors) !== JSON.stringify(windowColors)) {
@@ -67,6 +75,9 @@ export function applySettings() {
   // The change preview shows code in the terminals' font and size.
   root.style.setProperty(TERM_FONT_VAR, `"${cssString(state.settings.terminal.fontFamily)}", var(--mono)`);
   root.style.setProperty('--term-font-size', `${state.settings.terminal.fontSize}px`);
+  // The app's zoom in percent: macOS keeps the system's traffic lights' room the same size at any zoom (platform.css).
+  root.style.setProperty(APP_ZOOM_VAR, String(zoomOf(state.settings)));
+  applyCountCentre(document); // the circles' numbers, centred in the app font just set
   applyBackdrop(); // before the terminals: whether they draw a background of their own
   applyTerminalSettings();
   compileTriggers();
@@ -77,6 +88,7 @@ export function applySettings() {
 export const toggleTheme = () => updateSettings(GROUPS.interface, { theme: isLight() ? theme.dark : theme.light });
 
 onSystemThemeChange(applySettings);
+watchCountCircles(document);
 onApply(applySettings);
 
 // ---- Page ----
@@ -407,51 +419,19 @@ export function openSetting(section, name) {
   revealSetting(section, name);
 }
 
-/** The sliders bound to a setting (controls.js slider). */
-const RANGE_SETTING = 'input[data-range-setting]';
-
-/**
- * A slider at a value: its fill, and the value beside it with its unit.
- * @param {HTMLInputElement} range
- * @param {number} value
- */
-function showRange(range, value) {
-  setRange(range, value);
-  const shown = range.nextElementSibling;
-  if (shown) shown.textContent = `${value}${range.dataset.unit ?? ''}`;
-}
-
 /** Reflects the current settings in the visible controls. */
 function syncControls() {
-  for (const el of /** @type {NodeListOf<HTMLElement>} */ (body.querySelectorAll('[data-setting]'))) {
+  syncBound(body);
+  for (const el of /** @type {NodeListOf<HTMLSelectElement>} */ (body.querySelectorAll('select[data-setting]'))) {
     const value = getSetting(/** @type {string} */ (el.dataset.setting));
-    if (el.classList.contains('seg')) {
-      const options = [.../** @type {NodeListOf<HTMLElement>} */ (el.querySelectorAll('[data-value]'))];
-      const known = options.some(b => String(value) === b.dataset.value);
-      options.forEach((b, i) => b.classList.toggle('on', known ? String(value) === b.dataset.value
-        : i === 0 && el.dataset.firstIfNone !== undefined));
-    } else if (el.classList.contains('switch')) {
-      el.setAttribute('aria-checked', String(!!value));
-    } else if (el.tagName === 'SELECT') {
-      // Its own setting; the default shell, when none is chosen yet, is the first one, and other unset ones the empty choice.
-      /** @type {HTMLSelectElement} */ (el).value = String(value ?? (el.dataset.setting === DEFAULT_SHELL ? state.profiles[0]?.id : null) ?? '');
-    }
-  }
-  for (const flag of /** @type {NodeListOf<HTMLElement>} */ (body.querySelectorAll('[data-flag]'))) {
-    const on = !!getSetting(/** @type {string} */ (flag.dataset.flag));
-    flag.classList.toggle('on', on);
-    flag.setAttribute('aria-pressed', String(on));
-  }
-  for (const range of /** @type {NodeListOf<HTMLInputElement>} */ (body.querySelectorAll(RANGE_SETTING))) {
-    showRange(range, Number(getSetting(/** @type {string} */ (range.dataset.rangeSetting))));
+    // Its own setting; the default shell, when none is chosen yet, is the first one, and other unset ones the empty choice.
+    el.value = String(value ?? (el.dataset.setting === DEFAULT_SHELL ? state.profiles[0]?.id : null) ?? '');
   }
   for (const select of /** @type {NodeListOf<HTMLSelectElement>} */ (body.querySelectorAll('select.field'))) {
     dropdown(select);
   }
   // A row whose needs aren't met is greyed out (a section's sync may grey out more).
-  for (const row of /** @type {NodeListOf<HTMLElement>} */ (body.querySelectorAll('[data-needs]'))) {
-    greyOut(row, needsUnmet(/** @type {string} */ (row.dataset.needs), getSetting));
-  }
+  greyByNeeds(body);
   for (const section of sections) section.sync?.(body);
 }
 
@@ -499,31 +479,18 @@ nav.addEventListener('click', e => {
 body.addEventListener('click', e => {
   const head = /** @type {HTMLElement | null} */ (targetOf(e).closest('.set-result-head'));
   if (head) return showSection(/** @type {string} */ (head.dataset.section));
+  // A section's link to another (Agents › Guides' Open Teams).
+  const link = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-show-section]'));
+  if (link) return showSection(/** @type {string} */ (link.dataset.showSection));
   if (sections.some(s => s.click?.(e))) return;
   const action = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-action]'));
   if (action) return actions[/** @type {string} */ (action.dataset.action)]?.(action);
 
-  const option = /** @type {HTMLElement | null} */ (targetOf(e).closest('.seg[data-setting] [data-value]'));
-  if (option) {
-    const key = /** @type {string} */ (/** @type {HTMLElement} */ (option.closest('[data-setting]')).dataset.setting);
-    const raw = option.dataset.value;
-    return saveSetting(key, typeof getSetting(key) === 'number' ? Number(raw) : raw);
-  }
-  const flag = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-flag]'));
-  if (flag) return saveSetting(/** @type {string} */ (flag.dataset.flag), !getSetting(/** @type {string} */ (flag.dataset.flag)));
-  const sw = /** @type {HTMLElement | null} */ (targetOf(e).closest('.switch[data-setting]'));
-  if (sw) {
-    saveSetting(/** @type {string} */ (sw.dataset.setting), !getSetting(/** @type {string} */ (sw.dataset.setting)));
-  }
+  boundClick(targetOf(e), saveSetting);
 });
 
 body.addEventListener('input', e => {
-  // A slider bound to a setting saves as it moves, so what it changes shows at once.
-  const range = /** @type {HTMLInputElement} */ (targetOf(e));
-  if (range.matches(RANGE_SETTING)) {
-    showRange(range, Number(range.value));
-    saveSetting(/** @type {string} */ (range.dataset.rangeSetting), Number(range.value));
-  }
+  boundInput(targetOf(e), saveSetting);
   for (const section of sections) section.input?.(e);
 });
 body.addEventListener('change', e => {
@@ -552,6 +519,7 @@ document.addEventListener('keydown', e => {
   }
   if (e.target === searchBox) searchKey(e);
   if (/** @type {HTMLElement} */ (e.target).classList?.contains('set-tab')) tabKey(e);
+  if (!searchQuery && SECTIONS[page.current].key?.(e)) e.preventDefault();
   // Ctrl+F searches the settings.
   if (e.key === 'f' && e.ctrlKey && !e.shiftKey && !e.altKey) {
     e.preventDefault();

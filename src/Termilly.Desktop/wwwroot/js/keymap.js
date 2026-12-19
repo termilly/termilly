@@ -4,8 +4,10 @@
 // modifiers in the order Ctrl, Alt, Shift, then the key by its place on the keyboard. The shortcuts that are a family
 // of keys (workspaces 1-9, shells 1-9, moving between panes, text size) stay as they are.
 
+import { MENU_COMMAND } from './constants.js';
 import { state } from './store.js';
 import { keysHtml } from './ui.js';
+import { mac } from './host.js';
 
 /** Keys as the settings keep them: modifiers in this order, then the key, joined by +. */
 const CTRL = 'Ctrl';
@@ -24,40 +26,42 @@ const DIGIT_CODE = /^Digit(\d)$/;
 export const FUNCTION_KEY = /^F([1-9]|1[0-2])$/;
 
 /**
- * The shortcuts that can be changed: [id, group, what it does, its default keys].
+ * The shortcuts that can be changed: [id, group, what it does, its default keys]. Those the menu bar on macOS has too
+ * get their id from the host.
  * @type {ReadonlyArray<readonly [string, string, string, string]>}
  */
 export const KEYMAP = Object.freeze([
-  ['newTerminal', 'Terminals', 'New terminal', 'Ctrl+Shift+T'],
-  ['closeTerminal', 'Terminals', 'Close terminal', 'Ctrl+Shift+W'],
-  ['renameTerminal', 'Terminals', 'Rename terminal', 'Ctrl+Shift+R'],
-  ['splitRight', 'Terminals', 'Split right', 'Alt+Shift+='],
-  ['splitDown', 'Terminals', 'Split down', 'Alt+Shift+-'],
+  [MENU_COMMAND.newTerminal, 'Terminals', 'New terminal', 'Ctrl+Shift+T'],
+  [MENU_COMMAND.closeTerminal, 'Terminals', 'Close terminal', 'Ctrl+Shift+W'],
+  [MENU_COMMAND.renameTerminal, 'Terminals', 'Rename terminal', 'Ctrl+Shift+R'],
+  [MENU_COMMAND.splitRight, 'Terminals', 'Split right', 'Alt+Shift+='],
+  [MENU_COMMAND.splitDown, 'Terminals', 'Split down', 'Alt+Shift+-'],
   ['suggestions', 'Terminals', 'Command suggestions at the prompt', 'Ctrl+Shift+Space'],
+  ['selectAll', 'Terminals', 'Select all text', 'Ctrl+Shift+A'],
   ['broadcastWorkspace', 'Terminals', 'Broadcast input to the workspace (on / off)', 'Ctrl+Shift+I'],
-  ['newWorkspace', 'Workspaces', 'New workspace', 'Ctrl+Shift+N'],
-  ['toggleSidebar', 'Workspaces', 'Show or hide the sidebar', 'Ctrl+Shift+B'],
+  [MENU_COMMAND.newWorkspace, 'Workspaces', 'New workspace', 'Ctrl+Shift+N'],
+  [MENU_COMMAND.toggleSidebar, 'Workspaces', 'Show or hide the sidebar', 'Ctrl+Shift+B'],
   ['nextNeedingMe', 'Agents', 'Next terminal that needs you', 'Ctrl+Shift+J'],
-  ['inbox', 'Agents', 'Open the notification center', 'Ctrl+Shift+A'],
+  [MENU_COMMAND.inbox, 'Agents', 'Open the notification center', 'Ctrl+Alt+A'],
   ['agentChanges', 'Agents', 'Show the last file the agent changed here (turn on in Change preview)', 'Ctrl+Shift+D'],
-  ['search', 'App', 'Search terminals, history and output', 'Ctrl+Shift+F'],
+  [MENU_COMMAND.search, 'App', 'Search terminals, history and output', 'Ctrl+Shift+F'],
   ['commandHistory', 'App', 'Command history (failed, in:folder)', 'Ctrl+Shift+H'],
   ['previousPrompt', 'App', 'Previous prompt', 'Ctrl+Shift+Up'],
   ['nextPrompt', 'App', 'Next prompt', 'Ctrl+Shift+Down'],
   ['hints', 'App', 'Hints: open a link, copy a path or hash', 'Ctrl+Shift+E'],
   ['scratch', 'App', 'Floating scratch terminal', 'Ctrl+Shift+`'],
-  ['notepad', 'App', 'Notepad', 'Ctrl+Shift+M'],
-  ['todo', 'App', 'To do', 'Ctrl+Shift+K'],
-  ['schedules', 'App', 'Schedules', 'Ctrl+Shift+Y'],
+  [MENU_COMMAND.notepad, 'App', 'Notepad', 'Ctrl+Shift+M'],
+  [MENU_COMMAND.todo, 'App', 'To do', 'Ctrl+Shift+K'],
+  [MENU_COMMAND.schedules, 'App', 'Schedules', 'Ctrl+Shift+Y'],
   ['clips', 'App', 'Clipboard', 'Ctrl+Shift+X'],
   ['snippets', 'App', 'Snippets and tasks', 'Ctrl+Shift+P'],
-  ['files', 'App', 'File Explorer', 'Ctrl+Shift+L'],
-  ['git', 'App', 'Git: changes and history', 'Ctrl+Shift+G'],
+  [MENU_COMMAND.files, 'App', 'File Explorer', 'Ctrl+Shift+L'],
+  [MENU_COMMAND.git, 'App', 'Git: changes and history', 'Ctrl+Shift+G'],
   ['goTo', 'App', 'Go to a workspace, folder, closed terminal or SSH host', 'Ctrl+Shift+O'],
-  ['settings', 'App', 'Settings', 'Ctrl+,'],
+  [MENU_COMMAND.settings, 'App', 'Settings', 'Ctrl+,'],
 ]);
 
-/** The ids, for the code that runs them (main.js) and the panels that close with their own keys. */
+/** The ids, for the code that runs them (keycommands.js) and the panels that close with their own keys. */
 export const KEY_ID = Object.freeze(Object.fromEntries(KEYMAP.map(([id]) => [id, id])));
 
 /**
@@ -69,7 +73,12 @@ export const FIXED = Object.freeze([
   ['Switch to workspace 1–9', 'Ctrl Alt 1–9', /^Ctrl\+Alt\+[1-9]$/],
   ['Next / previous workspace', 'Ctrl Tab / Ctrl Shift Tab', /^Ctrl\+(Shift\+)?Tab$/],
   ['Next / previous tab in a group', 'Ctrl PageDown / Ctrl PageUp', /^Ctrl\+Page(Up|Down)$/],
-  ['Move focus between panes', 'Alt ←↑→↓', /^Alt\+(Left|Right|Up|Down)$/],
+  ['Move focus between panes', mac ? 'Cmd Alt ←→ / Alt ↑↓' : 'Alt ←↑→↓', /^Alt\+(Left|Right|Up|Down)$/],
+  ...(mac ? /** @type {const} */ ([
+    ['A word back / forward, select with Shift', 'Alt ← / Alt →', /^$/],
+    ['The line\'s start / end, select with Shift', 'Cmd ← / Cmd →', /^$/],
+    ['Delete the word / the line before the cursor', 'Alt Backspace / Cmd Backspace', /^$/],
+  ]) : []),
   ['Copy / paste', 'Ctrl C / Ctrl V / Ctrl Shift C / Ctrl Shift V', /^Ctrl\+(Shift\+)?[CV]$|^(Ctrl|Shift)\+Insert$/],
   ['Bigger / smaller text, reset', 'Ctrl + / Ctrl - / Ctrl 0', /^Ctrl\+[=\-0]$/],
   ['Next terminal that needs you, from any app (turn on in Notifications)', 'Ctrl Alt J', /^Ctrl\+Alt\+J$/],

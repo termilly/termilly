@@ -10,21 +10,25 @@
 
 import { PAGE, HOST } from './protocol.js';
 import { send, sendWithFiles, onHost, platform, droppedPaths, PLATFORM } from './host.js';
-import { state, on, persist, tabTitle, wsById, isSsh, isRemote, profileOf, EVENTS } from './store.js';
+import { state, on, persist, tabTitle, isSsh, isRemote, profileOf, EVENTS } from './store.js';
 import { focusedTab, newTab } from './panes.js';
 import { scheduleFit, typePaths } from './terminals.js';
 import { escapeHtml, ICONS } from './ui.js';
 import { modal, confirmDialog, CONFIRM_DIALOG } from './dialogs.js';
-import { byId, field, targetOf, dockRight, titleIconHtml, WORKSPACE_ID, PATH_DRAG, DOCK_GRIP } from './dom.js';
+import { byId, field, targetOf, dockRight, titleIconHtml, WORKSPACE_ID, PATH_DRAG, SERVER_PATHS, DOCK_GRIP } from './dom.js';
 import { showMenu, SEPARATOR } from './popups.js';
 import { showChange } from './preview.js';
 import { pathActions } from './actions.js';
-import { FILE_OP, FOLDER_PATH, PROFILE_SOURCE } from './constants.js';
+import { FILE_OP, FOLDER_PATH, PROFILE_SOURCE, SETTING_VALUES } from './constants.js';
 import { parentOf, isInside, DRIVE_ICON, DRIVES_NAME, folderName, sizeText, hasFiles, shellFolderOf, folderOf, placeOf, sameMachine, isWsl, wslPath, wslDistroOf, shellPathOf } from './filepaths.js';
 import { rootOf, childPath, signHtml, indentRows, readFolders, pathDown } from './foldertree.js';
 import { planCopy, planInto } from './copyto.js';
 import { JOB_KIND, FILE_MANAGER, BIN, newRequestId, startJob, expectJob } from './filejobs.js';
 import { systemClipboard } from './sysclipboard.js';
+import { entryIconHtml, opensInNotepad } from './fileicons.js';
+import { fileStartItems } from './teamstartentry.js';
+import { openInNotepad } from './notepad.js';
+import { SIDEBAR_DOCK } from './sidebardock.js';
 
 /** @typedef {import('./foldertree.js').FileEntry} FileEntry */
 /** @typedef {import('./foldertree.js').TreeNode} TreeNode */
@@ -253,11 +257,14 @@ function follow(tab) {
     <div class="${DOCK_GRIP}" title="Drag to resize"></div>
     <div class="files-head">
       ${titleIconHtml(filesButton)}
-      <span class="files-title">Files · ${escapeHtml(tabTitle(tab))}</span>
-      <span class="files-tools"><button class="pane-btn" data-files="${FILES_ACTION.close}" title="Close">${ICONS.close}</button></span>
+      ${titleHtml(tab)}
+      <span class="files-tools"><button class="pane-btn" data-files="${FILES_ACTION.close}" title="Close">${ICONS.closeWindow}</button></span>
     </div>
     <div class="files-none">${escapeHtml(whyNoFiles(tab))}</div>`;
 }
+
+/** The panel's title, and the terminal whose files it shows. @param {Tab} tab */
+const titleHtml = tab => `<span class="files-title">Files <span class="files-ws" data-files-of>${escapeHtml(tabTitle(tab))}</span></span>`;
 
 /** Why a terminal's files can't be shown here. @param {Tab} tab */
 function whyNoFiles(tab) {
@@ -333,7 +340,7 @@ function rowHtml(r, i) {
   const node = v.nodes.get(r.path);
   const has = e.isDirectory && (r.dir === FOLDER_PATH.drives || !!v.nodes.get(/** @type {string} */ (r.dir))?.folders.find(f => f.name === e.name)?.hasFolders || !!node?.entries?.length || !!v.search?.nodes.has(r.path));
   const drive = e.label != null;
-  const name = drive ? `${DRIVE_ICON}${escapeHtml(`${e.label} (${e.name.replace(/\\$/, '')})`)}` : `${e.isDirectory ? '📁' : '📄'} ${escapeHtml(e.name)}`;
+  const name = drive ? `${DRIVE_ICON}${escapeHtml(`${e.label} (${e.name.replace(/\\$/, '')})`)}` : `${entryIconHtml(e, isOpen(v, r.path))}${escapeHtml(e.name)}`;
   const title = drive ? e.modified : [e.permissions, e.modified].filter(Boolean).join(' · ');
   return `
   <div class="${cls}" data-i="${i}" data-depth="${r.depth}" draggable="true" title="${escapeHtml(title)}">
@@ -441,7 +448,6 @@ function render() {
   const target = targetDir();
   // Folders open below the top level: the button folds them all; else it opens the tree to the shell's folder.
   const folded = view.open.size <= 1;
-  const ws = wsById(tab.wsId)?.name;
   // Drawn again while typing (a folder read comes in): the search box keeps the caret.
   const typing = /** @type {HTMLInputElement | null} */ (document.activeElement?.closest(SEARCH) ?? null);
   const caret = typing?.selectionStart ?? null;
@@ -449,12 +455,12 @@ function render() {
     <div class="${DOCK_GRIP}" title="Drag to resize"></div>
     <div class="files-head">
       ${titleIconHtml(filesButton)}
-      <span class="files-title">Files · ${escapeHtml(tabTitle(tab))}${ws ? ` <span class="files-ws">${escapeHtml(ws)}</span>` : ''}</span>
+      ${titleHtml(tab)}
       <span class="files-tools">
         <button class="pane-btn" data-files="${FILES_ACTION.refresh}" title="Refresh">${REFRESH_ICON}</button>
         <button class="pane-btn" data-files="${FILES_ACTION.mkdir}" title="New folder in the folder selected"${target ? '' : ' disabled'}>${ICONS.plus}</button>
         <button class="pane-btn" data-files="${FILES_ACTION.fold}" title="${folded ? 'Open the folders to the shell’s folder' : 'Collapse all folders'}">${folded ? EXPAND_ICON : COLLAPSE_ICON}</button>
-        <button class="pane-btn" data-files="${FILES_ACTION.close}" title="Close">${ICONS.close}</button>
+        <button class="pane-btn" data-files="${FILES_ACTION.close}" title="Close">${ICONS.closeWindow}</button>
       </span>
     </div>
     <div class="files-bar">
@@ -693,13 +699,33 @@ function terminalItems(tab, items) {
 const copyText = text => systemClipboard().writeText(text);
 
 /**
- * Opens what was double-clicked: a folder (or drive) opens or closes, a file here shows in the preview.
+ * Whether the Notepad can open the view's files: this computer's (WSL's too, reached from here), not a server's or a
+ * paired computer's, whose paths would name a file here.
+ * @param {FilesView} v
+ */
+const notepadReaches = v => !v.server && !v.tab.pcFiles;
+
+/**
+ * Opens a file: a text file in the Notepad when it can reach it (the preview when it can't take it), others in the
+ * preview.
+ * @param {FilesView} v
+ * @param {string} path
+ * @param {string} name
+ */
+function openFile(v, path, name) {
+  const preview = () => showChange(v.tab, path);
+  if (notepadReaches(v) && opensInNotepad(name)) openInNotepad(path, preview);
+  else preview();
+}
+
+/**
+ * Opens what was double-clicked: a folder (or drive) opens or closes, a file here opens (openFile).
  * @param {Row} r
  */
 function openRow(r) {
   if (!view) return;
   if (!r.entry || r.entry.isDirectory) toggle(r.path);
-  else if (!view.server) showChange(view.tab, r.path);
+  else if (!view.server) openFile(view, r.path, r.entry.name);
 }
 
 /** The row an event is on, and its index. @param {Event} e */
@@ -813,10 +839,12 @@ panel.addEventListener('keydown', e => {
  * @param {Row} r
  * @returns {import('./popups.js').MenuEntry[]}
  */
-function itemMenu(v, r) {
+export function itemMenu(v, r) {
   const e = /** @type {FileEntry} */ (r.entry);
   const open = e.isDirectory ? [{ label: v.open.has(r.path) ? 'Close folder' : 'Open', icon: ICONS.folder, action: () => toggle(r.path) }]
     : v.server ? [] : [
+      ...(notepadReaches(v) && opensInNotepad(e.name) ? [{ label: 'Open in Notepad', action: () => openFile(v, r.path, e.name) }] : []),
+      ...(notepadReaches(v) ? fileStartItems(r.path, v.tab.wsId) : []),
       { label: 'Preview', action: () => showChange(v.tab, r.path) },
       { label: 'Open in its app', action: () => operate(JOB_KIND.open, [{ name: e.name, fields: { op: FILE_OP.open, path: r.path } }]) },
     ];
@@ -955,6 +983,7 @@ panel.addEventListener('dragstart', e => {
   dragged = selected.has(r.path) ? selectedRows() : [r];
   const paths = dragged.map(x => x.path).join('\n');
   e.dataTransfer.setData(PATH_DRAG, paths);
+  if (view && !notepadReaches(view)) e.dataTransfer.setData(SERVER_PATHS, view.tab.id);
   e.dataTransfer.setData('text/plain', paths);
   e.dataTransfer.effectAllowed = COPY_EFFECT;
 });
@@ -998,7 +1027,7 @@ panel.addEventListener('drop', e => {
 // ---- Docked on the right: the terminals end where it starts; the grip on its left edge resizes it ----
 
 dockRight(panel, {
-  dockVar: '--files-dock', minWidth: MIN_WIDTH_PX, resized: scheduleFit,
+  dockVar: SIDEBAR_DOCK.files, minWidth: MIN_WIDTH_PX, resized: scheduleFit,
   dragged: width => { state.files.width = width; persist(); },
 });
 
@@ -1051,5 +1080,15 @@ function toFront() {
 }
 on(EVENTS.workspaces, () => setTimeout(toFront)); // once focus has moved
 
+// Its terminal's name changes as an agent starts or exits there, or with a rename.
+on(EVENTS.tab, tab => {
+  const name = tab && tab === (view?.tab ?? without) ? panel.querySelector('[data-files-of]') : null;
+  if (name) name.textContent = tabTitle(tab);
+});
+
 // The panel follows the focused terminal: its files, or why it has none.
 on(EVENTS.focus, toFront);
+
+// Line or Quiet (Settings › Appearance › Layout): css/fileicons.css colours the icons by it, the Copy to tree's too.
+const showFileIcons = () => { document.body.dataset.fileIcons = state.settings.interface.fileIcons ?? SETTING_VALUES.fileIcons.default; };
+on(EVENTS.settings, showFileIcons);

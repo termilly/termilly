@@ -51,7 +51,10 @@ internal static class SettingsFile
     /// The defaults, checked like a file’s would be: some only come from Normalize (Termilly’s own actions), and a
     /// first start has no file yet.
     /// </summary>
-    private static AppSettings Defaults() => new AppSettings().Normalize();
+    private static AppSettings Defaults() => DefaultsFor(OperatingSystem.IsMacOS());
+
+    /// <summary>The defaults on a system (NewInstallDefaults).</summary>
+    internal static AppSettings DefaultsFor(bool mac) => NewInstallDefaults.For(mac);
 
     /// <summary>
     /// Whether the file still names Anthropic as the provider of the AI assistant, which Termilly had until 1.1.0:

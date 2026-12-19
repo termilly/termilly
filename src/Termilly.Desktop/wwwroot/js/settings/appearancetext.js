@@ -1,25 +1,35 @@
 // @ts-check
-// Settings › Appearance › Text: the terminals' and the app's fonts, text size, how terminal text is drawn, the cursor.
+// Settings › Appearance › Text: the terminals', the agents' and the app's fonts, text size, how terminal text is drawn, the cursor.
 
 import { HOST } from '../protocol.js';
-import { onHost, sys, mac, SYSTEM_NAME } from '../host.js';
+import { onHost, sys, SYSTEM_NAME } from '../host.js';
 import { state, getSetting, GROUPS } from '../store.js';
-import { cssString, escapeHtml, ICONS, keysHtml } from '../ui.js';
-import { setSetting, updateSettings, MIN_FONT_SIZE, MAX_FONT_SIZE, MIN_ZOOM, MAX_ZOOM, ZOOM_STEP, DEFAULT_ZOOM } from '../preferences.js';
-import { row, seg, toggle, group, setRange } from './controls.js';
+import { TERM_FONT_VAR, currentTheme, THEME_BASE } from '../themes.js';
+import { cssString, ICONS } from '../ui.js';
+import { setSetting, updateSettings } from '../preferences.js';
+import { zoomStepsHtml, zoomOf, MINUS_ICON, PLUS_ICON } from '../zoomrules.js';
+import { syncZoomSteps } from '../zoomsteps.js';
+import { allowedBrightness, brightnessText, textVariables, BRIGHTNESS_TITLES } from '../textbrightness.js';
+import { terminalSampleColours } from '../terminals.js';
+import { row, seg, toggle, group } from './controls.js';
+import { cursorChoice, lineHeightChoice } from './appearancepictures.js';
 import { SECTION, body, layer } from './page.js';
 import { SETTING_VALUES } from '../constants.js';
+import { agentFontSize, setAgentFontSize, followTerminalFont } from '../agentfont.js';
 import { field, find, targetOf } from '../dom.js';
 
 /** The choices of the settings used here (C#'s SettingValues). */
-const { textSmoothing, cursorStyle } = SETTING_VALUES;
+const { textSmoothing } = SETTING_VALUES;
 
-/** The two font settings the one font list picks for: the terminals' and the app's. */
+/** The font settings the one font list picks for: the terminals', the agents' (the Chat view's) and the app's. */
 const TERMINAL_FONT = 'terminal.fontFamily';
+const AGENT_FONT = 'agents.font';
 const APP_FONT = 'interface.font';
-/** Which of the two the list is setting now. */
+/** Which of them the list is setting now. */
 let fontTarget = TERMINAL_FONT;
-/** The fonts the host found: the monospace ones (for terminals) and all of them (for the app). */
+/** Whether the font list is open (after Change) or only the picked font's sample shows; each new draw shuts it. */
+let fontListOpen = false;
+/** The fonts the host found: the monospace ones (for terminals) and all of them (for agents and the app). */
 /** @type {string[]} */
 let installedFonts = [];
 /** @type {string[]} */
@@ -27,27 +37,93 @@ let uiFonts = [];
 
 const FONT_PICKER = '.font-picker';
 const FONT_LIST = '.font-list';
+const FONT_SEARCH = '.font-search';
+/** The button under the switch: it opens the font list, and shuts it again. */
+const LIST_BUTTON = Object.freeze({ open: 'Change', shut: 'Done' });
 /** The class of the line a font list shows when nothing matches. */
 const NO_FONTS_CLASS = 'none';
 
 /**
- * Searchable font list bound to a setting (see FONT_PICKERS).
+ * Searchable font list bound to a setting (see FONT_TARGETS).
  * @param {string} key
  */
 const fontPicker = key => `
-  <div class="font-picker" data-font-setting="${key}">
+  <div class="font-picker" data-font-setting="${key}" hidden>
     <input class="field font-search" type="text" placeholder="Search fonts" spellcheck="false" autocomplete="off" aria-label="Search fonts">
     <div class="font-list" role="listbox"></div>
   </div>`;
 
+/** A step of the size buttons for text, in pixels. */
+const FONT_STEP = 1;
+/** The size buttons' tooltips with the keys that do the same, for the terminals' text. */
+const TEXT_SIZE_TITLES = { smaller: 'Smaller (Ctrl -)', larger: 'Larger (Ctrl +)' };
+/** The agents' size has no keys of its own on this page: there Ctrl + and - are the terminals'. */
+const PLAIN_SIZE_TITLES = { smaller: 'Smaller', larger: 'Larger' };
+
 /**
- * What each font picker lists. The app font can go back to the system's default ('' → null).
- * @type {Record<string, { fonts: () => string[], fallback: string, defaultLabel?: string }>}
+ * The size - and + set.
+ * @typedef {{ value: number, step: number, text: string, titles: { smaller: string, larger: string } }} Size
  */
-const FONT_PICKERS = {
-  [TERMINAL_FONT]: { fonts: () => installedFonts, fallback: 'monospace' },
-  [APP_FONT]: { fonts: () => uiFonts, fallback: 'sans-serif', defaultLabel: sys.name === SYSTEM_NAME.linux ? 'System default' : 'Windows default (Corbel)' },
+
+/**
+ * A text size, in pixels.
+ * @param {number} px
+ * @param {Size['titles']} titles
+ * @returns {Size}
+ */
+const textSize = (px, titles) => ({ value: px, step: FONT_STEP, text: `${px}px`, titles });
+
+/**
+ * What the switch picks between: the fonts the list shows, and the size and brightness in the card. The agents' font can go back to the
+ * terminals', and the app's to the system's default ('' → null; unset, its name in the note and its look in the list).
+ * @typedef {object} FontTarget
+ * @property {string} label
+ * @property {string} icon
+ * @property {() => string[]} fonts
+ * @property {string} fallback
+ * @property {{ label: string, note: string, css: string }} [unset]
+ * @property {string} [desc] beside the font's name, while it's picked
+ * @property {string} sample a few words as they look where the font is used (HTML)
+ * @property {() => Size} [size] none for the app's: Zoom is its size
+ * @property {(value: number) => void} [setSize]
+ * @property {string} brightness the setting of its text's brightness
+ * @property {(level: number) => [string, string][]} [colours] the sample's text colours at a level; else the app's
+ */
+/** @type {Record<string, FontTarget>} */
+const FONT_TARGETS = {
+  [TERMINAL_FONT]: {
+    label: 'Terminal', icon: ICONS.terminal, fonts: () => installedFonts, fallback: 'monospace',
+    sample: '<span class="font-sample-dim">~/project</span> $ git status<br>On branch main',
+    size: () => textSize(state.settings.terminal.fontSize, TEXT_SIZE_TITLES),
+    setSize: value => updateSettings(GROUPS.terminal, { fontSize: value }),
+    brightness: 'terminal.textBrightness',
+    colours: terminalSampleColours,
+  },
+  [AGENT_FONT]: {
+    label: 'Agents', icon: ICONS.agentFont, fonts: () => uiFonts, fallback: 'monospace',
+    unset: { label: 'Same as terminal', note: 'Same as terminal', css: `var(${TERM_FONT_VAR})` },
+    desc: 'Every view but Native',
+    sample: 'I read the failing test and fixed the date check.<br><span class="font-sample-dim">Edited</span> src/schedule.js <span class="font-sample-add">+4</span> <span class="font-sample-del">-2</span>',
+    size: () => textSize(agentFontSize(), PLAIN_SIZE_TITLES),
+    setSize: setAgentFontSize,
+    brightness: 'agents.textBrightness',
+  },
+  [APP_FONT]: {
+    label: 'App', icon: ICONS.appearance, fonts: () => uiFonts, fallback: 'sans-serif',
+    unset: sys.name === SYSTEM_NAME.linux
+      ? { label: 'System default', note: 'System default', css: 'var(--ui-default-font)' }
+      : { label: 'Windows default (Corbel)', note: 'Windows default', css: 'var(--ui-default-font)' },
+    sample: 'Workspaces · Settings · Notifications',
+    brightness: 'interface.textBrightness',
+  },
 };
+
+/**
+ * How a font is drawn: by its name with the target's fallback, or, for '' (unset), as what it follows.
+ * @param {FontTarget} target
+ * @param {string} font
+ */
+const fontCss = (target, font) => (font ? `"${cssString(font)}", ${target.fallback}` : target.unset?.css ?? '');
 
 /**
  * Fills each font list on the page with the fonts its search matches, each shown in itself.
@@ -56,18 +132,18 @@ const FONT_PICKERS = {
 function renderFontLists(root) {
   for (const picker of /** @type {NodeListOf<HTMLElement>} */ (root.querySelectorAll(FONT_PICKER))) {
     const key = /** @type {string} */ (picker.dataset.fontSetting);
-    const { fonts: available, fallback, defaultLabel } = FONT_PICKERS[key];
-    const query = field(picker, '.font-search').value.trim().toLowerCase();
+    const { fonts: available, unset } = FONT_TARGETS[key];
+    const query = field(picker, FONT_SEARCH).value.trim().toLowerCase();
     const chosen = getSetting(key);
     const fonts = !chosen || available().includes(chosen) ? available() : [chosen, ...available()];
     const options = fonts.filter(f => f.toLowerCase().includes(query))
       .map(font => /** @type {[string, string]} */ ([font, font]));
-    if (defaultLabel && defaultLabel.toLowerCase().includes(query)) options.unshift(['', defaultLabel]);
+    if (unset?.label.toLowerCase().includes(query)) options.unshift(['', unset.label]);
     find(picker, FONT_LIST).replaceChildren(...options.map(([font, label]) => {
       const option = document.createElement('button');
       option.className = 'font-option';
       option.dataset.font = font;
-      option.style.fontFamily = font ? `"${cssString(font)}", ${fallback}` : 'var(--ui-default-font)';
+      option.style.fontFamily = fontCss(FONT_TARGETS[key], font);
       option.textContent = label;
       option.insertAdjacentHTML('beforeend', '<svg class="check" viewBox="0 0 12 12"><path d="M2.5 6.5l2.5 2.5 4.5-5.5"/></svg>');
       return option;
@@ -83,12 +159,12 @@ function renderFontLists(root) {
 }
 
 /**
- * Points the font list at the terminals' font or the app's, keeping the search text.
+ * Points the font list at one of the fonts (FONT_TARGETS), keeping the search text.
  * @param {string} key
  */
 function showFontTarget(key) {
   fontTarget = key;
-  syncFonts(body); // the size beside it is the one of what it picks now
+  syncFonts(body); // the card's size and brightness are now the ones of what it picks
   const picker = /** @type {HTMLElement | null} */ (body.querySelector(FONT_PICKER));
   if (!picker) return;
   picker.dataset.fontSetting = key;
@@ -105,19 +181,12 @@ function revealChosenFonts() {
 }
 
 /**
- * The text size, the chosen fonts, which font the list sets, and the note naming both.
+ * The text size, the chosen fonts, which font the list sets, and the note naming them all.
  * @param {HTMLElement} root
  */
 function syncFonts(root) {
-  const range = /** @type {HTMLInputElement | null} */ (root.querySelector('#font-size-range'));
-  if (range) {
-    // The size of what the switch picks: the terminals' text in pixels, or the whole app (zoom) in percent.
-    const size = sizeOf();
-    Object.assign(range, { min: String(size.min), max: String(size.max), step: String(size.step) });
-    setRange(range, size.value);
-    find(root, '#font-size-value').textContent = size.text;
-    find(root, '#font-size-keys').innerHTML = size.keys;
-  }
+  syncZoomSteps(root);
+  if (root.querySelector('#font-card')) showPickedFont(root);
   for (const picker of /** @type {NodeListOf<HTMLElement>} */ (root.querySelectorAll(FONT_PICKER))) {
     const chosen = getSetting(/** @type {string} */ (picker.dataset.fontSetting)) ?? '';
     for (const option of /** @type {NodeListOf<HTMLElement>} */ (picker.querySelectorAll('.font-option'))) option.classList.toggle('selected', option.dataset.font === chosen);
@@ -127,75 +196,98 @@ function syncFonts(root) {
     b.classList.toggle('on', on);
     b.setAttribute('aria-selected', String(on));
   }
-  const note = root.querySelector('#font-target-note');
-  if (note) {
-    const terminal = escapeHtml(state.settings.terminal.fontFamily);
-    const app = escapeHtml(state.settings.interface.font ?? (sys.name === SYSTEM_NAME.linux ? 'System default' : 'Windows default'));
-    note.innerHTML = fontTarget === TERMINAL_FONT
-      ? `Terminal: <b>${terminal}</b> · App: ${app}`
-      : `App: <b>${app}</b> · Terminal: ${terminal}`;
-  }
-}
-
-/** A step of the size buttons for the terminals' text, in pixels. */
-const FONT_STEP = 1;
-
-/**
- * The size the slider sets for what the switch picks: the terminals' text (pixels; Ctrl + and -), or the whole app,
- * its text, icons and terminals together (zoom, percent; Ctrl Shift + and -).
- * @returns {{ value: number, min: number, max: number, step: number, text: string, keys: string }}
- */
-function sizeOf() {
-  if (fontTarget === TERMINAL_FONT) {
-    const { fontSize } = state.settings.terminal;
-    return { value: fontSize, min: MIN_FONT_SIZE, max: MAX_FONT_SIZE, step: FONT_STEP, text: `${fontSize}px`,
-      keys: `${keysHtml('Ctrl +')} ${keysHtml('Ctrl -')} ${keysHtml('Ctrl 0')}` };
-  }
-  const zoom = state.settings.interface.zoom ?? DEFAULT_ZOOM;
-  return { value: zoom, min: MIN_ZOOM, max: MAX_ZOOM, step: ZOOM_STEP, text: `${zoom}%`,
-    keys: `${keysHtml('Ctrl Shift +')} ${keysHtml('Ctrl Shift -')} ${keysHtml('Ctrl Shift 0')}` };
 }
 
 /**
- * Sets the size of what the switch picks.
- * @param {number} value
+ * The card under the switch: the picked font by name and a sample in it, Change or Done, its size and brightness.
+ * @param {HTMLElement} root
  */
-function setSize(value) {
-  if (fontTarget === TERMINAL_FONT) updateSettings(GROUPS.terminal, { fontSize: value });
-  else updateSettings(GROUPS.interface, { zoom: Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, value)) });
+function showPickedFont(root) {
+  const target = FONT_TARGETS[fontTarget];
+  const size = target.size?.();
+  find(root, '#font-size-row').hidden = !size;
+  if (size) {
+    find(root, '#font-size-value').textContent = size.text;
+    find(root, '#font-smaller').title = size.titles.smaller;
+    find(root, '#font-larger').title = size.titles.larger;
+  }
+  const brightness = getSetting(target.brightness) ?? 0;
+  find(root, '#font-brightness-value').textContent = brightnessText(brightness);
+  const font = getSetting(fontTarget) ?? '';
+  const name = find(root, '#font-card-name');
+  name.textContent = font || target.unset?.note || '';
+  name.style.fontFamily = fontCss(target, font);
+  find(root, '#font-card-desc').textContent = target.desc ?? '';
+  const sample = find(root, '#font-sample');
+  sample.innerHTML = target.sample;
+  sample.style.fontFamily = fontCss(target, font);
+  sample.style.fontSize = size ? `${size.value}px` : '';
+  const colours = target.colours ?? (level => textVariables(level, currentTheme().base === THEME_BASE.light));
+  for (const [name, value] of colours(brightness)) sample.style.setProperty(name, value);
+  find(root, '#font-change').textContent = fontListOpen ? LIST_BUTTON.shut : LIST_BUTTON.open;
+}
+
+/**
+ * A line in the font card: its name, then - its value + (ids for the line, the buttons and the value).
+ * @param {{ id: string, label: string, less: string, value: string, more: string, titles: Size['titles'] }} line
+ */
+const cardSteps = ({ id, label, less, value, more, titles }) => `
+          <div class="font-card-row" id="${id}">
+            <span class="font-card-label">${label}</span>
+            <div class="size-control font-size-steps">
+              <button id="${less}" title="${titles.smaller}">${MINUS_ICON}</button>
+              <span class="font-step-value" id="${value}"></span>
+              <button id="${more}" title="${titles.larger}">${PLUS_ICON}</button>
+            </div>
+          </div>`;
+
+/** Opens or shuts the font list under the picked font. */
+function toggleFontList() {
+  fontListOpen = !fontListOpen;
+  const picker = /** @type {HTMLElement | null} */ (body.querySelector(FONT_PICKER));
+  if (!picker) return;
+  picker.hidden = !fontListOpen;
+  syncFonts(body);
+  if (fontListOpen) {
+    revealChosenFonts();
+    field(picker, FONT_SEARCH).focus();
+  }
 }
 
 /** @type {import('./page.js').Section} */
 const TEXT = {
   id: SECTION.appearanceText,
   label: 'Text', tab: 'Text', parent: SECTION.appearance, icon: ICONS.appearance,
-  // One list for both fonts; the switch picks which one it sets, and the note shows both choices.
-  // The note's line has the size's keys at its right; under it the switch, with the size of what it picks.
-  html: () => group('Font', row('', '<span class="font-note-line"><span id="font-target-note"></span><span class="font-keys" id="font-size-keys"></span></span>', `
+  // The switch picks which font the card shows, with its size and brightness; one font list, shut until Change, sets it.
+  html: () => (fontListOpen = false, group('Font', row('', '', `
         <div class="font-head">
           <span class="seg font-target" role="tablist" aria-label="Font for">
-            <button data-font-target="${TERMINAL_FONT}" role="tab">${ICONS.terminal}Terminal</button>
-            <button data-font-target="${APP_FONT}" role="tab">${ICONS.appearance}App</button>
+            ${Object.entries(FONT_TARGETS).map(([key, { label, icon }]) => `<button data-font-target="${key}" role="tab">${icon}${label}</button>`).join('')}
           </span>
-          <div class="size-control">
-            <button id="font-smaller" title="Smaller"><svg viewBox="0 0 12 12"><path d="M2.5 6h7"/></svg></button>
-            <input id="font-size-range" type="range" aria-label="Size">
-            <button id="font-larger" title="Larger"><svg viewBox="0 0 12 12"><path d="M6 2.5v7M2.5 6h7"/></svg></button>
-            <span id="font-size-value"></span>
-          </div>
         </div>
-        ${fontPicker(fontTarget)}`, { stack: true, keywords: 'font family typeface terminal app size zoom bigger smaller' }))
+        <div class="font-card" id="font-card">
+          <div class="font-card-head">
+            <span class="font-card-name" id="font-card-name"></span><span class="font-card-desc" id="font-card-desc"></span>
+            <button class="btn" id="font-change">${LIST_BUTTON.open}</button>
+          </div>
+          <div class="font-sample" id="font-sample"></div>
+          ${cardSteps({ id: 'font-size-row', label: 'Size', less: 'font-smaller', value: 'font-size-value', more: 'font-larger', titles: PLAIN_SIZE_TITLES })}
+          ${cardSteps({ id: 'font-brightness-row', label: 'Brightness', less: 'font-dimmer', value: 'font-brightness-value', more: 'font-brighter', titles: BRIGHTNESS_TITLES })}
+          ${fontPicker(fontTarget)}
+        </div>`, { stack: true, keywords: 'font family typeface terminal agent agents minimal compact detailed app size bigger smaller brightness brighter dimmer softer stronger contrast intensity' })
+      + row('Zoom', 'The whole app: text, icons and terminals.',
+        `<div class="size-control font-size-steps zoom-steps">${zoomStepsHtml(zoomOf(state.settings))}</div>`, { keywords: 'zoom app size scale bigger smaller percent' })))
     + group('Terminal text',
-      row('GPU rendering', 'Smoother scrolling and fast output, drawn by the graphics card. Its text is always greyscale.',
+      row('GPU rendering', 'Drawn by the graphics card: smoother and faster. Greyscale text.',
         toggle('terminal.gpuRendering'), { keywords: 'gpu webgl renderer performance frame rate fps smooth scroll', needs: '!terminal.lowMemory' })
-      + row('Low memory', `${mac ? 'Terminals drawn' : 'Drawn'} without the graphics card: less memory, more CPU for fast output. Turns GPU rendering off. After a restart.`,
+      + row('Low memory', 'Less memory, more CPU. Turns GPU rendering off. After a restart.',
         toggle('terminal.lowMemory'), { keywords: 'memory ram vram gpu graphics card low light lean performance' })
       // ClearType is Windows' own; on Linux the desktop's font settings decide.
-      + (sys.name === SYSTEM_NAME.linux ? '' : row('Text smoothing', 'Greyscale keeps coloured text crisp; ClearType matches Windows. Without GPU rendering only.',
-        seg('terminal.textSmoothing', [[textSmoothing.grayscale, 'Greyscale'], [textSmoothing.clearType, 'ClearType']])))
-      + row('Line height', '', seg('terminal.lineHeight', [['1', '1.0'], ['1.2', '1.2'], ['1.4', '1.4'], ['1.6', '1.6']])))
+      + (sys.name === SYSTEM_NAME.linux ? '' : row('Text smoothing', 'Without GPU rendering only.',
+        seg('terminal.textSmoothing', [[textSmoothing.grayscale, 'Greyscale'], [textSmoothing.clearType, 'ClearType']]), { needs: '!terminal.gpuRendering|terminal.lowMemory' }))
+      + row('Line height', '', lineHeightChoice(), { stack: true }))
     + group('Cursor',
-      row('Style', '', seg('terminal.cursorStyle', [[cursorStyle.bar, 'Bar'], [cursorStyle.block, 'Block'], [cursorStyle.underline, 'Underline']]))
+      row('Style', '', cursorChoice(), { stack: true })
       + row('Blink', '', toggle('terminal.cursorBlink'))),
   opened: revealChosenFonts,
   drawn: renderFontLists,
@@ -203,8 +295,13 @@ const TEXT = {
   click(e) {
     const font = /** @type {HTMLElement | null} */ (targetOf(e).closest('.font-option'));
     if (font) {
-      setSetting(/** @type {string} */ (/** @type {HTMLElement} */ (font.closest(FONT_PICKER)).dataset.fontSetting),
-        font.dataset.font || null);
+      const key = /** @type {string} */ (/** @type {HTMLElement} */ (font.closest(FONT_PICKER)).dataset.fontSetting);
+      if (key === AGENT_FONT && !font.dataset.font) followTerminalFont(); // its size too
+      else setSetting(key, font.dataset.font || null);
+      return true;
+    }
+    if (targetOf(e).closest('#font-change')) {
+      toggleFontList();
       return true;
     }
     const target = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-font-target]'));
@@ -212,13 +309,19 @@ const TEXT = {
       showFontTarget(/** @type {string} */ (target.dataset.fontTarget));
       return true;
     }
+    const { size, setSize, brightness } = FONT_TARGETS[fontTarget];
+    const bright = targetOf(e).closest('#font-brighter') ? 1 : targetOf(e).closest('#font-dimmer') ? -1 : 0;
+    if (bright) {
+      setSetting(brightness, allowedBrightness((getSetting(brightness) ?? 0) + bright));
+      return true;
+    }
     const by = targetOf(e).closest('#font-larger') ? 1 : targetOf(e).closest('#font-smaller') ? -1 : 0;
-    if (by) setSize(sizeOf().value + by * sizeOf().step);
-    return !!by;
+    if (!by || !size || !setSize) return false;
+    setSize(size().value + by * size().step);
+    return true;
   },
   input(e) {
     if (targetOf(e).classList.contains('font-search')) renderFontLists(body);
-    if (targetOf(e).id === 'font-size-range') setSize(Number(/** @type {HTMLInputElement} */ (e.target).value));
   },
 };
 

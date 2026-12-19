@@ -42,6 +42,9 @@ internal static class ClaudeToolLine
         public const string Type = "type";
         public const string Content = "content";
         public const string Stdout = "stdout";
+        public const string Stderr = "stderr";
+        public const string OldStart = "oldStart";
+        public const string NewStart = "newStart";
         public const string Interrupted = "interrupted";
         public const string Code = "code";
         public const string Create = "create";
@@ -50,6 +53,8 @@ internal static class ClaudeToolLine
         public const string Answers = "answers";
     }
 
+    /// <summary>How Claude Code starts what a command that failed printed; the line says it already.</summary>
+    private const string ExitCode = "Exit code ";
     private const string McpSeparator = "__";
     /// <summary>An HTTP status from here on is an error.</summary>
     private const int HttpErrors = 400;
@@ -110,6 +115,33 @@ internal static class ClaudeToolLine
         };
         return new CompactLine(id, CompactKinds.Tool, call.Subject, verb, detail ?? CompactText.Done, Questions: call.Questions);
     }
+
+    /// <summary>What's under the line once the result is in: a command's output, an edit's changes; null for other tools.</summary>
+    /// <param name="took">How long it ran, as the view says it.</param>
+    public static CompactStep? Step(ClaudeCall call, JsonObject? details, string output, bool failed, string? took) => call.Name switch
+    {
+        ClaudeTools.Bash or ClaudeTools.PowerShell => CompactSteps.Command(call.Command, call.Subject, failed ? AfterExitCode(output) : Printed(details) ?? output, took),
+        ClaudeTools.Edit or ClaudeTools.MultiEdit or ClaudeTools.NotebookEdit when !failed => CompactSteps.Edit(PatchLines(details)),
+        ClaudeTools.Write when !failed => CompactSteps.Edit(details?[Details.Type].AsText() == Details.Create
+            ? CompactSteps.Added(details[Details.Content].AsText())
+            : PatchLines(details)),
+        _ => null,
+    };
+
+    /// <summary>What a command printed, its errors after the rest; null when the transcript doesn't keep it apart.</summary>
+    private static string? Printed(JsonObject? details)
+    {
+        var (printed, errors) = (details?[Details.Stdout].AsText(), details?[Details.Stderr].AsText());
+        return string.IsNullOrEmpty(errors) ? printed : string.IsNullOrEmpty(printed) ? errors : $"{printed.TrimEnd('\n')}\n{errors}";
+    }
+
+    private static string AfterExitCode(string output) =>
+        output.StartsWith(ExitCode, StringComparison.Ordinal) ? output.IndexOf('\n') is var at and >= 0 ? output[(at + 1)..] : "" : output;
+
+    /// <summary>The patch Claude Code keeps of an edit, as a unified diff's lines.</summary>
+    private static IEnumerable<string> PatchLines(JsonObject? details) => (details?[Details.StructuredPatch] as JsonArray ?? []).OfType<JsonObject>()
+        .SelectMany(h => ((h[Details.Lines] as JsonArray)?.Select(l => l.AsText()).OfType<string>() ?? [])
+            .Prepend(CompactSteps.Hunk(h[Details.OldStart].AsLong() ?? 1, h[Details.NewStart].AsLong() ?? 1)));
 
     private static string In(string what, string where) => string.IsNullOrEmpty(where) ? what : $"{what} in {where}";
 
@@ -220,4 +252,8 @@ internal static class ClaudeToolLine
 }
 
 /// <summary>A Claude Code tool call waiting for its result: its tool, its line's verb and subject, and what its result is read with.</summary>
-internal sealed record ClaudeCall(string Name, string Verb, string Subject, string? Command, string? Progress, IReadOnlyList<CompactQuestion>? Questions = null);
+internal sealed record ClaudeCall(string Name, string Verb, string Subject, string? Command, string? Progress, IReadOnlyList<CompactQuestion>? Questions = null)
+{
+    /// <summary>When Claude called it: what it waited for the user's OK counts in the time it took, as the transcript doesn't tell them apart.</summary>
+    public DateTimeOffset? At { get; init; }
+}
