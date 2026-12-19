@@ -17,19 +17,21 @@ public sealed class NewInstallDefaultsTests : IDisposable
     private string SettingsPath => Path.Combine(_dir, "settings.json");
 
     [Fact]
-    public void Terminals_start_at_12px_with_ClearType_and_without_the_five_hour_limit()
+    public void Terminals_start_at_12px_with_ClearType_and_the_five_hour_limit()
     {
         var terminal = SettingsFile.Load(SettingsPath).Terminal;
-        Assert.Equal((12.0, SettingValues.TextSmoothing.ClearType, false), (terminal.FontSize, terminal.TextSmoothing, terminal.StatusFiveHour));
+        Assert.Equal((12.0, SettingValues.TextSmoothing.ClearType, true), (terminal.FontSize, terminal.TextSmoothing, terminal.StatusFiveHour));
     }
 
     [Fact]
-    public void The_window_starts_in_Graphite_with_joined_panels()
+    public void The_window_starts_in_Light_as_setup_does_with_joined_panels_and_Minimal_in_a_dock()
     {
         var look = SettingsFile.Load(SettingsPath).Interface;
+        Assert.Equal("light", NewInstallDefaults.WindowsTheme);
         Assert.Equal(
-            (NewInstallDefaults.WindowsTheme, SettingValues.PaneNames.Hover, SettingValues.TabMark.Joined, false, SettingValues.MinimizeTo.Tray),
+            (NewInstallDefaults.WindowsTheme, SettingValues.PaneNames.Line, SettingValues.TabMark.Joined, false, SettingValues.MinimizeTo.Tray),
             (look.Theme, look.PaneNames, look.TabMark, look.PanelGaps, look.MinimizeTo));
+        Assert.Equal((SettingValues.MinimalButtons.Dock, SettingValues.WorkspaceMark.Name), (look.MinimalButtons, look.WorkspaceMark));
     }
 
     [Fact]
@@ -57,8 +59,9 @@ public sealed class NewInstallDefaultsTests : IDisposable
         Assert.Equal((SettingValues.AgentView.Custom, ViewPicks.WithoutSteps), (agents.OpenIn, agents.CustomView.All));
         Assert.Equal((NewInstallDefaults.AgentFont, null), (agents.Font, agents.FontSize));
         Assert.Equal(
-            (SettingValues.AgentLine.Off, SettingValues.CostDisplay.Off, SettingValues.AfterMerge.RemoveBranch, SettingValues.AskView.Steps),
-            (agents.Line, agents.CostDisplay, agents.AfterMerge, agents.AskView));
+            (SettingValues.AgentLine.Off, SettingValues.CostDisplay.Off, SettingValues.AfterMerge.Keep, SettingValues.AskView.Command, 12),
+            (agents.Line, agents.CostDisplay, agents.AfterMerge, agents.AskView, agents.WorktreeLimit));
+        Assert.True(SettingsFile.Load(SettingsPath).Changes.Wrap);
     }
 
     [Fact]

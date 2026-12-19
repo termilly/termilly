@@ -8,13 +8,14 @@ namespace Termilly.Desktop;
 /// </summary>
 internal static class NewInstallDefaults
 {
-    /// <summary>js/themes.js's Graphite, what a new installation on Windows starts in.</summary>
-    internal const string WindowsTheme = "graphite";
+    /// <summary>js/themes.js's Light, what a new installation on Windows starts in: the look setup has.</summary>
+    internal const string WindowsTheme = "light";
     /// <summary>The font of the agents' Chat: a family Termilly brings (the repository's fonts folder of this name).</summary>
     internal const string AgentFont = "JetBrains Mono NL";
     private const int BackgroundDim = 54;
     private const int BackgroundBlur = 5;
     private const int SoundVolume = 70;
+    private const int WorktreeLimit = 12;
 
     /// <summary>
     /// The defaults on a system. A Mac keeps the fonts it had before Geist became the default: the system's own for the
@@ -33,6 +34,7 @@ internal static class NewInstallDefaults
             Agents = Agents(plain.Agents),
             Phone = plain.Phone with { Alerts = SettingValues.PhoneAlerts.Away, PcSize = SettingValues.PcSize.Fit },
             Clips = plain.Clips with { OtherApps = false },
+            Changes = plain.Changes with { Wrap = true },
         };
         return mac
             ? defaults with
@@ -47,20 +49,23 @@ internal static class NewInstallDefaults
     {
         FontSize = TerminalSettings.NewInstallFontSize,
         TextSmoothing = SettingValues.TextSmoothing.ClearType,
-        StatusFiveHour = false,
     };
 
-    /// <summary>Workspaces start without colour dots and tree lines, with the full row highlighted; panels joined.</summary>
+    /// <summary>
+    /// Workspaces start without colour dots and tree lines, with the full row highlighted and the open one's name in the
+    /// accent colour; panels joined; Minimal's buttons in a floating dock.
+    /// </summary>
     private static InterfaceSettings Interface(InterfaceSettings plain) => plain with
     {
         Theme = OperatingSystem.IsWindows() ? WindowsTheme : plain.Theme,
-        PaneNames = SettingValues.PaneNames.Hover,
         TabMark = SettingValues.TabMark.Joined,
         PanelGaps = false,
         MinimizeTo = SettingValues.MinimizeTo.Tray,
         WorkspaceDots = false,
         TreeLines = false,
         SidebarMark = SettingValues.SidebarMark.Row,
+        WorkspaceMark = SettingValues.WorkspaceMark.Name,
+        MinimalButtons = SettingValues.MinimalButtons.Dock,
     };
 
     private static BackgroundSettings Background(BackgroundSettings plain) => plain with
@@ -80,7 +85,7 @@ internal static class NewInstallDefaults
         SoundVolume = SoundVolume,
     };
 
-    /// <summary>Agents open in Custom showing what is said, without the steps; small terminals; the dot while working.</summary>
+    /// <summary>Agents open in Custom showing what is said, without the steps; small terminals; up to 12 worktrees.</summary>
     private static AgentSettings Agents(AgentSettings plain) => plain with
     {
         OpenIn = SettingValues.AgentView.Custom,
@@ -88,8 +93,7 @@ internal static class NewInstallDefaults
         ViewStyle = SettingValues.AgentStyle.Terminals,
         Line = SettingValues.AgentLine.Off,
         CostDisplay = SettingValues.CostDisplay.Off,
-        AfterMerge = SettingValues.AfterMerge.RemoveBranch,
-        AskView = SettingValues.AskView.Steps,
+        WorktreeLimit = WorktreeLimit,
         Font = AgentFont,
     };
 }
