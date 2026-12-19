@@ -49,7 +49,7 @@ test('the page scrolling itself (no element) is left alone', () => {
 
 test('one scrollbar for the whole app: the terminal\'s thumb, shown under the mouse and while it scrolls', () => {
   const css = readCss('scrollbars.css');
-  assert.match(css, /:is\(:hover, \.scrolling\)::-webkit-scrollbar-thumb \{[^}]*var\(--term-scroll-thumb/);
+  assert.match(css, /:is\(:hover, \.scrolling(?:, \.pointed)?\)::-webkit-scrollbar-thumb \{[^}]*var\(--term-scroll-thumb/);
   assert.match(css, /::-webkit-scrollbar \{[^}]*width: var\(--scroll-width\)/);
   assert.match(readCss('../app.css'), /@import url\("css\/base\.css"\);\s*@import url\("css\/scrollbars\.css"\);/);
 });

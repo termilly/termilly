@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { APP_MENU } from '../../src/Termilly.Desktop/wwwroot/js/appmenurules.js';
 
 test('the rows are the ones asked for, in their order', () => {
-  assert.deepEqual(APP_MENU.map(row => row.label), ['Settings', 'Open an issue', 'Docs', 'Changelog', 'GitHub', 'Gift a star', 'Social', 'Check for an update']);
+  assert.deepEqual(APP_MENU.map(row => row.label), ['Settings', 'Open an issue', 'Docs', 'Changelog', 'GitHub', 'Star Termilly', 'Social', 'Check for an update']);
 });
 
 /** Social's rows. */

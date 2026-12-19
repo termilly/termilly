@@ -186,8 +186,10 @@ test('a shell picked before the conversations are searched stays picked when an 
 /** A row as an event's target. @param {number} index */
 const rowAt = index => ({ closest: () => ({ dataset: { index: String(index) } }) });
 
-test('a click shows a row in the preview and hovering doesn\'t; a double-click opens it', () => {
+test('a click shows a row in the preview and hovering doesn\'t; a double-click opens it', async () => {
   open('', { filter: PALETTE_VIEW.closed, entries: CLOSED });
+  // An agent's preview is drawn once its conversation is read (palette.js renderPreview).
+  await reply(PAGE.conversationsClosed, HOST.conversationsOfclosed, found);
   const list = globalThis.document.getElementById('pal-results');
   const title = () => /pv-title">.*?(paste|never-asked|shell|server) /s.exec(text('pal-preview'))?.[1];
   list.dispatch('click', { target: rowAt(0) });
