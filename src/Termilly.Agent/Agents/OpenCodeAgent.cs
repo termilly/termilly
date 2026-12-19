@@ -9,12 +9,15 @@ namespace Termilly.Agent;
 /// state as its own; OpenCode leaves them out by itself in other apps of many terminals. What the user set themselves, in
 /// OpenCode's config or in the same variable, stays. A session (OpenCode itself, mini or run) also gets Termilly's MCP
 /// server, in its config variable, and runs on a server of its own (--standalone): OpenCode's shared background service
-/// reads no variable of a terminal's.
+/// reads no variable of a terminal's. An OpenCode older than that option (OpenCodeOptions) runs its sessions on a server
+/// of its own anyway, so it starts without it.
 /// </summary>
 /// <param name="variable">Reads an environment variable.</param>
 /// <param name="read">Reads a file; null when there's none.</param>
 /// <param name="guides">Writes the guides this terminal's agent starts with to a file; null when there are none.</param>
-internal sealed class OpenCodeStarter(Func<string, string?> variable, Func<string, string?> read, Func<AgentLaunch, string?> guides) : IAgentStarter
+/// <param name="knowsStandalone">Whether the OpenCode at a path knows --standalone (unknown: it does).</param>
+internal sealed class OpenCodeStarter(Func<string, string?> variable, Func<string, string?> read, Func<AgentLaunch, string?> guides,
+    Func<AgentLaunch, string, bool>? knowsStandalone = null) : IAgentStarter
 {
     /// <summary>OpenCode's variable for settings of its interface, which go over those in its file.</summary>
     internal const string Settings = "OPENCODE_CLI_CONFIG_CONTENT";
@@ -30,7 +33,8 @@ internal sealed class OpenCodeStarter(Func<string, string?> variable, Func<strin
     private static readonly JsonDocumentOptions Jsonc = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
 
     /// <summary>The one the helper uses: this process's variables and the user's files.</summary>
-    public static OpenCodeStarter ForThisUser() => new(Environment.GetEnvironmentVariable, ReadFile, GuidesFile.Write);
+    public static OpenCodeStarter ForThisUser() => new(Environment.GetEnvironmentVariable, ReadFile, GuidesFile.Write,
+        (launch, program) => OpenCodeOptions.ForThisUser(launch.Settings).KnowsStandalone(program));
 
     /// <summary>OpenCode's variable for its config, laid over its files.</summary>
     internal const string Config = "OPENCODE_CONFIG_CONTENT";
@@ -46,7 +50,8 @@ internal sealed class OpenCodeStarter(Func<string, string?> variable, Func<strin
         "service", "reload", "machine", "pair", "serve",
     ];
 
-    public IReadOnlyList<string> Arguments(AgentLaunch launch) => GetsServer(launch) ? [Standalone] : [];
+    public IReadOnlyList<string> Arguments(AgentLaunch launch) =>
+        GetsServer(launch) && (launch.Agent is not { } program || knowsStandalone?.Invoke(launch, program) != false) ? [Standalone] : [];
 
     public IReadOnlyDictionary<string, string> Variables(AgentLaunch launch)
     {
