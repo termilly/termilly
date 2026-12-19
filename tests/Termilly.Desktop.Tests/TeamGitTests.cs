@@ -235,8 +235,9 @@ public sealed class TeamGitTests : IDisposable
             inIt.WaitForExit();
         }
 
-        _git.RemoveLeftover(folder);
-
+        // Windows can hold the folder a moment after the process is gone (its handle, a virus scan): the run tries again
+        // later, so the test does too.
+        Assert.True(SpinWait.SpinUntil(() => !_git.RemoveLeftover(folder), TimeSpan.FromSeconds(10)));
         Assert.False(Directory.Exists(folder));
     }
 
