@@ -47,7 +47,7 @@ import { wireLineInfo, resetLineInfo } from './lineinfo.js';
 import { wireScrollToEnd } from './scrolltoend.js';
 import { systemClipboard } from './sysclipboard.js';
 import { textOfBase64 } from './util.js';
-import { quiet, quietUntilFirstOutput } from './outputquiet.js';
+import { quiet, quietUntilFirstOutput, promptShown, TYPED_QUIET_MS } from './outputquiet.js';
 import { kittyReader, kittyQueryReply, NOTICE } from './kittynotify.js';
 import { wireAgentColors } from './agentcolors.js';
 import { programReported, programLeft, agentLeft } from './agentstatus.js';
@@ -1000,6 +1000,7 @@ function runPendingCommand(tab) {
   // stays known here (for the next start) until its program exits.
   if (!resuming || agentKind(start.resumeKind).hookAtStart) start.resumeSession = null;
   send(PAGE.input, { id: tab.id, data: `${command}\r` });
+  quiet(tab, TYPED_QUIET_MS);
   if (resuming && tab.resuming) resumeStep(tab.id, 'command typed');
   if (resuming || tab.resuming) resumeTyped(tab, command); // a resume's typed again if it didn't take
 }
@@ -1011,6 +1012,7 @@ function runPendingCommand(tab) {
  */
 function shellMark(tab, data) {
   const mark = data[0];
+  if (mark === 'A' || mark === 'B') promptShown(tab);
   if (tab.resuming && !tab.resuming.prompted && (mark === 'A' || mark === 'B')) {
     tab.resuming.prompted = true;
     resumeStep(tab.id, 'shell at its prompt');

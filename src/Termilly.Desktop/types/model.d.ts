@@ -328,8 +328,8 @@ interface Tab {
   progress?: { state: number; percent: number } | null;
   /** Output until then isn't news (js/outputquiet.js). */
   quietUntil?: number;
-  /** A starting shell that has printed nothing yet: its first output starts the start-up's quiet (js/outputquiet.js). */
-  startingQuiet?: boolean;
+  /** A starting shell, quiet until its first prompt: waiting for its first output, then for the prompt (js/outputquiet.js). */
+  starting?: string;
   /** How many replays of a kept shell's missed output xterm is still drawing: old news, not answered (js/main.js). */
   replaying?: number;
   /** Its shell ended (and it waits for a key to start again). */
