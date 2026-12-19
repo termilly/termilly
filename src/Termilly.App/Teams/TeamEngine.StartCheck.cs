@@ -85,8 +85,9 @@ internal sealed partial class TeamEngine
             return;
         }
         underWay.Stop.Cancel();
-        // Only the check itself is waited for: what follows it needs the lock held here.
-        Task.WhenAny(underWay.Work, Task.Delay(StopTime)).GetAwaiter().GetResult();
+        // Only the check itself is waited for: what follows it needs the lock held here. How it ended (done, failed or
+        // stopped) doesn't matter, so its continuation is waited on, which never throws; no timer outlives it (CA2027).
+        underWay.Work.ContinueWith(static _ => { }, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default).Wait(StopTime);
     }
 
     /// <summary>Check again, after you put something right: only while what to do about it isn't decided.</summary>
