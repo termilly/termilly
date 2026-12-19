@@ -2,7 +2,7 @@
 // The Workspaces bar's Filter and Groups menus stay open while things are ticked in them, until a click outside, Escape
 // or their own button.
 // Run with: npm run e2e (on Linux, under Xvfb; see tests/e2e/harness.mjs).
-// Covers: js/sidebarbar.js js/popups.js
+// Covers: js/sidebarbar.js js/popups.js css/sidebargroups.css
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { startApp } from './harness.mjs';

@@ -552,13 +552,16 @@ export const runningBackground = tab => runningTasks(tab) + runningAgents(tab);
  */
 export const counted = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
+/** The words counted() puts after a count, written once so every count of a kind says it the same way. */
+export const COUNTED = Object.freeze({ agent: 'agent', task: 'task', backgroundTask: 'background task' });
+
 /**
  * What a terminal's agent waits for after its turn: its background agents and tasks.
  * @param {Tab} tab
  */
 export function waitingFor(tab) {
   const agents = runningAgents(tab), tasks = runningTasks(tab);
-  const what = [agents ? counted(agents, 'agent') : '', tasks ? counted(tasks, 'background task') : ''].filter(Boolean);
+  const what = [agents ? counted(agents, COUNTED.agent) : '', tasks ? counted(tasks, COUNTED.backgroundTask) : ''].filter(Boolean);
   return `Waiting for ${what.join(' and ')}`;
 }
 

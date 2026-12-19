@@ -26,6 +26,10 @@ internal static partial class CompactText
 
     /// <summary>What a step that worked says when there's nothing to count.</summary>
     public const string Done = "done";
+    /// <summary>What a patch line says for a file it deleted.</summary>
+    public const string Deleted = "deleted";
+    /// <summary>What a patch line says for a changed file when there are no counts to show.</summary>
+    public const string Changed = "changed";
     /// <summary>What a step that failed says when it gives no reason.</summary>
     public const string Failed = "failed";
 

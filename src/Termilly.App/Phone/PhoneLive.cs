@@ -23,7 +23,7 @@ namespace Termilly.Desktop.Phone;
 /// is on its way at a time, what the terminal prints meanwhile waits in order, and past the limit it's dropped for what
 /// the terminal shows then. A connection that takes nothing for too long is closed (the phone connects again).
 /// </summary>
-internal sealed class PhoneLive : IDisposable
+internal sealed partial class PhoneLive : IDisposable
 {
     /// <summary>The longest message a phone may send: a reply to an agent.</summary>
     private const int MaxMessage = 16 * 1024;
@@ -40,14 +40,6 @@ internal sealed class PhoneLive : IDisposable
     }
 
     private const string ShownField = "shown";
-
-    private const string ColsField = "cols";
-    private const string RowsField = "rows";
-    /// <summary>The sizes a phone may ask for (a phone's screen, from tiny text on a tablet to big text on a phone).</summary>
-    private const int MinCols = 20;
-    private const int MaxCols = 400;
-    private const int MinRows = 4;
-    private const int MaxRows = 200;
 
     private const string OpField = "op";
     private const string PaneField = "pane";
@@ -98,27 +90,6 @@ internal sealed class PhoneLive : IDisposable
         public volatile bool Shown = true;
     }
 
-    /// <summary>A terminal's size in characters.</summary>
-    public sealed record GridSize(int Cols, int Rows);
-
-    /// <summary>A phone watching a terminal: the size it asked for, which paired phone it is, and its address.</summary>
-    public sealed record Viewer(GridSize Size, string Device, string Address);
-
-    /// <summary>A terminal should take this phone's size, or (null) its own again: no phone watches it.</summary>
-    public Action<string, Viewer?>? Sized { get; set; }
-
-    /// <summary>Who has a terminal open now (the phones' and computers' names), whenever that changes.</summary>
-    public Action<string, IReadOnlyList<string>>? Watchers { get; set; }
-
-    /// <summary>A paired phone's or computer's name, by its device id: who has a terminal now.</summary>
-    public Func<string, string?>? NameOf { get; set; }
-
-    /// <summary>The released message's field with who has the terminal now (none: the PC took it back).</summary>
-    public const string ByField = "by";
-
-    /// <summary>Who has a terminal when the one that took it isn't paired by a name known here.</summary>
-    private const string SomeoneElse = "Another phone or computer";
-
     private const string TypeField = "type";
     private const string StateField = "state";
 
@@ -143,98 +114,6 @@ internal sealed class PhoneLive : IDisposable
     /// the phone's size.
     /// </summary>
     public Func<string, Task<string>>? Screen { get; set; }
-
-    /// <summary>A terminal printed something: it goes to the phones watching it with the next flush.</summary>
-    public void Output(string pane, string data)
-    {
-        if (_disposed)
-        {
-            return;
-        }
-        foreach (var phone in _phones.Values)
-        {
-            if (phone.Watching == pane)
-            {
-                Keep(phone, data);
-            }
-        }
-    }
-
-    /// <summary>Keeps output for a phone until it can go; past the limit it's dropped, for the screen instead.</summary>
-    private void Keep(Phone phone, string data)
-    {
-        lock (phone.Pending)
-        {
-            if (phone.Behind)
-            {
-                return;
-            }
-            if (phone.Pending.Length + data.Length > _limits.MaxPending)
-            {
-                phone.Pending.Clear();
-                phone.Behind = true;
-                return;
-            }
-            phone.Pending.Append(data);
-        }
-    }
-
-    private void Flush()
-    {
-        if (_disposed)
-        {
-            return;
-        }
-        foreach (var (socket, phone) in _phones)
-        {
-            if (!phone.Ready || phone.Watching is not { } pane)
-            {
-                continue;
-            }
-            string? data = null; // none: it is behind, and gets the screen
-            lock (phone.Pending)
-            {
-                if (phone.Sending || (!phone.Behind && phone.Pending.Length == 0))
-                {
-                    continue;
-                }
-                if (!phone.Behind)
-                {
-                    data = phone.Pending.ToString();
-                    phone.Pending.Clear();
-                }
-                phone.Sending = true;
-            }
-            _ = StreamAsync(socket, phone, pane, data);
-        }
-    }
-
-    /// <summary>Sends a phone its terminal's new output, or (no data: it fell behind) what the terminal shows now.</summary>
-    private async Task StreamAsync(WebSocket socket, Phone phone, string pane, string? data)
-    {
-        try
-        {
-            if (data is null)
-            {
-                await SendScreenAsync(socket, phone, pane).ConfigureAwait(false);
-            }
-            else
-            {
-                await SendAsync(socket, new JsonObject { [TypeField] = Kinds.Output, [PaneField] = pane, [DataField] = data }.ToJsonString()).ConfigureAwait(false);
-            }
-        }
-        catch (Exception e) when (e is not OutOfMemoryException)
-        {
-            CrashLog.Caught(e); // a bug: written down, as nothing awaits this
-        }
-        finally
-        {
-            lock (phone.Pending)
-            {
-                phone.Sending = false;
-            }
-        }
-    }
 
     /// <summary>A phone sent something: its device id and the message; the answer goes back to it.</summary>
     public Func<string, JsonObject, Task<JsonObject>>? Received { get; set; }
@@ -428,81 +307,6 @@ internal sealed class PhoneLive : IDisposable
         {
             phone.Ready = phone.Watching == pane;
         }
-    }
-
-    /// <summary>
-    /// The phone's size for the terminal it watches (from the size of its screen and its font); none (0) gives it up,
-    /// still watching.
-    /// </summary>
-    private void Resize(Phone phone, JsonObject message)
-    {
-        if (phone.Watching is not { } pane || message[PaneField].AsText() != pane
-            || message[ColsField].AsInt() is not { } cols || message[RowsField].AsInt() is not { } rows)
-        {
-            return;
-        }
-        if (cols <= 0 || rows <= 0)
-        {
-            Leave(phone);
-            return;
-        }
-        var size = new GridSize(Math.Clamp(cols, MinCols, MaxCols), Math.Clamp(rows, MinRows, MaxRows));
-        Release(pane, phone, NameOf?.Invoke(phone.Device) ?? SomeoneElse);
-        phone.Size = size;
-        Sized?.Invoke(pane, new Viewer(size, phone.Device, phone.Address));
-    }
-
-    /// <summary>
-    /// A phone stops watching its terminal (another one, none, or it went away): the terminal takes the size of another
-    /// phone still watching it, or its own again.
-    /// </summary>
-    private void Leave(Phone phone)
-    {
-        if (phone.Watching is not { } pane || phone.Size is null)
-        {
-            return;
-        }
-        phone.Size = null;
-        var other = _phones.Values.FirstOrDefault(p => p != phone && p.Watching == pane && p.Size is not null);
-        Sized?.Invoke(pane, other?.Size is { } size ? new Viewer(size, other.Device, other.Address) : null);
-    }
-
-    /// <summary>
-    /// The PC takes a terminal back: the phones and computers that gave it their size are told, and it has its own size
-    /// again (until one of them sends its size anew).
-    /// </summary>
-    public void TakeBack(string pane)
-    {
-        if (Release(pane, null, null))
-        {
-            Sized?.Invoke(pane, null);
-        }
-    }
-
-    /// <summary>Says who has a terminal open now (<see cref="Watchers"/>).</summary>
-    private void Tell(string? pane)
-    {
-        if (pane is null || Watchers is not { } watchers)
-        {
-            return;
-        }
-        watchers(pane, _phones.Values.Where(p => p.Watching == pane).Select(p => NameOf?.Invoke(p.Device) ?? SomeoneElse).Distinct().Order(StringComparer.CurrentCultureIgnoreCase).ToList());
-    }
-
-    /// <summary>
-    /// The phones and computers (but <paramref name="keeper"/>) that gave a terminal their size give it up, told who has
-    /// it now (<paramref name="by"/>; none: the PC). Whether there were any.
-    /// </summary>
-    private bool Release(string pane, Phone? keeper, string? by)
-    {
-        var holders = _phones.Where(p => p.Value != keeper && p.Value.Watching == pane && p.Value.Size is not null).ToList();
-        var message = new JsonObject { [TypeField] = Kinds.Released, [PaneField] = pane, [ByField] = by }.ToJsonString();
-        foreach (var (socket, phone) in holders)
-        {
-            phone.Size = null;
-            _ = SendAsync(socket, message);
-        }
-        return holders.Count > 0;
     }
 
     public void Dispose()

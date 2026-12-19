@@ -7,6 +7,7 @@ import { request } from './host.js';
 import { askGitHub, gitHubOf } from './github.js';
 import { GITHUB_ISSUE_STATE } from './constants.js';
 import { savedFill } from './teamstartadd.js';
+import { counted, COUNTED } from './store.js';
 
 /** How long the name offered for a goal may be. */
 const NAME_LENGTH = 40;
@@ -114,9 +115,6 @@ export async function checkSavedIssues(refs, root) {
   return { kept, gone: found.length - kept.length - failed, unchecked: failed };
 }
 
-/** @param {number} n @param {string} noun */
-const counted = (n, noun) => `${n} ${noun}${n === 1 ? '' : 's'}`;
-
 /** The line that says issues were left out because GitHub could not be asked; empty when it could. @param {number} unchecked */
 export const uncheckedNote = unchecked => (unchecked ? `Left out, GitHub is not available: ${counted(unchecked, 'issue')}.` : '');
 
@@ -125,10 +123,10 @@ export const uncheckedNote = unchecked => (unchecked ? `Left out, GitHub is not 
  * @param {{ tasks: number, issues: number, busy?: number }} left tasks and issues done or gone, and tasks a team has already
  */
 export function goneNote({ tasks, issues, busy = 0 }) {
-  const gone = [tasks ? counted(tasks, 'task') : '', issues ? counted(issues, 'issue') : ''].filter(Boolean);
+  const gone = [tasks ? counted(tasks, COUNTED.task) : '', issues ? counted(issues, 'issue') : ''].filter(Boolean);
   const sentences = [
     gone.length ? `Left out, as ${tasks + issues === 1 ? 'it is' : 'they are'} done or gone: ${gone.join(', ')}.` : '',
-    busy ? `Left out, as a team has ${busy === 1 ? 'it' : 'them'} already: ${counted(busy, 'task')}.` : '',
+    busy ? `Left out, as a team has ${busy === 1 ? 'it' : 'them'} already: ${counted(busy, COUNTED.task)}.` : '',
   ];
   return sentences.filter(Boolean).join(' ');
 }

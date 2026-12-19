@@ -15,6 +15,9 @@ export const CANVAS_2D = '2d';
 export const MOUSE_OVER = 'mouseover';
 /** Comes before mouseover, for what has to be there when a tooltip shows. */
 export const POINTER_OVER = 'pointerover';
+/** The pointer coming onto an element, and leaving it (neither bubbles, unlike pointerover). */
+export const POINTER_ENTER = 'pointerenter';
+export const POINTER_LEAVE = 'pointerleave';
 /** A tooltip's bold first line (js/tooltips.js), above its title's text: a row's whole name, say, when the row cuts it. */
 export const TIP_HEAD_ATTR = 'data-tip-head';
 /** What a file or folder dragged from the Files panel carries: its path (a terminal types it where it's dropped). */

@@ -66,8 +66,11 @@ export const screenScale = () => globalThis.devicePixelRatio || 1;
 /** The scale of the window an element is in (a detached window may be on another screen), the main one's without it. */
 export const scaleOf = (/** @type {Element | undefined} */ el) => el?.ownerDocument.defaultView?.devicePixelRatio || screenScale();
 
+/** How far below a whole scale a line still rounds up to it: 175% draws two pixel lines. */
+const LINE_ROUNDS_UP = 0.25;
+
 /** A line's width in screen pixels: one up to 175%, then two. */
-const lineWidthAt = (/** @type {number} */ scale) => Math.max(1, Math.floor(scale + 0.25));
+const lineWidthAt = (/** @type {number} */ scale) => Math.max(1, Math.floor(scale + LINE_ROUNDS_UP));
 
 /** The screen pixels lit, a square of them that shapes are drawn into and cut out of. */
 class Pixels {
@@ -83,13 +86,13 @@ class Pixels {
 
   /** The first and last lit column and row: [x0, x1, y0, y1]. */
   bounds() {
-    const b = [this.n, -1, this.n, -1];
+    let x0 = this.n, x1 = -1, y0 = this.n, y1 = -1;
     for (let i = 0; i < this.on.length; i++) {
       if (!this.on[i]) continue;
       const x = i % this.n, y = Math.floor(i / this.n);
-      b[0] = Math.min(b[0], x); b[1] = Math.max(b[1], x); b[2] = Math.min(b[2], y); b[3] = Math.max(b[3], y);
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
     }
-    return b;
+    return [x0, x1, y0, y1];
   }
 
   /** Each row's runs of lit pixels, as one path of boxes. */
@@ -159,6 +162,9 @@ function drawAt(drawing, mark, scale, room) {
 const shiftInto = (/** @type {number} */ low, /** @type {number} */ high, /** @type {number} */ n) =>
   (high >= n ? n - 1 - high : 0) + (low < 0 ? -low : 0);
 
+/** The bounds [x0, x1, y0, y1] that take in both of two. @param {number[]} a @param {number[]} b */
+const spanning = ([ax0, ax1, ay0, ay1], [bx0, bx1, by0, by1]) => [Math.min(ax0, bx0), Math.max(ax1, bx1), Math.min(ay0, by0), Math.max(ay1, by1)];
+
 /**
  * The lit screen pixels of a drawing at a scale, in its box. Rounding at some scales (12px at 175%) pushes a ring past
  * the edge: then the whole drawing moves back in, by the same amount with every mark, so a mark never moves the branch.
@@ -168,7 +174,7 @@ const shiftInto = (/** @type {number} */ low, /** @type {number} */ high, /** @t
 export function branchPixels(drawing, mark, scale, room = 0) {
   const n = Math.round(drawing.grid * scale) + 2 * room, spare = n;
   const [x0, x1, y0, y1] = Object.keys(drawing.marks).map(m => drawAt(drawing, m, scale, room + spare).bounds())
-    .reduce((a, b) => [Math.min(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.max(a[3], b[3])]);
+    .reduce(spanning);
   const by = Math.round((drawing.shift ?? 0) * scale);
   const dx = by + shiftInto(x0 - spare + by, x1 - spare + by, n), dy = by + shiftInto(y0 - spare + by, y1 - spare + by, n);
   const wide = drawAt(drawing, mark, scale, room + spare), px = new Pixels(n);

@@ -50,6 +50,15 @@ export function fitTerminal(tab, live, size = tab.view?.fit?.proposeDimensions()
  */
 
 /**
+ * Fits terminals side by side. Every pane's dimensions are read before resizing any terminal invalidates layout.
+ * @param {FitParts['fit']} fit @param {Tab[]} group @param {boolean} live
+ */
+function fitTogether(fit, group, live) {
+  const sizes = group.map(tab => tab.view?.fit?.proposeDimensions() ?? null);
+  group.forEach((tab, i) => fit(tab, live, sizes[i]));
+}
+
+/**
  * The function that asks for a fit: many calls in a frame fit once.
  * @param {FitParts} parts
  * @returns {(scope?: Set<string>) => void}
@@ -61,12 +70,8 @@ export function fitScheduler({ tabs, inSight, waits, fit, frame, cancelFrame, la
   let fittedAt = -Infinity;
   /** @type {Set<string> | undefined} */
   let pending;
-  // Read every pane's dimensions before resizing any terminal invalidates layout.
   /** @param {Tab[]} group @param {boolean} live */
-  const fitGroup = (group, live) => {
-    const sizes = group.map(tab => tab.view?.fit?.proposeDimensions() ?? null);
-    group.forEach((tab, i) => fit(tab, live, sizes[i]));
-  };
+  const fitGroup = (group, live) => fitTogether(fit, group, live);
   /** @param {Tab[]} queue */
   const fitRest = queue => {
     const tab = queue.shift();

@@ -236,8 +236,8 @@ internal sealed class CompactCodex : ICompactReader
             var (verb, detail) = kind switch
             {
                 Change.Add => (CompactVerbs.Write, $"new · {CompactText.LineCount(CompactText.Lines(change?[Fields.Content].AsText()))}"),
-                Change.Delete => (CompactVerbs.Edit, "deleted"),
-                _ => (CompactVerbs.Edit, Counts(change?[Fields.UnifiedDiff].AsText()) ?? "changed"),
+                Change.Delete => (CompactVerbs.Edit, CompactText.Deleted),
+                _ => (CompactVerbs.Edit, Counts(change?[Fields.UnifiedDiff].AsText()) ?? CompactText.Changed),
             };
             var lines = kind switch
             {

@@ -47,6 +47,7 @@ internal static class MacObjC
         public const string NotificationCenter = "NSNotificationCenter";
         public const string DefaultCenter = "defaultCenter";
         public const string AddObserver = "addObserver:selector:name:object:";
+        public const string Delegate = "delegate";
     }
 
     /// <summary>The app's saved settings (NSUserDefaults' standard ones).</summary>
@@ -72,7 +73,7 @@ internal static class MacObjC
     public static IntPtr App => Send(Class(Cocoa.Application), Cocoa.SharedApplication);
 
     /// <summary>The app's delegate: Photino's, whose class gets the methods it lacks (<see cref="AddMethod"/>).</summary>
-    public static IntPtr AppDelegate => Send(App, "delegate");
+    public static IntPtr AppDelegate => Send(App, Cocoa.Delegate);
 
     public static IntPtr Class(string name) => objc_getClass(name);
 

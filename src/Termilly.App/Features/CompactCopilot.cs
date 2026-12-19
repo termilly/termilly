@@ -235,8 +235,8 @@ internal sealed class CompactCopilot : ICompactReader
             var (verb, detail) = file.Kind switch
             {
                 PatchKind.Add => (CompactVerbs.Write, $"new · {CompactText.LineCount(file.Added)}"),
-                PatchKind.Delete => (CompactVerbs.Edit, "deleted"),
-                _ => (CompactVerbs.Edit, CompactText.Changes(file.Added, file.Removed) ?? "changed"),
+                PatchKind.Delete => (CompactVerbs.Edit, CompactText.Deleted),
+                _ => (CompactVerbs.Edit, CompactText.Changes(file.Added, file.Removed) ?? CompactText.Changed),
             };
             var lines = file.Kind == PatchKind.Add ? CompactSteps.Added(string.Join('\n', file.Diff.Select(l => l.Length > 0 ? l[1..] : l))) : file.Diff;
             log.Put(new CompactLine($"{id}:{file.Path}", CompactKinds.Tool, CompactText.Relative(file.Path, _cwd), verb, failed ? CompactText.Failed : detail, failed,

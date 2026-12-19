@@ -20,6 +20,8 @@ internal sealed class ProgressPill : Grid
     /// <summary>The running line: its height, its share of the width, and one run's time.</summary>
     private const double LineHeight = 2;
     private const double LineShare = 0.3;
+    /// <summary>Where along the running line its accent is strongest: the middle, fading to both ends.</summary>
+    private const double LinePeak = 0.5;
     private static readonly Duration LineRun = new(TimeSpan.FromSeconds(1.1));
 
     private readonly Rectangle _fill = new() { HorizontalAlignment = HorizontalAlignment.Left };
@@ -58,7 +60,7 @@ internal sealed class ProgressPill : Grid
         var accent = (Color)((SolidColorBrush)FindResource(ThemeBrushes.Accent)).Color;
         _line.Fill = new LinearGradientBrush(new GradientStopCollection
         {
-            new(Colors.Transparent, 0), new(accent, 0.5), new(Colors.Transparent, 1),
+            new(Colors.Transparent, 0), new(accent, LinePeak), new(Colors.Transparent, 1),
         }, 0);
         _lineAt.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(-lineWidth, ActualWidth, LineRun)
         {

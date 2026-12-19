@@ -164,7 +164,10 @@ const commandName = command => command.split(' ', 1)[0];
  * @param {Tab} tab
  * @param {string} command
  */
-const confirmsOf = (tab, command) => (runningAgent(tab) === AGENT_KIND.claude && commandName(command) === MODEL_COMMAND ? switchConfirmKey : undefined);
+function confirmsOf(tab, command) {
+  const kind = runningAgent(tab);
+  return kind && agentKind(kind).asksToSwitchModel && commandName(command) === MODEL_COMMAND ? switchConfirmKey : undefined;
+}
 
 /**
  * Types one of the picker's commands, after the one on its way if there is one.

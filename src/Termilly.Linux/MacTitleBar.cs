@@ -99,7 +99,7 @@ internal static class MacTitleBar
         Send(window, "setCollectionBehavior:", (IntPtr)(nint)((nuint)Send(window, "collectionBehavior") | FullScreenPrimary));
         // Asked to close (the red light, performClose:), the window asks its delegate first: Photino's for the main
         // window, the UI delegate for the page's own windows (which have none).
-        var windowDelegate = Send(window, "delegate");
+        var windowDelegate = Send(window, Cocoa.Delegate);
         if (windowDelegate == IntPtr.Zero)
         {
             windowDelegate = _target;

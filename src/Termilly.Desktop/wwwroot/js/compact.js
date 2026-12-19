@@ -22,7 +22,7 @@ import { STYLE_SETTING } from './settings/agentstyles.js';
 import { SECTION } from './settings/page.js';
 import { repoOf } from './gitstatus.js';
 import { GIT_TAB } from './gitwindowstate.js';
-import { find } from './dom.js';
+import { find, POINTER_ENTER, POINTER_LEAVE } from './dom.js';
 import { VIEWS, pickedView, savedView, styleNow, keepAmount, amountFor, showsStep, picksOf } from './agentview.js';
 import { agentFont, agentFontSize } from './agentfont.js';
 import { elapsedText, underShown } from './compactsteps.js';
@@ -677,8 +677,8 @@ function build(tab) {
   view.body.append(el);
   // The feed's thumb shows with the mouse anywhere on the view, over the prompt box too, not only over the feed.
   const feed = find(el, FEED);
-  el.addEventListener('pointerenter', () => feed.classList.add(POINTED));
-  el.addEventListener('pointerleave', () => feed.classList.remove(POINTED));
+  el.addEventListener(POINTER_ENTER, () => feed.classList.add(POINTED));
+  el.addEventListener(POINTER_LEAVE, () => feed.classList.remove(POINTED));
   sizeText(el);
   const input = /** @type {HTMLTextAreaElement} */ (find(el, INPUT));
   const sendOrStop = () => showSendOrStopFollowing(tab, el);

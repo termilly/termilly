@@ -24,6 +24,8 @@ const MAX_CONTEXTS = 12;
 const MAX_LOSSES = 3;
 /** After a lost context, it tries again this much later (the GPU may be resetting). */
 const RETRY_MS = 1000;
+/** What a terminal's canvas gets when the browser gives back the WebGL context it took away. */
+const CONTEXT_RESTORED = 'webglcontextrestored';
 
 /**
  * A terminal's GPU state: its add-on while it has one, whether it's on screen, its release timer, how often its
@@ -194,7 +196,7 @@ export function wireGpu(tab, term, fit) {
   /** @type {Gpu} */
   const g = { term, fit, addon: null, visible: false, timer: 0, losses: 0, shownAt: 0, stop: () => {} };
   // Context events don't bubble. The terminal element follows its canvas into detached windows.
-  term.element.addEventListener('webglcontextrestored', restored, true);
+  term.element.addEventListener(CONTEXT_RESTORED, restored, true);
   watch(g, body);
   gpus.set(tab.id, g);
 }
@@ -242,7 +244,7 @@ export function dropGpu(tab) {
   if (!g) return;
   g.stop();
   g.visible = false;
-  g.term.element?.removeEventListener('webglcontextrestored', restored, true);
+  g.term.element?.removeEventListener(CONTEXT_RESTORED, restored, true);
   release(g);
   gpus.delete(tab.id);
 }

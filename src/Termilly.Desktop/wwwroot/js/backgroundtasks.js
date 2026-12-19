@@ -6,7 +6,7 @@
 
 import { PAGE, HOST } from './protocol.js';
 import { send, onHost } from './host.js';
-import { state, activityChanged, runningTasks, runningAgents, counted, backgroundEnded, on, emit, EVENTS } from './store.js';
+import { state, activityChanged, runningTasks, runningAgents, counted, COUNTED, backgroundEnded, on, emit, EVENTS } from './store.js';
 import { STOP_ATTR, STOP_TAB_ATTR } from './taskrows.js';
 
 const barShown = () => state.settings.agents.tasksInBar !== false;
@@ -18,7 +18,7 @@ const barShown = () => state.settings.agents.tasksInBar !== false;
  */
 export function showTaskChip(tab, chip) {
   const agents = barShown() ? runningAgents(tab) : 0, tasks = barShown() ? runningTasks(tab) : 0;
-  const says = [agents ? counted(agents, 'agent') : '', tasks ? counted(tasks, 'task') : ''].filter(Boolean).join(' · ');
+  const says = [agents ? counted(agents, COUNTED.agent) : '', tasks ? counted(tasks, COUNTED.task) : ''].filter(Boolean).join(' · ');
   chip.hidden = !says;
   if (says) chip.innerHTML = `<span class="sub-spin"></span>${says}`;
 }
