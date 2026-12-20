@@ -736,6 +736,8 @@ onHost(HOST.busy, m => {
   if (tab.start?.resumeSession && tab.start.done && agentOfProgram(interactiveBefore) && !agentOfProgram(tab.interactive)) {
     tab.start.resumeSession = null;
   }
+  // Its agent gone or another in its place: the session that resumed no longer names it.
+  if (agentOfProgram(interactiveBefore) && agentOfProgram(tab.interactive) !== agentOfProgram(interactiveBefore)) tab.resumingSession = null;
   // An agent whose program the host saw go (Copilot and Codex say nothing as they exit; one that crashed can't).
   if (!tab.busy && tab.agent && agentOfProgram(interactiveBefore) === tab.agent.kind && agentOfProgram(tab.interactive) !== tab.agent.kind) agentLeft(tab);
   if (tab.busy !== before || tab.interactive !== interactiveBefore) activityChanged(tab, !before !== !tab.busy || !interactiveBefore !== !tab.interactive);
@@ -795,7 +797,7 @@ export function holdStart(tab, until) {
  */
 export function prepareStart(tab, fields) {
   // Its conversation is there already: closed before the agent's next turn, it's kept all the same (agentsession.js).
-  if (fields.resumeSession) tab.resumedSession = fields.resumeSession;
+  if (fields.resumeSession) tab.resumedSession = tab.resumingSession = fields.resumeSession;
   Object.assign(startOf(tab), Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined)));
 }
 
@@ -865,6 +867,7 @@ export function restartShell(tab) {
   if (tab.ending) return; // a new shell would hold the folder being removed
   tab.exited = false;
   clearActivity(tab);
+  if (!tab.start?.resumeSession) tab.resumingSession = null; // a new shell: an agent started in it is a new one, unless one resumes
   /** @type {TabView} */ (tab.view).term.reset();
   invalidateLines(tab.view?.term);
   resetLineInfo(tab);

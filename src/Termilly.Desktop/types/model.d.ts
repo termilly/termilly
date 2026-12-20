@@ -382,6 +382,8 @@ interface Tab {
   stepsClearedAt?: Record<string, number>;
   /** The last agent session resumed in it (js/terminals.js prepareStart): a conversation, with or without a turn since. */
   resumedSession?: string | null;
+  /** The session resuming in it, until its agent says which it runs (agent.session) or ends: its task's name shows meanwhile (store.js). */
+  resumingSession?: string | null;
   /** Its agent was ended, to resume (js/hibernate.js). */
   hibernated?: { session: string; at: number; folder?: string | null; kind?: string } | null;
   /**

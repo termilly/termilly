@@ -180,5 +180,6 @@ export function agentLeft(tab) {
   hostTold.delete(tab);
   recordReport(tab, { source: tab.agent.source, state: AGENT_STATE.exited });
   tab.agent = null;
+  tab.resumingSession = null;
   agentChanged(tab);
 }

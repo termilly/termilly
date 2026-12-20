@@ -448,11 +448,12 @@ const SHELL_SOURCES = [PROFILE_SOURCE.local, PROFILE_SOURCE.wsl];
 
 /**
  * The name of the task its agent's session works on (js/taskname.js), while names by task are on, or null. A new session
- * has none until its first prompt; one resumed has its own again.
+ * has none until its first prompt; one resumed has its own again, from the start: until its agent names its session, the
+ * one resuming is it, so it isn't called after its agent meanwhile.
  * @param {Tab} tab
  */
 function taskTitle(tab) {
-  const session = tab.agent?.session ?? null;
+  const session = tab.agent?.session ?? tab.resumingSession ?? null;
   const task = tab.taskNames?.find(t => t.session === session);
   return task && state.settings.agents.nameByTask && !tab.taskNameOff ? task.name : null;
 }
@@ -473,8 +474,11 @@ export function showsAgentName(tab) {
  * @param {Tab} tab
  */
 function agentTitle(tab) {
-  const agent = tab.virtual ? null : runningAgent(tab);
-  return agent && showsAgentName(tab) ? taskTitle(tab) ?? agentKind(agent).name : null;
+  if (tab.virtual || !showsAgentName(tab)) return null;
+  const agent = runningAgent(tab);
+  // A session still to resume (its agent not running yet) goes by its task's name already.
+  if (!agent) return tab.resuming || tab.start?.resumeSession ? taskTitle(tab) : null;
+  return taskTitle(tab) ?? agentKind(agent).name;
 }
 
 /**

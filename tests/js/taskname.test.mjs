@@ -325,3 +325,34 @@ test('a wait for the agent’s name ends with none when no one was asked, or no 
   mock.timers.tick(10);
   assert.equal(await late, null);
 });
+
+test('a session resuming after a restart has its name back from the start, not the agent\'s until it reports in', () => {
+  const kept = [{ session: 's1', name: 'Fix the login' }];
+  // Still under the resume cover: nothing has reported yet.
+  const waiting = agentTab(AGENT_KIND.claude, { agent: undefined, taskNames: kept, resumingSession: 's1', resuming: { session: 's1', kind: AGENT_KIND.claude } });
+  assert.equal(tabTitle(waiting), 'Fix the login');
+  // Its cover is gone and its program runs, but its hooks haven't named its session yet.
+  const running = agentTab(AGENT_KIND.claude, { agent: { source: 'program', kind: AGENT_KIND.claude }, taskNames: kept, resumingSession: 's1' });
+  assert.equal(tabTitle(running), 'Fix the login');
+  // Nothing resuming and no agent: its shell's name.
+  assert.equal(tabTitle(agentTab(AGENT_KIND.claude, { agent: undefined, taskNames: kept, resumingSession: 's1' })), 'PowerShell');
+});
+
+test('a new session in a resumed terminal goes by its own name once its agent says which it is', () => {
+  const tab = agentTab(AGENT_KIND.claude, { taskNames: [{ session: 's1', name: 'Fix the login' }], resumingSession: 's1' });
+  tab.agent.session = 's2';
+  assert.equal(tabTitle(tab), 'Claude Code');
+});
+
+test('a resume called off before its command went, or given up, leaves no session to name the terminal by', async () => {
+  const { startResuming, cancelResume } = await import(`${js}/resuming.js`);
+  const { prepareStart } = await import(`${js}/terminals.js`);
+  const tab = agentTab(AGENT_KIND.claude, { agent: undefined, taskNames: [{ session: 's1', name: 'Fix the login' }] });
+  prepareStart(tab, { resumeSession: 's1', resumeKind: AGENT_KIND.claude });
+  startResuming(tab, 's1', AGENT_KIND.claude);
+  assert.equal(tab.resumingSession, 's1');
+  assert.equal(tabTitle(tab), 'Fix the login');
+  cancelResume(tab);
+  assert.equal(tab.resumingSession, null);
+  assert.equal(tabTitle(tab), 'PowerShell');
+});

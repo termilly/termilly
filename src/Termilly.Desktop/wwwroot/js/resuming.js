@@ -210,6 +210,7 @@ on(EVENTS.commandStarted, (/** @type {Tab} */ tab) => {
 function gaveUp(tab) {
   const r = tab.resuming;
   if (tab.start) tab.start.resumeSession = null;
+  tab.resumingSession = null;
   done(tab, false, 'gave up, the shell still at its prompt');
   if (r?.fresh && r.command) didntStart(tab, r.kind, r.command);
 }
@@ -241,6 +242,7 @@ export function cancelResume(tab) {
     tab.start.command = null;
     if (!typed) tab.start.resumeSession = null;
   }
+  if (!typed) tab.resumingSession = null;
   done(tab, false, 'cancelled with Esc');
 }
 
