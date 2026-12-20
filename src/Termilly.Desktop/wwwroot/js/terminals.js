@@ -37,7 +37,7 @@ import { find, field, PATH_DRAG, CLIP_DRAG } from './dom.js';
 import { invalidateLines, readLines, tailLines } from './scrollback.js';
 import { atPrompt } from './buffer.js';
 import { isResuming, resumeTyped, cancelResume, keptAgent, wasResumed, outputComing, shownBack, CANCEL_KEY } from './resuming.js';
-import { resumeStep } from './startuplog.js';
+import { resumeStep, startupStep } from './startuplog.js';
 import { openingTurns } from './heldorder.js';
 import { agentKind, agentOfProgram } from './agentkinds.js';
 import { clipboardKey, wireClipboard, PASTE_LABEL } from './termclipboard.js';
@@ -369,10 +369,16 @@ export async function openHeld() {
   const { together, inTurn } = openingTurns([...held], state.activeId);
   await Promise.all(together.filter(stillHeld).map(openTerminal));
   for (const tab of together) held.delete(tab);
+  startupStep(`the shown workspace's ${together.length} terminal(s) opened together`);
   for (const tab of inTurn) {
     await new Promise(resolve => setTimeout(resolve, BETWEEN_HELD_MS));
-    if (stillHeld(tab)) await openTerminal(tab);
-    held.delete(tab);
+    if (!stillHeld(tab)) {
+      held.delete(tab);
+      continue;
+    }
+    const began = performance.now();
+    await openTerminal(tab);
+    startupStep(`${tab.id} opened in turn, its saved output in after ${Math.round(performance.now() - began)} ms`);
   }
 }
 

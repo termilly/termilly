@@ -223,8 +223,18 @@ internal sealed class AgentMonitor : IStartable, IDisposable
         _listener.Changed(pane, state, session);
     }
 
+    /// <summary>When an agent that resumes at start is up, as the app hears it: the page's "agent back" may come later.</summary>
+    private static void MarkSessionStart(AgentEvent e, bool remote)
+    {
+        if (e.Event == HookEvents.SessionStart && !remote)
+        {
+            StartupLog.Mark($"agent {e.Pane}: session start heard ({e.Source})");
+        }
+    }
+
     private HookReply OnEvent(AgentEvent e, bool remote)
     {
+        MarkSessionStart(e, remote);
         if (!remote && !_terminals.Has(e.Pane))
         {
             return HookReply.Unknown;
