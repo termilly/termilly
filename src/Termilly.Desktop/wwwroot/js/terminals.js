@@ -6,6 +6,7 @@ import { fitScheduler, fitTerminal } from './terminalfit.js';
 import { keepRedrawScroll } from './scrollkeep.js';
 import { settling } from './sizesettling.js';
 import { isCovered } from './terminalcover.js';
+import { isMoving, onLayoutSettled } from './layoutmotion.js';
 import { send, sendWithFiles, onHost, droppedPaths, platform, PLATFORM, mac } from './host.js';
 import {
   state, on, emit, wsById, activityChanged, agentChanged, COMMAND_DELAY, noteDir, persist, lastFolderOf, GROUPS, isSsh,
@@ -1361,6 +1362,7 @@ export function fitSoon(scope) {
     tabs: () => [...state.tabs.values()].filter(tab => !tab.phoneSize),
     inSight: shownNow,
     waits: isCovered,
+    held: tab => !!tab.view && isMoving(tab.view.el),
     fit: fitTerminal,
     frame: f => requestAnimationFrame(f),
     cancelFrame: n => cancelAnimationFrame(n),
@@ -1381,4 +1383,6 @@ function shownNow(tab) {
 }
 
 window.addEventListener('resize', scheduleFit);
+// Terminals that moved into their new places (js/layoutmotion.js) are fitted there, once.
+onLayoutSettled(scheduleFit);
 

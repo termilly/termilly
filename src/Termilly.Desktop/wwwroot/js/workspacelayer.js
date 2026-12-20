@@ -11,6 +11,8 @@ export const WS_LAYER = 'ws-layer';
 export const ACTIVE_LAYER = 'active';
 /** The class of the one just left, while it fades away under the one coming in. */
 export const LEAVING_LAYER = 'leaving';
+/** The class of the terminals' area while a page covers the active workspace (js/panes.js setFront). */
+export const PAGE_IN_FRONT = 'page-in-front';
 
 /**
  * Puts a workspace's layer in front. Animated, the one that was in front stays in sight while it fades away (until its

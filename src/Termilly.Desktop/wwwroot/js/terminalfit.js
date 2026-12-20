@@ -40,6 +40,7 @@ export function fitTerminal(tab, live, size = tab.view?.fit?.proposeDimensions()
  *   tabs: () => Iterable<Tab>,
  *   inSight: (tab: Tab) => boolean,
  *   waits: (tab: Tab) => boolean,
+ *   held?: (tab: Tab) => boolean,
  *   fit: typeof fitTerminal,
  *   frame: (f: () => void) => number,
  *   cancelFrame: (n: number) => void,
@@ -63,7 +64,7 @@ function fitTogether(fit, group, live) {
  * @param {FitParts} parts
  * @returns {(scope?: Set<string>) => void}
  */
-export function fitScheduler({ tabs, inSight, waits, fit, frame, cancelFrame, later, cancelLater, now }) {
+export function fitScheduler({ tabs, inSight, waits, held = () => false, fit, frame, cancelFrame, later, cancelLater, now }) {
   let queued = false;
   let settleId = 0;
   let restId = 0;
@@ -81,7 +82,8 @@ export function fitScheduler({ tabs, inSight, waits, fit, frame, cancelFrame, la
     restId = frame(() => fitRest(queue));
   };
   const settle = () => {
-    const all = [...tabs()];
+    // One moving into its new place (js/layoutmotion.js) is fitted once it gets there, which asks again.
+    const all = [...tabs()].filter(tab => !held(tab));
     const visible = new Set(all.filter(inSight));
     const rest = all.filter(tab => !visible.has(tab));
     fitGroup([...visible], false);
@@ -104,7 +106,7 @@ export function fitScheduler({ tabs, inSight, waits, fit, frame, cancelFrame, la
     frame(() => {
       queued = false;
       fittedAt = now();
-      const group = [...tabs()].filter(tab => (!pending || pending.has(tab.id)) && inSight(tab) && !waits(tab));
+      const group = [...tabs()].filter(tab => (!pending || pending.has(tab.id)) && inSight(tab) && !waits(tab) && !held(tab));
       pending = undefined;
       fitGroup(group, live);
     });

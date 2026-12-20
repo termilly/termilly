@@ -131,6 +131,8 @@ interface InterfaceSettings {
   workspaceMark: string;
   /** Going to another workspace is animated (js/workspaceswitch.js); off, it's there at once. */
   workspaceAnimation: boolean;
+  /** Terminals slide into their new size when one closes or opens, or a panel docks (js/layoutmotion.js); off, they're there at once. */
+  layoutAnimation: boolean;
   /** How menus that pick one of several mark the chosen one (). */
   menuPick: string;
   /** The app's font; null: the system's. */

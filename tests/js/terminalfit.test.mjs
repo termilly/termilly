@@ -56,6 +56,7 @@ const harness = tabs => {
     tabs: () => tabs,
     inSight: tab => tab.shown,
     waits: tab => !!tab.covered,
+    held: tab => !!tab.moving,
     fit: (tab, live) => fitted.push(`${tab.id}${live ? ' live' : ''}`),
     frame: f => frames.push(f) && frames.length,
     cancelFrame: n => { frames[n - 1] = null; },
@@ -191,4 +192,26 @@ test('reads each pane once before any terminal writes, and clears only a changed
   schedule();
   draw();
   assert.deepEqual(events, ['read', 'read', 'read', 'clear', 'clear']);
+});
+
+test('a terminal moving into its new place (js/layoutmotion.js) is fitted neither at once nor as the size settles', () => {
+  const tabs = [{ id: 'a', shown: true }, { id: 'b', shown: true, moving: true }, { id: 'c', shown: false, moving: true }];
+  const h = harness(tabs);
+  h.schedule();
+  h.runFrames();
+  h.settle();
+  h.runFrames();
+  assert.deepEqual(h.fitted, ['a', 'a']);
+});
+
+test('once there, it is fitted fully in one go when the move asks again', () => {
+  const tabs = [{ id: 'a', shown: true, moving: true }];
+  const h = harness(tabs);
+  h.schedule();
+  h.runFrames();
+  h.tick(200);
+  tabs[0].moving = false;
+  h.schedule();
+  h.runFrames();
+  assert.deepEqual(h.fitted, ['a']);
 });

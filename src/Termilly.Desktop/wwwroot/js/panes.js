@@ -25,8 +25,9 @@ import { followGpu } from './gpu.js';
 import { openingView } from './agentview.js';
 import { closedAgentSessionOf } from './agentsession.js';
 import { savedWorktreeOf } from './worksinrules.js';
-import { WS_LAYER, ACTIVE_LAYER, bringToFront, stopLeaving } from './workspacelayer.js';
+import { WS_LAYER, ACTIVE_LAYER, PAGE_IN_FRONT, bringToFront, stopLeaving } from './workspacelayer.js';
 import { animatesSwitch } from './workspaceswitch.js';
+import { moveLayout, finishMoves } from './layoutmotion.js';
 
 /** A pane's drop zones: beside it on a side, in it as a tab (center), or out into a window of its own. */
 const ZONE = Object.freeze({ left: 'left', right: 'right', top: 'top', bottom: 'bottom', center: 'center', window: 'window' });
@@ -250,9 +251,11 @@ export function newTab({ profile = defaultProfile(), wsId = state.activeId, dir,
   setUp?.(tab);
   state.tabs.set(tab.id, tab);
   createView(tab);
+  // Where it splits goes by the focused pane's size, which a move still under way would get wrong.
+  if (ws.id === state.activeId) finishMoves();
   insertLeaf(ws, tab, dir);
   ws.focusId = tab.id;
-  renderWorkspace(ws);
+  moveLayout(layerOf(ws), () => renderWorkspace(ws));
   if (ws.id === state.activeId) focusTab(tab);
   emit(EVENTS.workspaces);
   persist();
@@ -391,7 +394,7 @@ export function closeTab(tab, wholeWorkspace = false) {
   if (ws.focusId === tab.id) ws.focusId = sibling ? shownIn(sibling) ?? firstShown(ws)?.id ?? null : null;
   // Closing the entire workspace drops its layer and chooses the next focus once.
   if (wholeWorkspace) return;
-  renderWorkspace(ws);
+  moveLayout(layerOf(ws), () => renderWorkspace(ws));
   if (ws.id === state.activeId) {
     const next = state.tabs.get(/** @type {string} */ (ws.focusId));
     if (next) focusTab(next); else restoreFocus();
@@ -629,7 +632,7 @@ export function setAsideTab(tab) {
   keepScroll(tab);
   tab.setAside = Date.now();
   if (ws.focusId === tab.id) ws.focusId = tabsOf(ws).find(t => !isAway(t))?.id ?? null;
-  renderWorkspace(ws);
+  moveLayout(layerOf(ws), () => renderWorkspace(ws));
   if (ws.id === state.activeId) {
     const next = state.tabs.get(/** @type {string} */ (ws.focusId));
     if (next) focusTab(next); else restoreFocus();
@@ -649,7 +652,7 @@ export function bringBack(tab, focus = true) {
   const ws = wsById(tab.wsId);
   if (!tab.setAside || !ws) return;
   tab.setAside = undefined;
-  renderWorkspace(ws);
+  moveLayout(layerOf(ws), () => renderWorkspace(ws));
   rehome(tab);
   restoreScroll(tab);
   emit(EVENTS.tab, tab);
@@ -817,8 +820,6 @@ export function switchWorkspace(id) {
   }
 }
 
-/** The terminals' area while a page covers the active workspace. */
-const FRONT_CLASS = 'page-in-front';
 /**
  * What covers the terminals' area in place of the active workspace (an agent team run's page, js/teampage.js), if
  * anything: the focus goes back to it, and going to a workspace or one of its terminals leaves it.
@@ -832,7 +833,7 @@ let front = null;
  */
 export function setFront(page) {
   front = page;
-  byId(WORKSPACE_ID).classList.toggle(FRONT_CLASS, !!page);
+  byId(WORKSPACE_ID).classList.toggle(PAGE_IN_FRONT, !!page);
 }
 
 /** Gives keyboard focus back to where it belongs: the page in front, the focused terminal, or an empty workspace's page. */
@@ -920,6 +921,8 @@ export function renderAll() {
 
 /** @param {Workspace} ws */
 export function renderWorkspace(ws) {
+  // Drawn anew from the layout as it is: boxes still moving into their places from a change before get there now.
+  if (ws.id === state.activeId) finishMoves();
   const layer = layerOf(ws);
   layer.classList.toggle(ACTIVE_LAYER, ws.id === state.activeId);
   if (!ws.root) {

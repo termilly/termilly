@@ -32,6 +32,7 @@ const LAYOUT = {
     + row('Full pane outline', 'Mark the selected pane on all sides instead of just the left.',
       toggle('interface.fullPaneOutline'), { needs: '!interface.panelGaps', keywords: 'focused active terminal border vertical line frame' })
     + row('Window status bar', 'Along the window’s bottom: the version, plan limits and the branch.', toggle('interface.windowStatusBar'), { keywords: 'status bar footer bottom window version limits branch' })
+    + row('Animate resizing', 'Terminals slide into their new size when one closes or opens, or a panel docks.', toggle('interface.layoutAnimation'), { keywords: 'animation animate resize resizing slide motion transition close split panel dock' })
     + row('Tabbed terminals', 'How terminals in tabs mark the one on screen.',
       pictureChoice('interface.tabMark', [[tabMark.line, 'Line'], [tabMark.outline, 'Outline'], [tabMark.joined, 'Joined'], [tabMark.soft, 'Soft']]), { stack: true, keywords: 'tab tabs shown active selected accent line outline border joined soft' }))
     + group('Workspaces',

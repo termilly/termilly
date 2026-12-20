@@ -274,6 +274,18 @@ export function refreshDockedPanels() {
 }
 
 /**
+ * A panel docking on an edge, or leaving one: `change` gives the terminals their new room.
+ * @typedef {(change: () => void, docking: { panel: HTMLElement, across: boolean, fromStart: boolean } | null) => void} DockChange
+ */
+/** @type {DockChange} */
+let dockChange = change => change();
+
+/** What a panel docking or leaving does with the terminals' room (js/layoutmotion.js moves them). @param {DockChange} fn */
+export function onDockChange(fn) {
+  dockChange = fn;
+}
+
+/**
  * A panel docked on an edge of the workspace, the right one unless `side` says otherwise (the Files panel, the
  * Notepad): the terminals end where it starts (its size and the gap between panes, in the CSS variable `dockVar` on
  * the workspace, with -left, -top or -bottom after it on those edges), and its grip resizes it, up to half the workspace.
@@ -287,14 +299,23 @@ export function dockRight(panel, { dockVar, minWidth, minHeight = minWidth, side
   const workspace = byId(WORKSPACE_ID);
   // The gap as the terminals have it: Minimal's 1px line is set on the body, under the page's own 6px.
   const gap = () => parseFloat(getComputedStyle(workspace).getPropertyValue('--gap')) || 0;
+  /** Whether it was docked when last seen; null before the first look, which is the page starting. @type {boolean | null} */
+  let wasDocked = null;
   // In a window of its own (js/windows.js), or hidden, it takes no room here.
   const refresh = () => {
     const docked = !panel.hidden && !panel.classList.contains(DOCK_AWAY) && workspace.contains(panel);
     const now = side();
     const room = docked ? (isAcross(now) ? panel.offsetHeight : panel.offsetWidth) + gap() : 0;
-    for (const edge of Object.values(DOCK_SIDE)) {
-      workspace.style.setProperty(edge === DOCK_SIDE.right ? dockVar : `${dockVar}-${edge}`, `${edge === now ? room : 0}px`);
-    }
+    const take = () => {
+      for (const edge of Object.values(DOCK_SIDE)) {
+        workspace.style.setProperty(edge === DOCK_SIDE.right ? dockVar : `${dockVar}-${edge}`, `${edge === now ? room : 0}px`);
+      }
+    };
+    // Only docking or leaving moves the terminals (js/layoutmotion.js); a drag on its grip follows the pointer.
+    if (wasDocked !== null && wasDocked !== docked) {
+      dockChange(take, docked ? { panel, across: isAcross(now), fromStart: now === DOCK_SIDE.left || now === DOCK_SIDE.top } : null);
+    } else take();
+    wasDocked = docked;
     resized();
   };
   new ResizeObserver(refresh).observe(panel);
