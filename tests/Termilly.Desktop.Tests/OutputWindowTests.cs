@@ -53,13 +53,18 @@ public sealed class OutputWindowTests
         {
             window.Write(batch);
         }
-        var final = new string('b', OutputWindow.BatchChars);
+        // A burst is held for the page without holding the program up, until HeldChars wait.
+        var held = new string('b', OutputWindow.HeldChars - OutputWindow.BatchChars);
+        window.Write(held);
+        Assert.Equal(OutputWindow.Window, sent.Count);
+        var final = new string('c', OutputWindow.BatchChars);
         var write = Task.Run(() => window.Write(final));
         await Task.Delay(30);
         Assert.False(write.IsCompleted);
         window.Parsed(sent.First().Sequence);
         await write.WaitAsync(TimeSpan.FromSeconds(2));
-        Assert.Equal(OutputWindow.Window + 1, sent.Count);
-        Assert.Equal(final, sent.Last().Data);
+        var expected = string.Concat(Enumerable.Repeat(batch, OutputWindow.Window)) + held + final;
+        Assert.StartsWith(string.Concat(sent.Select(m => m.Data)), expected, StringComparison.Ordinal);
+        Assert.True(sent.Count > OutputWindow.Window);
     }
 }
