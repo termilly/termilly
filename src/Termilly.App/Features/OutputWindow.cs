@@ -5,12 +5,16 @@ namespace Termilly.Desktop.Features;
 
 /// <summary>
 /// Send the first keystroke straight through. While xterm is still parsing, combine subsequent PTY
-/// reads into larger writes. A full window slows the reader, never the dispatcher handling replies.
+/// reads into larger writes. A full window slows the reader, never the dispatcher handling replies, and only once
+/// <see cref="HeldChars"/> wait: a burst (an agent drawing its whole conversation as it resumes, while the page is busy
+/// starting) is kept for the page rather than stalling the program that wrote it.
 /// </summary>
 internal sealed class OutputWindow(string id, Action<ToPage.Output> post) : IDisposable
 {
     internal const int BatchChars = 32 * 1024;
     internal const int Window = 4;
+    /// <summary>How much output waits for the page before the reader is slowed: endless output stays bounded.</summary>
+    internal const int HeldChars = 1024 * 1024;
     // A page reload or a disposed xterm can lose a callback. The background host also multiplexes
     // start replies with output, so its reader must not wait indefinitely for the UI thread.
     private const int RecoveryMs = 500;
@@ -39,6 +43,15 @@ internal sealed class OutputWindow(string id, Action<ToPage.Output> post) : IDis
             {
                 return;
             }
+            if (_sent.Count < Window)
+            {
+                Flush(BatchChars);
+                return;
+            }
+            if (_pending.Length < HeldChars)
+            {
+                return;
+            }
             while (_sent.Count >= Window && !_closed)
             {
                 if (!Monitor.Wait(_gate, RecoveryMs) && _sent.Count >= Window)
@@ -46,7 +59,8 @@ internal sealed class OutputWindow(string id, Action<ToPage.Output> post) : IDis
                     _sent.Dequeue();
                 }
             }
-            Flush();
+            // A slot is free, not the page caught up (Parsed sends all then): one batch more.
+            Flush(BatchChars);
         }
     }
 
@@ -90,9 +104,10 @@ internal sealed class OutputWindow(string id, Action<ToPage.Output> post) : IDis
                 return;
             }
             _sent.Dequeue();
+            // No reply from the page: it may be stalled, so only one batch more goes, not all that's held.
             if (_sent.Count == 0)
             {
-                Flush();
+                Flush(BatchChars);
             }
             else
             {
@@ -102,14 +117,21 @@ internal sealed class OutputWindow(string id, Action<ToPage.Output> post) : IDis
         }
     }
 
-    private void Flush()
+    /// <summary>Sends what's pending, or the first <paramref name="most"/> characters of it.</summary>
+    private void Flush(int most = int.MaxValue)
     {
         if (_pending.Length == 0)
         {
             return;
         }
-        var data = _pending.ToString();
-        _pending.Clear();
+        var length = Math.Min(most, _pending.Length);
+        // A surrogate pair stays whole.
+        if (length < _pending.Length && char.IsHighSurrogate(_pending[length - 1]))
+        {
+            length--;
+        }
+        var data = _pending.ToString(0, length);
+        _pending.Remove(0, length);
         Send(data);
     }
 

@@ -62,6 +62,13 @@ internal sealed class EarlyShell(string command, string versionReply, int column
     /// <summary>Answers to queries the shell asked before its session was known, sent once it is.</summary>
     private readonly List<string> _unsent = [];
 
+    /// <summary>The terminal's id, for startup.log: when its command went, and when its agent drew its prompt box.</summary>
+    public string Name { get; init; } = "";
+
+    /// <summary>What Claude Code's prompt box starts with: its agent is drawn and takes a prompt.</summary>
+    private const char PromptBoxMark = '❯';
+    private bool _boxSeen;
+
     /// <summary>The shell, once it runs: what the command is typed into, and the answers go to.</summary>
     public IShellSession? Session
     {
@@ -93,6 +100,11 @@ internal sealed class EarlyShell(string command, string versionReply, int column
             seen = _tail + data;
             _tail = seen[^Math.Min(TailLength, seen.Length)..];
             taken = _output is not null;
+            if (_typed && !_boxSeen && data.Contains(PromptBoxMark))
+            {
+                _boxSeen = true;
+                StartupLog.Mark($"shell {Name}: its agent's prompt box drawn{(taken ? "" : " (before the page took it)")}");
+            }
             if (taken)
             {
                 _output!(data);
@@ -259,6 +271,7 @@ internal sealed class EarlyShell(string command, string versionReply, int column
             }
             _typed = true;
         }
+        StartupLog.Mark($"shell {Name}: its command typed");
         Session?.Write($"{command}\r");
     }
 

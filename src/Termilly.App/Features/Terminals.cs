@@ -104,7 +104,7 @@ internal sealed class TerminalHandler(
         var (id, start) = planned;
         // Windows' console host answers where the cursor is and what the terminal is itself.
         var shell = new EarlyShell(start.Command!, TerminalReplies.Version(AppVersion.Current), SizeOr(start.Cols, PtyOptions.DefaultColumns),
-            SizeOr(start.Rows, PtyOptions.DefaultRows), answersTerminal: !OperatingSystem.IsWindows());
+            SizeOr(start.Rows, PtyOptions.DefaultRows), answersTerminal: !OperatingSystem.IsWindows()) { Name = id };
         early.Add(id, shell);
         try
         {
