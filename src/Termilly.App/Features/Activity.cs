@@ -37,7 +37,7 @@ internal sealed class ActivityWatcher : IStartable, IDisposable
         {
             _watcher = new BusyWatcher(
                 () => _terminals.Pids().ToDictionary(),
-                (id, program) => _page.Post(new ToPage.Busy(id, program is { Interactive: false }, program?.Name, program is { Interactive: true })),
+                Changed,
                 OperatingSystem.IsWindows() ? new ProcessStarts() : null);
         }
         else if (!_settings.Current.Interface.ShowActivity && _watcher is not null)
@@ -45,6 +45,13 @@ internal sealed class ActivityWatcher : IStartable, IDisposable
             _watcher.Dispose();
             _watcher = null;
         }
+    }
+
+    /// <summary>What runs in a terminal changed: the page hears it, and startup.log when an agent that resumes at start got going.</summary>
+    private void Changed(string id, ChildProgram? program)
+    {
+        StartupLog.Mark($"shell {id} runs {program?.Name ?? "nothing"}");
+        _page.Post(new ToPage.Busy(id, program is { Interactive: false }, program?.Name, program is { Interactive: true }));
     }
 
     public void Dispose() => _watcher?.Dispose();
