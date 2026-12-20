@@ -72,12 +72,12 @@ test('a form that fits, or a box no taller than its own, grows nothing', () => {
   assert.equal(growthFor({ overflow: 120, boxHeight: 80, ownHeight: 100 }), 0);
 });
 
-test('a box drawn takes the height kept for it, and grows the window for it', () => {
+test('a box drawn takes the height kept for it, and the window keeps the size it was left at', () => {
   const { form, box } = fakeForm({ room: 500, rest: 400, own: 80 });
   const { needs, grown } = needsOf({ command: 260 });
   fitBox(/** @type {any} */ (form), needs);
   assert.equal(box.style.height, '260px');
-  assert.deepEqual(grown, [160]); // 400 + 260 in 500
+  assert.deepEqual(grown, []); // the form scrolls instead
 });
 
 test('with no height kept, the box stays as it is and the window too', () => {
@@ -116,11 +116,12 @@ test('a form that already scrolled grows by all it overflows by when the box is 
   assert.deepEqual(grown, [300]);
 });
 
-test('a tall box kept, drawn in a short window, grows it by all the form needs', () => {
+test('a tall box kept, drawn in a short window, leaves the window as the user sized it', () => {
   const { form } = fakeForm({ room: 300, rest: 400, own: 80 });
   const { needs, grown } = needsOf({ command: 260 });
   fitBox(/** @type {any} */ (form), needs);
-  assert.deepEqual(grown, [360]);
+  fitBox(/** @type {any} */ (form), needs);
+  assert.deepEqual(grown, []);
 });
 
 test('fitted again (moved into its own window), the box is not wired twice', () => {

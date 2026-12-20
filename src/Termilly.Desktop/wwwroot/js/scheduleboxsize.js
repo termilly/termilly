@@ -1,7 +1,7 @@
 // @ts-check
 // The Schedules window's command or prompt box keeps the height the user dragged it to, and a box made taller than the
-// form has room for makes the window as tall as the whole form needs (the host keeps it on the screen), so the form
-// doesn't have to scroll, though it may have before.
+// form has room for, as it's dragged, makes the window as tall as the whole form needs (the host keeps it on the
+// screen), so the form doesn't have to scroll, though it may have before. Opening it never resizes the window.
 // What it needs comes in (the heights kept, saving one, growing the window), so it holds no state but its boxes'.
 
 /** The boxes that keep their height (scheduleview.js names them so). */
@@ -32,24 +32,21 @@ export function growthFor({ overflow, boxHeight, ownHeight }) {
 }
 
 /**
- * The form just drawn: its box takes the height kept for it, and the window grows if the form no longer fits. Then,
- * each time the user lets go of the box's grip, its new height is kept and the window grows the same way. Called again
- * for the same form (it moved into a window of its own), it only grows the window if need be.
+ * The form just drawn: its box takes the height kept for it. Then, each time the user lets go of the box's grip, its
+ * new height is kept and the window grows if the form no longer fits. Only a drag grows it: drawn, the form scrolls,
+ * so the window opens at the size the user left it. Called again for the same form, it changes nothing.
  * @param {HTMLElement} form the form's scrolling element
  * @param {BoxSizeNeeds} needs
  */
 export function fitBox(form, needs) {
   const box = /** @type {HTMLTextAreaElement | null} */ (form.querySelector(BOXES));
   // Not laid out (the window hidden): nothing to measure.
-  if (!box?.offsetHeight) return;
-  if (!boxes.has(box)) {
-    const kept = needs.heights()[box.name];
-    boxes.set(box, { ownHeight: box.offsetHeight, shown: kept ? kept + PX : '' });
-    if (kept) box.style.height = kept + PX;
-    // The grip sets the box's own height (its style) as it's dragged; it may be let go anywhere in the window.
-    box.addEventListener('mousedown', () => box.ownerDocument.addEventListener('mouseup', () => letGo(form, box, needs), { once: true, capture: true }));
-  }
-  growFor(form, box, needs);
+  if (!box?.offsetHeight || boxes.has(box)) return;
+  const kept = needs.heights()[box.name];
+  boxes.set(box, { ownHeight: box.offsetHeight, shown: kept ? kept + PX : '' });
+  if (kept) box.style.height = kept + PX;
+  // The grip sets the box's own height (its style) as it's dragged; it may be let go anywhere in the window.
+  box.addEventListener('mousedown', () => box.ownerDocument.addEventListener('mouseup', () => letGo(form, box, needs), { once: true, capture: true }));
 }
 
 /**
