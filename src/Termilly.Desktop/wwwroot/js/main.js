@@ -649,9 +649,17 @@ function boot(saved, snapshot, liveSessions = [], earlyStarted = []) {
   initSchedulesWindow();
   if (!restored) newTab();
   keepEarlierOfOpen();
-  // Show the page when the focused terminal prints its prompt (see 'output'); straight away if there is
-  // no terminal to wait for, and after a few seconds at most.
+  readyWhenDrawn();
+}
+
+/**
+ * Shows the page when the focused terminal prints its prompt (see 'output'); straight away if there is no terminal to
+ * wait for, and after a few seconds at most. One whose agent resumes shows its cover until the agent is drawn (the host
+ * hands its output over only then), so that's painted and shown.
+ */
+function readyWhenDrawn() {
   if (!focusedTab()) signalReady();
+  else if (focusedTab()?.resuming) setTimeout(signalReady, READY_PAINT_MS);
   setTimeout(signalReady, READY_AT_MOST_MS);
   if (readySent) openHeld(); // shown before it booted (history was locked)
 }
