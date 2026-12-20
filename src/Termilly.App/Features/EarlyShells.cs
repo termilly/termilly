@@ -51,21 +51,17 @@ internal sealed class EarlyShells(TerminalSessions terminals) : IDisposable
 
     private void EndUnclaimed()
     {
-        List<(string Id, EarlyShell Shell)> unclaimed = [];
+        // Closed in the same step: a page opening the terminal meanwhile starts its own shell after, never before.
         lock (_gate)
         {
             foreach (var id in _shells.Keys)
             {
                 if (Get(id) is { Opened: false } && Take(id) is { } shell)
                 {
-                    unclaimed.Add((id, shell));
+                    shell.Dispose();
+                    terminals.Close(id);
                 }
             }
-        }
-        foreach (var (id, shell) in unclaimed)
-        {
-            shell.Dispose();
-            terminals.Close(id);
         }
     }
 
