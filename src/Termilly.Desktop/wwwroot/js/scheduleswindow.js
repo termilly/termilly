@@ -685,7 +685,7 @@ function detachSchedules() {
       layer.hidden = true;
       layer.style.visibility = '';
       searchEl.focus();
-      // Measured in its own window now: a box kept taller than it has room for grows it.
+      // Laid out in its own window now: a box drawn while hidden takes its kept height.
       if (editing && view === VIEW.form) fitBox(editEl, BOX_SIZE);
     },
   });
