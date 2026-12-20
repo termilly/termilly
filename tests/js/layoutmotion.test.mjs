@@ -140,3 +140,19 @@ test('nothing moves in a workspace still zooming in, or covered by a team run\'s
     assert.equal(animations.length, 0);
   }
 });
+
+test('a redraw asked for while boxes move waits until they get there, once; with none moving it runs at once', async () => {
+  const { afterMoves } = await import(`${js}layoutmotion.js`);
+  state.settings.interface.layoutAnimation = true;
+  const { layer, shown, places } = layerWith({ a: rect(0, 0, 500, 500), b: rect(500, 0, 500, 500) });
+  moveLayout(layer, () => { shown.delete('b'); places.a = rect(0, 0, 1000, 500); });
+  let drawn = 0;
+  const draw = () => drawn++;
+  afterMoves(draw);
+  afterMoves(draw);
+  assert.equal(drawn, 0, 'not while the terminals move');
+  finishMoves();
+  assert.equal(drawn, 1, 'once, when they got there');
+  afterMoves(draw);
+  assert.equal(drawn, 2);
+});

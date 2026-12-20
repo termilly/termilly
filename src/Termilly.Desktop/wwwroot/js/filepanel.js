@@ -29,6 +29,7 @@ import { entryIconHtml, opensInNotepad } from './fileicons.js';
 import { fileStartItems } from './teamstartentry.js';
 import { openInNotepad } from './notepad.js';
 import { SIDEBAR_DOCK } from './sidebardock.js';
+import { afterMoves } from './layoutmotion.js';
 
 /** @typedef {import('./foldertree.js').FileEntry} FileEntry */
 /** @typedef {import('./foldertree.js').TreeNode} TreeNode */
@@ -131,7 +132,8 @@ async function load(v, paths) {
   const error = await readFolders(v.tab, v.nodes, wanted, true);
   for (const path of wanted) v.loading.delete(path);
   v.error = error;
-  if (v === view) render();
+  // Read as the panel opens: drawn once the terminals have made room for it.
+  if (v === view) afterMoves(render);
 }
 
 /**
@@ -146,9 +148,12 @@ async function reveal(v, path) {
   v.cwd = there[there.length - 1];
   v.moved = null;
   if (v !== view) return;
-  render();
-  // At the top, so what's in it shows below.
-  panel.querySelector('.files-item.cwd')?.scrollIntoView({ block: 'start' });
+  afterMoves(() => {
+    if (v !== view) return;
+    render();
+    // At the top, so what's in it shows below.
+    panel.querySelector('.files-item.cwd')?.scrollIntoView({ block: 'start' });
+  });
 }
 
 /**
@@ -307,9 +312,13 @@ export async function initFiles() {
   await load(v, [...v.open]);
   // Folders deleted or moved since aren't open any more (their parent no longer lists them, so they never showed).
   for (const path of [...v.open]) if (v.nodes.get(path)?.error) v.open.delete(path);
-  render();
-  const list = /** @type {HTMLElement | null} */ (panel.querySelector(LIST));
-  if (list) list.scrollTop = saved.scroll ?? 0;
+  // A slow read can come in after the page is in use: not drawn over another terminal's tree, nor mid-move.
+  afterMoves(() => {
+    if (v !== view) return;
+    render();
+    const list = /** @type {HTMLElement | null} */ (panel.querySelector(LIST));
+    if (list) list.scrollTop = saved.scroll ?? 0;
+  });
 }
 
 // The title bar's File Explorer button.
@@ -568,7 +577,7 @@ onHost(HOST.filesFound, m => {
   for (const f of /** @type {{ dir: string, entry: FileEntry }[]} */ (m.found)) addFound(v, found, f.dir, f.entry);
   found.count += m.found.length;
   if (m.done) Object.assign(found, { done: true, stopped: !!m.stopped, error: m.error ?? null });
-  if (v === view) drawTree();
+  if (v === view) afterMoves(drawTree);
 });
 
 // ---- What files and folders can do ----
@@ -1054,7 +1063,7 @@ function followed(tab, path) {
   // opens the tree down to it as usual.
   if (restored.delete(v) && v.open.has(parentOf(path) ?? '')) {
     v.cwd = path;
-    if (v === view) drawTree();
+    if (v === view) afterMoves(drawTree);
     return;
   }
   if (v === view) reveal(v, path);

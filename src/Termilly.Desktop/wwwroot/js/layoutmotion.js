@@ -36,6 +36,8 @@ const moving = new Set();
 /** Each animation running and what ends it, at once when a new change calls it off. @type {Map<Animation, () => void>} */
 const running = new Map();
 let settled = () => {};
+/** What waits for every box to get to its place: a panel's redraw, once each. @type {Set<() => void>} */
+const waiting = new Set();
 
 /** Whether layout changes are animated: the setting, and nothing moves when the system asks for less motion. */
 export const animatesLayout = () => state.settings.interface.layoutAnimation !== false && !matchMedia(REDUCED_MOTION).matches;
@@ -43,6 +45,16 @@ export const animatesLayout = () => state.settings.interface.layoutAnimation !==
 /** What runs once every box has got to its place: fitting the terminals (js/terminals.js). @param {() => void} fn */
 export function onLayoutSettled(fn) {
   settled = fn;
+}
+
+/**
+ * Runs `draw` once the boxes have got to their places, or now when none are moving. The boxes move on the page's main
+ * thread, so a long redraw during the move (a panel's list coming in as it opens) would stall them and they'd jump.
+ * @param {() => void} draw
+ */
+export function afterMoves(draw) {
+  if (moving.size) waiting.add(draw);
+  else draw();
 }
 
 /** Whether an element is in a box that's moving: its terminal waits to be fitted. @param {Element} el */
@@ -199,7 +211,11 @@ function track(animation, box) {
     if (!box) return;
     for (const name of MOVING_STYLE) box.style.removeProperty(name);
     moving.delete(box);
-    if (!moving.size) settled();
+    if (moving.size) return;
+    settled();
+    const draws = [...waiting];
+    waiting.clear();
+    for (const draw of draws) draw();
   };
   running.set(animation, end);
   for (const event of ANIMATION_DONE) animation.addEventListener(event, end);

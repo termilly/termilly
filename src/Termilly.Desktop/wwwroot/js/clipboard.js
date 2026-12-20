@@ -28,6 +28,7 @@ import { CLIP_ICON_SIZE, clipIconHtml, clipPath } from './clipicons.js';
 import { inEachDocument } from './windows.js';
 import { systemClipboard } from './sysclipboard.js';
 import { SIDEBAR_DOCK } from './sidebardock.js';
+import { afterMoves } from './layoutmotion.js';
 
 /** @typedef {import('./protocol.js').ClipView} Clip */
 
@@ -387,8 +388,10 @@ function loadPictures() {
     request(PAGE.clipTake, { id: c.id, as: CLIP_FORM.picture }).then(answer => {
       if (!answer?.text) return;
       pictures.set(c.id, answer.text);
-      const slot = panel.querySelector(`.clip-pic[data-clip="${CSS.escape(c.id)}"]`);
-      if (slot) slot.innerHTML = `<img src="${escapeHtml(answer.text)}" alt="">`;
+      afterMoves(() => {
+        const slot = panel.querySelector(`.clip-pic[data-clip="${CSS.escape(c.id)}"]`);
+        if (slot) slot.innerHTML = `<img src="${escapeHtml(answer.text)}" alt="">`;
+      });
     });
   }
 }
@@ -585,7 +588,9 @@ on(EVENTS.clipDrop, (/** @type {{ tab: Tab, id: string }} */ { tab, id }) => {
   if (c) pasteClip(c, tab);
 });
 
-onHost(HOST.clipClips, m => {
+// Coming in as the panel opens: taken, and drawn, once the terminals have made room for it. Taken with the drawing, so
+// what Enter pastes is always what the list shows.
+onHost(HOST.clipClips, m => afterMoves(() => {
   clips = m.items;
   keeping = m.keeping;
   for (const id of pictures.keys()) if (!clipById(id)) pictures.delete(id);
@@ -595,7 +600,7 @@ onHost(HOST.clipClips, m => {
   if (expanded.size !== before) keepExpanded();
   emit(EVENTS.clips);
   render();
-});
+}));
 
 button.addEventListener('click', () => toggleClips());
 
