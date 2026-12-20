@@ -36,8 +36,9 @@ import { screenRows } from './compactdrawer.js';
 import { find, field, PATH_DRAG, CLIP_DRAG } from './dom.js';
 import { invalidateLines, readLines, tailLines } from './scrollback.js';
 import { atPrompt } from './buffer.js';
-import { isResuming, resumeTyped, cancelResume, keptAgent, wasResumed, CANCEL_KEY } from './resuming.js';
+import { isResuming, resumeTyped, cancelResume, keptAgent, wasResumed, outputComing, shownBack, CANCEL_KEY } from './resuming.js';
 import { resumeStep } from './startuplog.js';
+import { openingTurns } from './heldorder.js';
 import { agentKind, agentOfProgram } from './agentkinds.js';
 import { clipboardKey, wireClipboard, PASTE_LABEL } from './termclipboard.js';
 import { selectionKey, isCmdA } from './keyselect.js';
@@ -353,15 +354,24 @@ export const isHeld = (/** @type {Tab} */ tab) => held.has(tab);
 const BETWEEN_HELD_MS = 0;
 
 /**
- * The page shows: the terminals held back open one after another, the active workspace's first, each once the one
- * before has written its saved output. One opened meanwhile (focused, or its workspace shown) is skipped.
+ * Whether a terminal held back still waits to open: it's still there and nothing opened it meanwhile.
+ * @param {Tab} tab
+ */
+const stillHeld = tab => held.has(tab) && state.tabs.get(tab.id) === tab && !!tab.view && !tab.view.term;
+
+/**
+ * The page shows: the terminals held back in the shown workspace open together, then the others one after another,
+ * each once the one before has written its saved output (heldorder.js). One opened meanwhile (focused, or its
+ * workspace shown) is skipped.
  */
 export async function openHeld() {
   holding = false;
-  const tabs = [...held].sort((a, b) => Number(a.wsId !== state.activeId) - Number(b.wsId !== state.activeId));
-  for (const tab of tabs) {
+  const { together, inTurn } = openingTurns([...held], state.activeId);
+  await Promise.all(together.filter(stillHeld).map(openTerminal));
+  for (const tab of together) held.delete(tab);
+  for (const tab of inTurn) {
     await new Promise(resolve => setTimeout(resolve, BETWEEN_HELD_MS));
-    if (held.has(tab) && state.tabs.get(tab.id) === tab && tab.view && !tab.view.term) await openTerminal(tab);
+    if (stillHeld(tab)) await openTerminal(tab);
     held.delete(tab);
   }
 }
@@ -387,6 +397,11 @@ export function openTerminal(tab) {
     resumeStep(tab.id, 'terminal opened');
     view?.then(() => { if (tab.resuming) resumeStep(tab.id, 'saved output written'); });
   }
+  // Its agent back already (it ran while the terminal waited to open): on screen once its saved output is in.
+  if (view) {
+    outputComing(tab);
+    void view.then(() => shownBack(tab, true));
+  } else shownBack(tab);
   scanFrom(tab, term.buffer.normal.baseY + term.buffer.normal.cursorY); // old output isn't news for triggers
   // A terminal whose worktree is still being made (js/worktreeopen.js) starts its shell there, once it is.
   if (tab.placing) void tab.placing.then(() => { if (state.tabs.get(tab.id) === tab && tab.view?.term === term) startShell(tab); });
@@ -1240,10 +1255,13 @@ function writeRestoredOutput(tab) {
   const { term } = /** @type {TabView} */ (tab.view);
   const start = startOf(tab);
   // Called only when there's output to bring back.
-  const { lines, closedAt, resurrected, scroll } = /** @type {NonNullable<ShellStart['output']>} */ (start.output);
+  const output = /** @type {NonNullable<ShellStart['output']>} */ (start.output);
+  const { lines, closedAt, resurrected, scroll } = output;
+  beingWritten.set(tab, output);
   /** @type {Promise<number | null>} */
   const top = new Promise(resolve => {
     term.write(`\x1b[2m${lines.join('\r\n')}\x1b[0m\r\n`, () => {
+      beingWritten.delete(tab);
       resolve(scroll ? rowOfLine(term.buffer.normal, Math.max(0, lines.length - scroll)) : resurrected ? null : SHOW_OLD_OUTPUT);
     });
   });
@@ -1258,6 +1276,19 @@ function writeRestoredOutput(tab) {
   start.output = null;
   return top;
 }
+
+/**
+ * Saved output still being written into its terminal: until it's all in, a save keeps it rather than the part written.
+ * @type {WeakMap<Tab, NonNullable<ShellStart['output']>>}
+ */
+const beingWritten = new WeakMap();
+
+/**
+ * The saved output a terminal is still to show, or null: held back from opening (isHeld), or opened and still writing
+ * it. Several terminals write theirs at once after a start (openHeld), so a quit meanwhile mustn't save them half done.
+ * @param {Tab} tab
+ */
+export const outputToShow = tab => (isHeld(tab) ? tab.start?.output : beingWritten.get(tab)) ?? null;
 
 /**
  * The buffer row line `n` starts on (rows the terminal wrapped belong to the line before), counting from row 0.

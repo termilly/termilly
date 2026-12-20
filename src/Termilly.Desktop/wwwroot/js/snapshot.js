@@ -8,7 +8,7 @@
 import { PAGE, HOST } from './protocol.js';
 import { send, onHost } from './host.js';
 import { state, finalSave, resumeAgentCommand, isSsh, lastFolderOf } from './store.js';
-import { bufferLines, scrolledBack, prepareStart, isHeld, localFolder } from './terminals.js';
+import { bufferLines, scrolledBack, prepareStart, isHeld, outputToShow, localFolder } from './terminals.js';
 import { markHibernated } from './hibernate.js';
 import { startResuming, resumeTyped } from './resuming.js';
 import { resumeStep } from './startuplog.js';
@@ -64,8 +64,10 @@ function snapshot(prepared) {
   /** @type {Record<string, object>} */
   const tabs = {};
   for (const tab of state.tabs.values()) {
-    // A terminal still waiting to open after a start keeps what it was going to show; so does one set aside since.
-    const waiting = isHeld(tab) || (tab.setAside && !tab.view?.term) ? (tab.start?.output ?? { lines: emptyLines, scroll: null }) : null;
+    // A terminal still waiting to open after a start, or still writing it, keeps what it was going to show; so does one
+    // set aside since.
+    const toShow = outputToShow(tab);
+    const waiting = isHeld(tab) || toShow || (tab.setAside && !tab.view?.term) ? (toShow ?? tab.start?.output ?? { lines: emptyLines, scroll: null }) : null;
     if ((!tab.view?.term && !waiting) || tab.noHistory) continue;
     // A session still waiting to resume (its shell hasn't shown a prompt yet) is kept for the next start too.
     const { agentSession, agentKind, agentFolder } = agentSessionOf(tab) ?? { agentSession: null, agentKind: AGENT_KIND.claude, agentFolder: null };
@@ -105,7 +107,7 @@ async function saveChanges() {
     const prepared = new Map();
     for (const tab of state.tabs.values()) {
       const term = tab.view?.term;
-      if (!term || tab.noHistory || isHeld(tab) || !savedInSnapshot(tab)) continue;
+      if (!term || tab.noHistory || outputToShow(tab) || !savedInSnapshot(tab)) continue;
       const cancelled = () => closing || !enabled() || tab.view?.term !== term || !!tab.noHistory;
       const lines = await sharedLines(term, state.settings.terminal.scrollback, cancelled);
       if (closing || !enabled()) return;

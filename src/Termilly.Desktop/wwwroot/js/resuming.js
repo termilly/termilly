@@ -271,7 +271,33 @@ function done(tab, resumed = false, how = resumed ? 'agent back' : 'over without
     tab.view?.term?.scrollToBottom();
   }
   resumeStep(tab.id, how);
+  shownBack(tab);
   emit(EVENTS.tab, tab);
+}
+
+/** Resumed terminals startup.log has noted on screen. @type {WeakSet<Tab>} */
+const noted = new WeakSet();
+/** Terminals opened and still writing their saved output: not on screen until it's in. @type {WeakSet<Tab>} */
+const writing = new WeakSet();
+
+/**
+ * A terminal opened with saved output to write (terminals.js openTerminal): it's on screen once that's in.
+ * @param {Tab} tab
+ */
+export const outputComing = tab => void writing.add(tab);
+
+/**
+ * Notes in startup.log when a resumed agent's terminal is on screen: its agent back and its terminal open with its saved
+ * output in, whichever came last (after a restart some open in turns, terminals.js openHeld). Once per terminal.
+ * @param {Tab} tab
+ * @param {boolean} [written] its saved output has just been written
+ */
+export function shownBack(tab, written = false) {
+  if (written) writing.delete(tab);
+  const open = state.tabs.get(tab.id) === tab && !!tab.view?.term;
+  if (tab.resuming || !resumedTabs.has(tab) || !open || writing.has(tab) || noted.has(tab)) return;
+  noted.add(tab);
+  resumeStep(tab.id, 'on screen');
 }
 
 /** Terminals whose agent session came back after a restart (not called off with Esc). @type {WeakSet<Tab>} */
