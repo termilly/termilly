@@ -40,6 +40,8 @@ import { MINUTE_MS } from './util.js';
  *   session is back when they do; Codex's first hook waits for a prompt, so its input line on a still screen says it instead
  * @property {string | null} inputMark what its input line starts with once it reads a prompt (Codex's ›), for an agent
  *   whose hooks don't report its start: until that line shows, a line typed into it can be lost
+ * @property {string | null} promptBox what starts the row of its input box (Claude Code's ❯), for an agent that draws one:
+ *   a resumed session is back once that shows, before its hooks report in (seconds later while several agents start)
  * @property {boolean} enterAfterQuiet whether Enter typed after a text must wait for its screen to settle: Codex takes
  *   fast typing for a paste, and an Enter arriving while a long one is still going in becomes a new line in it
  * @property {{ keys: string[], name: string }} interrupt what stops it while it works, typed one key at a time
@@ -87,7 +89,7 @@ const INTERRUPT = Object.freeze({
 
 /** What an agent has when nothing more is written for it: its badge and its name. */
 const BASICS = Object.freeze({
-  resume: null, exit: null, hookAtStart: false, inputMark: null, enterAfterQuiet: false, interrupt: INTERRUPT.esc, status: null,
+  resume: null, exit: null, hookAtStart: false, inputMark: null, promptBox: null, enterAfterQuiet: false, interrupt: INTERRUPT.esc, status: null,
   usage: null, limits: null, compact: false, suggestsPrompts: false, reprintsOnResize: false, setsColors: false, fills: [], unattended: false, allowsAll: false, drawsOnResume: false, restartsAfterUpdate: false, permissionModes: false, asksUnattended: false, takesPrompt: false, renumbersPictures: false, spacesPictures: false,
   panelsUnderRule: false, listsCommands: false, asksOnScreen: false, asksInDialog: false, asksToSwitchModel: false,
 });
@@ -96,7 +98,7 @@ const BASICS = Object.freeze({
 export const AGENTS = Object.freeze({
   [AGENT_KIND.claude]: {
     name: AGENT_KIND.claudeName, short: 'Claude', icon: PROFILE_ICON.claude, program: AGENT_KIND.claude,
-    resume: session => `claude --resume ${session}`, exit: '/exit', hookAtStart: true, inputMark: null, enterAfterQuiet: false,
+    resume: session => `claude --resume ${session}`, exit: '/exit', hookAtStart: true, inputMark: null, promptBox: '❯', enterAfterQuiet: false,
     interrupt: INTERRUPT.esc, status: null,
     usage: { setting: 'claudeUsage', statusLine: true, cacheWritten: true, turns: 'Replies' },
     // A refresh takes a tiny Haiku prompt, so not often.
@@ -108,7 +110,7 @@ export const AGENTS = Object.freeze({
   },
   [AGENT_KIND.codex]: {
     name: AGENT_KIND.codexName, short: AGENT_KIND.codexName, icon: PROFILE_ICON.codex, program: AGENT_KIND.codex,
-    resume: session => `codex resume ${session}`, exit: '/exit', hookAtStart: false, inputMark: '\u203a', enterAfterQuiet: true,
+    resume: session => `codex resume ${session}`, exit: '/exit', hookAtStart: false, inputMark: '\u203a', promptBox: null, enterAfterQuiet: true,
     interrupt: INTERRUPT.esc, status: null,
     usage: { setting: 'codexUsage', statusLine: false, cacheWritten: false, turns: 'Requests' },
     limits: { command: '/status', maxAgeMs: 5 * MINUTE_MS, byAccount: false, plans: '' },
@@ -121,7 +123,7 @@ export const AGENTS = Object.freeze({
     ...BASICS, name: AGENT_KIND.copilotName, short: 'Copilot', icon: PROFILE_ICON.copilot, program: AGENT_KIND.copilot,
     // Its hooks (a plugin of Termilly's, CopilotAgent.cs) say its session. A resumed one reports only at its first prompt,
     // as Codex does, so its input line says it's there.
-    resume: session => `copilot --resume=${session}`, exit: '/exit', hookAtStart: false, inputMark: '❯',
+    resume: session => `copilot --resume=${session}`, exit: '/exit', hookAtStart: false, inputMark: '❯', promptBox: null,
     // Its session's events say its model and tokens (CopilotUsage.cs); it counts requests.
     usage: { setting: 'copilotUsage', statusLine: false, cacheWritten: true, turns: 'Requests' },
     // copilot -p runs it out of sight (copilotcli.js); -i starts a session on a prompt (teamagentwords.js).

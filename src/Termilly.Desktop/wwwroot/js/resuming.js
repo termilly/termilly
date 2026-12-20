@@ -11,7 +11,7 @@ import { PAGE } from './protocol.js';
 import { state, on, emit, runningAgent, EVENTS } from './store.js';
 import { agentKind } from './agentkinds.js';
 import { startingAgent, coverTitle, drawCover, removeCover, showDidntStart } from './agentstart.js';
-import { atPrompt, showsInputMark } from './buffer.js';
+import { atPrompt, showsInputMark, showsPromptBox } from './buffer.js';
 import { resumeStep } from './startuplog.js';
 
 /** Typed this long ago and still at a prompt: once more. */
@@ -330,8 +330,10 @@ on(EVENTS.commandEnding, (/** @type {{ tab: Tab }} */ { tab }) => {
   if (r?.command && !tab.agent && tab.running?.command.trim().startsWith(r.command)) gaveUp(tab);
 });
 on(EVENTS.tab, tab => {
-  // One started before the page was up has run for a while: its screen settling says it's back, hooks or not.
-  if (tab.resuming && !settling.has(tab) && runningAgent(tab) && waitsForScreen(tab.resuming)) settle(tab);
+  // One started before the page was up has run for a while: its screen settling says it's back, hooks or not. One that
+  // draws a prompt box is back once that shows, before its hooks report in.
+  const r = tab.resuming;
+  if (r && !settling.has(tab) && runningAgent(tab) && (waitsForScreen(r) || (agentKind(r.kind).promptBox && tab.view?.term))) settle(tab);
 });
 
 // A terminal closed while it waits: its timers and watching stop with it.
@@ -344,13 +346,16 @@ on(EVENTS.tabClosed, (/** @type {Tab} */ tab) => {
 /** How long an agent's screen stays still before its resumed session counts as drawn, and the longest wait for it. */
 const QUIET_MS = 1000;
 const MAX_SETTLE_MS = 20_000;
+/** A prompt box that showed is back after this, the rest of its screen drawn with it. */
+const BOX_DRAWN_MS = 100;
 /** Terminals waiting for their agent's screen to go quiet, and what stops the waiting. @type {WeakMap<Tab, () => void>} */
 const settling = new WeakMap();
 
 /**
  * Ends the resume once the agent's screen has been still for a moment with its input line up (or after MAX_SETTLE_MS),
  * after it has changed from what it showed as the resume command began: an agent that loads silently first isn't taken
- * for one that's back.
+ * for one that's back. An agent that draws a prompt box (Claude Code) is back as soon as that shows; one whose hooks
+ * say it's back (not started early) waits for nothing else.
  * anyScreen: it changed nothing for long already, so the quiet alone counts.
  * @param {Tab} tab
  * @param {{ anyScreen?: boolean }} [how]
@@ -375,19 +380,31 @@ function settle(tab, { anyScreen = false } = {}) {
   };
   // An agent with an input line is back once that shows: Copilot goes quiet for seconds while it loads a session, and
   // a prompt typed then is spoiled. One that never shows it is let go at MAX_SETTLE_MS, as before.
-  const mark = tab.resuming ? agentKind(tab.resuming.kind).inputMark : null;
+  const kind = agentKind(tab.resuming?.kind);
+  const mark = kind.inputMark;
   const ready = () => showsInputMark(term.buffer.active, mark);
+  const boxUp = () => showsPromptBox(term.buffer.active, kind.promptBox);
+  // Its hooks would say it's back otherwise: only its prompt box ends it sooner.
+  const byQuiet = anyScreen || !tab.resuming || waitsForScreen(tab.resuming);
   const quietThenBack = () => {
     if (ready()) back();
   };
   const before = startScreens.get(tab);
   const drawn = () => anyScreen || before === undefined || changedSince(term, before);
-  const writes = term.onWriteParsed(() => {
+  // Set while its prompt box shows: the writes after it (its status line) don't put the end off.
+  let boxSeen = false;
+  const look = () => {
+    if (boxSeen) return;
     clearTimeout(quiet);
-    if (drawn()) quiet = window.setTimeout(quietThenBack, QUIET_MS);
-  });
-  const cap = window.setTimeout(back, MAX_SETTLE_MS);
-  if (drawn()) quiet = window.setTimeout(quietThenBack, QUIET_MS);
+    if (!drawn()) return;
+    if (boxUp()) {
+      boxSeen = true;
+      quiet = window.setTimeout(() => (boxUp() ? back() : ((boxSeen = false), look())), BOX_DRAWN_MS);
+    } else if (byQuiet) quiet = window.setTimeout(quietThenBack, QUIET_MS);
+  };
+  const writes = term.onWriteParsed(look);
+  const cap = byQuiet ? window.setTimeout(back, MAX_SETTLE_MS) : 0;
+  look();
   settling.set(tab, stop);
 }
 

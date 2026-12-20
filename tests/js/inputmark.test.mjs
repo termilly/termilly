@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 globalThis.window = /** @type {any} */ ({ addEventListener() {}, external: { receiveMessage() {}, sendMessage() {} } });
 globalThis.document = /** @type {any} */ ({ documentElement: { dataset: {} }, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] });
-const { inputRowStart, showsInputMark } = await import('../../src/Termilly.Desktop/wwwroot/js/buffer.js');
+const { inputRowStart, showsInputMark, showsPromptBox } = await import('../../src/Termilly.Desktop/wwwroot/js/buffer.js');
 
 /** A terminal's buffer showing these rows (wrapped: the row runs on from the one above), its cursor on a row. */
 const bufferOf = (rows, cursorY, wrapped = []) => ({
@@ -43,4 +43,22 @@ test('the input line is up once the cursor row starts with the mark; an agent wi
   assert.equal(showsInputMark(bufferOf(['GitHub Copilot v1.0.128', '', '● Loading session'], 2), '❯'), false);
   assert.equal(showsInputMark(bufferOf(['GitHub Copilot v1.0.128', '', '❯ '], 2), '❯'), true);
   assert.equal(showsInputMark(bufferOf(['anything'], 0), null), true);
+});
+
+/** A screen of these rows, `rows` tall, scrolled to its end. @param {string[]} lines @param {number} rows */
+const screenOf = (lines, rows = lines.length) => ({
+  baseY: lines.length - rows, cursorY: 0, length: lines.length,
+  getLine: y => (y < lines.length ? { translateToString: () => lines[y], isWrapped: false } : undefined),
+});
+const RULE = '─'.repeat(40);
+
+test('Claude Code\'s prompt box is up: its ❯ row under a rule, near the screen\'s bottom', () => {
+  assert.equal(showsPromptBox(screenOf(['● Done.', '', RULE, '❯ ', RULE, '  ⏵⏵ auto mode on'], 6), '❯'), true);
+  assert.equal(showsPromptBox(screenOf(['● Done.', '', RULE, '❯ fix the', '  login page', RULE, '  ? for shortcuts'], 7), '❯'), true);
+});
+
+test('no prompt box: still loading, a ❯ in the conversation above, or no mark asked for', () => {
+  assert.equal(showsPromptBox(screenOf(['Resuming…', '', ''], 3), '❯'), false);
+  assert.equal(showsPromptBox(screenOf(['❯ an old prompt', '● Its reply', ...Array(12).fill('text')], 14), '❯'), false);
+  assert.equal(showsPromptBox(screenOf([RULE, '❯ ', RULE], 3), null), false);
 });

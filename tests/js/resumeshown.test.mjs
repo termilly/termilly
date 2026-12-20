@@ -1,7 +1,7 @@
 // Tests for when startup.log notes a resumed agent's terminal on screen (src/Termilly.Desktop/wwwroot/js/resuming.js):
 // once both its agent is back and its terminal is open, whichever comes last, and only once.
 // Run with: node --test tests/js/resumeshown.test.mjs
-import { test, beforeEach } from 'node:test';
+import { test, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { sentToHost } from './domstub.mjs';
 
@@ -58,4 +58,42 @@ test('an agent back while its terminal still writes its saved output is on scree
   assert.equal(onScreen(tab), 0);
   shownBack(tab, true);
   assert.equal(onScreen(tab), 1);
+});
+
+/** A terminal whose screen shows these rows, and that tells of what's written into it. @param {string[]} lines */
+function screenTerm(lines) {
+  const term = /** @type {any} */ ({ lines, written: () => {}, scrollToBottom() {}, rows: lines.length });
+  term.buffer = { active: { get length() { return term.lines.length; }, baseY: 0, cursorY: 0, getLine: y => (y < term.lines.length ? { translateToString: () => term.lines[y], isWrapped: false } : undefined) } };
+  term.onWriteParsed = cb => { term.written = cb; return { dispose() {} }; };
+  return term;
+}
+const RULE = '─'.repeat(40);
+/** @param {any} tab */
+const backCount = tab => sentToHost.filter(m => m.type === PAGE.startupStep && m.step.startsWith(`resume ${tab.id}: agent back`)).length;
+
+test('a resuming Claude is back once its prompt box shows, before its hooks report in', () => {
+  const tab = resumingTab(true);
+  tab.view.term = screenTerm(['Resuming…']);
+  tab.interactive = 'claude.exe';
+  emit(EVENTS.tab, tab);
+  mock.timers.tick(150);
+  assert.equal(backCount(tab), 0);
+  tab.view.term.lines = ['● Done.', RULE, '❯ ', RULE, '  ? for shortcuts'];
+  tab.view.term.written();
+  // Its status line drawn again meanwhile doesn't put it off.
+  mock.timers.tick(60);
+  tab.view.term.written();
+  mock.timers.tick(60);
+  assert.equal(backCount(tab), 1);
+  assert.equal(tab.resuming, null);
+});
+
+test('a resuming Claude with no prompt box yet waits for it, not for its screen to go quiet', () => {
+  const tab = resumingTab(true);
+  tab.view.term = screenTerm(['Resuming…']);
+  tab.interactive = 'claude.exe';
+  emit(EVENTS.tab, tab);
+  mock.timers.tick(1200);
+  assert.equal(backCount(tab), 0);
+  assert.ok(tab.resuming);
 });

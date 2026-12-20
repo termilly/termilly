@@ -98,3 +98,25 @@ export function inputRowStart(buffer, mark) {
  * @param {string | null} mark
  */
 export const showsInputMark = (buffer, mark) => !mark || (buffer ? inputRowStart(buffer, mark) : '').trimStart().startsWith(mark);
+
+/** How far up from the screen's bottom an agent's prompt box can start: its prompt on a few rows, the rows under it. */
+const PROMPT_BOX_ROWS = 12;
+/** A row that's only a box's line. */
+const RULE_ROW = /^\s*─{3,}\s*$/;
+
+/**
+ * Whether an agent that draws its input in a box (Claude Code) shows it: near the screen's bottom, a row starting with
+ * its mark right under a rule. A mark in the conversation further up isn't it.
+ * @param {any} buffer xterm's active buffer, or none (its terminal not open)
+ * @param {string | null} mark
+ */
+export function showsPromptBox(buffer, mark) {
+  if (!buffer || !mark) return false;
+  const end = buffer.length - 1;
+  // The screen only: a box in the scrollback above it is an old one.
+  for (let y = end; y > Math.max(buffer.baseY, end - PROMPT_BOX_ROWS); y--) {
+    const text = buffer.getLine(y)?.translateToString(true) ?? '';
+    if (text.trimStart().startsWith(mark) && RULE_ROW.test(buffer.getLine(y - 1)?.translateToString(true) ?? '')) return true;
+  }
+  return false;
+}
