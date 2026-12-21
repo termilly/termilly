@@ -6,19 +6,19 @@ import { state, activityChanged, emit, EVENTS } from '../store.js';
 import { escapeHtml, ICONS } from '../ui.js';
 import { row, seg, toggle, group, choices, flags, OFF_LABEL } from './controls.js';
 import { SECTION } from './page.js';
+import { LOOK_PICK, AGENT_LINE_LABEL, AGENT_LINE_SETTING } from './sidebarlook.js';
 import { SETTING_VALUES } from '../constants.js';
 import { KIND_WORD } from '../worktreeroutes.js';
 import { guidesHtml, refreshGuides, guidesClick, guidesInput } from './agentguides.js';
 
 /** The choices of the settings used here (C#'s SettingValues). */
-const { costDisplay, agentLine, askView, taskView, agentBranchNames, agentWorktreeLimit, agentLimit, finishSuggest, mergeKind, afterMerge } = SETTING_VALUES;
+const { agentLine, askView, taskView, agentBranchNames, agentWorktreeLimit, agentLimit, finishSuggest, mergeKind, afterMerge } = SETTING_VALUES;
 
 /** What agents report, and how much of it shows. */
 const generalRows = () => row('Agent integration', 'Claude Code and Codex report what they’re doing. New terminals only.', toggle('agents.integration'))
-  + row('Agent cost', 'In the sidebar and the status bar.',
-    seg('agents.costDisplay', [[costDisplay.cost, 'Dollars'], [costDisplay.tokens, 'Tokens'], [costDisplay.off, OFF_LABEL]]), { keywords: 'agent claude cost price dollars tokens spend usage budget' })
-  + row('Agent activity line', 'What the agent is doing, under its row in the sidebar.',
-    seg('agents.line', [[agentLine.on, 'On'], [agentLine.off, OFF_LABEL]]), { keywords: 'agent claude activity status line sidebar' })
+  + row(LOOK_PICK.cost.label, 'In the sidebar and the status bar.', LOOK_PICK.cost.control(), { keywords: 'agent claude cost price dollars tokens spend usage budget' })
+  + row(AGENT_LINE_LABEL, 'What the agent is doing, under its row in the sidebar.',
+    seg(AGENT_LINE_SETTING, [[agentLine.on, 'On'], [agentLine.off, OFF_LABEL]]), { keywords: 'agent claude activity status line sidebar' })
   + row('Context aware terminal naming', 'Its agent names the first prompt in up to five words, until you name one.',
     toggle('agents.nameByTask'), { keywords: 'agent claude codex terminal name title task rename automatic context aware' })
   + row('Live agents', 'Above this many, idle agents in other workspaces sleep.',
