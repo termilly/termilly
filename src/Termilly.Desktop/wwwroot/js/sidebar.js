@@ -57,6 +57,7 @@ import { wireGroupDrag } from './sidebargroupdrag.js';
 import { wireWorkspaceDrag } from './workspacedrag.js';
 import { drawSidebarBar } from './sidebarbar.js';
 import { onScaleChange } from './scalewatch.js';
+import { slidersOn, slidersHtml, onSliderClick, onSliderMenu } from './sidebarslider.js';
 
 /** The + on a workspace's row: drawn at its own 13px, an odd size, so its lines are on whole pixels and in the middle. */
 const ROW_PLUS = '<svg viewBox="0 0 13 13"><path d="M6.5 2v9M2 6.5h9"/></svg>';
@@ -248,6 +249,7 @@ export function render() {
  * workspaces under it: js/remotepc.js).
  */
 function listHtml() {
+  if (slidersOn()) return slidersHtml(SLIDER_LOOK) + groupsHtml();
   const workspaces = state.workspaces.map(workspaceHtml).join('');
   if (!pairedCount()) return workspaces + groupsHtml();
   const open = !state.sidebar.localFolded;
@@ -284,6 +286,12 @@ function workspaceHtml(ws, i) {
       ${open ? `<div class="tab-tree">${treeHtml(ws, tabs, isFiltering(filter))}${runs}</div>` : ''}
     </div>`;
 }
+
+/** This PC's workspaces in the sliders (js/sidebarslider.js): the mark after a name, the open one's rows as the list has them. */
+const SLIDER_LOOK = {
+  mark: (/** @type {Workspace} */ ws) => wsActivityHtml(ws),
+  pane: (/** @type {Workspace} */ ws, /** @type {Tab[]} */ tabs) => treeHtml(ws, tabs, isFiltering(sidebarFilter())) + (keepsRuns(sidebarFilter(), waitingIn(ws)) ? runRowsHtml(ws) : ''),
+};
 
 /** The rail: each workspace's two letters, then New workspace. */
 function renderRail() {
@@ -329,7 +337,7 @@ for (const event of [EVENTS.workspaces, EVENTS.tab, EVENTS.tags, EVENTS.focus, E
  */
 const shownSettings = () => {
   const { agents, interface: ui, terminal, safety } = state.settings;
-  return JSON.stringify([costMode(), agents.line, agents.tasksInSidebar, ui.showActivity, ui.recentlyClosedRows, terminal.ports, safety.environments]);
+  return JSON.stringify([costMode(), agents.line, agents.tasksInSidebar, ui.showActivity, ui.workspaceSlider, ui.recentlyClosedRows, terminal.ports, safety.environments]);
 };
 // Settings change often in the background (saves of the window's state, the cost ledger): drawn again only when one the
 // rows show did, so focus, a click under way and a menu's row stay as they are otherwise.
@@ -512,6 +520,7 @@ function onTabClick(e) {
 for (const rows of [list, flyout]) fullNamesInRows(rows, '.tab-row:is([data-tab], [data-pc-terminal])', ROW_NAME);
 
 list.addEventListener('click', e => {
+  if (onSliderClick(e)) return;
   if (targetOf(e).closest('[data-machine]')) {
     state.sidebar.localFolded = !state.sidebar.localFolded || undefined;
     render();
@@ -558,7 +567,7 @@ list.addEventListener('contextmenu', e => {
   // A name being edited in its row gets the text menu (js/browsermenu.js), not the row's.
   if (targetOf(e).closest('input')) return;
   e.preventDefault();
-  if (onRunMenu(e) || onGroupMenu(e)) return;
+  if (onRunMenu(e) || onGroupMenu(e) || onSliderMenu(e)) return;
   if (targetOf(e).closest('[data-machine]')) {
     showMenu([...kindMenu(THIS_PC), { label: 'Add a computer', icon: ICONS.plus, action: addComputer }], { x: e.clientX, y: e.clientY });
     return;

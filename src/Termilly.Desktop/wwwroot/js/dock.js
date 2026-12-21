@@ -9,13 +9,13 @@ import { state, persist, on, wsById, tabsOf, EVENTS, ACTIVITY } from './store.js
 import { showMenu, anyOpen, closeAll, SEPARATOR, SIDE } from './popups.js';
 import { setToolbarHost } from './toolbar.js';
 import { switchWorkspace } from './panes.js';
-import { openNewWorkspace } from './newworkspace.js';
+import { newWorkspaceRow } from './newworkspace.js';
 import { openPalette } from './palette.js';
-import { escapeHtml, cssColor, ICONS } from './ui.js';
+import { cssColor, ICONS } from './ui.js';
 import { askCloseWorkspace, CLOSE_WORKSPACE_LABEL } from './workspaceclose.js';
 import { targetOf, find, byId, nearestEdge, swallowNextClick, DOCK_SIDE, TITLEBAR_ID } from './dom.js';
 import { AGENT_STATE } from './constants.js';
-import { workspaceSwatch, stateWord } from './workspacelist.js';
+import { workspaceSwatch, workspaceHint } from './workspacelist.js';
 import { showsWorkspaceDots } from './workspacelook.js';
 import { runMenuRows, pageInFront, runInFront } from './teamrows.js';
 import { dockRows, placeRows, minimalMenu, PLACE_SETTING } from './minimalmenu.js';
@@ -232,15 +232,8 @@ dock.addEventListener('contextmenu', e => {
   showMenu(dockMenu(), { x: e.clientX, y: e.clientY });
 });
 
-/**
- * What a workspace's row says after its name: who needs the user or works there, and how many terminals.
- * @param {Workspace} ws
- */
-function rowHint(ws) {
-  const word = stateWord(stateOf(ws));
-  const count = tabsOf(ws).length;
-  return escapeHtml(word ? `${word} · ${count}` : `${count}`);
-}
+/** What a workspace's row says after its name in a list (js/workspacelist.js workspaceHint). @param {Workspace} ws */
+export const rowHint = ws => workspaceHint(stateOf(ws), tabsOf(ws).length);
 
 /**
  * More rows for the workspace list, after this PC's: other computers' workspaces (js/remotepc.js), which the sidebar
@@ -271,7 +264,7 @@ export function showWorkspaceList(anchor, side) {
   }, ...runMenuRows(ws)]); // its team runs after it, as the sidebar lists them
   const more = moreWorkspaces();
   if (more.length) items.push(SEPARATOR, ...more);
-  items.push(SEPARATOR, { label: 'New workspace', hint: 'Ctrl+Shift+N', action: () => openNewWorkspace() });
+  items.push(SEPARATOR, newWorkspaceRow());
   showMenu(items, anchor, { side });
 }
 
