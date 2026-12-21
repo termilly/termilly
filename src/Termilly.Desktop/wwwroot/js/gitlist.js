@@ -13,7 +13,6 @@ import { ISSUE_ITEM, issueItems, issuesEmptyText, issueRowHtml } from './gitissu
 import { showIssue } from './gitissueview.js';
 import { PULL_ITEM, pulls, pullItems, pullsEmptyText, pullRowHtml } from './gitpulls.js';
 import { showPull } from './gitpullview.js';
-import { overallCheck } from './pulltext.js';
 import { LOCAL_ITEM, localItems, localEmptyText, localRowHtml, snapshotHtml, backupHtml } from './gitlocal.js';
 import { WORKTREE_ITEM, worktreeRowHtml, worktreeHtml } from './gitcleanup.js';
 import { historyRowHtml } from './githistory.js';
@@ -196,7 +195,7 @@ function openPull(number) {
   showPull(rightEl, number, issueContext(), fresh => {
     const row = pulls.list.find(p => p.number === number);
     if (!row || gw.tab !== GIT_TAB.pulls) return;
-    row.checks = fresh.checks.length ? overallCheck(fresh.checks.map(c => c.state)) : null;
+    row.checks = fresh.checkState;
     renderList();
   });
 }

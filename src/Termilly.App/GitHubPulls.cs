@@ -52,9 +52,13 @@ internal sealed record GitHubPullPage(int Total, string? Next, IReadOnlyList<Git
 /// <param name="Head">The branch it comes from, with its owner when that's a fork ("mkovac:fix-tray").</param>
 /// <param name="Checks">One of <see cref="GitHubCheckStates"/>, or null when none ran.</param>
 internal sealed record GitHubPullRow(int Number, string Title, string State, string Author, string CreatedAt, string Url, string Head, string Base,
-    bool Fork, int Comments, bool NeedsReview, string? Checks, IReadOnlyList<int> Closes);
+    bool Fork, int Comments, bool NeedsReview, string? Checks, IReadOnlyList<GitHubClosedIssue> Closes);
+/// <summary>An issue a pull request closes, which may be another repository's.</summary>
+internal sealed record GitHubClosedIssue(int Number, string Repo, string Url);
+/// <param name="CheckCount">All its checks; <paramref name="Checks"/> has the first hundred.</param>
+/// <param name="CheckState">How they stand together, as GitHub says: one of <see cref="GitHubCheckStates"/>, or null when none ran.</param>
 internal sealed record GitHubPull(int Number, string Title, string State, string Author, string CreatedAt, string Url, string Body, string Branch, string Head, string Base,
-    string HeadCommit, string BaseCommit, bool Fork, bool Conflicts, int Files, int CommitCount, IReadOnlyList<int> Closes, IReadOnlyList<string> MergeWays,
+    string HeadCommit, string BaseCommit, bool Fork, bool Conflicts, int Files, int CommitCount, int CheckCount, string? CheckState, IReadOnlyList<GitHubClosedIssue> Closes, IReadOnlyList<string> MergeWays,
     IReadOnlyList<GitHubPullPost> Posts, IReadOnlyList<GitHubPullCommit> Commits, IReadOnlyList<GitHubPullCheck> Checks);
 /// <summary>A comment or a review; <paramref name="Review"/> is one of <see cref="GitHubReviewStates"/>, or null.</summary>
 internal sealed record GitHubPullPost(string Author, string Body, string CreatedAt, string? Review);

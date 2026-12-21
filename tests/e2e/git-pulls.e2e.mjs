@@ -19,7 +19,7 @@ function scenario(head, base) {
   const shared = {
     number: NUMBER, title: TITLE, state: 'OPEN', isDraft: false, url: `https://github.com/acme/demo/pull/${NUMBER}`, createdAt: '2026-12-01T10:00:00Z',
     headRefName: 'fix-tray', baseRefName: 'main', isCrossRepository: true, author: { login: 'mkovac' }, headRepositoryOwner: { login: 'mkovac' },
-    closingIssuesReferences: { nodes: [{ number: 70 }] },
+    closingIssuesReferences: { nodes: [{ number: 70, url: 'https://github.com/acme/demo/issues/70', repository: { nameWithOwner: 'acme/demo' } }] },
   };
   const list = { data: { search: { issueCount: 1, pageInfo: { hasNextPage: false, endCursor: null }, nodes: [{
     ...shared, comments: { totalCount: 1 }, viewerLatestReviewRequest: { id: 'r' }, commits: { nodes: [{ commit: { statusCheckRollup: { state: 'SUCCESS' } } }] },
@@ -28,7 +28,7 @@ function scenario(head, base) {
     ...shared, body: 'Shows the **tray** icon.', headRefOid: head, baseRefOid: base, mergeable: 'MERGEABLE', changedFiles: 1,
     comments: { nodes: [{ author: { login: 'rosa' }, body: 'Works here.', createdAt: '2026-12-02T10:00:00Z' }] }, reviews: { nodes: [] },
     commits: { totalCount: 1, nodes: [{ commit: { oid: head, messageHeadline: 'Fix the tray', committedDate: '2026-12-01T09:00:00Z', author: { name: 'M', user: { login: 'mkovac' } } } }] },
-    checks: { nodes: [{ commit: { statusCheckRollup: { contexts: { nodes: [{
+    checks: { nodes: [{ commit: { statusCheckRollup: { state: 'SUCCESS', contexts: { totalCount: 1, nodes: [{
       name: 'linux', conclusion: 'SUCCESS', status: 'COMPLETED', startedAt: '2026-12-01T10:00:00Z', completedAt: '2026-12-01T10:02:05Z', detailsUrl: 'https://github.com/acme/demo/actions/runs/1',
       checkSuite: { workflowRun: { workflow: { name: 'CI' } } },
     }] } } } }] },

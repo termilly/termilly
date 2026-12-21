@@ -11,12 +11,14 @@ import { GITHUB_PULL_FILTER, GITHUB_LINK_STATE, GITHUB_CHECK_STATE } from './con
 import { findIssueTask } from './todo.js';
 import { agentKind } from './agentkinds.js';
 import { LOADING } from './gitissues.js';
+import { ALL_TOGETHER, issueName } from './pulltext.js';
 
 /**
  * A pull request in the list, as the host sends it (GitHubPulls.cs, GitHubPullRow).
  * @typedef {{ number: number, title: string, state: string, author: string, createdAt: string, url: string, head: string, base: string,
- *   fork: boolean, comments: number, needsReview: boolean, checks: string | null, closes: number[] }} PullRow
+ *   fork: boolean, comments: number, needsReview: boolean, checks: string | null, closes: ClosedIssue[] }} PullRow
  */
+/** @typedef {{ number: number, repo: string, url: string }} ClosedIssue an issue a pull request closes, maybe another repository's */
 /** @typedef {{ total: number, next: string | null, pulls: PullRow[] }} PullPage */
 /** @typedef {{ kind: 'pull', pull: PullRow } | { kind: 'more-pulls' }} PullItem the tab's rows */
 
@@ -39,11 +41,6 @@ const CHECK_ICON = Object.freeze({
   [GITHUB_CHECK_STATE.failing]: svg('<path d="M4.5 4.5l7 7M11.5 4.5l-7 7" stroke-width="1.5"/>'),
   [GITHUB_CHECK_STATE.running]: svg('<circle cx="8" cy="8" r="5.5"/><path d="M8 5v3.5h2.5"/>'),
   [GITHUB_CHECK_STATE.other]: svg('<path d="M4.5 8.5h7" stroke-width="1.5"/>'),
-});
-/** @type {Readonly<Record<string, string>>} */
-const CHECKS_TITLE = Object.freeze({
-  [GITHUB_CHECK_STATE.passing]: 'Its checks passed', [GITHUB_CHECK_STATE.failing]: 'A check failed',
-  [GITHUB_CHECK_STATE.running]: 'Its checks are running', [GITHUB_CHECK_STATE.other]: 'Its checks were skipped',
 });
 
 /** The tab's state: the ones loaded so far, how many GitHub has, how to ask for more, the filter and the search's words. */
@@ -148,10 +145,9 @@ export function pullFilterClicked(e) {
 
 /**
  * What agents said of the work in Termilly: the reviews of the To do tasks of the issues a pull request closes.
- * @param {string} repo
- * @param {number[]} closes
+ * @param {ClosedIssue[]} closes
  */
-export const agentReviewsOf = (repo, closes) => closes.flatMap(number => findIssueTask(repo, number)?.task.review?.reviews ?? []);
+export const agentReviewsOf = closes => closes.flatMap(({ repo, number }) => findIssueTask(repo, number)?.task.review?.reviews ?? []);
 
 /**
  * A pull request's row: its state and title, then its number, branches and issues; to the right, what it waits for.
@@ -161,11 +157,11 @@ export const agentReviewsOf = (repo, closes) => closes.flatMap(number => findIss
  * @param {string} repo
  */
 export function pullRowHtml(pull, i, selected, repo) {
-  const reviewers = [...new Set(agentReviewsOf(repo, pull.closes).map(r => agentKind(r.kind).short))];
-  const meta = [`#${pull.number}`, `${pull.head} → ${pull.base}`, ...pull.closes.map(n => `closes #${n}`), pull.fork ? 'from a fork' : ''].filter(Boolean).join(' · ');
+  const reviewers = [...new Set(agentReviewsOf(pull.closes).map(r => agentKind(r.kind).short))];
+  const meta = [`#${pull.number}`, `${pull.head} → ${pull.base}`, ...pull.closes.map(i => `closes ${issueName(i, repo)}`), pull.fork ? 'from a fork' : ''].filter(Boolean).join(' · ');
   const side = [
     pull.needsReview && isOpenPull(pull) ? '<span class="gh-needs">needs your review</span>' : '',
-    pull.checks ? `<span class="gh-row-checks" title="${CHECKS_TITLE[pull.checks] ?? ''}">${checkIconHtml(pull.checks)}checks</span>` : '',
+    pull.checks ? `<span class="gh-row-checks" title="${ALL_TOGETHER[pull.checks] ?? ''}">${checkIconHtml(pull.checks)}checks</span>` : '',
     reviewers.length ? `<span>${escapeHtml(reviewers.join(', '))} reviewed</span>` : '',
     pull.comments ? `<span>${pull.comments} ${pull.comments === 1 ? 'comment' : 'comments'}</span>` : '',
   ].join('');

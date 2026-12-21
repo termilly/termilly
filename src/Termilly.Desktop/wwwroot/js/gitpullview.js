@@ -15,6 +15,7 @@ import { agentKind } from './agentkinds.js';
 import { LINK_HREF } from './markdown.js';
 import { GITHUB_LINK_STATE, GITHUB_REVIEW_STATE } from './constants.js';
 import { elapsedText } from './compactsteps.js';
+import { issueName } from './pulltext.js';
 import { postHtml, DELETED_ACCOUNT } from './gitposts.js';
 import { LOADING } from './gitissues.js';
 import { agentReviewsOf, checkIconHtml, isOpenPull, pullIconHtml } from './gitpulls.js';
@@ -55,7 +56,7 @@ const draftKey = ({ pull, ctx }) => `${ctx.repo}#${pull.number}`;
 
 /** @param {Pull} pull @param {IssueContext} ctx */
 function headHtml(pull, ctx) {
-  const closes = pull.closes.map(n => `<button class="gw-link" data-pull-url="https://github.com/${escapeHtml(ctx.repo)}/issues/${n}">#${n}</button>`).join(', ');
+  const closes = pull.closes.map(i => `<button class="gw-link" data-pull-url="${escapeHtml(i.url)}">${escapeHtml(issueName(i, ctx.repo))}</button>`).join(', ');
   const facts = [
     `<span><b>${escapeHtml(pull.author || DELETED_ACCOUNT)}</b> opened this ${escapeHtml(ago(pull.createdAt))}</span>`,
     `<span><code>${escapeHtml(pull.head)}</code> → <code>${escapeHtml(pull.base)}</code></span>`,
@@ -67,7 +68,7 @@ function headHtml(pull, ctx) {
 
 /** The views, and what can be done with it. @param {Pull} pull @param {string} view */
 function barHtml(pull, view) {
-  const views = [[VIEW.conversation, 'Conversation'], [VIEW.commits, `Commits ${pull.commitCount}`], [VIEW.files, `Files ${pull.files}`], [VIEW.checks, `Checks ${pull.checks.length}`]];
+  const views = [[VIEW.conversation, 'Conversation'], [VIEW.commits, `Commits ${pull.commitCount}`], [VIEW.files, `Files ${pull.files}`], [VIEW.checks, `Checks ${pull.checkCount}`]];
   const why = cantMerge(pull);
   const merge = isOpenPull(pull) && pull.mergeWays.length
     ? `<button class="btn small primary" data-pull="${PULL_ACT.merge}"${why ? ` disabled title="${escapeHtml(why)}"` : ''}>Merge</button>` : '';
@@ -76,10 +77,11 @@ function barHtml(pull, view) {
     <button class="btn small" data-pull="${PULL_ACT.open}">Open on GitHub</button></span>`;
 }
 
-/** @param {Pull['checks']} checks */
-const checksHtml = checks => `<div class="gh-checks">${checks.map(c => `<div class="gh-check-row">${checkIconHtml(c.state)}`
+/** GitHub's answer has the first hundred. @param {Pull} pull */
+const checksHtml = ({ checks, checkCount }) => `<div class="gh-checks">${checks.map(c => `<div class="gh-check-row">${checkIconHtml(c.state)}`
   + `${c.url ? `<button class="gw-link" data-pull-url="${escapeHtml(c.url)}">${escapeHtml(c.name)}</button>` : `<span>${escapeHtml(c.name)}</span>`}`
-  + `<span class="gh-check-time">${c.seconds === null ? '' : elapsedText(c.seconds * SECOND_MS)}</span></div>`).join('')}</div>`;
+  + `<span class="gh-check-time">${c.seconds === null ? '' : elapsedText(c.seconds * SECOND_MS)}</span></div>`).join('')}
+  ${checkCount > checks.length ? `<div class="gh-check-time">The first ${checks.length} of ${checkCount.toLocaleString()} checks</div>` : ''}</div>`;
 
 /** What an agent said of it in Termilly. @param {ReturnType<typeof agentReviewsOf>[number]} review */
 const agentPostHtml = review => postHtml({
@@ -87,10 +89,10 @@ const agentPostHtml = review => postHtml({
   badge: review.agrees ? 'No problems found' : review.count ? `${review.count} ${review.count === 1 ? 'finding' : 'findings'}` : 'Not agreed',
 });
 
-/** @param {Pull} pull @param {IssueContext} ctx */
-function conversationHtml(pull, ctx) {
-  return `<div class="gh-thread">${pull.checks.length ? checksHtml(pull.checks) : ''}
-    ${agentReviewsOf(ctx.repo, pull.closes).map(agentPostHtml).join('')}
+/** @param {Pull} pull */
+function conversationHtml(pull) {
+  return `<div class="gh-thread">${pull.checks.length ? checksHtml(pull) : ''}
+    ${agentReviewsOf(pull.closes).map(agentPostHtml).join('')}
     ${postHtml({ author: pull.author, when: `opened this ${ago(pull.createdAt)}`, body: pull.body })}
     ${pull.posts.map(p => postHtml({
     author: p.author, when: `${REVIEW_WORDS[p.review ?? ''] ?? 'commented'} ${ago(p.createdAt)}`, body: p.body, bare: !!p.review,
@@ -136,8 +138,8 @@ function drawFresh() {
   const body = find(el, BODY);
   const scroll = body.firstElementChild?.scrollTop ?? 0;
   body.innerHTML = view === VIEW.commits ? commitsHtml(pull)
-    : view === VIEW.checks ? `<div class="gh-thread">${pull.checks.length ? checksHtml(pull.checks) : '<div class="gw-message">No checks ran.</div>'}</div>`
-      : conversationHtml(pull, ctx);
+    : view === VIEW.checks ? `<div class="gh-thread">${pull.checks.length ? checksHtml(pull) : '<div class="gw-message">No checks ran.</div>'}</div>`
+      : conversationHtml(pull);
   if (body.firstElementChild) body.firstElementChild.scrollTop = scroll;
 }
 
@@ -167,8 +169,11 @@ function watch() {
     const pull = at.el.ownerDocument.hidden ? null : await askPull(at.ctx, at.pull.number).catch(() => null);
     if (asked !== pullAsked) return;
     if (pull && JSON.stringify(pull) !== JSON.stringify(at.pull)) {
+      const pushed = pull.headCommit !== at.pull.headCommit;
       at.pull = pull;
-      drawFresh();
+      // Merge takes the newest commit: the changes on show must be that one's too.
+      if (pushed && at.view === VIEW.files) showView(VIEW.files); else drawFresh();
+      if (pushed) toastHere({ text: `#${pull.number} has new commits` });
       at.fresh(pull);
     }
     watch();
@@ -229,6 +234,7 @@ async function sendComment(button) {
   const box = /** @type {HTMLTextAreaElement} */ (find(at.el, COMMENT_BOX));
   if (!box.value.trim()) return box.focus(), false;
   button.disabled = true;
+  box.readOnly = true; // what's typed after would go with the comment sent
   try {
     await askGitHub(PAGE.githubPullComment, { root: at.ctx.root, number: at.pull.number, body: box.value });
     drafts.delete(draftKey(at));
@@ -237,6 +243,7 @@ async function sendComment(button) {
     toastHere({ text: /** @type {Error} */ (e).message, state: TOAST.failed });
     return false;
   } finally {
+    box.readOnly = false;
     button.disabled = false;
   }
 }

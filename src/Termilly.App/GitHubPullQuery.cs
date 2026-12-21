@@ -27,7 +27,7 @@ internal static class GitHubPullQuery
             nodes { ... on PullRequest {
               number title state isDraft url createdAt headRefName baseRefName isCrossRepository
               author { login } headRepositoryOwner { login } comments { totalCount } viewerLatestReviewRequest { id }
-              closingIssuesReferences(first: 10) { nodes { number } }
+              closingIssuesReferences(first: 10) { nodes { number url repository { nameWithOwner } } }
               commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }
             } }
           }
@@ -41,11 +41,11 @@ internal static class GitHubPullQuery
             pullRequest(number: $number) {
               number title state isDraft url createdAt body headRefName baseRefName headRefOid baseRefOid isCrossRepository
               mergeable changedFiles author { login } headRepositoryOwner { login }
-              closingIssuesReferences(first: 10) { nodes { number } }
+              closingIssuesReferences(first: 10) { nodes { number url repository { nameWithOwner } } }
               comments(last: 100) { nodes { author { login } body createdAt } }
               reviews(last: 100) { nodes { author { login } body state submittedAt } }
               commits(last: 100) { totalCount nodes { commit { oid messageHeadline committedDate author { name user { login } } } } }
-              checks: commits(last: 1) { nodes { commit { statusCheckRollup { contexts(first: 100) { nodes {
+              checks: commits(last: 1) { nodes { commit { statusCheckRollup { state contexts(first: 100) { totalCount nodes {
                 ... on CheckRun { name conclusion status startedAt completedAt detailsUrl checkSuite { workflowRun { workflow { name } } } }
                 ... on StatusContext { context state targetUrl }
               } } } } } }
@@ -150,17 +150,18 @@ internal static class GitHubPullQuery
 
     private static GitHubPullRow Row(JsonNode pull) => new(NumberOf(pull), Text(pull, GitHubWords.TitleField), StateOf(pull), Login(pull), Text(pull, GitHubWords.CreatedAt),
         Text(pull, GitHubWords.Url), HeadOf(pull), Text(pull, Fields.BaseBranch), IsFork(pull), pull[GitHubWords.Comments]?[Fields.TotalCount].AsInt() ?? 0,
-        pull[Fields.ReviewRequest] is not null, LastCommit(pull, Fields.Commits)?[Fields.Rollup]?[GitHubWords.State].AsText() is { } said ? CheckState(said) : null, Closes(pull));
+        pull[Fields.ReviewRequest] is not null, RollupState(LastCommit(pull, Fields.Commits)?[Fields.Rollup]), Closes(pull));
 
     internal static GitHubPull ParsePull(string json)
     {
         var repo = JsonNode.Parse(json)?[Fields.Data]?[Fields.Repository];
         var pull = repo?[Fields.PullRequest] ?? throw new JsonException("GitHub returned no pull request.");
+        var rollup = LastCommit(pull, Fields.Checks)?[Fields.Rollup];
         return new(NumberOf(pull), Text(pull, GitHubWords.TitleField), StateOf(pull), Login(pull), Text(pull, GitHubWords.CreatedAt), Text(pull, GitHubWords.Url),
             Text(pull, GitHubWords.BodyField), Text(pull, Fields.HeadBranch), HeadOf(pull), Text(pull, Fields.BaseBranch), Text(pull, Fields.HeadCommit), Text(pull, Fields.BaseCommit),
             IsFork(pull), pull[Fields.Mergeable].AsText() == Words.Conflicting, pull[Fields.ChangedFiles].AsInt() ?? 0, pull[Fields.Commits]?[Fields.TotalCount].AsInt() ?? 0,
-            Closes(pull), WaysOf(repo), Posts(pull), [.. Nodes(pull[Fields.Commits]).Select(n => Commit(n[Fields.Commit]))],
-            [.. Nodes(LastCommit(pull, Fields.Checks)?[Fields.Rollup]?[Fields.Contexts]).Select(Check)]);
+            rollup?[Fields.Contexts]?[Fields.TotalCount].AsInt() ?? 0, RollupState(rollup), Closes(pull), WaysOf(repo), Posts(pull), [.. Nodes(pull[Fields.Commits]).Select(n => Commit(n[Fields.Commit]))],
+            [.. Nodes(rollup?[Fields.Contexts]).Select(Check)]);
     }
 
     /// <summary>The ways the repository's settings let a pull request in.</summary>
@@ -216,6 +217,9 @@ internal static class GitHubPullQuery
         : Failed.Contains(said) ? GitHubCheckStates.Failing
         : Neither.Contains(said) ? GitHubCheckStates.Other : GitHubCheckStates.Running;
 
+    /// <summary>All of a commit's checks together; null when none ran.</summary>
+    private static string? RollupState(JsonNode? rollup) => rollup?[GitHubWords.State].AsText() is { } said ? CheckState(said) : null;
+
     private static int? Seconds(string? from, string? to) =>
         DateTimeOffset.TryParse(from, CultureInfo.InvariantCulture, out var start) && DateTimeOffset.TryParse(to, CultureInfo.InvariantCulture, out var end) && end >= start
             ? (int)(end - start).TotalSeconds : null;
@@ -230,7 +234,8 @@ internal static class GitHubPullQuery
         ? $"{owner}:{Text(pull, Fields.HeadBranch)}" : Text(pull, Fields.HeadBranch);
 
     private static bool IsFork(JsonNode pull) => pull[Fields.IsFork].AsBool() == true;
-    private static List<int> Closes(JsonNode pull) => [.. Nodes(pull[Fields.Closes]).Select(NumberOf)];
+    private static List<GitHubClosedIssue> Closes(JsonNode pull) => [.. Nodes(pull[Fields.Closes])
+        .Select(i => new GitHubClosedIssue(NumberOf(i), Text(i[Fields.Repository], GitHubWords.RepoName), Text(i, GitHubWords.Url)))];
     private static JsonNode? LastCommit(JsonNode pull, string field) => Nodes(pull[field]).LastOrDefault()?[Fields.Commit];
     private static int NumberOf(JsonNode node) => node[GitHubWords.Number].AsInt() ?? throw new JsonException("GitHub returned something without a number.");
     private static string Login(JsonNode node) => node[GitHubWords.Author]?[GitHubWords.Login].AsText() ?? ""; // a deleted account

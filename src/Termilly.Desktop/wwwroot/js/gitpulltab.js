@@ -17,6 +17,7 @@ const isShown = item => item.kind === PULL_ITEM.pull && item.pull.number === gw.
 
 /** The filters, the list loaded, and the pull request picked (or the first) shown. */
 export async function showPullsTab() {
+  if (gw.tab !== GIT_TAB.pulls) return; // the bars are the Issues tab's too
   issueBarEl.innerHTML = pullBarHtml();
   issuePagerEl.innerHTML = ''; // the Issues tab's
   if (gw.github && !gw.github.available) {
@@ -59,7 +60,9 @@ issueBarEl.addEventListener('click', e => {
 
 rightEl.addEventListener('click', e => {
   if (gw.tab !== GIT_TAB.pulls || !gw.repo) return;
+  const asked = gw.opening;
   pullClicked(e, async () => {
+    if (asked !== gw.opening) return; // another repository's list by now
     emptyPulls();
     await showPullsTab();
   });

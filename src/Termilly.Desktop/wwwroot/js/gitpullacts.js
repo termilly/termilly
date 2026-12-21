@@ -16,14 +16,15 @@ import { askOn } from './gitwindowstate.js';
 import { workspaceFor } from './issueimplement.js';
 import { GITHUB_MERGE_WAY, GITHUB_LINK_STATE } from './constants.js';
 import { MOST_TRIES, NAME_TAKEN, numbered } from './worksinrules.js';
-import { checksSummary, checkedOutAt, tryBranch } from './pulltext.js';
+import { pullChecksText, checkedOutAt, tryBranch } from './pulltext.js';
 
 /** @typedef {import('./github.js').IssueContext} IssueContext */
 /**
  * A pull request in full, as the host sends it (GitHubPulls.cs, GitHubPull).
  * @typedef {{ number: number, title: string, state: string, author: string, createdAt: string, url: string, body: string,
  *   branch: string, head: string, base: string, headCommit: string, baseCommit: string, fork: boolean, conflicts: boolean,
- *   files: number, commitCount: number, closes: number[], mergeWays: string[],
+ *   files: number, commitCount: number, checkCount: number, checkState: string | null,
+ *   closes: import('./gitpulls.js').ClosedIssue[], mergeWays: string[],
  *   posts: { author: string, body: string, createdAt: string, review: string | null }[],
  *   commits: { hash: string, subject: string, author: string, date: string }[],
  *   checks: { name: string, state: string, url: string | null, seconds: number | null }[] }} Pull
@@ -50,11 +51,11 @@ export function cantMerge(pull) {
  * @param {IssueContext} ctx
  */
 export function openMerge(pull, ctx) {
-  const checks = pull.checks.length ? `${checksSummary(pull.checks.map(c => c.state))}.` : '';
+  const checks = pullChecksText(pull);
   return modal(FORM_DIALOG, `<h3>Merge #${pull.number} into ${escapeHtml(pull.base)}</h3>
     <p class="dialog-sub">${escapeHtml(pull.title)}</p>
     <label class="dialog-field">How<select class="field" name="way" aria-label="How">${pull.mergeWays.map(w => `<option value="${escapeHtml(w)}">${WAY_LABEL[w] ?? escapeHtml(w)}</option>`).join('')}</select></label>
-    ${checks ? `<p class="dialog-sub">${checks}</p>` : ''}
+    ${checks ? `<p class="dialog-sub">${checks}.</p>` : ''}
     <p class="dialog-error" data-error hidden></p>
     <div class="dialog-actions"><button class="btn" data-cancel data-no-enter>Cancel</button><button class="btn primary" data-ok>Merge</button></div>`,
   (dialog, close) => {

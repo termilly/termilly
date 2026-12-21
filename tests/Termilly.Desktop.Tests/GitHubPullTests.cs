@@ -44,14 +44,14 @@ public sealed class GitHubPullTests : IDisposable
             {"data":{"search":{"issueCount":7,"pageInfo":{"hasNextPage":true,"endCursor":"next"},"nodes":[
               {"number":71,"title":"Tray","state":"OPEN","isDraft":false,"url":"u","createdAt":"c","headRefName":"fix-tray","baseRefName":"main","isCrossRepository":true,
                "author":{"login":"mkovac"},"headRepositoryOwner":{"login":"mkovac"},"comments":{"totalCount":2},"viewerLatestReviewRequest":{"id":"x"},
-               "closingIssuesReferences":{"nodes":[{"number":70}]},"commits":{"nodes":[{"commit":{"statusCheckRollup":{"state":"PENDING"}}}]}},
+               "closingIssuesReferences":{"nodes":[{"number":70,"url":"i","repository":{"nameWithOwner":"other/repo"}}]},"commits":{"nodes":[{"commit":{"statusCheckRollup":{"state":"PENDING"}}}]}},
               {"number":70,"title":"Mine","state":"OPEN","isDraft":true,"headRefName":"mine","baseRefName":"main","isCrossRepository":false,"author":null,
                "headRepositoryOwner":{"login":"a"},"viewerLatestReviewRequest":null,"commits":{"nodes":[{"commit":{"statusCheckRollup":null}}]}}]}}}
             """);
         Assert.Equal((7, "next"), (page.Total, page.Next));
         var (fork, draft) = (page.Pulls[0], page.Pulls[1]);
         Assert.Equal(("mkovac:fix-tray", true, true, "running", 2), (fork.Head, fork.Fork, fork.NeedsReview, fork.Checks, fork.Comments));
-        Assert.Equal([70], fork.Closes);
+        Assert.Equal([new GitHubClosedIssue(70, "other/repo", "i")], fork.Closes);
         Assert.Equal(("mine", "draft", "", false, null), (draft.Head, draft.State, draft.Author, draft.NeedsReview, draft.Checks));
         Assert.Throws<JsonException>(() => GitHubPullQuery.ParsePage("{}"));
     }
@@ -68,7 +68,7 @@ public sealed class GitHubPullTests : IDisposable
                 {"author":{"login":"c"},"body":"","state":"COMMENTED","submittedAt":"2026-12-01T00:00:00Z"},
                 {"author":{"login":"c"},"body":"Draft","state":"PENDING","submittedAt":null}]},
               "commits":{"totalCount":1,"nodes":[{"commit":{"oid":"aaaa","messageHeadline":"Fix it","committedDate":"d","author":{"name":"Ann","user":null}}}]},
-              "checks":{"nodes":[{"commit":{"statusCheckRollup":{"contexts":{"nodes":[
+              "checks":{"nodes":[{"commit":{"statusCheckRollup":{"state":"FAILURE","contexts":{"totalCount":101,"nodes":[
                 {"name":"linux","conclusion":"SUCCESS","startedAt":"2026-12-01T10:00:00Z","completedAt":"2026-12-01T10:02:05Z","detailsUrl":"u","checkSuite":{"workflowRun":{"workflow":{"name":"CI"}}}},
                 {"name":"mac","conclusion":null,"startedAt":"2026-12-01T10:00:00Z","completedAt":null,"checkSuite":{"workflowRun":null}},
                 {"context":"license/cla","state":"FAILURE","targetUrl":"t"},
@@ -77,6 +77,7 @@ public sealed class GitHubPullTests : IDisposable
         Assert.Equal([("c", "approved"), ("b", null)], pull.Posts.Select(p => (p.Author, p.Review)));
         Assert.Equal(["merge", "rebase"], pull.MergeWays);
         Assert.True(pull.Conflicts);
+        Assert.Equal((101, "failing"), (pull.CheckCount, pull.CheckState));
         Assert.Equal("Ann", pull.Commits[0].Author);
         Assert.Equal([new("CI / linux", "passing", "u", 125), new("mac", "running", null, null), new("license/cla", "failing", "t", null), new GitHubPullCheck("docs", "other", null, null)], pull.Checks);
     }
