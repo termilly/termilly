@@ -215,14 +215,16 @@ const ERASE_SCROLLBACK = 3;
 /** An answer xterm gives a program's query (CSI, DCS or OSC), not a key: for those a replay of old output asks for. */
 const ANY_REPLY = /^\x1b(\[[?>]?[\d;]*(\$y|[cRnt])|P[^]*\x1b\\|\][^]*(\x07|\x1b\\))$/;
 
-/** xterm answering the pseudo console: cursor position, device attributes, focus in or out. */
-const TERMINAL_REPLY = /^\x1b\[(\d+;\d+R|\?[\d;]*c|>[\d;]*c|[IO])$/;
+// Keep answering terminal probes while the cover blocks typing. Otherwise agents wait for a timeout.
+// Only match specific replies: a function key or pasted escape sequence mustn't bypass the cover.
+const TERMINAL_REPLY = /^\x1b\[(\d+;\d+R|[?>][\d;]*c|[IO]|0n|\??\d+;\d+\$y)$/;
+const COLOR_REPLY = /^\x1b\]1[012];rgb:[\da-f]{4}\/[\da-f]{4}\/[\da-f]{4}(?:\x07|\x1b\\)$/i;
 
 /**
  * Whether `data` from xterm is its answer to the console (cursor position, attributes, focus), not the user typing.
  * @param {string} data
  */
-export const isTerminalReply = data => TERMINAL_REPLY.test(data);
+export const isTerminalReply = data => TERMINAL_REPLY.test(data) || COLOR_REPLY.test(data);
 
 /** @type {(e: KeyboardEvent) => boolean} */
 let keyHandler = () => true;
@@ -1029,7 +1031,7 @@ function runPendingCommand(tab) {
   if (!resuming || agentKind(start.resumeKind).hookAtStart) start.resumeSession = null;
   send(PAGE.input, { id: tab.id, data: `${command}\r` });
   quiet(tab, TYPED_QUIET_MS);
-  if (resuming && tab.resuming) resumeStep(tab.id, 'command typed');
+  if (tab.resuming) resumeStep(tab.id, 'command typed');
   if (resuming || tab.resuming) resumeTyped(tab, command); // a resume's typed again if it didn't take
 }
 

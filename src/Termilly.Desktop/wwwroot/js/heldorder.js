@@ -14,3 +14,17 @@ export function openingTurns(tabs, shownId) {
   const shown = /** @param {Tab} tab */ tab => shownId !== null && tab.wsId === shownId;
   return { together: tabs.filter(shown), inTurn: tabs.filter(tab => !shown(tab)) };
 }
+
+/**
+ * EarlyAgents launches shells in snapshot order. Give the focused terminal first use of the CPU,
+ * then its workspace, preserving the relative order of the rest.
+ * @param {Tab[]} tabs
+ * @param {string | null} shownId
+ * @param {string | null | undefined} focusId
+ */
+export function snapshotOrder(tabs, shownId, focusId) {
+  const { together, inTurn } = openingTurns(tabs, shownId);
+  const focused = together.findIndex(tab => tab.id === focusId);
+  if (focused > 0) together.unshift(...together.splice(focused, 1));
+  return together.concat(inTurn);
+}

@@ -13,11 +13,11 @@ const { AGENT_KIND } = await import(`${js}/constants.js`);
 
 let tabs = 0;
 /** @param {boolean} opened */
-function resumingTab(opened) {
+function resumingTab(opened, kind = AGENT_KIND.claude) {
   const id = `r${++tabs}`;
   const tab = /** @type {any} */ ({ id, profile: 'pwsh', name: null, view: opened ? { el: null, term: { scrollToBottom() {} } } : { el: null } });
   state.tabs.set(id, tab);
-  startResuming(tab, 's1', AGENT_KIND.claude);
+  startResuming(tab, 's1', kind);
   return tab;
 }
 
@@ -96,4 +96,45 @@ test('a resuming Claude with no prompt box yet waits for it, not for its screen 
   mock.timers.tick(1200);
   assert.equal(backCount(tab), 0);
   assert.ok(tab.resuming);
+});
+
+test('a full scrollback only needs enough rows for the comparison suffix', () => {
+  const tab = resumingTab(true);
+  const term = tab.view.term = screenTerm(Array(200).fill('a '.repeat(80)));
+  const read = mock.fn(term.buffer.active.getLine);
+  term.buffer.active.getLine = read;
+  emit(EVENTS.commandStarted, tab);
+  assert.equal(read.mock.callCount(), 5);
+});
+
+test('Codex unlocks at a stable input line despite status updates, ignoring a transient mark', () => {
+  const tab = resumingTab(true, AGENT_KIND.codex);
+  const term = tab.view.term = screenTerm(['Loading']);
+  tab.interactive = 'codex.exe';
+  emit(EVENTS.tab, tab);
+  mock.timers.tick(1200);
+  assert.ok(tab.resuming);
+  term.lines = ['› '];
+  term.written();
+  mock.timers.tick(50);
+  term.lines = ['Loading'];
+  term.written();
+  mock.timers.tick(70);
+  assert.ok(tab.resuming);
+  term.lines = ['› ', 'Starting MCP'];
+  term.written();
+  mock.timers.tick(60);
+  term.lines[1] = 'Connected';
+  term.written();
+  mock.timers.tick(60);
+  assert.equal(backCount(tab), 1);
+  assert.equal(tab.resuming, null);
+});
+
+test('terminal probes get answers through the cover while keystrokes stay blocked', async () => {
+  const { isTerminalReply } = await import('../../src/Termilly.Desktop/wwwroot/js/terminals.js');
+  for (const reply of ['\x1b]11;rgb:0123/abcd/FFFF\x1b\\', '\x1b]10;rgb:0000/aaaa/bbbb\x07', '\x1b[?2026;1$y', '\x1b[0n', '\x1b[2;3R']) {
+    assert.ok(isTerminalReply(reply), reply);
+  }
+  for (const key of ['\x1b', '\x1b[A', '\x1b[15~', '\x1b]11;?\x07', '\x1b[0ntext']) assert.equal(isTerminalReply(key), false);
 });

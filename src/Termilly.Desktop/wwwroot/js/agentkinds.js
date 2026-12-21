@@ -37,7 +37,8 @@ import { MINUTE_MS } from './util.js';
  * @property {((session: string) => string) | null} resume what resumes one of its sessions; null when it can't
  * @property {string | null} exit what ends its session, typed at its prompt
  * @property {boolean} hookAtStart whether its hooks report in as it starts (Claude Code's SessionStart), so a resumed
- *   session is back when they do; Codex's first hook waits for a prompt, so its input line on a still screen says it instead
+ *   session is back when they do; Codex's first hook waits for a prompt, so its input line says it instead
+ * @property {boolean} [readyAtInput] whether a stable input mark suffices even while the rest of the screen updates
  * @property {string | null} inputMark what its input line starts with once it reads a prompt (Codex's ›), for an agent
  *   whose hooks don't report its start: until that line shows, a line typed into it can be lost
  * @property {string | null} promptBox what starts the row of its input box (Claude Code's ❯), for an agent that draws one:
@@ -109,6 +110,7 @@ export const AGENTS = Object.freeze({
     asksToSwitchModel: true,
   },
   [AGENT_KIND.codex]: {
+    readyAtInput: true,
     name: AGENT_KIND.codexName, short: AGENT_KIND.codexName, icon: PROFILE_ICON.codex, program: AGENT_KIND.codex,
     resume: session => `codex resume ${session}`, exit: '/exit', hookAtStart: false, inputMark: '\u203a', promptBox: null, enterAfterQuiet: true,
     interrupt: INTERRUPT.esc, status: null,

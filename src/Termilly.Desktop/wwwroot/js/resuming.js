@@ -172,7 +172,13 @@ const SILENT_MAX_MS = 10_000;
 const screenText = term => {
   const buffer = term.buffer.active;
   const from = Math.max(0, buffer.length - TAIL_ROWS);
-  return Array.from({ length: buffer.length - from }, (_, y) => buffer.getLine(from + y)?.translateToString(true) ?? '').join('').replace(/\s+/g, '');
+  // Only the suffix is compared. Stop as soon as we have it, even during a long conversation redraw.
+  let tail = '';
+  for (let y = buffer.length - 1; y >= from && tail.length < TAIL_CHARS; y--) {
+    const line = buffer.getLine(y)?.translateToString(true) ?? '';
+    tail = line.replace(/\s+/g, '') + tail;
+  }
+  return tail.slice(-TAIL_CHARS);
 };
 
 /** How many rows at a terminal's end are compared, and how much of the text at its end. */
@@ -346,8 +352,8 @@ on(EVENTS.tabClosed, (/** @type {Tab} */ tab) => {
 /** How long an agent's screen stays still before its resumed session counts as drawn, and the longest wait for it. */
 const QUIET_MS = 1000;
 const MAX_SETTLE_MS = 20_000;
-/** A prompt box that showed is back after this, the rest of its screen drawn with it. */
-const BOX_DRAWN_MS = 100;
+/** Confirm the prompt survives a redraw before accepting input. */
+const PROMPT_DRAWN_MS = 100;
 /** Terminals waiting for their agent's screen to go quiet, and what stops the waiting. @type {WeakMap<Tab, () => void>} */
 const settling = new WeakMap();
 
@@ -383,7 +389,7 @@ function settle(tab, { anyScreen = false } = {}) {
   const kind = agentKind(tab.resuming?.kind);
   const mark = kind.inputMark;
   const ready = () => showsInputMark(term.buffer.active, mark);
-  const boxUp = () => showsPromptBox(term.buffer.active, kind.promptBox);
+  const promptUp = () => !writing.has(tab) && (kind.readyAtInput && mark ? ready() : showsPromptBox(term.buffer.active, kind.promptBox));
   // Its hooks would say it's back otherwise: only its prompt box ends it sooner.
   const byQuiet = anyScreen || !tab.resuming || waitsForScreen(tab.resuming);
   const quietThenBack = () => {
@@ -391,15 +397,17 @@ function settle(tab, { anyScreen = false } = {}) {
   };
   const before = startScreens.get(tab);
   const drawn = () => anyScreen || before === undefined || changedSince(term, before);
-  // Set while its prompt box shows: the writes after it (its status line) don't put the end off.
-  let boxSeen = false;
+  // A status line can keep updating long after the agent accepts input.
+  let confirming = false;
   const look = () => {
-    if (boxSeen) return;
+    if (confirming && promptUp()) return;
+    confirming = false;
     clearTimeout(quiet);
     if (!drawn()) return;
-    if (boxUp()) {
-      boxSeen = true;
-      quiet = window.setTimeout(() => (boxUp() ? back() : ((boxSeen = false), look())), BOX_DRAWN_MS);
+    if (promptUp()) {
+      confirming = true;
+      resumeStep(tab.id, 'input prompt visible');
+      quiet = window.setTimeout(() => (promptUp() ? back() : look()), PROMPT_DRAWN_MS);
     } else if (byQuiet) quiet = window.setTimeout(quietThenBack, QUIET_MS);
   };
   const writes = term.onWriteParsed(look);

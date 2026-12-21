@@ -7,7 +7,8 @@
 
 import { PAGE, HOST } from './protocol.js';
 import { send, onHost } from './host.js';
-import { state, finalSave, resumeAgentCommand, isSsh, lastFolderOf } from './store.js';
+import { state, activeWs, finalSave, resumeAgentCommand, isSsh, lastFolderOf } from './store.js';
+import { snapshotOrder } from './heldorder.js';
 import { bufferLines, scrolledBack, prepareStart, isHeld, outputToShow, localFolder } from './terminals.js';
 import { markHibernated } from './hibernate.js';
 import { startResuming, resumeTyped } from './resuming.js';
@@ -63,7 +64,7 @@ const emptyLines = [];
 function snapshot(prepared) {
   /** @type {Record<string, object>} */
   const tabs = {};
-  for (const tab of state.tabs.values()) {
+  for (const tab of snapshotOrder([...state.tabs.values()], state.activeId, activeWs()?.focusId)) {
     // A terminal still waiting to open after a start, or still writing it, keeps what it was going to show; so does one
     // set aside since.
     const toShow = outputToShow(tab);

@@ -4,10 +4,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-const { openingTurns } = await import('../../src/Termilly.Desktop/wwwroot/js/heldorder.js');
+const { openingTurns, snapshotOrder } = await import('../../src/Termilly.Desktop/wwwroot/js/heldorder.js');
 
 /** @param {string} id @param {string} wsId */
 const tab = (id, wsId) => /** @type {any} */ ({ id, wsId });
+
+test('early shells start with the focused terminal and its workspace without changing tab order', () => {
+  const tabs = [tab('a', 'w2'), tab('b', 'w1'), tab('c', 'w3'), tab('d', 'w1')];
+  assert.deepEqual(snapshotOrder(tabs, 'w1', 'd').map(t => t.id), ['d', 'b', 'a', 'c']);
+  assert.deepEqual(snapshotOrder(tabs, 'w1', null).map(t => t.id), ['b', 'd', 'a', 'c']);
+  assert.deepEqual(tabs.map(t => t.id), ['a', 'b', 'c', 'd']);
+});
 
 test('the shown workspace\'s terminals open together, the rest one after another in their order', () => {
   const tabs = [tab('a', 'w2'), tab('b', 'w1'), tab('c', 'w3'), tab('d', 'w1')];
