@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.IO;
 using Termilly.Desktop.Services;
 
@@ -18,6 +19,13 @@ internal sealed record FolderRepo(bool IsRepo, string? Current, IReadOnlyList<st
 internal sealed class RepoClone(IProcessRunner runner, LocalGit git)
 {
     private const string Clone = "clone";
+    /// <summary>git reports its progress only to a terminal unless asked.</summary>
+    private const string Progress = "--progress";
+    private const string DepthOption = "--depth";
+    /// <summary>How git starts the line that says why it stopped.</summary>
+    private static readonly string[] FailureMarks = ["fatal:", "error:"];
+    /// <summary>Progress lines end in a carriage return, the others in a new line.</summary>
+    private static readonly char[] LineEnds = ['\r', '\n'];
     private const string ListRemote = "ls-remote";
     /// <summary>ls-remote also says which branch HEAD names: "ref: refs/heads/main	HEAD".</summary>
     private const string SymbolicRefs = "--symref";
@@ -94,9 +102,10 @@ internal sealed class RepoClone(IProcessRunner runner, LocalGit git)
     /// <summary>
     /// Clones the repository at an address into a folder that isn't there yet (or is empty), and gives the folder's
     /// full path. A clone that fails or is stopped leaves nothing behind. IOException says why it couldn't be cloned;
-    /// OperationCanceledException when it was stopped.
+    /// OperationCanceledException when it was stopped. With a depth, only that many recent commits come; progress
+    /// gets each line of git's progress as it is written.
     /// </summary>
-    public async Task<string> CloneAsync(string url, string into)
+    public async Task<string> CloneAsync(string url, string into, CloneDepth? depth = null, Action<string>? progress = null)
     {
         var address = Address(url);
         var folder = Target(into);
@@ -108,11 +117,18 @@ internal sealed class RepoClone(IProcessRunner runner, LocalGit git)
         }
         try
         {
-            var request = new ProcessRequest(GitCommands.Program, [Clone, GitCommands.Options.Paths, address, folder]) { WorkingDirectory = Home, Timeout = CloneTimeout, Environment = Quiet };
+            var lines = progress is null ? null : new ProgressLines(progress);
+            var request = new ProcessRequest(GitCommands.Program, CloneArguments(address, folder, depth))
+            {
+                WorkingDirectory = Home,
+                Timeout = CloneTimeout,
+                Environment = Quiet,
+                OnError = lines is null ? null : lines.Add,
+            };
             var result = await runner.RunAsync(request, cancel.Token).ConfigureAwait(false);
             if (!result.Succeeded)
             {
-                throw new IOException(GitFailure.Reason(result) ?? $"git failed ({result.ExitCode}).");
+                throw new IOException(CloneFailure(result) ?? $"git failed ({result.ExitCode}).");
             }
             return folder;
         }
@@ -144,6 +160,22 @@ internal sealed class RepoClone(IProcessRunner runner, LocalGit git)
         }
     }
 
+    /// <summary>
+    /// Why a clone failed: git's error line, past the progress that comes first on the same output ("Cloning into",
+    /// each step's count); else what GitFailure finds.
+    /// </summary>
+    internal static string? CloneFailure(ProcessResult result) =>
+        result.Error.Split(LineEnds, StringSplitOptions.RemoveEmptyEntries).Select(l => l.Trim())
+            .FirstOrDefault(l => FailureMarks.Any(mark => l.StartsWith(mark, StringComparison.Ordinal))) ?? GitFailure.Reason(result);
+
+    /// <summary>Whether a folder is there with something in it: a clone can't go into it.</summary>
+    public static bool Taken(string folder) =>
+        !string.IsNullOrWhiteSpace(folder) && Path.IsPathFullyQualified(folder.Trim()) && Worktrees.HasAnything(Path.GetFullPath(folder.Trim()));
+
+    /// <summary>git clone's words: its progress even without a terminal, and the depth when there is one.</summary>
+    internal static IReadOnlyList<string> CloneArguments(string address, string folder, CloneDepth? depth) =>
+        [Clone, Progress, .. depth is { } d ? new[] { DepthOption, d.Commits.ToString(CultureInfo.InvariantCulture) } : [], GitCommands.Options.Paths, address, folder];
+
     private static string Home => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
     /// <summary>An address git takes as one: not blank, and not something it would read as an option.</summary>
@@ -161,7 +193,7 @@ internal sealed class RepoClone(IProcessRunner runner, LocalGit git)
             throw new IOException("Pick the folder to clone into.");
         }
         var folder = Path.GetFullPath(into.Trim());
-        return !Directory.Exists(folder) || !Worktrees.HasAnything(folder) ? folder : throw new IOException($"{folder} has files in it already.");
+        return !Directory.Exists(folder) || !Worktrees.HasAnything(folder) ? folder : throw new IOException($"{folder} is there already.");
     }
 
     /// <summary>

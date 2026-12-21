@@ -36,16 +36,17 @@ export function pickFiles(initial, window) {
  * the button does something Enter mustn't, and `key` for the dialog's own keys (true when it took one; other keys
  * stay in the dialog either way). The Cancel button ([data-cancel]) closes it, as Escape does. Resolves with
  * what close() was given (null when cancelled). A modal that isn't `dismissable` ignores Escape and backdrop clicks
- * (it must be answered).
+ * (it must be answered); one that is only at times says so each time (New workspace while it clones).
  * @template T
  * @param {string} className
  * @param {string} html
  * @param {(dialog: HTMLElement, close: (result: T | null) => void) => { submit: () => unknown, ok?: () => unknown, key?: (e: KeyboardEvent) => boolean }} build
- * @param {{ dismissable?: boolean }} [options]
+ * @param {{ dismissable?: boolean | (() => boolean) }} [options]
  * @returns {Promise<T | null>}
  */
 export function modal(className, html, build, { dismissable = true } = {}) {
   closeAll();
+  const mayDismiss = () => (typeof dismissable === 'function' ? dismissable() : dismissable);
   const layer = document.createElement('div');
   layer.className = 'modal-layer';
   layer.innerHTML = `<div class="dialog ${className}" role="dialog" aria-modal="true">${html}</div>`;
@@ -73,7 +74,7 @@ export function modal(className, html, build, { dismissable = true } = {}) {
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
-        if (dismissable) close(null);
+        if (mayDismiss()) close(null);
       } else if (e.key === 'Enter' && (e.ctrlKey || !targetOf(e).closest('textarea, [data-no-enter]'))) {
         // Enter submits, except in a text area, where it's a new line and Ctrl+Enter submits.
         e.preventDefault();
@@ -86,7 +87,7 @@ export function modal(className, html, build, { dismissable = true } = {}) {
     };
     doc.addEventListener('keydown', onKey, true);
     layer.addEventListener('mousedown', e => {
-      if (dismissable && e.target === layer) close(null);
+      if (e.target === layer && mayDismiss()) close(null);
     });
     /** @type {HTMLElement | null} */ (dialog.querySelector('[autofocus]'))?.focus();
   });

@@ -302,8 +302,8 @@ internal static partial class FromPage
         public static string Type => "repo:folder";
     }
 
-    /// <summary>Clones a repository into a folder; answered when it ends.</summary>
-    internal sealed record RepoClone(string? RequestId = null, string? Url = null, string? Into = null) : IPageMessage
+    /// <summary>Clones a repository into a folder, all of its history or the last Depth commits; answered when it ends.</summary>
+    internal sealed record RepoClone(string? RequestId = null, string? Url = null, string? Into = null, int? Depth = null) : IPageMessage
     {
         public static string Type => "repo:clone";
     }
@@ -486,12 +486,18 @@ internal static partial class ToPage
         public bool Ok { get; } = true;
     }
 
-    /// <summary>What a folder is to git; Home is the user's folder, where a first clone goes.</summary>
-    internal sealed record RepoFolderInfo(string? RequestId, bool IsRepo, string? Current, IReadOnlyList<string> Branches, string Home) : IHostMessage
+    /// <summary>What a folder is to git; Home is the user's folder, where a first clone goes; Taken: it has files, so nothing can be cloned into it.</summary>
+    internal sealed record RepoFolderInfo(string? RequestId, bool IsRepo, string? Current, IReadOnlyList<string> Branches, string Home, bool Taken) : IHostMessage
     {
         public static string Type => "repo:reply";
 
         public bool Ok { get; } = true;
+    }
+
+    /// <summary>A line of git's progress for the clone into a folder (Into, as the page asked for it).</summary>
+    internal sealed record RepoCloneProgress(string Into, string Line) : IHostMessage
+    {
+        public static string Type => "repo:cloneProgress";
     }
 
     /// <summary>A repository was cloned into Path.</summary>

@@ -27,6 +27,7 @@ import { escapeHtml, ICONS } from './ui.js';
 import { setHtmlIfChanged, targetOf, SIDE } from './dom.js';
 import { updateSettings } from './preferences.js';
 import { AGENT_STATE } from './constants.js';
+import { tabCloneHtml } from './clonebar.js';
 
 /** What the agent is doing, for the bar's colour and its word: working, waiting for you, or failed. */
 const BAR_STATE = Object.freeze({ working: 'working', needs: 'needs', failed: 'failed' });
@@ -142,7 +143,7 @@ export function updateStatusBar(tab) {
   const bar = tab.view?.status;
   if (!bar) return;
   const shown = terminalBarsShown(state.settings) && !tab.virtual;
-  const [left, right] = shown ? [agentHtml(tab), changesHtml(tab) + gitHtml(tab)] : ['', ''];
+  const [left, right] = shown ? [agentHtml(tab), tabCloneHtml(tab) + changesHtml(tab) + gitHtml(tab)] : ['', ''];
   // Nothing of its own to say (a shell in the workspace's folder): no bar, the window's says the rest.
   const hidden = !left && !right;
   if (bar.hidden !== hidden) bar.hidden = hidden;
@@ -213,6 +214,7 @@ const updateAll = () => { for (const tab of state.tabs.values()) queueBar(tab); 
 
 on(EVENTS.tab, queueBar);
 on(EVENTS.cwd, queueBar); // the shell moved: in or out of the workspace's folder
+on(EVENTS.clones, updateAll); // a shell's clone got further
 on(EVENTS.changes, queueBar);
 on(EVENTS.claudeUsage, queueBar);
 on(EVENTS.workspaces, updateAll); // a repository's state came, or the terminals moved
