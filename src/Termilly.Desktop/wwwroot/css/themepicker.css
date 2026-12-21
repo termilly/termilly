@@ -48,6 +48,9 @@
 .thp-opt { display: flex; align-items: center; gap: 12px; min-height: 34px; padding: 4px 0; }
 .thp-opt + .thp-opt { border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent); }
 .thp-opt-name { flex: none; width: 92px; font-size: var(--title-size); font-weight: 400; }
+/* Beside a switch the name takes the line, so a long one ("Distance between panels") stays on one line. */
+.thp-opt:has(.switch) .thp-opt-name { flex: 1; width: auto; }
+.thp-opt:has(.switch) .thp-opt-ctl { flex: none; }
 .thp-opt-ctl { display: flex; flex: 1; flex-wrap: wrap; align-items: center; justify-content: flex-end; min-width: 0; }
 /* A stepper is one fixed-width field at the right edge, so a longer value ("Stronger 3") never moves its +. */
 .thp-opt-ctl .size-control { gap: 0; width: 132px; height: 26px; overflow: hidden; border: var(--hairline) solid var(--field-border);

@@ -1,6 +1,6 @@
 // @ts-check
 // The Quick bar Appearance picker's Layout tab (js/themepicker.js): the app's zoom, how strong the app's, terminals' and
-// agents' text is, and the panels' gaps and outline, one line each as the Background tab. A change shows at once.
+// agents' text is, and the panels' gaps, outline and animations, one line each as the Background tab. A change shows at once.
 
 import { state } from './store.js';
 import { setSetting } from './preferences.js';
@@ -30,8 +30,9 @@ const HTML = `<div class="thp-bg">
   <h4 class="thp-group">Text brightness</h4>
   ${BRIGHTNESS_ROWS.map(r => optionHtml({ label: r.label, control: brightnessSliderHtml(r.key, `${r.label} text brightness`) })).join('')}
   <h4 class="thp-group">Panels</h4>
-  ${optionHtml({ label: 'Gaps', description: 'Space and rounded corners around the sidebar, terminals and panels.', control: toggle('interface.panelGaps') })}
+  ${optionHtml({ label: 'Distance between panels', description: 'Space and rounded corners around the sidebar, terminals and panels.', control: toggle('interface.panelGaps') })}
   ${optionHtml({ label: 'Full outline', description: 'Mark the selected pane on all sides instead of just the left.', control: toggle('interface.fullPaneOutline'), needs: '!interface.panelGaps' })}
+  ${optionHtml({ label: 'Panel animations', description: 'Terminals slide into their new size when one closes or opens, or a panel docks.', control: toggle('interface.layoutAnimation') })}
 </div>`;
 
 /** Its rows, once the picker is on the page (mount). */
