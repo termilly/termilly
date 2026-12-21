@@ -11,11 +11,13 @@
 .sl-arrow.back svg { transform: rotate(180deg); }
 /* Something on that side needs the user: the app's "needs you" colour, on the arrow's corner. */
 .sl-flag { position: absolute; top: 3px; right: 3px; width: 5px; height: 5px; border-radius: 50%; background: var(--attention); }
-.sl-picker { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; height: 24px; padding: 0 4px; border-radius: 6px; color: var(--text-strong); font-size: var(--title-size); font-weight: 600; text-align: left; }
+.sl-picker { display: flex; flex: 0 1 auto; align-items: center; gap: 8px; min-width: 0; height: 24px; padding: 0 4px; border-radius: 6px; color: var(--text-strong); font-size: var(--title-size); font-weight: 600; text-align: left; }
 .sl-picker:hover { background: var(--hover); }
 .sl-picker .ws-name { flex: 0 1 auto; min-width: 0; }
-.sl-caret { display: grid; flex: none; place-items: center; margin-left: auto; color: var(--faint); transform: rotate(90deg); }
-.sl-count { flex: none; padding: 0 4px; color: var(--faint); font-size: var(--detail-size); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sl-caret { display: grid; flex: none; place-items: center; margin-left: -2px; color: var(--faint); transform: rotate(90deg); }
+/* The arrows round the count, one group at the row's end. */
+.sl-step { display: flex; flex: none; align-items: center; margin-left: auto; }
+.sl-count { flex: none; padding: 0 2px; color: var(--faint); font-size: var(--detail-size); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .side-list > .sl-pane { width: calc(var(--sidebar-width) - 8px - var(--side-right)); }
 .sl-pane > .tab-tree { margin-left: 4px; }
 /* With Show only on, every workspace's matches under its name (research/mockups/workspace-slider-activity A). */

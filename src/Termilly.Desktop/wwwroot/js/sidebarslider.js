@@ -79,14 +79,15 @@ const anyNeeds = list => list.some(x => x.needs);
 const arrowHtml = (attr, dir, noun, flagged, alone) => `<button class="side-btn sl-arrow${dir === BACK ? ' back' : ''}" ${attr}="${dir}" title="${dir === BACK ? 'Previous' : 'Next'} ${noun}"${alone ? ' disabled' : ''}>${ICONS.rowChevron}${flagged ? '<span class="sl-flag"></span>' : ''}</button>`;
 
 /**
- * A slider's row: an arrow each side, the name that opens its list, and where it is in the list.
+ * A slider's row: the name that opens its list, its caret right after it, then at the row's end where it is in the list
+ * between the two arrows (research/mockups/workspace-slider-stepper A), so stepping keeps the pointer in one place.
  * @param {{ attr: string, noun: string, name: string, menu: string, data: string, title: string, at: number, list: { needs: boolean }[] }} row
  */
 function barHtml({ attr, noun, name, menu, data, title, at, list }) {
   const alone = list.length < 2;
-  return `<div class="sl-bar${menu === MENU.computer ? ' pc' : ''}">${arrowHtml(attr, BACK, noun, anyNeeds(list.slice(0, at)), alone)}
+  return `<div class="sl-bar${menu === MENU.computer ? ' pc' : ''}">
     <button class="sl-picker" ${ATTR.menu}="${menu}" ${data} title="${escapeHtml(title)}">${name}<span class="sl-caret">${ICONS.rowChevron}</span></button>
-    <span class="sl-count">${at + 1} / ${list.length}</span>${arrowHtml(attr, FORTH, noun, anyNeeds(list.slice(at + 1)), alone)}</div>`;
+    <span class="sl-step">${arrowHtml(attr, BACK, noun, anyNeeds(list.slice(0, at)), alone)}<span class="sl-count">${at + 1} / ${list.length}</span>${arrowHtml(attr, FORTH, noun, anyNeeds(list.slice(at + 1)), alone)}</span></div>`;
 }
 
 /** @param {SliderComputer} c @param {number} at @param {SliderComputer[]} computers */

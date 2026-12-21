@@ -48,6 +48,16 @@ test('the arrows go to the next and previous workspace, round the end, and the t
   assert.match(slidersHtml(look), /sl-pane from-left/);
 });
 
+test('a row is the name with its caret, then the arrows round the count at its end', async () => {
+  const bar = /** @type {string} */ (/<div class="sl-bar[^"]*">([\s\S]*?)<\/div>/.exec(slidersHtml(look))?.[1]);
+  const order = [...bar.matchAll(/class="(sl-picker|sl-step|side-btn sl-arrow back|sl-count|side-btn sl-arrow)"/g)].map(m => m[1]);
+  assert.deepEqual(order, ['sl-picker', 'sl-step', 'side-btn sl-arrow back', 'sl-count', 'side-btn sl-arrow']);
+  assert.match(bar, /<span class="sl-caret">[\s\S]*?<\/span><\/button>/, 'the caret ends the name’s button');
+  const css = await readFile(new URL(`${root}css/sidebarslider.css`, import.meta.url), 'utf8');
+  assert.match(css, /\.sl-picker \{[^}]*flex: 0 1 auto;/, 'the name’s button is only as wide as the name, so the caret follows it');
+  assert.match(css, /\.sl-step \{[^}]*margin-left: auto;/, 'the arrows and the count go to the row’s end');
+});
+
 test('a click elsewhere in the list is not the sliders’', () => {
   assert.equal(onSliderClick({ target: { closest: () => null } }), false);
 });
