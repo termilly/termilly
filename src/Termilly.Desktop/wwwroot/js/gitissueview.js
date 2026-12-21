@@ -16,7 +16,8 @@ import { GITHUB_ISSUE_STATE, GITHUB_ISSUE_ACTION } from './constants.js';
 import { findIssueTask, openTodo } from './todo.js';
 import { statusOf, STATUS_NAME, IMPLEMENT_LABEL } from './todolist.js';
 import { openImplementIssue, addIssueTask } from './issueimplement.js';
-import { markdownHtml, LINK_HREF } from './markdown.js';
+import { LINK_HREF } from './markdown.js';
+import { postHtml, DELETED_ACCOUNT } from './gitposts.js';
 import { LOADING, ISSUE_ACT, labelsHtml, stateIconHtml, isClosed } from './gitissues.js';
 
 /** @typedef {import('./github.js').Issue} Issue */
@@ -24,12 +25,6 @@ import { LOADING, ISSUE_ACT, labelsHtml, stateIconHtml, isClosed } from './gitis
 
 const CLOSE_LABEL = 'Close';
 const REOPEN_LABEL = 'Reopen';
-/** What GitHub calls an account that was deleted. */
-const DELETED_ACCOUNT = 'ghost';
-/** A person's colour: a hue from their name, so the same person looks the same everywhere. */
-const HUE_TURN = 360;
-const HUE_STEP = 47;
-
 /** The issue on show, and the window's context for it. */
 /** @type {{ issue: Issue, ctx: IssueContext, el: HTMLElement } | null} */
 let shown = null;
@@ -38,13 +33,6 @@ let issueAsked = 0;
 
 /** @param {number} n */
 const commentsText = n => `${n} ${n === 1 ? 'comment' : 'comments'}`;
-
-/** @param {string} name */
-function hueOf(name) {
-  let hue = 0;
-  for (const c of name) hue = (hue * HUE_STEP + /** @type {number} */ (c.codePointAt(0))) % HUE_TURN;
-  return hue;
-}
 
 /**
  * The buttons over an issue: Implement and Add to To do, or the task it already is; then the rest.
@@ -66,26 +54,14 @@ function issueActionsHtml(issue, ctx) {
 }
 
 /**
- * The issue's text or a comment: who wrote it and when, over what they wrote.
- * @param {{ author: string, when: string, body: string, byOpener: boolean }} post
- */
-function postHtml({ author, when, body, byOpener }) {
-  const name = author || DELETED_ACCOUNT;
-  return `<article class="gh-post"><div class="gh-post-head">`
-    + `<span class="gh-avatar" style="--hue: ${hueOf(name)}">${escapeHtml(name.slice(0, 1).toUpperCase())}</span>`
-    + `<b>${escapeHtml(name)}</b><span class="gh-when">${escapeHtml(when)}</span>${byOpener ? '<span class="gh-badge">Author</span>' : ''}</div>`
-    + `<div class="gh-md">${body.trim() ? markdownHtml(body) : '<p class="gh-none">No description.</p>'}</div></article>`;
-}
-
-/**
  * An issue: its head (title, state, who opened it, labels, buttons) over its thread.
  * @param {Issue} issue
  */
 function issueHtml(issue) {
   const closed = isClosed(issue);
   const posts = [
-    postHtml({ author: issue.author, when: `opened this ${ago(issue.createdAt)}`, body: issue.body, byOpener: false }),
-    ...issue.comments.map(c => postHtml({ author: c.author, when: `commented ${ago(c.createdAt)}`, body: c.body, byOpener: !!c.author && c.author === issue.author })),
+    postHtml({ author: issue.author, when: `opened this ${ago(issue.createdAt)}`, body: issue.body }),
+    ...issue.comments.map(c => postHtml({ author: c.author, when: `commented ${ago(c.createdAt)}`, body: c.body, badge: c.author && c.author === issue.author ? 'Author' : '' })),
   ];
   return `<div class="gh-issue-head">
       <div class="gh-issue-title">${escapeHtml(issue.title)} <span class="gh-issue-num">#${issue.number}</span></div>

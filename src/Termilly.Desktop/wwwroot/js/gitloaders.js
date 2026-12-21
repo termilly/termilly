@@ -17,7 +17,7 @@ import { gw, ui, ask, repoNow, GIT_TAB } from './gitwindowstate.js';
 import { drawBranch } from './gitworktrees.js';
 import { els, isOpen, showNothing } from './gitwindowparts.js';
 import { issueContext, localContext } from './gitcontexts.js';
-import { renderList, openItem, selectFirst } from './gitlist.js';
+import { renderList, openItem, selectFirst, reopen } from './gitlist.js';
 
 /** Commits read at a time in History. */
 const HISTORY_PAGE = 100;
@@ -104,12 +104,6 @@ export async function loadBranches() {
   if (!gw.selection) selectFirst();
 }
 
-/** Opens the row of the list whose item this is, else the first. @param {(item: import('./gitwindowstate.js').ListItem) => boolean} is */
-function reopen(is) {
-  const at = gw.items.findIndex(is);
-  if (at >= 0) openItem(at); else selectFirst();
-}
-
 /** The Issues tab: the state filter over the list, the issues loaded, the one picked (or the first) shown. */
 export async function showIssuesTab() {
   drawIssueBars();
@@ -169,7 +163,7 @@ async function reloadIssues(page = 1) {
 
 // The Issues tab's state filter (the list again, in that state).
 issueBarEl.addEventListener('click', e => {
-  if (stateClicked(e)) reloadIssues();
+  if (gw.tab === GIT_TAB.issues && stateClicked(e)) reloadIssues();
 });
 
 // A page of the issues, picked under the list.

@@ -71,6 +71,11 @@ export const PAGE = Object.freeze({
   githubIssues: 'github:issues',
   githubPrCreate: 'github:prCreate',
   githubPrFor: 'github:prFor',
+  githubPull: 'github:pull',
+  githubPullComment: 'github:pullComment',
+  githubPullFetch: 'github:pullFetch',
+  githubPullMerge: 'github:pullMerge',
+  githubPulls: 'github:pulls',
   githubRerunFailed: 'github:rerunFailed',
   githubRunJobs: 'github:runJobs',
   githubRuns: 'github:runs',
@@ -524,6 +529,11 @@ export const HOST = Object.freeze({
 /** @typedef {{ requestId?: string|null, root?: string|null, state?: string, search?: string|null, page?: number }} Page_githubIssues */
 /** @typedef {{ requestId?: string|null, root?: string|null, base?: string|null, head?: string|null, title?: string|null, body?: string|null, draft?: boolean }} Page_githubPrCreate */
 /** @typedef {{ requestId?: string|null, root?: string|null, branch?: string|null }} Page_githubPrFor */
+/** @typedef {{ requestId?: string|null, root?: string|null, number?: number }} Page_githubPull */
+/** @typedef {{ requestId?: string|null, root?: string|null, number?: number, body?: string|null }} Page_githubPullComment */
+/** @typedef {{ requestId?: string|null, root?: string|null, head?: string|null, base?: string|null }} Page_githubPullFetch */
+/** @typedef {{ requestId?: string|null, root?: string|null, number?: number, way?: string|null, head?: string|null }} Page_githubPullMerge */
+/** @typedef {{ requestId?: string|null, root?: string|null, filter?: string, search?: string|null, after?: string|null }} Page_githubPulls */
 /** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null, runId?: number }} Page_githubRerunFailed */
 /** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null, runId?: number }} Page_githubRunJobs */
 /** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null, branch?: string|null }} Page_githubRuns */
@@ -980,6 +990,11 @@ export const HOST = Object.freeze({
  *   'github:issues': Page_githubIssues,
  *   'github:prCreate': Page_githubPrCreate,
  *   'github:prFor': Page_githubPrFor,
+ *   'github:pull': Page_githubPull,
+ *   'github:pullComment': Page_githubPullComment,
+ *   'github:pullFetch': Page_githubPullFetch,
+ *   'github:pullMerge': Page_githubPullMerge,
+ *   'github:pulls': Page_githubPulls,
  *   'github:rerunFailed': Page_githubRerunFailed,
  *   'github:runJobs': Page_githubRunJobs,
  *   'github:runs': Page_githubRuns,

@@ -55,6 +55,37 @@ const filesHtml = c => c.files.map((f, i) => {
 }).join('') + (c.totalFiles > c.files.length
   ? `<div class="gw-empty">The first ${c.files.length.toLocaleString()} of ${c.totalFiles.toLocaleString()} files.</div>` : '');
 
+/** A commit's files over the diff of the one picked. @param {CommitDetail} c */
+const changedFilesHtml = c => `<div class="gw-commit-files">${c.files.length ? filesHtml(c) : '<div class="gw-empty">No files changed.</div>'}</div>
+    <div class="gw-commit-diff"></div>`;
+
+/**
+ * The first file (or the one asked for) opens at once.
+ * @param {HTMLElement} el
+ * @param {CommitDetail} c
+ * @param {string | null} path
+ */
+function openCommitFile(el, c, path) {
+  const at = Math.max(0, c.files.findIndex(f => f.path === path));
+  /** @type {HTMLElement | null} */ (el.querySelector(`[data-commit-file="${at}"]`))?.click();
+}
+
+/**
+ * What a commit changed (or, with `since`, everything from that commit to it), in a place of its own on the right side: a
+ * pull request's files. The place taken away meanwhile gets nothing.
+ * @param {HTMLElement} el
+ * @param {string} hash
+ * @param {string} [since]
+ */
+export async function showChangesIn(el, hash, since) {
+  /** @type {CommitDetail} */
+  const c = await ask(PAGE.gitviewCommit, { root: repoNow().root, hash, since });
+  if (!el.isConnected) return;
+  gw.currentCommit = { ...c, since };
+  el.innerHTML = changedFilesHtml(c);
+  openCommitFile(el, c, null);
+}
+
 /**
  * A commit's head: its message (what a search found marked), people, date, hash and parents.
  * @param {CommitDetail} c
@@ -106,12 +137,8 @@ export async function showCommit(hash, { path = null, since = undefined, title =
   gw.currentCommit = { ...c, since };
   rightEl.innerHTML = `${title ? changeInfoHtml(title) : commitInfoHtml(c)}
     ${onGitHub() ? checksSlotHtml(c.hash) : ''}
-    <div class="gw-commit-files">${c.files.length ? filesHtml(c) : '<div class="gw-empty">No files changed.</div>'}</div>
-    <div class="gw-commit-diff"></div>`;
-  // The first file (or the one asked for) opens at once.
-  const at = Math.max(0, c.files.findIndex(f => f.path === path));
-  const first = /** @type {HTMLElement | null} */ (rightEl.querySelector(`[data-commit-file="${at}"]`));
-  if (first) first.click();
+    ${changedFilesHtml(c)}`;
+  openCommitFile(rightEl, c, path);
   if (onGitHub()) fillChecks(rightEl, c.hash, repoNow().root);
 }
 

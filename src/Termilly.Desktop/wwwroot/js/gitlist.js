@@ -1,6 +1,6 @@
 // @ts-check
 // The Git window's side list (js/gitwindow.js): each tab's rows (Changes' sections and files, History's commits,
-// Branches and worktrees, Local history, Issues, Agent changes) or the search's, the row the keyboard is on, and
+// Branches and worktrees, Local history, Issues, Pull requests, Agent changes) or the search's, the row the keyboard is on, and
 // opening a row on the right: a file's diff, a commit, a branch, an issue, a snapshot, a worktree.
 
 import { escapeHtml, highlight } from './ui.js';
@@ -11,6 +11,8 @@ import { AGENT_ITEM, agent, agentItems, agentRowHtml, agentEmptyText, toggleFold
 import { samePath } from './changetree.js';
 import { ISSUE_ITEM, issueItems, issuesEmptyText, issueRowHtml } from './gitissues.js';
 import { showIssue } from './gitissueview.js';
+import { PULL_ITEM, pulls, pullItems, pullsEmptyText, pullRowHtml } from './gitpulls.js';
+import { showPull } from './gitpullview.js';
 import { LOCAL_ITEM, localItems, localEmptyText, localRowHtml, snapshotHtml, backupHtml } from './gitlocal.js';
 import { WORKTREE_ITEM, worktreeRowHtml, worktreeHtml } from './gitcleanup.js';
 import { historyRowHtml } from './githistory.js';
@@ -82,6 +84,7 @@ function rowsNow() {
     case GIT_TAB.agent: return [/** @type {ListItem[]} */ (agentItems()), escapeHtml(agentEmptyText())];
     case GIT_TAB.changes: return [changeItems(), gw.repo?.hasCommits === false ? 'No commits yet, and nothing to add.' : 'Nothing to commit: the working tree is clean.'];
     case GIT_TAB.issues: return [issueItems(), escapeHtml(issuesEmptyText())];
+    case GIT_TAB.pulls: return [pullItems(), escapeHtml(pullsEmptyText())];
     case GIT_TAB.local: return [localItems(), escapeHtml(localEmptyText())];
     case GIT_TAB.history: {
       /** @type {ListItem[]} */
@@ -150,6 +153,8 @@ function rowHtml(item, i) {
   }
   if (item.kind === WORKTREE_ITEM) return worktreeRowHtml(item.worktree, i, sel?.kind === WORKTREE_ITEM && sel.path === item.worktree.path);
   if (item.kind === ISSUE_ITEM.issue) return issueRowHtml(item, i, sel?.kind === ISSUE_ITEM.issue && sel.number === item.issue.number);
+  if (item.kind === PULL_ITEM.pull) return pullRowHtml(item.pull, i, sel?.kind === PULL_ITEM.pull && sel.number === item.pull.number, gw.github?.repo ?? '');
+  if (item.kind === PULL_ITEM.more) return `<div class="cw-row gw-more" data-i="${i}">Load more pull requests</div>`;
   if (item.kind === ITEM.section) {
     const open = item.fixed || !gw.collapsedSections.has(item.key);
     return `<div class="cw-row gw-section${open ? ' open' : ''}" data-i="${i}"><span class="cw-chev">${item.fixed ? '' : CHEVRON}</span><span class="cw-name">${escapeHtml(item.label)}</span><span class="cw-count">${item.count}</span></div>`;
@@ -172,6 +177,27 @@ export function selectFirst() {
   const first = gw.items.findIndex(i => i.kind !== ITEM.section);
   if (first >= 0) openItem(first);
   else showNothing();
+}
+
+/** Opens the row of the list whose item this is, else the first. @param {(item: ListItem) => boolean} is */
+export function reopen(is) {
+  const at = gw.items.findIndex(is);
+  if (at >= 0) openItem(at); else selectFirst();
+}
+
+/**
+ * A pull request on the right; its row follows its checks while it shows.
+ * @param {number} number
+ */
+function openPull(number) {
+  useRight(false);
+  gw.selection = { kind: PULL_ITEM.pull, number };
+  showPull(rightEl, number, issueContext(), fresh => {
+    const row = pulls.list.find(p => p.number === number);
+    if (!row || gw.tab !== GIT_TAB.pulls) return;
+    row.checks = fresh.checkState;
+    renderList();
+  });
 }
 
 /** Redraws after the search's answers (or its start). */
@@ -203,6 +229,7 @@ function listRow(item) {
     return renderList(), true;
   }
   if (item.kind === ITEM.more) return ui.loadHistory(), true;
+  if (item.kind === PULL_ITEM.more) return ui.loadMorePulls(), true;
   if (item.kind === ITEM.showAll) {
     setView(item.view);
     gw.cursor = -1;
@@ -238,7 +265,8 @@ export function openItem(i) {
     useRight(false);
     gw.selection = { kind: ISSUE_ITEM.issue, number: item.issue.number };
     showIssue(rightEl, item.issue.number, issueContext());
-  } else if (item.kind === ITEM.file) showFile(item);
+  } else if (item.kind === PULL_ITEM.pull) openPull(item.pull.number);
+  else if (item.kind === ITEM.file) showFile(item);
   else if (item.kind === ITEM.commit) showCommit(item.commit.hash);
   else if (item.kind === ITEM.branch) showBranch(item.branch);
   else openHit(item);

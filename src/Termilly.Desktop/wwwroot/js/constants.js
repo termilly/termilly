@@ -82,6 +82,36 @@ export const GITHUB_ISSUE_ACTION = Object.freeze({
   reopen: 'reopen',
 });
 
+/** C#: GitHubPullFilters (GitHubPulls.cs). */
+export const GITHUB_PULL_FILTER = Object.freeze({
+  open: 'open',
+  merged: 'merged',
+  closed: 'closed',
+  mine: 'mine',
+  review: 'review',
+});
+
+/** C#: GitHubCheckStates (GitHubPulls.cs). */
+export const GITHUB_CHECK_STATE = Object.freeze({
+  failing: 'failing',
+  running: 'running',
+  passing: 'passing',
+  other: 'other',
+});
+
+/** C#: GitHubMergeWays (GitHubPulls.cs). */
+export const GITHUB_MERGE_WAY = Object.freeze({
+  merge: 'merge',
+  squash: 'squash',
+  rebase: 'rebase',
+});
+
+/** C#: GitHubReviewStates (GitHubPulls.cs). */
+export const GITHUB_REVIEW_STATE = Object.freeze({
+  approved: 'approved',
+  changesRequested: 'changes_requested',
+});
+
 /** C#: DeviceKinds (DeviceKinds.cs). */
 export const DEVICE_KIND = Object.freeze({
   desktop: 'desktop',

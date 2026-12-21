@@ -1,6 +1,6 @@
 // @ts-check
 // The Git window: a repository's working tree (staged, changed, untracked and conflicted files), any file's diff,
-// its history and its branches, its local history, its issues on GitHub, and the files Claude changed in the
+// its history and its branches, its local history, its issues and pull requests on GitHub, and the files Claude changed in the
 // terminal it was opened from (Agent changes, js/gitagent.js). The host runs git (GitView.cs); this draws it. It opens
 // from a branch chip in the sidebar, the workspace and terminal menus, the toolbar, the palette, Ctrl+Shift+G, and a
 // terminal's changed files (Ctrl+Shift+D, "Show all", the preview's Git button), and follows the repository while
@@ -27,10 +27,13 @@ import { samePath } from './changetree.js';
 import { gitHubOf, forgetGitHub, askGitHub } from './github.js';
 import { issues, resetIssues } from './gitissues.js';
 import { forgetIssue } from './gitissueview.js';
+import { resetPulls, emptyPulls } from './gitpulls.js';
+import { forgetPull } from './gitpullview.js';
+import { showPullsTab } from './gitpulltab.js';
 import { commitBoxHtml, wireCommitBox, followStaged, headActionsHtml, canOpenPullRequest } from './gitwrite.js';
 import { gw, ui, ask, repoNow, changeCount, GIT_TAB } from './gitwindowstate.js';
 import {
-  els, frame, isOpen, showTitle, useRight, showNothing, onGitHub, GIT_TITLE, AGENT_TITLE, SEARCH_REPO, SEARCH_AGENT, SEARCH_ISSUES,
+  els, frame, isOpen, showTitle, useRight, showNothing, onGitHub, GIT_TITLE, AGENT_TITLE, SEARCH_REPO, SEARCH_AGENT, SEARCH_ISSUES, SEARCH_PULLS,
 } from './gitwindowparts.js';
 import { writeContext } from './gitcontexts.js';
 import { showFile } from './gitdiffview.js';
@@ -55,7 +58,9 @@ const PRUNE_BUTTON = '<button class="btn small" data-prune title="Delete branche
 /** How long after a command ends (or the window comes back) the working tree is read again. */
 const REFRESH_DELAY = 600;
 /** What the side list is called, by tab, for screen readers. */
-const LIST_LABEL = Object.freeze({ agent: 'Files Claude changed', changes: 'Changed files', history: 'Commits', branches: 'Branches', local: 'Local history', issues: 'Issues' });
+const LIST_LABEL = Object.freeze({ agent: 'Files Claude changed', changes: 'Changed files', history: 'Commits', branches: 'Branches', local: 'Local history', issues: 'Issues', pulls: 'Pull requests' });
+/** The tabs whose lists come from GitHub: their search box and their bar are the list's own. @param {string} tab */
+const fromGitHub = tab => tab === GIT_TAB.issues || tab === GIT_TAB.pulls;
 const { box, repoEl, searchEl, listEl, rightEl, actionsEl, issueBarEl, issuePagerEl, historyBarEl, commitBoxEl } = els;
 
 /**
@@ -96,6 +101,7 @@ function refreshAll() {
   const { filter } = issues;
   resetIssues();
   issues.filter = filter; // what the box says still filters
+  emptyPulls();
   return refresh();
 }
 
@@ -112,6 +118,8 @@ function forgetShown() {
   forgetGitHub();
   resetIssues();
   forgetIssue();
+  resetPulls();
+  forgetPull();
   history.path = null; // another repository's history starts whole
   resetLocal();
   resetChecks();
@@ -177,6 +185,7 @@ function closed() {
   useRight(false);
   startAgent(null);
   forgetIssue();
+  forgetPull();
   listEl.innerHTML = '';
   rightEl.innerHTML = '';
   gw.repo = null;
@@ -242,7 +251,7 @@ async function refresh() {
   }
   loadGitHub(); // draws the head and tabs again when GitHub answers
   loadWorktrees(); // and the title's branch, when there's another worktree to show
-  if (gw.tab === GIT_TAB.issues && !onGitHub()) gw.tab = GIT_TAB.changes;
+  if (fromGitHub(gw.tab) && !onGitHub()) gw.tab = GIT_TAB.changes;
   renderHead();
   renderTabs();
   if (searching()) runSearch(found.text, searchScope(), ask, searchChanged);
@@ -255,10 +264,12 @@ async function refresh() {
   } else await showTabsOwn();
 }
 
-/** Issues, Local history or Branches, loaded again. */
+/** Issues, Pull requests, Local history or Branches, loaded again. */
 async function showTabsOwn() {
   if (gw.tab === GIT_TAB.issues) {
     await showIssuesTab();
+  } else if (gw.tab === GIT_TAB.pulls) {
+    await showPullsTab();
   } else if (gw.tab === GIT_TAB.local) {
     resetLocal(); // kept since it was last shown: a discard, the timer, a removed worktree
     await showLocalTab();
@@ -293,15 +304,15 @@ function renderTabs() {
       ? !agent.tab || (!!repo && !agentCount() && tab !== GIT_TAB.agent)
       : !repo && !!agent.tab;
   }
-  // Issues only where gh can reach the repository's GitHub; Local history is kept on this computer only.
-  find(box, `[data-gw-tab="${GIT_TAB.issues}"]`).hidden = !onGitHub();
+  // Issues and Pull requests only where gh can reach the repository's GitHub; Local history is kept on this computer only.
+  for (const own of [GIT_TAB.issues, GIT_TAB.pulls]) find(box, `[data-gw-tab="${own}"]`).hidden = !onGitHub();
   find(box, `[data-gw-tab="${GIT_TAB.local}"]`).hidden = !repo || !!gw.server;
   const n = agentCount();
   find(box, `[data-gw-tab="${GIT_TAB.agent}"]`).textContent = n ? `${AGENT_TITLE} ${n}` : AGENT_TITLE;
-  searchEl.placeholder = tab === GIT_TAB.issues ? SEARCH_ISSUES : repo || !agent.tab ? SEARCH_REPO : SEARCH_AGENT;
+  searchEl.placeholder = tab === GIT_TAB.issues ? SEARCH_ISSUES : tab === GIT_TAB.pulls ? SEARCH_PULLS : repo || !agent.tab ? SEARCH_REPO : SEARCH_AGENT;
   listEl.setAttribute('aria-label', /** @type {Record<string, string>} */ (LIST_LABEL)[tab]);
-  issueBarEl.hidden = tab !== GIT_TAB.issues;
-  issuePagerEl.hidden = tab !== GIT_TAB.issues;
+  issueBarEl.hidden = !fromGitHub(tab);
+  issuePagerEl.hidden = !fromGitHub(tab);
   // History's switches, and Branches' Clean up (its backups are kept on this computer only).
   historyBarEl.hidden = searching() || !(tab === GIT_TAB.history || (tab === GIT_TAB.branches && !gw.server));
   if (!historyBarEl.hidden) historyBarEl.innerHTML = tab === GIT_TAB.history ? historyBarHtml() : PRUNE_BUTTON;
@@ -346,10 +357,11 @@ function showAgentTab() {
 /** @param {string} next */
 async function switchTab(next) {
   if ((next === gw.tab && !searching()) || (!gw.repo && next !== GIT_TAB.agent)) return;
-  // The box is the repository's search on the other tabs and the issues' filter on Issues: it starts empty on
+  // The box is the repository's search on the other tabs and GitHub's on Issues and Pull requests: it starts empty on
   // either, and a search still waiting for its keys is dropped.
-  if (searching() || searchEl.value || gw.tab === GIT_TAB.issues || next === GIT_TAB.issues) endSearch();
+  if (searching() || searchEl.value || fromGitHub(gw.tab) || fromGitHub(next)) endSearch();
   forgetIssue();
+  forgetPull();
   Object.assign(gw, { tab: next, selection: null, diffState: null, cursor: -1 });
   renderTabs();
   showNothing();

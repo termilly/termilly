@@ -41,6 +41,7 @@ const SIDE_MAX_PX = 720;
 export const SEARCH_REPO = 'Search changes, commits, code, branches and tags';
 export const SEARCH_AGENT = 'Search the files Claude changed';
 export const SEARCH_ISSUES = 'Search issues on GitHub';
+export const SEARCH_PULLS = 'Search pull requests on GitHub';
 
 export const layer = document.createElement('div');
 layer.className = 'modal-layer settings-layer changes-layer git-layer';
@@ -65,6 +66,7 @@ layer.innerHTML = `
         <button data-gw-tab="${GIT_TAB.branches}" role="tab">Branches</button>
         <button data-gw-tab="${GIT_TAB.local}" role="tab" title="Uncommitted work kept before it could be lost, and branch backups">Local history</button>
         <button data-gw-tab="${GIT_TAB.issues}" role="tab" title="The repository's issues on GitHub" hidden>Issues</button>
+        <button data-gw-tab="${GIT_TAB.pulls}" role="tab" title="The repository’s pull requests on GitHub" hidden>Pull requests</button>
       </span>
     </div>
     <div class="gw-merge-bar" hidden></div>
@@ -155,8 +157,8 @@ export function showNothing() {
 }
 
 /**
- * Whether the repository is on GitHub, so the Issues tab shows (gh runs on this PC only). When GitHub can't be used
- * (gh missing, signed out, no answer), the tab says why rather than going away.
+ * Whether the repository is on GitHub, so the Issues and Pull requests tabs show (gh runs on this PC only). When
+ * GitHub can't be used (gh missing, signed out, no answer), they say why rather than going away.
  */
 export const onGitHub = () => !gw.server && !!gw.github
   && (gw.github.available || (!!gw.github.reason && gw.github.reason !== GITHUB_UNAVAILABLE.notGitHub));
