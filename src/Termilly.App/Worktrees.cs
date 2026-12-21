@@ -21,6 +21,12 @@ internal sealed partial class Worktrees(LocalGit git)
     /// <summary>status also lists ignored files; ignored folders as one line each, not their files.</summary>
     private const string IgnoredToo = "--ignored";
     private const string IgnoredMark = "!! ";
+    private const string Others = "--others";
+    private const string StandardIgnores = "--exclude-standard";
+    /// <summary>ls-files names a wholly ignored folder once, with a "/" at its end, not its files.</summary>
+    private const string AsFolders = "--directory";
+    /// <summary>How much of two files is compared at a time.</summary>
+    private const int CompareChunk = 64 * 1024;
     private const string MergeHead = "MERGE_HEAD";
     /// <summary>The folder next to the repository the worktrees go in: "repo.worktrees".</summary>
     private const string WorktreesSuffix = ".worktrees";
@@ -78,6 +84,44 @@ internal sealed partial class Worktrees(LocalGit git)
     public static bool HasSomeonesFiles(LocalGit git, string folder) =>
         git.Text(folder, GitCommands.Status, GitCommands.Options.Porcelain, IgnoredToo).Split('\n', StringSplitOptions.RemoveEmptyEntries)
             .Select(l => l.TrimEnd('\r')).Any(l => !IsIgnoredFolder(l));
+
+    /// <summary>
+    /// How many ignored files in a worktree are someone's (a .env made or edited there): git status leaves them out. A
+    /// whole ignored folder is build output, as in <see cref="HasSomeonesFiles"/>, and a file the same as the
+    /// repository's own (copied in by .worktreeinclude) loses nothing when the worktree goes.
+    /// </summary>
+    public static int SomeonesIgnoredFiles(LocalGit git, string worktree, string repo) =>
+        git.Text(worktree, GitCommands.ListFiles, Others, IgnoredToo, StandardIgnores, AsFolders, GitCommands.Options.NulTerminated)
+            .Split('\0', StringSplitOptions.RemoveEmptyEntries).Where(p => !p.EndsWith('/'))
+            .Count(p => !SameFile(System.IO.Path.Combine(worktree, p), System.IO.Path.Combine(repo, p)));
+
+    /// <summary>Whether two files hold the same bytes; one missing or unreadable counts as different (so it's kept).</summary>
+    private static bool SameFile(string one, string other)
+    {
+        try
+        {
+            using var a = File.OpenRead(one);
+            using var b = File.OpenRead(other);
+            if (a.Length != b.Length)
+            {
+                return false;
+            }
+            var (x, y) = (new byte[CompareChunk], new byte[CompareChunk]);
+            int read;
+            while ((read = a.ReadAtLeast(x, CompareChunk, throwOnEndOfStream: false)) > 0)
+            {
+                if (b.ReadAtLeast(y, read, throwOnEndOfStream: false) != read || !x.AsSpan(0, read).SequenceEqual(y.AsSpan(0, read)))
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
 
     /// <summary>Whether a folder is in the middle of a merge (git keeps MERGE_HEAD until it's finished or aborted).</summary>
     public static bool InMerge(LocalGit git, string folder)

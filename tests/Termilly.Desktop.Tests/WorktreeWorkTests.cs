@@ -66,6 +66,34 @@ public sealed class WorktreeWorkTests : IDisposable
         Assert.Empty(info.Conflicts!);
     }
 
+    /// <summary>git status leaves ignored files out: a .env made in the worktree is still someone's, and is counted.</summary>
+    [Fact]
+    public void IgnoredFilesInTheWorktreeAreCounted()
+    {
+        Commit(Repo, ".gitignore", ".env\nlocal.json\nbin/\n", "ignore");
+        Git(Tree, "merge", "-q", "main");
+        File.WriteAllText(Path.Combine(Tree, ".env"), "secret");
+        Directory.CreateDirectory(Path.Combine(Tree, "sub"));
+        File.WriteAllText(Path.Combine(Tree, "sub", "local.json"), "{}");
+        var info = _work.Info(Repo, Tree, Branch);
+        Assert.Equal((0, 2), (info.Uncommitted, info.Ignored));
+    }
+
+    /// <summary>A whole ignored folder is build output, and a copy the same as the repository's (.worktreeinclude) loses nothing.</summary>
+    [Fact]
+    public void IgnoredFoldersAndCopiesOfTheRepositorysFilesAreNotCounted()
+    {
+        Commit(Repo, ".gitignore", ".env\nbin/\n", "ignore");
+        Git(Tree, "merge", "-q", "main");
+        Directory.CreateDirectory(Path.Combine(Tree, "bin"));
+        File.WriteAllText(Path.Combine(Tree, "bin", "app.dll"), "built");
+        File.WriteAllText(Path.Combine(Repo, ".env"), "same");
+        File.WriteAllText(Path.Combine(Tree, ".env"), "same");
+        Assert.Equal(0, _work.Info(Repo, Tree, Branch).Ignored);
+        File.WriteAllText(Path.Combine(Tree, ".env"), "edited");
+        Assert.Equal(1, _work.Info(Repo, Tree, Branch).Ignored);
+    }
+
     /// <summary>When its uncommitted files were last edited, so the same file edited again counts as new work.</summary>
     [Fact]
     public void UncommittedFilesSayWhenTheyWereLastEdited()
