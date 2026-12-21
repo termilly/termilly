@@ -150,7 +150,7 @@ export function windowOf(name, kind, tab) {
  * As /usage puts it, "Resets 8:19 AM" (or "Resets Oct 12, 1:59 AM"), with how long that is within a day.
  * @param {number | null} resetsAt
  */
-function resetText(resetsAt) {
+export function resetText(resetsAt) {
   if (!resetsAt) return '';
   const d = new Date(resetsAt * SECOND_MS);
   const ms = d.getTime() - Date.now();
@@ -215,6 +215,15 @@ function contextOf(tab, u) {
   const size = known ? Math.max(known, u.context) : u.contextWindow;
   const percent = size ? Math.min(PERCENT, Math.round((u.context / size) * PERCENT)) : 0;
   return { percent, tokens: u.context, size, official: false };
+}
+
+/**
+ * A terminal's model and how full its context is, as its status bar says them; null for what isn't known yet.
+ * @param {Tab} tab
+ */
+export function contextFigures(tab) {
+  const u = usageOf(tab);
+  return { model: u?.model ?? tab.claude?.model ?? null, context: contextOf(tab, u) };
 }
 
 /** @param {number} p */

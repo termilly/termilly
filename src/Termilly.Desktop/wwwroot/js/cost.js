@@ -97,6 +97,15 @@ export function ledgerTotals() {
   return { today: ledger[day()]?.total ?? 0, week, byWorkspace: ledger[day()]?.ws ?? {} };
 }
 
+/**
+ * Each of the last days' cost, oldest first; a day without any is 0.
+ * @param {number} count
+ */
+export function ledgerDays(count) {
+  const ledger = state.settings.data.costLedger ?? {};
+  return Array.from({ length: count }, (_, i) => day(Date.now() - (count - 1 - i) * DAY_MS)).map(d => ({ day: d, usd: ledger[d]?.total ?? 0 }));
+}
+
 // ---- The ledger: each session's growth is added to the day it happened on ----
 
 /** @type {Record<string, CostDay> | null} */

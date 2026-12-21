@@ -100,6 +100,21 @@ export const refreshedByThisPc = tab => refreshedHere(tab, pc);
 /** The limits of the account signed in on this PC, or null: what the refresh keeps fresh. */
 export const localPlanLimits = () => claudeLimitsFor(null, accounts, pc);
 
+/** An account that's known: its agent, whether it's the one signed in on this PC, and the server or WSL terminals on it. @typedef {{ agent: string, key: string, here: boolean, tabs: Tab[], plan: string | null, limits: PlanLimits | null }} KnownAccount */
+
+/**
+ * Every account something is known of: the Claude ones, then Codex's.
+ * @returns {KnownAccount[]}
+ */
+export function knownAccounts() {
+  const here = accountKey(null, pc);
+  const remote = [...state.tabs.values()].filter(t => isRemoteAgent(t) && (t.agent?.kind ?? AGENT_KIND.claude) === AGENT_KIND.claude);
+  const claude = [...accounts].filter(([, a]) => a.plan || a.limits)
+    .map(([key, a]) => ({ agent: AGENT_KIND.claude, key, here: key === here, tabs: remote.filter(t => accountKey(t, pc) === key), plan: a.plan, limits: a.limits }))
+    .filter(a => a.here || a.tabs.length);
+  return codexLimits ? [...claude, { agent: AGENT_KIND.codex, key: AGENT_KIND.codex, here: true, tabs: [], plan: null, limits: codexLimits }] : claude;
+}
+
 /** Whether limits came for any agent or account (so the figures' age is worth redrawing). */
 export const anyLimits = () => !!(codexLimits || [...accounts.values()].some(a => a.limits));
 

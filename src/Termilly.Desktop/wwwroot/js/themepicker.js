@@ -7,7 +7,7 @@
 import { on, emit, EVENTS } from './store.js';
 import { ICONS } from './ui.js';
 import { SIDE } from './popups.js';
-import { WINDOW_EDGE } from './menutab.js';
+import { placeBy } from './anchored.js';
 import { find, targetOf } from './dom.js';
 import { inEachDocument } from './windows.js';
 import { restoreFocus } from './panes.js';
@@ -19,8 +19,6 @@ import { BACKGROUND_TAB } from './themepickerbg.js';
 
 /** @type {PickerTab[]} */
 const TABS = [LAYOUT_TAB, THEMES_TAB, BACKGROUND_TAB];
-/** How far the picker sits from its button. */
-const GAP = 6;
 const TAB_BUTTON = '[data-thp-tab]';
 
 document.body.insertAdjacentHTML('beforeend', `<div class="theme-picker" role="dialog" aria-label="Appearance" hidden>
@@ -50,16 +48,8 @@ function show(t) {
   t.shown();
 }
 
-/** Against its button: above it in the sidebar's row, beside it in the rail, under it in Minimal's strip. */
 function place() {
-  if (!view.anchor?.isConnected) return;
-  const at = view.anchor.getBoundingClientRect();
-  const { offsetWidth: w, offsetHeight: h } = panel;
-  const fit = (/** @type {number} */ v, /** @type {number} */ size, /** @type {number} */ room) => Math.max(WINDOW_EDGE, Math.min(v, room - size - WINDOW_EDGE));
-  const left = view.side === SIDE.right ? at.right + GAP : at.left;
-  const top = view.side === SIDE.below ? at.bottom + GAP : view.side === SIDE.right ? at.bottom - h : at.top - GAP - h;
-  panel.style.left = `${fit(left, w, innerWidth)}px`;
-  panel.style.top = `${fit(top, h, innerHeight)}px`;
+  if (view.anchor?.isConnected) placeBy(panel, view.anchor, view.side);
 }
 
 /**

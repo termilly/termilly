@@ -40,7 +40,7 @@ const iconOf = pc => machineIcon(kindOf(pc.id, stateOf(pc).device));
 /** What the tree's rows do (data-pc-*). */
 const ROW = Object.freeze({ computer: 'pcComputer', workspace: 'pcWorkspace', terminal: 'pcTerminal', add: 'pcAdd' });
 /** What's asked of a computer (js/phonemanage.js there). */
-const MANAGE = Object.freeze({ open: 'open', close: 'close', newWorkspace: 'newWorkspace', closeWorkspace: 'closeWorkspace' });
+const MANAGE = Object.freeze({ open: 'open', close: 'close', newWorkspace: 'newWorkspace', closeWorkspace: 'closeWorkspace', usage: 'usage' });
 /** A terminal's size before it's been fitted. */
 const START_SIZE = Object.freeze({ cols: 120, rows: 30 });
 
@@ -206,6 +206,18 @@ export const remoteTerminals = () => remoteTerminalsByComputer().map(r => r.t);
 
 /** What each terminal on the reachable paired computers is doing (its sidebar row's spinner or dot), for the window bar. */
 export const remoteActivities = () => pcs.filter(pc => pc.online).flatMap(pc => stateOf(pc).terminals.map(t => t.activity ?? null));
+
+/** The paired computers: which, and whether each is reached now. */
+export const computersNow = () => pcs.map(({ id, name, online }) => ({ id, name, online }));
+
+/** What a computer and its agents use (js/usagereport.js, as JSON), or null when it can't say. @param {string} id @returns {Promise<string | null>} */
+export const askUsage = async id => (await request(PAGE.pcManage, { id, args: { action: MANAGE.usage } }))?.usage ?? null;
+
+/** Shows a computer's terminal here. @param {string} pcId @param {string} pane */
+export function openTerminalThere(pcId, pane) {
+  const pc = pcs.find(p => p.id === pcId);
+  if (pc) openTerminal(pc, pane);
+}
 
 /** How many computers are paired: with any, the sidebar lists workspaces by computer. */
 export const pairedCount = () => pcs.length;
