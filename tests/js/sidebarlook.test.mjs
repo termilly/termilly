@@ -33,7 +33,8 @@ test('the pick-one settings are bound to theirs, with pictures for the two highl
 
 test('the panel lists every switch, the activity line and every pick, and the bar has its button', () => {
   const panel = read('sidebarlookpanel.js');
-  for (const part of ['Object.values(LOOK_SWITCH)', 'Object.values(LOOK_PICK)', 'AGENT_LINE_LABEL', 'New workspace', 'All layout settings']) assert.ok(panel.includes(part), part);
+  for (const part of ['Object.values(LOOK_SWITCH)', 'Object.values(LOOK_PICK)', 'AGENT_LINE_LABEL', 'All layout settings']) assert.ok(panel.includes(part), part);
+  assert.ok(!panel.includes('New workspace'), 'New workspace is the bar’s + right next to it, not in the panel');
   assert.equal(AGENT_LINE_SETTING, 'agents.line');
   assert.match(read('../index.html'), /id="ws-look" title="How the list looks"/);
 });

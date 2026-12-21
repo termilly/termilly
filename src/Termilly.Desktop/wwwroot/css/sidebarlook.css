@@ -1,10 +1,6 @@
 /* The Workspaces bar's panel (js/sidebarlookpanel.js): Settings' own switches and pictures, smaller to fit. */
 #ws-look.open { background: var(--hover); color: var(--text); }
 .popover.sidebar-look { width: 360px; max-height: calc(100vh - 16px); overflow-y: auto; padding: 10px 12px 8px; }
-.look-new { width: 100%; justify-content: flex-start; gap: 8px; margin-bottom: 8px; }
-.look-new svg { width: 16px; height: 16px; }
-.look-new kbd:first-of-type { margin-left: auto; }
-.look-new kbd + kbd { margin-left: -5px; }
 .look-row { display: flex; align-items: center; justify-content: space-between; min-height: 30px; color: var(--text); }
 .look-group { padding: 8px 0 4px; border-top: 1px solid var(--border); }
 .look-row + .look-group { margin-top: 6px; }

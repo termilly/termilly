@@ -15,6 +15,10 @@
 .sl-picker:hover { background: var(--hover); }
 .sl-picker .ws-name { flex: 0 1 auto; min-width: 0; }
 .sl-caret { display: grid; flex: none; place-items: center; margin-left: -2px; color: var(--faint); transform: rotate(90deg); }
+/* The row's +, shown while it's pointed at (research/mockups/workspace-bar-hover D), at its 13px grid. */
+.sl-new { display: none; flex: none; }
+.sl-new svg { width: 13px; height: 13px; }
+.sl-bar:hover .sl-new, .sl-new.open { display: grid; }
 /* The arrows round the count, one group at the row's end. */
 .sl-step { display: flex; flex: none; align-items: center; margin-left: auto; }
 .sl-count { flex: none; padding: 0 2px; color: var(--faint); font-size: var(--detail-size); font-variant-numeric: tabular-nums; white-space: nowrap; }

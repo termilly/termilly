@@ -290,6 +290,27 @@ export function openWorkspaceMenuThere(pcId, wsId, e) {
   if (pc) workspaceMenuThere(pc, wsId, { x: e.clientX, y: e.clientY });
 }
 
+/**
+ * A new terminal in a computer's workspace, from the sliders' +: its shells, or why it can't.
+ * @param {string} pcId @param {string} wsId @param {HTMLElement} anchor
+ */
+export function openNewTerminalThere(pcId, wsId, anchor) {
+  const pc = pcs.find(p => p.id === pcId);
+  if (!pc) return;
+  showMenu(refusal(pc, stateOf(pc).opening) ? [newTerminalItem(pc, wsId)] : placesNow(pc, wsId), anchor);
+}
+
+/**
+ * A new workspace on a computer, from the sliders' +: at once, or why it can't.
+ * @param {string} pcId @param {HTMLElement} anchor
+ */
+export function openNewWorkspaceThere(pcId, anchor) {
+  const pc = pcs.find(p => p.id === pcId);
+  if (!pc) return;
+  if (refusal(pc, stateOf(pc).opening)) showMenu([newWorkspaceItem(pc)], anchor);
+  else newWorkspaceThere(pc);
+}
+
 /** Draws the computers again, in the sidebar's list. */
 const redraw = () => emit(EVENTS.computers);
 

@@ -295,6 +295,8 @@ export const ICONS = {
   move: '<svg viewBox="0 0 16 16"><rect x="2.5" y="3.5" width="11" height="10" rx="2"/><path d="M5.5 8.5h6M9.5 6.5l2 2-2 2"/></svg>',
   history: '<svg viewBox="0 0 16 16"><path d="M3.5 8.5a5 5 0 1 0 1.46-3.54M3.5 4v2.5H6"/><path d="M8.5 6v2.5l2 1.5"/></svg>',
   plus: '<svg viewBox="0 0 16 16"><path d="M8.5 4v9M4 8.5h9"/></svg>',
+  /** A row's +, on a 13-unit grid for 13px (the sidebar's rows). */
+  rowPlus: '<svg viewBox="0 0 13 13"><path d="M6.5 2v9M2 6.5h9"/></svg>',
   markdown: '<svg viewBox="0 0 16 16"><path d="M3.5 2.5h6l3 3v8h-9z"/><path d="M9.5 2.5v3h3M5.5 11.5v-3l1.5 1.5 1.5-1.5v3"/></svg>',
   star: '<svg viewBox="0 0 16 16"><path d="M8 2.5l1.7 3.5 3.8.5-2.8 2.6.7 3.9L8 11.2 4.6 13l.7-3.9-2.8-2.6 3.8-.5z"/></svg>',
   // A branch: two commits on a line and one off it.

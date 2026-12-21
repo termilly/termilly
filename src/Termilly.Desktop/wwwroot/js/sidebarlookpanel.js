@@ -1,6 +1,6 @@
 // @ts-check
-// The Workspaces bar's sliders button and its panel (research/mockups/workspace-bar-menu, C): New workspace on top,
-// then every setting that changes how the sidebar looks, with Settings' own switches and pictures. A change shows in
+// The Workspaces bar's sliders button and its panel (research/mockups/workspace-bar-menu, C): every setting that
+// changes how the sidebar looks (a new workspace is the bar's + right next to it), with Settings' own switches and pictures. A change shows in
 // the sidebar at once and the panel stays open; a click elsewhere, Escape or the button again closes it.
 
 import { on, getSetting, emit, EVENTS } from './store.js';
@@ -10,10 +10,7 @@ import { syncBound, boundClick } from './settings/bound.js';
 import { LOOK_SWITCH, LOOK_PICK, AGENT_LINE_LABEL, AGENT_LINE_SETTING } from './settings/sidebarlook.js';
 import { toggle } from './settings/controls.js';
 import { SECTION } from './settings/page.js';
-import { SETTING_VALUES, MENU_COMMAND } from './constants.js';
-import { keyHint } from './keymap.js';
-import { openNewWorkspace } from './newworkspace.js';
-import { ICONS } from './ui.js';
+import { SETTING_VALUES } from './constants.js';
 import { targetOf } from './dom.js';
 
 const { agentLine } = SETTING_VALUES;
@@ -22,7 +19,6 @@ const { agentLine } = SETTING_VALUES;
 export const LOOK_ICON = '<svg viewBox="0 0 13 13"><path fill="currentColor" stroke="none" d="M1 3h11v1H1zM1 6h11v1H1zM1 9h11v1H1zM3 2h2v3H3zM8 5h2v3H8zM5 8h2v3H5z"/></svg>';
 
 /** The panel's buttons that aren't bound to a setting. */
-const NEW_WORKSPACE = 'data-look-new';
 const ALL_SETTINGS = 'data-look-all';
 /** Agent activity line's switch: its setting is 'on' or 'off', not true or false, so bound.js can't show it. */
 const LINE_SWITCH = 'data-look-line';
@@ -38,9 +34,7 @@ const switchRow = ([key, label]) => row(label, toggle(key));
 /** One workspace at a time first, as it changes the most; then the Agent activity line, then the rest. */
 const [FIRST_SWITCH, ...OTHER_SWITCHES] = Object.values(LOOK_SWITCH);
 
-/** Drawn on each opening: New workspace's keys may have changed since. */
-const panelHtml = () => `<button class="btn primary look-new" ${NEW_WORKSPACE}>${ICONS.plus}New workspace${keyHint(MENU_COMMAND.newWorkspace)}</button>`
-  + switchRow(FIRST_SWITCH)
+const panelHtml = () => switchRow(FIRST_SWITCH)
   + row(AGENT_LINE_LABEL, `<button class="switch" role="switch" ${LINE_SWITCH} aria-label="${AGENT_LINE_LABEL}"><span></span></button>`)
   + OTHER_SWITCHES.map(switchRow).join('')
   + Object.values(LOOK_PICK).map(pickGroup).join('')
@@ -57,10 +51,7 @@ function sync(el) {
 
 /** @param {HTMLElement} el @param {Element} target */
 function click(el, target) {
-  if (target.closest(`[${NEW_WORKSPACE}]`)) {
-    closePopover(el);
-    openNewWorkspace();
-  } else if (target.closest(`[${ALL_SETTINGS}]`)) {
+  if (target.closest(`[${ALL_SETTINGS}]`)) {
     closePopover(el);
     emit(EVENTS.openSettings, SECTION.appearanceLayout);
   } else if (target.closest(`[${LINE_SWITCH}]`)) {

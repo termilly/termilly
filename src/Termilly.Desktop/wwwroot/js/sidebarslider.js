@@ -14,8 +14,9 @@ import { needsYou, rowHint } from './dock.js';
 import { workspaceSwatch } from './workspacelist.js';
 import { showsWorkspaceDots } from './workspacelook.js';
 import { addComputer } from './addcomputer.js';
-import { newWorkspaceRow } from './newworkspace.js';
-import { sliderComputers, offlineRows, remoteRowsHtml, remoteRowsThere, showThere, openComputerMenu, openWorkspaceMenuThere } from './remotepc.js';
+import { newWorkspaceRow, openNewWorkspace } from './newworkspace.js';
+import { openNewMenu } from './newmenu.js';
+import { sliderComputers, offlineRows, remoteRowsHtml, remoteRowsThere, showThere, openComputerMenu, openWorkspaceMenuThere, openNewTerminalThere, openNewWorkspaceThere } from './remotepc.js';
 import { keepsRemote, sidebarFilter } from './sidebarfilter.js';
 import { isFiltering } from './sidebarfilterrules.js';
 import { targetOf } from './dom.js';
@@ -31,7 +32,7 @@ import { targetOf } from './dom.js';
 /** Which way an arrow moves. */
 const BACK = -1, FORTH = 1;
 /** What the sliders' buttons say they do (data-*). */
-const ATTR = Object.freeze({ computer: 'data-slide-pc', workspace: 'data-slide-ws', menu: 'data-slide-menu', open: 'data-slide-open' });
+const ATTR = Object.freeze({ computer: 'data-slide-pc', workspace: 'data-slide-ws', menu: 'data-slide-menu', open: 'data-slide-open', add: 'data-slide-new' });
 /** The lists the two names open. */
 const MENU = Object.freeze({ computer: 'pc', workspace: 'ws' });
 /** The pane slides in from the side it came from (css/sidebar.css). @param {number} dir */
@@ -79,14 +80,16 @@ const anyNeeds = list => list.some(x => x.needs);
 const arrowHtml = (attr, dir, noun, flagged, alone) => `<button class="side-btn sl-arrow${dir === BACK ? ' back' : ''}" ${attr}="${dir}" title="${dir === BACK ? 'Previous' : 'Next'} ${noun}"${alone ? ' disabled' : ''}>${ICONS.rowChevron}${flagged ? '<span class="sl-flag"></span>' : ''}</button>`;
 
 /**
- * A slider's row: the name that opens its list, its caret right after it, then at the row's end where it is in the list
- * between the two arrows (research/mockups/workspace-slider-stepper A), so stepping keeps the pointer in one place.
- * @param {{ attr: string, noun: string, name: string, menu: string, data: string, title: string, at: number, list: { needs: boolean }[] }} row
+ * A slider's row: the name that opens its list, its caret right after it, a + shown while pointed at
+ * (research/mockups/workspace-bar-hover D), then at the row's end where it is in the list between the two arrows
+ * (research/mockups/workspace-slider-stepper A), so stepping keeps the pointer in one place.
+ * @param {{ attr: string, noun: string, name: string, menu: string, data: string, title: string, adds: string, at: number, list: { needs: boolean }[] }} row
  */
-function barHtml({ attr, noun, name, menu, data, title, at, list }) {
+function barHtml({ attr, noun, name, menu, data, title, adds, at, list }) {
   const alone = list.length < 2;
   return `<div class="sl-bar${menu === MENU.computer ? ' pc' : ''}">
     <button class="sl-picker" ${ATTR.menu}="${menu}" ${data} title="${escapeHtml(title)}">${name}<span class="sl-caret">${ICONS.rowChevron}</span></button>
+    <button class="side-btn sl-new" ${ATTR.add}="${menu}" title="${escapeHtml(adds)}">${ICONS.rowPlus}</button>
     <span class="sl-step">${arrowHtml(attr, BACK, noun, anyNeeds(list.slice(0, at)), alone)}<span class="sl-count">${at + 1} / ${list.length}</span>${arrowHtml(attr, FORTH, noun, anyNeeds(list.slice(at + 1)), alone)}</span></div>`;
 }
 
@@ -95,6 +98,7 @@ const computerBarHtml = (c, at, computers) => barHtml({
   attr: ATTR.computer, noun: 'computer', menu: MENU.computer, at, list: computers.map(x => ({ needs: anyNeeds(x.workspaces) })),
   name: `<span class="mc-icon">${c.icon}</span><span class="mc-name">${escapeHtml(c.name)}</span>`,
   data: c.id === THIS_PC ? 'data-machine' : `data-slide-computer="${escapeHtml(c.id)}"`, title: 'All computers',
+  adds: c.id === THIS_PC ? 'New workspace' : `New workspace on ${c.name}`,
 });
 
 /** @param {SliderComputer} c @param {SliderWorkspace} w @param {number} at */
@@ -103,7 +107,11 @@ const workspaceBarHtml = (c, w, at) => barHtml({
   name: `<span class="ws-dot" style="background:${cssColor(w.color)}"></span><span class="ws-name">${escapeHtml(w.name)}</span>${w.mark}`,
   data: c.id === THIS_PC ? `data-ws="${escapeHtml(w.id)}"` : `data-slide-computer="${escapeHtml(c.id)}" data-slide-there="${escapeHtml(w.id)}"`,
   title: c.id === THIS_PC ? 'All workspaces' : `All workspaces on ${c.name}`,
+  adds: c.id === THIS_PC ? NEW_HERE : 'New terminal',
 });
+
+/** What the workspace's + offers, as its row in the tree says. */
+const NEW_HERE = 'New terminal, agent or team run here';
 
 /**
  * The open workspace's terminals: this PC's as the list draws them, another computer's as its tree does.
@@ -229,6 +237,24 @@ function showWorkspaces(anchor) {
   showMenu(items, anchor);
 }
 
+/**
+ * A row's +: a new workspace on the open computer, or a new terminal in the open workspace.
+ * @param {HTMLElement} anchor @param {string} row
+ */
+function addFrom(anchor, row) {
+  const computers = reachable();
+  const at = whereNow(computers);
+  const c = computers[at.pc];
+  const w = c.workspaces[at.ws];
+  if (row === MENU.computer) {
+    if (c.id === THIS_PC) openNewWorkspace();
+    else openNewWorkspaceThere(c.id, anchor);
+  } else if (w) {
+    if (c.id === THIS_PC) openNewMenu(anchor, w.id);
+    else openNewTerminalThere(c.id, w.id, anchor);
+  }
+}
+
 /** Opens the workspace a match's heading names: the sliders move there. @param {HTMLElement} el */
 function openMatched(el) {
   const computers = reachable();
@@ -240,18 +266,32 @@ function openMatched(el) {
 
 /** A click on the sliders: an arrow, a name, or a match's heading. Returns whether it was theirs. @param {MouseEvent} e */
 export function onSliderClick(e) {
-  const el = /** @type {HTMLElement | null} */ (targetOf(e).closest(`[${ATTR.computer}], [${ATTR.workspace}], [${ATTR.menu}], [${ATTR.open}]`));
+  const el = /** @type {HTMLElement | null} */ (targetOf(e).closest(`[${ATTR.computer}], [${ATTR.workspace}], [${ATTR.menu}], [${ATTR.open}], [${ATTR.add}]`));
   if (!el) return false;
   if (el.getAttribute(ATTR.open) !== null) {
     openMatched(el);
     return true;
   }
   const pc = el.getAttribute(ATTR.computer), ws = el.getAttribute(ATTR.workspace), menu = el.getAttribute(ATTR.menu);
-  if (pc) stepComputer(Number(pc));
+  const add = el.getAttribute(ATTR.add);
+  if (add) addFrom(el, add);
+  else if (pc) stepComputer(Number(pc));
   else if (ws) stepWorkspace(Number(ws));
   else if (menu === MENU.computer) showComputers(el);
   else showWorkspaces(el);
   return true;
+}
+
+/**
+ * What a right click on a slider's row is on: anywhere on the row is its name, so the row's menu opens
+ * (research/mockups/workspace-bar-hover); its + is its own. Null off the rows.
+ * @param {MouseEvent} e
+ * @returns {Element | null}
+ */
+export function barMenuTarget(e) {
+  const t = targetOf(e);
+  const bar = t.closest('.sl-bar');
+  return bar && !t.closest('.sl-new') ? bar.querySelector('.sl-picker') : null;
 }
 
 /**
@@ -260,7 +300,7 @@ export function onSliderClick(e) {
  * @param {MouseEvent} e
  */
 export function onSliderMenu(e) {
-  const el = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-slide-computer]'));
+  const el = /** @type {HTMLElement | null} */ ((barMenuTarget(e) ?? targetOf(e)).closest('[data-slide-computer]'));
   const pc = el?.dataset.slideComputer;
   if (!el || !pc) return false;
   if (el.dataset.slideThere) openWorkspaceMenuThere(pc, el.dataset.slideThere, e);

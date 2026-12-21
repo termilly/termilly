@@ -8,7 +8,7 @@ import './domstub.mjs';
 
 const root = '../../src/Termilly.Desktop/wwwroot/';
 const { state } = await import(`${root}js/store.js`);
-const { slidersOn, slidersHtml, onSliderClick } = await import(`${root}js/sidebarslider.js`);
+const { slidersOn, slidersHtml, onSliderClick, barMenuTarget } = await import(`${root}js/sidebarslider.js`);
 const { default: LAYOUT } = await import(`${root}js/settings/appearancelayout.js`);
 
 const look = { mark: () => '', pane: (/** @type {any} */ ws) => `<rows of ${ws.name}>` };
@@ -56,6 +56,25 @@ test('a row is the name with its caret, then the arrows round the count at its e
   const css = await readFile(new URL(`${root}css/sidebarslider.css`, import.meta.url), 'utf8');
   assert.match(css, /\.sl-picker \{[^}]*flex: 0 1 auto;/, 'the name’s button is only as wide as the name, so the caret follows it');
   assert.match(css, /\.sl-step \{[^}]*margin-left: auto;/, 'the arrows and the count go to the row’s end');
+});
+
+test('the workspace’s row has a + after its name, shown while pointed at, for a new terminal there', async () => {
+  const bar = /** @type {string} */ (/<div class="sl-bar[^"]*">([\s\S]*?)<\/div>/.exec(slidersHtml(look))?.[1]);
+  const order = [...bar.matchAll(/class="(sl-picker|side-btn sl-new|sl-step)"/g)].map(m => m[1]);
+  assert.deepEqual(order, ['sl-picker', 'side-btn sl-new', 'sl-step']);
+  assert.match(bar, /data-slide-new="ws"[^>]*title="New terminal, agent or team run here"/);
+  const css = await readFile(new URL(`${root}css/sidebarslider.css`, import.meta.url), 'utf8');
+  assert.match(css, /\.sl-new \{[^}]*display: none;/);
+  assert.match(css, /\.sl-bar:hover \.sl-new/);
+});
+
+test('a right click anywhere on a row is its name’s, but not on its +', () => {
+  const picker = { id: 'picker' };
+  const bar = { querySelector: (/** @type {string} */ q) => (q === '.sl-picker' ? picker : null) };
+  const on = (/** @type {string | null} */ hit) => ({ target: { closest: (/** @type {string} */ q) => (q === '.sl-bar' ? bar : q === '.sl-new' ? hit : null) } });
+  assert.equal(barMenuTarget(/** @type {any} */ (on(null))), picker);
+  assert.equal(barMenuTarget(/** @type {any} */ (on('plus'))), null);
+  assert.equal(barMenuTarget(/** @type {any} */ ({ target: { closest: () => null } })), null);
 });
 
 test('a click elsewhere in the list is not the sliders’', () => {

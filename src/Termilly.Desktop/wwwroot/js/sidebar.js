@@ -57,10 +57,9 @@ import { wireGroupDrag } from './sidebargroupdrag.js';
 import { wireWorkspaceDrag } from './workspacedrag.js';
 import { drawSidebarBar } from './sidebarbar.js';
 import { onScaleChange } from './scalewatch.js';
-import { slidersOn, slidersHtml, onSliderClick, onSliderMenu } from './sidebarslider.js';
+import { slidersOn, slidersHtml, onSliderClick, onSliderMenu, barMenuTarget } from './sidebarslider.js';
 
 /** The + on a workspace's row: drawn at its own 13px, an odd size, so its lines are on whole pixels and in the middle. */
-const ROW_PLUS = '<svg viewBox="0 0 13 13"><path d="M6.5 2v9M2 6.5h9"/></svg>';
 
 /** The choices of the settings used here (C#'s SettingValues). */
 const { costDisplay } = SETTING_VALUES;
@@ -279,7 +278,7 @@ function workspaceHtml(ws, i) {
         <span class="ws-name">${escapeHtml(ws.name)}</span>${workspaceWorktreeMarkHtml(ws)}${isMarked(workspaceList(ws)) ? markHtml('data-note-ws', ws.id, workspaceHover(ws), ws.tasks) : ''}
         <span class="ws-end">${costMode() === costDisplay.cost && workspaceCost(ws) >= 0.005 ? `<span class="ws-cost" title="What this workspace’s agents have cost so far">${dollars(workspaceCost(ws))}</span>` : ''}
         ${!open && hasAttention(ws) ? '<span class="attn"></span>' : ''}${!open ? wsActivityHtml(ws) : ''}${waiting ? countCircleHtml(COUNT_KIND.needs, waiting, `${waiting} in its team runs need${waiting === 1 ? 's' : ''} you`) : ''}
-        <button class="ws-new" data-new-in="${escapeHtml(ws.id)}" title="New terminal, agent or team run here" tabindex="-1">${ROW_PLUS}</button></span>
+        <button class="ws-new" data-new-in="${escapeHtml(ws.id)}" title="New terminal, agent or team run here" tabindex="-1">${ICONS.rowPlus}</button></span>
       </div>
       ${open ? `<div class="tab-tree">${treeHtml(ws, tabs, filtering)}${runs}</div>` : ''}
     </div>`;
@@ -579,14 +578,16 @@ list.addEventListener('contextmenu', e => {
   if (targetOf(e).closest('input')) return;
   e.preventDefault();
   if (onRunMenu(e) || onGroupMenu(e) || onSliderMenu(e)) return;
-  if (targetOf(e).closest('[data-machine]')) {
+  // Anywhere on a slider's row is its name's.
+  const on = barMenuTarget(e) ?? targetOf(e);
+  if (on.closest('[data-machine]')) {
     showMenu([...kindMenu(THIS_PC), { label: 'Add a computer', icon: ICONS.plus, action: addComputer }], { x: e.clientX, y: e.clientY });
     return;
   }
-  const tabRow = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-tab]'));
+  const tabRow = /** @type {HTMLElement | null} */ (on.closest('[data-tab]'));
   if (tabRow) return openTabMenu(/** @type {Tab} */ (state.tabs.get(/** @type {string} */ (tabRow.dataset.tab))),
     { x: e.clientX, y: e.clientY }, RENAME_IN.sidebar);
-  const row = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-ws]'));
+  const row = /** @type {HTMLElement | null} */ (on.closest('[data-ws]'));
   if (row) openWorkspaceMenu(/** @type {Workspace} */ (wsById(row.dataset.ws)), { x: e.clientX, y: e.clientY });
 });
 
