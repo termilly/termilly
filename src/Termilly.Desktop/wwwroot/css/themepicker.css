@@ -56,9 +56,10 @@
 .thp-opt-ctl .size-control button { width: 26px; height: 100%; border: 0; border-radius: 0; }
 .thp-opt-ctl .size-control .font-step-value,
 .thp-opt-ctl .size-control button.zoom-value { flex: 1; width: auto; min-width: 0; color: var(--text-strong); text-align: center; white-space: nowrap; }
-/* A brightness slider is no field: a bare track with its level after it, a fixed width so the level never moves it. */
-.thp-opt-ctl .size-control.bright-slider { gap: 8px; width: 200px; overflow: visible; border: 0; background: none; }
-.thp-opt-ctl .size-control.bright-slider .font-step-value { flex: none; width: 84px; font-variant-numeric: tabular-nums; text-align: right; }
+/* A brightness slider is no field: a bare track filling the line, its level after it at a fixed width so it never moves the track. */
+.thp-opt-ctl .size-control.bright-slider { flex: 1; gap: 8px; width: auto; min-width: 0; overflow: visible; border: 0; background: none; }
+.thp-opt-ctl .size-control.bright-slider .set-range { min-width: 0; }
+.thp-opt-ctl .size-control.bright-slider .font-step-value { flex: none; width: 88px; font-variant-numeric: tabular-nums; text-align: right; }
 .thp-opt-ctl .seg:not(.swatch-choice) { --seg-gap: 10px; }
 .thp-opt-ctl .bg-thumb { width: 44px; height: 28px; }
 .thp-opt-ctl .bg-error { flex-basis: 100%; }
