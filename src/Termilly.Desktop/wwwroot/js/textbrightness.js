@@ -39,9 +39,6 @@ const TERMINAL_TEXT = Object.freeze(['foreground', 'black', 'red', 'green', 'yel
 /** @param {number} level */
 export const brightnessText = level => (level === 0 ? 'Normal' : `${level < 0 ? 'Softer' : 'Stronger'} ${Math.abs(level)}`);
 
-/** The - and + buttons' tooltips, wherever a brightness is stepped. */
-export const BRIGHTNESS_TITLES = Object.freeze({ smaller: 'Softer', larger: 'Stronger' });
-
 /** A slider step, as part of a level. */
 export const BRIGHTNESS_STEP = 1 / BRIGHTNESS.stepsPerLevel;
 

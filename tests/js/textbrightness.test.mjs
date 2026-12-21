@@ -60,18 +60,27 @@ const pickTarget = key => TEXT.click({ target: { closest: s => (s === '[data-fon
 test('size, then brightness, in the card under the sample', () => {
   const html = TEXT.html();
   const at = id => html.indexOf(`id="${id}"`);
-  assert.ok(at('font-sample') < at('font-size-value') && at('font-size-value') < at('font-brightness-value') && at('font-brightness-value') < html.indexOf('class="font-picker"'), html);
+  assert.ok(at('font-sample') < at('font-size-value') && at('font-size-value') < at('font-brightness-row') && at('font-brightness-row') < html.indexOf('class="font-picker"'), html);
   assert.ok(html.indexOf('id="font-card"') < at('font-size-value'), 'the size is in the card, not beside the switch');
+  assert.ok(html.indexOf('data-bright-range=') > at('font-brightness-row'), 'brightness is a slider');
 });
 
-test('- and + set the brightness of the font the switch is on, within the steps', () => {
+/** Moves the card's brightness slider, set to whatever the switch is on, to a value. */
+function slideTo(value) {
+  const slider = body.querySelector('input[data-bright-range]');
+  slider.value = String(value);
+  slider.matches = s => s === 'input[data-bright-range]';
+  TEXT.input({ target: slider });
+}
+
+test('the slider sets the brightness of the font the switch is on, in tenths, within the steps', () => {
   pickTarget(TERMINAL);
-  clickOn('#font-brighter');
+  slideTo(1);
   pickTarget(AGENTS);
-  clickOn('#font-dimmer');
+  slideTo(-1.3);
   pickTarget(APP);
-  for (let i = 0; i < 5; i++) clickOn('#font-brighter');
-  assert.deepEqual([state.settings.terminal.textBrightness, state.settings.agents.textBrightness, state.settings.interface.textBrightness], [1, -1, BRIGHTNESS.max]);
+  slideTo(BRIGHTNESS.max + 2);
+  assert.deepEqual([state.settings.terminal.textBrightness, state.settings.agents.textBrightness, state.settings.interface.textBrightness], [1, -1.3, BRIGHTNESS.max]);
 });
 
 test('App has no size of its own: its - and + don\'t zoom', () => {

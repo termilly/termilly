@@ -22,16 +22,21 @@ test('Layout has the zoom, the three brightnesses, Gaps and Full outline', () =>
   const { html } = LAYOUT_TAB;
   for (const part of ['zoom-out', 'zoom-in', 'data-setting="interface.panelGaps"', 'data-setting="interface.fullPaneOutline"']) assert.ok(html.includes(part), part);
   for (const key of ['interface.textBrightness', 'terminal.textBrightness', 'agents.textBrightness']) {
-    assert.ok(html.includes(`data-bright-value="${key}"`), key);
+    assert.ok(html.includes(`data-bright-range="${key}"`), key);
   }
   assert.match(html, /data-needs="!interface.panelGaps"[^>]*>\s*<span class="thp-opt-name">Full outline/);
 });
 
-test('- and + step a font\'s brightness, within the steps', () => {
+test('a slider sets a font\'s brightness in tenths, within the steps', () => {
   state.settings.terminal = { ...state.settings.terminal, textBrightness: 0 };
-  const button = (key, by) => ({ closest: s => (s.includes('data-bright-key') ? { dataset: { brightKey: key, brightBy: String(by) } } : null) });
-  assert.equal(LAYOUT_TAB.click(button('terminal.textBrightness', 1)), true);
-  assert.equal(state.settings.terminal.textBrightness, 1);
-  for (let i = 0; i < 9; i++) LAYOUT_TAB.click(button('terminal.textBrightness', -1));
+  const slider = value => ({
+    value: String(value), dataset: { brightRange: 'terminal.textBrightness' }, style: { setProperty() {} }, min: String(BRIGHTNESS.min), max: String(BRIGHTNESS.max),
+    nextElementSibling: { textContent: '' }, matches: s => s === 'input[data-bright-range]',
+  });
+  LAYOUT_TAB.input(slider(1.5));
+  assert.equal(state.settings.terminal.textBrightness, 1.5);
+  const moved = slider(BRIGHTNESS.min - 4);
+  LAYOUT_TAB.input(moved);
   assert.equal(state.settings.terminal.textBrightness, BRIGHTNESS.min);
+  assert.equal(moved.nextElementSibling.textContent, `Softer ${-BRIGHTNESS.min}`);
 });

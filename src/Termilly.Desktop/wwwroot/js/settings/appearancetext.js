@@ -9,7 +9,8 @@ import { cssString, ICONS } from '../ui.js';
 import { setSetting, updateSettings } from '../preferences.js';
 import { zoomStepsHtml, zoomOf, MINUS_ICON, PLUS_ICON } from '../zoomrules.js';
 import { syncZoomSteps } from '../zoomsteps.js';
-import { allowedBrightness, brightnessText, textVariables, BRIGHTNESS_TITLES } from '../textbrightness.js';
+import { textVariables } from '../textbrightness.js';
+import { brightnessSliderHtml, brightnessInput, showBrightness, BRIGHTNESS_SLIDER } from '../brightnessslider.js';
 import { terminalSampleColours } from '../terminals.js';
 import { row, seg, toggle, group } from './controls.js';
 import { cursorChoice, lineHeightChoice } from './appearancepictures.js';
@@ -212,7 +213,9 @@ function showPickedFont(root) {
     find(root, '#font-larger').title = size.titles.larger;
   }
   const brightness = getSetting(target.brightness) ?? 0;
-  find(root, '#font-brightness-value').textContent = brightnessText(brightness);
+  const slider = /** @type {HTMLInputElement} */ (find(root, BRIGHTNESS_SLIDER));
+  slider.dataset.brightRange = target.brightness; // the switch picks whose brightness it sets
+  showBrightness(slider, brightness);
   const font = getSetting(fontTarget) ?? '';
   const name = find(root, '#font-card-name');
   name.textContent = font || target.unset?.note || '';
@@ -272,7 +275,10 @@ const TEXT = {
           </div>
           <div class="font-sample" id="font-sample"></div>
           ${cardSteps({ id: 'font-size-row', label: 'Size', less: 'font-smaller', value: 'font-size-value', more: 'font-larger', titles: PLAIN_SIZE_TITLES })}
-          ${cardSteps({ id: 'font-brightness-row', label: 'Brightness', less: 'font-dimmer', value: 'font-brightness-value', more: 'font-brighter', titles: BRIGHTNESS_TITLES })}
+          <div class="font-card-row" id="font-brightness-row">
+            <span class="font-card-label">Brightness</span>
+            ${brightnessSliderHtml(FONT_TARGETS[fontTarget].brightness, 'Brightness')}
+          </div>
           ${fontPicker(fontTarget)}
         </div>`, { stack: true, keywords: 'font family typeface terminal agent agents minimal compact detailed app size bigger smaller brightness brighter dimmer softer stronger contrast intensity' })
       + row('Zoom', 'The whole app: text, icons and terminals.',
@@ -309,18 +315,14 @@ const TEXT = {
       showFontTarget(/** @type {string} */ (target.dataset.fontTarget));
       return true;
     }
-    const { size, setSize, brightness } = FONT_TARGETS[fontTarget];
-    const bright = targetOf(e).closest('#font-brighter') ? 1 : targetOf(e).closest('#font-dimmer') ? -1 : 0;
-    if (bright) {
-      setSetting(brightness, allowedBrightness((getSetting(brightness) ?? 0) + bright));
-      return true;
-    }
+    const { size, setSize } = FONT_TARGETS[fontTarget];
     const by = targetOf(e).closest('#font-larger') ? 1 : targetOf(e).closest('#font-smaller') ? -1 : 0;
     if (!by || !size || !setSize) return false;
     setSize(size().value + by * size().step);
     return true;
   },
   input(e) {
+    if (brightnessInput(targetOf(e), setSetting)) return;
     if (targetOf(e).classList.contains('font-search')) renderFontLists(body);
   },
 };

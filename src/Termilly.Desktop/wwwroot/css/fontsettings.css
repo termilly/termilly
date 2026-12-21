@@ -20,5 +20,8 @@
 .font-card-label { flex: 1; color: var(--muted); }
 .font-card-row .size-control { width: auto; }
 .font-card-row .font-step-value { width: 72px; color: var(--muted); text-align: center; }
+/* Brightness is a slider as wide as the size stepper is, its level after it ("Stronger 1.5" fits). */
+.font-card-row .bright-slider { width: 240px; }
+.font-card-row .bright-slider .font-step-value { width: 84px; font-variant-numeric: tabular-nums; text-align: right; }
 .font-card .font-picker { margin-top: 12px; }
 .font-card .font-picker[hidden] { display: none; }
