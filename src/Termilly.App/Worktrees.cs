@@ -19,7 +19,7 @@ internal sealed record WorktreeStatus(string Branch, string Base, bool Merged, i
 internal sealed partial class Worktrees(LocalGit git)
 {
     /// <summary>status also lists ignored files; ignored folders as one line each, not their files.</summary>
-    private const string IgnoredToo = "--ignored";
+    internal const string IgnoredToo = "--ignored";
     private const string IgnoredMark = "!! ";
     private const string MergeHead = "MERGE_HEAD";
     /// <summary>The folder next to the repository the worktrees go in: "repo.worktrees".</summary>

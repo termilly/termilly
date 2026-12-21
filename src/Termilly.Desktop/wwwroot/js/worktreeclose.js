@@ -30,7 +30,7 @@ on(EVENTS.tabClosed, async closed => {
   const wt = tab.worktree;
   // What removes a worktree itself (Clean up worktree, a merge) closes its terminals first; one set aside stays as it is.
   if (!wt || tabsIn(wt).length || isBeingRemoved(wt) || isSettingAside(wt)) return;
-  const answer = await request(PAGE.worktreeWork, { repo: wt.repo, path: wt.path, branch: wt.branch, into: wt.base ?? null });
+  const answer = await request(PAGE.worktreeWork, { repo: wt.repo, path: wt.path, branch: wt.branch, into: wt.base ?? null, ignored: true });
   const work = answer.ok ? answer.work : null;
   const what = onClose({ work, workspaceOpen: !!wsById(tab.wsId), inUse: tabsIn(wt).length > 0 });
   if (what === ON_CLOSE.remove) return void remove(wt, false);

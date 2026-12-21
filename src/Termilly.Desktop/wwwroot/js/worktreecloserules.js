@@ -10,8 +10,9 @@ export const QUESTION = Object.freeze({
 });
 
 /**
- * What a worktree holds, of what the host says (WorktreeWork.cs): commits its base hasn't, files not committed.
- * @typedef {{ commits: number, uncommitted: number, base: string, exists: boolean }} Held
+ * What a worktree holds, of what the host says (WorktreeWork.cs): commits its base hasn’t, files not committed, ignored
+ * files that are someone’s (a .env; git status leaves them out).
+ * @typedef {{ commits: number, uncommitted: number, ignored?: number, base: string, exists: boolean }} Held
  */
 
 /**
@@ -20,7 +21,7 @@ export const QUESTION = Object.freeze({
  */
 export function onClose({ work, workspaceOpen, inUse }) {
   if (!work?.exists || inUse) return ON_CLOSE.keep;
-  if (work.commits === 0 && work.uncommitted === 0) return ON_CLOSE.remove;
+  if (work.commits === 0 && work.uncommitted === 0 && !work.ignored) return ON_CLOSE.remove;
   return workspaceOpen ? ON_CLOSE.ask : ON_CLOSE.keep;
 }
 
@@ -28,13 +29,15 @@ export function onClose({ work, workspaceOpen, inUse }) {
 const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 /**
- * What would be lost, in words: "3 changed files that are not committed and 2 commits that are not merged into main".
+ * What would be lost, in words: "3 changed files that are not committed, 1 file git ignores and 2 commits that are not
+ * merged into main".
  * @param {Held} work
  */
 export function holds(work) {
   const parts = [
     work.uncommitted ? `${count(work.uncommitted, 'changed file that is', 'changed files that are')} not committed` : '',
+    work.ignored ? count(work.ignored, 'file git ignores', 'files git ignores') : '',
     work.commits ? `${count(work.commits, 'commit that is', 'commits that are')} not merged into ${work.base}` : '',
   ].filter(Boolean);
-  return `It has ${parts.join(' and ')}`;
+  return `It has ${parts.length > 2 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts.join(' and ')}`;
 }

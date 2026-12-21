@@ -236,7 +236,7 @@ internal static partial class FromPage
     }
 
     /// <summary>What an agent's worktree holds, for its done card (WorktreeWork.cs).</summary>
-    internal sealed record WorktreeWork(string? RequestId = null, string? Repo = null, string? Path = null, string? Branch = null, string? Into = null, string? Since = null) : IPageMessage
+    internal sealed record WorktreeWork(string? RequestId = null, string? Repo = null, string? Path = null, string? Branch = null, string? Into = null, string? Since = null, bool? Ignored = null) : IPageMessage
     {
         public static string Type => "worktree:work";
     }
