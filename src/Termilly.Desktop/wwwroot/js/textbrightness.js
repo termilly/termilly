@@ -1,7 +1,7 @@
 // @ts-check
 // How bright each font's text is (Settings › Appearance › Text): the terminals', the agents' (the Chat view's) and the
 // app's, each on its own. A step mixes the theme's text colours 15% toward the background (dimmer) or toward white on a
-// dark theme and black on a light one (brighter), so brighter always stands out more.
+// dark theme and black on a light one (brighter), so brighter always stands out more. Its slider moves in tenths of a step.
 
 import { SETTING_VALUES } from './constants.js';
 import { blendAny, solidOf } from './colour.js';
@@ -13,8 +13,10 @@ const NORMAL_STEP = -1;
 /** macOS draws small text softer than Windows on a 1x screen: its text one step brighter (the theme's own colours at Normal). */
 export const MAC_TEXT_STEP = 1;
 /** The steps from the theme's own colours that a chosen level shows. @param {number} level */
-const stepsOf = level => level + NORMAL_STEP;
+const stepsOf = level => Math.round((level + NORMAL_STEP) * BRIGHTNESS.stepsPerLevel) / BRIGHTNESS.stepsPerLevel;
 const PERCENT = 100;
+/** A mix's share to a hundredth of a percent, so a level in tenths writes no float noise into the CSS. @param {number} share */
+const shareOf = share => Math.round(share * PERCENT) / PERCENT;
 /** Pure white and black, not the theme's strongest text, so the top step is visibly brighter on every theme. */
 const FULL = Object.freeze({ dark: '#ffffff', light: '#000000' });
 /** The app's text colours (base.css, a theme's vars), all in THEME_VARIABLES, so a theme change resets them first. */
@@ -37,11 +39,12 @@ const TERMINAL_TEXT = Object.freeze(['foreground', 'black', 'red', 'green', 'yel
 /** @param {number} level */
 export const brightnessText = level => (level === 0 ? 'Normal' : `${level < 0 ? 'Softer' : 'Stronger'} ${Math.abs(level)}`);
 
-/** The - and + buttons' tooltips, wherever a brightness is stepped. */
-export const BRIGHTNESS_TITLES = Object.freeze({ smaller: 'Softer', larger: 'Stronger' });
+/** A slider step, as part of a level. */
+export const BRIGHTNESS_STEP = 1 / BRIGHTNESS.stepsPerLevel;
 
-/** @param {number} level */
-export const allowedBrightness = level => Math.min(BRIGHTNESS.max, Math.max(BRIGHTNESS.min, Math.round(level)));
+/** A level as it's kept: within the range, to a slider step (C#: SettingValues.TextBrightness.Allowed). @param {number} level */
+export const allowedBrightness = level =>
+  Math.min(BRIGHTNESS.max, Math.max(BRIGHTNESS.min, Math.round(level * BRIGHTNESS.stepsPerLevel) / BRIGHTNESS.stepsPerLevel));
 
 /** @param {boolean} light */
 const fullOf = light => (light ? FULL.light : FULL.dark);
@@ -62,8 +65,8 @@ export const brightnessCss = (base, level, dimTo, fullTo) => themeStepsCss(base,
 function themeStepsCss(base, level, dimTo, fullTo) {
   if (!level) return base;
   return level < 0
-    ? `color-mix(in oklab, ${base} ${PERCENT + SHARE_PER_STEP * level}%, ${dimTo})`
-    : `color-mix(in oklab, ${base} ${PERCENT - SHARE_PER_STEP * level}%, ${fullTo})`;
+    ? `color-mix(in oklab, ${base} ${shareOf(PERCENT + SHARE_PER_STEP * level)}%, ${dimTo})`
+    : `color-mix(in oklab, ${base} ${shareOf(PERCENT - SHARE_PER_STEP * level)}%, ${fullTo})`;
 }
 
 /** Each terminal theme's brighter or dimmer copies, by level and light, so the same one comes back each time. */

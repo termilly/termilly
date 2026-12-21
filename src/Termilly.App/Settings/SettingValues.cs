@@ -205,13 +205,17 @@ internal static partial class SettingValues
 
     /// <summary>
     /// How bright a font's text is (Settings › Appearance › Text), for the terminals, the agents and the app each: steps
-    /// dimmer or brighter than the theme's own colour (js/textbrightness.js).
+    /// dimmer or brighter than the theme's own colour (js/textbrightness.js), in tenths so its slider moves softly.
     /// </summary>
     public static class TextBrightness
     {
         public const int Default = 0;
         public const int Min = -3;
         public const int Max = 3;
+        public const int StepsPerLevel = 10;
+
+        /// <summary>A brightness as it's kept: within the range, to a slider step.</summary>
+        public static double Allowed(double level) => Math.Clamp(Math.Round(level * StepsPerLevel) / StepsPerLevel, Min, Max);
     }
 
     /// <summary>How many closed agents the sidebar's Recently closed Agents group lists; Show all opens the rest in search.</summary>
