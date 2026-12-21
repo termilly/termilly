@@ -18,6 +18,8 @@ internal sealed class UsageMeter(TerminalSessions terminals, ISystemProcesses sy
     private static readonly TimeSpan Old = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan FirstWait = TimeSpan.FromMilliseconds(500);
 
+    private const string EndedAlready = "That process has ended already.";
+
     private readonly ProcessMeter _meter = new(processes, clock);
     private readonly SemaphoreSlim _one = new(1, 1);
     private ComputerCount? _computer;
@@ -48,8 +50,8 @@ internal sealed class UsageMeter(TerminalSessions terminals, ISystemProcesses sy
     private ToPage.UsageMeasured Look()
     {
         var all = BusyWatcher.Snapshot();
-        var trees = terminals.Pids().ToDictionary(t => t.Key, t => (Shell: t.Value, Below: ClaudeAgentsPoller.Descendants(all, t.Value)));
-        var engine = ClaudeAgentsPoller.Descendants(all, Environment.ProcessId).Where(system.IsBrowserEngine).ToList();
+        var trees = terminals.Pids().ToDictionary(t => t.Key, t => (Shell: t.Value, Below: Below(all, t.Value)));
+        var engine = Below(all, Environment.ProcessId).Where(system.IsBrowserEngine).ToList();
         int[] own = [Environment.ProcessId, .. engine.Select(p => p.Id)];
         var readings = _meter.Read([.. own, .. trees.Values.SelectMany(t => t.Below.Select(p => p.Id).Prepend(t.Shell))]);
         var names = all.ToLookup(p => p.Id, p => p.Exe);
@@ -60,6 +62,35 @@ internal sealed class UsageMeter(TerminalSessions terminals, ISystemProcesses sy
             own.Sum(pid => readings.GetValueOrDefault(pid).Cpu),
             Parts(engine, readings),
             [.. trees.Select(t => TerminalOf(t.Key, t.Value.Shell, t.Value.Below, names[t.Value.Shell].FirstOrDefault() ?? "", readings))]);
+    }
+
+    private List<ProcessEntry> Below(IReadOnlyList<ProcessEntry> all, int root) =>
+        Below(all, root, OperatingSystem.IsWindows() ? pid => processes.Read(pid)?.Started : null);
+
+    /// <summary>
+    /// What a process started, and what those did. With start times (Windows, which gives a dead parent's id to a new
+    /// process), one older than its "parent" isn't its child, and nothing below it is either.
+    /// </summary>
+    internal static List<ProcessEntry> Below(IReadOnlyList<ProcessEntry> all, int root, Func<int, DateTime?>? startOf)
+    {
+        var children = all.ToLookup(p => p.ParentId);
+        var found = new List<ProcessEntry>();
+        var seen = new HashSet<int> { root };
+        var open = new Queue<(int Id, DateTime? Born)>([(root, startOf?.Invoke(root))]);
+        while (open.TryDequeue(out var parent))
+        {
+            foreach (var child in children[parent.Id])
+            {
+                var born = startOf?.Invoke(child.Id);
+                if (born < parent.Born || !seen.Add(child.Id))
+                {
+                    continue;
+                }
+                found.Add(child);
+                open.Enqueue((child.Id, born));
+            }
+        }
+        return found;
     }
 
     /// <summary>Termilly's memory by part: itself, and its browser engine's processes by what each does.</summary>
@@ -88,14 +119,19 @@ internal sealed class UsageMeter(TerminalSessions terminals, ISystemProcesses sy
     public string? End(string terminal, int pid, long started)
     {
         if (!terminals.Pids().TryGetValue(terminal, out var shell)
-            || !ClaudeAgentsPoller.Descendants(BusyWatcher.Snapshot(), shell).Any(p => p.Id == pid)
-            || processes.Read(pid) is not { } now || new DateTimeOffset(now.Started).ToUnixTimeMilliseconds() != started)
+            || !Below(BusyWatcher.Snapshot(), shell).Any(p => p.Id == pid))
         {
-            return "That process has ended already.";
+            return EndedAlready;
         }
         try
         {
             using var process = Process.GetProcessById(pid);
+            // Held from here on, its id can't go to another process on Windows: the one checked is the one ended.
+            _ = process.SafeHandle;
+            if (new DateTimeOffset(process.StartTime).ToUnixTimeMilliseconds() != started)
+            {
+                return EndedAlready;
+            }
             process.Kill(entireProcessTree: true);
             return null;
         }

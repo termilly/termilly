@@ -131,9 +131,12 @@ internal sealed class ComputerCounter : IComputerCounter
     private const int CompressorWord = 32;
     private const int InternalWord = 35;
 
+    /// <summary>This Mac's port, asked for once: each asking takes a reference that would have to be given back.</summary>
+    private static readonly Lazy<uint> Host = new(mach_host_self);
+
     private static ComputerCount? ReadMac()
     {
-        var host = mach_host_self();
+        var host = Host.Value;
         var ticks = new uint[CpuStates];
         var vm = new uint[VmWords];
         uint cpuWords = CpuStates, vmWords = VmWords;

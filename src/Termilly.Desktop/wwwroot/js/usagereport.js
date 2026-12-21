@@ -10,7 +10,7 @@ import { knownAccounts, isSubscription } from './plan.js';
 import { contextFigures, modelName, sessionKind } from './claudeusage.js';
 import { costMode, ledgerTotals, ledgerDays } from './cost.js';
 import { SETTING_VALUES, RUN_STATE } from './constants.js';
-import { agentKind } from './agentkinds.js';
+import { AGENTS, agentKind } from './agentkinds.js';
 import { liveRuns } from './teamstate.js';
 
 /** @typedef {import('./usagerules.js').AccountUse} AccountUse */
@@ -77,6 +77,10 @@ export async function wholeReport() {
 // ---- Another computer's ----
 
 const text = (/** @type {any} */ v) => (typeof v === 'string' ? v : '');
+/** An agent this Termilly doesn't know: a newer one's, or made up. */
+const UNKNOWN_AGENT = 'unknown';
+/** An agent Termilly knows, by its id, which picks its name and icon. */
+const agent = (/** @type {any} */ v) => (typeof v === 'string' && Object.hasOwn(AGENTS, v) ? v : UNKNOWN_AGENT);
 const number = (/** @type {any} */ v) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, v) : 0);
 const orNull = (/** @type {any} */ v) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, v) : null);
 /** @template T @param {any} v @param {(x: any) => T} read @returns {T[]} */
@@ -87,7 +91,7 @@ const readWindow = w => (w && typeof w === 'object' ? { used: number(w.used), re
 
 /** @param {any} a @returns {AccountUse} */
 const readAccount = a => ({
-  agent: text(a.agent), key: text(a.key), plan: text(a.plan) || null, places: Array.isArray(a.places) ? a.places.map(text) : [''],
+  agent: agent(a.agent), key: text(a.key), plan: text(a.plan) || null, places: Array.isArray(a.places) ? a.places.map(text) : [''],
   limits: a.limits ? { fiveHour: readWindow(a.limits.fiveHour), sevenDay: readWindow(a.limits.sevenDay), at: number(a.limits.at) } : null,
 });
 
@@ -115,9 +119,9 @@ export function readReport(json) {
   }
   if (!r || typeof r !== 'object') return null;
   return {
-    accounts: list(r.accounts, readAccount), cost: r.cost ? readCost(r.cost) : null, computer: r.computer ? readComputer(r.computer) : null,
-    agents: list(r.agents, a => ({ id: text(a.id), title: text(a.title), agent: text(a.agent), model: text(a.model), where: text(a.where), percent: orNull(a.percent), tokens: number(a.tokens), size: number(a.size) })),
-    runs: list(r.runs, x => ({ name: text(x.name), state: text(x.state), cost: number(x.cost), tokens: number(x.tokens), members: list(x.members, m => ({ name: text(m.name), agent: text(m.agent), cost: number(m.cost) })) })),
+    accounts: list(r.accounts, readAccount).filter(a => a.agent !== UNKNOWN_AGENT), cost: r.cost ? readCost(r.cost) : null, computer: r.computer ? readComputer(r.computer) : null,
+    agents: list(r.agents, a => ({ id: text(a.id), title: text(a.title), agent: agent(a.agent), model: text(a.model), where: text(a.where), percent: orNull(a.percent), tokens: number(a.tokens), size: number(a.size) })),
+    runs: list(r.runs, x => ({ name: text(x.name), state: text(x.state), cost: number(x.cost), tokens: number(x.tokens), members: list(x.members, m => ({ name: text(m.name), agent: agent(m.agent), cost: number(m.cost) })) })),
   };
 }
 

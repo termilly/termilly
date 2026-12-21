@@ -48,13 +48,13 @@ function oldHtml(a, d) {
   const here = a.places.includes(d.reports[0].name);
   const running = [...state.tabs.values()].some(t => runningAgent(t) === a.agent);
   const button = here && canRefresh(a.agent) ? `<button class="btn small" ${REFRESH}="${a.agent}">Refresh</button>` : '';
-  return `<div class="us-under us-old"><span>Updated ${timeAgo(a.limits.at)}${here && !running ? `, no ${agentName(a.agent)} running` : ''}</span>${button}</div>`;
+  return `<div class="us-under us-old"><span>Updated ${timeAgo(a.limits.at)}${here && !running ? `, no ${escapeHtml(agentName(a.agent))} running` : ''}</span>${button}</div>`;
 }
 
 /** @param {AccountUse} a @param {UsageData} d */
 function accountHtml(a, d) {
   const meters = meterHtml(a, PLAN_WINDOW.fiveHour, d.now) + meterHtml(a, PLAN_WINDOW.sevenDay, d.now);
-  return `<div class="us-account${isStale(a, d.now) ? ' old' : ''}"><div class="us-account-head">${agentBadge(a.agent)}<span>${agentName(a.agent)}</span><span class="us-plan">${escapeHtml(planLabel(a.plan))}</span><span class="us-places">${escapeHtml(a.places.join(', '))}</span></div>
+  return `<div class="us-account${isStale(a, d.now) ? ' old' : ''}"><div class="us-account-head">${agentBadge(a.agent)}<span>${escapeHtml(agentName(a.agent))}</span><span class="us-plan">${escapeHtml(planLabel(a.plan))}</span><span class="us-places">${escapeHtml(a.places.join(', '))}</span></div>
     ${meters || '<div class="us-none">No figures yet.</div>'}</div>${oldHtml(a, d)}`;
 }
 

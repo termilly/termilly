@@ -77,6 +77,15 @@ public class UsageMeterTests
     public void Anything_else_is_no_figure(string text) => Assert.Null(ServerMeter.Parse(text));
 
     [Fact]
+    public void A_process_older_than_its_parents_id_isnt_the_terminals()
+    {
+        ProcessEntry[] all = [new(2, 1, "node"), new(3, 2, "esbuild"), new(8, 1, "older"), new(9, 8, "its child")];
+        DateTime? Start(int pid) => DateTime.UnixEpoch.AddHours(pid is 8 ? 0 : pid);
+        Assert.Equal([2, 3], Features.UsageMeter.Below(all, 1, Start).Select(p => p.Id));
+        Assert.Equal([2, 3, 8, 9], Features.UsageMeter.Below(all, 1, null).Select(p => p.Id).Order());
+    }
+
+    [Fact]
     public void This_computer_can_be_read()
     {
         var count = new ComputerCounter().Read();

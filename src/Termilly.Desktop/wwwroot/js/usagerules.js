@@ -124,7 +124,7 @@ export function limitStep(before, w, wants) {
   const news = reached <= was ? null
     : reached === NEARLY_FULL && wants.nearlyFull ? LIMIT_NEWS.nearlyFull
       : was < HIGH && wants.high ? LIMIT_NEWS.high : null;
-  return { told: { resetsAt: same?.resetsAt ?? resetsAt, used: w.used, told: Math.max(was, reached) }, news };
+  return { told: { resetsAt: Math.max(same?.resetsAt ?? 0, resetsAt), used: w.used, told: Math.max(was, reached) }, news };
 }
 
 /** How long after a reset it's still news: Termilly may have been closed then. */

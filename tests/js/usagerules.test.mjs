@@ -87,6 +87,17 @@ test('a reset is news for a while only', () => {
   assert.deepEqual(resetOf(told, NOW + HOUR), { over: true, news: false });
 });
 
+test('a reset time moved a little later is followed, so the reset is told once', () => {
+  const { told } = limitStep(undefined, window(85, 1), BOTH);
+  const moved = limitStep(told, { used: 86, resetsAt: told.resetsAt + 120 }, BOTH);
+  assert.deepEqual(moved, { told: { resetsAt: told.resetsAt + 120, used: 86, told: 80 }, news: null });
+});
+
+test('an agent a computer made up brings no markup along', () => {
+  const report = readReport(JSON.stringify({ accounts: [{ agent: '<img src=x>', limits: {} }, { agent: 'constructor' }], agents: [{ agent: '<b>', title: 'x' }] }));
+  assert.deepEqual([report.accounts, report.agents[0].agent], [[], 'unknown']);
+});
+
 test('another computer’s report is read field by field', () => {
   assert.equal(readReport('nonsense'), null);
   assert.equal(readReport(null), null);
