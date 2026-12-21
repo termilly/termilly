@@ -160,6 +160,27 @@ internal sealed class EarlyShell(string command, string versionReply, int column
         then();
     }
 
+    /// <summary>
+    /// Its agent's hook said its session started: it's up, whether or not its prompt box was seen in its output.
+    /// </summary>
+    public void AgentUp()
+    {
+        Action? then;
+        lock (_gate)
+        {
+            if (_boxSeen)
+            {
+                return;
+            }
+            _boxSeen = true;
+            then = TakeDrawn();
+        }
+        if (then is not null)
+        {
+            ThreadPool.QueueUserWorkItem(_ => then());
+        }
+    }
+
     private void GiveUpDrawn()
     {
         Action? then;

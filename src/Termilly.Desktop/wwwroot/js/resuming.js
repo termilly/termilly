@@ -281,6 +281,21 @@ function done(tab, resumed = false, how = resumed ? 'agent back' : 'over without
   emit(EVENTS.tab, tab);
 }
 
+/** Resuming terminals whose shell has drawn its agent's prompt box mark since the page opened them. @type {WeakSet<Tab>} */
+const heard = new WeakSet();
+
+/**
+ * Its shell wrote to the terminal (main.js: its output, or what it wrote before the page had it). With its agent's
+ * prompt box mark in it, the box on screen is this session's, not the saved output's (which a cursor move or a colour
+ * alone leaves there).
+ * @param {Tab} tab
+ * @param {string} data
+ */
+export function heardFromShell(tab, data) {
+  const mark = tab.resuming && agentKind(tab.resuming.kind).promptBox;
+  if (mark && data.includes(mark)) heard.add(tab);
+}
+
 /** Resumed terminals startup.log has noted on screen. @type {WeakSet<Tab>} */
 const noted = new WeakSet();
 /** Terminals opened and still writing their saved output: not on screen until it's in. @type {WeakSet<Tab>} */
@@ -350,6 +365,13 @@ on(EVENTS.tabClosed, (/** @type {Tab} */ tab) => {
 });
 
 /** How long an agent's screen stays still before its resumed session counts as drawn, and the longest wait for it. */
+/**
+ * Whether an agent started early is handed to the page only once drawn (EarlyShell.WhenDrawn): quiet on the page till
+ * then, so its prompt box or its hooks end its resume, not quiet.
+ * @param {NonNullable<Tab['resuming']>} r
+ */
+const handedLater = r => !!r.early && !r.fresh && !!agentKind(r.kind).promptBox && hooksOn();
+
 const QUIET_MS = 1000;
 const MAX_SETTLE_MS = 20_000;
 /** Confirm the prompt survives a redraw before accepting input. */
@@ -389,12 +411,12 @@ function settle(tab, { anyScreen = false } = {}) {
   const kind = agentKind(tab.resuming?.kind);
   const mark = kind.inputMark;
   const ready = () => showsInputMark(term.buffer.active, mark);
-  const promptUp = () => !writing.has(tab) && (kind.readyAtInput && mark ? ready() : showsPromptBox(term.buffer.active, kind.promptBox));
+  // A prompt box counts once its shell has written: the one in the saved output is last session's.
+  const promptUp = () => !writing.has(tab) && (kind.readyAtInput && mark ? ready() : heard.has(tab) && showsPromptBox(term.buffer.active, kind.promptBox));
   // Its hooks would say it's back otherwise: only its prompt box ends it sooner.
-  const byQuiet = anyScreen || !tab.resuming || waitsForScreen(tab.resuming);
-  const quietThenBack = () => {
-    if (ready()) back();
-  };
+  const later = !!tab.resuming && handedLater(tab.resuming);
+  const byQuiet = anyScreen || !tab.resuming || (waitsForScreen(tab.resuming) && !later);
+  const quietThenBack = () => ready() && back();
   const before = startScreens.get(tab);
   const drawn = () => anyScreen || before === undefined || changedSince(term, before);
   // A status line can keep updating long after the agent accepts input.
@@ -411,7 +433,7 @@ function settle(tab, { anyScreen = false } = {}) {
     } else if (byQuiet) quiet = window.setTimeout(quietThenBack, QUIET_MS);
   };
   const writes = term.onWriteParsed(look);
-  const cap = byQuiet ? window.setTimeout(back, MAX_SETTLE_MS) : 0;
+  const cap = byQuiet || later ? window.setTimeout(back, MAX_SETTLE_MS) : 0;
   look();
   settling.set(tab, stop);
 }

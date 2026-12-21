@@ -14,7 +14,9 @@ import './hairline.js';
 import { showScrollbarsWhileScrolling } from './feedscroll.js';
 import {
   state, restore, newId, emit, saveNow, WORKSPACE_COLORS, agentChanged, markSeen, GROUPS, EVENTS, SPLIT, runsClaude, wsById,
+  on, tabsOf,
 } from './store.js';
+import { heardFromShell } from './resuming.js';
 import { setWindowState } from './windowshown.js';
 import { scriptsLoaded, startupStep } from './startuplog.js';
 import { showStartupLine, endStartupScreen } from './startupline.js';
@@ -178,6 +180,8 @@ const SETTING_CACHE_MS = 5000;
 const READY_PAINT_MS = 150;
 /** The longest the page waits for that before it shows anyway. */
 const READY_AT_MOST_MS = 5000;
+/** The longest the start-up screen stays up while the shown workspace's agents resume. */
+const READY_RESUMED_MOST_MS = 10_000;
 
 setFocusRestorer(restoreFocus);
 showScrollbarsWhileScrolling(document);
@@ -463,13 +467,14 @@ onHost(HOST.output, m => {
   if (!tab?.view?.term) return parsed();
   outputArrived(tab);
   tab.view.term.write(consoleDefaults(m.data), parsed);
+  heardFromShell(tab, m.data);
   const dotBefore = tab.attention;
   noteOutput(tab);
   // In a start's first minute, startup.log says what gave a terminal its new-output dot (a prompt that came late?).
   if (!dotBefore && tab.attention) startupStep(`new-output dot ${tab.id}, ${Date.now() - (tab.startedAt ?? 0)} ms after its start: ${JSON.stringify(m.data.slice(0, DOT_LOG_CHARS))}`);
   // The first prompt is on screen: let it paint, then show. Only until then: one timer per output piles up thousands
   // during a flood, and WebKit re-times every pending timer for each message the host sends (macOS froze for minutes).
-  if (!readySent && tab === focusedTab()) setTimeout(signalReady, READY_PAINT_MS);
+  if (!readySent && tab === focusedTab() && !shownResuming()) setTimeout(signalReady, READY_PAINT_MS);
 });
 
 // A kept shell's missed output, drawn again as the window takes it back. The queries and bells in it were answered
@@ -478,12 +483,13 @@ onHost(HOST.replay, m => {
   const tab = state.tabs.get(m.id);
   if (!tab?.view?.term) return;
   tab.replaying = (tab.replaying ?? 0) + 1;
+  heardFromShell(tab, m.data);
   // Over as soon as it's parsed, before any live output after it; triggers (watching once parsed) go on from its end.
   tab.view.term.write(consoleDefaults(m.data), () => {
     tab.replaying = (tab.replaying ?? 1) - 1;
     outputSeen(tab);
   });
-  if (!readySent && tab === focusedTab()) setTimeout(signalReady, READY_PAINT_MS);
+  if (!readySent && tab === focusedTab() && !shownResuming()) setTimeout(signalReady, READY_PAINT_MS);
 });
 
 // ---- Ready (the host shows a loader until then) ----
@@ -495,7 +501,7 @@ function signalReady() {
   readySent = true;
   send(PAGE.ready);
   send(PAGE.testReady);
-  openHeld();
+  openHeldOnce();
   endStartupScreen(); // Linux's and macOS's (js/loader.js); Windows's is the window's own
 
 }
@@ -627,6 +633,7 @@ function boot(saved, snapshot, liveSessions = [], earlyStarted = []) {
     state.workspaces = [ws];
     state.activeId = ws.id;
   }
+  heldOpened = false;
   holdOpening(); // only the terminal in focus opens before the page shows; the rest open after (openHeld)
   renderAll();
   initSidebar();
@@ -653,16 +660,37 @@ function boot(saved, snapshot, liveSessions = [], earlyStarted = []) {
   readyWhenDrawn();
 }
 
+/** Whether an agent in the shown workspace is still resuming. */
+const shownResuming = () => {
+  const ws = wsById(state.activeId);
+  return !!ws && tabsOf(ws).some(t => t.resuming);
+};
+
+let heldOpened = false;
+/** Opens the terminals held back at the start, once. */
+function openHeldOnce() {
+  if (heldOpened) return;
+  heldOpened = true;
+  openHeld();
+}
+
 /**
  * Shows the page when the focused terminal prints its prompt (see 'output'); straight away if there is no terminal to
- * wait for, and after a few seconds at most. One whose agent resumes shows its cover until the agent is drawn (the host
- * hands its output over only then), so that's painted and shown.
+ * wait for, and after a few seconds at most. While the shown workspace's agents resume, the start-up screen stays up
+ * until they're back (or READY_RESUMED_MOST_MS), with every terminal opening behind it: what's shown then is live.
  */
 function readyWhenDrawn() {
   if (!focusedTab()) signalReady();
-  else if (focusedTab()?.resuming) setTimeout(signalReady, READY_PAINT_MS);
+  else if (shownResuming()) {
+    openHeldOnce();
+    on(EVENTS.tab, () => {
+      if (!readySent && !shownResuming()) setTimeout(signalReady, READY_PAINT_MS);
+    });
+    setTimeout(signalReady, READY_RESUMED_MOST_MS);
+    return;
+  }
   setTimeout(signalReady, READY_AT_MOST_MS);
-  if (readySent) openHeld(); // shown before it booted (history was locked)
+  if (readySent) openHeldOnce(); // shown before it booted (history was locked)
 }
 
 // History can't be unlocked: show the page so the unlock dialog (security.js) can be answered.

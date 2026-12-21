@@ -7,7 +7,7 @@ import { sentToHost } from './domstub.mjs';
 
 const js = '../../src/Termilly.Desktop/wwwroot/js';
 const { state, emit, EVENTS } = await import(`${js}/store.js`);
-const { startResuming, shownBack } = await import(`${js}/resuming.js`);
+const { startResuming, shownBack, heardFromShell } = await import(`${js}/resuming.js`);
 const { PAGE } = await import(`${js}/protocol.js`);
 const { AGENT_KIND } = await import(`${js}/constants.js`);
 
@@ -79,6 +79,7 @@ test('a resuming Claude is back once its prompt box shows, before its hooks repo
   mock.timers.tick(150);
   assert.equal(backCount(tab), 0);
   tab.view.term.lines = ['● Done.', RULE, '❯ ', RULE, '  ? for shortcuts'];
+  heardFromShell(tab, '❯ ');
   tab.view.term.written();
   // Its status line drawn again meanwhile doesn't put it off.
   mock.timers.tick(60);
@@ -86,6 +87,24 @@ test('a resuming Claude is back once its prompt box shows, before its hooks repo
   mock.timers.tick(60);
   assert.equal(backCount(tab), 1);
   assert.equal(tab.resuming, null);
+});
+
+test('the prompt box in a terminal’s saved output doesn’t end its resume: only one its shell draws does', () => {
+  const tab = resumingTab(true);
+  tab.view.term = screenTerm(['● Done.', RULE, '❯ ', RULE, '  ? for shortcuts']);
+  tab.interactive = 'claude.exe';
+  emit(EVENTS.tab, tab);
+  tab.view.term.written();
+  mock.timers.tick(300);
+  assert.equal(backCount(tab), 0, 'last session’s box, written back from the save');
+  heardFromShell(tab, '\u001b[?25l\u001b[3;1H');
+  tab.view.term.written();
+  mock.timers.tick(300);
+  assert.equal(backCount(tab), 0, 'output that only moves the cursor leaves it last session’s');
+  heardFromShell(tab, '❯ ');
+  tab.view.term.written();
+  mock.timers.tick(150);
+  assert.equal(backCount(tab), 1);
 });
 
 test('a resuming Claude with no prompt box yet waits for it, not for its screen to go quiet', () => {
@@ -96,6 +115,19 @@ test('a resuming Claude with no prompt box yet waits for it, not for its screen 
   mock.timers.tick(1200);
   assert.equal(backCount(tab), 0);
   assert.ok(tab.resuming);
+});
+
+test('an early-started Claude whose page shows nothing yet waits for its box or its hook, not for quiet', () => {
+  const id = `r${++tabs}`;
+  const tab = /** @type {any} */ ({ id, profile: 'pwsh', name: null, view: { el: null, term: screenTerm(['Resuming…']) } });
+  state.tabs.set(id, tab);
+  startResuming(tab, 's1', AGENT_KIND.claude, true);
+  tab.interactive = 'claude.exe';
+  emit(EVENTS.tab, tab);
+  mock.timers.tick(3000);
+  assert.equal(backCount(tab), 0, 'its shell isn’t the page’s yet: quiet says nothing');
+  agentBack(tab);
+  assert.equal(backCount(tab), 1);
 });
 
 test('a full scrollback only needs enough rows for the comparison suffix', () => {

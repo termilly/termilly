@@ -194,6 +194,19 @@ public sealed class EarlyShellTests
     }
 
     [Fact]
+    public void Its_agent_heard_starting_its_session_is_drawn_too()
+    {
+        var early = Typed();
+        var drawn = 0;
+        early.WhenDrawn(() => Interlocked.Increment(ref drawn), TimeSpan.FromSeconds(30));
+        early.AgentUp();
+        WaitFor(() => Volatile.Read(ref drawn) > 0);
+        early.Print("❯ ");
+        Thread.Sleep(50);
+        Assert.Equal(1, Volatile.Read(ref drawn));
+    }
+
+    [Fact]
     public void An_agent_drawn_already_or_gone_is_drawn_at_once()
     {
         var early = Typed();
