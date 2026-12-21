@@ -103,30 +103,7 @@ internal sealed class Installation
 
         report(new Progress(Step.Windows, _integrate ? "Adding shortcuts…" : "Writing Termilly settings…", At.Shortcuts));
         var exe = Path.Combine(dir, InstalledFiles.App);
-        try
-        {
-            if (_integrate)
-            {
-                RegisterWindows(dir, exe);
-                (_fonts ?? BundledFonts.OnWindows(_options.AllUsers)).InstallMissing(Path.Combine(dir, InstalledFiles.Fonts));
-            }
-            else
-            {
-                Log.Write("Windows integration skipped (--no-windows-integration)");
-            }
-            if (!_supervised)
-            {
-                TermillySettings.Write(_options);
-            }
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException or COMException)
-        {
-            throw new SetupException("Termilly's files are installed, but Windows integration failed: " + e.Message, "Retry, or run setup as administrator.");
-        }
-        if (_refreshIcons)
-        {
-            (_icons ?? IconRefresh.OnWindows()).RefreshFor(dir, _options.AllUsers);
-        }
+        IntegrateWithWindows(dir, exe);
         report(new Progress(Step.Windows, _integrate ? "Shortcuts and uninstall entry added" : "Windows integration skipped", At.Registered, Done: true));
 
         report(new Progress(Step.Check, "Checking the installation…", At.Checking));
@@ -296,6 +273,35 @@ internal sealed class Installation
             ")",
             "\"%~dp0..\\agent\\termilly.exe\" %*",
             "") , Encoding.ASCII);
+    }
+
+    /// <summary>Shortcuts, the uninstall entry and fonts as the options say, Termilly's settings, then its icons refreshed.</summary>
+    private void IntegrateWithWindows(string dir, string exe)
+    {
+        try
+        {
+            if (_integrate)
+            {
+                RegisterWindows(dir, exe);
+                (_fonts ?? BundledFonts.OnWindows(_options.AllUsers)).InstallMissing(Path.Combine(dir, InstalledFiles.Fonts));
+            }
+            else
+            {
+                Log.Write("Windows integration skipped (--no-windows-integration)");
+            }
+            if (!_supervised)
+            {
+                TermillySettings.Write(_options);
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException or COMException)
+        {
+            throw new SetupException("Termilly's files are installed, but Windows integration failed: " + e.Message, "Retry, or run setup as administrator.");
+        }
+        if (_refreshIcons)
+        {
+            (_icons ?? IconRefresh.OnWindows()).RefreshFor(dir, _options.AllUsers);
+        }
     }
 
     private void RegisterWindows(string dir, string exe)
