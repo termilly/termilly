@@ -58,6 +58,33 @@ internal static partial class FromPage
     {
         public static string Type => "github:prCreate";
     }
+
+    /// <summary>A page of the repository's pull requests: the first, or the one after a page's Next.</summary>
+    internal sealed record GitHubPulls(string? RequestId = null, string? Root = null, string Filter = "open", string? Search = null, string? After = null) : IPageMessage
+    {
+        public static string Type => "github:pulls";
+    }
+
+    internal sealed record GitHubPull(string? RequestId = null, string? Root = null, int Number = 0) : IPageMessage
+    {
+        public static string Type => "github:pull";
+    }
+
+    /// <summary>A pull request's newest commit and its base's, to have here before its changes are shown or checked out.</summary>
+    internal sealed record GitHubPullFetch(string? RequestId = null, string? Root = null, string? Head = null, string? Base = null) : IPageMessage
+    {
+        public static string Type => "github:pullFetch";
+    }
+
+    internal sealed record GitHubPullComment(string? RequestId = null, string? Root = null, int Number = 0, string? Body = null) : IPageMessage
+    {
+        public static string Type => "github:pullComment";
+    }
+
+    internal sealed record GitHubPullMerge(string? RequestId = null, string? Root = null, int Number = 0, string? Way = null, string? Head = null) : IPageMessage
+    {
+        public static string Type => "github:pullMerge";
+    }
 }
 
 internal static partial class ToPage

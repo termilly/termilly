@@ -24,14 +24,12 @@ import { terminalReady } from './together.js';
 import { copyOut } from './textmenu.js';
 import { setUp, setupCommand, editSetupCommand, SETUP_END } from './worktreesetup.js';
 import { folderName } from './statusgit.js';
-import { WORKS_IN, WORKS_IN_LABEL, WORKS_IN_DETAIL, MOST_TRIES, offered, worksIn, branchOf, numbered, atLimit } from './worksinrules.js';
+import { WORKS_IN, WORKS_IN_LABEL, WORKS_IN_DETAIL, MOST_TRIES, offered, worksIn, branchOf, numbered, NAME_TAKEN, atLimit } from './worksinrules.js';
 
 /** The button beside the box (js/compactcomposer.js). */
 export const WHERE_BUTTON = '[data-cv-tool="where"]';
 /** What the menu says of a repository with no set-up command. */
 const NO_COMMAND = 'None';
-/** What git and the host say of a branch or folder that's there already: the next name is tried. */
-const TAKEN = /already exists/i;
 /**
  * How long the agent gets to be ready in its worktree, in ms: it asks first whether the new folder is trusted, and
  * waits for the user's answer.
@@ -151,7 +149,7 @@ function toFolder(tab) {
 async function makeWorktree(folder, prompt, base) {
   const branch = branchOf(prompt, state.settings.agents.branchNames);
   let made = await request(PAGE.worktreeCreate, { folder, branch, base });
-  for (let n = 2; !made.ok && TAKEN.test(made.message) && n <= MOST_TRIES; n++) {
+  for (let n = 2; !made.ok && NAME_TAKEN.test(made.message) && n <= MOST_TRIES; n++) {
     made = await request(PAGE.worktreeCreate, { folder, branch: numbered(branch, n), base });
   }
   return made;

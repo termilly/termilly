@@ -34,15 +34,15 @@ import { request } from './host.js';
  * @typedef {{ kind: 'section', key: string, label: string, count: number, fixed?: boolean } | FileItem
  *   | { kind: 'commit', commit: Commit } | { kind: 'branch', branch: Branch } | { kind: 'more' }
  *   | import('./gitsearch.js').SearchItem | import('./gitagent.js').AgentItem | import('./gitissues.js').IssueItem
- *   | import('./gitlocal.js').LocalItem | { kind: 'worktree', worktree: import('./gitcleanup.js').Worktree }} ListItem
+ *   | import('./gitpulls.js').PullItem | import('./gitlocal.js').LocalItem | { kind: 'worktree', worktree: import('./gitcleanup.js').Worktree }} ListItem
  */
 /**
  * A file whose diff can be shown: a changed file's row, or a file in a commit.
  * @typedef {{ path: string, oldPath?: string | null, side?: string, conflict?: boolean }} ShownFile
  */
 /**
- * What the right side shows: a file (by side and path), a commit (by hash), a branch (by ref) or an issue (by
- * number); and the search's row it was opened from (its hitKey).
+ * What the right side shows: a file (by side and path), a commit (by hash), a branch (by ref), an issue or a
+ * pull request (by number); and the search's row it was opened from (its hitKey).
  * @typedef {{ kind: string, side?: string, path?: string, hash?: string, ref?: string, number?: number, id?: string,
  *   hit?: string | null }} Selection
  */
@@ -65,7 +65,7 @@ import { request } from './host.js';
  */
 
 /** The window's tabs (data-gw-tab), and what the side list shows. */
-export const GIT_TAB = Object.freeze({ agent: 'agent', changes: 'changes', history: 'history', branches: 'branches', local: 'local', issues: 'issues' });
+export const GIT_TAB = Object.freeze({ agent: 'agent', changes: 'changes', history: 'history', branches: 'branches', local: 'local', issues: 'issues', pulls: 'pulls' });
 
 /**
  * The window's state.
@@ -117,6 +117,10 @@ export const ui = {
   loadHistory: later,
   /** Issues from their first page again: another state, or other search words. @type {() => Promise<void>} */
   reloadIssues: later,
+  /** Pull requests from the first again: another filter, or other search words. @type {() => Promise<void>} */
+  reloadPulls: later,
+  /** The pull requests after those listed. @type {() => Promise<void>} */
+  loadMorePulls: later,
   /** Closes the window (its Close, Escape, its window's X). @type {() => void} */
   close: () => {},
   /** What closing leaves: also when the window went without asking. @type {() => void} */

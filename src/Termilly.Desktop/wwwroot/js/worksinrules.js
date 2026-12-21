@@ -140,5 +140,7 @@ export function branchOf(prompt, names) {
   return usable(names).replace(TASK, words.join('-').slice(0, BRANCH_LENGTH) || NO_WORDS);
 }
 
+/** What git and the host say of a branch or folder that's there already: the next name is tried. */
+export const NAME_TAKEN = /already exists/i;
 /** A taken branch's next name. @param {string} branch @param {number} n from 2 */
 export const numbered = (branch, n) => `${branch}-${n}`;

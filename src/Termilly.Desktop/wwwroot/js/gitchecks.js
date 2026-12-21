@@ -6,7 +6,7 @@
 
 import { PAGE } from './protocol.js';
 import { send } from './host.js';
-import { GITHUB_RUN_STATUS, GITHUB_RUN_CONCLUSION } from './constants.js';
+import { GITHUB_RUN_STATUS, GITHUB_RUN_CONCLUSION, GITHUB_CHECK_STATE } from './constants.js';
 import { escapeHtml } from './ui.js';
 import { modal } from './dialogs.js';
 import { targetOf } from './dom.js';
@@ -15,6 +15,7 @@ import { toastHere, TOAST } from './toasts.js';
 import { addTasks, findTask } from './todo.js';
 import { implement, implementPlaceIn, planOf, cantImplement } from './todoactions.js';
 import { listFor } from './issueimplement.js';
+import { overallCheck, checksSummary } from './pulltext.js';
 import { systemClipboard } from './sysclipboard.js';
 
 /**
@@ -31,7 +32,7 @@ import { systemClipboard } from './sysclipboard.js';
  */
 
 /** How a commit's checks went, all told: its dot's class (git.css). */
-const CHECK_STATE = Object.freeze({ failing: 'failing', running: 'running', passing: 'passing', other: 'other' });
+const CHECK_STATE = GITHUB_CHECK_STATE;
 /** The log's dialog class (dialogs.js). */
 const LOG_DIALOG = 'git-log-dialog';
 /** How much of a log goes into a task's details (the agent can read the rest with gh). */
@@ -77,24 +78,11 @@ const stateOf = r => (r.status !== GITHUB_RUN_STATUS.completed ? CHECK_STATE.run
   : FAILED.has(r.conclusion ?? '') ? CHECK_STATE.failing
     : r.conclusion === GITHUB_RUN_CONCLUSION.success ? CHECK_STATE.passing : CHECK_STATE.other);
 
-/**
- * All of a commit's runs, told as one: failing if any failed, else running if any runs, else passing.
- * @param {Run[]} runs
- */
-function overall(runs) {
-  const states = runs.map(stateOf);
-  for (const s of [CHECK_STATE.failing, CHECK_STATE.running, CHECK_STATE.passing]) if (states.includes(s)) return s;
-  return CHECK_STATE.other;
-}
+/** All of a commit's runs, told as one. @param {Run[]} runs */
+const overall = runs => overallCheck(runs.map(stateOf));
 
 /** @param {Run[]} runs */
-function summary(runs) {
-  const failed = runs.filter(r => stateOf(r) === CHECK_STATE.failing).length;
-  const running = runs.filter(r => stateOf(r) === CHECK_STATE.running).length;
-  if (failed) return `${failed} of ${runs.length} check${runs.length === 1 ? '' : 's'} failed`;
-  if (running) return `${running} check${running === 1 ? '' : 's'} running`;
-  return `All ${runs.length} check${runs.length === 1 ? '' : 's'} passed`;
-}
+const summary = runs => checksSummary(runs.map(stateOf));
 
 /**
  * A commit's dot in History; nothing when no checks ran on it.

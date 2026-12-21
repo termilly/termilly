@@ -4,11 +4,12 @@ using Termilly.Desktop.Services;
 
 namespace Termilly.Desktop.Features;
 
-internal sealed class GitHubHandler(PageChannel page, IGitHub github, IGitHubStar star) : IMessageHandler
+internal sealed class GitHubHandler(PageChannel page, IGitHub github, IGitHubPulls pulls, IGitHubStar star) : IMessageHandler
 {
     public void Register(MessageRouter router)
     {
         RegisterChecks(router);
+        RegisterPulls(router);
         router.On<FromPage.GitHubStar>(m => Answer(m.RequestId, star.Give));
         router.On<FromPage.GitHubStatus>(m => Answer(m.RequestId, () => github.Status(m.Root ?? "")));
         router.On<FromPage.GitHubIssues>(m => Answer(m.RequestId, () => github.Issues(m.Root ?? "", m.State, m.Search, m.Page)));
@@ -30,6 +31,23 @@ internal sealed class GitHubHandler(PageChannel page, IGitHub github, IGitHubSta
         router.On<FromPage.GitHubRerunFailed>(m => Answer(m.RequestId, () =>
         {
             github.RerunFailed(LocalRoot(m.Remote, m.Root), m.RunId);
+            return null;
+        }));
+    }
+
+    private void RegisterPulls(MessageRouter router)
+    {
+        router.On<FromPage.GitHubPulls>(m => Answer(m.RequestId, () => pulls.Pulls(m.Root ?? "", m.Filter, m.Search, m.After)));
+        router.On<FromPage.GitHubPull>(m => Answer(m.RequestId, () => pulls.Pull(m.Root ?? "", m.Number)));
+        router.On<FromPage.GitHubPullFetch>(m => Answer(m.RequestId, () => pulls.FetchPull(m.Root ?? "", m.Head, m.Base)));
+        router.On<FromPage.GitHubPullComment>(m => Answer(m.RequestId, () =>
+        {
+            pulls.CommentOnPull(m.Root ?? "", m.Number, m.Body);
+            return null;
+        }));
+        router.On<FromPage.GitHubPullMerge>(m => Answer(m.RequestId, () =>
+        {
+            pulls.MergePull(m.Root ?? "", m.Number, m.Way, m.Head);
             return null;
         }));
     }
