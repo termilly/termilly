@@ -1,5 +1,5 @@
 // @ts-check
-// Animated resizing (Settings › Appearance › Layout › Animate resizing): when a terminal closes, a new one opens, one is
+// Animated resizing (Settings › Appearance › Layout › Animations › Panel animations): when a terminal closes, a new one opens, one is
 // set aside or brought back, or a panel docks on an edge, the terminals in front slide and grow into their new places
 // instead of jumping there. Only their boxes move: each terminal keeps the size its text was fitted to until the move
 // ends, clipped or with room at its edge, and is fitted once then (js/terminalfit.js holds it), as fitting a terminal
