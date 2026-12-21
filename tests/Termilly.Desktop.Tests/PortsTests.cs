@@ -35,6 +35,30 @@ public sealed class PortsTests
     }
 
     [Fact]
+    public void A_process_that_got_a_dead_parents_id_later_is_not_the_parent()
+    {
+        // wininit (904) started at boot from a process with id 668 that is long gone; today claude was given id 668.
+        // services (976) is wininit's real child, and claude's shell (24412) its real parent.
+        const long boot = 1000, today = 5000;
+        Ports.Started[] running =
+        [
+            new(904, 668, boot), new(976, 904, boot), new(24412, 1, today), new(668, 24412, today + 1), new(700, 668, today + 2),
+        ];
+        var parents = Ports.RealParents(running);
+        Assert.False(parents.ContainsKey(904));
+        Assert.Equal((904, 24412, 668), (parents[976], parents[668], parents[700]));
+        var owners = ListeningPorts.TerminalOwners(new Dictionary<string, int> { ["t1"] = 24412 }, parents);
+        Assert.Equal([668, 700, 24412], owners.Keys.Order());
+    }
+
+    [Fact]
+    public void A_process_whose_parent_is_gone_or_started_in_the_same_instant_keeps_its_parents_id()
+    {
+        Ports.Started[] running = [new(10, 1, 100), new(11, 10, 100), new(30, 999, 200)];
+        Assert.Equal(new Dictionary<int, int> { [10] = 1, [11] = 10, [30] = 999 }, Ports.RealParents(running));
+    }
+
+    [Fact]
     public void An_agents_own_ports_are_left_out_but_what_it_starts_is_not()
     {
         // 11 is Codex in terminal t1, listening for itself; 12 is a dev server it started.

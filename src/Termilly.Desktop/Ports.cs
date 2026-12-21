@@ -14,7 +14,10 @@ internal static class Ports
     private const int AF_INET = 2, AF_INET6 = 23;
     private const int MIB_TCP_STATE_LISTEN = 2;
     private const int TCP_TABLE_OWNER_PID_ALL = 5;
-    private const uint TH32CS_SNAPPROCESS = 0x2;
+    private const int SystemProcessInformation = 5;
+    private const uint STATUS_INFO_LENGTH_MISMATCH = 0xC0000004;
+    /// <summary>The process list's buffer: its first size, what is added when it was too small, and how often to retry.</summary>
+    private const int ProcessListStartSize = 1 << 19, ProcessListSlack = 1 << 16, ProcessListAttempts = 4;
     /// <summary>Room for rows added between asking the table's size and reading it.</summary>
     private const int TableSlack = 4096;
     /// <summary>A table starts with its row count.</summary>
@@ -32,6 +35,12 @@ internal static class Ports
     private static class Row6
     {
         public const int Address = 0, Port = 20, State = 48, Pid = 52, Size = 56;
+    }
+
+    /// <summary>SYSTEM_PROCESS_INFORMATION's layout in a 64-bit process, the only kind Termilly is built as.</summary>
+    private static class ProcessInfo
+    {
+        public const int NextEntry = 0, StartTime = 0x20, Pid = 0x50, ParentPid = 0x58;
     }
 
     /// <summary>A port's two bytes, swapped from network order.</summary>
@@ -64,28 +73,84 @@ internal static class Ports
     }
 
 
-    /// <summary>Every process's parent, from one Toolhelp snapshot (cheap, and needs no access to the processes).</summary>
-    internal static Dictionary<int, int> ParentIds()
+    /// <summary>
+    /// Every process's parent, from one snapshot of the system's process list (needs no access to the processes).
+    /// Windows keeps only the parent's id, and gives a dead process's id to a new one: a parent that started after
+    /// its child is another program that got the id later, so that link is left out.
+    /// </summary>
+    internal static Dictionary<int, int> ParentIds() => RealParents(Running());
+
+    /// <summary>A running process, the id its parent had, and when it started (a Windows file time).</summary>
+    internal readonly record struct Started(int Pid, int ParentPid, long StartTime);
+
+    /// <summary>
+    /// Each process's parent, without the links to a process that started after its "child". Start times are clock
+    /// times: a program started just before the PC's clock is set back loses its link, and its ports with it.
+    /// </summary>
+    internal static Dictionary<int, int> RealParents(IReadOnlyCollection<Started> running)
     {
-        var parents = new Dictionary<int, int>();
-        var snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-        if (snapshot == IntPtr.Zero || snapshot == new IntPtr(-1))
+        var started = new Dictionary<int, long>();
+        foreach (var process in running)
         {
-            return parents;
+            started[process.Pid] = process.StartTime;
         }
-        try
+        var parents = new Dictionary<int, int>();
+        foreach (var process in running)
         {
-            var entry = new ProcessEntry { Size = (uint)Marshal.SizeOf<ProcessEntry>() };
-            for (var more = Process32First(snapshot, ref entry); more; more = Process32Next(snapshot, ref entry))
+            // A parent that is gone keeps its id here, as before: nothing running answers to it.
+            if (!started.TryGetValue(process.ParentPid, out var parentStarted) || parentStarted <= process.StartTime)
             {
-                parents[(int)entry.ProcessId] = (int)entry.ParentProcessId;
+                parents[process.Pid] = process.ParentPid;
             }
         }
-        finally
-        {
-            CloseHandle(snapshot);
-        }
         return parents;
+    }
+
+    /// <summary>Every running process, read in one call.</summary>
+    private static List<Started> Running()
+    {
+        var running = new List<Started>();
+        var size = ProcessListStartSize;
+        for (var attempt = 0; attempt < ProcessListAttempts; attempt++)
+        {
+            var buffer = Marshal.AllocHGlobal(size);
+            try
+            {
+                var status = NtQuerySystemInformation(SystemProcessInformation, buffer, size, out var needed);
+                if (status == STATUS_INFO_LENGTH_MISMATCH)
+                {
+                    size = Math.Max(needed, size) + ProcessListSlack; // processes started between the two calls
+                    continue;
+                }
+                if (status == 0)
+                {
+                    ReadProcessList(buffer, running);
+                }
+                return running;
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(buffer);
+            }
+        }
+        return running;
+    }
+
+    /// <summary>Walks SYSTEM_PROCESS_INFORMATION entries: each one says how far the next one is, the last says 0.</summary>
+    private static void ReadProcessList(IntPtr buffer, List<Started> running)
+    {
+        for (var offset = 0; ;)
+        {
+            var pid = (int)Marshal.ReadIntPtr(buffer, offset + ProcessInfo.Pid);
+            var parent = (int)Marshal.ReadIntPtr(buffer, offset + ProcessInfo.ParentPid);
+            running.Add(new Started(pid, parent, Marshal.ReadInt64(buffer, offset + ProcessInfo.StartTime)));
+            var next = Marshal.ReadInt32(buffer, offset + ProcessInfo.NextEntry);
+            if (next == 0)
+            {
+                return;
+            }
+            offset += next;
+        }
     }
 
     private delegate int RowReader(IntPtr buffer, int offset);
@@ -137,30 +202,8 @@ internal static class Ports
 
     // ---- Windows ----
 
-    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-    private struct ProcessEntry
-    {
-        public uint Size, Usage, ProcessId;
-        public IntPtr DefaultHeapId;
-        public uint ModuleId, Threads, ParentProcessId;
-        public int PriorityClassBase;
-        public uint Flags;
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)]
-        public string ExeFile;
-    }
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern IntPtr CreateToolhelp32Snapshot(uint flags, uint processId);
-
-    [DllImport("kernel32.dll", EntryPoint = "Process32FirstW", SetLastError = true, CharSet = CharSet.Unicode)]
-    private static extern bool Process32First(IntPtr snapshot, ref ProcessEntry entry);
-
-    [DllImport("kernel32.dll", EntryPoint = "Process32NextW", SetLastError = true, CharSet = CharSet.Unicode)]
-    private static extern bool Process32Next(IntPtr snapshot, ref ProcessEntry entry);
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool CloseHandle(IntPtr handle);
+    [DllImport("ntdll.dll")]
+    private static extern uint NtQuerySystemInformation(int informationClass, IntPtr buffer, int length, out int returnLength);
 
     [DllImport("iphlpapi.dll")]
     private static extern uint GetExtendedTcpTable(IntPtr table, ref int size, [MarshalAs(UnmanagedType.Bool)] bool order, int family, int tableClass, uint reserved);
