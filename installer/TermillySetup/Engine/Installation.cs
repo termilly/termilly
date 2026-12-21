@@ -63,15 +63,21 @@ internal sealed class Installation
     private readonly bool _integrate;
     private readonly bool _supervised;
     private readonly BundledFonts? _fonts;
+    private readonly IconRefresh? _icons;
+    private readonly bool _refreshIcons;
 
     /// <param name="supervised">
     /// An update at start (SupervisedUpdate): nothing is closed, only the files change, and the old ones stay as .old
     /// until the new version reports healthy.
     /// </param>
     /// <param name="fonts">The computer's fonts, when not Windows' own (tests).</param>
-    public Installation(Payload payload, SetupOptions options, bool integrate = true, bool supervised = false, BundledFonts? fonts = null)
+    /// <param name="icons">Windows' icon cache, when not the real one (tests).</param>
+    public Installation(Payload payload, SetupOptions options, bool integrate = true, bool supervised = false, BundledFonts? fonts = null, IconRefresh? icons = null)
     {
         _fonts = fonts;
+        _icons = icons;
+        // An update at start leaves shortcuts and the registry alone, but its exe may carry a new icon all the same.
+        _refreshIcons = integrate || supervised;
         _payload = payload;
         _options = options;
         _integrate = integrate && !supervised;
@@ -116,6 +122,10 @@ internal sealed class Installation
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException or COMException)
         {
             throw new SetupException("Termilly's files are installed, but Windows integration failed: " + e.Message, "Retry, or run setup as administrator.");
+        }
+        if (_refreshIcons)
+        {
+            RefreshIcons(exe);
         }
         report(new Progress(Step.Windows, _integrate ? "Shortcuts and uninstall entry added" : "Windows integration skipped", At.Registered, Done: true));
 
@@ -334,6 +344,13 @@ internal sealed class Installation
         {
             Shell.RemoveFromPath(all, bin);
         }
+    }
+
+    /// <summary>So Explorer, the taskbar and the Start menu show this version's icon, not the one they cached.</summary>
+    private void RefreshIcons(string exe)
+    {
+        var all = _options.AllUsers;
+        (_icons ?? IconRefresh.OnWindows()).Refresh(new[] { exe, Shell.StartMenuShortcut(all), Shell.DesktopShortcut(all), IconRefresh.TaskbarPin });
     }
 
     /// <summary>Termilly in Apps &amp; features: its name, version and folder, and how to uninstall or change it.</summary>
