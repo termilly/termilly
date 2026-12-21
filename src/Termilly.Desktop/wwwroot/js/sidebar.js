@@ -267,11 +267,9 @@ function workspaceHtml(ws, i) {
   const active = ws.id === state.activeId;
   // Each workspace stays open or closed as the user left it, active or not (saved with the workspace).
   const open = !ws.collapsed;
-  // With a filter on: the terminals it keeps, its team runs when it keeps those, and no workspace with neither.
-  const filter = sidebarFilter();
-  const tabs = isFiltering(filter) ? tabsOf(ws).filter(keepsTab) : tabsOf(ws);
-  const runs = keepsRuns(filter, waitingIn(ws)) ? runRowsHtml(ws) : '';
-  if (isFiltering(filter) && !tabs.length && !runs) return '';
+  const filtering = isFiltering(sidebarFilter());
+  const { tabs, runs } = keptIn(ws);
+  if (filtering && !tabs.length && !runs) return '';
   const unread = unreadCount(ws);
   const waiting = open ? 0 : waitingIn(ws);
   return `<div class="ws-item" data-ws="${escapeHtml(ws.id)}">
@@ -283,14 +281,27 @@ function workspaceHtml(ws, i) {
         ${!open && hasAttention(ws) ? '<span class="attn"></span>' : ''}${!open ? wsActivityHtml(ws) : ''}${waiting ? countCircleHtml(COUNT_KIND.needs, waiting, `${waiting} in its team runs need${waiting === 1 ? 's' : ''} you`) : ''}
         <button class="ws-new" data-new-in="${escapeHtml(ws.id)}" title="New terminal, agent or team run here" tabindex="-1">${ROW_PLUS}</button></span>
       </div>
-      ${open ? `<div class="tab-tree">${treeHtml(ws, tabs, isFiltering(filter))}${runs}</div>` : ''}
+      ${open ? `<div class="tab-tree">${treeHtml(ws, tabs, filtering)}${runs}</div>` : ''}
     </div>`;
 }
 
-/** This PC's workspaces in the sliders (js/sidebarslider.js): the mark after a name, the open one's rows as the list has them. */
+/**
+ * With a filter on, the terminals it keeps and the team runs when it keeps those; with none, all of them.
+ * @param {Workspace} ws
+ */
+function keptIn(ws) {
+  const filter = sidebarFilter();
+  return { tabs: isFiltering(filter) ? tabsOf(ws).filter(keepsTab) : tabsOf(ws), runs: keepsRuns(filter, waitingIn(ws)) ? runRowsHtml(ws) : '' };
+}
+
+/** This PC's workspaces in the sliders (js/sidebarslider.js): the mark after a name, a workspace's rows as the list has them. */
 const SLIDER_LOOK = {
   mark: (/** @type {Workspace} */ ws) => wsActivityHtml(ws),
-  pane: (/** @type {Workspace} */ ws, /** @type {Tab[]} */ tabs) => treeHtml(ws, tabs, isFiltering(sidebarFilter())) + (keepsRuns(sidebarFilter(), waitingIn(ws)) ? runRowsHtml(ws) : ''),
+  pane: (/** @type {Workspace} */ ws) => {
+    const filtering = isFiltering(sidebarFilter());
+    const { tabs, runs } = keptIn(ws);
+    return filtering && !tabs.length && !runs ? '' : treeHtml(ws, tabs, filtering) + runs;
+  },
 };
 
 /** The rail: each workspace's two letters, then New workspace. */

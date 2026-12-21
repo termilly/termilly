@@ -1,0 +1,32 @@
+/* One workspace at a time (js/sidebarslider.js, research/mockups/workspace-slider B): a row of arrows between computers,
+   one between that computer's workspaces, and the open workspace's terminals under them. The rows stay put while the
+   terminals scroll, and run edge to edge as the header does. */
+.sl-sliders { position: sticky; top: 0; z-index: 2; margin: 0 0 4px -6px; width: calc(var(--sidebar-width) - 2px); background: var(--surface); }
+.sl-bar { display: flex; align-items: center; gap: 2px; height: 30px; padding: 0 calc(var(--side-right) + 2px) 0 4px; border-bottom: 1px solid var(--border); }
+.sl-bar.pc { background: var(--header); }
+.sl-arrow { position: relative; flex: none; }
+.sl-arrow:disabled { opacity: 0.35; pointer-events: none; }
+/* Drawn at the chevron's own 12px, so its lines stay on whole pixels; the back one turned round. */
+.sl-arrow svg, .sl-caret svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.2; }
+.sl-arrow.back svg { transform: rotate(180deg); }
+/* Something on that side needs the user: the app's "needs you" colour, on the arrow's corner. */
+.sl-flag { position: absolute; top: 3px; right: 3px; width: 5px; height: 5px; border-radius: 50%; background: var(--attention); }
+.sl-picker { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; height: 24px; padding: 0 4px; border-radius: 6px; color: var(--text-strong); font-size: var(--title-size); font-weight: 600; text-align: left; }
+.sl-picker:hover { background: var(--hover); }
+.sl-picker .ws-name { flex: 0 1 auto; min-width: 0; }
+.sl-caret { display: grid; flex: none; place-items: center; margin-left: auto; color: var(--faint); transform: rotate(90deg); }
+.sl-count { flex: none; padding: 0 4px; color: var(--faint); font-size: var(--detail-size); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.side-list > .sl-pane { width: calc(var(--sidebar-width) - 8px - var(--side-right)); }
+.sl-pane > .tab-tree { margin-left: 4px; }
+/* With Show only on, every workspace's matches under its name (research/mockups/workspace-slider-activity A). */
+.sa-ws { display: flex; gap: 8px; align-items: center; width: 100%; height: 22px; margin-top: 4px; padding: 0 8px 0 5px; border-radius: 6px; color: var(--muted); font-size: var(--detail-size); text-align: left; }
+.sa-ws:first-child { margin-top: 0; }
+.sa-ws:hover { background: var(--hover); }
+.sa-ws .ws-name { min-width: 0; overflow: hidden; color: var(--text); text-overflow: ellipsis; white-space: nowrap; }
+.sa-pc { flex: none; margin-left: auto; color: var(--faint); }
+/* What is open slides in from the side it came from. */
+.sl-pane.from-right { animation: sl-in-right 0.18s ease-out; }
+.sl-pane.from-left { animation: sl-in-left 0.18s ease-out; }
+@keyframes sl-in-right { from { opacity: 0; transform: translateX(28px); } }
+@keyframes sl-in-left { from { opacity: 0; transform: translateX(-28px); } }
+@media (prefers-reduced-motion: reduce) { .sl-pane { animation: none !important; } }
