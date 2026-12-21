@@ -224,6 +224,10 @@ interface NotificationSettings {
   error: boolean;
   done: boolean;
   jumpHotkey: boolean;
+  /** A plan's limit reached 80%, reached 95%, or started over (js/limitalerts.js). */
+  limitHigh: boolean;
+  limitNearlyFull: boolean;
+  limitReset: boolean;
   /** The notification center opens when something needs the user or fails; off, only its button flashes. */
   openCenter: boolean;
   /** When a terminal's news goes to the notification center (js/inbox.js). */

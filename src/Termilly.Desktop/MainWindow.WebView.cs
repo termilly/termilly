@@ -71,6 +71,26 @@ public partial class MainWindow
         }
     }
 
+    /// <summary>What WebView2's processes are for, by id (AppParts); none before it runs. On the window's thread.</summary>
+    internal IReadOnlyDictionary<int, string> BrowserParts()
+    {
+        try
+        {
+            return Web.CoreWebView2?.Environment.GetProcessInfos()
+                .Where(p => EngineParts.ContainsKey(p.Kind)).ToDictionary(p => p.ProcessId, p => EngineParts[p.Kind]) ?? [];
+        }
+        catch (Exception e) when (e is System.Runtime.InteropServices.COMException or InvalidOperationException)
+        {
+            return new Dictionary<int, string>(); // the browser is restarting or closing
+        }
+    }
+
+    private static readonly Dictionary<CoreWebView2ProcessKind, string> EngineParts = new()
+    {
+        [CoreWebView2ProcessKind.Renderer] = AppParts.Pages,
+        [CoreWebView2ProcessKind.Gpu] = AppParts.Graphics,
+    };
+
     /// <summary>
     /// Debug builds only: TERMILLY_DEVTOOLS_PORT opens the page to the DevTools protocol, for live tests against a
     /// throwaway instance (TERMILLY_DATA_DIR). WebView2 doesn't always honour its own variable.

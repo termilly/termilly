@@ -87,6 +87,9 @@ internal sealed class MacPlatform(Action<string> send, string? startFolder, IPro
 
     public bool IsBrowserEngine(ProcessEntry process) => process.Exe.StartsWith(BrowserEngine, StringComparison.Ordinal);
 
+    /// <summary>None told apart: the kernel cuts every one's name to com.apple.WebKit.</summary>
+    public IReadOnlyDictionary<int, string> BrowserParts(IReadOnlyList<ProcessEntry> engine) => new Dictionary<int, string>();
+
     // ---- Sign-in ----
 
     /// <summary>

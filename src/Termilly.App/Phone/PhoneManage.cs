@@ -10,6 +10,8 @@ internal static class PhoneManage
     private const string ClearNoteAction = "clearNote";
     /// <summary>Reads a schedule's report: a phone sees terminals with typing off too.</summary>
     private const string ScheduleReportAction = "scheduleReport";
+    /// <summary>What this computer and its agents use, for the Usage window of a paired one: only read, as its terminals are.</summary>
+    private const string UsageAction = "usage";
     private const string OpenAction = "open";
     private const string NewWorkspaceAction = "newWorkspace";
     private const string CloseAction = "close";
@@ -23,7 +25,7 @@ internal static class PhoneManage
     /// <summary>The setting that's off and keeps an action from being done, or null. Opening and closing have their own.</summary>
     internal static string? Refused(string? action, PhoneSettings phone) => action switch
     {
-        ClearNoteAction or ScheduleReportAction => null,
+        ClearNoteAction or ScheduleReportAction or UsageAction => null,
         OpenAction or NewWorkspaceAction => phone.AllowOpening == true ? null : "Allow creating",
         CloseAction or CloseWorkspaceAction => phone.AllowClosing == true ? null : "Allow closing",
         ImplementAction when phone.AllowOpening != true => "Allow creating",

@@ -20,6 +20,8 @@ internal sealed class LinuxPlatform(Action<string> send, string? startFolder) :
 
     private const string AutostartEntry = "termilly-host.desktop";
     private const string BrowserEngine = "WebKit";
+    /// <summary>WebKit's processes by their names, which the kernel cuts to 15 characters.</summary>
+    private static readonly Dictionary<string, string> EngineParts = new() { ["WebKitWebProces"] = AppParts.Pages, ["WebKitGPUProces"] = AppParts.Graphics };
     /// <summary>user-dirs.dirs' line naming the Downloads folder, and how its paths start in the home folder.</summary>
     private const string DownloadDirKey = "XDG_DOWNLOAD_DIR=";
     private const string HomePrefix = "$HOME/";
@@ -120,6 +122,9 @@ internal sealed class LinuxPlatform(Action<string> send, string? startFolder) :
         ListeningPorts.ByTerminal(LinuxPorts.Listening().Select(l => (l.Pid, l.Port)), ListeningPorts.TerminalOwners(sessionPids, LinuxPorts.ParentIds()));
 
     public bool IsBrowserEngine(ProcessEntry process) => process.Exe.StartsWith(BrowserEngine, StringComparison.Ordinal);
+
+    public IReadOnlyDictionary<int, string> BrowserParts(IReadOnlyList<ProcessEntry> engine) =>
+        engine.Where(p => EngineParts.ContainsKey(p.Exe)).ToDictionary(p => p.Id, p => EngineParts[p.Exe]);
 
     // ---- Sign-in ----
 

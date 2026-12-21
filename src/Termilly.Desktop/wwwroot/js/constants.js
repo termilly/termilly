@@ -194,6 +194,14 @@ export const AGENT_STATE = Object.freeze({
   attention: 'attention',
 });
 
+/** C#: AppParts (AppParts.cs). */
+export const APP_PART = Object.freeze({
+  app: 'app',
+  pages: 'pages',
+  graphics: 'graphics',
+  engine: 'engine',
+});
+
 /** C#: ClaudePromptBox (AgentStarts.cs). */
 export const CLAUDE_PROMPT_BOX = Object.freeze({
   marks: '❯>',
