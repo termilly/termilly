@@ -27,45 +27,18 @@ internal sealed class EarlyShells(TerminalSessions terminals) : IDisposable
     /// <summary>The terminal's early shell while it waits for the page; null when it has none.</summary>
     public EarlyShell? Get(string id) => _shells.TryGetValue(id, out var shell) ? shell : null;
 
-    private readonly Lock _gate = new();
-
-    /// <summary>
-    /// The terminal's early shell, opened by the page, which takes it over (once its agent is drawn); null when it has
-    /// none. In one step with the expiry, so one opened is never ended as unclaimed.
-    /// </summary>
-    public EarlyShell? Open(string id)
-    {
-        lock (_gate)
-        {
-            if (Get(id) is { } shell)
-            {
-                shell.Opened = true;
-                return shell;
-            }
-            return null;
-        }
-    }
-
     /// <summary>The terminal's early shell, now the page's; null when it has none.</summary>
     public EarlyShell? Take(string id) => _shells.TryRemove(id, out var shell) ? shell : null;
 
     private void EndUnclaimed()
     {
-        List<(string Id, EarlyShell Shell)> unclaimed = [];
-        lock (_gate)
+        foreach (var id in _shells.Keys)
         {
-            foreach (var id in _shells.Keys)
+            if (Take(id) is { } shell)
             {
-                if (Get(id) is { Opened: false } && Take(id) is { } shell)
-                {
-                    unclaimed.Add((id, shell));
-                }
+                shell.Dispose();
+                terminals.Close(id);
             }
-        }
-        foreach (var (id, shell) in unclaimed)
-        {
-            shell.Dispose();
-            terminals.Close(id);
         }
     }
 

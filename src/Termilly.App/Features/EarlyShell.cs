@@ -65,13 +65,6 @@ internal sealed class EarlyShell(string command, string versionReply, int column
     /// <summary>The terminal's id, for startup.log: when its command went, and when its agent drew its prompt box.</summary>
     public string Name { get; init; } = "";
 
-    /// <summary>Whether its agent draws a prompt box once it's up (Claude Code), so the page can wait for it (WhenDrawn).</summary>
-    public bool DrawsPromptBox { get; init; }
-
-    /// <summary>The page opened its terminal and takes it over (once its agent is drawn): it's not one left unclaimed.</summary>
-    public bool Opened { get => Volatile.Read(ref _opened); set => Volatile.Write(ref _opened, value); }
-    private bool _opened;
-
     /// <summary>What Claude Code's prompt box starts with: its agent is drawn and takes a prompt.</summary>
     private const char PromptBoxMark = '❯';
     private bool _boxSeen;
@@ -101,7 +94,6 @@ internal sealed class EarlyShell(string command, string versionReply, int column
         string seen;
         List<string> replies = [];
         bool taken;
-        Action? drawn = null;
         lock (_gate)
         {
             var old = _tail.Length;
@@ -112,7 +104,6 @@ internal sealed class EarlyShell(string command, string versionReply, int column
             {
                 _boxSeen = true;
                 StartupLog.Mark($"shell {Name}: its agent's prompt box drawn{(taken ? "" : " (before the page took it)")}");
-                drawn = TakeDrawn();
             }
             if (taken)
             {
@@ -129,55 +120,7 @@ internal sealed class EarlyShell(string command, string versionReply, int column
         {
             Reply(reply);
         }
-        // Off the reader: taking the shell over resizes it, which may wait for this very reader to drain its output.
-        if (drawn is not null)
-        {
-            ThreadPool.QueueUserWorkItem(_ => drawn());
-        }
         TypeAtPrompt(seen);
-    }
-
-    /// <summary>What runs once its agent is drawn (WhenDrawn), and the wait's end if it never is.</summary>
-    private Action? _drawn;
-    private Timer? _drawnBy;
-
-    /// <summary>
-    /// Runs <paramref name="then"/> once, when its agent has drawn its prompt box, or has ended, or after
-    /// <paramref name="most"/>, whichever comes first (at once if one has already). The page takes the shell over then:
-    /// an agent that the page takes while it's still drawing its resumed session at start goes much slower.
-    /// </summary>
-    public void WhenDrawn(Action then, TimeSpan most)
-    {
-        lock (_gate)
-        {
-            if (!_boxSeen && _exitCode is null)
-            {
-                _drawn = then;
-                _drawnBy = new Timer(_ => GiveUpDrawn(), null, most, Timeout.InfiniteTimeSpan);
-                return;
-            }
-        }
-        then();
-    }
-
-    private void GiveUpDrawn()
-    {
-        Action? then;
-        lock (_gate)
-        {
-            then = TakeDrawn();
-        }
-        then?.Invoke();
-    }
-
-    /// <summary>The wait for its agent, ended: what was to run then, if anything. Called under the gate.</summary>
-    private Action? TakeDrawn()
-    {
-        var then = _drawn;
-        _drawn = null;
-        _drawnBy?.Dispose();
-        _drawnBy = null;
-        return then;
     }
 
     /// <summary>
@@ -251,14 +194,11 @@ internal sealed class EarlyShell(string command, string versionReply, int column
     public void Exited(int code)
     {
         Action<int>? exited;
-        Action? drawn;
         lock (_gate)
         {
             exited = _exited;
             _exitCode = code;
-            drawn = TakeDrawn();
         }
-        drawn?.Invoke();
         exited?.Invoke(code);
         Dispose();
     }
