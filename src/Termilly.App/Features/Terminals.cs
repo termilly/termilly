@@ -24,8 +24,8 @@ internal sealed class TerminalHandler(
         router.On<FromPage.Parsed>(m => _outputs.GetValueOrDefault(m.Id)?.Parsed(m.Sequence));
         router.On<FromPage.Start>(m => Start(m.Id, m.Profile, m.Cwd, m.Cols, m.Rows, Variables(m.Env), m.FallbackCwd));
         router.On<FromPage.Input>(m => Type(m.Id, m.Data ?? ""));
-        router.On<FromPage.Resize>(m => terminals.Resize(m.Id, m.Cols, m.Rows));
-        router.On<FromPage.Kill>(m => terminals.Close(m.Id));
+        router.On<FromPage.Resize>(m => Resize(m.Id, m.Cols, m.Rows));
+        router.On<FromPage.Kill>(m => Kill(m.Id));
         // Files dropped on a terminal: the browser hands over their paths, or the page read them itself (file:// URLs).
         router.On<FromPage.FilesDrop>((m, files) => page.Post(new ToPage.FilesDropped(m.Id, files ?? m.Paths ?? [])));
         router.On<FromPage.SerialBreak>(m => WithStream(m.Id, stream => Task.Run(stream.SendBreak)));
@@ -76,10 +76,34 @@ internal sealed class TerminalHandler(
         // What it runs, which the page may have missed the same way (an early agent's shell runs Codex already).
         activity.Resend(id);
         // Taken over before it leaves the early shells: a report that comes meanwhile still waits for the page with it.
-        if (early.Get(id) is { } shell)
+        if (early.Open(id) is { } shell)
         {
-            TakeOver(id, shell, cols, rows);
-            early.Take(id);
+            // An agent still drawing its resumed session goes much slower once the page has it, as the page starts: it's
+            // taken over once drawn. The page covers the terminal meanwhile, as it does until the agent is back.
+            lock (_claimGate)
+            {
+                _claiming[id] = new TerminalSize(cols, rows);
+            }
+            void Claim()
+            {
+                // In one step with a close or resize from the page: closed meanwhile, there's nothing to take over.
+                lock (_claimGate)
+                {
+                    if (_claiming.Remove(id, out var size))
+                    {
+                        TakeOver(id, shell, size.Cols, size.Rows);
+                        early.Take(id);
+                    }
+                }
+            }
+            if (shell.DrawsPromptBox)
+            {
+                shell.WhenDrawn(Claim, DrawnWait);
+            }
+            else
+            {
+                Claim();
+            }
         }
         else
         {
@@ -104,7 +128,11 @@ internal sealed class TerminalHandler(
         var (id, start) = planned;
         // Windows' console host answers where the cursor is and what the terminal is itself.
         var shell = new EarlyShell(start.Command!, TerminalReplies.Version(AppVersion.Current), SizeOr(start.Cols, PtyOptions.DefaultColumns),
-            SizeOr(start.Rows, PtyOptions.DefaultRows), answersTerminal: !OperatingSystem.IsWindows()) { Name = id };
+            SizeOr(start.Rows, PtyOptions.DefaultRows), answersTerminal: !OperatingSystem.IsWindows())
+        {
+            Name = id,
+            DrawsPromptBox = start.Command!.StartsWith(AgentKinds.Claude + " ", StringComparison.Ordinal),
+        };
         early.Add(id, shell);
         try
         {
@@ -120,6 +148,41 @@ internal sealed class TerminalHandler(
             return false;
         }
     }
+
+    /// <summary>Terminals the page opened whose early shell it takes over once their agent is drawn, at the page's size.</summary>
+    private readonly Dictionary<string, TerminalSize> _claiming = [];
+    private readonly Lock _claimGate = new();
+
+    private sealed record TerminalSize(int Cols, int Rows);
+
+    /// <summary>The page resized a terminal: one still to be taken over is taken at that size.</summary>
+    private void Resize(string id, int cols, int rows)
+    {
+        lock (_claimGate)
+        {
+            if (_claiming.ContainsKey(id))
+            {
+                _claiming[id] = new TerminalSize(cols, rows);
+            }
+            terminals.Resize(id, cols, rows);
+        }
+    }
+
+    /// <summary>The page closed a terminal: one still to be taken over isn't, and its early shell goes.</summary>
+    private void Kill(string id)
+    {
+        lock (_claimGate)
+        {
+            if (_claiming.Remove(id))
+            {
+                early.Take(id)?.Dispose();
+            }
+        }
+        terminals.Close(id);
+    }
+
+    /// <summary>How long a page that opened an early agent's terminal waits for the agent to be drawn before taking it over.</summary>
+    private static readonly TimeSpan DrawnWait = TimeSpan.FromSeconds(8);
 
     /// <summary>A saved size, or the default when none was saved.</summary>
     private static int SizeOr(int saved, int fallback) => saved > 0 ? saved : fallback;
