@@ -62,11 +62,15 @@ export function filterMenuItems() {
   ];
 }
 
-/** The line under the bar while a filter is on: its name on a chip with a cross, and how many terminals it hides. */
-export function filterLineHtml() {
+/**
+ * The line under the bar while a filter is on: its name on a chip with a cross, then how many terminals it hides, or
+ * with one workspace at a time (js/sidebarslider.js) that it looks in every workspace.
+ * @param {boolean} everyWorkspace
+ */
+export function filterLineHtml(everyWorkspace) {
   const filter = sidebarFilter();
   if (!isFiltering(filter)) return '';
   const all = everyListed(), hidden = all.length - all.filter(t => keeps(filter, t)).length;
   return `<span class="side-chip">${escapeHtml(filterLabel(filter))}<button ${CLEAR_FILTER} title="Show every terminal" aria-label="Clear the filter">${ICONS.cross}</button></span>`
-    + `<span class="side-hidden">${hidden} hidden</span>`;
+    + `<span class="side-hidden">${everyWorkspace ? 'in every workspace' : `${hidden} hidden`}</span>`;
 }

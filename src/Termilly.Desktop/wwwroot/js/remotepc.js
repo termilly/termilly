@@ -254,10 +254,18 @@ export const offlineRows = () => pcs.filter(pc => !pc.online).map(pc => offlineR
  * @param {Workspace} ws one of state.remoteSpaces
  * @param {KeepsTerminal | null} keeps the sidebar's filter, while one is on
  */
-export function remoteRowsHtml(ws, keeps) {
-  const pc = pcs.find(p => p.id === ws.remote);
+export const remoteRowsHtml = (ws, keeps) => remoteRowsThere(ws.remote ?? '', ws.remoteWs ?? '', keeps);
+
+/**
+ * The terminals one of a computer's workspaces has there, as the tree lists them; '' when it has none (or none kept).
+ * @param {string} pcId
+ * @param {string} wsId its workspace there
+ * @param {KeepsTerminal | null} keeps
+ */
+export function remoteRowsThere(pcId, wsId, keeps) {
+  const pc = pcs.find(p => p.id === pcId);
   if (!pc?.online) return '';
-  return terminalsHtml(pc, stateOf(pc).terminals.filter(t => t.ws === ws.remoteWs && (!keeps || keeps(t))));
+  return terminalsHtml(pc, stateOf(pc).terminals.filter(t => t.ws === wsId && (!keeps || keeps(t))));
 }
 
 /**

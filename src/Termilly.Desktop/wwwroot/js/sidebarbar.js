@@ -8,6 +8,7 @@ import { byId, targetOf } from './dom.js';
 import { filterMenuItems, filterLineHtml, sidebarFilter, setFilter, CLEAR_FILTER } from './sidebarfilter.js';
 import { isFiltering, NO_FILTER } from './sidebarfilterrules.js';
 import { groupsMenuItems } from './sidebargroups.js';
+import { slidersOn } from './sidebarslider.js';
 
 /** Two boxes, one over the other: the groups under the list. Drawn for 13px on the half pixel, as the bar's others. */
 const GROUPS_ICON = '<svg viewBox="0 0 13 13"><rect x="2.5" y="2.5" width="8" height="2"/><rect x="2.5" y="8.5" width="8" height="2"/></svg>';
@@ -25,7 +26,7 @@ line.addEventListener('click', e => { if (targetOf(e).closest(`[${CLEAR_FILTER}]
 
 /** The bar as the filter is now: the funnel's dot, and the line that names the filter. */
 export function drawSidebarBar() {
-  const html = filterLineHtml();
+  const html = filterLineHtml(slidersOn());
   filterButton.classList.toggle(FILTERING, isFiltering(sidebarFilter()));
   line.hidden = !html;
   if (line.innerHTML !== html) line.innerHTML = html;

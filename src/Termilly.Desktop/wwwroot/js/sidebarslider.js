@@ -2,7 +2,8 @@
 // The sidebar as two sliders (Settings › Appearance › Layout): one row moves between computers, the row under it between
 // that computer's workspaces, and only the open workspace's terminals are listed. Each row's name opens its list. Off,
 // the sidebar lists every workspace (js/sidebar.js). What is open is always the workspace in front, so the arrows and
-// the lists switch workspaces; each computer goes back to the workspace last open there.
+// the lists switch workspaces; each computer goes back to the workspace last open there. With Show only on, the list
+// answers for every workspace (research/mockups/workspace-slider-activity A): each one's matches under its name.
 
 import { state, wsById, tabsOf } from './store.js';
 import { showMenu, SEPARATOR } from './popups.js';
@@ -14,22 +15,23 @@ import { workspaceSwatch } from './workspacelist.js';
 import { showsWorkspaceDots } from './workspacelook.js';
 import { addComputer } from './addcomputer.js';
 import { newWorkspaceRow } from './newworkspace.js';
-import { sliderComputers, offlineRows, remoteRowsHtml, showThere, openComputerMenu, openWorkspaceMenuThere } from './remotepc.js';
-import { keepsTab, keepsRemote, sidebarFilter } from './sidebarfilter.js';
+import { sliderComputers, offlineRows, remoteRowsHtml, remoteRowsThere, showThere, openComputerMenu, openWorkspaceMenuThere } from './remotepc.js';
+import { keepsRemote, sidebarFilter } from './sidebarfilter.js';
 import { isFiltering } from './sidebarfilterrules.js';
 import { targetOf } from './dom.js';
 
 /** @typedef {import('./remotepc.js').SliderComputer} SliderComputer */
 /** @typedef {import('./remotepc.js').SliderWorkspace} SliderWorkspace */
 /**
- * What the sidebar draws for this PC's workspaces: the mark after a name, and the open one's terminals and team runs.
- * @typedef {{ mark: (ws: Workspace) => string, pane: (ws: Workspace, tabs: Tab[]) => string }} LocalLook
+ * What the sidebar draws for this PC's workspaces: the mark after a name, and a workspace's terminals and team runs the
+ * filter keeps ('' when a filter keeps none of them).
+ * @typedef {{ mark: (ws: Workspace) => string, pane: (ws: Workspace) => string }} LocalLook
  */
 
 /** Which way an arrow moves. */
 const BACK = -1, FORTH = 1;
 /** What the sliders' buttons say they do (data-*). */
-const ATTR = Object.freeze({ computer: 'data-slide-pc', workspace: 'data-slide-ws', menu: 'data-slide-menu' });
+const ATTR = Object.freeze({ computer: 'data-slide-pc', workspace: 'data-slide-ws', menu: 'data-slide-menu', open: 'data-slide-open' });
 /** The lists the two names open. */
 const MENU = Object.freeze({ computer: 'pc', workspace: 'ws' });
 /** The pane slides in from the side it came from (css/sidebar.css). @param {number} dir */
@@ -107,15 +109,43 @@ const workspaceBarHtml = (c, w, at) => barHtml({
  * @param {SliderComputer} c @param {LocalLook} look
  */
 function paneHtml(c, look) {
-  const filtering = isFiltering(sidebarFilter());
   const ws = wsById(state.activeId) ?? state.remoteSpaces.find(w => w.id === state.activeId);
   if (!ws) return '';
-  const rows = c.id === THIS_PC ? look.pane(ws, filtering ? tabsOf(ws).filter(keepsTab) : tabsOf(ws)) : remoteRowsHtml(ws, filtering ? keepsRemote : null);
+  const rows = c.id === THIS_PC ? look.pane(ws) : remoteRowsHtml(ws, null);
   const from = ws.id !== drawnId ? slideFrom(moving) : '';
   if (ws.id !== drawnId) moving = 0;
   drawnId = ws.id;
   const slide = from && state.settings.interface.workspaceAnimation ? ` ${from}` : '';
   return `<div class="sl-pane${slide}" data-ws="${escapeHtml(ws.id)}"><div class="tab-tree">${rows}</div></div>`;
+}
+
+/**
+ * A workspace's name over its matches; a click opens it. The computer's name only once one is paired.
+ * @param {SliderComputer} c @param {SliderWorkspace} w
+ */
+function matchHeadHtml(c, w) {
+  const where = c.id === THIS_PC ? `data-ws="${escapeHtml(w.id)}"` : `data-slide-computer="${escapeHtml(c.id)}" data-slide-there="${escapeHtml(w.id)}"`;
+  const pc = sliderComputers().length ? `<span class="sa-pc">${escapeHtml(c.name)}</span>` : '';
+  return `<button class="sa-ws" ${ATTR.open} ${where}><span class="ws-dot" style="background:${cssColor(w.color)}"></span><span class="ws-name">${escapeHtml(w.name)}</span>${pc}</button>`;
+}
+
+/** A workspace's matches: this PC's as the list draws them, another computer's as its tree does. @param {SliderComputer} c @param {string} id @param {LocalLook} look */
+function matchesIn(c, id, look) {
+  if (c.id !== THIS_PC) return remoteRowsThere(c.id, id, keepsRemote);
+  const ws = wsById(id);
+  return ws ? look.pane(ws) : '';
+}
+
+/**
+ * With Show only on: what it keeps in every workspace of every computer, each workspace's under its name.
+ * @param {SliderComputer[]} computers @param {LocalLook} look
+ */
+function everyMatchHtml(computers, look) {
+  const groups = computers.flatMap(c => c.workspaces.map(w => {
+    const rows = matchesIn(c, w.id, look);
+    return rows ? matchHeadHtml(c, w) + rows : '';
+  }));
+  return `<div class="sl-pane"><div class="tab-tree">${groups.join('')}</div></div>`;
 }
 
 /**
@@ -131,7 +161,8 @@ export function slidersHtml(look) {
   // The mark after this PC's workspace's name is drawn as the list draws it.
   const shown = w && c.id === THIS_PC ? { ...w, mark: look.mark(/** @type {Workspace} */ (wsById(w.id))) } : w;
   const top = sliderComputers().length ? computerBarHtml(c, at.pc, computers) : '';
-  return `<div class="sl-sliders">${top}${shown ? workspaceBarHtml(c, shown, at.ws) : ''}</div>${shown ? paneHtml(c, look) : ''}`;
+  const pane = isFiltering(sidebarFilter()) ? everyMatchHtml(computers, look) : shown ? paneHtml(c, look) : '';
+  return `<div class="sl-sliders">${top}${shown ? workspaceBarHtml(c, shown, at.ws) : ''}</div>${pane}`;
 }
 
 /**
@@ -197,10 +228,23 @@ function showWorkspaces(anchor) {
   showMenu(items, anchor);
 }
 
-/** A click on the sliders: an arrow or a name. Returns whether it was theirs. @param {MouseEvent} e */
+/** Opens the workspace a match's heading names: the sliders move there. @param {HTMLElement} el */
+function openMatched(el) {
+  const computers = reachable();
+  const now = whereNow(computers).pc;
+  const at = el.dataset.slideComputer ? computers.findIndex(c => c.id === el.dataset.slideComputer) : 0;
+  const id = el.dataset.slideThere ?? el.dataset.ws;
+  if (at >= 0 && id) openWorkspace(computers[at], id, Math.sign(at - now));
+}
+
+/** A click on the sliders: an arrow, a name, or a match's heading. Returns whether it was theirs. @param {MouseEvent} e */
 export function onSliderClick(e) {
-  const el = /** @type {HTMLElement | null} */ (targetOf(e).closest(`[${ATTR.computer}], [${ATTR.workspace}], [${ATTR.menu}]`));
+  const el = /** @type {HTMLElement | null} */ (targetOf(e).closest(`[${ATTR.computer}], [${ATTR.workspace}], [${ATTR.menu}], [${ATTR.open}]`));
   if (!el) return false;
+  if (el.getAttribute(ATTR.open) !== null) {
+    openMatched(el);
+    return true;
+  }
   const pc = el.getAttribute(ATTR.computer), ws = el.getAttribute(ATTR.workspace), menu = el.getAttribute(ATTR.menu);
   if (pc) stepComputer(Number(pc));
   else if (ws) stepWorkspace(Number(ws));

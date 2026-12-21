@@ -64,10 +64,11 @@ test('the filter\'s menu counts every terminal, here and on paired computers, an
 });
 
 test('the line under the bar names the filter and says how many it hides; none without a filter', () => {
-  assert.equal(filterLineHtml(), '');
+  assert.equal(filterLineHtml(false), '');
   setFilter({ show: SHOW.needs, kind: KIND.any });
-  assert.match(filterLineHtml(), /class="side-chip">Needs you<button data-clear-filter/);
-  assert.match(filterLineHtml(), /<span class="side-hidden">2 hidden<\/span>/);
+  assert.match(filterLineHtml(false), /class="side-chip">Needs you<button data-clear-filter/);
+  assert.match(filterLineHtml(false), /<span class="side-hidden">2 hidden<\/span>/);
+  assert.match(filterLineHtml(true), /<span class="side-hidden">in every workspace<\/span>/, 'one workspace at a time: it looks in all of them');
 });
 
 test('Waiting for you lists the terminals that need you, with their workspace; an empty group is left out', () => {
