@@ -8,7 +8,8 @@ import { HOST } from './protocol.js';
 import { onHost } from './host.js';
 import { state, on, emit, EVENTS } from './store.js';
 import { AGENT_KIND } from './constants.js';
-import { accountKey, accountFromSession, accountState, keepLimits, moveAccount, claudeLimitsFor, subscribedFor, refreshedHere, isRemoteAgent } from './planchoice.js';
+import { agentKind } from './agentkinds.js';
+import { accountKey, accountFromSession, accountState, keepLimits, moveAccount, claudeLimitsFor, subscribedFor, refreshedHere, isRemoteAgent, isOrgKey } from './planchoice.js';
 
 export { isRemoteAgent };
 
@@ -53,7 +54,7 @@ onHost(HOST.claudePlan, m => {
   pc = { org: m.org ?? null, billing: m.billing ?? null, plan: m.subscription ?? null };
   authMethod = m.authMethod ?? null;
   // What came before the organization was known was its; another account signed in since keeps nothing of the last.
-  if (!before.startsWith('org:')) moveAccount(accounts, before, accountKey(null, pc));
+  if (!isOrgKey(before)) moveAccount(accounts, before, accountKey(null, pc));
   const a = accountState(accounts, accountKey(null, pc));
   a.plan = pc.plan ?? null;
   a.billing = pc.billing ?? null;
@@ -108,7 +109,7 @@ export const localPlanLimits = () => claudeLimitsFor(null, accounts, pc);
  */
 export function knownAccounts() {
   const here = accountKey(null, pc);
-  const remote = [...state.tabs.values()].filter(t => isRemoteAgent(t) && (t.agent?.kind ?? AGENT_KIND.claude) === AGENT_KIND.claude);
+  const remote = [...state.tabs.values()].filter(t => isRemoteAgent(t) && agentKind(t.agent?.kind ?? AGENT_KIND.claude).limits?.byAccount);
   const claude = [...accounts].filter(([, a]) => a.plan || a.limits)
     .map(([key, a]) => ({ agent: AGENT_KIND.claude, key, here: key === here, tabs: remote.filter(t => accountKey(t, pc) === key), plan: a.plan, limits: a.limits }))
     .filter(a => a.here || a.tabs.length);

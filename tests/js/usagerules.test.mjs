@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import './domstub.mjs';
 
-const { paceOf, mergeAccounts, limitStep, resetOf, level, liveWindow } = await import('../../src/Termilly.Desktop/wwwroot/js/usagerules.js');
+const { paceOf, mergeAccounts, limitStep, resetOf, level, liveWindow, LIMIT_NEWS } = await import('../../src/Termilly.Desktop/wwwroot/js/usagerules.js');
 const { readReport } = await import('../../src/Termilly.Desktop/wwwroot/js/usagereport.js');
 
 const HOUR = 3_600_000;
@@ -65,13 +65,13 @@ test('a limit is told about once at 80% and once at 95%', () => {
     told = step.told;
     steps.push(step.news);
   }
-  assert.deepEqual(steps, [null, 'high', null, 'nearlyFull', null]);
-  assert.equal(limitStep(told, window(82, 6), BOTH).news, 'high', 'the next window is told about again');
+  assert.deepEqual(steps, [null, LIMIT_NEWS.high, null, LIMIT_NEWS.nearlyFull, null]);
+  assert.equal(limitStep(told, window(82, 6), BOTH).news, LIMIT_NEWS.high, 'the next window is told about again');
 });
 
 test('a step that’s off says nothing, and past 95% with only 80% on it says that', () => {
   assert.equal(limitStep(undefined, window(85, 1), { high: false, nearlyFull: true }).news, null);
-  assert.equal(limitStep(undefined, window(97, 1), { high: true, nearlyFull: false }).news, 'high');
+  assert.equal(limitStep(undefined, window(97, 1), { high: true, nearlyFull: false }).news, LIMIT_NEWS.high);
   assert.equal(limitStep(undefined, window(97, 1), { high: false, nearlyFull: false }).news, null);
 });
 
@@ -90,7 +90,7 @@ test('a reset is news for a while only', () => {
 test('another computer’s report is read field by field', () => {
   assert.equal(readReport('nonsense'), null);
   assert.equal(readReport(null), null);
-  const report = readReport(JSON.stringify({ accounts: 'x', cost: { today: '<b>', workspaces: { api: 2 } }, agents: [null, { id: 'a', title: 5, percent: 1e999 }], computer: { cpu: -4, memoryUsed: 10 } }));
+  const report = readReport(JSON.stringify({ accounts: 'x', cost: { today: '<b>', workspaces: { api: 2 } }, agents: [null, { id: 'a', title: 5, percent: 'x' }], computer: { cpu: -4, memoryUsed: 10 } }));
   assert.deepEqual(report.accounts, []);
   assert.deepEqual([report.cost.today, report.cost.workspaces.api], [0, 2]);
   assert.deepEqual([report.agents.length, report.agents[0].title, report.agents[0].percent], [1, '', null]);

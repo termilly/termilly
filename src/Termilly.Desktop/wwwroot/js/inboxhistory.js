@@ -5,8 +5,8 @@
 
 import { AGENT_STATE, AGENT_REPLY } from './constants.js';
 
-/** What a row needs: the user, or nothing (an error, a finish), or it's a schedule's run. */
-export const STATUS = Object.freeze({ needs: 'needs', error: 'error', done: 'done', schedule: 'schedule' });
+/** What a row needs: the user, or nothing (an error, a finish), or it's a schedule's run or a plan limit's news. */
+export const STATUS = Object.freeze({ needs: 'needs', error: 'error', done: 'done', schedule: 'schedule', usage: 'usage' });
 /** The dots: waiting for the user, an error, finished or answered, a schedule's run, an update. */
 export const DOT = Object.freeze({ ask: 'ask', error: 'err', done: 'done', schedule: 'sched', info: 'info' });
 /** How many Done and Errors rows are kept, newest first. */

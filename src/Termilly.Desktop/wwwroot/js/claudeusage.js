@@ -17,6 +17,7 @@ import { SETTING_VALUES, AGENT_KIND } from './constants.js';
 import { agentKind } from './agentkinds.js';
 import { codexModelName } from './codexmodels.js';
 import { claudeModelName } from './agentmodels.js';
+import { LIMITS_STALE_MS } from './usagerules.js';
 
 /**
  * A session's usage as the host read it from the transcript (ClaudeUsage.cs).
@@ -119,13 +120,11 @@ const refreshLimits = () => { if (!document.hidden && anyLimits()) redrawAll(); 
 setInterval(refreshLimits, REDRAW_MS);
 document.addEventListener('visibilitychange', refreshLimits);
 
-/** Plan figures older than this are dimmed: use elsewhere (another terminal, claude.ai) isn't in them yet. */
-const STALE_MS = 15 * MINUTE_MS;
 /**
  * @param {string} kind
  * @param {Tab} tab
  */
-const limitsStale = (kind, tab) => !!planLimits(kind, tab) && Date.now() - /** @type {PlanLimits} */ (planLimits(kind, tab)).at > STALE_MS;
+const limitsStale = (kind, tab) => !!planLimits(kind, tab) && Date.now() - /** @type {PlanLimits} */ (planLimits(kind, tab)).at > LIMITS_STALE_MS;
 /** @param {number} ms */
 const clock = ms => new Date(ms).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
 
@@ -150,7 +149,7 @@ export function windowOf(name, kind, tab) {
  * As /usage puts it, "Resets 8:19 AM" (or "Resets Oct 12, 1:59 AM"), with how long that is within a day.
  * @param {number | null} resetsAt
  */
-export function resetText(resetsAt) {
+function resetText(resetsAt) {
   if (!resetsAt) return '';
   const d = new Date(resetsAt * SECOND_MS);
   const ms = d.getTime() - Date.now();

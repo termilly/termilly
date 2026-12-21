@@ -49,6 +49,16 @@ function check() {
   }
 }
 
+/** Whether an agent's limits may be asked for now: the settings allow it. @param {string} kind */
+export const canRefresh = kind => !!agentKind(kind).limits && wanted(kind);
+
+/** Asks for an agent's limits now, whatever their age (the Usage window's Refresh). @param {string} kind */
+export function refreshLimits(kind) {
+  if (!canRefresh(kind)) return;
+  asked.set(kind, Date.now());
+  send(PAGE.limitsRefresh, { agent: kind });
+}
+
 setInterval(check, CHECK_MS);
 addEventListener('focus', check);
 // An agent starting in a terminal (its program seen, or its first hook) shows its plan's limits right away.

@@ -2,7 +2,8 @@
 // The Usage window's rules, no page: how loud a percent is, whether a plan's limit lasts until it resets, the same
 // account seen on several computers as one, and when a limit is worth a notification (js/limitalerts.js).
 
-import { AGENT_KIND } from './constants.js';
+import { agentKind } from './agentkinds.js';
+import { isOrgKey } from './planchoice.js';
 import { DAY_MS, HOUR_MS, MINUTE_MS, SECOND_MS, WEEK_DAYS } from './util.js';
 
 /** @typedef {import('./planchoice.js').PlanWindow} PlanWindow */
@@ -23,13 +24,17 @@ export const WINDOWS = Object.freeze({
 /** Their names. */
 export const WINDOW_NAMES = /** @type {WindowName[]} */ (Object.keys(WINDOWS));
 
+/** Limits older than this are dimmed: use elsewhere isn't in them yet. */
+export const LIMITS_STALE_MS = 15 * MINUTE_MS;
 /** Too early in a window to tell a pace from: under this share of it. */
 const PACE_FROM = 0.05;
 /** Two readings of one window may say its reset this far apart. */
 const SAME_RESET_MS = 5 * MINUTE_MS;
 
-/** @param {number} percent @returns {'' | 'high' | 'full'} the meter's look (css .cu-meter) */
-export const level = percent => (percent >= NEARLY_FULL ? 'full' : percent >= HIGH ? 'high' : '');
+/** How loud a figure is, as a class (css/usage.css, .cu-meter). */
+export const LEVEL = Object.freeze({ high: 'high', full: 'full' });
+/** @param {number} percent */
+export const level = percent => (percent >= NEARLY_FULL ? LEVEL.full : percent >= HIGH ? LEVEL.high : '');
 
 /**
  * A window that hasn't reset yet, or null.
@@ -62,15 +67,15 @@ export function paceOf(w, name, now) {
  * @typedef {{ agent: string, key: string, plan: string | null, places: string[], limits: PlanLimits | null }} AccountUse
  */
 
-/** Whether two Codex reports are of one account, which it doesn't name: their weeks reset together. @param {AccountUse} a @param {AccountUse} b */
-function sameCodex(a, b) {
+/** Whether two reports of an agent that doesn't name its account (Codex) are of one: their weeks reset together. @param {AccountUse} a @param {AccountUse} b */
+function sameWeek(a, b) {
   const [x, y] = [a.limits?.sevenDay?.resetsAt, b.limits?.sevenDay?.resetsAt];
   return !!x && !!y && Math.abs(x - y) * SECOND_MS <= SAME_RESET_MS;
 }
 
-/** Whether two computers' reports are of one account: only an organization's id says so for Claude. @param {AccountUse} a @param {AccountUse} b */
+/** Whether two computers' reports are of one account: by its organization's id where the agent says it. @param {AccountUse} a @param {AccountUse} b */
 const sameAccount = (a, b) => a.agent === b.agent
-  && (a.agent === AGENT_KIND.codex ? sameCodex(a, b) : a.key.startsWith('org:') && a.key === b.key);
+  && (agentKind(a.agent).limits?.byAccount ? isOrgKey(a.key) && a.key === b.key : sameWeek(a, b));
 
 /**
  * Every computer's accounts, one signed in on several of them once: where it's used, and the newest limits.
@@ -98,7 +103,7 @@ export function mergeAccounts(computers) {
 
 /** What was told of a limit's window: when it resets, how full it was then, and the highest step told. @typedef {{ resetsAt: number, used: number, told: number }} LimitTold */
 /** What a limit may be told about. */
-export const LIMIT_NEWS = Object.freeze({ high: 'high', nearlyFull: 'nearlyFull', reset: 'reset' });
+export const LIMIT_NEWS = Object.freeze({ high: 1, nearlyFull: 2 });
 
 /**
  * What a limit's new reading is worth telling: the highest step it reached that wasn't told in this window and that the
@@ -106,7 +111,7 @@ export const LIMIT_NEWS = Object.freeze({ high: 'high', nearlyFull: 'nearlyFull'
  * @param {LimitTold | undefined} before
  * @param {PlanWindow} w
  * @param {{ high: boolean, nearlyFull: boolean }} wants
- * @returns {{ told: LimitTold, news: string | null }}
+ * @returns {{ told: LimitTold, news: number | null }}
  */
 export function limitStep(before, w, wants) {
   const resetsAt = w.resetsAt ?? 0;

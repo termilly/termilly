@@ -10,6 +10,7 @@ import { allNotes, watchNotes, clear, markOpened, restoreHistory, button } from 
 import { answerAgent, ANSWER } from './agentanswer.js';
 import { answerQuestion } from './questions.js';
 import { noteEntry, ALLOW_ALL_DATA } from './inboxrows.js';
+import { usageEntry } from './inboxusage.js';
 import { inboxRuns, RUN_OUTPUT_BUTTONS } from './inboxruns.js';
 import { reportText } from './schedulereport.js';
 import { systemClipboard } from './sysclipboard.js';
@@ -103,7 +104,7 @@ const replies = inboxReplies({
 /** Every entry, newest first: the terminals', the runs', the schedules' and the agents' questions alike. */
 function entries() {
   const { notes, scheduleNotes, questions } = allNotes();
-  return [...notes.map(n => noteEntry(n, ctx)), ...runs.entries(scheduleNotes), ...questions.map(q => questionEntry(q, ctx)), ...teamAskEntries()]
+  return [...notes.map(n => noteEntry(n, ctx)), ...runs.entries(scheduleNotes.filter(n => !n.usage)), ...scheduleNotes.filter(n => n.usage).map(usageEntry), ...questions.map(q => questionEntry(q, ctx)), ...teamAskEntries()]
     .sort((a, b) => b.at - a.at);
 }
 
@@ -352,6 +353,7 @@ function onAction(el) {
   else if (el.dataset.inbox === ACTION.clearAll) clear(null);
   else if (el.dataset.inbox === ACTION.close) toggleInbox();
   else if (el.dataset.inbox === AUTO_OPEN_ACTION) setSetting(OPEN_SETTING, !getSetting(OPEN_SETTING));
+  else if (el.dataset.usage !== undefined) emit(EVENTS.openUsage);
   else if (el.dataset.run) emit(EVENTS.openSchedules, { runId: el.dataset.run });
   else if (el.dataset.tab) {
     const tab = state.tabs.get(el.dataset.tab);
@@ -383,7 +385,7 @@ panel.addEventListener('click', e => {
     if (teamButton.dataset.opened) markOpened(teamButton.dataset.opened);
     return teamFeedClick(teamButton);
   }
-  const el = /** @type {HTMLElement | null} */ (targetOf(e).closest(`[data-q], [data-answer], [${ALLOW_ALL_DATA}], [data-preview], [data-clear], [data-fold], [data-plan-tasks], [data-clear-group], [data-inbox], [data-run], [data-tab], [data-opened], [${LINK_HREF}], ${RUN_OUTPUT_BUTTONS}, ${REPLY_BUTTONS}`));
+  const el = /** @type {HTMLElement | null} */ (targetOf(e).closest(`[data-q], [data-answer], [${ALLOW_ALL_DATA}], [data-preview], [data-clear], [data-fold], [data-plan-tasks], [data-clear-group], [data-inbox], [data-run], [data-usage], [data-tab], [data-opened], [${LINK_HREF}], ${RUN_OUTPUT_BUTTONS}, ${REPLY_BUTTONS}`));
   if (el) onAction(el);
 });
 panel.addEventListener('compositionstart', () => { composing = true; });

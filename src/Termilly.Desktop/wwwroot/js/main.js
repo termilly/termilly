@@ -114,6 +114,7 @@ import { updateHeader } from './header.js';
 import './statusbar.js';
 import './shellclones.js';
 import './planrefresh.js';
+import { initLimitAlerts } from './limitalerts.js';
 import { beginRename } from './rename.js';
 import { closeByHand } from './closeterminal.js';
 import { openTerminalTags } from './tabmenu.js';
@@ -652,6 +653,7 @@ function boot(saved, snapshot, liveSessions = [], earlyStarted = []) {
   readWorkspaceRepos();
   moveWorkspaceSnippets();
   initSchedules();
+  initLimitAlerts();
   initSchedulesWindow();
   if (!restored) newTab();
   keepEarlierOfOpen();

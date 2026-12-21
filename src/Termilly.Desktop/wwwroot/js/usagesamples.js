@@ -8,13 +8,14 @@ import { request, send } from './host.js';
 import { state, isSsh, profileOf } from './store.js';
 import { computersNow, askUsage } from './remotepc.js';
 import { reportHere, readReport, readComputer } from './usagereport.js';
+import { FULL } from './usagerules.js';
 import { MINUTE_MS, SECOND_MS } from './util.js';
 
 /** @typedef {import('./usagereport.js').UsageReport} UsageReport */
 /** @typedef {import('./usagereport.js').ComputerUse} ComputerUse */
 /** @typedef {import('./protocol.js').Host_usageMeasured} Measured */
-/** One look: when, this computer's CPU and memory in percent, and each terminal's CPU. @typedef {{ at: number, cpu: number, memory: number, terminals: Record<string, number> }} Look */
-/** A paired computer: its report, null while it hasn't said one. @typedef {{ id: string, name: string, online: boolean, offSince: number | null, asked: boolean, report: UsageReport | null }} PairedUse */
+/** One look: when, this computer's CPU and memory in percent, Termilly's CPU and each terminal's. @typedef {{ at: number, cpu: number, memory: number, app: number, terminals: Record<string, number> }} Look */
+/** A paired computer: its last report (from `at`), null while it hasn't said one. @typedef {{ id: string, name: string, online: boolean, offSince: number | null, asked: boolean, at: number, report: UsageReport | null }} PairedUse */
 /** A server SSH terminals are on. @typedef {{ id: string, name: string, asked: boolean, computer: ComputerUse | null }} ServerUse */
 
 /** How often each is asked. */
@@ -51,18 +52,18 @@ async function measureHere() {
   const at = Date.now();
   const c = m.computer;
   now.looks = [...looksOf(KEEP_MS), {
-    at, cpu: c?.cpu ?? 0, memory: c?.memoryTotal ? (c.memoryUsed / c.memoryTotal) * 100 : 0,
+    at, cpu: c?.cpu ?? 0, memory: c?.memoryTotal ? (c.memoryUsed / c.memoryTotal) * FULL : 0, app: m.appCpu,
     terminals: Object.fromEntries(m.terminals.map(t => [t.id, t.cpu])),
   }];
 }
 
-/** The paired computers as they are now: a forgotten one goes, one gone offline says since when. */
-function followPaired() {
+/** The paired computers as they are now: a forgotten one goes, one gone offline while the window is open says since when. @param {boolean} [opening] */
+function followPaired(opening = false) {
   const all = computersNow();
   for (const id of now.paired.keys()) if (!all.some(pc => pc.id === id)) now.paired.delete(id);
   for (const { id, name, online } of all) {
     const was = now.paired.get(id);
-    now.paired.set(id, { id, name, online, offSince: online ? null : was?.online ? Date.now() : was?.offSince ?? null, asked: was?.asked ?? false, report: was?.report ?? null });
+    now.paired.set(id, { id, name, online, offSince: online ? null : was?.online && !opening ? Date.now() : was?.offSince ?? null, at: was?.at ?? 0, asked: was?.asked ?? false, report: was?.report ?? null });
   }
 }
 
@@ -71,7 +72,7 @@ async function askPaired() {
   await Promise.all(pairedUses().filter(p => p.online).map(async p => {
     const report = readReport(await askUsage(p.id));
     const still = now.paired.get(p.id);
-    if (still) Object.assign(still, { report, asked: true });
+    if (still) Object.assign(still, { report, asked: true, at: Date.now() });
   }));
 }
 
@@ -124,7 +125,7 @@ function repeat(ask, every, changed) {
  */
 export function startSampling(changed, serversShown) {
   send(PAGE.portsTerminals);
-  followPaired();
+  followPaired(true);
   followServers();
   const stops = [repeat(measureHere, HERE_MS, changed), repeat(askPaired, PAIRED_MS, changed),
     repeat(async () => { if (serversShown()) await askServers(); else followServers(); }, SERVERS_MS, changed)];

@@ -11,6 +11,7 @@ import { targetOf } from '../dom.js';
 import { dropdown } from '../popups.js';
 import { setSetting } from '../preferences.js';
 import { playSound } from '../sounds.js';
+import { LIMIT_SWITCHES } from '../usagewarnings.js';
 import { row, toggle, group, setRange } from './controls.js';
 import { SECTION, body, takenChords } from './page.js';
 
@@ -128,6 +129,7 @@ const NOTIFICATIONS = {
     + group('Notification center', row(WHEN_LABEL, 'For one terminal: Always send notifications in its menu.', picker(WHEN_SETTING, WHEN_CHOICES, WHEN_LABEL), { keywords: 'notification center inbox when always focus focused terminal workspace termilly in view skip' })
       + row(OUTPUT_LABEL, '', picker(OUTPUT_SETTING, OUTPUT_CHOICES, OUTPUT_LABEL), { keywords: 'notification center schedule run output lines expand show all' })
       + row('Restore closed sessions on click', 'Off: asks first.', toggle('notifications.restoreOnClick'), { keywords: 'notification center restore reopen resume closed terminal session chat ask' }))
+    + group('Plan limits', LIMIT_SWITCHES.map(([key, label]) => row(label, '', toggle(key), { keywords: 'notification usage plan limit 5-hour weekly warning claude codex' })).join(''))
     + group('Shortcut', row('Next terminal that needs you, from any app', takenChords.has(JUMP_CHORD)
         ? '<span class="warn">Another app uses Ctrl Alt J. Inside Termilly, Ctrl Shift J works.</span>'
         : 'Ctrl Alt J, bringing Termilly forward. Inside it: Ctrl Shift J.',

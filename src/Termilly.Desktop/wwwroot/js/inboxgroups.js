@@ -22,6 +22,7 @@ const GROUPS = Object.freeze([
   { status: STATUS.needs, name: 'Needs you', cls: 'needs' },
   { status: STATUS.error, name: 'Errors', cls: 'errors' },
   { status: STATUS.done, name: 'Done', cls: 'done' },
+  { status: STATUS.usage, name: 'Limits', cls: '' },
   { status: STATUS.schedule, name: 'Schedules', cls: '' },
 ]);
 const SCHEDULES_GROUP = /** @type {{ status: string, name: string, cls: string }} */ (GROUPS.at(-1));

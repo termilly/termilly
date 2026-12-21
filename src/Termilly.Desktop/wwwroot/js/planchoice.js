@@ -31,6 +31,11 @@ const THIS_PC = 'machine:';
  */
 export const isRemoteAgent = tab => !!tab?.agent?.remote;
 
+/** How the key of an account whose organization is known starts. */
+const ORG_KEY = 'org:';
+/** Whether an account's key names its organization: the same key is then the same account, on any computer. @param {string} key */
+export const isOrgKey = key => key.startsWith(ORG_KEY);
+
 /**
  * The key of the account a terminal's Claude runs on: its organization's, else its machine's, else (a server that
  * said nothing yet) its own. Without a terminal, or for one on this PC, the account signed in here.
@@ -38,9 +43,9 @@ export const isRemoteAgent = tab => !!tab?.agent?.remote;
  * @param {Account | null} pc the account signed in on this PC, once known
  */
 export function accountKey(tab, pc) {
-  if (!tab || !isRemoteAgent(tab)) return pc?.org ? `org:${pc.org}` : THIS_PC;
+  if (!tab || !isRemoteAgent(tab)) return pc?.org ? ORG_KEY + pc.org : THIS_PC;
   const a = tab.account;
-  if (a?.org) return `org:${a.org}`;
+  if (a?.org) return ORG_KEY + a.org;
   if (a?.machine) return `machine:${a.machine}`;
   return `tab:${tab.id}`;
 }

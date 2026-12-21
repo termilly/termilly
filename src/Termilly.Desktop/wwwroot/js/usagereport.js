@@ -30,7 +30,7 @@ const STILL = [RUN_STATE.closed, RUN_STATE.finished, RUN_STATE.done];
 
 /** @returns {AccountUse[]} */
 const accounts = () => knownAccounts().map(a => ({
-  agent: a.agent, key: a.key, plan: a.plan, limits: a.limits,
+  agent: a.agent, key: a.key, plan: a.plan, limits: state.settings.agents.claudeLimits ? a.limits : null,
   places: [...new Set([...(a.here ? [''] : []), ...a.tabs.map(t => profileOf(t)?.name ?? '')])],
 }));
 

@@ -76,7 +76,7 @@ export const getSetting = path => {
  */
 
 /** What a Quick bar button can be (js/quickbar.js). */
-export const QUICK_KIND = Object.freeze({ tool: 'tool', profile: 'profile', history: 'history', discovered: 'discovered', layout: 'layout', theme: 'theme' });
+export const QUICK_KIND = Object.freeze({ tool: 'tool', profile: 'profile', history: 'history', discovered: 'discovered', layout: 'layout', theme: 'theme', usage: 'usage' });
 
 /**
  * One of the Quick bar's buttons (js/quickbar.js): what it is (QUICK_KIND), which one (a profile's id, a title
@@ -218,6 +218,8 @@ export const state = {
   schedules: { open: false, list: [], runs: [], boxHeights: {} },
   /** Whether the Snippets window is open (it opens again after a restart). */
   snippetsWindow: { open: false },
+  /** What was told of the plans' limits (js/limitalerts.js), by account and window, and the last few told. @type {{ told: Record<string, import('./usagerules.js').LimitTold>, news: { title: string, detail: string, warn: boolean, at: number }[] }} */
+  usage: { told: {}, news: [] },
   /** Team runs in the sidebar (js/teamrows.js): the ones unfolded to their members. */
   /** @type {{ unfolded: string[] }} */
   teamRows: { unfolded: [] },
@@ -297,6 +299,10 @@ export const EVENTS = Object.freeze({
   /** The Notification center's list changed (cleared): the phones get it again. */
   inbox: 'inbox',
   openAgentChanges: 'openAgentChanges',
+  /** The Usage window to show, on Limits (js/quickbar.js opens it by its button). */
+  openUsage: 'openUsage',
+  /** The Usage window opened or closed. */
+  usageWindow: 'usageWindow',
   /** A list to show in To do: { kind, id } (js/todo.js). */
   openTodo: 'openTodo',
   /** Files and folders dragged out of the Files panel were dropped on a terminal: { tab, x, y } (js/filepanel.js asks what to do). */
@@ -1058,6 +1064,7 @@ function serialize() {
     notepad: state.notepad,
     todo: state.todo,
     snippetsWindow: state.snippetsWindow,
+    usage: state.usage,
     teamRows: state.teamRows,
     teamSizes: state.teamSizes,
     teamFolds: state.teamFolds,
@@ -1130,6 +1137,7 @@ function restorePanels(saved) {
   if (saved.inbox && typeof saved.inbox === 'object') state.inbox = { ...state.inbox, ...saved.inbox };
   if (saved.files && typeof saved.files === 'object') state.files = { ...state.files, ...saved.files };
   state.snippetsWindow = { open: saved.snippetsWindow?.open === true };
+  state.usage = savedUsage(saved.usage);
   if (Array.isArray(saved.teamRows?.unfolded)) state.teamRows = { unfolded: saved.teamRows.unfolded.filter((/** @type {unknown} */ id) => typeof id === 'string') };
   state.teamSizes = savedHeights(saved.teamSizes);
   state.teamFolds = savedFolds(saved.teamFolds);
@@ -1137,6 +1145,17 @@ function restorePanels(saved) {
   if (Array.isArray(schedules?.list)) {
     state.schedules = { open: schedules.open === true, list: schedules.list, runs: schedules.runs ?? [], boxHeights: savedHeights(schedules.boxHeights) };
   }
+}
+
+/**
+ * What was told of the limits, as saved: only whole entries.
+ * @param {any} saved
+ * @returns {typeof state.usage}
+ */
+function savedUsage(saved) {
+  const told = Object.entries(saved?.told ?? {}).filter(([, t]) => [t?.resetsAt, t?.used, t?.told].every(Number.isFinite));
+  const news = (Array.isArray(saved?.news) ? saved.news : []).filter((/** @type {any} */ n) => typeof n?.title === 'string' && typeof n.detail === 'string' && Number.isFinite(n.at));
+  return { told: Object.fromEntries(told), news };
 }
 
 /**
