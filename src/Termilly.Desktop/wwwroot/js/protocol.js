@@ -711,7 +711,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ requestId?: string|null, repo?: string|null, path?: string|null, branch?: string|null, into?: string|null }} Page_worktreeStatus */
 /** @typedef {{ requestId?: string|null, repo?: string|null, commit?: string|null, into?: string|null, before?: string|null }} Page_worktreeUndoMerge */
 /** @typedef {{ requestId?: string|null, path?: string|null, into?: string|null, keepConflicts?: boolean|null }} Page_worktreeUpdate */
-/** @typedef {{ requestId?: string|null, repo?: string|null, path?: string|null, branch?: string|null, into?: string|null, since?: string|null }} Page_worktreeWork */
+/** @typedef {{ requestId?: string|null, repo?: string|null, path?: string|null, branch?: string|null, into?: string|null, since?: string|null, ignored?: boolean|null }} Page_worktreeWork */
 
 /** @typedef {{ actions: Array<any> }} Host_actionDefaults */
 /** @typedef {{ name: string, message: string }} Host_actionFailed */

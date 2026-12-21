@@ -9,7 +9,7 @@ internal sealed record WorkFile(string Path, int Added, int Removed);
 
 /// <summary>
 /// What an agent's worktree holds: its branch and the one it came from, the commits and files on it, the files not
-/// committed (and the ignored ones that are someone's, see <see cref="Worktrees.SomeonesIgnoredFiles"/>), and the files a merge would conflict in (null when this git can't say). From and Head are the commits
+/// committed (and the ignored ones that are someone's, see <see cref="WorktreeIgnored"/>), and the files a merge would conflict in (null when this git can't say). From and Head are the commits
 /// the branch parted at and stands at: between them is what the branch did.
 /// </summary>
 /// <summary>One of the agent's commits, for the pull request dialog's list.</summary>
@@ -87,7 +87,8 @@ internal sealed partial class WorktreeWork(LocalGit git)
         }
     }
 
-    public WorkInfo Info(string repo, string path, string branch, string? into = null, string? since = null)
+    /// <param name="ignored">Also count the ignored files that are someone's (<see cref="WorktreeIgnored"/>): only closing a terminal asks, as it reads them.</param>
+    public WorkInfo Info(string repo, string path, string branch, string? into = null, string? since = null, bool ignored = false)
     {
         into = Worktrees.BaseOf(git, repo, into);
         // By their full names: a tag named like either is never what is meant.
@@ -106,7 +107,7 @@ internal sealed partial class WorktreeWork(LocalGit git)
         int? ahead = remote is null ? null : int.Parse(git.Text(repo, GitCommands.RevList, Count, remote + GitCommands.Range + i), CultureInfo.InvariantCulture);
         return new WorkInfo(branch, into, from, head, commits, files, uncommitted, commits > 0 ? Conflicts(repo, i, b) : [], exists,
             remote is not null, behind, ahead, uncommitted > 0 ? EditedAt(path) : 0,
-            exists ? Worktrees.SomeonesIgnoredFiles(git, path, repo) : 0);
+            exists && ignored ? WorktreeIgnored.Count(git, path, repo) : 0);
     }
 
     /// <summary>

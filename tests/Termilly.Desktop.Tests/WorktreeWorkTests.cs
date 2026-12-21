@@ -70,28 +70,51 @@ public sealed class WorktreeWorkTests : IDisposable
     [Fact]
     public void IgnoredFilesInTheWorktreeAreCounted()
     {
-        Commit(Repo, ".gitignore", ".env\nlocal.json\nbin/\n", "ignore");
+        Commit(Repo, ".gitignore", ".env\nlocal.json\nsecrets/\n", "ignore");
         Git(Tree, "merge", "-q", "main");
         File.WriteAllText(Path.Combine(Tree, ".env"), "secret");
         Directory.CreateDirectory(Path.Combine(Tree, "sub"));
         File.WriteAllText(Path.Combine(Tree, "sub", "local.json"), "{}");
-        var info = _work.Info(Repo, Tree, Branch);
-        Assert.Equal((0, 2), (info.Uncommitted, info.Ignored));
+        Directory.CreateDirectory(Path.Combine(Tree, "secrets", "keys"));
+        File.WriteAllText(Path.Combine(Tree, "secrets", "keys", "local.key"), "key");
+        var info = _work.Info(Repo, Tree, Branch, ignored: true);
+        Assert.Equal((0, 3), (info.Uncommitted, info.Ignored));
+        Assert.Equal(0, _work.Info(Repo, Tree, Branch).Ignored);
     }
 
-    /// <summary>A whole ignored folder is build output, and a copy the same as the repository's (.worktreeinclude) loses nothing.</summary>
+    /// <summary>Build output folders are nobody's work, and a copy the same as the repository's (.worktreeinclude) loses nothing.</summary>
     [Fact]
-    public void IgnoredFoldersAndCopiesOfTheRepositorysFilesAreNotCounted()
+    public void BuildFoldersAndCopiesOfTheRepositorysFilesAreNotCounted()
     {
-        Commit(Repo, ".gitignore", ".env\nbin/\n", "ignore");
+        Commit(Repo, ".gitignore", ".env\nbin/\nconfig/\nnode_modules/\n", "ignore");
         Git(Tree, "merge", "-q", "main");
         Directory.CreateDirectory(Path.Combine(Tree, "bin"));
         File.WriteAllText(Path.Combine(Tree, "bin", "app.dll"), "built");
+        Directory.CreateDirectory(Path.Combine(Tree, "config", "node_modules"));
+        File.WriteAllText(Path.Combine(Tree, "config", "node_modules", "x.js"), "built");
         File.WriteAllText(Path.Combine(Repo, ".env"), "same");
         File.WriteAllText(Path.Combine(Tree, ".env"), "same");
-        Assert.Equal(0, _work.Info(Repo, Tree, Branch).Ignored);
+        Assert.Equal(0, _work.Info(Repo, Tree, Branch, ignored: true).Ignored);
         File.WriteAllText(Path.Combine(Tree, ".env"), "edited");
-        Assert.Equal(1, _work.Info(Repo, Tree, Branch).Ignored);
+        Assert.Equal(1, _work.Info(Repo, Tree, Branch, ignored: true).Ignored);
+    }
+
+    /// <summary>A link is someone's whatever it points at: the repository's .env linked to the worktree's is not a copy of it.</summary>
+    [Fact]
+    public void ALinkedFileCountsEvenWhenItReadsTheSame()
+    {
+        Commit(Repo, ".gitignore", ".env\n", "ignore");
+        Git(Tree, "merge", "-q", "main");
+        File.WriteAllText(Path.Combine(Tree, ".env"), "only copy");
+        try
+        {
+            File.CreateSymbolicLink(Path.Combine(Repo, ".env"), Path.Combine(Tree, ".env"));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return; // This Windows lets only an administrator or developer mode make links.
+        }
+        Assert.Equal(1, _work.Info(Repo, Tree, Branch, ignored: true).Ignored);
     }
 
     /// <summary>When its uncommitted files were last edited, so the same file edited again counts as new work.</summary>
