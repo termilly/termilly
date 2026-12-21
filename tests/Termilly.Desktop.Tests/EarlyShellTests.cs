@@ -178,6 +178,65 @@ public sealed class EarlyShellTests
         return early;
     }
 
+    /// <summary>The rule over Claude Code's prompt box, and the box's own row.</summary>
+    private static readonly string Rule = new('\u2500', 80);
+    private static readonly string Box = $"{Rule}\r\n\u276F ";
+
+    /// <summary>Whether an agent that prints these chunks counts as drawn.</summary>
+    private static bool DrawnBy(params string[] chunks)
+    {
+        var early = Typed();
+        foreach (var chunk in chunks)
+        {
+            early.Print(chunk);
+        }
+        var drawn = false;
+        early.WhenDrawn(() => drawn = true, TimeSpan.FromSeconds(30));
+        return drawn;
+    }
+
+    [Fact]
+    public void Its_prompt_box_is_seen_with_either_mark()
+    {
+        Assert.True(DrawnBy(Box));
+        // Claude Code on Windows, where TERM isn't set: a plain ">".
+        Assert.True(DrawnBy($"{Rule}\r\n> \u001b[138C"));
+        // Coloured, with a no-break space, and the row reached by a cursor move.
+        Assert.True(DrawnBy($"\u001b[90m{Rule}\u001b[39m\r\u001b[1B\u001b[2m\u276F\u00a0"));
+        // Indented under its rule.
+        Assert.True(DrawnBy($"{Rule}\r\n  \u276F "));
+    }
+
+    [Fact]
+    public void Its_prompt_box_is_seen_when_it_comes_in_parts()
+    {
+        Assert.True(DrawnBy(Rule, "\r\n> \u001b[138C"));
+        Assert.True(DrawnBy(Rule, "\u001b[39m\r", "\n", ">", " "));
+    }
+
+    [Fact]
+    public void A_mark_in_the_conversation_is_not_its_prompt_box()
+    {
+        Assert.False(DrawnBy("It looks for a \"\u276F\" at the start of the line.\r\n"));
+        Assert.False(DrawnBy("\r\n\u001b[100m\u276F \u001b[97man earlier prompt\u001b[39m\r\n"));
+        Assert.False(DrawnBy($"{Rule}\r\n\r\n> an earlier prompt\r\n"));
+        Assert.False(DrawnBy("PS C:\\> claude\r\n"));
+        // On the rule's own row, or under a short line.
+        Assert.False(DrawnBy($"{Rule}> "));
+        Assert.False(DrawnBy($"{Rule}\r> "));
+        Assert.False(DrawnBy("a \u2500\u2500\u2500\r\n> quoted"));
+    }
+
+    [Fact]
+    public void A_rule_with_much_after_it_and_no_box_is_looked_through_quickly()
+    {
+        var early = Typed();
+        var output = Rule + string.Concat(Enumerable.Repeat("\u001b[39m\r", 50_000));
+        var took = System.Diagnostics.Stopwatch.StartNew();
+        early.Print(output);
+        Assert.True(took.Elapsed < Wait, $"took {took.Elapsed}");
+    }
+
     [Fact]
     public void Its_agent_is_drawn_once_its_prompt_box_shows()
     {
@@ -186,8 +245,8 @@ public sealed class EarlyShellTests
         early.WhenDrawn(() => Interlocked.Increment(ref drawn), TimeSpan.FromSeconds(30));
         early.Print("Resuming the session\r\n");
         Assert.Equal(0, drawn);
-        early.Print("\u2500\u2500\u2500\r\n\u276F \r\n");
-        early.Print("\u276F again");
+        early.Print($"{Box}\r\n");
+        early.Print(Box);
         WaitFor(() => Volatile.Read(ref drawn) > 0);
         Thread.Sleep(50);
         Assert.Equal(1, Volatile.Read(ref drawn));
@@ -201,7 +260,7 @@ public sealed class EarlyShellTests
         early.WhenDrawn(() => Interlocked.Increment(ref drawn), TimeSpan.FromSeconds(30));
         early.AgentUp();
         WaitFor(() => Volatile.Read(ref drawn) > 0);
-        early.Print("❯ ");
+        early.Print(Box);
         Thread.Sleep(50);
         Assert.Equal(1, Volatile.Read(ref drawn));
     }
@@ -210,7 +269,7 @@ public sealed class EarlyShellTests
     public void An_agent_drawn_already_or_gone_is_drawn_at_once()
     {
         var early = Typed();
-        early.Print("\u276F ");
+        early.Print(Box);
         var drawn = false;
         early.WhenDrawn(() => drawn = true, TimeSpan.FromSeconds(30));
         Assert.True(drawn);
@@ -229,7 +288,7 @@ public sealed class EarlyShellTests
         var drawn = 0;
         early.WhenDrawn(() => Interlocked.Increment(ref drawn), TimeSpan.FromMilliseconds(100));
         WaitFor(() => Volatile.Read(ref drawn) > 0);
-        early.Print("\u276F ");
+        early.Print(Box);
         Thread.Sleep(50);
         Assert.Equal(1, Volatile.Read(ref drawn));
     }

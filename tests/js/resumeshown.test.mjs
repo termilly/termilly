@@ -79,7 +79,7 @@ test('a resuming Claude is back once its prompt box shows, before its hooks repo
   mock.timers.tick(150);
   assert.equal(backCount(tab), 0);
   tab.view.term.lines = ['● Done.', RULE, '❯ ', RULE, '  ? for shortcuts'];
-  heardFromShell(tab, '❯ ');
+  heardFromShell(tab, `${RULE}\r\n❯ `);
   tab.view.term.written();
   // Its status line drawn again meanwhile doesn't put it off.
   mock.timers.tick(60);
@@ -101,7 +101,24 @@ test('the prompt box in a terminal’s saved output doesn’t end its resume: on
   tab.view.term.written();
   mock.timers.tick(300);
   assert.equal(backCount(tab), 0, 'output that only moves the cursor leaves it last session’s');
-  heardFromShell(tab, '❯ ');
+  heardFromShell(tab, `${RULE}\r\n❯ `);
+  tab.view.term.written();
+  mock.timers.tick(150);
+  assert.equal(backCount(tab), 1);
+});
+
+test('a resuming Claude that draws a plain > for its prompt box (Windows, no TERM) is back once it shows, its output in parts', () => {
+  const tab = resumingTab(true);
+  tab.view.term = screenTerm(['Resuming…']);
+  tab.interactive = 'claude.exe';
+  emit(EVENTS.tab, tab);
+  tab.view.term.lines = ['● Done.', RULE, '>', RULE, '  ? for shortcuts'];
+  heardFromShell(tab, '> an earlier prompt\r\n');
+  tab.view.term.written();
+  mock.timers.tick(150);
+  assert.equal(backCount(tab), 0, 'a prompt in the conversation is not the box');
+  heardFromShell(tab, RULE);
+  heardFromShell(tab, '\r\n> \u001b[138C');
   tab.view.term.written();
   mock.timers.tick(150);
   assert.equal(backCount(tab), 1);

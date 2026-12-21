@@ -164,6 +164,13 @@ export const AGENT_STATE = Object.freeze({
   attention: 'attention',
 });
 
+/** C#: ClaudePromptBox (AgentStarts.cs). */
+export const CLAUDE_PROMPT_BOX = Object.freeze({
+  marks: '❯>',
+  drawn: '─{20}(?:\\r|\\u001b\\[[0-?]*[ACDGI-Za-eg-z])*(?:\\n|\\u001b\\[[0-?]*[BEHf])(?: |\\r|\\u001b\\[[0-?]*[ACDGI-Za-eg-z])*[❯>][ \\u00a0\\u001b\\r\\n]',
+  keptLength: 256,
+});
+
 /** C#: AgentReplies (../Shared/AgentReplies.cs). */
 export const AGENT_REPLY = Object.freeze({
   maxChars: 12000,

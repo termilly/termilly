@@ -10,6 +10,7 @@ import { send } from './host.js';
 import { PAGE } from './protocol.js';
 import { state, on, emit, runningAgent, EVENTS } from './store.js';
 import { agentKind } from './agentkinds.js';
+import { CLAUDE_PROMPT_BOX } from './constants.js';
 import { startingAgent, coverTitle, drawCover, removeCover, showDidntStart } from './agentstart.js';
 import { atPrompt, showsInputMark, showsPromptBox } from './buffer.js';
 import { resumeStep } from './startuplog.js';
@@ -281,19 +282,24 @@ function done(tab, resumed = false, how = resumed ? 'agent back' : 'over without
   emit(EVENTS.tab, tab);
 }
 
-/** Resuming terminals whose shell has drawn its agent's prompt box mark since the page opened them. @type {WeakSet<Tab>} */
+/** Resuming terminals whose shell has drawn its agent's prompt box since the page opened them. @type {WeakSet<Tab>} */
 const heard = new WeakSet();
+/** The end of what a resuming terminal's shell wrote, kept with the next part: a box can come in several. @type {WeakMap<Tab, string>} */
+const lastWritten = new WeakMap();
 
 /**
  * Its shell wrote to the terminal (main.js: its output, or what it wrote before the page had it). With its agent's
- * prompt box mark in it, the box on screen is this session's, not the saved output's (which a cursor move or a colour
+ * prompt box drawn in it, the box on screen is this session's, not the saved output's (which a cursor move or a colour
  * alone leaves there).
  * @param {Tab} tab
  * @param {string} data
  */
 export function heardFromShell(tab, data) {
-  const mark = tab.resuming && agentKind(tab.resuming.kind).promptBox;
-  if (mark && data.includes(mark)) heard.add(tab);
+  const box = tab.resuming && agentKind(tab.resuming.kind).promptBox;
+  if (!box || heard.has(tab)) return;
+  const written = (lastWritten.get(tab) ?? '') + data;
+  lastWritten.set(tab, written.slice(-CLAUDE_PROMPT_BOX.keptLength));
+  if (box.drawn.test(written)) heard.add(tab);
 }
 
 /** Resumed terminals startup.log has noted on screen. @type {WeakSet<Tab>} */
@@ -412,7 +418,7 @@ function settle(tab, { anyScreen = false } = {}) {
   const mark = kind.inputMark;
   const ready = () => showsInputMark(term.buffer.active, mark);
   // A prompt box counts once its shell has written: the one in the saved output is last session's.
-  const promptUp = () => !writing.has(tab) && (kind.readyAtInput && mark ? ready() : heard.has(tab) && showsPromptBox(term.buffer.active, kind.promptBox));
+  const promptUp = () => !writing.has(tab) && (kind.readyAtInput && mark ? ready() : heard.has(tab) && showsPromptBox(term.buffer.active, kind.promptBox?.marks ?? null));
   // Its hooks would say it's back otherwise: only its prompt box ends it sooner.
   const later = !!tab.resuming && handedLater(tab.resuming);
   const byQuiet = anyScreen || !tab.resuming || (waitsForScreen(tab.resuming) && !later);

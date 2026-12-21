@@ -37,6 +37,7 @@ const SOURCES = [
   { file: 'ProfileKinds.cs', cls: 'ProfileIds', js: 'PROFILE_ID_PREFIX' },
   { file: 'ProfileKinds.cs', cls: 'StreamCommands', js: 'STREAM_COMMAND' },
   { file: 'AgentStates.cs', cls: 'AgentStates', js: 'AGENT_STATE' },
+  { file: 'AgentStarts.cs', cls: 'ClaudePromptBox', js: 'CLAUDE_PROMPT_BOX' },
   { file: '../Shared/AgentReplies.cs', cls: 'AgentReplies', js: 'AGENT_REPLY' },
   { file: 'Teams/TeamWords.cs', cls: 'TeamRoles', js: 'TEAM_ROLE' },
   { file: 'Teams/TeamWords.cs', cls: 'TeamStarts', js: 'TEAM_STARTS' },

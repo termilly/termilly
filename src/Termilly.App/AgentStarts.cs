@@ -35,6 +35,27 @@ internal static class PromptTiming
     public const int WithoutMarksMs = 5000;
 }
 
+/// <summary>
+/// Claude Code's prompt box, which says it's up and takes a prompt: what the host looks for in an early shell's output,
+/// and the page in a resuming terminal's.
+/// </summary>
+internal static class ClaudePromptBox
+{
+    /// <summary>What its row starts with, either of these: "❯", or "&gt;" on Windows, where TERM isn't set.</summary>
+    public const string Marks = "❯>";
+
+    /// <summary>
+    /// Its row as it's drawn, a regular expression C# and JavaScript both read: a rule, one move to another row (a line
+    /// break, or the cursor's: CSI B, E, H, f), then a mark at that row's start; colours and moves along a row may come
+    /// between. A prompt in the conversation has the mark but no rule over it. Its parts can't match the same text, so
+    /// long output without a box is read through once.
+    /// </summary>
+    public const string Drawn = "─{20}(?:\\r|\\u001b\\[[0-?]*[ACDGI-Za-eg-z])*(?:\\n|\\u001b\\[[0-?]*[BEHf])(?: |\\r|\\u001b\\[[0-?]*[ACDGI-Za-eg-z])*[❯>][ \\u00a0\\u001b\\r\\n]";
+
+    /// <summary>How much of the output's end is kept with the next part, for a box drawn in several.</summary>
+    public const int KeptLength = 256;
+}
+
 /// <summary>What Termilly answers programs that ask the terminal about itself (as js/terminals.js does once it's up).</summary>
 internal static class TerminalReplies
 {

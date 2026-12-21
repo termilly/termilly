@@ -55,6 +55,8 @@ const RULE = '─'.repeat(40);
 test('Claude Code\'s prompt box is up: its ❯ row under a rule, near the screen\'s bottom', () => {
   assert.equal(showsPromptBox(screenOf(['● Done.', '', RULE, '❯ ', RULE, '  ⏵⏵ auto mode on'], 6), '❯'), true);
   assert.equal(showsPromptBox(screenOf(['● Done.', '', RULE, '❯ fix the', '  login page', RULE, '  ? for shortcuts'], 7), '❯'), true);
+  // Any of its marks: Claude Code draws a plain > on Windows.
+  assert.equal(showsPromptBox(screenOf(['● Done.', '', RULE, '>', RULE, '  ? for shortcuts'], 6), '❯>'), true);
 });
 
 test('no prompt box: still loading, a ❯ in the conversation above, or no mark asked for', () => {

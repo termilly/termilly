@@ -72,8 +72,7 @@ internal sealed class EarlyShell(string command, string versionReply, int column
     public bool Opened { get => Volatile.Read(ref _opened); set => Volatile.Write(ref _opened, value); }
     private bool _opened;
 
-    /// <summary>What Claude Code's prompt box starts with: its agent is drawn and takes a prompt.</summary>
-    private const char PromptBoxMark = '❯';
+    private readonly PromptBoxWatch _box = new();
     private bool _boxSeen;
 
     /// <summary>The shell, once it runs: what the command is typed into, and the answers go to.</summary>
@@ -108,7 +107,7 @@ internal sealed class EarlyShell(string command, string versionReply, int column
             seen = _tail + data;
             _tail = seen[^Math.Min(TailLength, seen.Length)..];
             taken = _output is not null;
-            if (_typed && !_boxSeen && data.Contains(PromptBoxMark))
+            if (_typed && !_boxSeen && _box.Sees(data))
             {
                 _boxSeen = true;
                 StartupLog.Mark($"shell {Name}: its agent's prompt box drawn{(taken ? "" : " (before the page took it)")}");

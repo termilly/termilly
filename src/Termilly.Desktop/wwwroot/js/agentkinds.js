@@ -4,7 +4,7 @@
 // only where its entry says it has it. What an agent lacks is left out, never done Claude Code's way. The host knows it by
 // the same id (AgentDefinitions in ../Shared/AgentDefinitions.cs).
 
-import { AGENT_KIND, PROFILE_ICON } from './constants.js';
+import { AGENT_KIND, CLAUDE_PROMPT_BOX, PROFILE_ICON } from './constants.js';
 import { MINUTE_MS } from './util.js';
 
 /**
@@ -41,8 +41,8 @@ import { MINUTE_MS } from './util.js';
  * @property {boolean} [readyAtInput] whether a stable input mark suffices even while the rest of the screen updates
  * @property {string | null} inputMark what its input line starts with once it reads a prompt (Codex's ›), for an agent
  *   whose hooks don't report its start: until that line shows, a line typed into it can be lost
- * @property {string | null} promptBox what starts the row of its input box (Claude Code's ❯), for an agent that draws one:
- *   a resumed session is back once that shows, before its hooks report in (seconds later while several agents start)
+ * @property {{ marks: string, drawn: RegExp } | null} promptBox its input box, for an agent that draws one: what its row
+ *   starts with (any character of marks), and how it looks in the output as it's drawn (ClaudePromptBox in C#): a resumed session is back once that shows, before its hooks report in (seconds later while several agents start)
  * @property {boolean} enterAfterQuiet whether Enter typed after a text must wait for its screen to settle: Codex takes
  *   fast typing for a paste, and an Enter arriving while a long one is still going in becomes a new line in it
  * @property {{ keys: string[], name: string }} interrupt what stops it while it works, typed one key at a time
@@ -99,7 +99,7 @@ const BASICS = Object.freeze({
 export const AGENTS = Object.freeze({
   [AGENT_KIND.claude]: {
     name: AGENT_KIND.claudeName, short: 'Claude', icon: PROFILE_ICON.claude, program: AGENT_KIND.claude,
-    resume: session => `claude --resume ${session}`, exit: '/exit', hookAtStart: true, inputMark: null, promptBox: '❯', enterAfterQuiet: false,
+    resume: session => `claude --resume ${session}`, exit: '/exit', hookAtStart: true, inputMark: null, promptBox: { marks: CLAUDE_PROMPT_BOX.marks, drawn: new RegExp(CLAUDE_PROMPT_BOX.drawn) }, enterAfterQuiet: false,
     interrupt: INTERRUPT.esc, status: null,
     usage: { setting: 'claudeUsage', statusLine: true, cacheWritten: true, turns: 'Replies' },
     // A refresh takes a tiny Haiku prompt, so not often.

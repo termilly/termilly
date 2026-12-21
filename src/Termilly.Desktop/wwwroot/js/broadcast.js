@@ -63,12 +63,13 @@ export const isCandidate = tab => candidates().includes(tab);
 export const isReceiving = tab => receivers().includes(tab);
 
 /**
- * Where input typed in `tab` goes: every receiver when `tab` is one of them, else just `tab`.
+ * Where input typed in `tab` goes: every receiver when `tab` is one of them, else just `tab`. Not one whose agent still
+ * resumes: it would land around the resume command and spoil it (resuming.js).
  * @param {Tab} tab
  */
 export function inputTargets(tab) {
   const all = receivers();
-  return all.includes(tab) ? all : [tab];
+  return all.includes(tab) ? all.filter(t => t === tab || !t.resuming) : [tab];
 }
 
 /**
