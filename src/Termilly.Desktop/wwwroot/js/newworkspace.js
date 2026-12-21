@@ -4,10 +4,11 @@
 
 import { state, WORKSPACE_COLORS, defaultProfile } from './store.js';
 import { modal, FORM_DIALOG } from './dialogs.js';
-import { newSourceForm, sourceHtml, worktreeRowsHtml, wireSource, folderOf, stopClone, worktreeChoice } from './newworkspacesource.js';
+import { newSourceForm, sourceHtml, worktreeRowsHtml, wireSource, worktreeChoice } from './newworkspacesource.js';
+import { folderOf, stopClone, mayClose, wireClone } from './newworkspaceclone.js';
 import { CREATE_LABEL, SOURCE } from './newworkspacerules.js';
 import { profileOptionsHtml } from './ui.js';
-import { createWorkspace, nameTaken, nameTakenMessage, MAX_WORKSPACE_NAME } from './workspaces.js';
+import { createWorkspace, nameTaken, nameTakenMessage, freeName, MAX_WORKSPACE_NAME } from './workspaces.js';
 import { moveTab } from './panes.js';
 import { probeFolder, offerLayout, applyLayout } from './layouts.js';
 import { field, find, targetOf } from './dom.js';
@@ -54,6 +55,7 @@ function newWorkspaceHtml(color, askStart) {
       <div class="dialog-field nw-colour">Colour
         ${swatchesHtml(color, SWATCH_COLORS)}
       </div>
+      <button class="btn" data-background data-no-enter hidden>Run in background</button>
       <button class="btn" data-cancel data-no-enter>Cancel</button>
       <button class="btn primary" data-ok>${CREATE_LABEL[SOURCE.folder]}</button>
     </div>`;
@@ -67,8 +69,12 @@ export function openNewWorkspace({ moveTab: tabToMove } = {}) {
   const color = WORKSPACE_COLORS[state.workspaces.length % WORKSPACE_COLORS.length];
   /** @type {NewWorkspaceForm} */
   const form = { color, startWith: START.tab, source: newSourceForm() };
+  /** @type {HTMLElement | null} */
+  let shownDialog = null;
   const closed = modal(FORM_DIALOG, newWorkspaceHtml(color, !tabToMove), (dialog, close) => {
+    shownDialog = dialog;
     wireChoices(dialog, form);
+    wireClone(dialog, form.source, close);
     const nameInput = field(dialog, '[name=name]');
     const nameError = find(dialog, '[data-name-error]');
     nameInput.addEventListener('input', () => {
@@ -85,13 +91,16 @@ export function openNewWorkspace({ moveTab: tabToMove } = {}) {
         nameInput.select();
         return;
       }
-      // A repository is cloned first: one that can't be leaves the dialog open, saying why.
+      // A repository is cloned first: one that can't be leaves the dialog open, saying why. One left to run in the
+      // background still makes its workspace once it's done.
       const cwd = await folderOf(dialog, form.source);
-      if (cwd !== null && dialog.isConnected) close(create(dialog, form, cwd, tabToMove));
+      if (cwd === null) return;
+      if (dialog.isConnected) close(create(dialog, form, cwd, tabToMove));
+      else create(dialog, form, cwd, tabToMove);
     };
     return { submit };
-  });
-  // Closed over a clone (Cancel, Escape): the clone ends with it, and leaves nothing.
+  }, { dismissable: () => !shownDialog || mayClose(shownDialog, form.source) });
+  // Closed over a clone (Cancel, Stop): the clone ends with it, and leaves nothing; Run in background leaves it running.
   closed.then(() => stopClone(form.source));
   return closed;
 }
@@ -146,15 +155,18 @@ function wireSwatches(dialog, form) {
  * @param {Tab} [tabToMove]
  */
 function create(dialog, form, cwd, tabToMove) {
+  const typed = field(dialog, '[name=name]').value;
   const ws = createWorkspace({
-    name: field(dialog, '[name=name]').value,
+    // Free when the dialog checked it; a clone that ran in the background may find it taken by now.
+    name: nameTaken(typed) ? freeName(typed) : typed,
     color: form.color,
     cwd,
     ...worktreeChoice(dialog, form.source),
     startWith: tabToMove ? START.empty : form.startWith,
     profile: /** @type {HTMLSelectElement | null} */ (dialog.querySelector('[name=profile]'))?.value,
   });
-  if (tabToMove) moveTab(tabToMove, ws.id);
+  // The tab to move may have closed while a clone ran in the background.
+  if (tabToMove && state.tabs.get(tabToMove.id) === tabToMove) moveTab(tabToMove, ws.id);
   // A project folder with its own .termilly.yml: offer its terminals instead of the one just opened.
   else if (ws.cwd) offerProjectLayout(ws);
   return ws;

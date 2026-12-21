@@ -50,3 +50,10 @@ test('"Agents work in" can pick worktrees for any folder; the branch row needs a
   // While a typed folder is looked at, neither shows, so neither flickers.
   assert.deepEqual(rows(SOURCE.folder, true, REPO_STATE.looking), { from: false, notARepo: false });
 });
+
+test('the depth is a whole number of commits, one at least', async () => {
+  const { depthOf } = await import('../../src/Termilly.Desktop/wwwroot/js/newworkspacerules.js');
+  assert.equal(depthOf('50'), 50);
+  assert.equal(depthOf(' 1 '), 1);
+  for (const bad of ['0', '-3', '2.5', '', 'abc', '2147483648']) assert.equal(depthOf(bad), null);
+});

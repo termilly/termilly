@@ -34,6 +34,9 @@ internal sealed record ProcessRequest(string File, IReadOnlyList<string> Argumen
     /// program is ended and what it wrote is the result (exit code 0). Its input stays open till then.
     /// </summary>
     public Func<byte[], bool>? DoneWhen { get; init; }
+
+    /// <summary>Each piece of error output as it is read, for a program that reports its progress there (git clone).</summary>
+    public Action<string>? OnError { get; init; }
 }
 
 /// <summary>How a program ended: its exit code, what it wrote, and what it wrote to stderr.</summary>
@@ -100,7 +103,7 @@ internal sealed class ProcessRunner : IProcessRunner
         {
             process.StandardInput.Close();
         }
-        var error = ReadErrorAsync(process.StandardError, MaxErrorChars);
+        var error = ReadErrorAsync(process.StandardError, MaxErrorChars, request.OnError);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel);
         timeout.CancelAfter(request.Timeout);
         try
@@ -195,13 +198,14 @@ internal sealed class ProcessRunner : IProcessRunner
     /// A program's error output, its first <paramref name="maxChars"/> characters: the rest is read and dropped, so a
     /// program writing errors without end neither fills memory nor stops on a full pipe.
     /// </summary>
-    internal static async Task<string> ReadErrorAsync(TextReader stderr, int maxChars)
+    internal static async Task<string> ReadErrorAsync(TextReader stderr, int maxChars, Action<string>? onRead = null)
     {
         var kept = new StringBuilder();
         var buffer = new char[ReadBuffer];
         int read;
         while ((read = await stderr.ReadAsync(buffer, CancellationToken.None).ConfigureAwait(false)) > 0)
         {
+            onRead?.Invoke(new string(buffer, 0, read));
             var room = maxChars - kept.Length;
             if (room > 0)
             {

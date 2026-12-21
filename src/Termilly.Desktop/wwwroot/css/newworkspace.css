@@ -1,0 +1,38 @@
+/* New workspace (js/newworkspace.js): where its folder comes from, the clone's rows and the clone while it runs. */
+/* New workspace: where its folder comes from, and the note while a repository is cloned. */
+.nw-source { margin-bottom: 2px; }
+/* Colour sits left of Cancel and Create, its swatches on the buttons' line. */
+.nw-actions { align-items: flex-end; }
+.nw-actions .nw-colour { margin: 0 auto 0 0; }
+/* The buttons' bottom meets the picked swatch's ring, which sits 4px below the swatches. */
+.nw-actions > .btn { margin-bottom: -4px; }
+/* Run in background shows only while a clone runs. */
+.nw-actions > .btn[hidden] { display: none; }
+/* Clone into: the folder the clone makes in it, or that it is there already (js/newworkspacesource.js). */
+.nw-into { color: var(--faint); font-size: var(--body-size); letter-spacing: 0; text-transform: none; overflow-wrap: anywhere; }
+.nw-into:empty { display: none; }
+.nw-into b { color: var(--text); font-weight: 600; }
+.nw-into.taken { color: var(--danger); }
+/* Depth: the switch, what it does, and how many commits once it's on. */
+.nw-depth { align-items: center; gap: 10px; }
+.nw-depth-text { display: flex; flex: 1; flex-direction: column; color: var(--text); font-size: var(--title-size); letter-spacing: 0; text-transform: none; }
+.nw-depth-text small { color: var(--faint); font-size: var(--body-size); }
+.field-row .field.nw-depth-count { flex: none; width: 72px; text-align: center; }
+.nw-depth-count[hidden] { display: none; }
+/* A clone under way (js/newworkspaceclone.js): its step, figures and bar, then the steps; Escape's note; the question
+   before stopping, over the dialog. */
+.nw-progress { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); font-size: var(--title-size); }
+.nw-progress[hidden] { display: none; }
+.nw-progress-top { display: flex; justify-content: space-between; gap: 8px; }
+.nw-progress-top span { color: var(--muted); font-variant-numeric: tabular-nums; }
+.nw-steps { display: flex; gap: 12px; color: var(--faint); font-size: var(--body-size); }
+.nw-steps .done { color: var(--muted); }
+.nw-steps .now { color: var(--text); }
+.nw-esc-note { margin: 8px 0 0; color: var(--attention); font-size: var(--body-size); }
+.nw-esc-note[hidden] { display: none; }
+.dialog.new-workspace { position: relative; }
+.nw-stop { position: absolute; top: 50%; left: 50%; z-index: 1; width: 300px; padding: 16px; transform: translate(-50%, -50%); border: 1px solid var(--border-strong); border-radius: 12px; background: var(--raised); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3); }
+.nw-stop[hidden] { display: none; }
+/* Worktrees picked for a folder that is no repository yet. */
+.nw-no-repo { margin: 6px 0 0; color: var(--attention); font-size: var(--body-size); line-height: 1.5; }
+.nw-no-repo[hidden] { display: none; }

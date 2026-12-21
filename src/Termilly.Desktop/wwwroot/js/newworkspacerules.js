@@ -9,7 +9,28 @@ export const SOURCE_LABEL = Object.freeze({ [SOURCE.folder]: 'A folder on this c
 
 /** The create button's words, by source, and while a clone runs. */
 export const CREATE_LABEL = Object.freeze({ [SOURCE.folder]: 'Create workspace', [SOURCE.clone]: 'Clone and create' });
-export const CLONING = 'Cloning…';
+/**
+ * What New workspace knows of the folder: source: SOURCE; workIn: WORKS_IN (js/worksinrules.js); repo: REPO_STATE, of the folder or address
+ * named; cloning: the folder a clone is going into; background: the dialog closed and left it running; taken: the
+ * folder it would go into has files; parent: where clones go; named: the name the dialog itself gave, which the next
+ * address may replace.
+ * @typedef {{ source: string, workIn: string, repo: string, cloning: string | null, background: boolean, taken: boolean, parent: string, named: string }} SourceForm
+ */
+
+/** The Depth switch: only the last commits come (git clone --depth), how many at first. */
+export const DEPTH_LABEL = 'Only recent commits';
+export const DEFAULT_DEPTH = 50;
+/** The most commits a depth asks for: more is the whole history anyway, and the host reads it as a 32-bit number. */
+export const MAX_DEPTH = 1000000;
+
+/**
+ * The depth a typed number asks for: a whole number of commits, one at least; null for anything else.
+ * @param {string} text
+ */
+export function depthOf(text) {
+  const n = Number(text.trim());
+  return text.trim() && Number.isInteger(n) && n >= 1 && n <= MAX_DEPTH ? n : null;
+}
 
 /** What a repository's address ends in, which its name doesn't. */
 const GIT_END = /\.git$/i;

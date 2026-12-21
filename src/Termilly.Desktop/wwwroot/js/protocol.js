@@ -368,6 +368,7 @@ export const HOST = Object.freeze({
   remoteInstall: 'remote:install',
   remoteRemove: 'remote:remove',
   replay: 'replay',
+  repoCloneProgress: 'repo:cloneProgress',
   repoReply: 'repo:reply',
   repoguidesFound: 'repoguides:found',
   repoguidesSaved: 'repoguides:saved',
@@ -613,7 +614,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ id?: string }} Page_remoteInstall */
 /** @typedef {{ id?: string }} Page_remoteRemove */
 /** @typedef {{ requestId?: string|null, url?: string|null }} Page_repoBranches */
-/** @typedef {{ requestId?: string|null, url?: string|null, into?: string|null }} Page_repoClone */
+/** @typedef {{ requestId?: string|null, url?: string|null, into?: string|null, depth?: number|null }} Page_repoClone */
 /** @typedef {{ into?: string|null }} Page_repoCloneStop */
 /** @typedef {{ requestId?: string|null, folder?: string|null }} Page_repoFolder */
 /** @typedef {{ requestId?: string|null, folder?: string|null }} Page_repoguidesGet */
@@ -830,8 +831,9 @@ export const HOST = Object.freeze({
 /** @typedef {Host_remoteInstall_0|Host_remoteInstall_1} Host_remoteInstall */
 /** @typedef {{ id: string, command: string }} Host_remoteRemove */
 /** @typedef {{ id: string, data: string }} Host_replay */
+/** @typedef {{ into: string, line: string }} Host_repoCloneProgress */
 /** @typedef {{ requestId: string|null, default: string|null, branches: Array<string>, ok: boolean }} Host_repoReply_0 */
-/** @typedef {{ requestId: string|null, isRepo: boolean, current: string|null, branches: Array<string>, home: string, ok: boolean }} Host_repoReply_1 */
+/** @typedef {{ requestId: string|null, isRepo: boolean, current: string|null, branches: Array<string>, home: string, taken: boolean, ok: boolean }} Host_repoReply_1 */
 /** @typedef {{ requestId: string|null, path: string, ok: boolean }} Host_repoReply_2 */
 /** @typedef {{ requestId: string|null, message: string, stopped?: boolean, ok: boolean }} Host_repoReply_3 */
 /** @typedef {Host_repoReply_0|Host_repoReply_1|Host_repoReply_2|Host_repoReply_3} Host_repoReply */
@@ -1275,6 +1277,7 @@ export const HOST = Object.freeze({
  *   'remote:install': Host_remoteInstall,
  *   'remote:remove': Host_remoteRemove,
  *   'replay': Host_replay,
+ *   'repo:cloneProgress': Host_repoCloneProgress,
  *   'repo:reply': Host_repoReply,
  *   'repoguides:found': Host_repoguidesFound,
  *   'repoguides:saved': Host_repoguidesSaved,

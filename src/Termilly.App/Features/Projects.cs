@@ -446,19 +446,21 @@ internal sealed class RepoHandler(PageChannel page, RepoClone repos) : IMessageH
         router.On<FromPage.RepoFolder>(m => Answer(m.RequestId, () =>
         {
             var found = repos.Folder(m.Folder ?? "");
-            page.Post(new ToPage.RepoFolderInfo(m.RequestId, found.IsRepo, found.Current, found.Branches, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)));
+            page.Post(new ToPage.RepoFolderInfo(m.RequestId, found.IsRepo, found.Current, found.Branches, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), RepoClone.Taken(m.Folder ?? "")));
         }));
         // Started here, not on a worker: a Stop that follows at once finds it running.
         router.On<FromPage.RepoClone>(m => _ = CloneAsync(m));
         router.On<FromPage.RepoCloneStop>(m => repos.Stop(m.Into ?? ""));
     }
 
-    /// <summary>Clones, and answers with the folder, or why not.</summary>
+    /// <summary>Clones, saying how far it got as git does, and answers with the folder, or why not.</summary>
     private async Task CloneAsync(FromPage.RepoClone m)
     {
+        var into = m.Into ?? "";
         try
         {
-            page.Post(new ToPage.RepoCloned(m.RequestId, await repos.CloneAsync(m.Url ?? "", m.Into ?? "").ConfigureAwait(false)));
+            var cloned = await repos.CloneAsync(m.Url ?? "", into, CloneDepth.From(m.Depth), line => page.Post(new ToPage.RepoCloneProgress(into, line))).ConfigureAwait(false);
+            page.Post(new ToPage.RepoCloned(m.RequestId, cloned));
         }
         catch (OperationCanceledException)
         {

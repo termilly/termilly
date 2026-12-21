@@ -75,11 +75,58 @@ public sealed class RepoCloneTests : IDisposable
     public async Task ACloneThatFailsLeavesNothingAndAFolderWithFilesIsRefused()
     {
         var into = Path.Combine(_root, "copy");
-        await Assert.ThrowsAsync<IOException>(() => _repos.CloneAsync(Path.Combine(_root, "nothing"), into));
+        var failed = await Assert.ThrowsAsync<IOException>(() => _repos.CloneAsync(Path.Combine(_root, "nothing"), into));
         Assert.False(Directory.Exists(into));
+        // The reason is git's error, not its first line of progress.
+        Assert.DoesNotContain("Cloning into", failed.Message, StringComparison.Ordinal);
         await Assert.ThrowsAsync<IOException>(() => _repos.CloneAsync(Source, Source));
         await Assert.ThrowsAsync<IOException>(() => _repos.CloneAsync(Source, "relative"));
         Assert.True(File.Exists(Path.Combine(Source, "a.txt")));
+    }
+
+    [Fact]
+    public async Task AShallowCloneGetsOnlyTheLastCommitsAndSaysHowFarItGot()
+    {
+        File.WriteAllText(Path.Combine(Source, "a.txt"), "two\n");
+        Git(Source, "commit", "-q", "-am", "second");
+        var lines = new List<string>();
+        // A local path clones without the pack protocol, which ignores --depth: file:// goes through it.
+        var copy = await _repos.CloneAsync(new Uri(Source).AbsoluteUri, Path.Combine(_root, "copy"), new CloneDepth(1), lines.Add);
+        Assert.Equal("1", Git(copy, "rev-list", "--count", "HEAD").Trim());
+        Assert.Contains(lines, l => l.StartsWith("Cloning into", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void TheDepthGoesBeforeTheAddressAndIsOneCommitAtLeast()
+    {
+        Assert.Equal(["clone", "--progress", "--depth", "50", "--", "url", "dir"], RepoClone.CloneArguments("url", "dir", new CloneDepth(50)));
+        Assert.Equal(["clone", "--progress", "--", "url", "dir"], RepoClone.CloneArguments("url", "dir", null));
+        Assert.Throws<IOException>(() => new CloneDepth(0));
+        Assert.Null(CloneDepth.From(null));
+    }
+
+    [Fact]
+    public void GitsProgressIsCutIntoWholeLines()
+    {
+        var lines = new List<string>();
+        var progress = new ProgressLines(lines.Add);
+        progress.Add("Cloning into 'x'...\nReceiving objects:  10% (1/");
+        progress.Add("10)\rReceiving objects:  20% (2/10)\r\n  \r");
+        Assert.Equal(["Cloning into 'x'...", "Receiving objects:  10% (1/10)", "Receiving objects:  20% (2/10)"], lines);
+        // A line that never ends is kept only up to its limit.
+        progress.Add(new string('x', ProgressLines.MaxLine * 3));
+        progress.Add("\n");
+        Assert.Equal(ProgressLines.MaxLine, lines[^1].Length);
+    }
+
+    [Fact]
+    public void AFolderWithFilesIsTakenAndAnEmptyOrMissingOneIsNot()
+    {
+        Assert.True(RepoClone.Taken(Source));
+        Assert.False(RepoClone.Taken(Path.Combine(_root, "nothing")));
+        Directory.CreateDirectory(Path.Combine(_root, "empty"));
+        Assert.False(RepoClone.Taken(Path.Combine(_root, "empty")));
+        Assert.False(RepoClone.Taken("relative"));
     }
 
     [Fact]

@@ -338,3 +338,16 @@ button.sb-item:hover, button.sb-item.open { background: var(--hover); color: var
 .cv-pick { display: flex; align-items: baseline; gap: 10px; padding: 4px 8px; border-radius: 5px; color: var(--text); font: .96em var(--cv-font); cursor: default; }
 .cv-pick.on, .cv-pick:hover { background: var(--pressed); }
 .cv-pick small { overflow: hidden; color: var(--faint); font: .92em var(--cv-font); white-space: nowrap; text-overflow: ellipsis; }
+/* Clones under way (js/clonebar.js): in the window's bar and a cloning terminal's, and their list. */
+.sb-item.sb-clone { color: var(--accent); }
+.sb-item.sb-clone.done { color: var(--ok); }
+.sb-item.sb-clone.failed { color: var(--danger); }
+.sb-clone .cu-meter { width: 40px; }
+.popover.cl-pop { width: 300px; padding: 4px; font-size: var(--body-size); }
+.cl-row { display: flex; flex-direction: column; gap: 6px; padding: 8px; }
+.cl-row + .cl-row { border-top: 1px solid var(--border); }
+.cl-top, .cl-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.cl-top span, .cl-foot span { color: var(--muted); }
+.cl-foot span { overflow: hidden; color: var(--faint); text-overflow: ellipsis; white-space: nowrap; }
+.cl-error { margin: 0; color: var(--danger); }
+.cl-none { margin: 8px; color: var(--muted); }

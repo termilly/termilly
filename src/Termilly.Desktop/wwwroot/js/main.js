@@ -110,6 +110,7 @@ import { openAttach } from './tmux.js';
 import { applySettings, toggleSettings, toggleTheme, settingEntries, openSetting } from './settings.js';
 import { updateHeader } from './header.js';
 import './statusbar.js';
+import './shellclones.js';
 import './planrefresh.js';
 import { beginRename } from './rename.js';
 import { closeByHand } from './closeterminal.js';

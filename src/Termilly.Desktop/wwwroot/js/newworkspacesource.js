@@ -4,36 +4,26 @@
 // agents work, this folder or each in a worktree of their own, and for a repository which branch those start from.
 
 import { PAGE } from './protocol.js';
-import { request, send } from './host.js';
+import { request } from './host.js';
 import { pickFolder } from './dialogs.js';
 import { dropdown } from './popups.js';
 import { escapeHtml } from './ui.js';
-import { field, find, targetOf, showError } from './dom.js';
+import { field, find, targetOf } from './dom.js';
 import { debounce } from './util.js';
 import { WORKS_IN, WORKSPACE_WORKS_IN_LABEL } from './worksinrules.js';
-import { SOURCE, SOURCE_LABEL, CREATE_LABEL, CLONING, REPO_STATE, NOT_A_REPO_YET, repoName, cloneInto, parentOf, startChoices, worktreeRows } from './newworkspacerules.js';
+import { SOURCE, SOURCE_LABEL, CREATE_LABEL, REPO_STATE, NOT_A_REPO_YET, DEPTH_LABEL, DEFAULT_DEPTH, MAX_DEPTH, repoName, startChoices, worktreeRows } from './newworkspacerules.js';
+import { cloneHtml, cloneTarget, lastParent, lastDepth } from './newworkspaceclone.js';
 
-/**
- * What the dialog knows of the folder: source: SOURCE; workIn: WORKS_IN; repo: REPO_STATE, of the folder or address
- * named; cloning: the folder a clone is going into; parent: where clones go; named: the name the dialog itself gave,
- * which the next address may replace.
- * @typedef {{ source: string, workIn: string, repo: string, cloning: string | null, parent: string, named: string }} SourceForm
- */
+/** @typedef {import('./newworkspacerules.js').SourceForm} SourceForm */
 
-/** Where the last clone went: the next one is offered beside it. */
-const PARENT_KEY = 'termilly.cloneParent';
 /** How long after the last key a folder or an address is looked at, in ms: an address is asked over the network. */
 const FOLDER_PAUSE_MS = 250;
 const ADDRESS_PAUSE_MS = 600;
-/** The mark on "Clone into" once the user typed there: an address no longer changes it. */
-const TYPED = 'yes';
+/** The mark on "Clone into"'s line when the folder the clone makes is there already. */
+const TAKEN = 'taken';
 
 /** @returns {SourceForm} */
-export const newSourceForm = () => ({ source: SOURCE.folder, workIn: WORKS_IN.folder, repo: REPO_STATE.looking, cloning: null, parent: lastParent(), named: '' });
-
-function lastParent() {
-  try { return localStorage.getItem(PARENT_KEY) ?? ''; } catch { return ''; }
-}
+export const newSourceForm = () => ({ source: SOURCE.folder, workIn: WORKS_IN.folder, repo: REPO_STATE.looking, cloning: null, background: false, taken: false, parent: lastParent(), named: '' });
 
 /** @param {Record<string, string>} labels @param {string} on @param {string} attr */
 const segHtml = (labels, on, attr) => `<span class="seg" ${attr}>${Object.entries(labels).map(([value, label]) =>
@@ -56,7 +46,15 @@ export const sourceHtml = () => `
         <input class="field" name="into" spellcheck="false">
         <button class="btn" data-browse-into data-no-enter>Browse</button>
       </span>
-    </label>`;
+      <span class="nw-into" data-into-hint></span>
+    </label>
+    <div class="dialog-field" data-for="${SOURCE.clone}" hidden>Depth
+      <span class="field-row nw-depth">
+        <button type="button" class="switch" role="switch" aria-checked="false" data-depth-on data-no-enter aria-label="${DEPTH_LABEL}"><span></span></button>
+        <span class="nw-depth-text">${DEPTH_LABEL}<small>Faster for big repositories</small></span>
+        <input class="field nw-depth-count" name="depth" type="number" min="1" max="${MAX_DEPTH}" step="1" value="${lastDepth() ?? DEFAULT_DEPTH}" aria-label="Commits" hidden>
+      </span>
+    </div>`;
 
 /** Where the workspace's agents work, for any folder; the branch their worktrees start from, for a repository. */
 export const worktreeRowsHtml = () => `
@@ -67,7 +65,7 @@ export const worktreeRowsHtml = () => `
     <label class="dialog-field" data-from hidden>Worktrees start from
       <select class="field" name="from" aria-label="Worktrees start from"></select>
     </label>
-    <p class="nw-cloning" data-cloning role="status" hidden><span class="busy-spin" aria-hidden="true"></span>${CLONING}</p>
+    ${cloneHtml()}
     <p class="dialog-error" data-source-error hidden></p>`;
 
 /**
@@ -116,19 +114,37 @@ async function look(dialog, form) {
 }
 
 /**
- * An address was typed: the clone's folder and the workspace's name follow it, while they are the dialog's own.
+ * An address was typed: the workspace's name follows it, while it is the dialog's own.
  * @param {HTMLElement} dialog
  * @param {SourceForm} form
  */
 function follow(dialog, form) {
   const url = field(dialog, '[name=url]').value;
-  const into = field(dialog, '[name=into]');
-  if (!into.dataset.typed) into.value = cloneInto(form.parent, url);
   const name = field(dialog, '[name=name]');
   if (!name.value.trim() || name.value === form.named) {
     form.named = repoName(url);
     name.value = form.named;
   }
+}
+
+/**
+ * The folder the clone makes, under "Clone into": the repository's name in the folder named. It must not be there
+ * with files in it; git makes it.
+ * @param {HTMLElement} dialog
+ * @param {SourceForm} form
+ */
+async function showTarget(dialog, form) {
+  const hint = find(dialog, '[data-into-hint]');
+  const target = cloneTarget(dialog);
+  form.taken = false;
+  hint.classList.remove(TAKEN);
+  hint.innerHTML = target ? `Makes <b>${escapeHtml(target)}</b>` : '';
+  if (!target) return;
+  const found = await request(PAGE.repoFolder, { folder: target });
+  if (!dialog.isConnected || cloneTarget(dialog) !== target || !found.ok || !found.taken) return;
+  form.taken = true;
+  hint.classList.add(TAKEN);
+  hint.textContent = `${target} is there already.`;
 }
 
 /**
@@ -143,8 +159,45 @@ function setSource(dialog, form, source) {
   for (const row of /** @type {NodeListOf<HTMLElement>} */ (dialog.querySelectorAll('[data-for]'))) row.hidden = row.dataset.for !== source;
   find(dialog, '[data-ok]').textContent = CREATE_LABEL[/** @type {keyof typeof CREATE_LABEL} */ (source)];
   find(dialog, '[data-source-error]').hidden = true;
+  const into = field(dialog, '[name=into]');
+  if (source === SOURCE.clone && !into.value) into.value = form.parent;
   field(dialog, source === SOURCE.clone ? '[name=url]' : '[name=cwd]').focus();
   look(dialog, form);
+}
+
+/**
+ * The depth switch: the number of commits shows while it is on.
+ * @param {HTMLElement} dialog
+ */
+function wireDepth(dialog) {
+  const on = find(dialog, '[data-depth-on]');
+  on.addEventListener('click', () => {
+    const now = on.getAttribute('aria-checked') !== String(true);
+    on.setAttribute('aria-checked', String(now));
+    const count = field(dialog, '[name=depth]');
+    count.hidden = !now;
+    if (now) count.focus();
+  });
+}
+
+/**
+ * "Clone into" and its Browse: the folder the clone makes is shown as either changes. Gives what looks at it again,
+ * for a new address.
+ * @param {HTMLElement} dialog
+ * @param {SourceForm} form
+ */
+function wireInto(dialog, form) {
+  const into = field(dialog, '[name=into]');
+  const lookAtTarget = debounce(() => showTarget(dialog, form), FOLDER_PAUSE_MS);
+  find(dialog, '[data-browse-into]').addEventListener('click', async () => {
+    // The folder picked is the one the repository's own folder is made in.
+    const path = await pickFolder(into.value || form.parent);
+    if (!path) return;
+    into.value = path;
+    showTarget(dialog, form);
+  });
+  into.addEventListener('input', lookAtTarget);
+  return lookAtTarget;
 }
 
 /**
@@ -155,7 +208,11 @@ function setSource(dialog, form, source) {
 export function wireSource(dialog, form) {
   const cwd = field(dialog, '[name=cwd]'), url = field(dialog, '[name=url]'), into = field(dialog, '[name=into]');
   // The folder clones go in the first time: the user's own.
-  if (!form.parent) request(PAGE.repoFolder, { folder: '' }).then(m => { if (m.ok && !form.parent) form.parent = m.home; });
+  if (!form.parent) request(PAGE.repoFolder, { folder: '' }).then(m => {
+    if (!m.ok || form.parent) return;
+    form.parent = m.home;
+    if (!into.value) into.value = m.home;
+  });
   find(dialog, '[data-source]').addEventListener('click', e => {
     const source = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-value]'))?.dataset.value;
     if (source && source !== form.source && !form.cloning) setSource(dialog, form, source);
@@ -167,14 +224,7 @@ export function wireSource(dialog, form) {
     showRepo(dialog, form, undefined);
     look(dialog, form);
   });
-  find(dialog, '[data-browse-into]').addEventListener('click', async () => {
-    const path = await pickFolder(parentOf(into.value) || form.parent);
-    if (!path) return;
-    // The folder picked is the one clones go in: the repository's own folder is made inside it.
-    form.parent = path;
-    delete into.dataset.typed;
-    follow(dialog, form);
-  });
+  const lookAtTarget = wireInto(dialog, form);
   // What was shown is of the folder or address before: gone until the new one answers, so it can't be created with.
   const lookAtFolder = debounce(() => look(dialog, form), FOLDER_PAUSE_MS);
   cwd.addEventListener('input', () => {
@@ -186,8 +236,9 @@ export function wireSource(dialog, form) {
     showRepo(dialog, form, undefined);
     follow(dialog, form);
     lookAtAddress();
+    lookAtTarget();
   });
-  into.addEventListener('input', () => { into.dataset.typed = TYPED; });
+  wireDepth(dialog);
   find(dialog, '[data-work-in]').addEventListener('click', e => {
     const place = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-value]'))?.dataset.value;
     if (!place) return;
@@ -197,52 +248,6 @@ export function wireSource(dialog, form) {
   });
   // The folder the dialog starts on (none: the user's own) is looked at too, so worktrees picked for it say what happens.
   look(dialog, form);
-}
-
-/**
- * Shows that a clone runs: the note, the button's words, and nothing to change meanwhile.
- * @param {HTMLElement} dialog
- * @param {SourceForm} form
- * @param {string | null} into the folder it goes into; null once it ended
- */
-function showCloning(dialog, form, into) {
-  form.cloning = into;
-  find(dialog, '[data-cloning]').hidden = !into;
-  const ok = /** @type {HTMLButtonElement} */ (find(dialog, '[data-ok]'));
-  ok.disabled = !!into;
-  ok.textContent = into ? CLONING : CREATE_LABEL[SOURCE.clone];
-  for (const name of ['url', 'into']) field(dialog, `[name=${name}]`).disabled = !!into;
-}
-
-/**
- * The workspace's folder: the one typed, or the one the repository was cloned into just now. Null when a clone was
- * needed and didn't happen: the dialog says why, and stays.
- * @param {HTMLElement} dialog
- * @param {SourceForm} form
- * @returns {Promise<string | null>}
- */
-export async function folderOf(dialog, form) {
-  if (form.source !== SOURCE.clone) return field(dialog, '[name=cwd]').value;
-  const error = find(dialog, '[data-source-error]');
-  const url = field(dialog, '[name=url]'), into = field(dialog, '[name=into]');
-  error.hidden = true;
-  if (!url.value.trim()) return url.focus(), null;
-  if (!into.value.trim()) return into.focus(), null;
-  showCloning(dialog, form, into.value.trim());
-  const cloned = await request(PAGE.repoClone, { url: url.value.trim(), into: into.value.trim() });
-  if (!dialog.isConnected) return null; // cancelled meanwhile: stopClone ended it
-  showCloning(dialog, form, null);
-  if (!cloned.ok) return showError(error, `It could not be cloned: ${cloned.message}`), null;
-  try { localStorage.setItem(PARENT_KEY, parentOf(cloned.path)); } catch { /* a convenience only */ }
-  return cloned.path;
-}
-
-/**
- * Ends the clone the dialog started, when it was closed over one.
- * @param {SourceForm} form
- */
-export function stopClone(form) {
-  if (form.cloning) send(PAGE.repoCloneStop, { into: form.cloning });
 }
 
 /**

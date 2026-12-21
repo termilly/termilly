@@ -2,7 +2,7 @@
 // The window's status bar, under everything (Settings › Terminal › Status bar): what every terminal's bar used to
 // repeat, said once. Termilly's logo (a menu: Settings, the website's pages, the update check), its version, how many
 // agents work and wait for you, each agent's plan limits (the account signed in on this PC), and on the right the
-// repository and branch of the workspace on screen, which opens the branch picker, then the app's zoom between - and +.
+// clones under way (js/clonebar.js), the repository and branch of the workspace on screen, which opens the branch picker, then the app's zoom between - and +.
 // A terminal's own bar (statusbar.js) keeps what is its own.
 
 import { state, on, emit, runningAgent, isRemote, EVENTS } from './store.js';
@@ -27,6 +27,7 @@ import { AGENT_KIND } from './constants.js';
 import { windowBarShown } from './statusbarrules.js';
 import { zoomStepsHtml, zoomOf } from './zoomrules.js';
 import { ZOOM_CONTROLS } from './zoomsteps.js';
+import { windowClonesHtml, openCloneList, CLONES_ITEM } from './clonebar.js';
 
 const bar = byId('window-statusbar');
 
@@ -115,7 +116,7 @@ function update() {
   const { repo, base } = shownWindowRepo();
   setHtmlIfChanged(bar, APP_BUTTON + (version ? `<span class="sb-item sb-version" title="${escapeHtml(`Termilly ${version}`)}">${escapeHtml(version)}</span>` : '')
     + countsHtml() + LIMIT_AGENTS.map(limitsHtml).join('')
-    + `<span class="sb-fill"></span>${repo ? (base ? worktreeHtml(repo, base) : repoHtml(repo)) : ''}${zoomHtml()}`);
+    + `<span class="sb-fill"></span>${windowClonesHtml()}${repo ? (base ? worktreeHtml(repo, base) : repoHtml(repo)) : ''}${zoomHtml()}`);
   // The keyboard stays on the zoom button it was on, drawn anew with the new percentage: Enter goes on stepping.
   if (inUse && !zoomControlInUse()) /** @type {HTMLElement | null} */ (bar.querySelector(inUse))?.focus();
   // The new version's notice follows the running version (or the logo, until the version is known).
@@ -127,6 +128,7 @@ bar.addEventListener('click', e => {
   if (!item) return;
   if (item.dataset.sb === APP_ITEM) return void openAppMenu(item);
   if (item.dataset.sb === BRANCH_ITEM) return void openBranchPicker(null, item, shownRepo());
+  if (item.dataset.sb === CLONES_ITEM) return void openCloneList(item);
   const kind = /** @type {HTMLElement | null} */ (item.closest('[data-kind]'))?.dataset.kind;
   // The details of a terminal on the same account as the bar's figures, so the two agree.
   const tab = kind ? [...state.tabs.values()].find(t => !t.virtual && runningAgent(t) === kind && planLimits(kind, t) === planLimits(kind, null)) : undefined;
@@ -150,5 +152,6 @@ on(EVENTS.planChanged, later);
 on(EVENTS.claudeUsage, later);
 on(EVENTS.settings, later);
 on(EVENTS.computers, later); // a paired computer's terminals started or stopped working
+on(EVENTS.clones, later); // a clone started, got further or ended
 watchNotes(later); // what needs you, as the notification center counts it
 onUpdateStatus(later);

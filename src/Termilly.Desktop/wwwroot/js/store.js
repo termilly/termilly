@@ -284,6 +284,8 @@ export const EVENTS = Object.freeze({
   backdrop: 'backdrop',
   changes: 'changes',
   claudeUsage: 'claudeUsage',
+  /** A clone started, got further or ended (js/clones.js): the status bars and New workspace show it. */
+  clones: 'clones',
   commandEnding: 'commandEnding',
   commandStarted: 'commandStarted',
   /** A terminal's shell moved to another folder (OSC 7): tab.cwd. */
