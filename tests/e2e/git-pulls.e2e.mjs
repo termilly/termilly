@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { startApp } from './harness.mjs';
 import { makeRepo } from './repo.mjs';
-import { openGit, tab, clickText, confirm, until } from './gitsteps.mjs';
+import { openGit, tab, confirm, until } from './gitsteps.mjs';
 
 const ROW = '.gw-list .gw-pull-row';
 const NUMBER = 71;
