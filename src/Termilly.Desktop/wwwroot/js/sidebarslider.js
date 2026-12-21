@@ -1,0 +1,224 @@
+// @ts-check
+// The sidebar as two sliders (Settings › Appearance › Layout): one row moves between computers, the row under it between
+// that computer's workspaces, and only the open workspace's terminals are listed. Each row's name opens its list. Off,
+// the sidebar lists every workspace (js/sidebar.js). What is open is always the workspace in front, so the arrows and
+// the lists switch workspaces; each computer goes back to the workspace last open there.
+
+import { state, wsById, tabsOf } from './store.js';
+import { showMenu, SEPARATOR } from './popups.js';
+import { escapeHtml, cssColor, ICONS } from './ui.js';
+import { switchWorkspace } from './panes.js';
+import { THIS_PC, thisKind, machineIcon } from './machines.js';
+import { needsYou, rowHint } from './dock.js';
+import { workspaceSwatch } from './workspacelist.js';
+import { showsWorkspaceDots } from './workspacelook.js';
+import { addComputer } from './addcomputer.js';
+import { newWorkspaceRow } from './newworkspace.js';
+import { sliderComputers, offlineRows, remoteRowsHtml, showThere, openComputerMenu, openWorkspaceMenuThere } from './remotepc.js';
+import { keepsTab, keepsRemote, sidebarFilter } from './sidebarfilter.js';
+import { isFiltering } from './sidebarfilterrules.js';
+import { targetOf } from './dom.js';
+
+/** @typedef {import('./remotepc.js').SliderComputer} SliderComputer */
+/** @typedef {import('./remotepc.js').SliderWorkspace} SliderWorkspace */
+/**
+ * What the sidebar draws for this PC's workspaces: the mark after a name, and the open one's terminals and team runs.
+ * @typedef {{ mark: (ws: Workspace) => string, pane: (ws: Workspace, tabs: Tab[]) => string }} LocalLook
+ */
+
+/** Which way an arrow moves. */
+const BACK = -1, FORTH = 1;
+/** What the sliders' buttons say they do (data-*). */
+const ATTR = Object.freeze({ computer: 'data-slide-pc', workspace: 'data-slide-ws', menu: 'data-slide-menu' });
+/** The lists the two names open. */
+const MENU = Object.freeze({ computer: 'pc', workspace: 'ws' });
+/** The pane slides in from the side it came from (css/sidebar.css). @param {number} dir */
+const slideFrom = dir => (dir === BACK ? 'from-left' : dir === FORTH ? 'from-right' : '');
+
+/** Whether the sidebar shows sliders. */
+export const slidersOn = () => !!state.settings.interface?.workspaceSlider;
+
+/** Each computer's workspace last open there, so going back to a computer opens it again. @type {Map<string, string>} */
+const lastOpen = new Map();
+/** Which way the last move went, for the pane's slide: used by the next drawing that has another workspace. */
+let moving = 0;
+/** The workspace the sliders last drew. */
+let drawnId = '';
+
+/** This PC as the sliders show it. @returns {SliderComputer} */
+const thisPc = () => ({
+  id: THIS_PC, name: 'This PC', icon: machineIcon(thisKind()), online: true,
+  workspaces: state.workspaces.map(ws => ({ id: ws.id, name: ws.name, color: ws.color, needs: tabsOf(ws).some(needsYou), hint: rowHint(ws), mark: '' })),
+});
+
+/** The computers the arrows go through: this PC, then the paired ones that can be reached. */
+const reachable = () => [thisPc(), ...sliderComputers().filter(c => c.online)];
+
+/**
+ * Where the workspace in front is: its computer and its place there (this PC's first when it's none of them).
+ * @param {SliderComputer[]} computers
+ */
+function whereNow(computers) {
+  const remote = state.remoteSpaces.find(w => w.id === state.activeId);
+  const pc = Math.max(0, remote ? computers.findIndex(c => c.id === remote.remote) : 0);
+  const id = remote ? remote.remoteWs : state.activeId;
+  return { pc, ws: Math.max(0, computers[pc].workspaces.findIndex(w => w.id === id)) };
+}
+
+/** @param {number} i @param {number} count */
+const wrap = (i, count) => (i + count) % count;
+/** @param {{ needs: boolean }[]} list */
+const anyNeeds = list => list.some(x => x.needs);
+
+/**
+ * An arrow; marked when something on its side needs the user.
+ * @param {string} attr @param {number} dir @param {string} noun @param {boolean} flagged @param {boolean} alone
+ */
+const arrowHtml = (attr, dir, noun, flagged, alone) => `<button class="side-btn sl-arrow${dir === BACK ? ' back' : ''}" ${attr}="${dir}" title="${dir === BACK ? 'Previous' : 'Next'} ${noun}"${alone ? ' disabled' : ''}>${ICONS.rowChevron}${flagged ? '<span class="sl-flag"></span>' : ''}</button>`;
+
+/**
+ * A slider's row: an arrow each side, the name that opens its list, and where it is in the list.
+ * @param {{ attr: string, noun: string, name: string, menu: string, data: string, title: string, at: number, list: { needs: boolean }[] }} row
+ */
+function barHtml({ attr, noun, name, menu, data, title, at, list }) {
+  const alone = list.length < 2;
+  return `<div class="sl-bar${menu === MENU.computer ? ' pc' : ''}">${arrowHtml(attr, BACK, noun, anyNeeds(list.slice(0, at)), alone)}
+    <button class="sl-picker" ${ATTR.menu}="${menu}" ${data} title="${escapeHtml(title)}">${name}<span class="sl-caret">${ICONS.rowChevron}</span></button>
+    <span class="sl-count">${at + 1} / ${list.length}</span>${arrowHtml(attr, FORTH, noun, anyNeeds(list.slice(at + 1)), alone)}</div>`;
+}
+
+/** @param {SliderComputer} c @param {number} at @param {SliderComputer[]} computers */
+const computerBarHtml = (c, at, computers) => barHtml({
+  attr: ATTR.computer, noun: 'computer', menu: MENU.computer, at, list: computers.map(x => ({ needs: anyNeeds(x.workspaces) })),
+  name: `<span class="mc-icon">${c.icon}</span><span class="mc-name">${escapeHtml(c.name)}</span>`,
+  data: c.id === THIS_PC ? 'data-machine' : `data-slide-computer="${escapeHtml(c.id)}"`, title: 'All computers',
+});
+
+/** @param {SliderComputer} c @param {SliderWorkspace} w @param {number} at */
+const workspaceBarHtml = (c, w, at) => barHtml({
+  attr: ATTR.workspace, noun: 'workspace', menu: MENU.workspace, at, list: c.workspaces,
+  name: `<span class="ws-dot" style="background:${cssColor(w.color)}"></span><span class="ws-name">${escapeHtml(w.name)}</span>${w.mark}`,
+  data: c.id === THIS_PC ? `data-ws="${escapeHtml(w.id)}"` : `data-slide-computer="${escapeHtml(c.id)}" data-slide-there="${escapeHtml(w.id)}"`,
+  title: c.id === THIS_PC ? 'All workspaces' : `All workspaces on ${c.name}`,
+});
+
+/**
+ * The open workspace's terminals: this PC's as the list draws them, another computer's as its tree does.
+ * @param {SliderComputer} c @param {LocalLook} look
+ */
+function paneHtml(c, look) {
+  const filtering = isFiltering(sidebarFilter());
+  const ws = wsById(state.activeId) ?? state.remoteSpaces.find(w => w.id === state.activeId);
+  if (!ws) return '';
+  const rows = c.id === THIS_PC ? look.pane(ws, filtering ? tabsOf(ws).filter(keepsTab) : tabsOf(ws)) : remoteRowsHtml(ws, filtering ? keepsRemote : null);
+  const from = ws.id !== drawnId ? slideFrom(moving) : '';
+  if (ws.id !== drawnId) moving = 0;
+  drawnId = ws.id;
+  const slide = from && state.settings.interface.workspaceAnimation ? ` ${from}` : '';
+  return `<div class="sl-pane${slide}" data-ws="${escapeHtml(ws.id)}"><div class="tab-tree">${rows}</div></div>`;
+}
+
+/**
+ * The sliders and the open workspace, for the sidebar's list: the computers' row only once one is paired.
+ * @param {LocalLook} look
+ */
+export function slidersHtml(look) {
+  const computers = reachable();
+  const at = whereNow(computers);
+  const c = computers[at.pc];
+  const w = c.workspaces[at.ws];
+  if (w) lastOpen.set(c.id, w.id);
+  // The mark after this PC's workspace's name is drawn as the list draws it.
+  const shown = w && c.id === THIS_PC ? { ...w, mark: look.mark(/** @type {Workspace} */ (wsById(w.id))) } : w;
+  const top = sliderComputers().length ? computerBarHtml(c, at.pc, computers) : '';
+  return `<div class="sl-sliders">${top}${shown ? workspaceBarHtml(c, shown, at.ws) : ''}</div>${shown ? paneHtml(c, look) : ''}`;
+}
+
+/**
+ * Opens one of a computer's workspaces: this PC's in front, another computer's as its Show here does.
+ * @param {SliderComputer} c @param {string} id @param {number} dir which way the pane slides in
+ */
+function openWorkspace(c, id, dir) {
+  moving = dir;
+  if (c.id === THIS_PC) switchWorkspace(id);
+  else showThere(c.id, id);
+}
+
+/** Opens a computer, at the workspace last open there. @param {SliderComputer} c @param {number} dir */
+function openComputer(c, dir) {
+  const id = c.workspaces.find(w => w.id === lastOpen.get(c.id))?.id ?? c.workspaces[0]?.id;
+  if (id) openWorkspace(c, id, dir);
+}
+
+/** @param {number} dir */
+function stepComputer(dir) {
+  const computers = reachable();
+  const from = whereNow(computers).pc;
+  // A computer with no workspaces has nothing to open: the arrows pass it.
+  for (let i = 1; i < computers.length; i++) {
+    const c = computers[wrap(from + dir * i, computers.length)];
+    if (c.workspaces.length) return openComputer(c, dir);
+  }
+}
+
+/** @param {number} dir */
+function stepWorkspace(dir) {
+  const computers = reachable();
+  const at = whereNow(computers);
+  const c = computers[at.pc];
+  if (c.workspaces.length > 1) openWorkspace(c, c.workspaces[wrap(at.ws + dir, c.workspaces.length)].id, dir);
+}
+
+/** Every computer, to open one; one that can't be reached greyed, then Add a computer. @param {HTMLElement} anchor */
+function showComputers(anchor) {
+  const computers = reachable();
+  const now = computers[whereNow(computers).pc];
+  showMenu([
+    ...computers.map((c, i) => ({
+      label: c.name, icon: c.icon, hint: `${c.workspaces.length}`, picked: c === now, disabled: !c.workspaces.length,
+      action: () => openComputer(c, Math.sign(i - computers.indexOf(now))),
+    })),
+    ...offlineRows(),
+    SEPARATOR, { label: 'Add a computer', icon: ICONS.plus, action: addComputer },
+  ], anchor);
+}
+
+/** The open computer's workspaces, to open one; this PC's end with New workspace. @param {HTMLElement} anchor */
+function showWorkspaces(anchor) {
+  const computers = reachable();
+  const at = whereNow(computers);
+  const c = computers[at.pc];
+  /** @type {import('./popups.js').MenuEntry[]} */
+  const items = c.workspaces.map((w, i) => ({
+    label: w.name, icon: showsWorkspaceDots() ? workspaceSwatch(w.color) : undefined, hint: w.hint, picked: i === at.ws,
+    action: () => openWorkspace(c, w.id, Math.sign(i - at.ws)),
+  }));
+  if (c.id === THIS_PC) items.push(SEPARATOR, newWorkspaceRow());
+  showMenu(items, anchor);
+}
+
+/** A click on the sliders: an arrow or a name. Returns whether it was theirs. @param {MouseEvent} e */
+export function onSliderClick(e) {
+  const el = /** @type {HTMLElement | null} */ (targetOf(e).closest(`[${ATTR.computer}], [${ATTR.workspace}], [${ATTR.menu}]`));
+  if (!el) return false;
+  const pc = el.getAttribute(ATTR.computer), ws = el.getAttribute(ATTR.workspace), menu = el.getAttribute(ATTR.menu);
+  if (pc) stepComputer(Number(pc));
+  else if (ws) stepWorkspace(Number(ws));
+  else if (menu === MENU.computer) showComputers(el);
+  else showWorkspaces(el);
+  return true;
+}
+
+/**
+ * A right-click on another computer's name or workspace in the sliders: their menus, as the tree's rows have them
+ * (this PC's are the list's own: data-machine, data-ws). Returns whether it was theirs.
+ * @param {MouseEvent} e
+ */
+export function onSliderMenu(e) {
+  const el = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-slide-computer]'));
+  const pc = el?.dataset.slideComputer;
+  if (!el || !pc) return false;
+  if (el.dataset.slideThere) openWorkspaceMenuThere(pc, el.dataset.slideThere, e);
+  else openComputerMenu(pc, e);
+  return true;
+}

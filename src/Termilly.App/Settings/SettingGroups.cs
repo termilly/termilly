@@ -141,6 +141,8 @@ internal sealed record InterfaceSettings
     public bool WorkspaceNameColors { get; init; }
     /// <summary>The line down the sidebar that ties a workspace's terminals to it (Normal).</summary>
     public bool TreeLines { get; init; } = true;
+    /// <summary>The sidebar shows one workspace at a time, with arrows to the next workspace and computer (js/sidebarslider.js).</summary>
+    public bool WorkspaceSlider { get; init; }
     /// <summary>How many closed agents the sidebar lists (<see cref="SettingValues.RecentlyClosedRows"/>).</summary>
     public int RecentlyClosedRows { get; init; } = SettingValues.RecentlyClosedRows.Default;
     /// <summary>How the sidebar marks the terminal you're in (<see cref="SettingValues.SidebarMark"/>).</summary>

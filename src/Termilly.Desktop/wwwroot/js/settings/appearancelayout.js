@@ -39,6 +39,7 @@ const LAYOUT = {
       row('Colour dots', 'Each workspace’s colour, in the sidebar, menus and dock.', toggle('interface.workspaceDots'), { keywords: 'workspace color colour dot square sidebar dock minimal' })
       + row('Colour names', 'Each workspace’s name in its colour, in the sidebar.', toggle('interface.workspaceNameColors'), { keywords: 'workspace color colour name text sidebar' })
       + row('Tree lines', 'The line in the sidebar from a workspace to its terminals.', toggle('interface.treeLines'), { keywords: 'workspace tree line vertical sidebar terminals' })
+      + row('One workspace at a time', 'The sidebar shows the open workspace, with arrows to the next one and to other computers.', toggle('interface.workspaceSlider'), { keywords: 'workspace slider sliders arrows one at a time computer sidebar carousel' })
       + row('Highlight', 'How the sidebar marks the terminal you’re in.',
         pictureChoice('interface.sidebarMark', [[sidebarMark.terminal, 'Terminal'], [sidebarMark.row, 'Full row'], [sidebarMark.block, 'Block'], [sidebarMark.bar, 'Bar']]), { stack: true, keywords: 'workspace terminal active selected current focused highlight accent background sidebar bar block row' })
       + row('Workspace highlight', 'How the sidebar marks the open workspace.',

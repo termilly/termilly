@@ -123,6 +123,8 @@ interface InterfaceSettings {
   workspaceNameColors: boolean;
   /** The line down the sidebar that ties a workspace's terminals to it (Normal). */
   treeLines: boolean;
+  /** The sidebar shows one workspace at a time, with arrows to the next workspace and computer (js/sidebarslider.js). */
+  workspaceSlider: boolean;
   /** How many closed agents the sidebar lists (). */
   recentlyClosedRows: number;
   /** How the sidebar marks the terminal you're in (). */

@@ -45,6 +45,23 @@ const stateThere = t => (t.activity === ACTIVITY.needs ? AGENT_STATE.needsInput
   : t.activity === ACTIVITY.spin || t.activity === ACTIVITY.percent ? AGENT_STATE.working : '');
 
 /**
+ * A computer's workspace as the list says it, from its terminals: one needing the user before one working.
+ * @param {PcTerminal[]} terms
+ * @returns {string} an AGENT_STATE, or ''
+ */
+export function stateOfTerminals(terms) {
+  const states = terms.map(stateThere);
+  return states.find(s => s === AGENT_STATE.needsInput) ?? states.find(s => s === AGENT_STATE.working) ?? '';
+}
+
+/**
+ * What a workspace's row says after its name in a list: who needs the user or works there, and how many terminals.
+ * @param {string} now an AGENT_STATE or ''
+ * @param {number} count
+ */
+export const workspaceHint = (now, count) => escapeHtml(stateWord(now) ? `${stateWord(now)} · ${count}` : `${count}`);
+
+/**
  * Rows, a line, then one more (New workspace, New terminal): the line only when there are rows above it.
  * @param {MenuEntry[]} rows
  * @param {MenuEntry} last

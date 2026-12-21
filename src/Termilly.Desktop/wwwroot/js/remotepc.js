@@ -15,10 +15,10 @@ import { modal, FORM_DIALOG, confirmDialog } from './dialogs.js';
 import { showMenu, SEPARATOR } from './popups.js';
 import { byId, targetOf, WORKSPACE_LIST_ID } from './dom.js';
 import { showToast, TOAST } from './toasts.js';
-import { FOLDER_PATH, SETTING_VALUES } from './constants.js';
+import { FOLDER_PATH, SETTING_VALUES, AGENT_STATE } from './constants.js';
 import { showAtSize } from './phone.js';
 import { setDockWorkspaces } from './dock.js';
-import { computerRows, offlineRow } from './workspacelist.js';
+import { computerRows, offlineRow, stateOfTerminals, workspaceHint } from './workspacelist.js';
 import { kindOf, kindMenu, machineIcon } from './machines.js';
 import { addComputer } from './addcomputer.js';
 import { openWaits } from './remoteopens.js';
@@ -216,6 +216,71 @@ export const pairedCount = () => pcs.length;
  */
 export const computersHtml = (keeps = null) => pcs.map(pc => computerHtml(pc, keeps)).join('')
   + `<button class="tab-row mc-add" data-pc-add>${ICONS.plus}<span class="name">Add a computer</span></button>`;
+
+/**
+ * A workspace as the sidebar's sliders show it (js/sidebarslider.js): its name and colour, whether an agent there needs
+ * the user, what its row in a list says after its name, and the activity mark after its name.
+ * @typedef {{ id: string, name: string, color: string, needs: boolean, hint: string, mark: string }} SliderWorkspace
+ */
+/**
+ * A computer as the sidebar's sliders show it: an offline one has no workspaces.
+ * @typedef {{ id: string, name: string, icon: string, online: boolean, workspaces: SliderWorkspace[] }} SliderComputer
+ */
+
+/** The mark after a computer's workspace: one of its terminals needing the user before one working. @param {RemoteTerminal[]} terms */
+const markThere = terms => {
+  const t = terms.find(x => x.activity === ACTIVITY.needs) ?? terms.find(x => x.activity === ACTIVITY.spin || x.activity === ACTIVITY.percent);
+  return t ? activityOfRemote(t) : '';
+};
+
+/** @param {Pc} pc @returns {SliderComputer} */
+function sliderComputer(pc) {
+  const s = stateOf(pc);
+  const workspaces = pc.online ? s.workspaces.map(w => {
+    const terms = s.terminals.filter(t => t.ws === w.id);
+    const now = stateOfTerminals(terms);
+    return { id: w.id, name: w.name, color: w.color, needs: now === AGENT_STATE.needsInput, hint: workspaceHint(now, terms.length), mark: markThere(terms) };
+  }) : [];
+  return { id: pc.id, name: pc.name, icon: iconOf(pc), online: pc.online, workspaces };
+}
+
+/** The paired computers, for the sidebar's sliders. */
+export const sliderComputers = () => pcs.map(sliderComputer);
+/** The paired computers that can't be reached, as greyed rows of a list. */
+export const offlineRows = () => pcs.filter(pc => !pc.online).map(pc => offlineRow(pc, iconOf(pc)));
+
+/**
+ * The terminals a computer's workspace shown here has there, as the tree lists them (a click opens one here).
+ * @param {Workspace} ws one of state.remoteSpaces
+ * @param {KeepsTerminal | null} keeps the sidebar's filter, while one is on
+ */
+export function remoteRowsHtml(ws, keeps) {
+  const pc = pcs.find(p => p.id === ws.remote);
+  if (!pc?.online) return '';
+  return terminalsHtml(pc, stateOf(pc).terminals.filter(t => t.ws === ws.remoteWs && (!keeps || keeps(t))));
+}
+
+/**
+ * Puts a computer's workspace in front here, as its Show here does.
+ * @param {string} pcId
+ * @param {string} wsId its workspace there
+ */
+export function showThere(pcId, wsId) {
+  const pc = pcs.find(p => p.id === pcId);
+  if (pc?.online) showSpace(spaceOf(pc, wsId));
+}
+
+/** A computer's menu, as its row in the tree has it. @param {string} pcId @param {MouseEvent} e */
+export function openComputerMenu(pcId, e) {
+  const pc = pcs.find(p => p.id === pcId);
+  if (pc) computerMenu(pc, e);
+}
+
+/** A computer's workspace's menu, as its row in the tree has it. @param {string} pcId @param {string} wsId @param {MouseEvent} e */
+export function openWorkspaceMenuThere(pcId, wsId, e) {
+  const pc = pcs.find(p => p.id === pcId);
+  if (pc) workspaceMenuThere(pc, wsId, { x: e.clientX, y: e.clientY });
+}
 
 /** Draws the computers again, in the sidebar's list. */
 const redraw = () => emit(EVENTS.computers);
@@ -755,6 +820,18 @@ function onTreeClick(e) {
   }
 }
 
+/**
+ * A computer's workspace's menu: Show here, New terminal, Close.
+ * @param {Pc} pc
+ * @param {string} id its workspace there
+ * @param {{ x: number, y: number }} at
+ */
+function workspaceMenuThere(pc, id, at) {
+  const s = stateOf(pc);
+  const ws = s.workspaces.find(w => w.id === id);
+  if (ws) showMenu([showHereItem(pc, id), newTerminalItem(pc, id), SEPARATOR, closeItem(pc, CLOSING.workspace, () => closeThere(pc, ws.name, s.terminals.filter(t => t.ws === id), { action: MANAGE.closeWorkspace, ws: id }))], at);
+}
+
 /** A row's menu in the computers' tree. @param {MouseEvent} e */
 function onTreeMenu(e) {
   const el = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-pc-computer], [data-pc-workspace], [data-pc-terminal]'));
@@ -767,11 +844,8 @@ function onTreeMenu(e) {
   const at = { x: e.clientX, y: e.clientY };
   const s = stateOf(pc);
   if (pcComputer) computerMenu(pc, e);
-  else if (pcWorkspace) {
-    const id = pcWorkspace.slice(pc.id.length + 1);
-    const ws = s.workspaces.find(w => w.id === id);
-    if (ws) showMenu([showHereItem(pc, id), newTerminalItem(pc, id), SEPARATOR, closeItem(pc, CLOSING.workspace, () => closeThere(pc, ws.name, s.terminals.filter(t => t.ws === id), { action: MANAGE.closeWorkspace, ws: id }))], at);
-  } else {
+  else if (pcWorkspace) workspaceMenuThere(pc, pcWorkspace.slice(pc.id.length + 1), at);
+  else {
     const t = s.terminals.find(x => x.id === pane);
     if (t) showMenu([closeItem(pc, CLOSING.terminal, () => closeThere(pc, t.title, [t], { action: MANAGE.close, pane: t.id }))], at);
   }

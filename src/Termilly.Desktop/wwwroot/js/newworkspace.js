@@ -61,6 +61,9 @@ function newWorkspaceHtml(color, askStart) {
     </div>`;
 }
 
+/** New workspace, at the end of a list of workspaces (Minimal's list, the sidebar's sliders). */
+export const newWorkspaceRow = () => ({ label: 'New workspace', hint: 'Ctrl+Shift+N', action: () => openNewWorkspace() });
+
 /**
  * The New workspace dialog. With `moveTab`, the new workspace starts with that tab instead.
  * @param {{ moveTab?: Tab }} [options]
