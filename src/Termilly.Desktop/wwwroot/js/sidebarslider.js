@@ -14,7 +14,7 @@ import { needsYou, rowHint } from './dock.js';
 import { workspaceSwatch } from './workspacelist.js';
 import { showsWorkspaceDots } from './workspacelook.js';
 import { addComputer } from './addcomputer.js';
-import { newWorkspaceRow, openNewWorkspace } from './newworkspace.js';
+import { newWorkspaceRow } from './newworkspace.js';
 import { openNewMenu } from './newmenu.js';
 import { sliderComputers, offlineRows, remoteRowsHtml, remoteRowsThere, showThere, openComputerMenu, openWorkspaceMenuThere, openNewTerminalThere, openNewWorkspaceThere } from './remotepc.js';
 import { keepsRemote, sidebarFilter } from './sidebarfilter.js';
@@ -80,7 +80,7 @@ const anyNeeds = list => list.some(x => x.needs);
 const arrowHtml = (attr, dir, noun, flagged, alone) => `<button class="side-btn sl-arrow${dir === BACK ? ' back' : ''}" ${attr}="${dir}" title="${dir === BACK ? 'Previous' : 'Next'} ${noun}"${alone ? ' disabled' : ''}>${ICONS.rowChevron}${flagged ? '<span class="sl-flag"></span>' : ''}</button>`;
 
 /**
- * A slider's row: the name that opens its list, its caret right after it, a + shown while pointed at
+ * A slider's row: the name that opens its list, its caret right after it, a + shown while pointed at (none without adds)
  * (research/mockups/workspace-bar-hover D), then at the row's end where it is in the list between the two arrows
  * (research/mockups/workspace-slider-stepper A), so stepping keeps the pointer in one place.
  * @param {{ attr: string, noun: string, name: string, menu: string, data: string, title: string, adds: string, at: number, list: { needs: boolean }[] }} row
@@ -89,16 +89,16 @@ function barHtml({ attr, noun, name, menu, data, title, adds, at, list }) {
   const alone = list.length < 2;
   return `<div class="sl-bar${menu === MENU.computer ? ' pc' : ''}">
     <button class="sl-picker" ${ATTR.menu}="${menu}" ${data} title="${escapeHtml(title)}">${name}<span class="sl-caret">${ICONS.rowChevron}</span></button>
-    <button class="side-btn sl-new" ${ATTR.add}="${menu}" title="${escapeHtml(adds)}">${ICONS.rowPlus}</button>
+    ${adds ? `<button class="side-btn sl-new" ${ATTR.add}="${menu}" title="${escapeHtml(adds)}">${ICONS.rowPlus}</button>` : ''}
     <span class="sl-step">${arrowHtml(attr, BACK, noun, anyNeeds(list.slice(0, at)), alone)}<span class="sl-count">${at + 1} / ${list.length}</span>${arrowHtml(attr, FORTH, noun, anyNeeds(list.slice(at + 1)), alone)}</span></div>`;
 }
 
-/** @param {SliderComputer} c @param {number} at @param {SliderComputer[]} computers */
-const computerBarHtml = (c, at, computers) => barHtml({
+/** The computers' row: another computer's + adds a workspace there; This PC's row has none. @param {SliderComputer} c @param {number} at @param {SliderComputer[]} computers */
+export const computerBarHtml = (c, at, computers) => barHtml({
   attr: ATTR.computer, noun: 'computer', menu: MENU.computer, at, list: computers.map(x => ({ needs: anyNeeds(x.workspaces) })),
   name: `<span class="mc-icon">${c.icon}</span><span class="mc-name">${escapeHtml(c.name)}</span>`,
   data: c.id === THIS_PC ? 'data-machine' : `data-slide-computer="${escapeHtml(c.id)}"`, title: 'All computers',
-  adds: c.id === THIS_PC ? 'New workspace' : `New workspace on ${c.name}`,
+  adds: c.id === THIS_PC ? '' : `New workspace on ${c.name}`,
 });
 
 /** @param {SliderComputer} c @param {SliderWorkspace} w @param {number} at */
@@ -247,8 +247,8 @@ function addFrom(anchor, row) {
   const c = computers[at.pc];
   const w = c.workspaces[at.ws];
   if (row === MENU.computer) {
-    if (c.id === THIS_PC) openNewWorkspace();
-    else openNewWorkspaceThere(c.id, anchor);
+    // Only another computer's row has a + (This PC's has none).
+    if (c.id !== THIS_PC) openNewWorkspaceThere(c.id, anchor);
   } else if (w) {
     if (c.id === THIS_PC) openNewMenu(anchor, w.id);
     else openNewTerminalThere(c.id, w.id, anchor);

@@ -8,7 +8,8 @@ import './domstub.mjs';
 
 const root = '../../src/Termilly.Desktop/wwwroot/';
 const { state } = await import(`${root}js/store.js`);
-const { slidersOn, slidersHtml, onSliderClick, barMenuTarget } = await import(`${root}js/sidebarslider.js`);
+const { slidersOn, slidersHtml, onSliderClick, barMenuTarget, computerBarHtml } = await import(`${root}js/sidebarslider.js`);
+const { THIS_PC } = await import(`${root}js/machines.js`);
 const { default: LAYOUT } = await import(`${root}js/settings/appearancelayout.js`);
 
 const look = { mark: () => '', pane: (/** @type {any} */ ws) => `<rows of ${ws.name}>` };
@@ -105,4 +106,11 @@ test('with Show only on, every workspace that has a match is listed under its na
 
 test('with no filter, only the open workspace is listed, as before', () => {
   assert.doesNotMatch(slidersHtml(look), /sa-ws/);
+});
+
+test('This PC’s row has no +, another computer’s offers a new workspace there', () => {
+  const pc = (/** @type {string} */ id, /** @type {string} */ name) => ({ id, name, icon: '', workspaces: [] });
+  const computers = [pc(THIS_PC, 'This PC'), pc('desk', 'Desk')];
+  assert.doesNotMatch(computerBarHtml(computers[0], 0, computers), /sl-new/);
+  assert.match(computerBarHtml(computers[1], 1, computers), /data-slide-new="pc"[^>]*title="New workspace on Desk"/);
 });
