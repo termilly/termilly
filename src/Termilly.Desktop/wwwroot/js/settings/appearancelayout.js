@@ -4,14 +4,15 @@
 
 import { sys, SYSTEM_NAME } from '../host.js';
 import { ICONS } from '../ui.js';
-import { row, toggle, group, seg, choices } from './controls.js';
+import { row, toggle, group } from './controls.js';
 import { pictureChoice } from './appearancepictures.js';
+import { LOOK_SWITCH, LOOK_PICK, lookToggle } from './sidebarlook.js';
 import { SECTION } from './page.js';
 import { SETTING_VALUES } from '../constants.js';
 import { LAYOUT_SETTING } from '../panebar.js';
 
 /** The choices of the settings used here (C#'s SettingValues). */
-const { layout, paneNames, menuPick, tabMark, minimalButtons, fileIcons, sidebarMark, workspaceMark, recentlyClosedRows } = SETTING_VALUES;
+const { layout, paneNames, menuPick, tabMark, minimalButtons, fileIcons } = SETTING_VALUES;
 
 /** Linux, not macOS (the same build, and the same page's 'linux'). */
 const onLinux = sys.name === SYSTEM_NAME.linux && !/Mac/.test(navigator.platform);
@@ -36,17 +37,17 @@ const LAYOUT = {
     + row('Tabbed terminals', 'How terminals in tabs mark the one on screen.',
       pictureChoice('interface.tabMark', [[tabMark.line, 'Line'], [tabMark.outline, 'Outline'], [tabMark.joined, 'Joined'], [tabMark.soft, 'Soft']]), { stack: true, keywords: 'tab tabs shown active selected accent line outline border joined soft' }))
     + group('Workspaces',
-      row('Colour dots', 'Each workspace’s colour, in the sidebar, menus and dock.', toggle('interface.workspaceDots'), { keywords: 'workspace color colour dot square sidebar dock minimal' })
-      + row('Colour names', 'Each workspace’s name in its colour, in the sidebar.', toggle('interface.workspaceNameColors'), { keywords: 'workspace color colour name text sidebar' })
-      + row('Tree lines', 'The line in the sidebar from a workspace to its terminals.', toggle('interface.treeLines'), { keywords: 'workspace tree line vertical sidebar terminals' })
-      + row('One workspace at a time', 'The sidebar shows the open workspace, with arrows to the next one and to other computers.', toggle('interface.workspaceSlider'), { keywords: 'workspace slider sliders arrows one at a time computer sidebar carousel' })
-      + row('Highlight', 'How the sidebar marks the terminal you’re in.',
-        pictureChoice('interface.sidebarMark', [[sidebarMark.terminal, 'Terminal'], [sidebarMark.row, 'Full row'], [sidebarMark.block, 'Block'], [sidebarMark.bar, 'Bar']]), { stack: true, keywords: 'workspace terminal active selected current focused highlight accent background sidebar bar block row' })
-      + row('Workspace highlight', 'How the sidebar marks the open workspace.',
-        pictureChoice('interface.workspaceMark', [[workspaceMark.soft, 'Softer mark'], [workspaceMark.name, 'Accent colour'], [workspaceMark.normal, 'Normal']]), { stack: true, keywords: 'workspace active selected current open highlight accent soft name color colour normal plain bold sidebar' })
-      + row('Animate switching', 'The new workspace grows into place while the one you left fades.', toggle('interface.workspaceAnimation'), { keywords: 'workspace switch change animation transition motion effect zoom' })
-      + row('Recently closed Agents', 'How many the sidebar lists. Show all opens the rest in search.',
-        seg('interface.recentlyClosedRows', choices(recentlyClosedRows.all, String)), { keywords: 'recently closed agents history reopen rows count how many sidebar group' }))
+      row(LOOK_SWITCH.dots[1], 'Each workspace’s colour, in the sidebar, menus and dock.', lookToggle('dots'), { keywords: 'workspace color colour dot square sidebar dock minimal' })
+      + row(LOOK_SWITCH.names[1], 'Each workspace’s name in its colour, in the sidebar.', lookToggle('names'), { keywords: 'workspace color colour name text sidebar' })
+      + row(LOOK_SWITCH.lines[1], 'The line in the sidebar from a workspace to its terminals.', lookToggle('lines'), { keywords: 'workspace tree line vertical sidebar terminals' })
+      + row(LOOK_SWITCH.slider[1], 'The sidebar shows the open workspace, with arrows to the next one and to other computers.', lookToggle('slider'), { keywords: 'workspace slider sliders arrows one at a time computer sidebar carousel' })
+      + row(LOOK_PICK.sidebarMark.label, 'How the sidebar marks the terminal you’re in.',
+        LOOK_PICK.sidebarMark.control(), { stack: true, keywords: 'workspace terminal active selected current focused highlight accent background sidebar bar block row' })
+      + row(LOOK_PICK.workspaceMark.label, 'How the sidebar marks the open workspace.',
+        LOOK_PICK.workspaceMark.control(), { stack: true, keywords: 'workspace active selected current open highlight accent soft name color colour normal plain bold sidebar' })
+      + row(LOOK_SWITCH.animation[1], 'The new workspace grows into place while the one you left fades.', lookToggle('animation'), { keywords: 'workspace switch change animation transition motion effect zoom' })
+      + row(LOOK_PICK.closed.label, 'How many the sidebar lists. Show all opens the rest in search.',
+        LOOK_PICK.closed.control(), { keywords:'recently closed agents history reopen rows count how many sidebar group' }))
     + group('Files',
       row('File icons', 'Quiet: grey, with text files in the accent colour.',
         pictureChoice('interface.fileIcons', [[fileIcons.line, 'Line'], [fileIcons.quiet, 'Quiet']]), { stack: true, keywords: 'file folder icons colour color grey gray quiet line files panel' }))
