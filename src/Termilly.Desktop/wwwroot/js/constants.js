@@ -864,6 +864,7 @@ export const SETTING_VALUES = Object.freeze({
     default: 0,
     min: -3,
     max: 3,
+    stepsPerLevel: 10,
   }),
   recentlyClosedRows: Object.freeze({
     default: 5,
