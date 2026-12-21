@@ -148,6 +148,8 @@ internal sealed class SupervisedUpdate(Payload payload, string dir, string scope
         {
             _folders.RollBack();
             _folders.Tidy();
+            // The new version's icon went into Windows' cache when it was installed; the old one's comes back with it.
+            IconRefresh.OnWindows().RefreshFor(_folders.Dir, InstalledTermilly.Find()?.Options.AllUsers ?? false);
             UpdateRegistry.ShowVersionOf(_folders.Dir);
             UpdateRegistry.RemoveRecovery();
         }

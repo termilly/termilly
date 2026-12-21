@@ -33,9 +33,16 @@ internal sealed class IconRefresh
 
     public static IconRefresh OnWindows() => new(new WindowsIconCache());
 
+    private const string TaskbarPins = @"Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar";
+
     /// <summary>Where the taskbar keeps the shortcut of a pinned Termilly.</summary>
-    public static string TaskbarPin => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), @"Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar", InstalledFiles.Shortcut);
+    private static string TaskbarPin => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), TaskbarPins, InstalledFiles.Shortcut);
+
+    /// <summary>Termilly.exe in <paramref name="dir"/> and everything that shows its icon: its shortcuts and a taskbar pin.</summary>
+    public void RefreshFor(string dir, bool allUsers) => Refresh(new[]
+    {
+        Path.Combine(dir, InstalledFiles.App), Shell.StartMenuShortcut(allUsers), Shell.DesktopShortcut(allUsers), TaskbarPin,
+    });
 
     /// <summary>Refreshes the icon of each of <paramref name="items"/> that exists, then the shell's cache as a whole.</summary>
     public void Refresh(IEnumerable<string> items)
@@ -46,7 +53,7 @@ internal sealed class IconRefresh
         }
         _cache.AssociationsChanged();
         _cache.Rebuild();
-        Log.Write("refreshed Windows' icon cache");
+        Log.Write("asked Windows to refresh Termilly's icons");
     }
 }
 
@@ -57,14 +64,13 @@ internal sealed class WindowsIconCache : IIconCache
     private const int AssocChanged = 0x08000000;    // SHCNE_ASSOCCHANGED
     private const uint IdList = 0x0000;             // SHCNF_IDLIST
     private const uint PathW = 0x0005;              // SHCNF_PATHW
-    private const uint Flush = 0x1000;              // SHCNF_FLUSH: wait until the shell has handled it
+    private const uint FlushNoWait = 0x3000;        // SHCNF_FLUSHNOWAIT: send now, never wait on a shell that hangs
     private const string RebuildTool = "ie4uinit.exe";
     private const string RebuildArgument = "-show";
-    private const int RebuildTimeoutMs = 10000;
 
-    public void ItemChanged(string path) => SHChangeNotify(UpdateItem, PathW | Flush, path, IntPtr.Zero);
+    public void ItemChanged(string path) => SHChangeNotify(UpdateItem, PathW | FlushNoWait, path, IntPtr.Zero);
 
-    public void AssociationsChanged() => SHChangeNotify(AssocChanged, IdList | Flush, IntPtr.Zero, IntPtr.Zero);
+    public void AssociationsChanged() => SHChangeNotify(AssocChanged, IdList | FlushNoWait, IntPtr.Zero, IntPtr.Zero);
 
     public void Rebuild()
     {
@@ -76,11 +82,8 @@ internal sealed class WindowsIconCache : IIconCache
         }
         try
         {
-            using var process = Process.Start(new ProcessStartInfo(tool, RebuildArgument) { UseShellExecute = false, CreateNoWindow = true })!;
-            if (!process.WaitForExit(RebuildTimeoutMs))
-            {
-                Log.Write($"{RebuildTool} still running, not waiting for it");
-            }
+            // Not waited for: the icons are cosmetic, and an update at start shouldn't hold Termilly up for them.
+            Process.Start(new ProcessStartInfo(tool, RebuildArgument) { UseShellExecute = false, CreateNoWindow = true })?.Dispose();
         }
         catch (Exception e) when (e is Win32Exception or InvalidOperationException)
         {

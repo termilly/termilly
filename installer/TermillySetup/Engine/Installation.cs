@@ -125,7 +125,7 @@ internal sealed class Installation
         }
         if (_refreshIcons)
         {
-            RefreshIcons(exe);
+            (_icons ?? IconRefresh.OnWindows()).RefreshFor(dir, _options.AllUsers);
         }
         report(new Progress(Step.Windows, _integrate ? "Shortcuts and uninstall entry added" : "Windows integration skipped", At.Registered, Done: true));
 
@@ -344,13 +344,6 @@ internal sealed class Installation
         {
             Shell.RemoveFromPath(all, bin);
         }
-    }
-
-    /// <summary>So Explorer, the taskbar and the Start menu show this version's icon, not the one they cached.</summary>
-    private void RefreshIcons(string exe)
-    {
-        var all = _options.AllUsers;
-        (_icons ?? IconRefresh.OnWindows()).Refresh(new[] { exe, Shell.StartMenuShortcut(all), Shell.DesktopShortcut(all), IconRefresh.TaskbarPin });
     }
 
     /// <summary>Termilly in Apps &amp; features: its name, version and folder, and how to uninstall or change it.</summary>
