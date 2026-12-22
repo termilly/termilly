@@ -10,11 +10,10 @@ import { state, on, emit, persist, saveNow, newId, EVENTS } from './store.js';
 import { AGENT_KIND, FINISH_CHANGES, RUN_STATE, TEAM_ACTION } from './constants.js';
 import { showToast, TOAST } from './toasts.js';
 import { findTask, updateTask } from './todo.js';
-import { detailLines, statusOf, tickSub, TASK_STATUS } from './todolist.js';
-import { implement, implementPlace, implementPlaceIn, implementing, cantImplement, ALREADY_IMPLEMENTING } from './todoactions.js';
+import { findStep, statusOf, tickSub, TASK_STATUS } from './todolist.js';
+import { implement, implementPlace, implementPlaceIn, implementing, cantImplement, callOff, onHeld, ALREADY_IMPLEMENTING } from './todoactions.js';
 import { onRunLimits } from './todorun.js';
 import { pauseWork } from './todoreview.js';
-import { isClean } from './todofinish.js';
 import { toldOf } from './todotold.js';
 import { goalFiles } from './todofiles.js';
 import { FINISH, RUN } from './todoplan.js';
@@ -89,7 +88,7 @@ export async function startJob(what) {
   await pump(job);
   emit(EVENTS.todo);
   if (!job.paused) return '';
-  if (job.items.some(item => item.state !== ITEM.waiting)) return '';
+  if (isGoing(job)) return '';
   // None of it started: the window that asked says why, and nothing is left waiting.
   drop(job);
   emit(EVENTS.todo);
@@ -108,7 +107,8 @@ async function pump(job) {
   job.startedAt ??= Date.now();
   try {
     if (job.together) await startThese(job, next);
-    else for (const item of next) await startThese(job, [item]);
+    // A limit can run out while one of them starts.
+    else for (const item of next) if (!job.paused) await startThese(job, [item]);
   } catch (e) {
     job.paused = /** @type {Error} */ (e).message;
     if (job.items.some(item => item.state !== ITEM.waiting)) showToast({ text: `Implement is paused: ${job.paused}`, state: TOAST.failed });
@@ -138,16 +138,15 @@ async function startThese(job, items) {
     for (const item of able) item.state = ITEM.waiting;
     throw e;
   }
-  for (const item of able) {
-    item.state = ITEM.going;
-    startedAt.set(item, Date.now());
-  }
+  for (const item of able) if (item.state === ITEM.going) startedAt.set(item, Date.now());
 }
 
 /** @param {JobItem} item */
 function taskOf(item) {
   const found = /** @type {NonNullable<ReturnType<typeof findTask>>} */ (findTask(item.task));
-  return { ...found, sub: item.line === undefined ? undefined : detailLines(found.task.details).find(line => line.sub && line.at === item.line) };
+  const sub = item.line === undefined ? undefined : findStep(found.task.details, item.line, item.step ?? '');
+  if (item.line !== undefined && !sub) throw new Error('That step isn’t there any more');
+  return { ...found, sub };
 }
 
 /** A setup with a task's own agent, where it has one. @param {Job} job @param {JobItem} item */
@@ -159,26 +158,34 @@ const setupFor = (job, item) => (item.by ? { ...job.setup, by: item.by } : job.s
  * @param {JobItem} item
  */
 async function startAgent(job, item) {
-  const { ref, task, sub } = taskOf(item);
-  if (item.line !== undefined && !sub) throw new Error('That step isn’t there any more');
+  taskOf(item); // a step that's gone needs no worktree
   const setup = setupFor(job, item);
-  const worktree = setup.tree ? await makeWorktree(job, item) : null;
+  const worktree = setup.tree ? await worktreeOf(job, item) : null;
+  if (job.paused) {
+    item.state = ITEM.waiting; // a limit ran out meanwhile: it goes on in this worktree when it's told to start
+    return;
+  }
+  // As it is now: it can have changed while git made the worktree.
+  const { ref, task, sub } = taskOf(item);
   const folder = worktree?.path ?? job.folder;
   const place = implementPlace(ref)?.server ? implementPlace(ref) : implementPlaceIn(ref, folder);
   if (!place) throw new Error(cantImplement(ref) || 'No agent can start here');
   const plan = {
     ...planOfSetup(setup), ...(job.note ? { note: job.note } : {}), ...(job.gets ? { gets: job.gets } : {}),
-    ...(setup.finish !== FINISH.leave && (worktree || await isClean(folder)) ? { ownFolder: true } : {}),
+    ...(setup.finish !== FINISH.leave && worktree ? { ownBranch: item.branch } : {}),
   };
+  item.state = ITEM.going; // from here its status says it's taken
   const { started, tab } = implement(ref, task, sub, plan, place);
   if (!started) throw new Error(`${agentKind(plan.by).name} couldn’t start${worktree ? `. The worktree ${worktree.path} was made: git worktree remove takes it away` : ''}`);
   if (tab && worktree) markWorktree(tab, worktree);
 }
 
-/** @param {Job} job @param {JobItem} item */
-async function makeWorktree(job, item) {
+/** The worktree for a task: made now, or for a start that didn't get further. @param {Job} job @param {JobItem} item */
+async function worktreeOf(job, item) {
+  if (item.made) return { path: item.made, branch: item.branch };
   const m = await request(PAGE.worktreeCreate, { folder: job.folder, branch: item.branch, base: job.setup.base || undefined });
   if (!m.ok) throw new Error(m.message);
+  item.made = m.path;
   return m;
 }
 
@@ -216,7 +223,8 @@ async function startTeam(job, items) {
     ...(first.line === undefined ? { todoTask: task.id, todoOwner: ref.id, todoTitle: task.text, alsoTasks: others.map(item => item.task) } : {}),
   });
   if (!run) throw new Error('The team run didn’t start');
-  for (const item of items) item.run = run;
+  for (const item of items) Object.assign(item, { run, state: ITEM.going });
+  if (job.paused) return pause(job, job.paused); // a limit ran out while it started
   if (job.items.length === items.length) emit(EVENTS.openRun, run);
 }
 
@@ -240,7 +248,8 @@ function runThrough(job, item) {
   const run = item.run ? runById(item.run) : null;
   if (!run || run.state === RUN_STATE.closed) return;
   const found = findTask(item.task);
-  if (found && item.line !== undefined) updateTask(found.ref, item.task, { details: tickSub(found.task.details ?? '', item.line, true) });
+  const step = item.line === undefined ? undefined : findStep(found?.task.details, item.line, item.step ?? '');
+  if (found && step) updateTask(found.ref, item.task, { details: tickSub(found.task.details ?? '', step.at, true) });
   const first = job.items.find(other => other.run === item.run) === item;
   if (!first || job.setup.finish !== FINISH.pr || !goalAsk(run)) return;
   teamAction(run.id, TEAM_ACTION.finish, { finish: { ...defaultChoice(run), changes: FINISH_CHANGES.pullRequest } })
@@ -281,6 +290,7 @@ function pause(job, why) {
     const tabs = tabsOf(item);
     item.state = ITEM.over;
     if (item.run) continue;
+    callOff(item.task);
     pauseWork(item.task, why);
     for (const tab of tabs) if (isAgentWorking(tab)) void pressInterrupt(tab);
   }
@@ -296,7 +306,8 @@ function lookAt(job) {
     item.state = ITEM.over;
     changed = true;
   }
-  const why = !job.paused && isGoing(job) && hasLimits(job) ? ranOut(job, Date.now(), usedOf(job)) : '';
+  // Also while a start that failed holds up the rest: what's going has its limits still.
+  const why = job.items.some(i => i.state === ITEM.going) && hasLimits(job) ? ranOut(job, Date.now(), usedOf(job)) : '';
   if (why) pause(job, why);
   else if (!job.paused && isMissed(job, Date.now())) job.paused = `it was to start at ${clock(/** @type {number} */ (job.startAt))}`;
   else return changed;
@@ -338,6 +349,8 @@ function look() {
 on(EVENTS.todo, look);
 on(EVENTS.teams, look);
 setInterval(look, LOOK_EVERY_MS);
+
+onHeld(taskId => !!jobWith(taskId, item => item.state === ITEM.starting || (item.state === ITEM.going && !!item.run)));
 
 onRunLimits({
   turnsLeft: taskId => { const found = jobWith(taskId, item => item.state !== ITEM.waiting); return found ? turnsLeft(found.job) : null; },

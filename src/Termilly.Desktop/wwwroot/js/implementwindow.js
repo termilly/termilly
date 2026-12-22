@@ -19,12 +19,12 @@ import { timeOf } from './teamactivity.js';
 import { agentsFor, cantImplement, crewAt, keepPlan, planSavedFor } from './todoactions.js';
 import { attach, takeOff } from './todofiles.js';
 import { findTask } from './todo.js';
-import { GETS, fitPlan } from './todoplan.js';
-import { AS, FOCUS, LIMITS, LIMIT_NAMES, PRESET, PRESET_NAMES, SPLIT, START, fitSetup, pickOf, presetSetup, sameSetup, savedPlan, settle, setupIn, setupOfPlan, within } from './implementsetup.js';
+import { ALLOW, GETS, RUN, fitPlan } from './todoplan.js';
+import { AS, FOCUS, LIMIT, LIMITS, LIMIT_NAMES, PRESET, PRESET_NAMES, SPLIT, START, fitSetup, pickOf, presetSetup, sameSetup, savedPlan, settle, setupIn, setupOfPlan, within } from './implementsetup.js';
 import {
   AS_CHOICES, FOCUS_CHOICES, PASS_CHOICES, RUN_CHOICES, WHEN_CHOICES, allowChoices, countWords, eachOf, finishChoices, hasTree, splitChoices, startChoices,
 } from './implementwords.js';
-import { afterReset, isTonight, nightAt } from './implementqueue.js';
+import { afterReset, isTonight, nightAt, unpriced } from './implementqueue.js';
 import { AT, DO, MENU, TEXT, flowHtml, windowHtml } from './implementhtml.js';
 import { MENU_CLASS, openNotes, openPresets } from './implementmenus.js';
 import { gone, sourceOfIssues, sourceOfTasks } from './implementsource.js';
@@ -103,6 +103,8 @@ class ImplementWindow {
   #presetNow(id, source = this.draft.source) {
     const there = { agents: agentsFor(source.ref), reviewers: crewAt(source.ref), teams: teams.list.map(t => t.id) };
     const setup = fitSetup(presetSetup(id, listSetup(source), state.todo.presets ?? []), there);
+    // A preset's limit that couldn't stop its agents would only say it does.
+    if (unpriced([setup.by, ...setup.reviewers].map(pick => pick.agent), saysCost).length) delete setup.limits[LIMIT.cost];
     return settle(setup, this.#where(setup.by, source));
   }
 
@@ -119,6 +121,18 @@ class ImplementWindow {
   #efforts() {
     const { agent, model } = this.draft.setup.by;
     return this.#models.get(agent)?.find(m => m.id === model)?.efforts ?? [];
+  }
+
+  /** The agents set up here that don't say what they cost. */
+  #unpriced() {
+    const { setup, items, parts } = this.draft;
+    const members = teams.list.find(t => t.id === setup.team)?.members ?? [];
+    return unpriced([setup.by, ...setup.reviewers, ...members, ...items.flatMap(item => item.by ?? []), ...(setup.split === SPLIT.mine ? parts.map(part => part.by) : [])].map(pick => pick.agent), saysCost);
+  }
+
+  /** The limits that can be set: one on the cost only where every agent says it. */
+  #limits() {
+    return this.#unpriced().length ? LIMIT_NAMES.filter(name => name !== LIMIT.cost) : LIMIT_NAMES;
   }
 
   #presetName() {
@@ -139,7 +153,7 @@ class ImplementWindow {
     return {
       names: this.#names(), presetName: this.#presetName(), efforts: this.#efforts(), effortName, resets: resetAt(setup.by) !== null, teams: teams.list.length > 0,
       members: (team?.members ?? []).map(m => ({ agent: m.agent, name: m.specialist?.name ?? capital(m.role) })), splits: !team || splitsWork(team),
-      reviews: crewAt(source.ref).length > 0, starting: this.#starting, error: this.#error,
+      reviews: crewAt(source.ref).length > 0, limits: this.#limits(), starting: this.#starting, error: this.#error,
     };
   }
 
@@ -208,7 +222,7 @@ class ImplementWindow {
     [DO.addReviewer]: () => this.#set({ reviewers: [...this.draft.setup.reviewers, { ...this.#nextReviewer(), focus: FOCUS.general }] }),
     [DO.addLimit]: button => {
       const { limits } = this.draft.setup;
-      this.#choose(button, LIMIT_NAMES.filter(name => !limits[name]).map(name => [name, LIMITS[name].label]), null, name => {
+      this.#choose(button, this.#limits().filter(name => !limits[name]).map(name => [name, LIMITS[name].label]), null, name => {
         this.#set({ limits: { ...limits, [name]: LIMITS[/** @type {LimitName} */ (name)].first } });
       });
     },
@@ -357,6 +371,8 @@ class ImplementWindow {
     const { setup, source, parts, items, branch } = this.draft;
     if (source.git && (hasTree(setup) || (source.many && setup.as === AS.one)) && !eachOf(this.draft) && !branch.trim()) return 'Enter a branch name';
     if (setup.split === SPLIT.mine && !source.many && parts.some(part => !part.title.trim())) return 'Name every subtask';
+    const [noCost] = setup.limits.cost ? this.#unpriced() : [];
+    if (noCost) return `${agentKind(noCost).name} doesn’t say what it costs. Remove the cost limit`;
     return items.length === 1 ? gone(items[0]) : '';
   }
 
@@ -397,7 +413,7 @@ class ImplementWindow {
     const alone = !source.many || together || draft.items.length === 1;
     return {
       ref: source.ref, together, setup: setupIn(setup), parts: source.many ? [] : parts.map(part => ({ title: part.title.trim(), by: part.by })), note,
-      items: draft.items.map((item, i) => ({ task: tasks[i], branch: alone && !eachOf(draft) ? branch.trim() : item.branch, state: 'waiting', ...(item.line === undefined ? {} : { line: item.line }), ...(item.by ? { by: item.by } : {}) })),
+      items: draft.items.map((item, i) => ({ task: tasks[i], branch: alone && !eachOf(draft) ? branch.trim() : item.branch, state: 'waiting', ...(item.line === undefined ? {} : { line: item.line, step: item.title }), ...(item.by ? { by: item.by } : {}) })),
       // An issue's comments are a file of its task. A task's agent gets all there is by then, unless something was unticked.
       gets: source.issues || (gets.size === source.gets.length && draft.items[0].line === undefined) ? null : [...gets], folder: source.folder, root: source.git ? source.folder : '',
       startAt: setup.start === START.now ? null : (setup.start === START.reset ? resetAt(setup.by) : null) ?? nightAt(Date.now()),
@@ -419,6 +435,8 @@ class ImplementWindow {
 
 /** @param {number} at */
 const clock = at => timeOf(new Date(at).toISOString());
+/** Whether an agent says what it costs. @param {string} agent */
+const saysCost = agent => !!agentKind(agent).usage?.statusLine;
 /** @param {string} word */
 const capital = word => word.charAt(0).toUpperCase() + word.slice(1);
 /** @param {string} effort */
@@ -443,7 +461,10 @@ const commentsText = issue => issue.comments.map(c => `## ${c.author}, ${c.creat
 function listSetup(source) {
   const saved = planSavedFor(source.ref);
   if (!saved) return {};
-  return 'setup' in saved && saved.setup ? /** @type {Setup} */ (saved.setup) : setupOfPlan(fitPlan(saved, agentsFor(source.ref)), !!source.issues);
+  if ('setup' in saved && saved.setup) return /** @type {Setup} */ (saved.setup);
+  const setup = setupOfPlan(fitPlan(saved, agentsFor(source.ref)), !!source.issues);
+  // The setting for all silent runs is what such a plan ran with.
+  return setup.run === RUN.silent && state.todo.allowAll ? { ...setup, allow: ALLOW.all } : setup;
 }
 
 /** @param {Source} source @returns {Promise<boolean | null>} */

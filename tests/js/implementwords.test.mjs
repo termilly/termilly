@@ -51,7 +51,7 @@ test('only choices that can be made are offered', () => {
   assert.equal(splitChoices(draft({ as: AS.one }, four))[1][1], 'A subtask for each issue');
   assert.deepEqual(values(allowChoices(draft({ run: 'silent' }).setup)), ['edits', 'all']);
   assert.deepEqual(values(finishChoices(draft({}))), ['leave', 'commit', 'pr']);
-  assert.deepEqual(values(finishChoices(draft({ tree: false }))), ['leave', 'commit']);
+  assert.deepEqual(values(finishChoices(draft({ tree: false }))), ['leave']);
   assert.deepEqual(values(finishChoices(draft({ split: SPLIT.auto }))), ['leave', 'pr']);
   assert.deepEqual(values(finishChoices(draft({}, { source: { gitHub: false } }))), ['leave', 'commit']);
   assert.deepEqual(values(startChoices(NAMES, false)), ['now', 'night']);

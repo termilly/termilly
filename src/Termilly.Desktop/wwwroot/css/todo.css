@@ -1,4 +1,4 @@
-/* To do, a schedule's agent, copying rules to Codex, and Implement's card. */
+/* To do, a schedule's agent and copying rules to Codex. */
 
 /* ---- To do (js/todopanel.js): built like the Notepad, and docked just inside it on the same edge.
    On a side it takes the full height, beside a Notepad on the top or bottom. ---- */
@@ -116,6 +116,9 @@
 .td-agent { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 11.5px; text-align: left; cursor: pointer; }
 button.td-agent:hover { text-decoration: underline; }
 .td-hidden-run { cursor: default; }
+/* A task that Implement starts later: what it waits for. */
+.td-waits { white-space: nowrap; }
+.td-waits svg { flex: none; width: 14px; height: 14px; fill: none; stroke: currentColor; }
 .td-team-run { gap: 4px; color: var(--team); }
 .td-team-run svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
 .td-stop { height: 16px; padding: 0 6px; border: 1px solid var(--border); border-radius: 4px; background: none; color: var(--muted); font: inherit; font-size: var(--detail-size); cursor: pointer; }
@@ -183,11 +186,7 @@ button.td-agent:hover { text-decoration: underline; }
 .ar-stay .ar-source { flex: 2; }
 .ar-file { margin: 12px 0 0; }
 
-/* ---- Implement's card (js/todocard.js) ---- */
-.popover.td-card { width: 340px; padding: 0; }
-.tc-head { display: flex; flex-direction: column; padding: 12px 14px 6px; }
-.tc-head b { font-size: 13.5px; color: var(--text-strong); }
-.tc-head span { overflow: hidden; color: var(--muted); font-size: var(--body-size); white-space: nowrap; text-overflow: ellipsis; }
+/* ---- A plan's rows: who does it and who reviews it (js/planrows.js) ---- */
 .tc-row { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: center; gap: 10px; padding: 5px 14px; font-size: 13px; }
 .tc-row.top { align-items: start; }
 .tc-label { color: var(--muted); font-size: var(--title-size); }
@@ -196,11 +195,7 @@ button.td-agent:hover { text-decoration: underline; }
 .tc-by { width: 100%; height: 28px; padding: 0 8px; text-align: left; cursor: pointer; }
 .tc-by .dropdown-chevron { display: inline-flex; margin-left: auto; color: var(--muted); }
 .tc-by .dropdown-chevron svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.5; }
-.tc-pick, .tc-teams { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.tc-teams .link-btn { font-size: var(--title-size); }
-.tc-team-row { margin-top: 6px; padding-top: 11px; border-top: 1px solid var(--border); }
-/* The team picked to take the task: Start runs it. */
-.tc-teams .btn.on { border-color: var(--accent); background: var(--accent-soft); color: var(--text); }
+.tc-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .tc-chip { height: 26px; padding: 0 4px 0 7px; border: 1px solid transparent; border-radius: 7px; background: var(--chip); font-size: var(--title-size); }
 .tc-chip button { width: 18px; height: 18px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--muted); font-size: 14px; line-height: 1; cursor: pointer; }
 .tc-chip button:hover { background: var(--hover); color: var(--text); }
@@ -216,8 +211,6 @@ button.td-agent:hover { text-decoration: underline; }
 .tc-arrows button:disabled { opacity: .35; cursor: default; }
 .tc-arrows svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .tc-hint { margin: 6px 0 0; color: var(--muted); font-size: 11.5px; line-height: 1.4; }
-.tc-foot { display: flex; align-items: center; gap: 10px; margin-top: 6px; padding: 10px 14px 12px; border-top: 1px solid var(--border); }
-.tc-keep { display: flex; flex: 1; align-items: center; gap: 7px; color: var(--muted); font-size: var(--title-size); cursor: pointer; }
 .td-step { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: start; gap: 6px; min-height: 22px; color: var(--text); font-size: var(--title-size); }
 /* Over the user's own steps and over the team's tasks, when a task has both (js/todosteps.js). */
 .td-steps-head { margin: 8px 0 2px; color: var(--muted); font-size: var(--detail-size); font-weight: 400; }

@@ -234,7 +234,9 @@ export function settle(from, { git, server, gitHub, many, resets }) {
   const team = !!setup.team || isSplit(setup);
   // Teams commit as they go, on a branch of their own.
   if (team && setup.finish === FINISH.commit) setup.finish = FINISH.leave;
-  if (setup.finish === FINISH.pr && (gitHub === false || !(team || setup.tree))) setup.finish = FINISH.leave;
+  // In the checkout as it is, the user's own changes would be committed with them.
+  if (!team && !setup.tree) setup.finish = FINISH.leave;
+  if (setup.finish === FINISH.pr && gitHub === false) setup.finish = FINISH.leave;
   // Nobody is there to ask when it runs silently.
   if (setup.run === RUN.silent && setup.allow === ALLOW.ask) setup.allow = ALLOW.edits;
   if (setup.start === START.reset && !resets) setup.start = START.night;

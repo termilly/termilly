@@ -293,7 +293,7 @@ function waitingHtml(task) {
   if (!wait) return '';
   const others = wait.others ? `This and the ${wait.others === 1 ? 'one other' : `${wait.others} others`} it waits with` : 'It starts at once';
   const now = wait.held ? `<button type="button" class="td-stop" data-td="${ACTION.startWaiting}" title="${others}">Start now</button>` : '';
-  return `<span class="td-agent td-hidden-run">${ICONS.clock}<span>${escapeHtml(wait.text)}</span>${now}<button type="button" class="td-stop" data-td="${ACTION.dontStart}" title="It stays in the list">Don’t start</button></span>`;
+  return `<span class="td-agent td-hidden-run td-waits">${ICONS.clock}<span>${escapeHtml(wait.text)}</span>${now}<button type="button" class="td-stop" data-td="${ACTION.dontStart}" title="It stays in the list">Don’t start</button></span>`;
 }
 
 /**

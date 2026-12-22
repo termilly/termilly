@@ -19,7 +19,7 @@ import { switchLabel } from './gitdetails.js';
 import { openItem } from './gitlist.js';
 import { showPathHistory } from './gitloaders.js';
 import { systemClipboard } from './sysclipboard.js';
-import { ISSUE_ITEM } from './gitissues.js';
+import { ISSUE_ITEM, pickedIssues } from './gitissues.js';
 import { issueContext } from './gitcontexts.js';
 import { workspaceFor } from './issueimplement.js';
 import { openImplementIssues } from './implementwindow.js';
@@ -159,11 +159,14 @@ function issueRowMenu(e, row, issue) {
  */
 export function issueRowEntries(issue) {
   const ctx = issueContext();
+  // On one of several selected, what can be done with many is done with all of them.
+  const picked = pickedIssues();
+  const rows = picked.some(other => other.number === issue.number) ? picked : [issue];
   return issueMenuItems(issue, workspaceFor(ctx.root).id, ctx.root, {
     openOnGitHub: i => send(PAGE.openUrl, { url: i.url }),
-    implement: i => void openImplementIssues([i], ctx),
-    addToTodo: i => void addRowsToTodo([i], ctx),
-  });
+    implement: () => void openImplementIssues(rows, ctx),
+    addToTodo: () => void addRowsToTodo(rows, ctx),
+  }, rows.length);
 }
 
 listEl.addEventListener('contextmenu', e => {

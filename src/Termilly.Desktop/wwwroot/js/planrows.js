@@ -1,7 +1,6 @@
 // @ts-check
-// The rows that pick who does an agent's work, who reviews it and for how many rounds at most. Implement's card
-// (js/todocard.js) and a schedule's agent prompt (js/scheduleview.js) show the same ones, built from the agents installed,
-// so an agent Termilly learns to run is offered in both.
+// The rows that pick who does an agent's work, who reviews it and for how many rounds at most, in a schedule's agent prompt
+// (js/scheduleview.js), built from the agents installed, so an agent Termilly learns to run is offered there.
 
 import { showMenu, DROPDOWN_MENU } from './popups.js';
 import { escapeHtml, badgeHtml, ICONS } from './ui.js';
@@ -24,7 +23,7 @@ const ARROW = Object.freeze({
  * @typedef {object} PlanAgents
  * @property {readonly string[]} agents the agents that can do the work
  * @property {readonly string[]} reviewers the agents that can review (empty: nobody is offered)
- * @property {(plan: ImplementPlan) => string} [hint] what a review does, under the rounds; nothing when left out (Implement's card)
+ * @property {(plan: ImplementPlan) => string} [hint] what a review does, under the rounds; nothing when left out
  */
 
 /** An agent, as the rows name it: its badge and name. @param {string} kind */

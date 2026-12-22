@@ -54,17 +54,21 @@ export const taskStartItems = (tasks, workspace) =>
 export const fileStartItems = (path, workspace) =>
   path && fileKind(path) === FILE_KIND.markdown ? startItem(START_FILE_LABEL, workspace, { files: [path] }) : [];
 
+/** @param {number} count */
+const countHint = count => (count > 1 ? String(count) : '');
+
 /**
  * An issue row's menu: its GitHub page, a team run on it, and a To do task for it (what the issue's own buttons do).
  * @param {import('./github.js').IssueRow} issue
  * @param {string} workspace the repository's
  * @param {string} root the repository's folder: the start page looks the issue's number up there, not in whatever folder it defaults to
  * @param {{ openOnGitHub: (issue: import('./github.js').IssueRow) => void, implement: (issue: import('./github.js').IssueRow) => void, addToTodo: (issue: import('./github.js').IssueRow) => void }} actions
+ * @param {number} [count] how many issues are selected with it: Implement and Add to To do take them all
  * @returns {import('./popups.js').MenuItem[]}
  */
-export const issueMenuItems = (issue, workspace, root, actions) => [
+export const issueMenuItems = (issue, workspace, root, actions, count = 1) => [
   { label: 'Open on GitHub', icon: ICONS.link, action: () => actions.openOnGitHub(issue) },
-  ...(issue.state.toLowerCase() === GITHUB_ISSUE_STATE.open ? [{ label: IMPLEMENT_LABEL, icon: ICONS.play, action: () => actions.implement(issue) }] : []),
+  ...(issue.state.toLowerCase() === GITHUB_ISSUE_STATE.open ? [{ label: IMPLEMENT_LABEL, icon: ICONS.play, hint: countHint(count), action: () => actions.implement(issue) }] : []),
   ...startItem(START_LABEL, workspace, { issues: [issue], folder: root }),
-  { label: 'Add to To do', icon: ICONS.todo, action: () => actions.addToTodo(issue) },
+  { label: 'Add to To do', hint: countHint(count), icon: ICONS.todo, action: () => actions.addToTodo(issue) },
 ];

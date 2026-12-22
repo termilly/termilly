@@ -199,11 +199,18 @@ export function cantImplement(ref) {
 /** What Implement says on a task an agent already has: it's In progress until the agent finishes or it's taken off. */
 export const ALREADY_IMPLEMENTING = 'An agent is already on this task. Wait for it to finish, or set the task back to Open';
 
+/** Whether a task is being started, or a team works on a step of it (js/implementjobs.js). @type {(taskId: string) => boolean} */
+let isHeld = () => false;
+/** @param {(taskId: string) => boolean} held */
+export function onHeld(held) {
+  isHeld = held;
+}
+
 /**
- * Whether Implement has started on a task, so it can't start again: the task is In progress.
+ * Whether Implement has started on a task, so it can't start again: the task is In progress, or its start is under way.
  * @param {TodoTask} task
  */
-export const implementing = task => statusOf(task) === TASK_STATUS.progress;
+export const implementing = task => statusOf(task) === TASK_STATUS.progress || isHeld(task.id);
 
 /** Whether a list's To do shows Implement: an agent is installed here, or the list's terminal is on an SSH host. @param {ListRef} ref */
 export function offersImplement(ref) {
@@ -301,6 +308,8 @@ export function implementTask(ref, task, sub, plan = planOf(ref), place = implem
 
 /** Tasks whose silent run waits for its snapshot: not started twice meanwhile. @type {Set<string>} */
 const startingSilently = new Set();
+/** Calls off a silent start that hasn't begun its run yet. @param {string} taskId */
+export const callOff = taskId => startingSilently.delete(taskId);
 
 /**
  * Implement: a plan's agent starts on a task, or one of its sub-items, in a new terminal or silently.
@@ -322,9 +331,8 @@ export function implement(ref, task, sub, plan = planOf(ref), place = implementP
     else {
       startingSilently.add(task.id);
       kept.then(() => {
-        startingSilently.delete(task.id);
-        // A team run may have taken the task while its folder was kept.
-        if (teamRunOn(task.id)) return;
+        // It was called off, or a team run took the task, while its folder was kept.
+        if (!startingSilently.delete(task.id) || teamRunOn(task.id)) return;
         implementSilently(ref, task, sub, plan, place);
       });
     }

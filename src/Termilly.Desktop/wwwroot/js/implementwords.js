@@ -82,7 +82,7 @@ export const allowChoices = ({ run }) => ALLOW_CHOICES.filter(([value]) => value
  */
 export function finishChoices({ setup, source }) {
   const team = !!setup.team || isSplit(setup);
-  return FINISH_CHOICES.filter(([value]) => value === FINISH.leave || (value === FINISH.commit ? !team : source.gitHub !== false && (team || setup.tree)));
+  return FINISH_CHOICES.filter(([value]) => value === FINISH.leave || (value === FINISH.commit ? !team && setup.tree : source.gitHub !== false && (team || setup.tree)));
 }
 
 /** When it can start. @param {Names} names @param {boolean} resets @returns {Choices} */

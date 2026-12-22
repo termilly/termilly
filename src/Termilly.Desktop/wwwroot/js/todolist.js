@@ -350,6 +350,19 @@ export function tickByNumber(details, number) {
 }
 
 /**
+ * A step kept for later, where it's now: its line can have moved, or its words can be gone. Undefined when it's not there, or
+ * when several have those words and none is on its line.
+ * @param {string | undefined} details
+ * @param {number} at its line then
+ * @param {string} text
+ * @returns {DetailLine | undefined}
+ */
+export function findStep(details, at, text) {
+  const same = detailLines(details).filter(line => line.sub && line.text === text);
+  return same.find(line => line.at === at) ?? (same.length === 1 ? same[0] : undefined);
+}
+
+/**
  * The details with one sub-item ticked or not.
  * @param {string} details
  * @param {number} at its line

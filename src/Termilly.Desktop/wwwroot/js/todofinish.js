@@ -1,6 +1,6 @@
 // @ts-check
 // What becomes of the changes once Implement's work is through, where its plan says so: they're committed, and pushed with a
-// pull request. Only the work's own changes: a folder that had others when it started isn't committed.
+// pull request. Only in the worktree made for the work, on its branch: a checkout can have the user's own changes in it.
 
 import { PAGE } from './protocol.js';
 import { askGitHub, gitHubOf } from './github.js';
@@ -16,18 +16,6 @@ const hasChanges = tree => [tree.staged, tree.unstaged, tree.untracked, tree.con
 
 /** @param {string} folder */
 const statusOf = folder => askGitHub(PAGE.gitviewStatus, { folder });
-
-/**
- * Whether a folder has nothing uncommitted, so what's there after the work is the work's.
- * @param {string} folder
- */
-export async function isClean(folder) {
-  try {
-    return !hasChanges(await statusOf(folder));
-  } catch {
-    return false; // git can't say, so nothing there is taken for the work's
-  }
-}
 
 /** The commit's subject and the pull request's title. @param {TodoTask} task */
 export const titleOf = task => task.text.replace(ISSUE_NUMBER, '').trim();
@@ -63,10 +51,11 @@ async function request(task, plan, root, branch, summary) {
  * @returns {Promise<string>} what was done, or why it wasn't, for Review
  */
 export async function finishWork(task, plan, folder, summary) {
-  if (!plan.ownFolder) return 'Not committed: there were other changes in this checkout before the work started.';
+  if (!plan.ownBranch) return 'Not committed: it had no worktree of its own.';
   let done = '';
   try {
     const tree = await statusOf(folder);
+    if (tree.branch !== plan.ownBranch) return `Not committed: the worktree is on ${tree.branch || 'no branch'} now, not on ${plan.ownBranch}.`;
     if (hasChanges(tree)) {
       const { hash } = await askGitHub(PAGE.gitviewCommitCreate, { root: tree.root, message: titleOf(task), all: true });
       done = `Committed ${String(hash).slice(0, SHORT_HASH)}.`;

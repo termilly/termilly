@@ -75,8 +75,8 @@ interface PlanMore {
   finish?: string;
   /** A pull request goes into this branch. */
   base?: string;
-  /** Everything uncommitted where it works is its own, so it may be committed: a worktree of its own, or a clean checkout. */
-  ownFolder?: boolean;
+  /** The branch of the worktree made for it, where all the changes are its own: only there are they committed. */
+  ownBranch?: string;
   /** What the user added for the agent, and what of the task it gets (js/todoplan.js GETS); all of it when left out. */
   note?: string;
   gets?: string[];

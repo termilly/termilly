@@ -29,7 +29,7 @@ const LAST_LINE_CHARS = 200;
 /**
  * @typedef {{ folder: string, profile: SessionProfile, server: string | null }} RunPlace where a run is: server is the SSH
  *   host's name, or null for this computer
- * @typedef {{ taskId: string, line?: number, role: string, kind: string, resumed: boolean }} HiddenRun its task, the sub-item's
+ * @typedef {{ taskId: string, line?: number, role: string, kind: string, resumed: boolean, allow?: string }} HiddenRun its task, the sub-item's
  *   line when it's on one, what it's for (ROLE), its agent (AGENT_KIND), and whether it goes on from a session kept before
  * @typedef {{ result: import('./agentcli.js').AgentResult | null, stopped: boolean, why: string }} RunOutcome result: what the
  *   agent said, or null when it was stopped or gave no result; why: what to say then
@@ -89,10 +89,11 @@ export function runHidden({ taskId, line, role, kind, place, prompt, keep = fals
   // A shell on this computer reaches Termilly's pipe, so Claude Code there can ask the user. A reviewer has nothing to ask for.
   const everything = allow === ALLOW.all;
   const ask = !review && !everything && agentKind(kind).asksUnattended && sourceOf(profile) === PROFILE_SOURCE.local;
-  const all = everything || (!ask && state.todo.allowAll === true);
+  // What was picked for this run goes before the setting for all of them.
+  const all = everything || (!allow && !ask && state.todo.allowAll === true);
   const shell = profile.shellIcon ?? profile.icon;
   const agent = agentCommand(prompt, { kind, shell, changes: !review, all, json: true, ask, review, keep, resume, reads, model, effort, turns: limits.turnsLeft(taskId) });
-  going.set(id, { taskId, line, role, kind, resumed: !!resume });
+  going.set(id, { taskId, line, role, kind, resumed: !!resume, allow });
   send(PAGE.scheduleRun, { runId: id, profile: profile.id, cwd: folder, command: place.server ? loginShell(agent) : agent, limitSeconds: LIMIT_SECONDS, ask, input: agentInput(prompt, shell) });
   return id;
 }
@@ -142,7 +143,7 @@ addApiMethods({
     const asking = going.get(String(run ?? ''));
     const found = asking ? findTask(asking.taskId) : null;
     if (!found || found.task.run !== run) throw new Error('That run has ended.');
-    return askUser(String(run), found.task, String(tool ?? ''), input);
+    return askUser(String(run), found.task, String(tool ?? ''), input, !going.get(String(run))?.allow && state.todo.allowAll === true);
   },
 });
 

@@ -29,6 +29,7 @@ import {
  * @property {{ agent: string, name: string }[]} members the picked team's
  * @property {boolean} splits whether the picked team, or the single agent, can split the work
  * @property {boolean} reviews whether there's an agent that can review
+ * @property {readonly LimitName[]} limits those that can be set
  * @property {boolean} starting a start is under way
  * @property {string} error why it didn't start
  */
@@ -196,8 +197,8 @@ export function flowHtml(draft, names) {
 /** How a limit's number shows. @type {Readonly<Partial<Record<LimitName, (value: number) => string>>>} */
 const LIMIT_SHOWS = Object.freeze({ cost: value => `$${value}`, usage: value => `${value}%` });
 
-/** @param {Draft} draft */
-function limitsHtml(draft) {
+/** @param {Draft} draft @param {Look} look */
+function limitsHtml(draft, look) {
   const { setup, source, items } = draft;
   if (source.server) return '';
   const set = LIMIT_NAMES.filter(name => setup.limits[name]);
@@ -208,7 +209,7 @@ function limitsHtml(draft) {
   ];
   const all = eachOf(draft) ? ` and all ${countWords(source, items.length)}` : '';
   const note = set.length ? `Limits are shared across all agents${all}. Pause when any runs out.` : rows.length ? '' : 'No limits.';
-  return `<section class="im-sec"><div class="im-row im-between"><h4>Limits</h4>${set.length < LIMIT_NAMES.length ? addLink(DO.addLimit, 'Add limit') : ''}</div>${rows.join('')}${note ? `<p class="im-hint im-mt">${note}</p>` : ''}</section>`;
+  return `<section class="im-sec"><div class="im-row im-between"><h4>Limits</h4>${look.limits.some(name => !setup.limits[name]) ? addLink(DO.addLimit, 'Add limit') : ''}</div>${rows.join('')}${note ? `<p class="im-hint im-mt">${note}</p>` : ''}</section>`;
 }
 
 /** @param {Draft} draft @param {Look} look */
@@ -236,5 +237,5 @@ function footHtml(draft, look) {
  */
 export const windowHtml = (draft, look) => `${headHtml(draft, look)}
   <div class="im-cols"><div class="im-main">${itemsHtml(draft, look)}${agentHtml(draft, look)}${reviewersHtml(draft, look)}${workspaceHtml(draft)}</div>
-  <aside class="im-aside"><section class="im-sec"><h4>Run plan</h4><div class="im-flow">${flowHtml(draft, look.names)}</div></section>${limitsHtml(draft)}</aside></div>
+  <aside class="im-aside"><section class="im-sec"><h4>Run plan</h4><div class="im-flow">${flowHtml(draft, look.names)}</div></section>${limitsHtml(draft, look)}</aside></div>
   ${footHtml(draft, look)}`;

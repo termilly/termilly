@@ -4,7 +4,6 @@
 // Allow, Allow all and Deny (js/todopanel.js), and the run waits for the answer. Asks that come while one is shown wait
 // their turn. With To do's Allow all in Silent runs on, nobody is asked: it gets what it asks for at once.
 
-import { state } from './store.js';
 import { AGENT_STATE } from './constants.js';
 import { showToast, TOAST } from './toasts.js';
 import { alertTask, withdrawTask } from './notify.js';
@@ -75,14 +74,15 @@ function tell(task, ask) {
  * @param {TodoTask} task
  * @param {string} tool
  * @param {any} input
+ * @param {boolean} all allowed without asking: the setting for silent runs, where the run has no choice of its own
  * @returns {Promise<Answer>}
  */
-export function askUser(run, task, tool, input) {
+export function askUser(run, task, tool, input, all) {
   const asking = runs.get(run) ?? { allowAll: false, waiting: [] };
   runs.set(run, asking);
   /** @type {Answer} */
   const allow = { behavior: ASK.allow, updatedInput: input ?? {} };
-  if (asking.allowAll || state.todo.allowAll) return Promise.resolve(allow);
+  if (asking.allowAll || all) return Promise.resolve(allow);
   return new Promise(resolve => {
     const ask = describeAsk(tool, input);
     asking.waiting.push({ taskId: task.id, ask, allow, resolve });
