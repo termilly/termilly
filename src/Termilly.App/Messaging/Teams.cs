@@ -86,10 +86,15 @@ internal static partial class FromPage
     /// <param name="KeepCheck">You typed or cleared the check yourself: the next run in the repository starts with it.</param>
     /// <param name="Caption">What you called the run on the start page: its name, in place of the goal's first line.</param>
     /// <param name="AllowEverything">The start page's Allow everything: members run every command without asking.</param>
+    /// <param name="Team">Implement's window: the team as set up there, for this run only, in place of the saved one.</param>
+    /// <param name="Plan">Implement's window: the subtasks you defined, in place of an Orchestrator's plan.</param>
+    /// <param name="Branch">The team branch's name; empty: Termilly names it.</param>
+    /// <param name="AllowEdits">Members change files without asking, and ask for the rest.</param>
     internal sealed record TeamStart(
         string RequestId = "", string TeamId = "", string Goal = "", string Folder = "", string BaseBranch = "", string? Check = null, bool Show = false,
         string? TodoTask = null, string? TodoOwner = null, string? Workspace = null, IReadOnlyList<string>? AlsoTasks = null,
-        string? TodoTitle = null, IReadOnlyList<string?>? Files = null, bool KeepCheck = false, string? Caption = null, bool AllowEverything = false) : IPageMessage
+        string? TodoTitle = null, IReadOnlyList<string?>? Files = null, bool KeepCheck = false, string? Caption = null, bool AllowEverything = false,
+        TeamDefinition? Team = null, IReadOnlyList<PlannedStep>? Plan = null, string? Branch = null, bool AllowEdits = false) : IPageMessage
     {
         public static string Type => "team:start";
     }
@@ -158,7 +163,7 @@ internal static partial class ToPage
     /// <param name="AllowEverything">Its agent starts running every command without asking.</param>
     internal sealed record TeamOpen(
         string Run, string Member, string Name, string Agent, string Model, bool ReadOnly, string Folder, string Prompt, string? Resume, bool Shown, string Launch,
-        bool AllowEverything = false) : IHostMessage
+        bool AllowEverything = false, bool AllowEdits = false, string Effort = "") : IHostMessage
     {
         public static string Type => "team:open";
     }

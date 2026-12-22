@@ -189,6 +189,10 @@ internal static class TeamBriefs
             var whose = rows.Count == 0 ? "Your last review found the following" : "Earlier reviews of it found the following";
             b.AppendLine(CultureInfo.InvariantCulture, $"{whose}; check each one is fixed: {task.Findings}");
         }
+        if (task.Whole)
+        {
+            b.AppendLine(CultureInfo.InvariantCulture, $"You review the whole change, every task of the team together: git diff {run.BaseBranch}...HEAD.");
+        }
         b.AppendLine(edited ? "Change nothing." : "Read the change (git diff against the branch it started from, git log) and run its tests if you can. Change nothing.");
         b.Append(CultureInfo.InvariantCulture, $"Then call review_task with the commit, approve or send_back, and your findings (what must change, in short lines). Use {Tools}.");
         return b.ToString();

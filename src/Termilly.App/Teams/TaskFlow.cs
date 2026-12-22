@@ -113,6 +113,14 @@ internal static class TaskFlow
     /// </summary>
     public static bool Passed(RunTask by, RunTask task) => by.Passed is { } pass && pass.Round == task.Rounds && pass.Commit == task.Commit;
 
+    /// <summary>Whether a reviewer said something, either way, about what the task is at now.</summary>
+    public static bool Answered(RunTask by, RunTask task) => Passed(by, task) || Refused(by, task);
+
+    private static bool Refused(RunTask by, RunTask task) => by.Refused is { } no && no.Round == task.Rounds && no.Commit == task.Commit;
+
+    /// <summary>A task nobody reviews by itself: the run's last task has the whole change reviewed.</summary>
+    public static bool ReviewedAtEnd(TeamRun run, RunTask task) => !task.Whole && run.Tasks.Any(t => t.Whole);
+
     /// <summary>
     /// A verdict on the reported commit, the team's Reviewer's or (with its <paramref name="row"/>) a specialist's.
     /// Approved, and waiting for your Land, only once every one of them approved it; sent back by any goes to the builder.
@@ -136,19 +144,53 @@ internal static class TaskFlow
             {
                 task.Findings = findings;
             }
-            var teams = !run.Members.Any(m => m.Role == TeamRoles.Reviewer && !m.Specialist) || Passed(task, task);
-            if (teams && ReviewsOf(run, task).All(r => Passed(r, task)))
+            var teams = !HasReviewer(run) || ReviewedAtEnd(run, task) || Passed(task, task);
+            if (OneIsEnough(run))
+            {
+                task.State = TeamTaskStates.Approved;
+            }
+            else if (teams && ReviewsOf(run, task).All(r => Passed(r, task)))
             {
                 task.State = TeamTaskStates.Approved;
             }
         }
         else
         {
-            task.Findings = findings;
-            task.State = TeamTaskStates.SentBack;
-            task.Rounds++;
-            task.ReviewRounds++;
+            SendBackFromReview(run, task, findings, row);
         }
+    }
+
+    private static bool OneIsEnough(TeamRun run) => run.Team?.Reviews?.OneIsEnough == true;
+
+    private static bool HasReviewer(TeamRun run) => run.Members.Any(m => m.Role == TeamRoles.Reviewer && !m.Specialist);
+
+    /// <summary>Sent back by one; where one approval is enough, only once every reviewer did, with what they all found.</summary>
+    private static void SendBackFromReview(TeamRun run, RunTask task, string findings, RunTask? row)
+    {
+        if (OneIsEnough(run))
+        {
+            var others = ReviewsOf(run, task).Where(r => r != row);
+            var all = row is not null && HasReviewer(run) ? others.Append(task) : others;
+            var said = all.Where(r => Refused(r, task)).ToList();
+            findings = said.Count > 0 ? $"{task.Findings} {findings}" : findings;
+            if (said.Count < all.Count())
+            {
+                (row ?? task).Refused = new ReviewPass(task.Commit!, task.Rounds);
+                task.Findings = findings;
+                return;
+            }
+        }
+        task.Findings = findings;
+        task.State = TeamTaskStates.SentBack;
+        task.Rounds++;
+        task.ReviewRounds++;
+    }
+
+    /// <summary>Its reviewers still have points after the last round: it waits for you as it is.</summary>
+    public static void OutOfRounds(RunTask task)
+    {
+        Expect(task, TeamTaskStates.SentBack);
+        task.State = TeamTaskStates.Approved;
     }
 
     /// <summary>

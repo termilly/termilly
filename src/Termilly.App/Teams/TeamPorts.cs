@@ -7,9 +7,11 @@ namespace Termilly.Desktop.Teams;
 /// <param name="ReadOnly">The Reviewer: its agent may read but not change files.</param>
 /// <param name="Launch">Which opening this is; the pane comes back with it.</param>
 /// <param name="AllowEverything">Its agent runs every command without asking (the run's Allow everything; never the Reviewer).</param>
+/// <param name="AllowEdits">Its agent changes files without asking.</param>
+/// <param name="Effort">How hard its model thinks; empty: its own.</param>
 internal sealed record MemberLaunch(
     string Run, string Member, string Name, string Agent, string Model, bool ReadOnly, string Folder, string Prompt, string? Resume, bool Shown, string Launch,
-    bool AllowEverything = false);
+    bool AllowEverything = false, bool AllowEdits = false, string Effort = "");
 
 /// <summary>The members' terminals, which the page owns.</summary>
 internal interface ITeamTerminals

@@ -11,7 +11,7 @@ internal sealed partial class TeamEngine
     {
         var task = OwnTask(run, member);
         var rows = TaskFlow.ReviewsOf(run, task).ToList();
-        var row = member.Specialist ? rows.First(r => r.Who == member.Name && !TaskFlow.Passed(r, task)) : null;
+        var row = member.Specialist ? rows.First(r => r.Who == member.Name && !TaskFlow.Answered(r, task)) : null;
         // With more than one reviewing it, its builder is told who said so.
         var said = !approve && rows.Count > 0 ? $"{member.Name}: {findings}" : findings;
         TaskFlow.Review(run, task, commit, approve, said, row);
@@ -24,12 +24,17 @@ internal sealed partial class TeamEngine
         Say(run, member.Id, builder?.Id ?? TeamParties.You, approve ? MessageKinds.Review : MessageKinds.SendBack, approve ? $"#{task.Number} approved" : $"#{task.Number}: {findings}");
         if (task.State == TeamTaskStates.Approved)
         {
+            StopReviews(run, task); // where one approval is enough, the others need not go on
             Approved(run, task);
         }
-        else if (!approve)
+        else if (task.State == TeamTaskStates.SentBack)
         {
             StopReviews(run, task);
-            if (builder is not null)
+            if (IsOutOfRounds(run, task))
+            {
+                WaitForYouAfterRounds(run, task);
+            }
+            else if (builder is not null)
             {
                 TaskFlow.Start(task, builder.Id);
                 Deliver(run, builder, TeamBriefs.SentBack(task));
@@ -63,7 +68,8 @@ internal sealed partial class TeamEngine
         var reviewer = Find(run, TeamRoles.Reviewer);
         foreach (var task in run.Tasks.Where(t => t.State == TeamTaskStates.InReview && t.Role == TeamRoles.Builder).OrderBy(t => t.Number).ToList())
         {
-            if (reviewer is not null && !TaskFlow.Passed(task, task))
+            var skipped = TaskFlow.ReviewedAtEnd(run, task);
+            if (reviewer is not null && !skipped && !TaskFlow.Answered(task, task))
             {
                 if (reviewer.Task is null && !task.Reviewing)
                 {
@@ -73,12 +79,12 @@ internal sealed partial class TeamEngine
                 continue;
             }
             var rows = TaskFlow.ReviewsOf(run, task).ToList();
-            if (rows.Count == 0 && reviewer is null)
+            if (rows.Count == 0 && (reviewer is null || skipped))
             {
                 TaskFlow.Review(run, task, task.Commit!, approve: true, "");
                 Approved(run, task);
             }
-            foreach (var row in rows.Where(r => !TaskFlow.Passed(r, task)))
+            foreach (var row in rows.Where(r => !TaskFlow.Answered(r, task)))
             {
                 if (run.Members.FirstOrDefault(m => m.Specialist && m.Name == row.Who && m.Task is null) is { } specialist)
                 {

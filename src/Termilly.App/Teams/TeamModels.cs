@@ -8,7 +8,15 @@ namespace Termilly.Desktop.Teams;
 /// <param name="Specialist">Set for a member of your own; the role is what it works as.</param>
 /// <param name="Instructions">What you wrote for it; null: ours.</param>
 /// <param name="DefaultVersion">The version of our default your instructions were made from.</param>
-internal sealed record TeamMemberSpec(string Role, string Agent, string Model, string Starts, string? Instructions = null, int? DefaultVersion = null, Specialist? Specialist = null);
+/// <param name="Effort">How hard its model thinks; empty: its own.</param>
+internal sealed record TeamMemberSpec(
+    string Role, string Agent, string Model, string Starts, string? Instructions = null, int? DefaultVersion = null, Specialist? Specialist = null, string Effort = "");
+
+/// <summary>How a run's reviewers decide, as Implement's window sets it; a team without it: every reviewer approves each task.</summary>
+/// <param name="OneIsEnough">A task passes once one reviewer approves it, and goes back only when all of them sent it back.</param>
+/// <param name="AtEnd">The tasks go in unreviewed, and a last task has the whole change reviewed.</param>
+/// <param name="MostRounds">After this many send backs a task waits for you instead (0: no limit).</param>
+internal sealed record ReviewRules(bool OneIsEnough = false, bool AtEnd = false, int MostRounds = 0);
 
 /// <summary>What waits for your OK in a team's runs.</summary>
 internal sealed record TeamAsks(bool Plan = true, bool Land = true, bool Goal = true);
@@ -22,7 +30,7 @@ internal sealed record TeamAsks(bool Plan = true, bool Land = true, bool Goal = 
 /// <param name="HouseRules">What every member is told before anything else.</param>
 internal sealed record TeamDefinition(
     string Id, string Name, IReadOnlyList<TeamMemberSpec> Members, TeamAsks Asks, int BuildersAtOnce, decimal CostLimit, int SleepAfterMinutes,
-    bool BuiltIn = false, string HouseRules = "");
+    bool BuiltIn = false, string HouseRules = "", ReviewRules? Reviews = null);
 
 /// <summary>A question the plan asks you first: its choices, the Orchestrator's suggestion, and your answer once approved.</summary>
 internal sealed record PlanQuestion(string Question, IReadOnlyList<string> Choices, string Recommended)
@@ -76,6 +84,10 @@ internal sealed record RunTask
     public bool Reviewing { get; set; }
     /// <summary>The last approval: the team Reviewer's of this task, or on a review row its specialist's.</summary>
     public ReviewPass? Passed { get; set; }
+    /// <summary>The last send back, where one approval is enough: the others may still approve it.</summary>
+    public ReviewPass? Refused { get; set; }
+    /// <summary>The last task of a run reviewed at the end: its reviewers look at the whole change.</summary>
+    public bool Whole { get; init; }
     /// <summary>What accepting it changed on the team branch.</summary>
     public ChangeCount? Changes { get; set; }
     /// <summary>Its merges you undid: a task whose branch has one of them in it would bring it back, so it waits for this one.</summary>
@@ -202,6 +214,7 @@ internal sealed record RunMember
     public string Role { get; init; } = "";
     public string Agent { get; init; } = TeamAgents.Claude;
     public string Model { get; init; } = "";
+    public string Effort { get; init; } = "";
     /// <summary>What it's called: "Orchestrator", "Builder 1".</summary>
     public string Name { get; init; } = "";
     /// <summary>One of the team's specialists: found by its name, never by its role.</summary>
@@ -361,6 +374,8 @@ internal sealed record TeamRun
     public bool AutoAccept { get; set; }
     /// <summary>Allow everything: members other than the Reviewer run every command without asking, until it's turned off or the run ends.</summary>
     public bool AllowEverything { get; set; }
+    /// <summary>Members change files without asking, and ask for the rest (the Reviewer never changes any).</summary>
+    public bool AllowEdits { get; init; }
     /// <summary>The tasks accepted, in the order they went in: only the last one's merge can be undone.</summary>
     public List<int> Accepted { get; init; } = [];
     public decimal Cost { get; set; }

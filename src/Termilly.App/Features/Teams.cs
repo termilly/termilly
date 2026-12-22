@@ -8,7 +8,7 @@ namespace Termilly.Desktop.Features;
 /// <summary>The members' terminals and what the page shows of runs, through page messages: the page owns terminals.</summary>
 internal sealed class TeamPageBridge(PageChannel page) : ITeamTerminals, ITeamView
 {
-    public void Open(MemberLaunch l) => page.Post(new ToPage.TeamOpen(l.Run, l.Member, l.Name, l.Agent, l.Model, l.ReadOnly, l.Folder, l.Prompt, l.Resume, l.Shown, l.Launch, l.AllowEverything));
+    public void Open(MemberLaunch l) => page.Post(new ToPage.TeamOpen(l.Run, l.Member, l.Name, l.Agent, l.Model, l.ReadOnly, l.Folder, l.Prompt, l.Resume, l.Shown, l.Launch, l.AllowEverything, l.AllowEdits, l.Effort));
 
     public void Type(string pane, string text) => page.Post(new ToPage.TeamType(pane, text));
 
@@ -69,7 +69,8 @@ internal sealed class TeamsHandler(PageChannel page, TeamEngine engine, ITeamDef
             try
             {
                 var todo = m.TodoTask is { Length: > 0 } t ? new RunTodo(t, m.TodoOwner) : null;
-                var run = engine.Start(new RunStart(m.TeamId, m.Goal, m.Folder, m.BaseBranch, m.Check ?? checks.Typed(m.Folder), m.Show, todo, Workspace: m.Workspace, Also: m.AlsoTasks, Title: m.TodoTitle ?? "", Files: m.Files, Caption: m.Caption ?? "", AllowEverything: m.AllowEverything));
+                var run = engine.Start(new RunStart(m.TeamId, m.Goal, m.Folder, m.BaseBranch, m.Check ?? checks.Typed(m.Folder), m.Show, todo, Workspace: m.Workspace, Also: m.AlsoTasks, Title: m.TodoTitle ?? "", Files: m.Files, Caption: m.Caption ?? "", AllowEverything: m.AllowEverything,
+                    Team: m.Team, Plan: m.Plan, Branch: m.Branch ?? "", AllowEdits: m.AllowEdits));
                 page.Post(new ToPage.TeamStarted(m.RequestId, run.Id, null));
                 if (m is { KeepCheck: true, Check: { } typed })
                 {

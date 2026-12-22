@@ -7,7 +7,8 @@ namespace Termilly.Desktop.Teams;
 /// <param name="When">When the Orchestrator gives it a task.</param>
 /// <param name="Files">Patterns of the files it may change (none: any; a builder only).</param>
 /// <param name="ImportedFrom">The name of the file its instructions came from.</param>
-internal sealed record Specialist(string Name, string When = "", IReadOnlyList<string>? Files = null, string? ImportedFrom = null);
+/// <param name="EveryTask">It reviews every task, whatever the plan says (a reviewer only; Implement's window).</param>
+internal sealed record Specialist(string Name, string When = "", IReadOnlyList<string>? Files = null, string? ImportedFrom = null, bool EveryTask = false);
 
 /// <summary>The fields of a specialist a save can be refused for, as the page names them.</summary>
 internal static class SpecialistFields

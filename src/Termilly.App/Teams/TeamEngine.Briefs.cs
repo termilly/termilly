@@ -28,7 +28,7 @@ internal sealed partial class TeamEngine
         member.Launch = NewId();
         var reviewer = member.Role == TeamRoles.Reviewer;
         terminals.Open(new MemberLaunch(run.Id, member.Id, member.Name, member.Agent, member.Model, reviewer, folder, Plain(typed), member.Session, member.Shown, member.Launch,
-            AllowEverything: run.AllowEverything && !reviewer));
+            AllowEverything: run.AllowEverything && !reviewer, AllowEdits: run.AllowEdits && !reviewer, Effort: member.Effort));
     }
 
     /// <summary>

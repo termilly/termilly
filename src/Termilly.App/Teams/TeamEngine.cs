@@ -10,10 +10,13 @@ namespace Termilly.Desktop.Teams;
 /// <param name="Also">The other To do tasks picked for it, besides the one its plan shows in.</param>
 /// <param name="Files">Markdown files whose text is added to the goal when the run starts.</param>
 /// <param name="AllowEverything">Members run every command without asking from the start.</param>
+/// <param name="Team">The team for this run only, in place of the saved one.</param>
+/// <param name="Plan">The subtasks you defined yourself; none: the Orchestrator plans, or the goal is the one task.</param>
+/// <param name="Branch">The team branch's name; empty: from the run's name.</param>
 internal sealed record RunStart(
     string TeamId, string Goal, string Folder, string BaseBranch, string Check, bool Show, RunTodo? Todo, bool AskPlan = false,
     string? Workspace = null, IReadOnlyList<string>? Also = null, string Title = "", IReadOnlyList<string?>? Files = null, string Caption = "",
-    bool AllowEverything = false)
+    bool AllowEverything = false, TeamDefinition? Team = null, IReadOnlyList<PlannedStep>? Plan = null, string Branch = "", bool AllowEdits = false)
 {
     /// <summary>Every To do task the run takes: the one its plan shows in, then the others.</summary>
     public IReadOnlyList<string> TodoTasks => [.. Todo is { } home ? new[] { home.Task } : [], .. Also ?? []];
@@ -57,7 +60,7 @@ internal sealed partial class TeamEngine(
     /// <summary>Starts a run: its team branch, its members as slots, and the Orchestrator (or the one task, for a team without one).</summary>
     public TeamRun Start(RunStart start)
     {
-        var team = teams.Find(start.TeamId) ?? throw new TeamRuleException("There's no such team.");
+        var team = (start.Team is { } own ? Specialists.Checked(own) : teams.Find(start.TeamId)) ?? throw new TeamRuleException("There's no such team.");
         if (start.AskPlan)
         {
             team = team with { Asks = team.Asks with { Plan = true } };
@@ -91,13 +94,13 @@ internal sealed partial class TeamEngine(
         // What you called it on the start page, else what the goal (or its first file) is about.
         var name = NameOf(start.Caption.Trim().Length > 0 ? start.Caption : TeamGoal.Subject(start.Goal, start.Files, files));
         var id = Guid.NewGuid().ToString("N")[..8];
-        var teamBranch = $"{TeamBranchPrefix}{Worktrees.BranchName(name).ToLowerInvariant()}-{id[..4]}";
+        var teamBranch = start.Branch.Trim() is { Length: > 0 } named ? named : $"{TeamBranchPrefix}{Worktrees.BranchName(name).ToLowerInvariant()}-{id[..4]}";
         var run = new TeamRun
         {
             Id = id, TeamId = team.Id, Team = team, Goal = TeamGoal.WithFiles(start.Goal, start.Folder, start.Files ?? [], files), Asked = start.Files is { Count: > 0 } ? start.Goal.Trim() : "", Files = TeamGoal.Paths(start.Files), Title = start.Title.Trim(), Name = name, Folder = start.Folder, BaseBranch = baseBranch,
             TeamBranch = teamBranch, Check = start.Check.Trim(), ShowTerminals = start.Show, Todo = start.Todo, Started = clock.GetUtcNow(),
             AlsoTodo = [.. start.Also ?? []], Workspace = start.Workspace, StartCheck = start.Check.Trim().Length > 0 ? new RunStartCheck() : null,
-            Members = MembersOf(team, start.Show), AllowEverything = start.AllowEverything,
+            Members = MembersOf(team, start.Show, planned: start.Plan is { Count: > 0 }), AllowEverything = start.AllowEverything, AllowEdits = start.AllowEdits,
         };
         run.LandingFolder = git.StartTeamBranch(start.Folder, teamBranch, baseBranch);
         lock (_lock)
@@ -109,8 +112,9 @@ internal sealed partial class TeamEngine(
             }
             else
             {
-                // No Orchestrator (Quick fix): the goal is the one task.
-                run.Tasks.Add(new RunTask { Number = 1, Title = run.Name, Details = run.Goal });
+                // No Orchestrator (Quick fix): the goal is the one task, unless you defined the subtasks yourself.
+                run.Tasks.AddRange(start.Plan is { Count: > 0 } plan ? StepsOf(run, plan) : [new RunTask { Number = 1, Title = run.Name, Details = run.Goal }]);
+                AddStandingReviews(run);
                 run.State = RunStates.PlanReady;
                 AfterPlan(run);
             }
@@ -289,31 +293,29 @@ internal sealed partial class TeamEngine(
         SweepLeftovers();
     }
 
-    private static List<RunMember> MembersOf(TeamDefinition team, bool shown)
+    private static List<RunMember> MembersOf(TeamDefinition team, bool shown, bool planned)
     {
         var members = new List<RunMember>();
         // Without an Orchestrator the goal is one task: a second builder would never get work.
-        var builders = team.Members.Any(m => m.Role == TeamRoles.Orchestrator) ? Math.Max(1, team.BuildersAtOnce) : 1;
+        var plans = planned || team.Members.Any(m => m.Role == TeamRoles.Orchestrator);
+        var builders = plans ? Math.Max(1, team.BuildersAtOnce) : 1;
         foreach (var spec in team.Members.Where(m => m.Specialist is null))
         {
             if (spec.Role == TeamRoles.Builder)
             {
                 for (var i = 1; i <= builders; i++)
                 {
-                    members.Add(new RunMember { Id = $"b{i}", Role = spec.Role, Agent = spec.Agent, Model = spec.Model, Name = $"Builder {i}", Shown = shown });
+                    members.Add(new RunMember { Id = $"b{i}", Role = spec.Role, Agent = spec.Agent, Model = spec.Model, Effort = spec.Effort, Name = $"Builder {i}", Shown = shown });
                 }
             }
             else if (members.All(m => m.Role != spec.Role))
             {
-                members.Add(new RunMember { Id = spec.Role, Role = spec.Role, Agent = spec.Agent, Model = spec.Model, Name = RoleName(spec.Role), Shown = shown });
+                members.Add(new RunMember { Id = spec.Role, Role = spec.Role, Agent = spec.Agent, Model = spec.Model, Effort = spec.Effort, Name = RoleName(spec.Role), Shown = shown });
             }
         }
-        // Only the Orchestrator's plan gives a specialist a task.
-        if (team.Members.Any(m => m.Role == TeamRoles.Orchestrator))
-        {
-            members.AddRange(team.Members.Where(m => m.Specialist is not null).Select((spec, i) =>
-                new RunMember { Id = $"s{i + 1}", Role = spec.Role, Agent = spec.Agent, Model = spec.Model, Name = spec.Specialist!.Name, Specialist = true, Shown = shown }));
-        }
+        // Only a plan gives a specialist a task, or its being on every task.
+        members.AddRange(team.Members.Where(m => m.Specialist is { } s && (plans || s.EveryTask)).Select((spec, i) =>
+            new RunMember { Id = $"s{i + 1}", Role = spec.Role, Agent = spec.Agent, Model = spec.Model, Effort = spec.Effort, Name = spec.Specialist!.Name, Specialist = true, Shown = shown }));
         return members;
     }
 
