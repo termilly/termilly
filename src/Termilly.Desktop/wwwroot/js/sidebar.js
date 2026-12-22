@@ -428,7 +428,7 @@ function beginWorkspaceRename(ws) {
   if (!state.sidebar.open) setSidebarOpen(true);
   delete state.sidebar.localFolded;
   render();
-  if (!workspaceNameIn(list, ws.id)) {
+  if (slidersOn() && !workspaceNameIn(list, ws.id)) {
     // One workspace at a time shows only the open one's name (js/sidebarslider.js): this one opens first.
     switchWorkspace(ws.id);
     render();
