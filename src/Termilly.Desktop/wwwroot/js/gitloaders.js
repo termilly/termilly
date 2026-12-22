@@ -7,7 +7,9 @@ import { PAGE } from './protocol.js';
 import { escapeHtml } from './ui.js';
 import { targetOf } from './dom.js';
 import { history } from './githistory.js';
-import { ISSUE_ITEM, issues, loadIssues, cantLoadIssues, issueBarHtml, issuePagerHtml, stateClicked, pageClicked } from './gitissues.js';
+import { ISSUE_ITEM, issues, loadIssues, cantLoadIssues, issueBarHtml, issuePagerHtml, stateClicked, pageClicked, pickedIssues, clearPickedIssues, ISSUE_ACT } from './gitissues.js';
+import { openImplementIssues } from './implementwindow.js';
+import { addRowsToTodo } from './gitissuetodo.js';
 import { forgetIssue, issueClicked } from './gitissueview.js';
 import { whyNoGitHub } from './github.js';
 import { LOCAL_ITEM, local, loadLocal, localClicked } from './gitlocal.js';
@@ -163,8 +165,26 @@ async function reloadIssues(page = 1) {
 
 // The Issues tab's state filter (the list again, in that state).
 issueBarEl.addEventListener('click', e => {
-  if (gw.tab === GIT_TAB.issues && stateClicked(e)) reloadIssues();
+  if (gw.tab !== GIT_TAB.issues) return;
+  if (stateClicked(e)) reloadIssues();
+  else void pickedClicked(/** @type {HTMLElement | null} */ (targetOf(e).closest('[data-issue]'))?.dataset.issue);
 });
+
+/** The selection changed: the bar over the issues says how many, and their rows show it. */
+function issuesPicked() {
+  drawIssueBars();
+  renderList();
+}
+
+/** What the bar does with the issues selected; once it's done they're let go. @param {string | undefined} act */
+async function pickedClicked(act) {
+  const rows = pickedIssues();
+  if (act === ISSUE_ACT.manyImplement && !await openImplementIssues(rows, issueContext())) return;
+  if (act === ISSUE_ACT.manyTodo) await addRowsToTodo(rows, issueContext());
+  else if (act !== ISSUE_ACT.manyImplement && act !== ISSUE_ACT.clear) return;
+  clearPickedIssues();
+  if (gw.tab === GIT_TAB.issues && isOpen()) issuesPicked();
+}
 
 // A page of the issues, picked under the list.
 issuePagerEl.addEventListener('click', e => {
@@ -186,4 +206,4 @@ rightEl.addEventListener('click', e => {
   });
 });
 
-Object.assign(ui, { reloadIssues: () => reloadIssues() });
+Object.assign(ui, { reloadIssues: () => reloadIssues(), issuesPicked });

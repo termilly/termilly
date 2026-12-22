@@ -11,7 +11,7 @@
 // gitloaders.js, gitactions.js, gitsearchui.js and gitwindowkeys.js.
 
 import { PAGE } from './protocol.js';
-import { state, on, emit, isSsh, wsById, tabTitle, EVENTS } from './store.js';
+import { state, on, emit, wsById, tabTitle, EVENTS } from './store.js';
 import { debounce } from './util.js';
 import { restoreFocus } from './panes.js';
 import { closeAll } from './popups.js';
@@ -31,6 +31,7 @@ import { resetPulls, emptyPulls } from './gitpulls.js';
 import { forgetPull } from './gitpullview.js';
 import { showPullsTab } from './gitpulltab.js';
 import { commitBoxHtml, wireCommitBox, followStaged, headActionsHtml, canOpenPullRequest } from './gitwrite.js';
+import { onServer } from './gitstatus.js';
 import { gw, ui, ask, repoNow, changeCount, GIT_TAB } from './gitwindowstate.js';
 import {
   els, frame, isOpen, showTitle, useRight, showNothing, onGitHub, GIT_TITLE, AGENT_TITLE, SEARCH_REPO, SEARCH_AGENT, SEARCH_ISSUES, SEARCH_PULLS,
@@ -422,12 +423,6 @@ on(EVENTS.workspaces, () => {
   startAgent(null);
   if (gw.tab === GIT_TAB.agent) switchTab(GIT_TAB.changes); else renderTabs();
 });
-
-/**
- * A terminal whose shell runs on a server: its folders aren't this PC's.
- * @param {Tab | null | undefined} tab
- */
-export const onServer = tab => !!tab && (!!remoteGit(tab) || isSsh(tab));
 
 /**
  * The folder to open the window on for a terminal: where it works, else its workspace's folder. None for a terminal

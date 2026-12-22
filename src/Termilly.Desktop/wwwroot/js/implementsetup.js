@@ -8,6 +8,7 @@ import { ALLOW, FINISH, ROUNDS, RUN, fitPlan } from './todoplan.js';
 
 /** @typedef {import('./worktreereviewrules.js').AgentPick} AgentPick */
 /** @typedef {import('./todoplan.js').ImplementPlan} ImplementPlan */
+/** @typedef {{ title: string, details?: string, by?: AgentPick | null }} Part a subtask: by is its own agent, else the setup's */
 
 /** How the work is split: not at all, by the agent, or as the user says. */
 export const SPLIT = Object.freeze({ one: 'one', auto: 'auto', mine: 'mine' });
@@ -33,6 +34,8 @@ export const LIMITS = Object.freeze({
 });
 /** @typedef {'turns' | 'minutes' | 'cost' | 'usage'} LimitName */
 /** @typedef {Partial<Record<LimitName, number>>} Limits */
+/** The limits, by name. */
+export const LIMIT = Object.freeze({ turns: 'turns', minutes: 'minutes', cost: 'cost', usage: 'usage' });
 /** The limits' names, in the order they show. */
 export const LIMIT_NAMES = Object.freeze(/** @type {LimitName[]} */ (Object.keys(LIMITS)));
 
@@ -122,12 +125,14 @@ export function fitSetup(saved, { agents, reviewers, teams }) {
 }
 
 /**
- * The setup a plan saved before the window stands for: its agents with their own models, in the checkout as it always was.
+ * The setup a plan saved before the window stands for: its agents with their own models, where Implement always ran them (a
+ * task in the checkout, an issue in a worktree).
  * @param {ImplementPlan} plan
+ * @param {boolean} tree
  * @returns {Partial<Setup>}
  */
-export const setupOfPlan = plan => ({
-  by: pickOf(plan.by, plan.model, plan.effort), reviewers: (plan.crew ?? plan.reviewers.map(kind => pickOf(kind))).map(r => ({ ...r })), rounds: plan.rounds, run: plan.run, tree: false,
+export const setupOfPlan = (plan, tree) => ({
+  by: pickOf(plan.by, plan.model, plan.effort), reviewers: (plan.crew ?? plan.reviewers.map(kind => pickOf(kind))).map(r => ({ ...r })), rounds: plan.rounds, run: plan.run, tree,
 });
 
 /** The names of Termilly's own presets; the first is the list's plan. */
@@ -153,10 +158,7 @@ const CHANGES = Object.freeze({
  */
 export function presetSetup(id, list, mine) {
   const own = mine.find(preset => preset.id === id);
-  if (own) return own.setup;
-  const change = CHANGES[id] ?? {};
-  // Without Claude Code, a preset's model for it means nothing: the list's agent stays.
-  return { ...list, ...change };
+  return own ? own.setup : { ...list, ...CHANGES[id] };
 }
 
 /** Whether two setups are the same. @param {Setup} a @param {Setup} b */
@@ -199,9 +201,45 @@ export const savedPlan = (setup, installed) => ({ ...fitPlan({ ...planOfSetup(se
 
 /** Whether it's split among agents. @param {Setup} setup */
 export const isSplit = setup => setup.split !== SPLIT.one;
-/** Whether several are each done on their own. @param {Setup} setup @param {number} count */
-export const isEach = (setup, count) => count > 1 && !setup.team && setup.as === AS.each;
+/** Whether several were picked and each is done on its own. @param {Setup} setup @param {boolean} many */
+export const isEach = (setup, many) => many && !setup.team && setup.as === AS.each;
 /** How many of several go at once: without worktrees they share one checkout, so one after another. @param {Setup} setup @param {number} count */
 export const atOnceOf = (setup, count) => (setup.tree || isSplit(setup) ? Math.min(setup.atOnce, count) : 1);
+/**
+ * What there is where the work goes, and what that leaves to pick.
+ * @typedef {object} Where
+ * @property {boolean} git a repository: without one there's no worktree, no split and nothing to commit
+ * @property {boolean} server an SSH host: one agent in a terminal there
+ * @property {boolean} [gitHub] false once it's known the repository isn't on GitHub, or that gh can't be used
+ * @property {boolean} many several issues or tasks were picked
+ * @property {boolean} resets whether it's known when the agent's limit resets
+ */
+
+/** What one agent on its own, in the checkout, has none of. @type {Partial<Setup>} */
+const ALONE = Object.freeze({ tree: false, team: '', split: SPLIT.one, as: AS.each, finish: FINISH.leave });
+/** What an SSH host has none of besides. @type {Partial<Setup>} */
+const AWAY = Object.freeze({ ...ALONE, reviewers: [], run: RUN.terminal, check: '', limits: {} });
+
+/**
+ * The setup as it can run there: what a choice rules out goes back to the plain one.
+ * @param {Setup} from
+ * @param {Where} where
+ * @returns {Setup}
+ */
+export function settle(from, { git, server, gitHub, many, resets }) {
+  const setup = { ...from, ...(server ? AWAY : git ? {} : ALONE) };
+  if (setup.team) setup.as = AS.one;
+  // Your own subtasks are one job's: each of several has none.
+  if (isEach(setup, many) && setup.split === SPLIT.mine) setup.split = SPLIT.one;
+  const team = !!setup.team || isSplit(setup);
+  // Teams commit as they go, on a branch of their own.
+  if (team && setup.finish === FINISH.commit) setup.finish = FINISH.leave;
+  if (setup.finish === FINISH.pr && (gitHub === false || !(team || setup.tree))) setup.finish = FINISH.leave;
+  // Nobody is there to ask when it runs silently.
+  if (setup.run === RUN.silent && setup.allow === ALLOW.ask) setup.allow = ALLOW.edits;
+  if (setup.start === START.reset && !resets) setup.start = START.night;
+  return setup;
+}
+
 /** Whether agent teams' engine does it: a team, split work, or several as one job. @param {Setup} setup @param {number} count */
 export const needsTeam = (setup, count) => !!setup.team || isSplit(setup) || (count > 1 && setup.as === AS.one);

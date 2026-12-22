@@ -1,0 +1,120 @@
+/* Implement's window (js/implementwindow.js, drawn by js/implementhtml.js): the setup on the left, the run plan and the limits
+   on the right, how it runs along the bottom. For To do tasks and GitHub issues, one or several. */
+.dialog.implement { display: flex; flex-direction: column; width: 928px; max-width: calc(100vw - 32px); max-height: calc(100vh - 32px); padding: 0; overflow: hidden; font-size: var(--title-size); }
+.modal-layer:has(.implement) ~ .popover { z-index: 3100; }
+.implement svg:not(.badge-mark) { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+.implement h3 { overflow: hidden; margin: 0; color: var(--text-strong); font-weight: 600; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
+.implement h4 { display: flex; align-items: center; gap: 9px; margin: 0; color: var(--text-strong); font-size: var(--title-size); font-weight: 600; }
+.im-row { display: flex; align-items: center; gap: 9px; }
+.im-between { justify-content: space-between; }
+.im-mt { margin-top: 13px; }
+.im-hint { margin: 0; color: var(--muted); font-size: var(--body-size); }
+.im-hint.im-mt { margin-top: 13px; }
+.im-hint b { color: var(--text); font-weight: 400; }
+.im-cap { display: block; margin-bottom: 6px; color: var(--muted); font-size: var(--body-size); }
+
+.im-head { display: flex; flex: none; align-items: center; gap: 14px; padding: 15px 23px; border-bottom: 1px solid var(--border); }
+.im-mark { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: var(--accent-fill); color: var(--accent); }
+.implement .im-mark svg { width: 24px; height: 24px; }
+.im-grow { flex: 1; min-width: 0; }
+.im-meta { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; color: var(--muted); font-size: var(--body-size); white-space: nowrap; }
+.im-meta svg { color: var(--ok); }
+.im-from { overflow: hidden; min-width: 0; text-overflow: ellipsis; }
+
+/* Its controls: the app's fields and buttons, a little taller. */
+.implement .field { display: flex; width: 100%; height: 34px; min-width: 0; }
+.implement .field.auto { flex: none; width: auto; max-width: 260px; }
+.implement .field.small { height: 28px; font-size: var(--body-size); }
+.implement .field em { color: var(--muted); font-style: normal; }
+.implement .im-mono { font-family: var(--mono); font-size: var(--body-size); }
+.implement .im-plain { align-items: center; color: var(--muted); }
+.implement .im-plain:hover { border-color: var(--field-border); }
+.im-like { gap: 6px; white-space: nowrap; }
+.im-like .im-mono { overflow: hidden; text-overflow: ellipsis; }
+.im-icon { display: grid; flex: none; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 6px; color: var(--muted); }
+.im-icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+.im-icon:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+.im-icon:disabled { opacity: 0.35; }
+.im-quiet, .im-link { display: inline-flex; flex: none; align-items: center; gap: 6px; height: 28px; padding: 0 8px; border-radius: 6px; color: var(--muted); font-size: var(--body-size); white-space: nowrap; }
+.im-quiet:hover, .im-link:hover { background: var(--hover); }
+.im-quiet:hover { color: var(--text); }
+.im-link { padding: 0 5px; color: var(--accent); }
+.im-toggle { display: inline-flex; align-items: center; gap: 9px; color: var(--text); }
+.im-toggle[aria-checked="true"] .switch { background: var(--accent); }
+.im-toggle[aria-checked="true"] .switch span { transform: translateX(14px); }
+.im-step { display: inline-flex; align-items: center; height: 28px; border: 1px solid var(--field-border); border-radius: 7px; background: var(--surface); color: var(--text); }
+.im-step button { display: grid; place-items: center; width: 28px; height: 26px; padding: 0; border-radius: 6px; color: var(--muted); }
+.im-step button:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+.im-step button:disabled { opacity: 0.35; }
+.im-step output { min-width: 39px; text-align: center; font-variant-numeric: tabular-nums; }
+
+.im-cols { display: grid; flex: 1; grid-template-columns: minmax(0, 1fr) 308px; min-height: 0; }
+.im-main, .im-aside { min-width: 0; padding: 20px 24px; overflow-y: auto; }
+.im-aside { border-left: 1px solid var(--border); background: var(--surface); }
+.im-sec + .im-sec { margin-top: 18px; padding-top: 17px; border-top: 1px solid var(--border); }
+.im-count { padding: 1px 6px; border-radius: 5px; background: var(--pressed); color: var(--muted); font-size: var(--detail-size); font-weight: 400; }
+.im-seg { display: flex; gap: 2px; padding: 3px; border-radius: 8px; background: var(--pressed); }
+.im-seg button { display: inline-flex; flex: 1; align-items: center; justify-content: center; gap: 8px; height: 30px; border-radius: 6px; color: var(--muted); }
+.im-seg button:hover:not(:disabled) { color: var(--text); }
+.im-seg button.on { background: var(--raised); color: var(--accent); }
+.im-seg button:disabled { opacity: 0.5; }
+.im-members { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 9px; color: var(--muted); font-size: var(--body-size); }
+.im-members span { display: inline-flex; align-items: center; gap: 5px; }
+.im-grid { display: grid; grid-template-columns: 1.2fr 1fr 0.83fr; gap: 12px; margin-top: 14px; }
+.im-grid.two { grid-template-columns: 1fr 1.7fr; }
+.im-grid > div { min-width: 0; }
+.im-part { display: grid; grid-template-columns: 12px minmax(0, 1fr) 190px 28px; gap: 9px; align-items: center; margin-top: 9px; color: var(--muted); }
+.im-reviewer { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr) 28px; gap: 9px; align-items: center; margin-top: 9px; }
+
+/* Several issues or tasks: each with its agent, those that can't start greyed out at the end. */
+.im-many { max-height: 236px; margin-top: 11px; overflow-y: auto; border: 1px solid var(--field-border); border-radius: 7px; }
+.im-item { display: grid; grid-template-columns: minmax(0, 1fr) 172px 28px; gap: 8px; align-items: center; min-height: 38px; padding: 0 4px 0 10px; }
+.im-item + .im-item { border-top: 1px solid var(--border); }
+.im-item.plain { grid-template-columns: minmax(0, 1fr) auto; }
+.im-item.left { padding-right: 12px; color: var(--muted); }
+.im-item.left small { font-size: var(--body-size); }
+.im-name { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.im-name svg, .im-name em { color: var(--muted); font-style: normal; }
+.im-name > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The run plan: a stage's icon, joined to the next one's. */
+.im-flow { margin-top: 17px; }
+.im-flow ol { margin: 0; padding: 0; list-style: none; }
+.im-flow .im-hint { margin-bottom: 12px; }
+.im-stage { position: relative; display: grid; grid-template-columns: 29px minmax(0, 1fr); gap: 12px; padding-bottom: 17px; }
+.im-stage:last-child { padding-bottom: 0; }
+.im-stage:not(:last-child)::before { content: ""; position: absolute; top: 29px; bottom: 0; left: 14px; border-left: 1px solid var(--border-strong); }
+.im-node { display: grid; place-items: center; width: 29px; height: 29px; border: 1px solid var(--field-border); border-radius: 8px; background: var(--raised); color: var(--accent); }
+.im-stage:last-child .im-node { color: var(--ok); }
+.im-stage b { font-weight: 600; }
+.im-stage small { display: block; margin-top: 2px; color: var(--muted); font-size: var(--body-size); overflow-wrap: anywhere; }
+.im-limit { display: flex; align-items: center; justify-content: space-between; min-height: 28px; margin-top: 10px; font-size: var(--body-size); }
+.im-limit > span:first-child { display: inline-flex; align-items: center; gap: 2px; }
+.im-limit .im-icon { width: 20px; height: 20px; opacity: 0; }
+.im-limit:hover .im-icon, .im-limit .im-icon:focus-visible { opacity: 1; }
+
+.im-foot { display: flex; flex: none; align-items: center; gap: 9px; padding: 15px 23px; border-top: 1px solid var(--border); }
+.im-foot .btn { height: 34px; padding: 0 15px; }
+.im-error { flex: 1; min-width: 0; margin: 0; color: var(--danger); font-size: var(--body-size); text-align: right; overflow-wrap: anywhere; }
+
+/* Its popovers: the presets, naming one, and what the agent gets. */
+.im-preset { display: flex; align-items: center; }
+.im-preset .menu-row { flex: 1; min-width: 0; }
+.popover.im-naming { display: flex; gap: 6px; padding: 6px; }
+.im-naming .field { width: 200px; }
+.popover.im-notes { width: 360px; padding: 14px; }
+.im-check { display: flex; align-items: center; gap: 8px; margin: 7px 0; font-size: var(--title-size); }
+.im-check + .im-cap { margin: 12px 0 0; }
+.im-notes textarea.field { display: block; width: 100%; height: 84px; margin-top: 6px; padding: 9px 10px; resize: vertical; }
+
+/* The Git window's bar over the issues while several are selected, and their rows. */
+.gw-issue-picked { font-size: var(--body-size); }
+.gw-issue-row.picked { background: var(--accent-fill); }
+
+@media (max-width: 800px) {
+  .im-cols { display: block; overflow-y: auto; }
+  .im-main, .im-aside { overflow: visible; }
+  .im-aside { border-top: 1px solid var(--border); border-left: 0; }
+  .im-grid, .im-grid.two { grid-template-columns: minmax(0, 1fr); }
+  .im-foot, .im-head { flex-wrap: wrap; }
+}

@@ -117,6 +117,8 @@ export const ui = {
   loadHistory: later,
   /** Issues from their first page again: another state, or other search words. @type {() => Promise<void>} */
   reloadIssues: later,
+  /** The issues selected changed: the bar over them, and their rows. @type {() => void} */
+  issuesPicked: () => {},
   /** Pull requests from the first again: another filter, or other search words. @type {() => Promise<void>} */
   reloadPulls: later,
   /** The pull requests after those listed. @type {() => Promise<void>} */

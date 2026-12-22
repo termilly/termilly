@@ -107,7 +107,7 @@ test('To do: a selection of open and finished tasks starts a run with the open o
 });
 
 // ---- Git issues: right-click on an issue row ----
-const issueIn = (title) => ({ number: 7, title, url: `https://github.com/o/${title}/issues/7`, labels: [], comments: 0 });
+const issueIn = (title) => ({ number: 7, title, url: `https://github.com/o/${title}/issues/7`, labels: [], comments: 0, state: 'OPEN' });
 const issueMenu = (root, repo, issue) => {
   gw.repo = { root, branch: 'main' };
   gw.github = { repo, defaultBranch: 'main' };
@@ -115,10 +115,10 @@ const issueMenu = (root, repo, issue) => {
   wired('gitwindowparts.js', '.gw-list').dispatch('contextmenu', rightClick({ [ROW]: row({ i: '0' }) }));
 };
 
-test('Git issues: the row menu is Open on GitHub, Start team run, Add to To do; Start opens the repository\'s workspace with the issue', () => {
+test('Git issues: the row menu is Open on GitHub, Implement, Start team run, Add to To do; Start opens the repository\'s workspace with the issue', () => {
   reset();
   issueMenu('D:\\a', 'o/ra', issueIn('ra'));
-  assert.deepEqual(menuLabels(), ['Open on GitHub', START, 'Add to To do']);
+  assert.deepEqual(menuLabels(), ['Open on GitHub', 'Implement', START, 'Add to To do']);
   clickMenuRow(START);
   assert.deepEqual(startPage(), { row: 'A', ws: 'A' });
   assert.deepEqual([startFormOf().issues, startFormOf().folder], [[7], 'D:\\a']);

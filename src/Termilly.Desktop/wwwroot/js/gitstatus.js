@@ -7,7 +7,7 @@
 
 import { PAGE, HOST } from './protocol.js';
 import { send, onHost } from './host.js';
-import { state, on, tabsOf, activityChanged, emit, isRemote, wsById, EVENTS } from './store.js';
+import { state, on, tabsOf, activityChanged, emit, isRemote, isSsh, wsById, EVENTS } from './store.js';
 import { debounce, SECOND_MS } from './util.js';
 import { remoteGit } from './remotehost.js';
 
@@ -218,3 +218,9 @@ export const portsOf = tab => portsByTab.get(tab.id) ?? [];
 
 /** @param {number | string} port */
 export const openPort = port => send(PAGE.openUrl, { url: `http://localhost:${port}` });
+
+/**
+ * A terminal whose shell runs on a server: its folders aren't this PC's.
+ * @param {Tab | null | undefined} tab
+ */
+export const onServer = tab => !!tab && (!!remoteGit(tab) || isSsh(tab));

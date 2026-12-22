@@ -10,6 +10,7 @@ import { askGitHub } from './github.js';
 import { ago } from './gitsearch.js';
 import { GITHUB_ISSUE_STATE } from './constants.js';
 import { pageNumbers } from './githubtext.js';
+import { TaskSelection } from './todoselect.js';
 
 /** @typedef {import('./github.js').IssueRow} IssueRow */
 /** @typedef {import('./github.js').IssuePage} IssuePage */
@@ -22,7 +23,7 @@ export const ISSUE_ITEM = Object.freeze({ issue: 'issue' });
 /** What the buttons over and on an issue do (data-issue). */
 export const ISSUE_ACT = Object.freeze({
   implement: 'implement', todo: 'todo', showTask: 'show-task', comment: 'comment', close: 'close', reopen: 'reopen',
-  open: 'open', state: 'state', page: 'page',
+  open: 'open', state: 'state', page: 'page', clear: 'clear', manyTodo: 'many-todo', manyImplement: 'many-implement',
 });
 export const LOADING = 'Loading';
 /** The state filter's choices, in order, and what a count of each is called. */
@@ -54,6 +55,36 @@ export const issues = {
   /** @type {string | null} */
   error: null,
 };
+
+/** The issues selected (Ctrl+click, Shift+click), by number, over every page; and their rows. */
+const selection = new TaskSelection();
+/** @type {Map<string, IssueRow>} */
+const picked = new Map();
+
+/** The issues selected, in the order they were. @returns {IssueRow[]} */
+export const pickedIssues = () => [...selection].flatMap(id => picked.get(id) ?? []);
+
+/** Lets go of the selection; whether there was one. */
+export function clearPickedIssues() {
+  const had = selection.size > 0;
+  selection.clear();
+  picked.clear();
+  return had;
+}
+
+/** Where the selection starts from: the issue opened last. @param {number} number */
+export const startSelectionAt = number => { selection.anchor = String(number); };
+
+/**
+ * Ctrl+click puts an issue in the selection or takes it out; Shift+click puts in all from where it started.
+ * @param {IssueRow} issue
+ * @param {boolean} upTo
+ */
+export function pickIssue(issue, upTo) {
+  for (const row of issues.list) picked.set(String(row.number), row);
+  if (upTo) selection.extendTo(issues.list.map(row => String(row.number)), String(issue.number));
+  else selection.toggle(String(issue.number));
+}
 
 /** Which loading of the list is the newest: an answer to an older one (another state, search or repository) is dropped. */
 let listAsked = 0;
@@ -106,6 +137,7 @@ export function cantLoadIssues(why) {
 /** Forgets the issues (another repository, the window closed, or Refresh): an answer on its way is dropped. */
 export function resetIssues() {
   listAsked++;
+  clearPickedIssues();
   Object.assign(issues, { list: [], total: 0, pages: 0, page: 1, loaded: false, error: null, filter: '' });
 }
 
@@ -120,8 +152,16 @@ export function issuesEmptyText() {
   return issues.state === GITHUB_ISSUE_STATE.open ? 'No open issues.' : 'No issues.';
 }
 
+/** What can be done with the issues selected, in the bar's place. */
+function pickedBarHtml() {
+  const count = selection.size;
+  const button = (/** @type {string} */ act, /** @type {string} */ label, primary = false) => `<button class="btn small${primary ? ' primary' : ''}" data-issue="${act}">${label}</button>`;
+  return `<span class="gw-issue-picked">${count} selected</span><button class="link-btn" data-issue="${ISSUE_ACT.clear}">Clear</button><span class="gw-issue-count"></span>${button(ISSUE_ACT.manyTodo, 'Add to To do')}${button(ISSUE_ACT.manyImplement, `Implement ${count}`, true)}`;
+}
+
 /** The bar over the list: the state filter, and which issues the page shows of how many GitHub has in that state. */
 export function issueBarHtml() {
+  if (selection.size > 1) return pickedBarHtml();
   const states = STATE_CHOICES.map(([value, label]) =>
     `<button data-issue="${ISSUE_ACT.state}" data-state="${value}" class="${issues.state === value ? 'on' : ''}" aria-pressed="${issues.state === value}">${label}</button>`).join('');
   const range = issues.pages > 1 ? `${issues.first.toLocaleString()}–${lastShown().toLocaleString()} of ` : '';
@@ -173,6 +213,7 @@ export function stateClicked(e) {
   const button = /** @type {HTMLElement | null} */ (targetOf(e).closest(`[data-issue="${ISSUE_ACT.state}"]`));
   if (!button?.dataset.state) return false;
   issues.state = button.dataset.state;
+  clearPickedIssues();
   return true;
 }
 
@@ -191,7 +232,7 @@ export function issueRowHtml(item, i, selected) {
   const closed = isClosed(issue);
   const comments = issue.comments
     ? `<span class="gh-row-comments" title="${issue.comments} ${issue.comments === 1 ? 'comment' : 'comments'}">${COMMENT_ICON}${issue.comments}</span>` : '';
-  return `<div class="cw-row gw-issue-row${selected ? ' selected' : ''}" data-i="${i}" role="option">`
+  return `<div class="cw-row gw-issue-row${selected ? ' selected' : ''}${selection.has(String(issue.number)) && selection.size ? ' picked' : ''}" data-i="${i}" role="option">`
     + `<span class="gh-state-icon" data-state="${closed ? GITHUB_ISSUE_STATE.closed : GITHUB_ISSUE_STATE.open}">${stateIconHtml(closed)}</span>`
     + `<span class="gh-row-text"><span class="gh-row-title">${escapeHtml(issue.title)}</span>`
     + `${issue.labels.length ? `<span class="gh-row-labels">${labelsHtml(issue.labels)}</span>` : ''}`

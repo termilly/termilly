@@ -11,11 +11,11 @@ import { state, on, emit, persist, newId, wsById, tabsOf, tabTitle, shellTitle, 
 import { focusTab } from './panes.js';
 import {
   AGENT_COMMAND, agentWorking, folderOfList as folderOf, implementPlace, cantImplement, offersImplement, implementing, ALREADY_IMPLEMENTING, isOnGitHub, checkRepo, keepIssue,
-  implement, anotherRound, sendTaskBack, planOf, hasOwnPlan, keepPlan, agentsFor, reviewersAt, offersChanges, showChanges,
+  anotherRound, sendTaskBack, planOf, offersChanges, showChanges,
 } from './todoactions.js';
 import { stopRun } from './todorun.js';
-import { openImplementCard } from './todocard.js';
-import { teamChoices, implementWithTeam, implementAllWithTeam, manageTeams } from './teamtodo.js';
+import { openImplementTasks } from './implementwindow.js';
+import { waitOf, startWaiting, dontStart } from './implementjobs.js';
 import { teamRunHolding, teams } from './teamstate.js';
 import { TEAM_ICON } from './teamviews.js';
 import { taskStartItems, workspaceOfOwner } from './teamstartentry.js';
@@ -24,7 +24,7 @@ import { splitSteps, stepCount, withoutStep, withStep, STEPS_HEADING } from './t
 import { menuTargets, TaskSelection } from './todoselect.js';
 import { clearsSelected, clearLabel, doneMenuEntries, DONE_WHY } from './tododone.js';
 import { revealSteps, RevealFocus } from './todoreveal.js';
-import { confirmImplement, tasksWord } from './todobulk.js';
+import { tasksWord } from './todobulk.js';
 import { agentKind } from './agentkinds.js';
 import { stageWords, verdictOf, planWords } from './todoplan.js';
 import { answerAsk, allowWaiting, ASK } from './todoask.js';
@@ -101,7 +101,7 @@ const ACTION = Object.freeze({
   implement: 'implement', issue: 'issue', openIssue: 'openIssue', status: 'status', agentTerminal: 'agentTerminal', accept: 'accept', reopen: 'reopen', round: 'round',
   edit: 'edit', remove: 'remove', openPage: 'openPage', stopRun: 'stopRun', scope: 'scope', clearSearch: 'clearSearch', searchToggle: 'searchToggle',
   changes: 'changes', allow: 'allow', allowAll: 'allowAll', deny: 'deny', filter: 'filter', foldActive: 'foldActive', clearActive: 'clearActive', clearDone: 'clearDone', settings: 'settings',
-  implementAll: 'implementAll', openTeamRun: 'openTeamRun',
+  implementAll: 'implementAll', openTeamRun: 'openTeamRun', startWaiting: 'startWaiting', dontStart: 'dontStart',
 });
 /** What changes a task: refused while a team run holds it (js/todolock.js). */
 const CHANGES = new Set(/** @type {string[]} */ ([ACTION.edit, ACTION.remove, ACTION.implement, ACTION.round, ACTION.issue, ACTION.status, ACTION.accept, ACTION.reopen,
@@ -274,6 +274,7 @@ function metaHtml(task) {
   const parts = [
     status === TASK_STATUS.progress || status === TASK_STATUS.review ? `<span class="td-st-name st-${status}">${STATUS_NAME[status]}</span>` : '',
     agentHtml(task),
+    waitingHtml(task),
     teamRunHtml(task),
     count ? `<span class="td-progress" title="${count.team ? 'Team’s tasks done' : 'Steps done'}">${count.done}/${count.all}</span>` : '',
     ...(task.tags ?? []).map(t => chip(t, picked.includes(t))),
@@ -281,6 +282,18 @@ function metaHtml(task) {
     clipHtml(task),
   ].filter(Boolean);
   return parts.length ? `<div class="td-meta">${parts.join('')}</div>` : '';
+}
+
+/**
+ * What a task that Implement starts later waits for, with Start now where it waits for a time or was paused, and Don't start.
+ * @param {TodoTask} task
+ */
+function waitingHtml(task) {
+  const wait = waitOf(task.id);
+  if (!wait) return '';
+  const others = wait.others ? `This and the ${wait.others === 1 ? 'one other' : `${wait.others} others`} it waits with` : 'It starts at once';
+  const now = wait.held ? `<button type="button" class="td-stop" data-td="${ACTION.startWaiting}" title="${others}">Start now</button>` : '';
+  return `<span class="td-agent td-hidden-run">${ICONS.clock}<span>${escapeHtml(wait.text)}</span>${now}<button type="button" class="td-stop" data-td="${ACTION.dontStart}" title="It stays in the list">Don’t start</button></span>`;
 }
 
 /**
@@ -571,7 +584,7 @@ function implementAllHtml(ref) {
   const why = cantImplement(ref);
   const count = toImplement().length;
   const which = selected.size ? 'selected' : 'shown';
-  const title = why || (count ? `Implement the ${count === 1 ? 'open task' : `${count} open tasks`} ${which}, one agent on each. Click to choose and start` : `No open task ${which} to implement`);
+  const title = why || (count ? `Implement the ${count === 1 ? 'open task' : `${count} open tasks`} ${which}` : `No open task ${which} to implement`);
   return `<button type="button" class="pane-btn td-fold-clear" data-td="${ACTION.implementAll}" ${why || !count ? 'disabled' : ''} title="${escapeHtml(title)}" aria-label="Implement all">${ICONS.play}</button>`;
 }
 
@@ -1269,20 +1282,17 @@ function moveItems(tasks) {
 const taskCopy = task => (task.details ? `${task.text}\n${task.details}` : task.text);
 
 /**
- * Implement in a task's right-click menu: the card its own Implement button opens, or for many, Active's Implement card.
- * Greyed out when it can't run here or none of them is open.
+ * Implement in a task's right-click menu: the window its own Implement button opens, on all of them. Greyed out when it can't
+ * run here or none of them is open.
  * @param {TodoTask[]} tasks
- * @param {HTMLElement} near what the card opens under
  * @returns {import('./popups.js').MenuItem[]}
  */
-function implementItems(tasks, near) {
+function implementItems(tasks) {
   if (!current || !offersImplement(current)) return [];
   const one = tasks.length === 1;
-  // One task goes as its own button takes it; many, only those open, as Active's Implement takes them.
   const busy = one ? implementing(tasks[0]) : !tasks.some(task => statusOf(task) === TASK_STATUS.open);
   const why = cantImplement(current) || (busy ? (one ? ALREADY_IMPLEMENTING : NO_OPEN_SELECTED) : '');
-  const action = one ? () => implementCard(near, tasks[0]) : () => implementTasks(near, () => stillOpen(tasks), () => tasks.length);
-  return [{ label: IMPLEMENT_LABEL, icon: ICONS.play, disabled: !!why, title: why || undefined, action }];
+  return [{ label: IMPLEMENT_LABEL, icon: ICONS.play, disabled: !!why, title: why || undefined, action: () => void openImplement(tasks) }];
 }
 
 /**
@@ -1302,12 +1312,11 @@ function manyIssueItems(tasks) {
  * only on it.
  * @param {TodoTask} task
  * @param {import('./popups.js').Anchor} at
- * @param {HTMLElement} near what Implement's card opens under
  * @param {boolean} [alone]
  */
-function taskMenu(task, at, near, alone) {
+function taskMenu(task, at, alone) {
   if (locked(task)) return lockedMenu(task, at);
-  showMenu(taskMenuEntries(task, near, alone), at);
+  showMenu(taskMenuEntries(task, alone), at);
 }
 
 /** Whether a task is in the Done group: one done while the list is shown stays in Active, ticked. @param {TodoTask} task */
@@ -1325,18 +1334,17 @@ function deleteTasks(tasks) {
 /**
  * What a task's menu offers (not a task a team run holds).
  * @param {TodoTask} task
- * @param {HTMLElement} near what Implement's card opens under
  * @param {boolean} [alone] only this task, whatever is selected
  * @returns {import('./popups.js').MenuEntry[]}
  */
-export function taskMenuEntries(task, near, alone = false) {
+export function taskMenuEntries(task, alone = false) {
   const tasks = (alone ? [task] : menuTargets(selectedTasks(), task)).filter(t => !locked(t));
   if (inDone(task)) return doneMenuEntries(tasks.filter(inDone), { reopen: reopenTasks, remove: deleteTasks }, STATUS_ICON[TASK_STATUS.open]);
   const many = tasks.length > 1;
   return [
     ...(many || task.done ? [] : [{ label: 'Edit', icon: ICONS.rename, action: () => openPage(task.id, { title: true }) }]),
     ...taskStartItems(tasks.filter(t => !t.done), workspaceOfOwner(current?.id)),
-    ...implementItems(tasks, near),
+    ...implementItems(tasks),
     { label: 'Move to', icon: ICONS.move, hint: many ? String(tasks.length) : '', submenu: () => moveItems(tasks) },
     { label: COPY_LABEL, icon: ICONS.copy, hint: many ? String(tasks.length) : '', action: () => copyOut(tasks.map(taskCopy).join('\n\n'), NAME) },
     // The id a prompt's {{todo=id}} names a task by (snippetvalues.js).
@@ -1462,36 +1470,16 @@ function changeStatus(task, status) {
 }
 
 /**
- * Implement's card (js/todocard.js): who does the work, who reviews it, and whether it's in a new terminal, where you can watch
- * and answer it, or silent, as a schedule's agent runs. Start runs it; ticked to, it also keeps the choice as this list's.
- * @param {HTMLElement} at
- * @param {TodoTask} task
+ * Implement on tasks of the list shown, or on a step of one: its window (js/implementwindow.js) sets it up and starts it. Once
+ * several are started, they're no longer selected.
+ * @param {TodoTask[]} tasks
  * @param {import('./todolist.js').DetailLine} [step]
  */
-function implementCard(at, task, step) {
-  const ref = current;
-  if (!ref || locked(task)) return;
-  openImplementCard(at, {
-    title: step?.text ?? task.text, plan: planOf(ref), agents: agentsFor(ref), reviewers: reviewersAt(ref),
-    // A list with no plan of its own yet keeps its first one, unless that's unticked.
-    keep: !hasOwnPlan(ref), where: implementPlace(ref)?.server ?? undefined, files: (task.files ?? []).map(file => file.name),
-    // A whole task can go to an agent team instead; a step stays one agent's.
-    teams: step ? [] : teamChoices(), manageTeams: step ? undefined : manageTeams,
-    team: id => {
-      const place = implementPlace(ref);
-      implementWithTeam({ team: id, task, owner: ref.id, folder: place?.folder, server: place?.server });
-    },
-    start: (plan, keep) => {
-      if (keep) keepPlan(ref, plan);
-      const now = findTask(task.id)?.task ?? task;
-      // It may have started while the card was up (from the phone, or another click).
-      if (implementing(now)) {
-        showToast({ text: `${ALREADY_IMPLEMENTING}.`, state: TOAST.failed });
-        return;
-      }
-      if (!implement(ref, now, step, plan).started) showToast({ text: `${agentKind(plan.by).name} can’t start here. ${cantImplement(ref)}`, state: TOAST.failed });
-    },
-  });
+async function openImplement(tasks, step) {
+  if (!current || !tasks.length || tasks.some(locked)) return;
+  if (!await openImplementTasks(current, tasks, step) || tasks.length < 2) return;
+  selected.clear();
+  render();
 }
 
 /**
@@ -1581,7 +1569,7 @@ function clearable(done, mine = selected.size > 0) {
   return (mine ? selectedTasks() : visibleTasks(list)).filter(task => !!task.done === done && !locked(task));
 }
 
-/** The open tasks Implement all starts an agent on: those selected, or with none selected, all those shown. */
+/** The open tasks Implement all can start on: those selected, or with none selected, all those shown. */
 const toImplement = () => clearable(false).filter(task => statusOf(task) === TASK_STATUS.open);
 
 /**
@@ -1603,62 +1591,6 @@ function clearItems() {
   return selected.size
     ? [item(false, 'Delete selected active tasks'), item(true, 'Delete selected done tasks')]
     : [item(false, 'Clear active tasks'), item(true, 'Clear done tasks')];
-}
-
-/**
- * Implement all, on Active's header: the card to choose who does the work, then the open tasks selected (or shown) listed
- * with their tags to confirm, then an agent on each.
- * @param {HTMLElement} at
- */
-function implementAll(at) {
-  implementTasks(at, toImplement, () => clearable(false).length);
-}
-
-/**
- * Of these tasks, those open now: they can change while a card or a question is up.
- * @param {TodoTask[]} tasks
- */
-const stillOpen = tasks => tasks.flatMap(task => findTask(task.id)?.task ?? []).filter(task => statusOf(task) === TASK_STATUS.open);
-
-/**
- * The Implement card for many tasks, as a task's own Implement button has it, teams too: then the open tasks listed with
- * their tags to confirm, and an agent on each, or a run of the team picked on each.
- * @param {HTMLElement} at
- * @param {() => TodoTask[]} pick the open tasks it starts on, as they are when it starts
- * @param {() => number} asked how many were asked for, open or not: the rest are said to be left out
- */
-function implementTasks(at, pick, asked) {
-  const ref = current;
-  if (!ref || !pick().length) return;
-  /** @param {string} by @returns {Promise<TodoTask[] | null>} the tasks to start on; null when it's cancelled */
-  const confirmed = async by => {
-    const tasks = pick();
-    return tasks.length && await confirmImplement({ tasks, by, left: asked() - tasks.length }) ? stillOpen(tasks) : null;
-  };
-  const done = () => {
-    selected.clear();
-    render();
-  };
-  openImplementCard(at, {
-    title: tasksWord(pick().length), plan: planOf(ref), agents: agentsFor(ref), reviewers: reviewersAt(ref),
-    keep: !hasOwnPlan(ref), where: implementPlace(ref)?.server ?? undefined,
-    teams: teamChoices(), manageTeams,
-    team: async id => {
-      const tasks = await confirmed(teamChoices().find(t => t.id === id)?.name ?? 'The team');
-      if (!tasks) return;
-      done();
-      const place = implementPlace(ref);
-      await implementAllWithTeam({ team: id, tasks, owner: ref.id, folder: place?.folder, server: place?.server });
-    },
-    start: async (plan, keep) => {
-      const now = await confirmed(agentKind(plan.by).name);
-      if (!now) return;
-      if (keep) keepPlan(ref, plan);
-      const failed = now.filter(task => !implement(ref, task, undefined, plan).started).length;
-      done();
-      if (failed) showToast({ text: `${agentKind(plan.by).name} couldn’t start on ${tasksWord(failed)}. ${cantImplement(ref)}`, state: TOAST.failed });
-    },
-  });
 }
 
 /**
@@ -1903,7 +1835,7 @@ function stepOf(control, task) {
 const ON_TASK = Object.freeze({
   [ACTION.edit]: (_control, task) => openPage(task.id, { title: true }),
   [ACTION.remove]: (_control, task) => deleteTask(task),
-  [ACTION.implement]: (control, task) => !implementing(task) && implementCard(control, task, stepOf(control, task)),
+  [ACTION.implement]: (control, task) => void (!implementing(task) && openImplement([task], stepOf(control, task))),
   [ACTION.round]: (_control, task) => moreRounds(task),
   [ACTION.issue]: (control, task) => beginIssue(task, stepOf(control, task)),
   [ACTION.status]: (control, task) => statusMenu(task, control),
@@ -1911,10 +1843,12 @@ const ON_TASK = Object.freeze({
   [ACTION.reopen]: (_control, task) => changeStatus(task, TASK_STATUS.open),
   [ACTION.changes]: (_control, task) => showChanges(task),
   [ACTION.stopRun]: (_control, task) => stopRun(task),
+  [ACTION.startWaiting]: (_control, task) => startWaiting(task.id),
+  [ACTION.dontStart]: (_control, task) => dontStart(task.id),
   [ACTION.allow]: (_control, task) => answerAsk(task, ASK.allow),
   [ACTION.allowAll]: (_control, task) => answerAsk(task, ASK.all),
   [ACTION.deny]: (_control, task) => answerAsk(task, ASK.deny),
-  [ACTION.more]: (control, task) => taskMenu(task, control, control, true),
+  [ACTION.more]: (control, task) => taskMenu(task, control, true),
   [ACTION.openPage]: (_control, task) => openPage(task.id),
   [PAGE_ACTION.attach]: control => pickFiles(control),
   [PAGE_ACTION.tick]: (control, task) => tickStep(task, stepOf(control, task)),
@@ -2041,7 +1975,7 @@ function panelAct(control) {
       return render();
     case ACTION.clearDone: return void clearTasks(true, clearsSelected(true, selected.size));
     case ACTION.clearActive: return void clearTasks(false, clearsSelected(false, selected.size));
-    case ACTION.implementAll: return implementAll(control);
+    case ACTION.implementAll: return void openImplement(clearable(false));
     case ACTION.scope:
     case ACTION.searchToggle:
     case ACTION.clearSearch: return searchAct(control);
@@ -2117,7 +2051,7 @@ listEl.addEventListener('contextmenu', e => {
     return void showMenu(clearItems(), { x: e.clientX, y: e.clientY });
   }
   e.preventDefault();
-  taskMenu(task, { x: e.clientX, y: e.clientY }, /** @type {HTMLElement} */ (row));
+  taskMenu(task, { x: e.clientX, y: e.clientY });
 });
 
 /** The task being dragged to another place in its list. */

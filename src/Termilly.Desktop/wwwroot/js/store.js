@@ -132,7 +132,9 @@ const quickButtons = kinds => kinds.map(kind => ({ kind }));
  * @typedef {{ open: boolean, list?: { kind: string, id: string } | null, width?: number, height?: number, side?: string,
  *   detached?: boolean, hosts?: Record<string, TodoTask[]>, onlyWithTasks?: boolean, tags?: string[], tagColors?: Record<string, string>, showDone?: boolean,
  *   hideActive?: boolean, searchAll?: boolean, alwaysNotify?: boolean, allowAll?: boolean,
- *   plan?: Partial<NonNullable<TodoTask['plan']>>, plans?: Record<string, NonNullable<TodoTask['plan']>> }} TodoState plan: what
+ *   plan?: Partial<NonNullable<TodoTask['plan']>>, plans?: Record<string, NonNullable<TodoTask['plan']> & { setup?: import('./implementsetup.js').Setup }>,
+ *   presets?: import('./implementsetup.js').Preset[], jobs?: import('./implementqueue.js').Job[] }} TodoState presets: Implement's window's
+ *   own; jobs: what it started or will start; plan: what
  *   Implement starts with where a list has no choice of its own (Settings › Agents); plans: each list's own, by list
  */
 

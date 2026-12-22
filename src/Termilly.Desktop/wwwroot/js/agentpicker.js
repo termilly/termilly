@@ -46,6 +46,13 @@ const MODELS = Object.freeze({
   [AGENT_KIND.openCode]: async () => [ownModel([])],
 });
 
+/**
+ * An agent's models with the efforts each takes, its own model first.
+ * @param {string} kind
+ * @returns {Promise<PickModel[]>}
+ */
+export const modelsOf = kind => MODELS[kind]?.() ?? Promise.resolve([ownModel([])]);
+
 /** The agents the picker offers: installed here, and started on a prompt by Termilly. */
 export const pickableAgents = () => installedAgents().filter(kind => STARTED_AGENTS.includes(kind));
 
@@ -114,7 +121,7 @@ function pickerHeader(view, title, does) {
  */
 export async function openAgentPicker(anchor, pick, onPick, { title, own = null, here = null, hereOnly = false }) {
   const agents = pickableAgents();
-  const lists = await Promise.all(agents.map(kind => MODELS[kind]?.() ?? Promise.resolve([ownModel([])])));
+  const lists = await Promise.all(agents.map(modelsOf));
   if (!anchor.isConnected) return;
   const models = Object.fromEntries(agents.map((kind, i) => [kind, lists[i]]));
   // A pick draws the card again, with a new field in the old one's place: the picker stays where it opened.

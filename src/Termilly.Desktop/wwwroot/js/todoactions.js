@@ -21,6 +21,7 @@ import { keepBeforeAgent } from './gitsafety.js';
 import { holdStart } from './terminals.js';
 import { remoteGit } from './remotehost.js';
 import { ALLOW, KNOWN_AGENTS, RUN, STAGE, fitPlan } from './todoplan.js';
+import { fitSetup, planOfSetup } from './implementsetup.js';
 import { toldOf } from './todotold.js';
 import { implementSilently, watchWork, workDone, oneMoreRound, sendBack } from './todoreview.js';
 import { pathsFor, readsFor } from './todofiles.js';
@@ -69,6 +70,9 @@ export function reviewersAt(ref) {
   return onServer_(ref) || installed.length < 2 ? [] : installed;
 }
 
+/** The agents Implement's window offers as reviewers: also one that does the work itself, with another model. @param {ListRef} ref */
+export const crewAt = ref => (onServer_(ref) ? [] : unattendedAgents());
+
 /** @param {ListRef} ref */
 const planKey = ref => `${ref.kind}:${ref.id}`;
 
@@ -78,18 +82,36 @@ const planKey = ref => `${ref.kind}:${ref.id}`;
  * @param {ListRef} ref
  */
 export function planOf(ref) {
-  const plan = fitPlan(state.todo.plans?.[planKey(ref)] ?? state.todo.plan, agentsFor(ref));
+  const saved = planSavedFor(ref);
+  const plan = fitPlan(saved, agentsFor(ref));
   const reviewers = reviewersAt(ref);
-  return { ...plan, reviewers: plan.reviewers.filter(kind => reviewers.includes(kind)) };
+  const basic = { ...plan, reviewers: plan.reviewers.filter(kind => reviewers.includes(kind)) };
+  const setup = /** @type {{ setup?: import('./implementsetup.js').Setup } | undefined} */ (saved)?.setup;
+  return setup && !onServer_(ref) ? withSetup(basic, setup, ref) : basic;
 }
 
-/** Whether a list has a plan of its own. @param {ListRef} ref */
-export const hasOwnPlan = ref => !!state.todo.plans?.[planKey(ref)];
+/**
+ * What a list starts with, as saved: its own, else the one for every list; undefined with neither.
+ * @param {ListRef} ref
+ */
+export const planSavedFor = ref => state.todo.plans?.[planKey(ref)] ?? state.todo.plan;
+
+/**
+ * A plan with the models, reviewers and check its list's setup has (Implement's window). Not what becomes of the changes: this
+ * is for work started without the window, in the checkout as it is.
+ * @param {import('./todoplan.js').ImplementPlan} plan
+ * @param {import('./implementsetup.js').Setup} setup
+ * @param {ListRef} ref
+ */
+function withSetup(plan, setup, ref) {
+  const full = planOfSetup(fitSetup(setup, { agents: agentsFor(ref), reviewers: crewAt(ref), teams: [] }));
+  return full.by === plan.by ? { ...full, finish: undefined, base: undefined } : plan;
+}
 
 /**
  * Keeps a plan as a list's own, from now on.
  * @param {ListRef} ref
- * @param {import('./todoplan.js').ImplementPlan} plan
+ * @param {NonNullable<typeof state.todo.plans>[string]} plan
  */
 export function keepPlan(ref, plan) {
   state.todo.plans = { ...state.todo.plans, [planKey(ref)]: plan };

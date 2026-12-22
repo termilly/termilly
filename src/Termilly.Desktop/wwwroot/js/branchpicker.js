@@ -10,8 +10,8 @@ import { request } from './host.js';
 import { emit, EVENTS } from './store.js';
 import { openPopover, closePopover, placeAgain, SIDE } from './popups.js';
 import { escapeHtml, highlight, formatWhen, ICONS } from './ui.js';
-import { tabRepo } from './gitstatus.js';
-import { onServer, GIT_TAB } from './gitwindow.js';
+import { onServer, tabRepo } from './gitstatus.js';
+import { GIT_TAB } from './gitwindowstate.js';
 import { find, field, targetOf } from './dom.js';
 import { GIT_ACTION } from './constants.js';
 

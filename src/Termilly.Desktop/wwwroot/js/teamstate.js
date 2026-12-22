@@ -20,14 +20,16 @@ import { runHolding, runHoldingTask } from './todolock.js';
  * @typedef {{ kind: string, state: string, text: string, detail: string }} FinishStep
  * @typedef {{ steps: FinishStep[], ended: boolean, undone: boolean, mergeCommit: string | null, pullRequestUrl?: string | null }} RunFinish
  * @typedef {{ role: string, agent: string, model: string, starts: string, instructions?: string | null, defaultVersion?: number | null,
- *   specialist?: Specialist | null }} TeamMemberSpec
- * @typedef {{ name: string, when?: string, files?: string[] | null, importedFrom?: string | null }} Specialist
+ *   specialist?: Specialist | null, effort?: string }} TeamMemberSpec
+ * @typedef {{ name: string, when?: string, files?: string[] | null, importedFrom?: string | null, everyTask?: boolean }} Specialist everyTask: it reviews every task, planned or not
+ * @typedef {{ oneIsEnough?: boolean, atEnd?: boolean, mostRounds?: number }} ReviewRules
+ * @typedef {{ title: string, details?: string, who?: string | null }} PlannedStep who: the specialist that does it
  * @typedef {{ row: number, field: string }} SpecialistRefusal
  * @typedef {{ version: number, release: string, text: string }} RoleDefault
  * @typedef {{ role: string, current: RoleDefault, earlier: RoleDefault[], termilly: string }} RoleTexts
  * @typedef {{ plan: boolean, land: boolean, goal: boolean }} TeamAsks
  * @typedef {{ id: string, name: string, members: TeamMemberSpec[], asks: TeamAsks, buildersAtOnce: number, costLimit: number,
- *   sleepAfterMinutes: number, builtIn?: boolean, houseRules?: string }} TeamDefinition
+ *   sleepAfterMinutes: number, builtIn?: boolean, houseRules?: string, reviews?: ReviewRules | null }} TeamDefinition
  * @typedef {{ tasks: number[], files: string[], written: string[], choice: string | null, settled: boolean }} SharedFiles
  * @typedef {{ question: string, choices: string[], recommended: string, answer: string | null }} PlanQuestion
  * @typedef {{ number: number, title: string, details: string, doneWhen?: string, files?: string[], role: string, after: number[], state: string, member: string | null,
@@ -247,7 +249,9 @@ onHost(HOST.teamDone, answered);
 /**
  * Starts a run; resolves with its id, or rejects with why not.
  * @param {{ teamId: string, goal: string, folder: string, workspace: string | null, baseBranch?: string, check?: string, keepCheck?: boolean, show?: boolean,
- *   todoTask?: string | null, todoOwner?: string | null, todoTitle?: string, alsoTasks?: string[], caption?: string }} start alsoTasks: the other To do
+ *   todoTask?: string | null, todoOwner?: string | null, todoTitle?: string, alsoTasks?: string[], caption?: string,
+ *   allowEverything?: boolean, allowEdits?: boolean, team?: TeamDefinition, plan?: PlannedStep[], branch?: string }} start team, plan and branch: this
+ *   run's own team instead of a saved one, its subtasks already made, and its branch's name (js/implementteam.js); alsoTasks: the other To do
  *   tasks picked for it; todoTitle: todoTask's title, shown word for word on the run's page; caption: what you called it, its name;
  *   check: left out where there's no field for it (the host takes the one typed for the repository); keepCheck: you typed or cleared it yourself
  */

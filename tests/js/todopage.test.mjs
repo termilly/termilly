@@ -14,7 +14,6 @@ const { SavedBox } = await import(`${js}savedbox.js`);
 const { readDrop } = await import(`${js}tododrop.js`);
 const { pastedFiles } = await import(`${js}todofilenames.js`);
 const { issuesIn, issueCardHtml } = await import(`${js}todogithub.js`);
-const { filesRowHtml } = await import(`${js}todocard.js`);
 const { implementPrompt, silentPrompt } = await import(`${js}todolist.js`);
 const { sendBackPrompt } = await import(`${js}todoplan.js`);
 const { agentCommand, readsToo } = await import(`${js}agentcli.js`);
@@ -195,12 +194,6 @@ test('prompts name the files, and are as they were without any', () => {
 test('Claude Code may read the files’ folder; Codex reads everywhere', () => {
   assert.deepEqual([readsToo('claude', 'D:/t'), readsToo('codex', 'D:/t'), readsToo('claude', null)], [['--add-dir', 'D:/t'], [], []]);
   assert.match(agentCommand('Go', { shell: 'powershell', json: true, reads: 'D:/t' }), /Go.* --add-dir D:\/t --output-format/);
-});
-
-test('Implement’s card says which files go, or that they stay', () => {
-  assert.equal(filesRowHtml({}), '');
-  assert.match(filesRowHtml({ files: ['a.png', 'b.txt'] }), /2 go with it/);
-  assert.match(filesRowHtml({ files: ['a.png'], where: 'box' }), /Stay on this computer/);
 });
 
 test('sent back, a task goes on in the agent’s own session with what the user says', async () => {

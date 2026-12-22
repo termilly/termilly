@@ -17,7 +17,7 @@ import { alertReview, alertTask } from './notify.js';
 import { findTask, setStatus, updateTask, workedIn } from './todo.js';
 import { silentPrompt, detailLines, tickSub, statusOf, filesWords, TASK_STATUS, FINISH_LAST, SAY_WHAT } from './todolist.js';
 import { pathsFor, readsFor } from './todofiles.js';
-import { runHidden, onRunEnded, ROLE } from './todorun.js';
+import { runHidden, onRunEnded, stopRun, ROLE } from './todorun.js';
 import { STAGE, RUN, FINISH, reviewPrompt, fixPrompt, checkFixPrompt, sendBackPrompt, readReview, crewOf, goesOn, commits } from './todoplan.js';
 import { toldOf } from './todotold.js';
 import { startCheck } from './todocheck.js';
@@ -410,6 +410,30 @@ function workEnded(id, run, outcome) {
   setStatus(found.ref, found.task.id, TASK_STATUS.review, { plan: found.task.plan, review: { summary, by: silentBy(run.kind), kind: run.kind, session: result.session ?? undefined } });
   alertReview(found.task, summary.split(/\r?\n/)[0] ?? '', null);
   showToast({ text: `“${found.task.text}” waits for review`, state: TOAST.done });
+}
+
+/**
+ * A limit of the user's ran out (js/implementjobs.js): what works on the task silently stops, and it waits in Review as it is.
+ * Its terminal stays, so Send back goes on there.
+ * @param {string} taskId
+ * @param {string} why
+ * @returns {boolean} whether something was at work on it
+ */
+export function pauseWork(taskId, why) {
+  const found = findTask(taskId);
+  if (!found || statusOf(found.task) !== TASK_STATUS.progress) return false;
+  const { ref, task } = found;
+  const loop = loops.get(taskId);
+  loops.delete(taskId);
+  const kind = task.plan?.by;
+  const summary = [loop?.reply, `Paused: ${why}.`].filter(Boolean).join('\n\n');
+  // Out of Progress first: the run's end then finds nothing to go on with, or to put back to Open.
+  setStatus(ref, taskId, TASK_STATUS.review, {
+    plan: task.plan, review: { summary, by: loop?.by || agentKind(kind).name, kind, terminal: task.terminal, session: loop?.session ?? undefined },
+  });
+  stopRun(task);
+  alertReview(task, `Paused: ${why}`, task.terminal ? state.tabs.get(task.terminal) ?? null : null);
+  return true;
 }
 
 /** Ends the reviews still going: they have nothing more to say. @param {Loop} loop */

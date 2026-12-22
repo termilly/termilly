@@ -16,13 +16,30 @@ import { els, layer, ROW, HEAD_BUTTON } from './gitwindowparts.js';
 import { writeContext } from './gitcontexts.js';
 import { renderList, openItem, markCursor } from './gitlist.js';
 import { PREVIEWED, stepSearchView } from './gitsearchui.js';
+import { ISSUE_ITEM, pickIssue, clearPickedIssues, startSelectionAt } from './gitissues.js';
 
 const { box, listEl, searchEl } = els;
 
 listEl.addEventListener('click', e => {
   const row = /** @type {HTMLElement | null} */ (targetOf(e).closest(ROW));
-  if (row) openItem(Number(row.dataset.i));
+  if (row && !selectsIssue(e, gw.items[Number(row.dataset.i)])) openItem(Number(row.dataset.i));
 });
+
+/**
+ * Ctrl+click and Shift+click on an issue select it, for Implement and Add to To do on several; a plain click lets go of them.
+ * True when it only selected.
+ * @param {MouseEvent} e
+ * @param {import('./gitwindowstate.js').ListItem | undefined} item
+ */
+function selectsIssue(e, item) {
+  if (item?.kind !== ISSUE_ITEM.issue) return false;
+  const adds = e.ctrlKey || e.metaKey || e.shiftKey;
+  if (adds) pickIssue(item.issue, e.shiftKey);
+  else clearPickedIssues();
+  if (!adds) startSelectionAt(item.issue.number);
+  ui.issuesPicked();
+  return adds;
+}
 
 /**
  * Agent changes' own keys: Right opens a folder, Left closes it (or goes to the folder a file is in), Delete takes
@@ -107,6 +124,8 @@ function windowKey(e) {
   if (e.key === 'Escape' && !e.defaultPrevented && shown?.rows && shown.target.querySelector('.picked')) {
     // The first Escape lets go of the lines picked; the next one closes the window.
     clearPicked(/** @type {HTMLElement} */ (shown.target), shown.request.side ?? '');
+  } else if (e.key === 'Escape' && !e.defaultPrevented && clearPickedIssues()) {
+    ui.issuesPicked();
   } else if (e.key === 'Escape' && !e.defaultPrevented) {
     ui.close();
   } else if (e.key === 'F5' || (e.ctrlKey && e.key.toLowerCase() === 'r')) {

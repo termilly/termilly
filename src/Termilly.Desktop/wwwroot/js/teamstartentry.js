@@ -3,6 +3,8 @@
 // window). Each asks the start page (js/teampage.js) through EVENTS.startRun, in the workspace the thing belongs to, with
 // the thing already in the goal.
 
+import { GITHUB_ISSUE_STATE } from './constants.js';
+import { IMPLEMENT_LABEL } from './todolist.js';
 import { emit, state, EVENTS } from './store.js';
 import { TEAM_ICON } from './teamicon.js';
 import { ICONS } from './ui.js';
@@ -57,11 +59,12 @@ export const fileStartItems = (path, workspace) =>
  * @param {import('./github.js').IssueRow} issue
  * @param {string} workspace the repository's
  * @param {string} root the repository's folder: the start page looks the issue's number up there, not in whatever folder it defaults to
- * @param {{ openOnGitHub: (issue: import('./github.js').IssueRow) => void, addToTodo: (issue: import('./github.js').IssueRow) => void }} actions
+ * @param {{ openOnGitHub: (issue: import('./github.js').IssueRow) => void, implement: (issue: import('./github.js').IssueRow) => void, addToTodo: (issue: import('./github.js').IssueRow) => void }} actions
  * @returns {import('./popups.js').MenuItem[]}
  */
 export const issueMenuItems = (issue, workspace, root, actions) => [
   { label: 'Open on GitHub', icon: ICONS.link, action: () => actions.openOnGitHub(issue) },
+  ...(issue.state.toLowerCase() === GITHUB_ISSUE_STATE.open ? [{ label: IMPLEMENT_LABEL, icon: ICONS.play, action: () => actions.implement(issue) }] : []),
   ...startItem(START_LABEL, workspace, { issues: [issue], folder: root }),
   { label: 'Add to To do', icon: ICONS.todo, action: () => actions.addToTodo(issue) },
 ];

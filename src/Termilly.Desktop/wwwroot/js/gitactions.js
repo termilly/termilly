@@ -21,10 +21,11 @@ import { showPathHistory } from './gitloaders.js';
 import { systemClipboard } from './sysclipboard.js';
 import { ISSUE_ITEM } from './gitissues.js';
 import { issueContext } from './gitcontexts.js';
-import { addIssueTask, workspaceFor } from './issueimplement.js';
+import { workspaceFor } from './issueimplement.js';
+import { openImplementIssues } from './implementwindow.js';
+import { addRowsToTodo } from './gitissuetodo.js';
 import { issueMenuItems } from './teamstartentry.js';
 import { send } from './host.js';
-import { askGitHub } from './github.js';
 
 /** What the Git window's right-click menus look like. */
 const MENU_LOOK = { className: 'git-menu' };
@@ -141,20 +142,7 @@ function fileMenu(item) {
 const branchMenu = b => [{ label: switchLabel(b), action: () => act(GIT_ACTION.switch, { ref: b.ref }) }];
 
 /**
- * Add to To do for a row: the task takes the issue's text, which the list doesn't carry, so the issue is asked for first.
- * @param {import('./github.js').IssueRow} row
- * @param {import('./github.js').IssueContext} ctx
- */
-async function addRowToTodo(row, ctx) {
-  try {
-    addIssueTask(await askGitHub(PAGE.githubIssue, { root: ctx.root, number: row.number }), ctx);
-  } catch (e) {
-    toastHere({ text: /** @type {Error} */ (e).message, state: TOAST.failed });
-  }
-}
-
-/**
- * An issue row's menu: its GitHub page, a team run on it, and a To do task for it.
+ * An issue row's menu: its GitHub page, Implement, a team run on it, and a To do task for it.
  * @param {MouseEvent} e
  * @param {HTMLElement} row
  * @param {import('./github.js').IssueRow} issue
@@ -173,7 +161,8 @@ export function issueRowEntries(issue) {
   const ctx = issueContext();
   return issueMenuItems(issue, workspaceFor(ctx.root).id, ctx.root, {
     openOnGitHub: i => send(PAGE.openUrl, { url: i.url }),
-    addToTodo: i => addRowToTodo(i, ctx),
+    implement: i => void openImplementIssues([i], ctx),
+    addToTodo: i => void addRowsToTodo([i], ctx),
   });
 }
 

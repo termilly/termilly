@@ -15,14 +15,20 @@ const BRANCH_ISSUE = /(?:^|\/)(\d+)(?:-|$)/;
 /** How a pull request says it closes its issue, which GitHub then closes on merge. */
 const CLOSES = 'Closes #';
 
+/** A title's first words, as a branch name has them. @param {string} title */
+const slugOf = title => title.toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '').trim()
+  .split(/[\s_-]+/).filter(Boolean).slice(0, SLUG_WORDS).join('-').slice(0, SLUG_CHARS).replace(/-+$/, '');
+
+/** A branch name for a To do task; one with no words a branch can have is just called that. @param {string} title */
+export const taskBranch = title => `${BRANCH_PREFIX.feature}${slugOf(title) || 'to-do-task'}`;
+
 /**
  * A branch name for an issue: its kind, its number and the first words of its title.
  * @param {{ number: number, title: string, labels?: { name: string }[] }} issue
  */
 export function issueBranch(issue) {
   const feature = (issue.labels ?? []).some(l => FEATURE_LABELS.has(l.name.toLowerCase()));
-  const slug = issue.title.toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '').trim()
-    .split(/[\s_-]+/).filter(Boolean).slice(0, SLUG_WORDS).join('-').slice(0, SLUG_CHARS).replace(/-+$/, '');
+  const slug = slugOf(issue.title);
   return `${feature ? BRANCH_PREFIX.feature : BRANCH_PREFIX.bug}${issue.number}${slug ? `-${slug}` : ''}`;
 }
 

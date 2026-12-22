@@ -172,8 +172,13 @@ function phonePlan(ref, m) {
   };
   const plan = fitPlan(picked, agentsFor(ref));
   const can = reviewersAt(ref);
+  // Left as it was shown, it's the list's own: with the models and the rest its setup has.
+  if (samePlan(picked, saved)) return saved;
   return { ...plan, reviewers: plan.reviewers.filter(kind => can.includes(kind)) };
 }
+
+/** @param {import('./todoplan.js').ImplementPlan} a @param {import('./todoplan.js').ImplementPlan} b */
+const samePlan = (a, b) => a.by === b.by && a.run === b.run && a.rounds === b.rounds && a.reviewers.length === b.reviewers.length && a.reviewers.every(kind => b.reviewers.includes(kind));
 
 /** @param {Record<string, any>} m */
 function implement(m) {

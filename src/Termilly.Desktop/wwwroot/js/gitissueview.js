@@ -1,6 +1,6 @@
 // @ts-check
 // The issue picked in the Git window's Issues tab (js/gitissues.js lists them), on the right: its title, state and
-// labels over what can be done with it (Implement: an agent works on it, js/issueimplement.js; Add to To do, Comment,
+// labels over what can be done with it (Implement: an agent works on it, js/implementwindow.js; Add to To do, Comment,
 // Close or Reopen, Open on GitHub), then its text and comments as GitHub draws them (js/markdown.js). Links in them
 // open in the browser.
 
@@ -15,7 +15,8 @@ import { ago } from './gitsearch.js';
 import { GITHUB_ISSUE_STATE, GITHUB_ISSUE_ACTION } from './constants.js';
 import { findIssueTask, openTodo } from './todo.js';
 import { statusOf, STATUS_NAME, IMPLEMENT_LABEL } from './todolist.js';
-import { openImplementIssue, addIssueTask } from './issueimplement.js';
+import { addIssueTask } from './issueimplement.js';
+import { openImplementIssues } from './implementwindow.js';
 import { LINK_HREF } from './markdown.js';
 import { postHtml, DELETED_ACCOUNT } from './gitposts.js';
 import { LOADING, ISSUE_ACT, labelsHtml, stateIconHtml, isClosed } from './gitissues.js';
@@ -167,7 +168,7 @@ export async function issueClicked(e, changed) {
   if (!act || !shown || act === ISSUE_ACT.state) return;
   const { issue, ctx } = shown;
   if (act === ISSUE_ACT.open) send(PAGE.openUrl, { url: issue.url });
-  else if (act === ISSUE_ACT.implement) { if (await openImplementIssue(issue, ctx)) drawActions(); }
+  else if (act === ISSUE_ACT.implement) { if (await openImplementIssues([issue], ctx)) drawActions(); }
   else if (act === ISSUE_ACT.todo) { addIssueTask(issue, ctx); drawActions(); }
   else if (act === ISSUE_ACT.showTask) { const linked = findIssueTask(ctx.repo, issue.number); if (linked) openTodo(linked.ref); }
   else if (act === ISSUE_ACT.comment) { if (await commentOn(issue, ctx)) changed(); }
