@@ -14,6 +14,9 @@
 .sl-picker { display: flex; flex: 0 1 auto; align-items: center; gap: 8px; min-width: 0; height: 24px; padding: 0 4px; border-radius: 6px; color: var(--text-strong); font-size: var(--title-size); font-weight: 600; text-align: left; }
 .sl-picker:hover { background: var(--hover); }
 .sl-picker .ws-name { flex: 0 1 auto; min-width: 0; }
+/* Its name being edited: the field takes the room up to the arrows. */
+.sl-picker:has(.rename-input) { flex: 1; }
+:is(.sl-picker, .sa-ws) .rename-input { flex: 1; min-width: 0; }
 .sl-caret { display: grid; flex: none; place-items: center; margin-left: -2px; color: var(--faint); transform: rotate(90deg); }
 /* The row's +, shown while it's pointed at (research/mockups/workspace-bar-hover D), at its 13px grid. */
 .sl-new { display: none; flex: none; }

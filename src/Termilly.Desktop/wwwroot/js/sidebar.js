@@ -12,9 +12,8 @@ import { exportLayout } from './layouts.js';
 import { scheduleFit } from './terminals.js';
 import { openTabMenu, RENAME_LABEL, NOTE_LABEL, GIT_LABEL } from './tabmenu.js';
 import { openTagPicker } from './tagpicker.js';
-import {
-  renameWorkspace, setWorkspaceColor, nameTakenMessage, MAX_WORKSPACE_NAME,
-} from './workspaces.js';
+import { setWorkspaceColor } from './workspaces.js';
+import { workspaceNameIn, editWorkspaceName } from './workspacerename.js';
 import { askCloseWorkspace, CLOSE_WORKSPACE_LABEL } from './workspaceclose.js';
 import { openPalette } from './palette.js';
 import { firstLine } from './notes.js';
@@ -32,7 +31,7 @@ import { openNewWorkspace } from './newworkspace.js';
 import { overlayScrollbar } from './overlayscroll.js';
 import { SETTING_VALUES } from './constants.js';
 import { TEAM_ICON } from './teamviews.js';
-import { byId, find, targetOf, dragPointer, showError, MOUSE_OVER, CRUMB_ID, WORKSPACE_LIST_ID, fullNamesInRows } from './dom.js';
+import { byId, find, targetOf, dragPointer, MOUSE_OVER, CRUMB_ID, WORKSPACE_LIST_ID, fullNamesInRows } from './dom.js';
 import { beginRename, RENAME_INPUT_CLASS, RENAME_IN, shownName } from './rename.js';
 import { backgroundMenuItem } from './workspacebackground.js';
 import { runRowsHtml, waitingIn, onRunClick, onRunMenu, pageInFront, runInFront } from './teamrows.js';
@@ -429,49 +428,13 @@ function beginWorkspaceRename(ws) {
   if (!state.sidebar.open) setSidebarOpen(true);
   delete state.sidebar.localFolded;
   render();
-  const label = list.querySelector(`.ws-row[data-ws="${ws.id}"] .ws-name`);
-  if (!label) return;
-  const input = document.createElement('input');
-  input.className = RENAME_INPUT_CLASS;
-  input.value = ws.name;
-  input.maxLength = MAX_WORKSPACE_NAME;
-  input.spellcheck = false;
-  label.replaceWith(input);
-  input.focus();
-  input.select();
-  const error = document.createElement('div');
-  error.className = 'rename-error';
-  error.hidden = true;
-  /** @type {HTMLElement} */ (input.closest(WS_ROW)).after(error);
-  let done = false;
-  const finish = (/** @type {boolean} */ commit) => {
-    if (done) return;
-    if (commit && !renameWorkspace(ws, input.value)) {
-      // Taken: keep editing on Enter so the name can be changed (a click away gives up instead).
-      showError(error, nameTakenMessage(input.value));
-      input.classList.add('invalid');
-      input.select();
-      return false;
-    }
-    done = true;
-    input.remove(); // the list may be drawn again now
+  if (!workspaceNameIn(list, ws.id)) {
+    // One workspace at a time shows only the open one's name (js/sidebarslider.js): this one opens first.
+    switchWorkspace(ws.id);
     render();
-    return true;
-  };
-  input.addEventListener('input', () => {
-    error.hidden = true;
-    input.classList.remove('invalid');
-  });
-  input.addEventListener('keydown', e => {
-    e.stopPropagation();
-    if (e.key !== 'Enter' && e.key !== 'Escape') return;
-    e.preventDefault(); // the key ends here, as a terminal's rename does (rename.js)
-    finish(e.key === 'Enter');
-  });
-  input.addEventListener('blur', () => {
-    if (finish(true) === false) finish(false);
-  });
-  input.addEventListener('click', e => e.stopPropagation());
+  }
+  const name = workspaceNameIn(list, ws.id);
+  if (name) editWorkspaceName(name, ws, render);
 }
 
 // ---- Events ----
@@ -569,9 +532,9 @@ function onTabDoubleClick(e) {
 
 list.addEventListener('dblclick', e => {
   onTabDoubleClick(e);
-  const name = targetOf(e).closest('.ws-name');
-  if (name) beginWorkspaceRename(/** @type {Workspace} */ (wsById(
-    /** @type {HTMLElement} */ (name.closest(WS_ROW)).dataset.ws)));
+  // Not a slider's name: a click there opens its list.
+  const row = /** @type {HTMLElement | null} */ (targetOf(e).closest('.ws-name')?.closest(WS_ROW));
+  if (row) beginWorkspaceRename(/** @type {Workspace} */ (wsById(row.dataset.ws)));
 });
 list.addEventListener('contextmenu', e => {
   // A name being edited in its row gets the text menu (js/browsermenu.js), not the row's.
