@@ -17,6 +17,7 @@ import { SETTING_VALUES, AGENT_KIND } from './constants.js';
 import { agentKind } from './agentkinds.js';
 import { codexModelName } from './codexmodels.js';
 import { claudeModelName } from './agentmodels.js';
+import { LIMITS_STALE_MS } from './usagerules.js';
 
 /**
  * A session's usage as the host read it from the transcript (ClaudeUsage.cs).
@@ -119,13 +120,11 @@ const refreshLimits = () => { if (!document.hidden && anyLimits()) redrawAll(); 
 setInterval(refreshLimits, REDRAW_MS);
 document.addEventListener('visibilitychange', refreshLimits);
 
-/** Plan figures older than this are dimmed: use elsewhere (another terminal, claude.ai) isn't in them yet. */
-const STALE_MS = 15 * MINUTE_MS;
 /**
  * @param {string} kind
  * @param {Tab} tab
  */
-const limitsStale = (kind, tab) => !!planLimits(kind, tab) && Date.now() - /** @type {PlanLimits} */ (planLimits(kind, tab)).at > STALE_MS;
+const limitsStale = (kind, tab) => !!planLimits(kind, tab) && Date.now() - /** @type {PlanLimits} */ (planLimits(kind, tab)).at > LIMITS_STALE_MS;
 /** @param {number} ms */
 const clock = ms => new Date(ms).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
 
@@ -215,6 +214,15 @@ function contextOf(tab, u) {
   const size = known ? Math.max(known, u.context) : u.contextWindow;
   const percent = size ? Math.min(PERCENT, Math.round((u.context / size) * PERCENT)) : 0;
   return { percent, tokens: u.context, size, official: false };
+}
+
+/**
+ * A terminal's model and how full its context is, as its status bar says them; null for what isn't known yet.
+ * @param {Tab} tab
+ */
+export function contextFigures(tab) {
+  const u = usageOf(tab);
+  return { model: u?.model ?? tab.claude?.model ?? null, context: contextOf(tab, u) };
 }
 
 /** @param {number} p */

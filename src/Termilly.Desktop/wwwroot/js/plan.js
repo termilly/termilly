@@ -8,7 +8,8 @@ import { HOST } from './protocol.js';
 import { onHost } from './host.js';
 import { state, on, emit, EVENTS } from './store.js';
 import { AGENT_KIND } from './constants.js';
-import { accountKey, accountFromSession, accountState, keepLimits, moveAccount, claudeLimitsFor, subscribedFor, refreshedHere, isRemoteAgent } from './planchoice.js';
+import { agentKind } from './agentkinds.js';
+import { accountKey, accountFromSession, accountState, keepLimits, moveAccount, claudeLimitsFor, subscribedFor, refreshedHere, isRemoteAgent, isOrgKey } from './planchoice.js';
 
 export { isRemoteAgent };
 
@@ -53,7 +54,7 @@ onHost(HOST.claudePlan, m => {
   pc = { org: m.org ?? null, billing: m.billing ?? null, plan: m.subscription ?? null };
   authMethod = m.authMethod ?? null;
   // What came before the organization was known was its; another account signed in since keeps nothing of the last.
-  if (!before.startsWith('org:')) moveAccount(accounts, before, accountKey(null, pc));
+  if (!isOrgKey(before)) moveAccount(accounts, before, accountKey(null, pc));
   const a = accountState(accounts, accountKey(null, pc));
   a.plan = pc.plan ?? null;
   a.billing = pc.billing ?? null;
@@ -99,6 +100,21 @@ export const refreshedByThisPc = tab => refreshedHere(tab, pc);
 
 /** The limits of the account signed in on this PC, or null: what the refresh keeps fresh. */
 export const localPlanLimits = () => claudeLimitsFor(null, accounts, pc);
+
+/** An account that's known: its agent, whether it's the one signed in on this PC, and the server or WSL terminals on it. @typedef {{ agent: string, key: string, here: boolean, tabs: Tab[], plan: string | null, limits: PlanLimits | null }} KnownAccount */
+
+/**
+ * Every account something is known of: the Claude ones, then Codex's.
+ * @returns {KnownAccount[]}
+ */
+export function knownAccounts() {
+  const here = accountKey(null, pc);
+  const remote = [...state.tabs.values()].filter(t => isRemoteAgent(t) && agentKind(t.agent?.kind ?? AGENT_KIND.claude).limits?.byAccount);
+  const claude = [...accounts].filter(([, a]) => a.plan || a.limits)
+    .map(([key, a]) => ({ agent: AGENT_KIND.claude, key, here: key === here, tabs: remote.filter(t => accountKey(t, pc) === key), plan: a.plan, limits: a.limits }))
+    .filter(a => a.here || a.tabs.length);
+  return codexLimits ? [...claude, { agent: AGENT_KIND.codex, key: AGENT_KIND.codex, here: true, tabs: [], plan: null, limits: codexLimits }] : claude;
+}
 
 /** Whether limits came for any agent or account (so the figures' age is worth redrawing). */
 export const anyLimits = () => !!(codexLimits || [...accounts.values()].some(a => a.limits));

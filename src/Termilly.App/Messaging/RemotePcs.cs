@@ -79,8 +79,11 @@ internal static partial class ToPage
         public static string Type => "pc:paused";
     }
 
-    /// <summary>How something asked of a computer went: an error, or none; and the terminal it opened there, if any.</summary>
-    internal sealed record PcManaged(string? RequestId, string? Error, string? Opened = null) : IHostMessage
+    /// <summary>
+    /// How something asked of a computer went: an error, or none; the terminal it opened there, if any; and what it uses
+    /// (js/usagereport.js, as JSON), when that was asked.
+    /// </summary>
+    internal sealed record PcManaged(string? RequestId, string? Error, string? Opened = null, string? Usage = null) : IHostMessage
     {
         public static string Type => "pc:managed";
     }

@@ -9,7 +9,7 @@ const { state, restore, QUICK_KIND } = await import('../../src/Termilly.Desktop/
 
 /** One of every kind there is. */
 const KEPT = [
-  { kind: 'tool', id: 'snippets-button' }, { kind: 'profile', id: 'claude', ws: 'A' }, { kind: 'history' }, { kind: 'discovered' }, { kind: 'layout' }, { kind: 'theme' },
+  { kind: 'tool', id: 'snippets-button' }, { kind: 'profile', id: 'claude', ws: 'A' }, { kind: 'history' }, { kind: 'discovered' }, { kind: 'layout' }, { kind: 'theme' }, { kind: 'usage' },
 ];
 
 test('a new setup starts with the layout switch, Recently closed, Themes and Discovered', () => {

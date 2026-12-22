@@ -158,6 +158,8 @@ public sealed class PhoneTests : IDisposable
     [Fact]
     public void Hidden_details_say_only_what_happened()
     {
+        var limit = Features.PhoneHandler.AlertFor(new Messaging.FromPage.PhoneAlert("usage:1", "usage", "Claude Code at 81% of its 5-hour limit", "Resets in 1h 22m."), hideDetails: true);
+        Assert.Equal("News about a usage limit.", limit["body"]!.GetValue<string>());
         var done = Features.PhoneHandler.AlertFor(new Messaging.FromPage.PhoneAlert("t1", "done", "Finished: api · backend", "secret plan"), hideDetails: true);
         var waiting = Features.PhoneHandler.AlertFor(new Messaging.FromPage.PhoneAlert("t2", "needs-input", "Needs you: db · ops", "Allow Bash?"), hideDetails: true);
 

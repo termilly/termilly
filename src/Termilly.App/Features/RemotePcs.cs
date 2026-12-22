@@ -255,7 +255,7 @@ internal sealed class RemotePcsHandler(PageChannel page, RemotePcStore store, Ph
             await PcConnection.SendAsync(link.Socket, live.Gate, message, _stop.Token).ConfigureAwait(false);
             sent = true;
             var done = await answer.WaitAsync(AskFor, _stop.Token).ConfigureAwait(false);
-            return new(m.RequestId, ErrorOf(done), OpenedOf(done));
+            return new(m.RequestId, ErrorOf(done), OpenedOf(done), done[Fields.Usage]?.ToJsonString());
         }
         catch (Exception e) when (e is WebSocketException or IOException or OperationCanceledException or TimeoutException or ObjectDisposedException)
         {

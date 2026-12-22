@@ -20,11 +20,12 @@ import { createWorkspace, closeWorkspace, START_WITH } from './workspaces.js';
 import { showToast } from './toasts.js';
 import { TODO_DO } from './phonetodo.js';
 import { SCHEDULE_DO } from './phoneschedules.js';
+import { wholeReport } from './usagereport.js';
 
 /** What an ask for a workspace that's no longer there gets back. */
 const WORKSPACE_GONE = 'That workspace is gone.';
 /** What a phone may ask (the message's "action"). */
-const ACTION = Object.freeze({ open: 'open', close: 'close', newWorkspace: 'newWorkspace', closeWorkspace: 'closeWorkspace', rename: 'rename', move: 'move', addHost: 'addHost', note: 'note', clearNote: 'clearNote' });
+const ACTION = Object.freeze({ open: 'open', close: 'close', newWorkspace: 'newWorkspace', closeWorkspace: 'closeWorkspace', rename: 'rename', move: 'move', addHost: 'addHost', note: 'note', clearNote: 'clearNote', usage: 'usage' });
 /** The longest a terminal's name and a folder typed on the phone may be. */
 const MAX = Object.freeze({ name: 80, folder: 400 });
 /** Who asked (Features/Phone.cs adds it), for one that doesn't say. */
@@ -186,6 +187,8 @@ const DO = {
   [ACTION.move]: move,
   [ACTION.addHost]: addHost,
   [ACTION.note]: note,
+  // A paired computer's Usage window (js/usagesamples.js): what this one uses.
+  [ACTION.usage]: async () => ({ usage: await wholeReport() }),
   // A notification cleared on the phone (its key), or all of them (no key), as the Notification center's ×.
   [ACTION.clearNote]: m => { clear(m.key ? String(m.key) : null); return {}; },
 };

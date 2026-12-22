@@ -34,8 +34,8 @@ import { closedAgentSessionOf } from './agentsession.js';
 /** An entry in the notification center: one event, as it was then. @typedef {import('./inboxhistory.js').HistoryRow} Note */
 /**
  * What schedules said (js/schedules.js): a run needs no terminal, so these have none. A click opens its report and
- * marks it opened (read).
- * @typedef {{ id: string, title: string, detail: string, failed: boolean, at: number, ran?: boolean, opened?: boolean }} ScheduleNote
+ * marks it opened (read). A limit's news (js/limitalerts.js) is one too, with usage: a click opens the Usage window.
+ * @typedef {{ id: string, title: string, detail: string, failed: boolean, at: number, ran?: boolean, opened?: boolean, usage?: boolean }} ScheduleNote
  */
 
 /** What needs the user from terminals, newest first: kept in memory, as the agents say it again after a restart. @type {Note[]} */

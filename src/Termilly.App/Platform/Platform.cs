@@ -177,6 +177,9 @@ internal interface ISystemProcesses
 
     /// <summary>The browser engine's own processes, counted as the app's.</summary>
     bool IsBrowserEngine(ProcessEntry process);
+
+    /// <summary>What each of the browser engine's processes is for (<see cref="AppParts"/>), by its id; one that's left out is the engine's own.</summary>
+    IReadOnlyDictionary<int, string> BrowserParts(IReadOnlyList<ProcessEntry> engine);
 }
 
 /// <summary>Starting the background host when the user signs in (Settings › General).</summary>

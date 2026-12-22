@@ -1,7 +1,7 @@
 // @ts-check
 // The Quick bar's buttons, at its foot where Recently closed was: a row of buttons the user picks. A new terminal with a
 // profile (Claude Code, Codex, a shell or a host), any of the title bar's buttons, Recently closed,
-// Discovered (the places found to open a terminal on, js/discovered.js), the layout switch or the theme picker. What it
+// Discovered (the places found to open a terminal on, js/discovered.js), the layout switch, the theme picker or Usage. What it
 // starts with is in store.js. Added from the row's +, by dragging a title bar button onto it or from that button's
 // right-click (js/toolbar.js, js/quickbardrag.js); each one's right-click moves, changes or removes it. With the sidebar closed, the rail stacks
 // the same ones.
@@ -21,12 +21,13 @@ import { isMinimal, LAYOUT_SETTING } from './panebar.js';
 import { setSetting } from './preferences.js';
 import { SETTING_VALUES } from './constants.js';
 import { toggleThemePicker } from './themepicker.js';
+import { isUsageOpen, openUsage, toggleUsage, usageButton } from './usagewindow.js';
 import { pinEntry } from './quickbarpin.js';
 
 /** @typedef {import('./store.js').QuickButton} QuickButton */
 /** @typedef {import('./popups.js').MenuEntry} MenuEntry */
-/** What a button shows and does: its name (its tooltip), its icon, and its click. */
-/** @typedef {{ name: string, icon: string, run: (button: HTMLElement) => unknown }} QuickView */
+/** What a button shows and does: its name (its tooltip), its icon, its click, and whether what it opens is open. */
+/** @typedef {{ name: string, icon: string, run: (button: HTMLElement) => unknown, open?: boolean }} QuickView */
 
 /** What a button can be (store.js, with what the row starts with). */
 export { QUICK_KIND };
@@ -36,6 +37,8 @@ const COMMAND_KEY = 'command:';
 const LAYOUT_SWITCH = 'Normal/Minimal layout';
 /** The theme picker's name, on its button and in the + menu. */
 const THEMES_LABEL = 'Appearance';
+/** The Usage window's name in the + menu. */
+const USAGE_LABEL = 'Usage';
 /** Minimal's own switch for showing the Quick bar. */
 const MINIMAL_QUICK_BAR_SETTING = 'interface.minimalQuickBar';
 const { layout } = SETTING_VALUES;
@@ -77,6 +80,7 @@ function viewOf(sc) {
   if (sc.kind === QUICK_KIND.discovered) return { name: `${DISCOVERED}: ${discoveredCount()} places`, icon: DISCOVERED_ICON, run: showDiscovered };
   if (sc.kind === QUICK_KIND.layout) return layoutSwitch();
   if (sc.kind === QUICK_KIND.theme) return { name: THEMES_LABEL, icon: ICONS.appearance, run: from => toggleThemePicker(from, besideBar(from)) };
+  if (sc.kind === QUICK_KIND.usage) return { ...usageButton(), open: isUsageOpen(), run: from => toggleUsage(from, besideBar(from)) };
   if (sc.kind === QUICK_KIND.profile) {
     const profile = state.profiles.find(p => p.id === sc.id);
     const ws = sc.ws ? wsById(sc.ws) : undefined;
@@ -116,7 +120,7 @@ const besideBar = from => (railStrip.contains(from) ? SIDE.right : titleStrip.co
 /** @param {QuickButton} sc @param {number} i */
 function buttonHtml(sc, i) {
   const view = viewOf(sc);
-  return view ? `<button class="qb-btn" data-quick="${i}" title="${escapeHtml(view.name)}">${view.icon}</button>` : '';
+  return view ? `<button class="qb-btn${view.open ? ' open' : ''}" data-quick="${i}" title="${escapeHtml(view.name)}">${view.icon}</button>` : '';
 }
 
 /** The row: the buttons, the place a dragged button would go, and the empty square that adds one, right after them. */
@@ -225,7 +229,7 @@ const choice = (sc, label, icon) => ({ label, icon, picked: inQuickBar(sc), pick
 
 /**
  * What + offers: a new terminal with any profile, any title bar button, and the built-in items: Recently closed,
- * Discovered, the layout switch and the theme picker.
+ * Discovered, the layout switch, the theme picker and Usage.
  * @returns {MenuEntry[]}
  */
 function addItems() {
@@ -237,6 +241,7 @@ function addItems() {
     choice({ kind: QUICK_KIND.discovered }, DISCOVERED, DISCOVERED_ICON),
     choice({ kind: QUICK_KIND.layout }, LAYOUT_SWITCH, ICONS.layout),
     choice({ kind: QUICK_KIND.theme }, THEMES_LABEL, ICONS.appearance),
+    choice({ kind: QUICK_KIND.usage }, USAGE_LABEL, usageButton().icon),
   ];
 }
 
@@ -301,6 +306,15 @@ for (const el of [strip, railStrip, titleStrip]) {
 
 // Names change with the profiles, the workspaces (Opens in) and the title bar's buttons' tooltips.
 for (const event of [EVENTS.profiles, EVENTS.settings, EVENTS.workspaces]) on(event, renderQuickBar);
+// The Usage button is the meter itself: it follows the limits.
+for (const event of [EVENTS.planChanged, EVENTS.usageWindow]) on(event, () => { if (inQuickBar({ kind: QUICK_KIND.usage })) renderQuickBar(); });
+
+/** A notification about a limit was clicked: the window opens by its button, where one shows. */
+on(EVENTS.openUsage, () => {
+  const at = state.quickBar.findIndex(b => b.kind === QUICK_KIND.usage);
+  const button = [strip, railStrip, titleStrip].map(el => /** @type {HTMLElement | null} */ (el.querySelector(`[data-quick="${at}"]`))).find(b => b?.offsetParent) ?? null;
+  openUsage(button, button ? besideBar(button) : SIDE.above);
+});
 
 /** Draws them once the saved state is in (main.js). */
 export function initQuickBar() {

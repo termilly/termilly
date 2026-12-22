@@ -248,6 +248,9 @@ export const PAGE = Object.freeze({
   updateDownload: 'update:download',
   updateInstall: 'update:install',
   updateStatus: 'update:status',
+  usageEndProcess: 'usage:endProcess',
+  usageMeasure: 'usage:measure',
+  usageServer: 'usage:server',
   window: 'window',
   windowCapture: 'window:capture',
   windowDragPicture: 'window:dragPicture',
@@ -428,6 +431,9 @@ export const HOST = Object.freeze({
   todoLinkInfo: 'todo:linkInfo',
   todoRepoChecked: 'todo:repoChecked',
   updateStatus: 'update:status',
+  usageMeasured: 'usage:measured',
+  usageProcessEnded: 'usage:processEnded',
+  usageServerMeasured: 'usage:serverMeasured',
   windowCaptured: 'window:captured',
   windowDragged: 'window:dragged',
   windowPlaced: 'window:placed',
@@ -462,6 +468,10 @@ export const HOST = Object.freeze({
 /** @typedef {{ id: string, description: string|null, default: string|null, options: Array<string>|null, password: boolean, file: string }} TaskInput */
 /** @typedef {{ path: string, lines: number }} StartFile */
 /** @typedef {{ name: string, size: number }} TaskFileView */
+/** @typedef {{ cpu: number, memoryUsed: number, memoryTotal: number }} ComputerUse */
+/** @typedef {{ part: string, memory: number }} AppPartUse */
+/** @typedef {{ id: string, cpu: number, memory: number, processes: Array<ProcessUse> }} TerminalUse */
+/** @typedef {{ pid: number, name: string, cpu: number, memory: number, started: number, shell: boolean }} ProcessUse */
 
 /** @typedef {{  }} Page_actionDefaults */
 /** @typedef {{ id?: string|null, selection?: string|null, folder?: string|null, port?: number|null, image?: string|null }} Page_actionRun */
@@ -706,6 +716,9 @@ export const HOST = Object.freeze({
 /** @typedef {{  }} Page_updateDownload */
 /** @typedef {{  }} Page_updateInstall */
 /** @typedef {{  }} Page_updateStatus */
+/** @typedef {{ requestId?: string|null, id?: string, pid?: number, started?: number }} Page_usageEndProcess */
+/** @typedef {{ requestId?: string|null }} Page_usageMeasure */
+/** @typedef {{ requestId?: string|null, id?: string }} Page_usageServer */
 /** @typedef {{ action?: string|null, edge?: string|null, name?: string|null, by?: number|null }} Page_window */
 /** @typedef {{ requestId?: string|null }} Page_windowCapture */
 /** @typedef {{ image?: string|null, x?: number, y?: number, width?: number, height?: number }} Page_windowDragPicture */
@@ -813,7 +826,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ requestId: string|null, error: string|null }} Host_pcAdded */
 /** @typedef {{ items: Array<PcView> }} Host_pcList */
 /** @typedef {{ tab: string, error: string }} Host_pcLost */
-/** @typedef {{ requestId: string|null, error: string|null, opened?: string|null }} Host_pcManaged */
+/** @typedef {{ requestId: string|null, error: string|null, opened?: string|null, usage?: string|null }} Host_pcManaged */
 /** @typedef {{ tab: string, data: string, screen: boolean }} Host_pcOutput */
 /** @typedef {{ tab: string, by?: string|null }} Host_pcPaused */
 /** @typedef {{ tab: string, error: string }} Host_pcRefused */
@@ -906,6 +919,9 @@ export const HOST = Object.freeze({
 /** @typedef {{ checking: boolean }} Host_updateStatus_0 */
 /** @typedef {{ current: string, checkedAt: number|null, failed: boolean, available: UpdateAvailable|null, progress: UpdateProgress|null }} Host_updateStatus_1 */
 /** @typedef {Host_updateStatus_0|Host_updateStatus_1} Host_updateStatus */
+/** @typedef {{ requestId: string|null, computer: ComputerUse|null, appCpu: number, parts: Array<AppPartUse>, terminals: Array<TerminalUse> }} Host_usageMeasured */
+/** @typedef {{ requestId: string|null, error: string|null }} Host_usageProcessEnded */
+/** @typedef {{ requestId: string|null, computer: ComputerUse|null }} Host_usageServerMeasured */
 /** @typedef {{ requestId: string|null, image: string|null }} Host_windowCaptured */
 /** @typedef {{ name: string, x: number|null, y: number|null, dropped: boolean }} Host_windowDragged */
 /** @typedef {{ name: string, x: number, y: number, w: number, h: number }} Host_windowPlaced */
@@ -1167,6 +1183,9 @@ export const HOST = Object.freeze({
  *   'update:download': Page_updateDownload,
  *   'update:install': Page_updateInstall,
  *   'update:status': Page_updateStatus,
+ *   'usage:endProcess': Page_usageEndProcess,
+ *   'usage:measure': Page_usageMeasure,
+ *   'usage:server': Page_usageServer,
  *   'window': Page_window,
  *   'window:capture': Page_windowCapture,
  *   'window:dragPicture': Page_windowDragPicture,
@@ -1347,6 +1366,9 @@ export const HOST = Object.freeze({
  *   'todo:linkInfo': Host_todoLinkInfo,
  *   'todo:repoChecked': Host_todoRepoChecked,
  *   'update:status': Host_updateStatus,
+ *   'usage:measured': Host_usageMeasured,
+ *   'usage:processEnded': Host_usageProcessEnded,
+ *   'usage:serverMeasured': Host_usageServerMeasured,
  *   'window:captured': Host_windowCaptured,
  *   'window:dragged': Host_windowDragged,
  *   'window:placed': Host_windowPlaced,

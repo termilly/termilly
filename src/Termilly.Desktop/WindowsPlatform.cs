@@ -229,6 +229,8 @@ internal sealed class WindowsPlatform(MainWindow window) :
 
     public bool IsBrowserEngine(ProcessEntry process) => process.Exe.Equals(BrowserEngine, StringComparison.OrdinalIgnoreCase);
 
+    public IReadOnlyDictionary<int, string> BrowserParts(IReadOnlyList<ProcessEntry> engine) => window.Dispatcher.Invoke(window.BrowserParts);
+
     // ---- Sign-in ----
 
     /// <summary>Starts the background host at Windows sign-in (HKCU Run), or stops doing so.</summary>

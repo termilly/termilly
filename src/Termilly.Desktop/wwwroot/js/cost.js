@@ -93,8 +93,19 @@ export const workspaceCost = ws => tabsOf(ws).reduce((sum, t) => sum + (costOf(t
 /** Totals from the ledger: today's, and the last seven days'. */
 export function ledgerTotals() {
   const ledger = state.settings.data.costLedger ?? {};
-  const week = Array.from({ length: WEEK_DAYS }, (_, i) => ledger[day(Date.now() - i * DAY_MS)]?.total ?? 0).reduce((a, b) => a + b, 0);
+  const week = ledgerDays(WEEK_DAYS).reduce((sum, d) => sum + d.usd, 0);
   return { today: ledger[day()]?.total ?? 0, week, byWorkspace: ledger[day()]?.ws ?? {} };
+}
+
+/**
+ * Each of the last days' cost, oldest first; a day without any is 0.
+ * @param {number} count
+ */
+export function ledgerDays(count) {
+  const ledger = state.settings.data.costLedger ?? {};
+  const now = new Date();
+  // By the calendar: a day is 23 or 25 hours when the clock changes.
+  return Array.from({ length: count }, (_, i) => day(new Date(now.getFullYear(), now.getMonth(), now.getDate() - (count - 1 - i)).getTime())).map(d => ({ day: d, usd: ledger[d]?.total ?? 0 }));
 }
 
 // ---- The ledger: each session's growth is added to the day it happened on ----

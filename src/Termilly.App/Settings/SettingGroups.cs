@@ -405,6 +405,10 @@ internal sealed record NotificationSettings
     public bool Error { get; init; } = true;
     public bool Done { get; init; } = true;
     public bool JumpHotkey { get; init; }
+    /// <summary>A plan's limit reached 80%, reached 95%, or started over (js/limitalerts.js).</summary>
+    public bool LimitHigh { get; init; } = true;
+    public bool LimitNearlyFull { get; init; } = true;
+    public bool LimitReset { get; init; }
     /// <summary>The notification center opens when something needs the user or fails; off, only its button flashes.</summary>
     public bool OpenCenter { get; init; }
     /// <summary>When a terminal's news goes to the notification center (js/inbox.js).</summary>
