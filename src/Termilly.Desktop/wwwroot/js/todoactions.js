@@ -104,7 +104,7 @@ export const planSavedFor = ref => state.todo.plans?.[planKey(ref)] ?? state.tod
  * @param {ListRef} ref
  */
 function withSetup(plan, setup, ref) {
-  const full = planOfSetup(fitSetup(setup, { agents: agentsFor(ref), reviewers: crewAt(ref), teams: [] }));
+  const full = planOfSetup(fitSetup(setup, { agents: agentsFor(ref), reviewers: crewAt(ref) }));
   return full.by === plan.by ? { ...full, finish: undefined, base: undefined } : plan;
 }
 

@@ -53,25 +53,17 @@
 .im-aside { border-left: 1px solid var(--border); background: var(--surface); }
 .im-sec + .im-sec { margin-top: 18px; padding-top: 17px; border-top: 1px solid var(--border); }
 .im-count { padding: 1px 6px; border-radius: 5px; background: var(--pressed); color: var(--muted); font-size: var(--detail-size); font-weight: 400; }
-.im-seg { display: flex; gap: 2px; padding: 3px; border-radius: 8px; background: var(--pressed); }
-.im-seg button { display: inline-flex; flex: 1; align-items: center; justify-content: center; gap: 8px; height: 30px; border-radius: 6px; color: var(--muted); }
-.im-seg button:hover:not(:disabled) { color: var(--text); }
-.im-seg button.on { background: var(--raised); color: var(--accent); }
-.im-seg button:disabled { opacity: 0.5; }
-.im-members { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 9px; color: var(--muted); font-size: var(--body-size); }
-.im-members span { display: inline-flex; align-items: center; gap: 5px; }
 .im-grid { display: grid; grid-template-columns: 1.2fr 1fr 0.83fr; gap: 12px; margin-top: 14px; }
 .im-grid.two { grid-template-columns: 1fr 1.7fr; }
+.im-sec > .im-grid:first-child { margin-top: 0; }
 .im-grid > div { min-width: 0; }
-.im-part { display: grid; grid-template-columns: 12px minmax(0, 1fr) 190px 28px; gap: 9px; align-items: center; margin-top: 9px; color: var(--muted); }
 .im-reviewer { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr) 28px; gap: 9px; align-items: center; margin-top: 9px; }
 
 /* Several issues or tasks: each with its agent, those that can't start greyed out at the end. */
 .im-many { max-height: 236px; margin-top: 11px; overflow-y: auto; border: 1px solid var(--field-border); border-radius: 7px; }
 .im-item { display: grid; grid-template-columns: minmax(0, 1fr) 172px 28px; gap: 8px; align-items: center; min-height: 38px; padding: 0 4px 0 10px; }
 .im-item + .im-item { border-top: 1px solid var(--border); }
-.im-item.plain { grid-template-columns: minmax(0, 1fr) auto; }
-.im-item.left { padding-right: 12px; color: var(--muted); }
+.im-item.left { grid-template-columns: minmax(0, 1fr) auto; padding-right: 12px; color: var(--muted); }
 .im-item.left small { font-size: var(--body-size); }
 .im-name { display: flex; gap: 8px; align-items: center; min-width: 0; }
 .im-name svg, .im-name em { color: var(--muted); font-style: normal; }

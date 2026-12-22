@@ -10,8 +10,8 @@ const NOW = new Date(2026, 11, 22, 14, 0).getTime();
 const MINUTE = 60_000;
 /** @param {string[]} states @param {any} [setup] @param {any} [more] @returns {any} */
 const job = (states, setup = {}, more = {}) => ({
-  id: 'j', items: states.map((state, i) => ({ task: `t${i}`, branch: '', state })), together: false, startAt: null, startedAt: null, spent: { turns: 0, cost: 0 }, seen: {},
-  setup: fitSetup(setup, { agents: ['claude'], reviewers: [], teams: [] }), ...more,
+  id: 'j', items: states.map((state, i) => ({ task: `t${i}`, branch: '', state })), startAt: null, startedAt: null, spent: { turns: 0, cost: 0 }, seen: {},
+  setup: fitSetup(setup, { agents: ['claude'], reviewers: [] }), ...more,
 });
 const names = (/** @type {any[]} */ items) => items.map(item => item.task);
 const { waiting, going, over } = ITEM;
@@ -20,7 +20,6 @@ test('as many go at once as were asked for, in order', () => {
   assert.deepEqual(names(nextOf(job([waiting, waiting, waiting], { atOnce: 2 }), NOW)), ['t0', 't1']);
   assert.deepEqual(names(nextOf(job([over, going, waiting], { atOnce: 2 }), NOW)), ['t2']);
   assert.deepEqual(names(nextOf(job([going, waiting], { atOnce: 2, tree: false }), NOW)), [], 'one checkout: one after another');
-  assert.deepEqual(names(nextOf(job([waiting, waiting, waiting], {}, { together: true }), NOW)), ['t0', 't1', 't2']);
 });
 
 test('nothing starts while it’s paused or early', () => {

@@ -1,5 +1,5 @@
 // Tests for what Implement's window starts (src/Termilly.Desktop/wwwroot/js/implementjobs.js): a worktree for each task, as
-// many at once as asked for, one that can't start, one that waits for its time, and several as one team run.
+// many at once as asked for, one that can't start, and one that waits for its time.
 // Run with: node --test tests/js/implementjobs.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -37,8 +37,8 @@ const setup = (...ids) => {
 };
 /** Out of sight, so nothing opens a terminal. */
 const jobOf = (ids, more = {}, job = {}) => ({
-  ref: REF, items: ids.map(id => ({ task: id, branch: `feature/${id}`, state: 'waiting' })), together: false, parts: [], note: '', gets: null, folder: FOLDER, root: FOLDER, startAt: null,
-  setup: { ...setupIn(fitSetup({}, { agents: ['claude'], reviewers: [], teams: [] })), run: 'silent', allow: 'all', ...more }, ...job,
+  ref: REF, items: ids.map(id => ({ task: id, branch: `feature/${id}`, state: 'waiting' })), note: '', gets: null, folder: FOLDER, root: FOLDER, startAt: null,
+  setup: { ...setupIn(fitSetup({}, { agents: ['claude'], reviewers: [] })), run: 'silent', allow: 'all', ...more }, ...job,
 });
 const sent = type => sentToHost.filter(m => m.type === type);
 
@@ -91,17 +91,6 @@ test('one for later waits, says when, and starts when told to', async () => {
   assert.equal(sent('schedule:run').length, 1);
 });
 
-test('several as one job are one team run, with every task in it', async () => {
-  setup('a', 'b');
-  assert.equal(await startJob(jobOf(['a', 'b'], { tree: true, as: 'one' }, { together: true })), '');
-  await settle();
-  const [run] = sent('team:start');
-  assert.equal(sent('team:start').length, 1);
-  assert.deepEqual([run.todoTask, run.alsoTasks], ['a', ['b']]);
-  assert.match(run.goal, /Task a[\s\S]*Task b/);
-  assert.equal(run.branch, 'feature/a');
-});
-
 test('a task being started counts as taken, so it cannot start twice', async () => {
   setup('a');
   const first = startJob(jobOf(['a'], { tree: true }));
@@ -147,12 +136,11 @@ test('a step that moved is still the one started; one that is gone starts nothin
   assert.equal(sent('worktree:create').length, 0);
 });
 
-test('a team on a step holds its task', async () => {
-  setup('a');
-  updateTask(REF, 'a', { details: '[ ] The step' });
-  await startJob(jobOf([], { tree: true, split: 'auto' }, { items: [{ task: 'a', line: 0, step: 'The step', branch: 'feature/s', state: 'waiting' }] }));
-  assert.equal(sent('team:start')[0].todoTask, undefined);
-  assert.equal(implementing(findTask('a').task), true);
+test('nothing here starts a team run', async () => {
+  setup('a', 'b');
+  await startJob(jobOf(['a', 'b'], { tree: true, team: 'full', split: 'auto', as: 'one' }, { together: true }));
+  await settle();
+  assert.deepEqual([sent('team:start').length, sent('schedule:run').length], [0, 2]);
 });
 
 test('what was picked for a silent run goes before the setting for all of them', async () => {

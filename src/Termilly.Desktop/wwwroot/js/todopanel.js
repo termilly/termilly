@@ -1292,7 +1292,7 @@ function implementItems(tasks) {
   const one = tasks.length === 1;
   const busy = one ? implementing(tasks[0]) : !tasks.some(task => statusOf(task) === TASK_STATUS.open);
   const why = cantImplement(current) || (busy ? (one ? ALREADY_IMPLEMENTING : NO_OPEN_SELECTED) : '');
-  return [{ label: IMPLEMENT_LABEL, icon: ICONS.play, disabled: !!why, title: why || undefined, action: () => void openImplement(tasks) }];
+  return [{ label: IMPLEMENT_LABEL, hint: one ? '' : String(tasks.length), icon: ICONS.play, disabled: !!why, title: why || undefined, action: () => void openImplement(tasks) }];
 }
 
 /**
@@ -1343,8 +1343,8 @@ export function taskMenuEntries(task, alone = false) {
   const many = tasks.length > 1;
   return [
     ...(many || task.done ? [] : [{ label: 'Edit', icon: ICONS.rename, action: () => openPage(task.id, { title: true }) }]),
-    ...taskStartItems(tasks.filter(t => !t.done), workspaceOfOwner(current?.id)),
     ...implementItems(tasks),
+    ...taskStartItems(tasks.filter(t => !t.done), workspaceOfOwner(current?.id)),
     { label: 'Move to', icon: ICONS.move, hint: many ? String(tasks.length) : '', submenu: () => moveItems(tasks) },
     { label: COPY_LABEL, icon: ICONS.copy, hint: many ? String(tasks.length) : '', action: () => copyOut(tasks.map(taskCopy).join('\n\n'), NAME) },
     // The id a prompt's {{todo=id}} names a task by (snippetvalues.js).

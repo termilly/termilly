@@ -20,15 +20,12 @@ export const ITEM = Object.freeze({ waiting: 'waiting', starting: 'starting', go
  * @property {string} branch the new branch it gets
  * @property {import('./implementsetup.js').AgentPick} [by] its own agent
  * @property {string} state one of ITEM
- * @property {string} [run] the team run that does it
  * @property {string} [made] its worktree's folder, once it's made
  * @typedef {object} Job
  * @property {string} id
  * @property {{ kind: string, id: string }} ref the list its tasks are in
  * @property {JobItem[]} items
- * @property {boolean} together one team run does them all
  * @property {Setup} setup
- * @property {import('./implementsetup.js').Part[]} parts the user's own subtasks
  * @property {string} note
  * @property {string[] | null} gets what of the task the agent gets; null for all of it
  * @property {string} folder where the list is, or the repository an issue is in
@@ -87,7 +84,7 @@ export const isEarly = (job, now) => job.startAt !== null && job.startAt > now;
 export const isMissed = (job, now) => job.startAt !== null && job.startedAt === null && now - job.startAt > MISSED_MS;
 
 /**
- * What of a job starts now: none while it's paused or early, all of it when it's done together, else as many as go at once.
+ * What of a job starts now: none while it's paused or early, else as many as go at once.
  * @param {Job} job
  * @param {number} now
  * @returns {JobItem[]}
@@ -95,7 +92,6 @@ export const isMissed = (job, now) => job.startAt !== null && job.startedAt === 
 export function nextOf(job, now) {
   if (job.paused || isEarly(job, now)) return [];
   const waiting = inState(job, ITEM.waiting);
-  if (job.together) return waiting;
   const busy = inState(job, ITEM.going).length + inState(job, ITEM.starting).length;
   return waiting.slice(0, Math.max(0, atOnceOf(job.setup, job.items.length) - busy));
 }

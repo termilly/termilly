@@ -1,5 +1,5 @@
 // The four menus that start a team run, driven the way a user does: the panel's own contextmenu handler is fired, the menu it
-// shows is read back, the rendered "Start team run" row is clicked, and the test follows it to the workspace's New team run row
+// shows is read back, the rendered row is clicked, and the test follows it to the workspace's New team run row
 // and the draft it opened. Existing entries are checked too (what is there, in what order, and that they still act).
 // Run with: node --test tests/js/teamstartmenus.test.mjs
 import { test } from 'node:test';
@@ -20,7 +20,7 @@ const { ROW } = await import(`${js}gitwindowparts.js`);
 const { start } = await import(`${js}teamstartrun.js`);
 const { teams } = await import(`${js}teamstate.js`);
 
-const START = 'Start team run';
+const START = 'Implement with a team';
 const START_FILE = 'Start team run with this file';
 const pause = () => new Promise(resolve => setImmediate(resolve));
 const settle = async () => { for (let i = 0; i < 30; i++) await pause(); };
@@ -79,7 +79,7 @@ const todoSetup = tasks => {
   initTodo();
 };
 
-test('To do: an open task\'s menu has Start team run after Edit; clicking it opens the list\'s workspace with the task', () => {
+test('To do: an open task\'s menu has Implement with a team after Implement; clicking it opens the list\'s workspace with the task', () => {
   todoSetup([open('t1')]);
   listFire('contextmenu', taskRow('t1'));
   const names = menuLabels();
@@ -90,7 +90,7 @@ test('To do: an open task\'s menu has Start team run after Edit; clicking it ope
   assert.deepEqual(startFormOf().tasks, ['t1']);
 });
 
-test('To do: a finished task has no Start team run', () => {
+test('To do: a finished task has no Implement with a team', () => {
   todoSetup([done('t1')]);
   listFire('contextmenu', taskRow('t1'));
   assert.ok(!menuLabels().includes(START));
@@ -115,7 +115,7 @@ const issueMenu = (root, repo, issue) => {
   wired('gitwindowparts.js', '.gw-list').dispatch('contextmenu', rightClick({ [ROW]: row({ i: '0' }) }));
 };
 
-test('Git issues: the row menu is Open on GitHub, Implement, Start team run, Add to To do; Start opens the repository\'s workspace with the issue', () => {
+test('Git issues: the row menu is Open on GitHub, Implement, Implement with a team, Add to To do; Start opens the repository\'s workspace with the issue', () => {
   reset();
   issueMenu('D:\\a', 'o/ra', issueIn('ra'));
   assert.deepEqual(menuLabels(), ['Open on GitHub', 'Implement', START, 'Add to To do']);

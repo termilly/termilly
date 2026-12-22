@@ -3,7 +3,7 @@
 // does with the setup shown. Pure (tests/js/implementwords.test.mjs).
 
 import { ALLOW, FINISH, RUN } from './todoplan.js';
-import { AS, FOCUS, SPLIT, START, WHEN, atOnceOf, isEach, isSplit } from './implementsetup.js';
+import { FOCUS, START, atOnceOf } from './implementsetup.js';
 
 /** @typedef {import('./implementsetup.js').Setup} Setup */
 /** @typedef {import('./implementsetup.js').AgentPick} AgentPick */
@@ -18,31 +18,24 @@ import { AS, FOCUS, SPLIT, START, WHEN, atOnceOf, isEach, isSplit } from './impl
  * @property {Setup} setup
  * @property {string} preset
  * @property {SourceItem[]} items
- * @property {string} branch
- * @property {{ title: string, by: AgentPick }[]} parts
+ * @property {string} branch for one: each of several has its own
  * @property {string} note
  * @property {Set<string>} gets
  */
 
 /**
  * The names the words need, from what's installed and known.
- * @typedef {{ agent: (kind: string) => string, model: (pick: AgentPick) => string, team: (id: string) => string, startAt: (start: string) => string }} Names
+ * @typedef {{ agent: (kind: string) => string, model: (pick: AgentPick) => string, startAt: (start: string) => string }} Names
  *   model: '' for its own; startAt: the time a start is at
  */
 
 /** What a segment, a menu and a stage draw. */
-export const STAGE_ICON = Object.freeze({ wait: 'clock', branch: 'branch', split: 'split', work: 'code', team: 'team', check: 'tick', review: 'eye', done: 'tick' });
+export const STAGE_ICON = Object.freeze({ wait: 'clock', branch: 'branch', work: 'code', check: 'tick', review: 'eye', done: 'tick' });
 
-/** @type {Choices} */
-export const AS_CHOICES = Object.freeze([[AS.each, 'Each on its own'], [AS.one, 'All as one job']]);
-/** @type {Choices} */
-const SPLIT_CHOICES = Object.freeze([[SPLIT.one, 'Keep as one task'], [SPLIT.auto, 'Auto-split'], [SPLIT.mine, 'Define subtasks']]);
 /** @type {Choices} */
 export const FOCUS_CHOICES = Object.freeze(Object.values(FOCUS).map(focus => /** @type {const} */ ([focus, focus || 'General review'])));
 /** @type {Choices} */
 export const PASS_CHOICES = Object.freeze([['', 'All must agree'], ['1', 'One is enough']]);
-/** @type {Choices} */
-export const WHEN_CHOICES = Object.freeze([[WHEN.part, 'After each subtask'], [WHEN.end, 'Once, at the end']]);
 /** @type {Choices} */
 export const RUN_CHOICES = Object.freeze([[RUN.terminal, 'New terminal'], [RUN.silent, 'Silent']]);
 /** @type {Choices} */
@@ -56,33 +49,15 @@ export const labelIn = (choices, value) => choices.find(([v]) => v === value)?.[
 /** How many issues or tasks, in words. @param {Source} source @param {number} count */
 export const countWords = ({ noun }, count) => `${count} ${count === 1 ? noun : `${noun}s`}`;
 
-/** Whether each of several is on its own. @param {Draft} draft */
-export const eachOf = ({ setup, source }) => isEach(setup, source.many);
-/** Whether the subtasks are the issues or tasks picked. @param {Draft} draft */
-export const partsAreItems = ({ setup, source }) => source.many && !setup.team && setup.as === AS.one && setup.split === SPLIT.mine;
-
-/**
- * How the work can be split: several as one job have themselves as the subtasks; each on its own has none of yours.
- * @param {Draft} draft
- * @returns {Choices}
- */
-export function splitChoices(draft) {
-  const { noun, many } = draft.source;
-  if (!many) return SPLIT_CHOICES;
-  if (eachOf(draft)) return SPLIT_CHOICES.filter(([value]) => value !== SPLIT.mine);
-  return [[SPLIT.one, 'Keep as one job'], [SPLIT.mine, `A subtask for each ${noun}`], [SPLIT.auto, 'Auto-split']];
-}
-
 /** What it may do without asking: silently, there's nobody to ask. @param {Setup} setup */
 export const allowChoices = ({ run }) => ALLOW_CHOICES.filter(([value]) => value !== ALLOW.ask || run !== RUN.silent);
 
 /**
- * What can become of the changes: a team commits as it goes, and a pull request needs GitHub and a branch of its own.
+ * What can become of the changes: a commit needs a branch of its own, and a pull request GitHub too.
  * @param {Draft} draft
  */
 export function finishChoices({ setup, source }) {
-  const team = !!setup.team || isSplit(setup);
-  return FINISH_CHOICES.filter(([value]) => value === FINISH.leave || (value === FINISH.commit ? !team && setup.tree : source.gitHub !== false && (team || setup.tree)));
+  return FINISH_CHOICES.filter(([value]) => value === FINISH.leave || (setup.tree && (value === FINISH.commit || source.gitHub !== false)));
 }
 
 /** When it can start. @param {Names} names @param {boolean} resets @returns {Choices} */
@@ -104,40 +79,19 @@ function waitStage({ setup }, names) {
   return [{ icon: STAGE_ICON.wait, title: 'Wait', says }];
 }
 
-/** Whether the work gets worktrees: asked for, or because agents work side by side. @param {Setup} setup */
-export const hasTree = setup => setup.tree || !!setup.team || isSplit(setup);
-
 /** @param {Draft} draft @returns {Stage[]} */
 function placeStage(draft) {
   const { setup, source, branch } = draft;
   if (!source.git) return [];
-  if (!hasTree(setup) && !partsAreItems(draft)) return [{ icon: STAGE_ICON.branch, title: 'Use current checkout', says: source.branch }];
-  return [{ icon: STAGE_ICON.branch, title: 'Create worktree', says: eachOf(draft) ? 'On a branch of its own' : branch.trim() || 'Enter a branch name' }];
+  if (!setup.tree) return [{ icon: STAGE_ICON.branch, title: 'Use current checkout', says: source.branch }];
+  return [{ icon: STAGE_ICON.branch, title: 'Create worktree', says: source.many ? 'On a branch of its own' : branch.trim() || 'Enter a branch name' }];
 }
-
-/** @param {Draft} draft @returns {Stage[]} */
-function splitStage(draft) {
-  const { setup, items, parts } = draft;
-  if (!isSplit(setup)) return [];
-  const mine = setup.split === SPLIT.mine;
-  const count = partsAreItems(draft) || draft.source.many ? items.length : parts.length;
-  return [{
-    icon: STAGE_ICON.split, title: mine ? `${count} ${count === 1 ? 'subtask' : 'subtasks'}` : 'Agent plans subtasks',
-    says: asksPlan(setup) ? 'Wait for your approval' : 'Continue automatically',
-  }];
-}
-
-/** Whether a plan is made that waits for the user: subtasks the user wrote are no plan to approve. @param {Setup} setup */
-export const asksPlan = setup => setup.approval && (setup.split === SPLIT.auto || (!!setup.team && isSplit(setup)));
 
 /** @param {Draft} draft @param {Names} names @returns {Stage} */
 function workStage(draft, names) {
-  const { setup, items, parts } = draft;
-  if (setup.team) return { icon: STAGE_ICON.team, title: names.team(setup.team), says: `${longName(setup.by, names)} leads` };
-  const each = eachOf(draft);
-  const own = each || partsAreItems(draft) ? items.map(item => item.by ?? setup.by) : setup.split === SPLIT.mine ? parts.map(part => part.by) : [];
-  const who = own.length ? [...new Set(own.map(pick => shortName(pick, names)))].join(' + ') : longName(setup.by, names);
-  return { icon: STAGE_ICON.work, title: 'Implement', says: isSplit(setup) && !each ? `${who} · ${setup.atOnce} at once` : who };
+  const { setup, source, items } = draft;
+  const who = source.many ? [...new Set(items.map(item => shortName(item.by ?? setup.by, names)))].join(' + ') : longName(setup.by, names);
+  return { icon: STAGE_ICON.work, title: 'Implement', says: who };
 }
 
 /** What becomes of it, for one and for each of several. */
@@ -156,20 +110,20 @@ export function stagesOf(draft, names) {
   const { setup } = draft;
   const check = setup.check.trim();
   return [
-    ...waitStage(draft, names), ...placeStage(draft), ...splitStage(draft), workStage(draft, names),
+    ...waitStage(draft, names), ...placeStage(draft), workStage(draft, names),
     ...(check ? [{ icon: STAGE_ICON.check, title: 'Check', says: check }] : []),
     ...(setup.reviewers.length ? [{ icon: STAGE_ICON.review, title: 'Review & fix', says: setup.reviewers.map(r => shortName(r, names)).join(' + ') }] : []),
-    { icon: STAGE_ICON.done, title: 'Hand off to you', says: /** @type {Record<string, string>} */ (eachOf(draft) ? HANDED.each : HANDED.one)[setup.finish] },
+    { icon: STAGE_ICON.done, title: 'Hand off to you', says: /** @type {Record<string, string>} */ (draft.source.many ? HANDED.each : HANDED.one)[setup.finish] },
   ];
 }
 
-/** What the run plan starts with for several each on its own; '' else. @param {Draft} draft */
+/** What the run plan starts with for several; '' for one. @param {Draft} draft */
 export function eachWords(draft) {
-  if (!eachOf(draft)) return '';
   const count = draft.items.length;
+  if (count === 1) return '';
   const atOnce = atOnceOf(draft.setup, count);
   return `For each of the ${countWords(draft.source, count)}, ${atOnce === 1 ? 'one after another' : `${atOnce} at once`}`;
 }
 
 /** What Start is called. @param {Draft} draft */
-export const startLabel = draft => (draft.setup.start !== START.now ? 'Schedule' : eachOf(draft) ? `Start ${countWords(draft.source, draft.items.length)}` : 'Start implementation');
+export const startLabel = draft => (draft.setup.start !== START.now ? 'Schedule' : draft.source.many ? `Start ${countWords(draft.source, draft.items.length)}` : 'Start implementation');

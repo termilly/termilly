@@ -251,7 +251,7 @@ onHost(HOST.teamDone, answered);
  * @param {{ teamId: string, goal: string, folder: string, workspace: string | null, baseBranch?: string, check?: string, keepCheck?: boolean, show?: boolean,
  *   todoTask?: string | null, todoOwner?: string | null, todoTitle?: string, alsoTasks?: string[], caption?: string,
  *   allowEverything?: boolean, allowEdits?: boolean, team?: TeamDefinition, plan?: PlannedStep[], branch?: string }} start team, plan and branch: this
- *   run's own team instead of a saved one, its subtasks already made, and its branch's name (js/implementteam.js); alsoTasks: the other To do
+ *   run's own team instead of a saved one, its subtasks already made, and its branch's name; alsoTasks: the other To do
  *   tasks picked for it; todoTitle: todoTask's title, shown word for word on the run's page; caption: what you called it, its name;
  *   check: left out where there's no field for it (the host takes the one typed for the repository); keepCheck: you typed or cleared it yourself
  */

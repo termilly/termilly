@@ -4,24 +4,24 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 const {
-  settle, fitSetup, setupOfPlan, presetSetup, sameSetup, setupIn, planOfSetup, savedPlan, pickOf, needsTeam, isEach, atOnceOf, PRESET, SPLIT, AS, START,
+  settle, fitSetup, setupOfPlan, presetSetup, sameSetup, setupIn, planOfSetup, savedPlan, pickOf, atOnceOf, PRESET, START,
 } = await import('../../src/Termilly.Desktop/wwwroot/js/implementsetup.js');
 const { fitPlan } = await import('../../src/Termilly.Desktop/wwwroot/js/todoplan.js');
 
-const THERE = { agents: ['claude', 'codex'], reviewers: ['claude', 'codex'], teams: ['full'] };
+const THERE = { agents: ['claude', 'codex'], reviewers: ['claude', 'codex'] };
 const fit = (/** @type {any} */ saved) => fitSetup(saved, THERE);
 
 test('with nothing saved there are no limits and nobody reviews', () => {
   const setup = fit(null);
   assert.deepEqual(setup.limits, {});
   assert.deepEqual(setup.reviewers, []);
-  assert.deepEqual([setup.by, setup.split, setup.start, setup.tree], [pickOf('claude'), SPLIT.one, START.now, true]);
+  assert.deepEqual([setup.by, setup.start, setup.tree], [pickOf('claude'), START.now, true]);
 });
 
 test('what’s gone or makes no sense gives way', () => {
-  const setup = fit({ by: pickOf('copilot', 'x', 'high'), team: 'gone', split: 'half', atOnce: 99, rounds: 0, reviewers: [pickOf('copilot'), { ...pickOf('codex'), focus: 'Nothing known' }], limits: { turns: 5000, minutes: -1, other: 3 } });
+  const setup = fit({ by: pickOf('copilot', 'x', 'high'), atOnce: 99, rounds: 0, reviewers: [pickOf('copilot'), { ...pickOf('codex'), focus: 'Nothing known' }], limits: { turns: 5000, minutes: -1, other: 3 } });
   assert.deepEqual(setup.by, pickOf('claude'));
-  assert.deepEqual([setup.team, setup.split, setup.atOnce, setup.rounds], ['', SPLIT.one, 4, 3]);
+  assert.deepEqual([setup.atOnce, setup.rounds], [4, 3]);
   assert.deepEqual(setup.reviewers, [{ ...pickOf('codex'), focus: '' }]);
   assert.deepEqual(setup.limits, { turns: 995 });
 });
@@ -62,30 +62,25 @@ test('a saved plan still reads as one from before, for the phone and schedules',
   assert.equal(kept.setup.reviewers.length, 2);
 });
 
-test('teams’ engine does what’s split, a team’s, and several as one job', () => {
-  const one = fit(null);
-  assert.equal(needsTeam(one, 1), false);
-  assert.equal(needsTeam(one, 3), false);
-  assert.equal(needsTeam({ ...one, as: AS.one }, 3), true);
-  assert.equal(needsTeam({ ...one, as: AS.one }, 1), false);
-  assert.equal(needsTeam({ ...one, split: SPLIT.auto }, 1), true);
-  assert.equal(needsTeam({ ...one, team: 'full' }, 1), true);
+test('a preset saved with a team or split work opens without them', () => {
+  const setup = fit({ team: 'full', split: 'auto', approval: false, as: 'one', when: 'end', rounds: 5 });
+  assert.deepEqual(Object.keys(setup).sort(), Object.keys(fit(null)).sort());
+  assert.equal(setup.rounds, 5);
 });
 
 test('several share a checkout one after another, and go together in worktrees', () => {
   const one = fit({ atOnce: 3 });
-  assert.equal(isEach(one, true), true);
   assert.equal(atOnceOf(one, 4), 3);
   assert.equal(atOnceOf(one, 2), 2);
   assert.equal(atOnceOf({ ...one, tree: false }, 4), 1);
 });
 
-const HERE = { git: true, server: false, many: false, resets: true };
+const HERE = { git: true, server: false, resets: true };
 
 test('what can’t be done where the work goes gives way', () => {
-  const full = fit({ team: 'full', split: SPLIT.auto, reviewers: [pickOf('codex')], finish: 'pr', run: 'silent', check: 'npm test' });
+  const full = fit({ reviewers: [pickOf('codex')], finish: 'pr', run: 'silent', check: 'npm test' });
   const plain = settle(full, { ...HERE, git: false });
-  assert.deepEqual([plain.tree, plain.team, plain.split, plain.finish, plain.reviewers.length], [false, '', SPLIT.one, 'leave', 1]);
+  assert.deepEqual([plain.tree, plain.finish, plain.reviewers.length], [false, 'leave', 1]);
   const away = settle(full, { ...HERE, server: true });
   assert.deepEqual([away.reviewers, away.run, away.check, away.tree], [[], 'terminal', '', false]);
 });
@@ -97,11 +92,9 @@ test('a pull request needs GitHub and a branch of its own', () => {
   assert.equal(settle({ ...setup, tree: false }, HERE).finish, 'leave');
 });
 
-test('silently, nobody can be asked; an unknown reset is tonight; several on their own have no subtasks of yours', () => {
-  const setup = fit({ run: 'silent', start: START.reset, split: SPLIT.mine });
+test('silently, nobody can be asked; an unknown reset is tonight', () => {
+  const setup = fit({ run: 'silent', start: START.reset });
   assert.equal(settle(setup, HERE).allow, 'edits');
   assert.equal(settle(setup, HERE).start, START.reset);
   assert.equal(settle(setup, { ...HERE, resets: false }).start, START.night);
-  assert.equal(settle(setup, HERE).split, SPLIT.mine);
-  assert.equal(settle(setup, { ...HERE, many: true }).split, SPLIT.one);
 });

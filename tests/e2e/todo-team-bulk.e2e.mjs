@@ -1,8 +1,7 @@
 // Many To do tasks implemented with a team at once: the team takes them all as one run, on the main window's run page (not
-// in a window of its own). Both ways in are checked: Active's Implement (every open task shown) and
-// Implement in the right-click menu of tasks selected with Ctrl+click and Ctrl+Shift+click. The team's members are
-// fake agents (fakes/teammember.mjs). Run with: npm run e2e (on Linux, under Xvfb).
-// Covers: js/todopanel.js js/todoselect.js js/implementwindow.js js/implementjobs.js js/teamrun.js js/teampage.js
+// in a window of its own): Implement with a team in the right-click menu of tasks selected with Ctrl+click and
+// Ctrl+Shift+click, then the start page. The team's members are fake agents (fakes/teammember.mjs). Run with: npm run e2e (on Linux, under Xvfb).
+// Covers: js/todopanel.js js/todoselect.js js/teamstartentry.js js/teamstart.js js/teamrun.js js/teampage.js
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -18,7 +17,8 @@ const WAIT = { timeoutMs: 60000 };
 /** How long one wait in the page may take: less than the test driver gives one evaluation. */
 const PAGE_WAIT = { timeoutMs: 30000 };
 const PANEL = '.todo-panel';
-const WINDOW = '.dialog.implement';
+const PAGE = '.team-page';
+const IMPLEMENT = 'Implement with a team';
 const TEAM = 'Quick fix';
 /** How long the runs are left before they're looked at again, to see no window opens late, in ms. */
 const STAY_MS = 3000;
@@ -71,14 +71,15 @@ const addTasks = texts => app.eval(async (t, texts) => {
   return todo.addTasks(todo.listInFront(), texts.map(text => ({ text })));
 }, texts);
 
-/** In Implement's window: Agent team, the team, then Start. */
-async function startTeamInWindow() {
-  await app.waitFor(`${WINDOW} [data-im="team"]`);
-  await app.click(`${WINDOW} [data-im="team"]`);
-  await app.click(`${WINDOW} [data-at="group"]`);
-  await app.waitFor('.im-menu .menu-row', { text: TEAM });
-  await app.eval((t, name) => t.$$('.im-menu .menu-row').find(r => r.textContent.trim() === name).click(), TEAM);
-  await app.click(`${WINDOW} [data-im="start"]`);
+/** On the start page, opened with the tasks: the team, then Start. */
+async function startTeamOnPage() {
+  await app.waitFor(`${PAGE} select.tm-team-pick`);
+  await app.eval((t, page, name) => {
+    const pick = t.$(`${page} select.tm-team-pick`);
+    pick.value = [...pick.options].find(o => o.textContent === name).value;
+    pick.dispatchEvent(new Event('change', { bubbles: true }));
+  }, PAGE, TEAM);
+  await app.click(`${PAGE} [data-tm-start="start"]`);
 }
 
 /**
@@ -127,18 +128,8 @@ after(async () => {
   await rm(`${repo}.worktrees`, { recursive: true, force: true }).catch(() => {});
 });
 
-step('Active\'s Implement with a team opens its run in the main window', async () => {
-  const tasks = await addTasks(['Write the first file', 'Write the second file']);
+step('Implement with a team in the right-click menu of tasks selected opens their run in the main window', async () => {
   await app.eval(async t => (await t.import('todopanel.js')).toggleTodo());
-  // Active's buttons show as the pointer is over its header: it's clicked once it's on, as the pointer would.
-  const implementAll = `${PANEL} [data-td="implementAll"]`;
-  await until(() => app.eval((t, s) => !!t.$(s) && !t.$(s).disabled, implementAll), on => on, 'Active\'s Implement stayed off');
-  await app.eval((t, s) => t.$(s).click(), implementAll);
-  await startTeamInWindow();
-  await expectAttached(tasks);
-});
-
-step('Implement in the right-click menu of tasks selected opens their run in the main window', async () => {
   const tasks = await addTasks(['Write the third file', 'Write the fourth file', 'Write the fifth file']);
   const row = (/** @type {string} */ id) => `${PANEL} .td-task[data-task="${id}"]`;
   await app.waitFor(row(tasks[2]), PAGE_WAIT);
@@ -150,8 +141,8 @@ step('Implement in the right-click menu of tasks selected opens their run in the
   await until(() => app.eval(t => t.$$('.todo-panel .td-task.selected').map(r => r.dataset.task)),
     ids => ids.length === picked.length && picked.every(id => ids.includes(id)), 'the tasks were not selected');
   await app.eval((t, s) => t.contextmenu(s), row(tasks[0]));
-  await app.waitFor('.context-menu .menu-row', { text: 'Implement' });
-  await app.eval(t => [...t.$$('.context-menu .menu-row')].find(i => i.querySelector('.menu-label')?.textContent === 'Implement').click());
-  await startTeamInWindow();
+  await app.waitFor('.context-menu .menu-row', { text: IMPLEMENT });
+  await app.eval((t, label) => [...t.$$('.context-menu .menu-row')].find(i => i.querySelector('.menu-label')?.textContent === label).click(), IMPLEMENT);
+  await startTeamOnPage();
   await expectAttached(picked);
 });

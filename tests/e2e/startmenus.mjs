@@ -1,8 +1,8 @@
-// What the Start team run menu tests share (team-start-menus.e2e.mjs, team-start-files.e2e.mjs): right-clicking a row by
+// What the start menu tests share (team-start-menus.e2e.mjs, team-start-files.e2e.mjs): right-clicking a row by
 // its words, reading the open menu, shooting it in both themes, and reading the start page's draft after a click.
 import { until } from './gitsteps.mjs';
 
-export const START = 'Start team run';
+export const START = 'Implement with a team';
 export const START_FILE = 'Start team run with this file';
 export const MENU_ROW = '.context-menu .menu-row';
 /** The team picker's own entry that opens Settings at Teams. */

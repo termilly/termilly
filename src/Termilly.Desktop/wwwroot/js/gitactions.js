@@ -166,7 +166,7 @@ export function issueRowEntries(issue) {
     openOnGitHub: i => send(PAGE.openUrl, { url: i.url }),
     implement: () => void openImplementIssues(rows, ctx),
     addToTodo: () => void addRowsToTodo(rows, ctx),
-  }, rows.length);
+  }, rows);
 }
 
 listEl.addEventListener('contextmenu', e => {

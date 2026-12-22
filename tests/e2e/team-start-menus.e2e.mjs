@@ -1,4 +1,4 @@
-// Start team run in the menus of a To do task, a Markdown page in the Notepad and a GitHub issue (Git window): each
+// Starting a team run from the menus of a To do task, a Markdown page in the Notepad and a GitHub issue (Git window): each
 // right-click menu is opened in the app, shot in both themes, and its Start entry clicked through to the start page with
 // the thing in the goal. The Files menu is in team-start-files.e2e.mjs (its fixture must live outside /tmp, see there).
 // Run with: npm run e2e (on Linux, under Xvfb).
@@ -66,10 +66,10 @@ after(async () => {
   await repo?.dispose();
 });
 
-step('a To do task\'s menu has Start team run after Edit, and it opens the start page with the task', async () => {
+step('a To do task\'s menu has Implement with a team after Implement, and it opens the start page with the task', async () => {
   await rightClickText('.td-task', 'Ship the thing');
   await app.waitFor(MENU_ROW);
-  assert.deepEqual((await rows()).slice(0, 2), ['Edit', START]);
+  assert.deepEqual((await rows()).filter(row => ['Edit', 'Implement', START].includes(row)), ['Edit', 'Implement', START]);
   await shoot('todo-menu');
   await clickText(app, MENU_ROW, START);
   await app.waitFor('.tm-start');
@@ -88,13 +88,13 @@ step('a Markdown page in the Notepad has Start team run with this file in its ta
   assert.deepEqual(fileNames(await startPage()), ['plan.md']);
 });
 
-step('a GitHub issue row in the Git window has Open on GitHub, Start team run, Add to To do', async () => {
+step('a GitHub issue row in the Git window has Open on GitHub, Implement, Implement with a team, Add to To do', async () => {
   await openGit(app);
   await clickText(app, '[data-gw-tab="issues"]', 'Issues');
   await app.waitFor('.gw-list .gw-issue-row', { text: 'Issue number 7' });
   await rightClickText('.gw-list .gw-issue-row', 'Issue number 7');
   await app.waitFor(MENU_ROW);
-  assert.deepEqual(await rows(), ['Open on GitHub', START, 'Add to To do']);
+  assert.deepEqual(await rows(), ['Open on GitHub', 'Implement', START, 'Add to To do']);
   await shoot('issue-menu');
   await clickText(app, MENU_ROW, START);
   await app.waitFor('.tm-start');

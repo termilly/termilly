@@ -13,6 +13,7 @@ import { filesWord } from './todofilenames.js';
 import { GETS } from './todoplan.js';
 import { listFor } from './issueimplement.js';
 import { folderName } from './statusgit.js';
+import { isOpen } from './teamstartentry.js';
 
 /** @typedef {import('./todo.js').ListRef} ListRef */
 /** @typedef {import('./github.js').Issue} Issue */
@@ -111,7 +112,10 @@ const stepNumber = (task, step) => detailLines(task.details).filter(line => line
 export function sourceOfIssues(issues, ctx) {
   const many = issues.length > 1;
   const linked = (/** @type {{ number: number }} */ issue) => findIssueTask(ctx.repo, issue.number)?.task;
-  const why = (/** @type {{ number: number }} */ issue) => { const task = linked(issue); return task ? cantStart(task) : ''; };
+  const why = (/** @type {IssueRow | Issue} */ issue) => {
+    const task = linked(issue);
+    return isOpen(issue) ? (task ? cantStart(task) : '') : 'Closed';
+  };
   const open = many ? issues.filter(issue => !why(issue)) : issues;
   const comments = open.reduce((n, issue) => n + (Array.isArray(issue.comments) ? issue.comments.length : issue.comments), 0);
   const ref = (many ? null : findIssueTask(ctx.repo, issues[0].number)?.ref) ?? listFor(ctx.root);

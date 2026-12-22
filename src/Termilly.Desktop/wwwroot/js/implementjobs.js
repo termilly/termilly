@@ -1,28 +1,23 @@
 // @ts-check
 // Runs what Implement's window starts (js/implementqueue.js has the rules): a job is one start, of one task or several. Its
-// tasks start in their order, as many at once as asked for, each in a worktree of its own where it's to have one; one that's
-// split or a team's is a team run. Kept with To do, so one that waits for a time or for others goes on after a restart. When a
-// limit runs out its agents stop, what they were on waits in Review, and the rest waits for the user.
+// tasks start in their order, as many at once as asked for, each in a worktree of its own where it's to have one. Kept with
+// To do, so one that waits for a time or for others goes on after a restart. When a limit runs out its agents stop, what they
+// were on waits in Review, and the rest waits for the user.
 
 import { PAGE } from './protocol.js';
 import { request } from './host.js';
-import { state, on, emit, persist, saveNow, newId, EVENTS } from './store.js';
-import { AGENT_KIND, FINISH_CHANGES, RUN_STATE, TEAM_ACTION } from './constants.js';
+import { state, on, emit, persist, newId, EVENTS } from './store.js';
+import { AGENT_KIND } from './constants.js';
 import { showToast, TOAST } from './toasts.js';
-import { findTask, updateTask } from './todo.js';
-import { findStep, statusOf, tickStep, TASK_STATUS } from './todolist.js';
+import { findTask } from './todo.js';
+import { findStep, statusOf, TASK_STATUS } from './todolist.js';
 import { implement, implementPlace, implementPlaceIn, implementing, cantImplement, callOff, onHeld, ALREADY_IMPLEMENTING } from './todoactions.js';
 import { onRunLimits } from './todorun.js';
 import { pauseWork } from './todoreview.js';
-import { toldOf } from './todotold.js';
-import { goalFiles } from './todofiles.js';
-import { FINISH, RUN } from './todoplan.js';
-import { needsTeam, planOfSetup } from './implementsetup.js';
-import { teamStartOf } from './implementteam.js';
+import { FINISH } from './todoplan.js';
+import { planOfSetup } from './implementsetup.js';
 import { ITEM, hasLimits, isEarly, isGoing, isMissed, isOver, nextOf, ranOut, turnsLeft, waitWords } from './implementqueue.js';
-import { teams, startRun, teamAction, runById, runIsDone, goalAsk, goalOfTask, teamRunOn } from './teamstate.js';
-import { defaultChoice } from './teamsummary.js';
-import { workspaceOfOwner } from './teamstartentry.js';
+import { teams, teamRunOn } from './teamstate.js';
 import { markWorktree } from './worktree.js';
 import { agentKind } from './agentkinds.js';
 import { isAgentWorking, pressInterrupt } from './agentline.js';
@@ -109,9 +104,8 @@ async function pump(job) {
   pumping.add(job.id);
   job.startedAt ??= Date.now();
   try {
-    if (job.together) await startThese(job, next);
     // A limit can run out while one of them starts.
-    else for (const item of next) if (!job.paused) await startThese(job, [item]);
+    for (const item of next) if (!job.paused) await startOne(job, item);
   } catch (e) {
     job.paused = /** @type {Error} */ (e).message;
     if (job.items.some(item => item.state !== ITEM.waiting)) showToast({ text: `Implement is paused: ${job.paused}`, state: TOAST.failed });
@@ -124,32 +118,25 @@ async function pump(job) {
 /** Which of a job's limits ran out, in words; '' while none did. @param {Job} job */
 const outOf = job => (hasLimits(job) ? ranOut(job, Date.now(), usedOf(job)) : '');
 
-/** @param {Job} job @param {JobItem[]} items */
-async function startThese(job, items) {
+/** @param {Job} job @param {JobItem} item */
+async function startOne(job, item) {
   const out = outOf(job);
   if (out) throw new Error(out);
-  const able = items.filter(item => {
-    const task = findTask(item.task)?.task;
-    if (task && !task.done && !implementing(task) && !teamRunOn(item.task)) return true;
+  const task = findTask(item.task)?.task;
+  if (!task || task.done || implementing(task) || teamRunOn(item.task)) {
     item.state = ITEM.over; // gone, done, or somebody else's meanwhile
-    return false;
-  });
-  if (!able.length) {
     if (job.items.length === 1) throw new Error(ALREADY_IMPLEMENTING);
     return;
   }
-  for (const item of able) {
-    item.state = ITEM.starting;
-    startingHere.add(item);
-  }
+  item.state = ITEM.starting;
+  startingHere.add(item);
   try {
-    if (needsTeam(job.setup, job.together ? able.length : 1)) await startTeam(job, able);
-    else await startAgent(job, able[0]);
+    await startAgent(job, item);
   } catch (e) {
-    for (const item of able) item.state = ITEM.waiting;
+    item.state = ITEM.waiting;
     throw e;
   }
-  for (const item of able) if (item.state === ITEM.going) startedAt.set(item, Date.now());
+  if (item.state === ITEM.going) startedAt.set(item, Date.now());
 }
 
 /** @param {JobItem} item */
@@ -202,53 +189,9 @@ async function worktreeOf(job, item) {
   return m;
 }
 
-/** The goal of a run for one task or step, or for several as one job. @param {Job} job @param {JobItem[]} items */
-function goalOf(job, items) {
-  const plan = { ...planOfSetup(job.setup), note: job.note, gets: job.gets ?? undefined };
-  const told = items.map(item => {
-    const { task, sub } = taskOf(item);
-    const said = toldOf(task, plan, sub);
-    return { more: said.more, text: goalOfTask(sub ? { text: sub.text } : said.task, goalFiles(said.task)) };
-  });
-  const goals = told.map(t => t.text);
-  if (goals.length === 1) return [goals[0], told[0].more.trim()].filter(Boolean).join('\n');
-  const { text } = taskOf(items[0]).task;
-  return [`${text} and ${goals.length - 1} more:`, ...goals.map((goal, i) => `${i + 1}. ${goal}`), told[0].more.trim()].filter(Boolean).join('\n');
-}
-
-/**
- * A team run on one task, or on several together. A step of a task isn't the run's task: the run's plan would take the place of
- * the task's own steps. It's ticked when the run is done.
- * @param {Job} job
- * @param {JobItem[]} items
- */
-async function startTeam(job, items) {
-  const [first, ...others] = items;
-  const { ref, task } = taskOf(first);
-  const setup = setupFor(job, first);
-  const parts = job.together ? items.map(item => ({ title: taskOf(item).task.text, details: taskOf(item).task.details, by: item.by })) : job.parts;
-  const team = teams.list.find(t => t.id === setup.team);
-  const { goalToo, ...how } = teamStartOf(setup, parts, { name: agentKind(setup.by.agent).name, team });
-  saveNow(); // the host keeps To do lists: it needs these tasks before the plan comes
-  const run = await startRun({
-    ...how, goal: [goalOf(job, items), goalToo].filter(Boolean).join('\n'), folder: job.folder, workspace: workspaceOfOwner(ref.id), baseBranch: setup.base, branch: first.branch,
-    check: setup.check.trim(), show: setup.run === RUN.terminal,
-    ...(first.line === undefined ? { todoTask: task.id, todoOwner: ref.id, todoTitle: task.text, alsoTasks: others.map(item => item.task) } : {}),
-  });
-  if (!run) throw new Error('The team run didn’t start');
-  for (const item of items) Object.assign(item, { run, state: ITEM.going });
-  const why = job.paused || outOf(job);
-  if (why) return pause(job, why); // a limit ran out while it started
-  if (job.items.length === items.length) emit(EVENTS.openRun, run);
-}
-
 /** Whether what's on an item is through. @param {JobItem} item */
 function isThrough(item) {
   const late = Date.now() - (startedAt.get(item) ?? 0) > SHOWS_WITHIN_MS;
-  if (item.run) {
-    const run = runById(item.run);
-    return run ? runIsDone(run) || run.state === RUN_STATE.closed : late;
-  }
   const task = findTask(item.task)?.task;
   if (task && statusOf(task) === TASK_STATUS.progress) {
     startedAt.delete(item); // it showed: from here its status alone says when it's through
@@ -257,22 +200,10 @@ function isThrough(item) {
   return !task || late || !startedAt.has(item);
 }
 
-/** A run that reached its goal: its pull request, where the setup asks for one, and the step it was for ticked. @param {Job} job @param {JobItem} item */
-function runThrough(job, item) {
-  const run = item.run ? runById(item.run) : null;
-  if (!run || run.state === RUN_STATE.closed) return;
-  const found = findTask(item.task);
-  if (found && item.line !== undefined) updateTask(found.ref, item.task, { details: tickStep(found.task.details, item.line, item.step) });
-  const first = job.items.find(other => other.run === item.run) === item;
-  if (!first || job.setup.finish !== FINISH.pr || !goalAsk(run)) return;
-  teamAction(run.id, TEAM_ACTION.finish, { finish: { ...defaultChoice(run), changes: FINISH_CHANGES.pullRequest } })
-    .catch(e => showToast({ text: `No pull request for ${run.name}: ${e.message}`, state: TOAST.failed }));
-}
-
 /** The terminals an item's agents are in. @param {JobItem} item @returns {Tab[]} */
 function tabsOf(item) {
-  const ids = item.run ? runById(item.run)?.members.map(m => m.pane) ?? [] : [findTask(item.task)?.task.terminal];
-  return ids.flatMap(id => (id ? state.tabs.get(id) ?? [] : []));
+  const tab = state.tabs.get(findTask(item.task)?.task.terminal ?? '');
+  return tab ? [tab] : [];
 }
 
 /** Counts what the terminals of a job took so far, by session. @param {Job} job */
@@ -286,7 +217,7 @@ function tally(job) {
 
 /** The most used of the 5-hour limits of a job's agents, in percent; null when none is known. @param {Job} job */
 function usedOf(job) {
-  const kinds = [job.setup.by, ...job.setup.reviewers, ...job.items.flatMap(item => item.by ?? []), ...job.parts.flatMap(part => part.by ?? [])].map(pick => pick.agent);
+  const kinds = [job.setup.by, ...job.setup.reviewers, ...job.items.flatMap(item => item.by ?? [])].map(pick => pick.agent);
   const used = [...new Set(kinds)].flatMap(kind => {
     const five = planLimits(kind, null)?.fiveHour;
     return five && (!five.resetsAt || five.resetsAt * SECOND_MS > Date.now()) ? [five.used] : [];
@@ -297,12 +228,9 @@ function usedOf(job) {
 /** A limit ran out: a job's agents stop where they are, and what of it hasn't started waits. @param {Job} job @param {string} why */
 function pause(job, why) {
   job.paused = why;
-  const runs = new Set(job.items.flatMap(item => (item.state === ITEM.going && item.run ? [item.run] : [])));
-  for (const run of runs) teamAction(run, TEAM_ACTION.closeForNow).catch(e => showToast({ text: `The team run didn’t stop: ${e.message}`, state: TOAST.failed }));
   for (const item of job.items.filter(i => i.state === ITEM.going)) {
     const tabs = tabsOf(item);
     item.state = ITEM.over;
-    if (item.run) continue;
     callOff(item.task);
     pauseWork(item.task, why);
     for (const tab of tabs) {
@@ -318,7 +246,6 @@ function lookAt(job) {
   tally(job);
   let changed = false;
   for (const item of job.items.filter(i => i.state === ITEM.going && isThrough(i))) {
-    if (item.run) runThrough(job, item);
     item.state = ITEM.over;
     changed = true;
   }
@@ -366,7 +293,7 @@ on(EVENTS.todo, look);
 on(EVENTS.teams, look);
 setInterval(look, LOOK_EVERY_MS);
 
-onHeld(taskId => !!jobWith(taskId, item => item.state === ITEM.starting || (item.state === ITEM.going && !!item.run)));
+onHeld(taskId => !!jobWith(taskId, item => item.state === ITEM.starting));
 
 onRunLimits({
   turnsLeft: taskId => { const found = jobWith(taskId, item => item.state !== ITEM.waiting); return found ? turnsLeft(found.job) : null; },

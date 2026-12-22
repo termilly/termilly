@@ -1,6 +1,6 @@
 // @ts-check
-// Implement's window on an issue: the plan it opens with, the worktree switch, a preset saved, a team picked (each member has
-// a worktree, so there's no switch), and Cancel starting nothing.
+// Implement's window on an issue: the plan it opens with, the worktree switch, a preset saved, no team in it (that's Implement
+// with a team), and Cancel starting nothing.
 // Covers: js/implementwindow.js js/implementhtml.js js/implementsource.js js/implementmenus.js css/implement.css
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,7 +8,7 @@ import { startApp } from './harness.mjs';
 import { makeRepo } from './repo.mjs';
 
 const WINDOW = '.dialog.implement';
-const TREE = `${WINDOW} [data-im="flip"][data-at="tree"]`;
+const TREE = `${WINDOW} [data-im="tree"]`;
 const BRANCH = `${WINDOW} [data-text="branch"]`;
 const PRESET = 'My way';
 
@@ -32,8 +32,6 @@ test('Implement\'s window on an issue', async () => {
     app = await startApp({ folder: repo.folder, name: 'issue-implement' });
     await app.waitFor('.xterm');
     await app.eval(async (t, root) => {
-      const { teams } = await t.import('teamstate.js');
-      for (let i = 0; i < 100 && !teams.loaded; i++) await new Promise(r => setTimeout(r, 100));
       const { openImplementIssues } = await t.import('implementwindow.js');
       void openImplementIssues([{ number: 88, title: 'Preview pane for local dev servers', body: '', url: '', state: 'OPEN', comments: [], labels: [{ name: 'enhancement' }] }],
         { root, repo: 'me/app', defaultBranch: 'main' });
@@ -68,13 +66,11 @@ test('Implement\'s window on an issue', async () => {
     }, PRESET);
     assert.equal((await seen(app)).preset, PRESET);
 
-    // A team: every member works in a worktree of its own, so there's nothing to switch.
-    await app.click(`${WINDOW} [data-im="team"]`);
-    const team = await seen(app);
-    assert.deepEqual([team.tree, team.branch], [null, first.branch]);
+    // Teams are set up in Settings, and started from their own page.
+    assert.doesNotMatch(await app.eval((t, s) => t.$(s).textContent, WINDOW), /team/i);
     await app.eval(t => { t.$('html').dataset.theme = 'light'; });
     await settle();
-    await app.screenshot('implement-team-light');
+    await app.screenshot('implement-light');
 
     await app.click(`${WINDOW} [data-cancel]`);
     assert.deepEqual(await app.eval(async t => (await t.import('store.js')).state.todo.jobs ?? []), [], 'Cancel starts nothing');
