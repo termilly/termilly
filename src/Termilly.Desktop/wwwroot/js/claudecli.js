@@ -3,6 +3,7 @@
 
 import { PROFILE_ICON, AGENT_KIND } from './constants.js';
 import { sessionId } from './agentrun.js';
+import { modelWords } from './agentmodelwords.js';
 
 /** What a read only run has. Nothing here changes a file or runs a command. */
 const READ_TOOLS = 'Read,Grep,Glob,WebFetch,WebSearch';
@@ -16,6 +17,7 @@ const NO_SERVERS = '--strict-mcp-config';
 /** A run that nothing goes on from keeps no session. One whose agent is asked again later (a review's findings) keeps it. */
 const NO_SESSION = '--no-session-persistence';
 const RESUME = '--resume';
+const MAX_TURNS = '--max-turns';
 /** A run nobody is asked in: what would ask is refused. One that asks gets its way of asking from the host (AskingRun.cs). */
 const NOBODY_ASKS = Object.freeze(['--permission-prompts', 'none']);
 /**
@@ -66,11 +68,11 @@ export function promptFor(prompt, shell, typed) {
  * Claude Code's words for a prompt.
  * @param {import('./agentrun.js').AgentRun} run
  */
-function claudeWords({ prompt, fed, shell, changes, all, json, ask, review, keep, session, reads }) {
+function claudeWords({ prompt, fed, shell, changes, all, json, ask, review, keep, session, reads, model, effort, turns }) {
   const allowed = review ? REVIEW : !changes ? READ_ONLY : all ? EVERYTHING : ask ? CHANGES : CHANGES_UNASKED;
   const kept = session ? [RESUME, session] : keep ? [] : [NO_SESSION];
   return [AGENT_KIND.claude, '--print', ...(fed ? [] : [promptFor(prompt, shell, !json)]), ...(reads ? readsToo(reads) : []),
-    ...(json ? ['--output-format', 'json'] : []), ...allowed, NO_SERVERS, ...kept, ...(ask ? [] : NOBODY_ASKS)];
+    ...(json ? ['--output-format', 'json'] : []), ...modelWords(AGENT_KIND.claude, { model, effort }), ...(turns ? [MAX_TURNS, String(turns)] : []), ...allowed, NO_SERVERS, ...kept, ...(ask ? [] : NOBODY_ASKS)];
 }
 
 /**
@@ -102,6 +104,7 @@ function readClaude(output) {
       return {
         reply: String(result.result ?? ''), failed: !!result.is_error || denied.length > 0, errored: !!result.is_error, why,
         costUsd: typeof result.total_cost_usd === 'number' ? result.total_cost_usd : null, session: sessionId(result.session_id),
+        turns: typeof result.num_turns === 'number' ? result.num_turns : 1,
       };
     } catch (e) {
       if (!(e instanceof SyntaxError)) throw e;

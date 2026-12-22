@@ -10,15 +10,21 @@ export const RUN = Object.freeze({ terminal: 'terminal', silent: 'silent' });
 /** What each way of running is called, in the order they're offered. */
 export const RUN_NAMES = Object.freeze([[RUN.terminal, 'In a new terminal'], [RUN.silent, 'Silent']]);
 /** What a task's agents are at, while it's In progress. */
-export const STAGE = Object.freeze({ working: 'working', reviewing: 'reviewing', fixing: 'fixing' });
+export const STAGE = Object.freeze({ working: 'working', checking: 'checking', reviewing: 'reviewing', fixing: 'fixing' });
+/** What the agent may do without asking. */
+export const ALLOW = Object.freeze({ ask: 'ask', edits: 'edits', all: 'all' });
+/** What becomes of the changes once the work is through. */
+export const FINISH = Object.freeze({ leave: 'leave', commit: 'commit', pr: 'pr' });
+/** What of a task its agent gets besides its text: its steps (for a step, the whole task; for an issue, its comments), and its files. */
+export const GETS = Object.freeze({ more: 'more', files: 'files' });
 /** The rounds a review may take: each is one review, and the fixes it asks for. */
 export const ROUNDS = Object.freeze({ min: 1, max: 5, usual: 3 });
 
 /**
- * @typedef {{ by: string, reviewers: string[], rounds: number, run: string }} ImplementPlan by and reviewers: agents
- *   (AGENT_KIND); run: one of RUN
- * @typedef {{ kind: string, agrees: boolean, count: number | null, text: string }} AgentReview what a reviewer said: count is
- *   how many findings it named, null when it didn't say
+ * @typedef {{ by: string, reviewers: string[], rounds: number, run: string } & PlanMore} ImplementPlan by and reviewers: agents
+ *   (AGENT_KIND); run: one of RUN; the rest is what Implement's window adds
+ * @typedef {{ kind: string, agrees: boolean, count: number | null, text: string, focus?: string }} AgentReview what a reviewer said:
+ *   count is how many findings it named, null when it didn't say; focus: what it was to look at first
  */
 
 /** The agents Implement can start on a task, in the order they're offered. */
@@ -39,6 +45,25 @@ export function fitPlan(saved, installed) {
 }
 
 /**
+ * A plan's reviewers in full: as Implement's window named them, else one of each agent with its own model.
+ * @param {ImplementPlan} plan
+ * @returns {PlanReviewer[]}
+ */
+export const crewOf = plan => plan.crew ?? plan.reviewers.map(agent => ({ agent, model: '', effort: '' }));
+
+/**
+ * Whether the changes are to be committed, with a pull request or without.
+ * @param {ImplementPlan} plan
+ */
+export const commits = plan => plan.finish === FINISH.commit || plan.finish === FINISH.pr;
+
+/**
+ * Whether anything follows the work before it's the user's: a check, reviewers, a commit.
+ * @param {ImplementPlan} plan
+ */
+export const goesOn = plan => crewOf(plan).length > 0 || !!plan.check || commits(plan);
+
+/**
  * The agents that can review another's work: every installed one that can run out of sight, but the one doing it. Empty with one agent installed.
  * @param {string} by
  * @param {readonly string[]} installed
@@ -50,7 +75,7 @@ export const reviewersFor = (by, installed) => installed.filter(kind => kind !==
  * @param {readonly string[]} kinds
  */
 export function namesOf(kinds) {
-  const names = kinds.map(kind => agentKind(kind).name);
+  const names = [...new Set(kinds)].map(kind => agentKind(kind).name);
   return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0] ?? '';
 }
 
@@ -69,21 +94,26 @@ export const planHow = plan => [
   plan.run === RUN.silent ? 'silently' : 'in a new terminal',
 ].filter(Boolean).join(', ');
 
+/** Whether more than one agent is named by a plan's reviewers. @param {ImplementPlan} plan */
+const severalOf = plan => new Set(plan.reviewers).size > 1;
+
 /**
  * What a task's row says while its agents work: who has it now, and who's next.
  * @param {ImplementPlan} plan
- * @param {{ what: string, round: number, count?: number | null } | null | undefined} stage
+ * @param {TodoTask['stage'] | null} stage
  */
 export function stageWords(plan, stage) {
   const by = agentKind(plan.by).name;
   const reviewers = namesOf(plan.reviewers);
   const round = stage && plan.rounds > 1 ? `, round ${stage.round} of ${plan.rounds}` : '';
-  if (stage?.what === STAGE.reviewing) return { kind: plan.reviewers[0], text: `${reviewers} ${plan.reviewers.length > 1 ? 'are' : 'is'} reviewing${round}` };
+  if (stage?.what === STAGE.reviewing) return { kind: plan.reviewers[0], text: `${reviewers} ${severalOf(plan) ? 'are' : 'is'} reviewing${round}` };
+  if (stage?.what === STAGE.checking) return { kind: plan.by, text: `Running the check: ${plan.check ?? ''}` };
+  if (stage?.what === STAGE.fixing && stage.check) return { kind: plan.by, text: `${by} is fixing what the check found` };
   if (stage?.what === STAGE.fixing) {
     const found = stage.count ? `${stage.count} ${stage.count === 1 ? 'finding' : 'findings'} from ${reviewers}` : `what ${reviewers} found`;
     return { kind: plan.by, text: `${by} is fixing ${found}${round}` };
   }
-  return { kind: plan.by, text: `${by} is working${reviewers ? `. ${reviewers} ${plan.reviewers.length > 1 ? 'review' : 'reviews'} next` : ''}` };
+  return { kind: plan.by, text: `${by} is working${reviewers ? `. ${reviewers} ${severalOf(plan) ? 'review' : 'reviews'} next` : ''}` };
 }
 
 /** The last line a reviewer's reply ends with. */
@@ -107,11 +137,13 @@ export const VERDICT_ASK = ` End your reply with one last line, exactly '${VERDI
  * @param {string} by the agent that did the work, by name
  * @param {string} reply what that agent said it did
  * @param {AgentReview[]} [before] what this review's earlier round found, when it's a later one
+ * @param {string} [focus] what this reviewer looks at first; all of it when empty
  */
-export function reviewPrompt(task, by, reply, before = []) {
+export function reviewPrompt(task, by, reply, before = [], focus = '') {
   const earlier = before.length ? ` In the round before, the review found this, which ${by} says it fixed: ${quoted(before.map(r => r.text).join(' '))}` : '';
   return `Review work another agent (${by}) just did in this folder on this task: '${oneLine(task)}'. ${by} says: ${quoted(reply) || '(nothing)'}${earlier}`
     + ' Look at what changed (git status and git diff, when this is a git repository) and read the files it touched. Check that the task is done and done right: bugs, things left out, things broken.'
+    + (focus ? ` Look first at this: ${focus.toLowerCase()}.` : '')
     + ' Do not change, create or delete any file, and do not wait for answers. Reply with your findings as a numbered list, most important first, each with its file; leave out matters of taste.'
     + VERDICT_ASK;
 }
@@ -158,6 +190,22 @@ export function fixPrompt(task, reviews, finish) {
     + (finish || ' Nobody is watching, so do not wait for answers. When you finish, reply with a short summary of what you changed and what you left, first line first.');
 }
 
+/** The most of a check's output the agent gets: its end, where what failed is said. */
+const CHECK_OUTPUT_MOST = 3000;
+
+/**
+ * What the agent that did the work is asked after the check failed.
+ * @param {string} task the task's text
+ * @param {string} command the check
+ * @param {string} output what it printed
+ * @param {string} finish how it says it's done, as fixPrompt's
+ */
+export function checkFixPrompt(task, command, output, finish) {
+  const end = output.trim().slice(-CHECK_OUTPUT_MOST);
+  return `Your work on the task '${oneLine(task)}' doesn't pass its check, '${oneLine(command)}'. It printed: ${end || '(nothing)'} Fix that.`
+    + (finish || ' Nobody is watching, so do not wait for answers. When you finish, reply with a short summary of what you changed and what you left, first line first.');
+}
+
 /**
  * What the agent that did the work is asked when the user sends it back from Review, saying what's still wrong.
  * @param {string} task the task's text
@@ -198,7 +246,7 @@ export function verdictOf(review) {
   if (!reviews.length) return null;
   const rounds = review.rounds ?? 1;
   const after = `after ${rounds} ${rounds === 1 ? 'round' : 'rounds'}`;
-  if (review.agreed) return { agreed: true, text: `${namesOf(reviews.map(r => r.kind))} ${reviews.length > 1 ? 'agree' : 'agrees'}`, more: after };
+  if (review.agreed) return { agreed: true, text: `${namesOf(reviews.map(r => r.kind))} ${new Set(reviews.map(r => r.kind)).size > 1 ? 'agree' : 'agrees'}`, more: after };
   const open = reviews.reduce((sum, r) => sum + (r.agrees ? 0 : r.count ?? 1), 0);
   return { agreed: false, text: `No agreement ${after}`, more: `${open} ${open === 1 ? 'point' : 'points'} still open` };
 }

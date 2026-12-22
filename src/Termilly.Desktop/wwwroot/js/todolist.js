@@ -409,17 +409,24 @@ export const filesWords = paths => (paths.length ? ` Files that go with it, look
  * @param {TodoTask} task
  * @param {DetailLine} [sub]
  * @param {readonly string[]} [files] the paths of the files that go with it
+ * @param {string} [more] what's said besides, before how it finishes (js/todotold.js)
  */
-export function implementPrompt(task, sub, files = []) {
+export function implementPrompt(task, sub, files = [], more = '') {
   const lines = detailLines(task.details);
   if (sub) {
     const step = lines.filter(line => line.sub).findIndex(line => line.at === sub.at) + 1;
-    return `Work on this step from my Termilly To do list: '${oneLine(sub.text)}'. It is step ${step} of task ${task.id}, '${oneLine(task.text)}'.${filesWords(files)} When you finish, call the termilly MCP tool finish_task with that task, step ${step} and a one-line summary, or run: termilly tasks done ${task.id} --step ${step} --summary 'what you did'.${FINISH_LAST}`;
+    return `Work on this step from my Termilly To do list: '${oneLine(sub.text)}'. It is step ${step} of task ${task.id}, '${oneLine(task.text)}'.${filesWords(files)}${more} When you finish, call the termilly MCP tool finish_task with that task, step ${step} and a one-line summary, or run: termilly tasks done ${task.id} --step ${step} --summary 'what you did'.${FINISH_LAST}`;
   }
   const notes = oneLine(lines.filter(line => !line.sub).map(line => line.text).join(' '));
   const steps = lines.filter(line => line.sub && !line.done).map((line, i) => `${i + 1}) ${oneLine(line.text)}`);
-  return `Work on this task from my Termilly To do list: '${oneLine(task.text)}'.${notes ? ` Details: ${notes}` : ''}${steps.length ? ` Steps: ${steps.join(' ')}. Tick each with the termilly MCP tool tick_task, or run: termilly tasks tick ${task.id} N` : ''}${filesWords(files)} This is task ${task.id}. ${finishWords(task.id)}`;
+  return `Work on this task from my Termilly To do list: '${oneLine(task.text)}'.${notes ? ` Details: ${notes}` : ''}${steps.length ? ` Steps: ${steps.join(' ')}. Tick each with the termilly MCP tool tick_task, or run: termilly tasks tick ${task.id} N` : ''}${filesWords(files)}${more} This is task ${task.id}. ${finishWords(task.id)}`;
 }
+
+/**
+ * A task's details without its sub-items.
+ * @param {string | undefined} details
+ */
+export const withoutSteps = details => detailLines(details).filter(line => !line.sub).map(line => line.text).join('\n').trim();
 
 /** What a reply that goes to Review is asked to say. */
 export const SAY_WHAT = ' When you finish, reply with a short summary of what you did and what is left, first line first.';
@@ -430,16 +437,18 @@ export const SAY_WHAT = ' When you finish, reply with a short summary of what yo
  * @param {TodoTask} task
  * @param {DetailLine} [sub]
  * @param {readonly string[]} [files] the paths of the files that go with it
+ * @param {string} [more] what's said besides (js/todotold.js)
  */
-export const silentPrompt = (task, sub, files = []) => replyPrompt(task, sub, `${filesWords(files)} Nobody is watching, so do not wait for answers.${SAY_WHAT}`);
+export const silentPrompt = (task, sub, files = [], more = '') => replyPrompt(task, sub, `${filesWords(files)}${more} Nobody is watching, so do not wait for answers.${SAY_WHAT}`);
 
 /**
  * What Implement asks Claude Code on an SSH host, in a terminal there: the same task or step, with no tools to call back (Termilly's
  * MCP server isn't on the host). Its last reply, when its turn ends, is what Review shows.
  * @param {TodoTask} task
  * @param {DetailLine} [sub]
+ * @param {string} [more] what's said besides (js/todotold.js)
  */
-export const remotePrompt = (task, sub) => replyPrompt(task, sub, SAY_WHAT);
+export const remotePrompt = (task, sub, more = '') => replyPrompt(task, sub, `${more}${SAY_WHAT}`);
 
 /**
  * A task or step as a prompt whose reply is the review.

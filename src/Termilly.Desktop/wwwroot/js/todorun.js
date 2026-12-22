@@ -15,6 +15,7 @@ import { quoteArg } from './quoting.js';
 import { addApiMethods } from './api.js';
 import { askUser, endAsking } from './todoask.js';
 import { agentCommand, agentInput, readResult } from './agentcli.js';
+import { ALLOW } from './todoplan.js';
 import { plainText } from './schedulereport.js';
 import { findTask, releaseClosed } from './todo.js';
 
@@ -55,6 +56,18 @@ export function onRunEnded(fn) {
 }
 
 /**
+ * Who keeps a task's limits (js/implementjobs.js): how many turns it has left, and what each run took.
+ * @typedef {{ turnsLeft: (taskId: string) => number | null, ran: (taskId: string, result: import('./agentcli.js').AgentResult | null) => void }} RunLimits
+ */
+/** @type {RunLimits} */
+let limits = { turnsLeft: () => null, ran: () => {} };
+
+/** @param {RunLimits} keeper */
+export function onRunLimits(keeper) {
+  limits = keeper;
+}
+
+/**
  * A command for an SSH host, in its user's login shell: ssh runs one without the login files, and those are what put an agent
  * on PATH (~/.local/bin, where Claude Code's installer puts it). It reads nothing, so it doesn't wait for input that never comes.
  * @param {string} command
@@ -64,19 +77,21 @@ const loginShell = command => `"$SHELL" -l -c ${quoteArg(`${command} < /dev/null
 /**
  * Starts an agent in a hidden shell on a task.
  * @param {{ taskId: string, line?: number, role: string, kind: string, place: RunPlace, prompt: string, keep?: boolean,
- *   resume?: string | null, reads?: string | null }} run a review reads and changes nothing; the work and a fix may change files. keep: its session is
- *   kept, for a fix to go on from; resume: the session it goes on from; reads: the folder of the task's attached files
+ *   resume?: string | null, reads?: string | null, model?: string, effort?: string, allow?: string }} run a review reads and changes nothing; the work and a fix may change files. keep: its session is
+ *   kept, for a fix to go on from; resume: the session it goes on from; reads: the folder of the task's attached files;
+ *   allow: what it may do without asking (ALLOW)
  * @returns {string} the run's id
  */
-export function runHidden({ taskId, line, role, kind, place, prompt, keep = false, resume = null, reads = null }) {
+export function runHidden({ taskId, line, role, kind, place, prompt, keep = false, resume = null, reads = null, model, effort, allow }) {
   const { folder, profile } = place;
   const id = newId('t');
   const review = role === ROLE.review;
   // A shell on this computer reaches Termilly's pipe, so Claude Code there can ask the user. A reviewer has nothing to ask for.
-  const ask = !review && agentKind(kind).asksUnattended && sourceOf(profile) === PROFILE_SOURCE.local;
-  const all = !ask && state.todo.allowAll === true;
+  const everything = allow === ALLOW.all;
+  const ask = !review && !everything && agentKind(kind).asksUnattended && sourceOf(profile) === PROFILE_SOURCE.local;
+  const all = everything || (!ask && state.todo.allowAll === true);
   const shell = profile.shellIcon ?? profile.icon;
-  const agent = agentCommand(prompt, { kind, shell, changes: !review, all, json: true, ask, review, keep, resume, reads });
+  const agent = agentCommand(prompt, { kind, shell, changes: !review, all, json: true, ask, review, keep, resume, reads, model, effort, turns: limits.turnsLeft(taskId) });
   going.set(id, { taskId, line, role, kind, resumed: !!resume });
   send(PAGE.scheduleRun, { runId: id, profile: profile.id, cwd: folder, command: place.server ? loginShell(agent) : agent, limitSeconds: LIMIT_SECONDS, ask, input: agentInput(prompt, shell) });
   return id;
@@ -113,6 +128,8 @@ async function runEnded(m) {
   send(PAGE.scheduleForget, { runIds: [id] });
   const result = m.stopped || m.error ? null : readResult(text, run.kind);
   const why = m.stopped ? 'It was stopped.' : m.error || (result?.errored ? result.why : '') || lastLine(text) || `${run.kind} didn’t answer.`;
+  // First, as one that used up its task's turns is paused, not failed.
+  limits.ran(run.taskId, m.error ? null : readResult(text, run.kind));
   ended(id, run, { result, stopped: !!m.stopped, why });
 }
 

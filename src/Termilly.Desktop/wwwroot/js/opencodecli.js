@@ -5,6 +5,7 @@ import { AGENT_KIND } from './constants.js';
 import { sessionId } from './agentrun.js';
 import { promptFor } from './claudecli.js';
 import { eventsIn } from './jsonlines.js';
+import { modelWords } from './agentmodelwords.js';
 
 const RUN = 'run';
 const JSON_OUTPUT = Object.freeze(['--format', 'json']);
@@ -20,10 +21,10 @@ const NOT_KEPT = '--archived';
  * OpenCode's words for a prompt. A prompt fed as the run's input goes without one: OpenCode reads it there.
  * @param {import('./agentrun.js').AgentRun} run
  */
-function openCodeWords({ prompt, fed, shell, changes, all, json, review, keep, session }) {
+function openCodeWords({ prompt, fed, shell, changes, all, json, review, keep, session, model }) {
   const allowed = review || !changes ? READ_ONLY : all ? EVERYTHING : [];
   const kept = session ? [SESSION, session] : keep ? [] : [NOT_KEPT];
-  return [AGENT_KIND.openCode, RUN, ...(json ? JSON_OUTPUT : []), ...allowed, ...kept, ...(fed ? [] : [promptFor(prompt, shell, !json)])];
+  return [AGENT_KIND.openCode, RUN, ...(json ? JSON_OUTPUT : []), ...modelWords(AGENT_KIND.openCode, { model }), ...allowed, ...kept, ...(fed ? [] : [promptFor(prompt, shell, !json)])];
 }
 
 /** OpenCode's events that say how a run went. */
@@ -43,7 +44,8 @@ function readOpenCode(output) {
   const reply = texts.filter(e => e.part.messageID === last).map(e => String(e.part.text ?? '')).join('');
   const error = events.findLast(e => e.type === EVENT.error);
   const why = error ? String(error.error?.message ?? 'It ended with an error.') : '';
-  return { reply, failed: !!error, errored: !!error, why, costUsd: null, session: sessionId(events.find(e => e.sessionID)?.sessionID) };
+  const turns = Math.max(1, new Set(texts.map(e => e.part.messageID)).size);
+  return { reply, failed: !!error, errored: !!error, why, costUsd: null, session: sessionId(events.find(e => e.sessionID)?.sessionID), turns };
 }
 
 /** OpenCode asks to read another folder, so a folder gets no words. @type {import('./agentrun.js').UnattendedAgent} */

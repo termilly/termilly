@@ -47,7 +47,7 @@ const lines = (...events) => events.map(e => JSON.stringify(e)).join('\n');
 test('Codex\'s result is its last message and its session', () => {
   const output = lines({ type: 'thread.started', thread_id: 'th-1' }, { type: 'item.completed', item: { type: 'agent_message', text: 'First' } },
     { type: 'item.completed', item: { type: 'agent_message', text: 'Last' } }, { type: 'turn.completed' });
-  assert.deepEqual(readResult(`noise\n${output}`, 'codex'), { reply: 'Last', failed: false, errored: false, why: '', costUsd: null, session: 'th-1' });
+  assert.deepEqual(readResult(`noise\n${output}`, 'codex'), { reply: 'Last', failed: false, errored: false, why: '', costUsd: null, session: 'th-1', turns: 2 });
 });
 
 test('Codex\'s failed turn says why, and no events are nothing to read', () => {

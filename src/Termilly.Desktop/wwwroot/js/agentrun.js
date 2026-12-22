@@ -3,15 +3,16 @@
 // (claudecli.js, codexcli.js; js/agentcli.js picks the agent's).
 
 /**
- * @typedef {{ reply: string, failed: boolean, errored: boolean, why: string, costUsd: number | null, session: string | null }} AgentResult
+ * @typedef {{ reply: string, failed: boolean, errored: boolean, why: string, costUsd: number | null, session: string | null, turns: number }} AgentResult
  *   failed: it ended with an error or was refused a tool; errored: only the first. session: the session it ran in, to go on from
- *   where it was kept (agentCommand's keep).
+ *   where it was kept (agentCommand's keep). turns: how many times its model answered, as far as its output says.
  */
 
 /**
  * @typedef {{ prompt: string, fed: boolean, shell?: string, changes: boolean, all: boolean, json: boolean, ask: boolean, review: boolean,
- *   keep: boolean, session: string | null, reads: string | null }} AgentRun a run as agentCommand's options say it. fed: the
- *   prompt comes as the run's input, not in the command; session: the one it goes on from, checked (sessionId)
+ *   keep: boolean, session: string | null, reads: string | null, model: string, effort: string, turns: number | null }} AgentRun a run as agentCommand's options say it. fed: the
+ *   prompt comes as the run's input, not in the command; session: the one it goes on from, checked (sessionId); model and effort: empty for its own; turns: the most it may take, for
+ *   an agent that can be told
  * @typedef {{ words: (run: AgentRun) => string[], readsToo: (folder: string) => string[], read: (output: string) => AgentResult | null }} UnattendedAgent
  *   words: the command for a run; readsToo: the words that let it read a folder besides its own; read: what its output says
  */

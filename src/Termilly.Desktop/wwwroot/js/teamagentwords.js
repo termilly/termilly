@@ -5,15 +5,15 @@
 import { AGENT_KIND, AGENT_START_VARIABLE } from './constants.js';
 import { EVERYTHING as CLAUDE_EVERYTHING } from './claudecli.js';
 import { CODEX_EVERYTHING } from './codexcli.js';
+import { modelWords } from './agentmodelwords.js';
 
 /** The agents' own flags. */
 const FLAG = Object.freeze({
-  claudeModel: '--model', codexModel: '-m', codexSandbox: '--sandbox', readOnly: 'read-only', codexApproval: '--ask-for-approval',
-  never: 'never', plan: '--permission-mode', planMode: 'plan', resume: '--resume', codexResume: 'resume',
-  copilotModel: '--model', copilotPrompt: '-i', copilotDenyWrites: '--deny-tool=write', copilotEverything: '--allow-all', copilotResume: '--resume=',
+  codexSandbox: '--sandbox', readOnly: 'read-only', codexWrites: 'workspace-write', codexApproval: '--ask-for-approval',
+  never: 'never', onRequest: 'on-request', plan: '--permission-mode', planMode: 'plan', editsMode: 'acceptEdits', resume: '--resume', codexResume: 'resume',
+  copilotPrompt: '-i', copilotDenyWrites: '--deny-tool=write', copilotEdits: '--allow-tool=write', copilotEverything: '--allow-all', copilotResume: '--resume=',
   openCodePrompt: '--prompt', openCodeEverything: '--auto', openCodeSession: '--session',
   copilotReport: '--allow-tool=termilly(report_back)',
-  claudeEffort: '--effort', codexConfig: '-c', codexEffort: 'model_reasoning_effort=', copilotEffort: '--reasoning-effort',
 });
 
 /**
@@ -22,6 +22,7 @@ const FLAG = Object.freeze({
  * @property {string} effort its effort; empty for its own
  * @property {boolean} readOnly whether it may only read (a team's Reviewer): it never asks, as nobody watches it
  * @property {boolean} everything whether it runs every command without asking (never with readOnly)
+ * @property {boolean} edits whether it edits files without asking, and asks for the rest (never with readOnly)
  * @property {boolean} reports whether it may call Termilly's report_back without asking (a worker nobody watches), where
  *   its command can say so
  * @property {string | null} resume the session it goes on with
@@ -43,9 +44,9 @@ const asArgument = text => [text];
 const STARTS = Object.freeze({
   [AGENT_KIND.claude]: {
     prompt: asArgument,
-    words: ({ model, effort, readOnly, everything, resume, text }) => {
-      const access = readOnly ? [FLAG.plan, FLAG.planMode] : everything ? CLAUDE_EVERYTHING : [];
-      return [AGENT_KIND.claude, ...(model ? [FLAG.claudeModel, model] : []), ...(effort ? [FLAG.claudeEffort, effort] : []), ...access, ...(resume ? [FLAG.resume, resume] : []), text];
+    words: ({ model, effort, readOnly, everything, edits, resume, text }) => {
+      const access = readOnly ? [FLAG.plan, FLAG.planMode] : everything ? CLAUDE_EVERYTHING : edits ? [FLAG.plan, FLAG.editsMode] : [];
+      return [AGENT_KIND.claude, ...modelWords(AGENT_KIND.claude, { model, effort }), ...access, ...(resume ? [FLAG.resume, resume] : []), text];
     },
     variables: none,
   },
@@ -53,9 +54,10 @@ const STARTS = Object.freeze({
   // only show as the team needing you. What the sandbox refuses, it reviews without.
   [AGENT_KIND.codex]: {
     prompt: asArgument,
-    words: ({ model, effort, readOnly, everything, resume, text }) => {
-      const access = readOnly ? [FLAG.codexSandbox, FLAG.readOnly, FLAG.codexApproval, FLAG.never] : everything ? CODEX_EVERYTHING : [];
-      const flags = [...(model ? [FLAG.codexModel, model] : []), ...(effort ? [FLAG.codexConfig, FLAG.codexEffort + effort] : []), ...access];
+    words: ({ model, effort, readOnly, everything, edits, resume, text }) => {
+      const access = readOnly ? [FLAG.codexSandbox, FLAG.readOnly, FLAG.codexApproval, FLAG.never] : everything ? CODEX_EVERYTHING
+        : edits ? [FLAG.codexSandbox, FLAG.codexWrites, FLAG.codexApproval, FLAG.onRequest] : [];
+      const flags = [...modelWords(AGENT_KIND.codex, { model, effort }), ...access];
       return resume ? [AGENT_KIND.codex, FLAG.codexResume, ...flags, resume, text] : [AGENT_KIND.codex, ...flags, text];
     },
     variables: none,
@@ -63,13 +65,14 @@ const STARTS = Object.freeze({
   // A Copilot Reviewer is denied every write; commands it knows only read run without asking.
   [AGENT_KIND.copilot]: {
     prompt: text => [FLAG.copilotPrompt, text],
-    words: ({ model, effort, readOnly, everything, reports, resume, text }) => {
-      const access = [...(readOnly ? [FLAG.copilotDenyWrites] : everything ? [FLAG.copilotEverything] : []), ...(reports ? [FLAG.copilotReport] : [])];
-      return [AGENT_KIND.copilot, ...(model ? [FLAG.copilotModel, model] : []), ...(effort ? [FLAG.copilotEffort, effort] : []), ...access, ...(resume ? [FLAG.copilotResume + resume] : []), FLAG.copilotPrompt, text];
+    words: ({ model, effort, readOnly, everything, edits, reports, resume, text }) => {
+      const access = [...(readOnly ? [FLAG.copilotDenyWrites] : everything ? [FLAG.copilotEverything] : edits ? [FLAG.copilotEdits] : []), ...(reports ? [FLAG.copilotReport] : [])];
+      return [AGENT_KIND.copilot, ...modelWords(AGENT_KIND.copilot, { model, effort }), ...access, ...(resume ? [FLAG.copilotResume + resume] : []), FLAG.copilotPrompt, text];
     },
     variables: none,
   },
-  // OpenCode's command takes no model and no read-only: the shim puts them in its config, its Reviewer in its plan agent.
+  // OpenCode edits files without asking unless its own settings say otherwise, so that needs no words. Its command takes
+  // no model and no read-only: the shim puts them in its config, its Reviewer in its plan agent.
   [AGENT_KIND.openCode]: {
     prompt: text => [FLAG.openCodePrompt, text],
     words: ({ readOnly, everything, resume, text }) =>
@@ -95,7 +98,7 @@ const startOf = agent => STARTS[agent] ?? STARTS[AGENT_KIND.claude];
 export const promptWords = (agent, text) => startOf(agent).prompt(text);
 
 /**
- * @typedef {{ agent: string, model: string, effort?: string, reports?: boolean, readOnly: boolean, prompt: string, resume: string | null, allowEverything?: boolean }} AgentAsk
+ * @typedef {{ agent: string, model: string, effort?: string, reports?: boolean, readOnly: boolean, prompt: string, resume: string | null, allowEverything?: boolean, allowEdits?: boolean }} AgentAsk
  */
 
 /**
@@ -104,8 +107,8 @@ export const promptWords = (agent, text) => startOf(agent).prompt(text);
  * @param {AgentAsk} m
  * @returns {StartAsked}
  */
-const asked = ({ model, effort = '', reports = false, readOnly, prompt, resume, allowEverything = false }) => ({
-  model, effort, reports, readOnly, resume, everything: allowEverything && !readOnly, text: prompt.replace(/\s*\r?\n\s*/g, ' ').replaceAll('"', "'"),
+const asked = ({ model, effort = '', reports = false, readOnly, prompt, resume, allowEverything = false, allowEdits = false }) => ({
+  model, effort, reports, readOnly, resume, everything: allowEverything && !readOnly, edits: allowEdits && !readOnly, text: prompt.replace(/\s*\r?\n\s*/g, ' ').replaceAll('"', "'"),
 });
 
 /**

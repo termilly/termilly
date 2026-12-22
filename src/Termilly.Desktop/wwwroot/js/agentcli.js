@@ -63,19 +63,20 @@ export const agentInput = (prompt, shell) => (prompt.trim().length > MAX_PROMPT_
  * The command for a prompt.
  * @param {string} prompt
  * @param {{ kind?: string | null, shell?: string, changes?: boolean, all?: boolean, json?: boolean, ask?: boolean, review?: boolean,
- *   keep?: boolean, resume?: string | null, reads?: string | null }} options
+ *   keep?: boolean, resume?: string | null, reads?: string | null, model?: string, effort?: string, turns?: number | null }} options
  *   kind: the agent (AGENT_KIND), Claude Code when not said. json: the answer comes as one result, to read; else as text, for a
  *   terminal someone may look at; a long prompt is then left out, for the run's input (agentInput). ask: what it may not do it asks the user, through the host (Claude Code only). all: with
  *   changes, it may do anything without asking. review: it reads and looks at what changed, and changes nothing. keep: its
  *   session is kept, to go on from later. resume: the session it goes on from (what its earlier result said, readResult), kept on.
- *   reads: a folder it may read besides its own (a task's attached files).
+ *   reads: a folder it may read besides its own (a task's attached files). model, effort: its own when left out. turns: the most it
+ *   may take (only Claude Code can be told).
  */
-export function agentCommand(prompt, { kind = null, shell, changes = false, all = false, json = false, ask = false, review = false, keep = false, resume = null, reads = null }) {
+export function agentCommand(prompt, { kind = null, shell, changes = false, all = false, json = false, ask = false, review = false, keep = false, resume = null, reads = null, model = '', effort = '', turns = null }) {
   const agent = unattended(kind);
   // Never another agent's command instead: what it may do wouldn't be what was picked.
   if (!agent) throw new Error(unattendedProblem(kind) ?? '');
   const fed = json && agentInput(prompt, shell) !== null;
-  return commandLine(agent.words({ prompt, fed, shell, changes, all, json, ask, review, keep, session: sessionId(resume), reads }), shell);
+  return commandLine(agent.words({ prompt, fed, shell, changes, all, json, ask, review, keep, session: sessionId(resume), reads, model, effort, turns }), shell);
 }
 
 /**

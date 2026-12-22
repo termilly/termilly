@@ -50,6 +50,38 @@ interface TaskEvent {
   name?: string;
 }
 
+/** An agent that reviews a task's work, and what it looks at first ('' for everything); model and effort empty for its own. */
+interface PlanReviewer {
+  agent: string;
+  model: string;
+  effort: string;
+  focus?: string;
+}
+
+/** What Implement's window adds to a plan (js/todoplan.js); each left out runs as Implement always did. */
+interface PlanMore {
+  /** The model and effort of the agent doing the work; its own when empty. */
+  model?: string;
+  effort?: string;
+  /** The reviewers in full, with several of one agent or the one doing the work among them; the plan's `reviewers` are their kinds. */
+  crew?: PlanReviewer[];
+  /** One reviewer agreeing is enough. */
+  oneIsEnough?: boolean;
+  /** What it may do without asking (js/todoplan.js ALLOW). */
+  allow?: string;
+  /** A command that has to pass before anyone reviews the work. */
+  check?: string;
+  /** What becomes of the changes (js/todoplan.js FINISH). */
+  finish?: string;
+  /** A pull request goes into this branch. */
+  base?: string;
+  /** Everything uncommitted where it works is its own, so it may be committed: a worktree of its own, or a clean checkout. */
+  ownFolder?: boolean;
+  /** What the user added for the agent, and what of the task it gets (js/todoplan.js GETS); all of it when left out. */
+  note?: string;
+  gets?: string[];
+}
+
 /** A task in a To do list (js/todo.js). Tags are To do's own; an issue is one made from it on GitHub. */
 interface TodoTask {
   id: string;
@@ -71,9 +103,9 @@ interface TodoTask {
    */
   workedIn?: { folder: string; terminal?: string; server?: boolean };
   /** What Implement was started with (js/todoplan.js): the agent doing the work, the agents reviewing it, the rounds and how it runs. */
-  plan?: { by: string; reviewers: string[]; rounds: number; run: string };
-  /** What its agents are at while it's In progress: working, reviewing or fixing (STAGE), in which round, and how many findings are being fixed. */
-  stage?: { what: string; round: number; count?: number | null };
+  plan?: { by: string; reviewers: string[]; rounds: number; run: string } & PlanMore;
+  /** What its agents are at while it's In progress: working, checking, reviewing or fixing (STAGE), in which round, how many findings are being fixed, and whether they're the check's. */
+  stage?: { what: string; round: number; count?: number | null; check?: boolean };
   /**
    * What the agent that finished it said, and who; with reviewers, what each said in the last round, how many rounds it took,
    * the rounds that found something, whether they agreed, the terminal the work was done in, and the silent agent's session
@@ -81,7 +113,7 @@ interface TodoTask {
    */
   review?: {
     summary: string; by: string; kind?: string;
-    reviews?: { kind: string; agrees: boolean; count: number | null; text: string }[];
+    reviews?: { kind: string; agrees: boolean; count: number | null; text: string; focus?: string }[];
     rounds?: number; earlier?: { round: number; found: number }[]; agreed?: boolean; terminal?: string; session?: string;
   };
   /** What its run out of sight asks the user for and waits on (js/todoask.js): what the tool would do, and with what. */

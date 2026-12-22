@@ -12,7 +12,7 @@ import { send, onHost } from './host.js';
 import { state, on, emit, persist, lastFolderOf, wsById, isSsh, profileOf, defaultProfile, activityOf, installedAgents, unattendedAgents, runningAgent, ACTIVITY, EVENTS } from './store.js';
 import { newTab } from './panes.js';
 import { commandLine } from './quoting.js';
-import { promptWords } from './teamagentwords.js';
+import { agentWords, agentVariables } from './teamagentwords.js';
 import { resumeCommand } from './resume.js';
 import { AGENT_COMMAND, readsToo } from './agentcli.js';
 import { agentKind } from './agentkinds.js';
@@ -20,7 +20,8 @@ import { AGENT_STATE, PROFILE_ICON } from './constants.js';
 import { keepBeforeAgent } from './gitsafety.js';
 import { holdStart } from './terminals.js';
 import { remoteGit } from './remotehost.js';
-import { KNOWN_AGENTS, RUN, STAGE, fitPlan } from './todoplan.js';
+import { ALLOW, KNOWN_AGENTS, RUN, STAGE, fitPlan } from './todoplan.js';
+import { toldOf } from './todotold.js';
 import { implementSilently, watchWork, workDone, oneMoreRound, sendBack } from './todoreview.js';
 import { pathsFor, readsFor } from './todofiles.js';
 import { alertReview } from './notify.js';
@@ -250,24 +251,26 @@ onHost(HOST.todoRepoChecked, m => {
  */
 export function implementTask(ref, task, sub, plan = planOf(ref), place = implementPlace(ref)) {
   if (!place) return null;
-  const { program } = agentKind(plan.by);
   const tab = ref.kind === LIST_KIND.terminal ? state.tabs.get(ref.id) : null;
   const wsId = tab?.wsId ?? ref.id;
   const name = (sub?.text ?? task.text).slice(0, MAX_AGENT_NAME).trimEnd();
   const { folder, profile } = place;
+  const { task: told, more } = toldOf(task, plan, sub);
+  /** @param {string} prompt */
+  const asked = prompt => ({ agent: plan.by, model: plan.model ?? '', effort: plan.effort ?? '', readOnly: false, resume: null, prompt, allowEdits: plan.allow === ALLOW.edits, allowEverything: plan.allow === ALLOW.all });
   /** @type {Tab} */
   let agent;
   if (place.server) {
     // Typed at the host's first prompt: to the folder, then Claude Code, only once it's there.
-    const start = commandLine([program, ...promptWords(plan.by, remotePrompt(task, sub))], PROFILE_ICON.ssh);
+    const start = commandLine(agentWords(asked(remotePrompt(told, sub, more))), PROFILE_ICON.ssh);
     const there = resumeCommand(folder, null);
     agent = newTab({ wsId, profile: profile.id, name, briefed: true, command: there ? `${there} && ${start}` : start });
     onServer.set(agent.id, { taskId: task.id, line: sub?.at, server: place.server });
   } else {
-    // Windows PowerShell 5.1 breaks a program's argument at double quotes inside it: the prompt has none.
-    const prompt = implementPrompt(task, sub, pathsFor(task, place)).replaceAll('"', "'");
-    const words = [program, ...promptWords(plan.by, prompt), ...readsToo(plan.by, readsFor(task, place))];
-    agent = newTab({ wsId, profile: profile.id, cwd: folder, name, briefed: true, command: commandLine(words, profile.shellIcon ?? profile.icon) });
+    const start = asked(implementPrompt(told, sub, pathsFor(told, place), more));
+    const words = [...agentWords(start), ...readsToo(plan.by, readsFor(told, place))];
+    const variables = agentVariables(start);
+    agent = newTab({ wsId, profile: profile.id, cwd: folder, name, briefed: true, command: commandLine(words, profile.shellIcon ?? profile.icon), ...(Object.keys(variables).length ? { env: variables } : {}) });
   }
   watchWork(task, plan, place, { line: sub?.at, terminal: agent.id });
   setStatus(ref, task.id, TASK_STATUS.progress, { terminal: agent.id, plan, stage: { what: STAGE.working, round: 0 }, workedIn: workedIn(place, agent.id) });

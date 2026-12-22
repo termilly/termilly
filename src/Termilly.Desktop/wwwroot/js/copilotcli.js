@@ -5,6 +5,7 @@ import { AGENT_KIND } from './constants.js';
 import { sessionId } from './agentrun.js';
 import { promptFor } from './claudecli.js';
 import { eventsIn } from './jsonlines.js';
+import { modelWords } from './agentmodelwords.js';
 
 const PROMPT = '-p';
 const JSON_OUTPUT = Object.freeze(['--output-format', 'json']);
@@ -22,10 +23,10 @@ const EVERYTHING = Object.freeze(['--allow-all']);
  * Copilot's words for a prompt. A prompt fed as the run's input goes without -p: Copilot reads it there.
  * @param {import('./agentrun.js').AgentRun} run
  */
-function copilotWords({ prompt, fed, shell, changes, all, json, review, session, reads }) {
+function copilotWords({ prompt, fed, shell, changes, all, json, review, session, reads, model, effort }) {
   const allowed = review ? REVIEW : !changes ? READ_ONLY : all ? EVERYTHING : CHANGES;
   return [AGENT_KIND.copilot, ...(fed ? [] : [PROMPT, promptFor(prompt, shell, !json)]), ...(reads ? [ADD_DIR, reads] : []),
-    ...(json ? JSON_OUTPUT : []), ...allowed, ...(session ? [RESUME + session] : []), NOBODY_ASKS];
+    ...(json ? JSON_OUTPUT : []), ...modelWords(AGENT_KIND.copilot, { model, effort }), ...allowed, ...(session ? [RESUME + session] : []), NOBODY_ASKS];
 }
 
 /** Copilot's events that say how a run went. */
@@ -46,7 +47,7 @@ function readCopilot(output) {
   const errored = !!error || (typeof result?.exitCode === 'number' && result.exitCode !== 0);
   const why = errored ? String(error?.data?.message ?? 'It ended with an error.') : '';
   const session = result?.sessionId ?? events.find(e => e.type === EVENT.started)?.data?.sessionId;
-  return { reply: String(reply), failed: errored, errored, why, costUsd: null, session: sessionId(session) };
+  return { reply: String(reply), failed: errored, errored, why, costUsd: null, session: sessionId(session), turns: Math.max(1, events.filter(e => e.type === EVENT.message).length) };
 }
 
 /** @type {import('./agentrun.js').UnattendedAgent} */

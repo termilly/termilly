@@ -2,7 +2,7 @@
 // work, and how a reviewer's reply is read. And for agentcli.js: how Codex and a review are asked.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fitPlan, reviewersFor, planWords, planHow, stageWords, reviewPrompt, fixPrompt, answerReviewPrompt, answerFixPrompt, readReview, verdictOf, RUN, STAGE, ROUNDS } from '../../src/Termilly.Desktop/wwwroot/js/todoplan.js';
+import { crewOf, goesOn, checkFixPrompt, fitPlan, reviewersFor, planWords, planHow, stageWords, reviewPrompt, fixPrompt, answerReviewPrompt, answerFixPrompt, readReview, verdictOf, RUN, STAGE, ROUNDS } from '../../src/Termilly.Desktop/wwwroot/js/todoplan.js';
 import { agentCommand, readResult } from '../../src/Termilly.Desktop/wwwroot/js/agentcli.js';
 
 const BOTH = ['claude', 'codex'];
@@ -126,7 +126,7 @@ test('Codex\'s answer is its last message', () => {
     '{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"Looking."}}',
     '{"type":"item.completed","item":{"id":"item_1","type":"agent_message","text":"Done.\\nVERDICT: AGREE"}}',
     '{"type":"turn.completed","usage":{"input_tokens":1}}'].join('\r\n');
-  assert.deepEqual(readResult(out, 'codex'), { reply: 'Done.\nVERDICT: AGREE', failed: false, errored: false, why: '', costUsd: null, session: '01a1' });
+  assert.deepEqual(readResult(out, 'codex'), { reply: 'Done.\nVERDICT: AGREE', failed: false, errored: false, why: '', costUsd: null, session: '01a1', turns: 2 });
 });
 
 test('Codex failing, or not there at all', () => {
@@ -186,4 +186,39 @@ test('Codex going on from a session that only reads stays read only', () => {
   assert.equal(agentCommand('Correct it', { kind: 'codex', shell: 'bash', json: true, keep: true, resume: '01a1' }),
     "codex exec resume --skip-git-repo-check --json -c sandbox_mode=read-only 01a1 'Correct it'");
   assert.match(agentCommand('Correct it', { kind: 'codex', shell: 'bash', all: true, resume: '01a1' }), /sandbox_mode=read-only/);
+});
+
+test('a plan’s crew are its reviewers in full, one of each agent when not said', () => {
+  const plan = { by: 'claude', reviewers: ['codex'], rounds: 3, run: 'terminal' };
+  assert.deepEqual(crewOf(plan), [{ agent: 'codex', model: '', effort: '' }]);
+  const crew = [{ agent: 'claude', model: 'opus', effort: 'max', focus: 'Tests' }];
+  assert.deepEqual(crewOf({ ...plan, crew }), crew);
+});
+
+test('something follows the work with a reviewer, a check or a commit', () => {
+  const plan = { by: 'claude', reviewers: [], rounds: 3, run: 'terminal' };
+  assert.equal(goesOn(plan), false);
+  assert.equal(goesOn({ ...plan, finish: 'leave' }), false);
+  assert.equal(goesOn({ ...plan, check: 'npm test' }), true);
+  assert.equal(goesOn({ ...plan, finish: 'commit' }), true);
+  assert.equal(goesOn({ ...plan, reviewers: ['codex'] }), true);
+});
+
+test('two reviewers of one agent are named once, and the check has words of its own', () => {
+  const plan = { by: 'claude', reviewers: ['codex', 'codex'], rounds: 1, run: 'silent', check: 'npm test' };
+  assert.equal(stageWords(plan, { what: STAGE.reviewing, round: 1 }).text, 'Codex is reviewing');
+  assert.equal(stageWords(plan, { what: STAGE.checking, round: 0 }).text, 'Running the check: npm test');
+  assert.equal(stageWords(plan, { what: STAGE.fixing, round: 0, check: true }).text, 'Claude Code is fixing what the check found');
+});
+
+test('a reviewer with something to look at first is told so, and one without isn’t', () => {
+  assert.match(reviewPrompt('Task', 'Codex', 'Done', [], 'Security'), /Look first at this: security\./);
+  assert.doesNotMatch(reviewPrompt('Task', 'Codex', 'Done'), /Look first/);
+});
+
+test('a failed check goes back with the end of what it printed', () => {
+  const prompt = checkFixPrompt('Task', 'npm test', `${'x'.repeat(5000)}END`, '');
+  assert.match(prompt, /doesn't pass its check, 'npm test'/);
+  assert.match(prompt, /END Fix that\./);
+  assert.ok(prompt.length < 3500);
 });

@@ -45,9 +45,9 @@ const COPILOT_FAILED = [
 
 test('Copilot\'s reply is its last message, its session the run\'s', () => {
   assert.deepEqual(readResult(COPILOT_RUN, 'copilot'),
-    { reply: 'hi', failed: false, errored: false, why: '', costUsd: null, session: '1c4b5636-e16a-4455-885c-087477161826' });
+    { reply: 'hi', failed: false, errored: false, why: '', costUsd: null, session: '1c4b5636-e16a-4455-885c-087477161826', turns: 2 });
   assert.deepEqual(readResult(COPILOT_FAILED, 'copilot'),
-    { reply: '', failed: true, errored: true, why: 'Execution failed: Model "nope-model" is not available.', costUsd: null, session: 'd43c2e34-2437-4912-86f2-3057b0f45c8f' });
+    { reply: '', failed: true, errored: true, why: 'Execution failed: Model "nope-model" is not available.', costUsd: null, session: 'd43c2e34-2437-4912-86f2-3057b0f45c8f', turns: 1 });
   assert.equal(readResult('copilot: command not found', 'copilot'), null);
 });
 
@@ -60,9 +60,9 @@ const OPENCODE_FAILED = line({ type: 'error', sessionID: 'ses_d8c1ad5c1ffeBeuKaw
 
 test('OpenCode\'s reply is the text of its last message, its session the run\'s', () => {
   assert.deepEqual(readResult(OPENCODE_RUN, 'opencode'),
-    { reply: 'hi', failed: false, errored: false, why: '', costUsd: null, session: 'ses_d8c1b0b76ffeVkWbtx0QKRPBt6' });
+    { reply: 'hi', failed: false, errored: false, why: '', costUsd: null, session: 'ses_d8c1b0b76ffeVkWbtx0QKRPBt6', turns: 2 });
   assert.deepEqual(readResult(OPENCODE_FAILED, 'opencode'),
-    { reply: '', failed: true, errored: true, why: 'Model unavailable: nope/nope', costUsd: null, session: 'ses_d8c1ad5c1ffeBeuKawoP3hi01N' });
+    { reply: '', failed: true, errored: true, why: 'Model unavailable: nope/nope', costUsd: null, session: 'ses_d8c1ad5c1ffeBeuKawoP3hi01N', turns: 1 });
   assert.equal(readResult('', 'opencode'), null);
 });
 

@@ -4,6 +4,7 @@
 import { AGENT_KIND } from './constants.js';
 import { sessionId } from './agentrun.js';
 import { eventsIn } from './jsonlines.js';
+import { modelWords } from './agentmodelwords.js';
 
 /** Codex without a conversation: one prompt, in any folder. Its events as JSON lines, where its answer is read. */
 const CODEX_RUN = Object.freeze([AGENT_KIND.codex, 'exec']);
@@ -40,9 +41,9 @@ const codexPrompt = prompt => prompt.trim().replace(/\s*\r?\n\s*/g, ' ').replace
  * Codex's words for a prompt. Without a conversation it asks nobody: its sandbox is what it may do.
  * @param {import('./agentrun.js').AgentRun} run
  */
-function codexWords({ prompt: asked, fed, changes, all, json, review, keep, session }) {
+function codexWords({ prompt: asked, fed, changes, all, json, review, keep, session, model, effort }) {
   const prompt = fed ? CODEX_FROM_INPUT : codexPrompt(asked);
-  const flags = [CODEX_ANYWHERE, ...(json ? [CODEX_JSON] : [])];
+  const flags = [CODEX_ANYWHERE, ...(json ? [CODEX_JSON] : []), ...modelWords(AGENT_KIND.codex, { model, effort })];
   if (session) {
     const sandbox = review || !changes ? CODEX_RESUME_READ_ONLY : all ? CODEX_EVERYTHING : CODEX_RESUME_CHANGES;
     return [...CODEX_RUN, CODEX_RESUME, ...flags, ...sandbox, session, prompt];
@@ -52,7 +53,13 @@ function codexWords({ prompt: asked, fed, changes, all, json, review, keep, sess
 }
 
 /** Codex's events (its JSON lines) that say how a run went. */
-const CODEX_EVENT = Object.freeze({ item: 'item.completed', message: 'agent_message', done: 'turn.completed', failed: 'turn.failed', error: 'error', started: 'thread.started' });
+const CODEX_EVENT = Object.freeze({ item: 'item.completed', message: 'agent_message', thinking: 'reasoning', done: 'turn.completed', failed: 'turn.failed', error: 'error', started: 'thread.started' });
+
+/**
+ * How many times its model answered: each command, edit or message is one; what it only thought isn't.
+ * @param {any[]} events
+ */
+const turnsIn = events => Math.max(1, events.filter(e => e.type === CODEX_EVENT.item && e.item?.type !== CODEX_EVENT.thinking).length);
 
 /**
  * What Codex's run says: its last message as the reply, and whether its turn failed. Null when it printed no events: a shell
@@ -68,7 +75,7 @@ function readCodex(output) {
   const errored = !!error && !events.some(e => e.type === CODEX_EVENT.done);
   const why = errored ? String(error.error?.message ?? error.message ?? 'It ended with an error.') : '';
   const thread = events.find(e => e.type === CODEX_EVENT.started)?.thread_id;
-  return { reply: String(reply), failed: errored, errored, why, costUsd: null, session: sessionId(thread) };
+  return { reply: String(reply), failed: errored, errored, why, costUsd: null, session: sessionId(thread), turns: turnsIn(events) };
 }
 
 /** Codex reads everywhere, so a folder needs no words. @type {import('./agentrun.js').UnattendedAgent} */
