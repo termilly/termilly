@@ -17,7 +17,7 @@ export const LOOK_SWITCH = Object.freeze({
   dots: ['interface.workspaceDots', 'Colour dots'],
   names: ['interface.workspaceNameColors', 'Colour names'],
   lines: ['interface.treeLines', 'Tree lines'],
-  animation: ['interface.workspaceAnimation', 'Animate switching'],
+  animation: ['interface.workspaceAnimation', 'Workspace switching'],
 });
 
 /** The Agent activity line's name. */
