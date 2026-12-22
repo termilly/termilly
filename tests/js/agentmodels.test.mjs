@@ -1,9 +1,10 @@
 // Tests for agentmodels.js: the Claude models every picker offers (status bar, Settings › Teams) are named in full.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CLAUDE_MODELS, CLAUDE_DEFAULT_ALIAS, DEFAULT_MODEL_LABEL, claudeModelName, runsClaudeModel, keptModelChoices } from '../../src/Termilly.Desktop/wwwroot/js/agentmodels.js';
+import { LISTED } from './fixtures/claudemodels.mjs';
+import { CLAUDE_MODELS, CLAUDE_OLDER_MODELS, CLAUDE_DEFAULT_ALIAS, DEFAULT_MODEL_LABEL, claudeModelName, runsClaudeModel, keptModelChoices, setClaudeModels, claudeEffortsOf } from '../../src/Termilly.Desktop/wwwroot/js/agentmodels.js';
 
-test('each Claude model is named by its family and version, as the status bar names it', () => {
+test('the models are the ones Claude Code listed, in its order; Default keeps its name and says what it runs', () => {
   const named = Object.fromEntries(CLAUDE_MODELS.map(m => [m.alias, m.label]));
   assert.deepEqual(named, {
     [CLAUDE_DEFAULT_ALIAS]: DEFAULT_MODEL_LABEL,
@@ -12,6 +13,17 @@ test('each Claude model is named by its family and version, as the status bar na
     sonnet: 'Sonnet 5.5',
     haiku: 'Haiku 5.5',
   });
+  assert.equal(CLAUDE_MODELS[0].hint, 'About Default (recommended)');
+  assert.deepEqual(CLAUDE_OLDER_MODELS.map(m => m.alias), LISTED.filter(m => m.older).map(m => m.value));
+});
+
+test('an empty answer keeps the lists; a model takes the efforts Claude Code says it does', () => {
+  setClaudeModels([]);
+  assert.equal(CLAUDE_MODELS.length, 5);
+  assert.deepEqual(claudeEffortsOf('claude-opus-4-6'), ['low', 'medium', 'high', 'max']);
+  assert.deepEqual(claudeEffortsOf('claude-sonnet-5-5[1m]'), ['low', 'medium', 'high', 'xhigh', 'max'], 'by the id a session runs');
+  assert.deepEqual(claudeEffortsOf('claude-haiku-4-5'), []);
+  assert.equal(claudeEffortsOf('claude-unknown-9').length, 5, 'one not listed: all of them');
 });
 
 test('every model but the default carries its version', () => {
@@ -56,7 +68,6 @@ test('a kept model named like a listed one says its id, so two rows never read t
 });
 
 test('older Claude models are named by their full ids, as /model takes them, and ticked like the newest', async () => {
-  const { CLAUDE_OLDER_MODELS } = await import('../../src/Termilly.Desktop/wwwroot/js/agentmodels.js');
   for (const m of CLAUDE_OLDER_MODELS) {
     assert.match(m.alias, /^claude-(fable|opus|sonnet|haiku)-\d+(-\d+)?$/, m.alias);
     assert.equal(claudeModelName(m.alias), m.label);
@@ -73,4 +84,9 @@ test('Claude Code’s effort levels, by the names the picker and the status bar 
   assert.equal(effortLabel('xhigh'), 'Extra high');
   assert.equal(effortLabel('medium'), 'Medium');
   assert.equal(effortLabel('turbo'), null);
+});
+
+test('an entry is ticked for the model Claude Code says it runs, whatever it is called', () => {
+  assert.equal(runsClaudeModel({ alias: 'opus', label: 'Opus (recommended)', model: 'claude-opus-5-6' }, 'claude-opus-5-6[1m]'), true);
+  assert.equal(runsClaudeModel({ alias: 'opus', label: 'Opus (recommended)', model: 'claude-opus-5-6' }, 'claude-opus-5-5'), false);
 });

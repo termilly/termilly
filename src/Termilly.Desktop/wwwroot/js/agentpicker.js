@@ -10,7 +10,7 @@ import { showMenu, SIDE } from './popups.js';
 import { pickerView, pickerHeaderHtml, PICKER } from './agentpickrules.js';
 import { AGENT_KIND } from './constants.js';
 import { STARTED_AGENTS } from './teamagentwords.js';
-import { CLAUDE_MODELS, CLAUDE_OLDER_MODELS, CLAUDE_EFFORTS, DEFAULT_MODEL_LABEL } from './agentmodels.js';
+import { CLAUDE_MODELS, CLAUDE_OLDER_MODELS, CLAUDE_DEFAULT_ALIAS, DEFAULT_MODEL_LABEL } from './agentmodels.js';
 import { freshCodexModels, codexModels } from './codexmodels.js';
 import { freshCopilotModels } from './copilotmodels.js';
 import { effortSliderHtml, wireEffortSlider, effortFooterBox, EFFORT_SLIDER } from './effortslider.js';
@@ -40,7 +40,7 @@ const ownModel = efforts => ({ id: '', name: DEFAULT_MODEL_LABEL, efforts });
  */
 const MODELS = Object.freeze({
   // The newest of each family only: the status bar's picker has the older ones.
-  [AGENT_KIND.claude]: async () => CLAUDE_MODELS.map(m => ({ id: m.alias === 'default' ? '' : m.alias, name: m.label, efforts: CLAUDE_EFFORTS })),
+  [AGENT_KIND.claude]: async () => CLAUDE_MODELS.map(m => ({ id: m.alias === CLAUDE_DEFAULT_ALIAS ? '' : m.alias, name: m.label, efforts: m.efforts })),
   [AGENT_KIND.codex]: async () => [ownModel([]), ...(await freshCodexModels()).map(m => ({ id: m.slug, name: m.name, efforts: (m.efforts?.length ?? 0) > 1 ? m.efforts ?? [] : [] }))],
   [AGENT_KIND.copilot]: async () => [ownModel(COPILOT_EFFORTS), ...(await freshCopilotModels()).map(id => ({ id, name: id, efforts: COPILOT_EFFORTS }))],
   [AGENT_KIND.openCode]: async () => [ownModel([])],

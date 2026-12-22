@@ -1,6 +1,7 @@
 // Tests for Import .md and Export .md in a member's editor (js/teamrolefiles.js): what a file fills, the model offered
 // and not set, and what Export sends. Run with: node --test tests/js/teamrolefiles.test.mjs
 import { test } from 'node:test';
+import './fixtures/claudemodels.mjs';
 import assert from 'node:assert/strict';
 import { sentToHost } from './domstub.mjs';
 

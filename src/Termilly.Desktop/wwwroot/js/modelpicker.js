@@ -15,7 +15,7 @@ import { switchConfirmKey } from './modelswitchask.js';
 import { isAgentWorking } from './agentline.js';
 import { agentKind } from './agentkinds.js';
 import { AGENT_KIND } from './constants.js';
-import { CLAUDE_MODELS, CLAUDE_OLDER_MODELS, CLAUDE_EFFORTS, runsClaudeModel } from './agentmodels.js';
+import { CLAUDE_MODELS, CLAUDE_OLDER_MODELS, claudeEffortsOf, runsClaudeModel } from './agentmodels.js';
 import { effortSliderHtml, wireEffortSlider, effortFooterBox, EFFORT_SLIDER } from './effortslider.js';
 
 /** The agents' command that changes the model, Claude Code's that changes its effort, and how Codex's /model takes one. */
@@ -249,6 +249,7 @@ export function claudeModelItems(model, state, older, pick, unfold) {
   /** @param {{ alias: string, label: string }} m @returns {import('./popups.js').MenuItem} */
   const item = m => ({ label: m.label, picked: runsClaudeModel(m, model), ...state, action: () => pick(m.alias, m.label) });
   const shown = older || CLAUDE_OLDER_MODELS.some(m => runsClaudeModel(m, model));
+  if (!CLAUDE_OLDER_MODELS.length) return CLAUDE_MODELS.map(item);
   return [
     ...CLAUDE_MODELS.map(item),
     ...(shown
@@ -370,8 +371,9 @@ function claudePicker({ tab, anchor, older }, state) {
     const now = anchor.isConnected ? anchor : /** @type {HTMLElement | null} */ (tab.view?.status?.querySelector(MODEL_ITEM) ?? null);
     if (now) void openModelPicker(tab, now, AGENT_KIND.claude, { older: true });
   });
-  const effort = { levels: CLAUDE_EFFORTS, current: () => shownEffort(tab), pick: (/** @type {string} */ level) => void typeEffort(tab, level) };
-  return { items: claudeModelItems(model, state, older, (alias, label) => typeModel(tab, alias, label), unfold), footer: effortFooter(tab, AGENT_KIND.claude, effort) };
+  const effort = { levels: claudeEffortsOf(model), current: () => shownEffort(tab), pick: (/** @type {string} */ level) => void typeEffort(tab, level) };
+  // A model that takes no effort (Claude Code lists none for it) has no slider.
+  return { items: claudeModelItems(model, state, older, (alias, label) => typeModel(tab, alias, label), unfold), footer: effort.levels.length ? effortFooter(tab, AGENT_KIND.claude, effort) : undefined };
 }
 
 /**

@@ -1,7 +1,7 @@
 // @ts-check
 // The models each coding agent can run, for every picker that offers them: the status bar's model picker and a team
-// member's model in Settings. Claude Code's are its aliases, its older models and its effort levels; Codex's are its own
-// list (js/codexmodels.js).
+// member's model in Settings. Claude Code's are the ones it lists for the account, asked for as Termilly starts
+// (js/claudemodels.js); Codex's are its own list (js/codexmodels.js).
 
 import { AGENT_KIND } from './constants.js';
 
@@ -10,33 +10,57 @@ export const DEFAULT_MODEL_LABEL = 'Default';
 /** Claude Code's alias for the model the account's plan recommends. */
 export const CLAUDE_DEFAULT_ALIAS = 'default';
 
-/**
- * Claude Code's model aliases: each is the newest model of its family (claude --model fable), named in full by the
- * model it runs now, as the status bar names a session's model. "default" is the one the account's plan recommends.
- * When a family gets a new model, its label here moves with it.
- */
-export const CLAUDE_MODELS = Object.freeze([
-  { alias: CLAUDE_DEFAULT_ALIAS, label: DEFAULT_MODEL_LABEL, hint: 'The one your plan recommends' },
-  { alias: 'fable', label: 'Fable 5.2', hint: 'Newest Fable' },
-  { alias: 'opus', label: 'Opus 5.5', hint: 'Newest Opus' },
-  { alias: 'sonnet', label: 'Sonnet 5.5', hint: 'Newest Sonnet' },
-  { alias: 'haiku', label: 'Haiku 5.5', hint: 'Newest Haiku, the fastest' },
-]);
-
-/**
- * Older Claude models, by the full ids Claude Code's /model takes (it refuses some older ones, such as claude-sonnet-4-5,
- * so those aren't here). Named as the status bar names them; by family, newest first.
- */
-export const CLAUDE_OLDER_MODELS = Object.freeze([
-  ['claude-fable-5-1', 'Fable 5.1'], ['claude-fable-5', 'Fable 5'],
-  ['claude-opus-5', 'Opus 5'], ['claude-opus-4-8', 'Opus 4.8'], ['claude-opus-4-7', 'Opus 4.7'], ['claude-opus-4-6', 'Opus 4.6'],
-  ['claude-opus-4-5', 'Opus 4.5'],
-  ['claude-sonnet-5', 'Sonnet 5'], ['claude-sonnet-4-6', 'Sonnet 4.6'],
-  ['claude-haiku-4-5', 'Haiku 4.5'],
-].map(([alias, label]) => Object.freeze({ alias, label })));
-
 /** Claude Code's effort levels (/effort), least first: the host keeps the same list (Shared/EffortLevels.cs). */
 export const CLAUDE_EFFORTS = Object.freeze(['low', 'medium', 'high', 'xhigh', 'max']);
+
+/**
+ * A model Claude Code offers: the value --model takes (an alias such as opus, or a full id), named as the status bar
+ * names it, with Claude Code's line on it and the effort levels it takes.
+ * @typedef {{ alias: string, label: string, hint?: string, model?: string, efforts: readonly string[] }} ClaudeModelEntry model: the id it runs now
+ */
+/**
+ * The host's ClaudeModel (ClaudeModels.cs), as Claude Code listed it.
+ * @typedef {{ value: string, model: string, name: string, description?: string | null, older: boolean, efforts: string[] }} ListedModel
+ */
+
+/**
+ * Claude Code's models above "older models": "default", the one the account's plan recommends, and its aliases, each
+ * the newest of its family. Only "default" before Claude Code was first asked; filled in place (setClaudeModels).
+ * @type {ClaudeModelEntry[]}
+ */
+export const CLAUDE_MODELS = [Object.freeze({ alias: CLAUDE_DEFAULT_ALIAS, label: DEFAULT_MODEL_LABEL, efforts: CLAUDE_EFFORTS })];
+/** Default as it is before Claude Code says more of it, and when an answer leaves it out. */
+const PLAIN_DEFAULT = CLAUDE_MODELS[0];
+/** Its older models, by the full ids /model takes; newest first, as Claude Code lists them. @type {ClaudeModelEntry[]} */
+export const CLAUDE_OLDER_MODELS = [];
+
+/**
+ * Takes the models Claude Code listed for the account, in its order. "default" keeps its own name, with the model it
+ * runs now as its hint. None (Claude Code wasn't asked yet) leaves the lists as they are.
+ * @param {readonly ListedModel[]} listed
+ */
+export function setClaudeModels(listed) {
+  if (!listed.length) return;
+  /** @param {ListedModel} m @returns {ClaudeModelEntry} */
+  const entry = m => (m.value === CLAUDE_DEFAULT_ALIAS
+    ? { alias: m.value, label: DEFAULT_MODEL_LABEL, hint: m.description ?? '', model: m.model, efforts: m.efforts }
+    : { alias: m.value, label: m.name, hint: m.description ?? '', model: m.model, efforts: m.efforts });
+  const top = listed.filter(m => !m.older).map(entry);
+  if (!top.some(m => m.alias === CLAUDE_DEFAULT_ALIAS)) top.unshift(PLAIN_DEFAULT);
+  CLAUDE_MODELS.splice(0, CLAUDE_MODELS.length, ...top);
+  CLAUDE_OLDER_MODELS.splice(0, CLAUDE_OLDER_MODELS.length, ...listed.filter(m => m.older).map(entry));
+}
+
+/**
+ * The effort levels a Claude model takes: as Claude Code listed them, else all of them.
+ * @param {string | null | undefined} model an alias or the model id a session runs; '' for default
+ */
+export function claudeEffortsOf(model) {
+  const id = (model || CLAUDE_DEFAULT_ALIAS).replace(/\[.*\]$/, '');
+  const all = [...CLAUDE_MODELS, ...CLAUDE_OLDER_MODELS];
+  // By its alias, else by the model a session runs; Default runs one of the others, which says it for itself.
+  return (all.find(m => m.alias === id) ?? all.find(m => m.alias !== CLAUDE_DEFAULT_ALIAS && m.model === id))?.efforts ?? CLAUDE_EFFORTS;
+}
 /** What the picker and the status bar call each level: Claude Code's, and the others Codex has. */
 const EFFORT_LABELS = Object.freeze({
   none: 'None', minimal: 'Minimal', low: 'Low', medium: 'Medium', high: 'High', xhigh: 'Extra high', max: 'Max', ultra: 'Ultra', persistent: 'Persistent',
@@ -64,14 +88,14 @@ export function claudeModelName(model) {
 /**
  * Whether a Claude session runs this picker entry: the alias just picked, or a model of the same family and version
  * (a session on Sonnet 4.5 isn't on the Sonnet 5.5 entry). "default" is ticked only when the session says so.
- * @param {{ alias: string, label: string }} entry
+ * @param {{ alias: string, label: string, model?: string }} entry
  * @param {string} model the session's model id, or the alias just picked
  */
 export function runsClaudeModel(entry, model) {
   const id = model.toLowerCase();
   if (id === entry.alias) return true;
   if (entry.alias === CLAUDE_DEFAULT_ALIAS) return id.includes(entry.alias);
-  return claudeModelName(id) === entry.label;
+  return id.replace(/\[.*\]$/, '') === entry.model || claudeModelName(id) === entry.label;
 }
 
 /**

@@ -66,6 +66,7 @@ import './agentask.js';
 import './workers.js';
 import './guidesatstart.js';
 import './codexrestart.js';
+import { askClaudeModels } from './claudemodels.js';
 import { openAgentRules } from './agentrules.js';
 import { toggleClips, initClips } from './clipboard.js';
 import { chordOf, commandOf, keyHint, KEY_ID } from './keymap.js';
@@ -640,6 +641,7 @@ function boot(saved, snapshot, liveSessions = [], earlyStarted = []) {
   initNotepad();
   initTeams();
   initTodo();
+  askClaudeModels();
   initClips();
   initInbox();
   applySettings();

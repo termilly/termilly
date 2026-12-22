@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import './domstub.mjs';
 
+await import('./fixtures/claudemodels.mjs');
 const { claudeModelItems, codexModelCommand, copilotModelItems, picksModel, OLDER_MODELS } = await import('../../src/Termilly.Desktop/wwwroot/js/modelpicker.js');
 const { CLAUDE_MODELS, CLAUDE_OLDER_MODELS } = await import('../../src/Termilly.Desktop/wwwroot/js/agentmodels.js');
 const STATE = { disabled: false, title: '' };

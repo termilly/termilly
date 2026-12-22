@@ -26,6 +26,7 @@ export const PAGE = Object.freeze({
   changesList: 'changes:list',
   changesResolve: 'changes:resolve',
   changesSearch: 'changes:search',
+  claudeModels: 'claude:models',
   clipClear: 'clip:clear',
   clipCopied: 'clip:copied',
   clipForget: 'clip:forget',
@@ -297,6 +298,7 @@ export const HOST = Object.freeze({
   claudeCost: 'claude:cost',
   claudeEffort: 'claude:effort',
   claudeLimits: 'claude:limits',
+  claudeModels: 'claude:models',
   claudePlan: 'claude:plan',
   claudeUsage: 'claude:usage',
   clipClips: 'clip:clips',
@@ -496,6 +498,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ id?: string }} Page_changesList */
 /** @typedef {{ id?: string, requestId?: string|null, text?: string|null, remote?: boolean, cwd?: string|null, wsCwd?: string|null }} Page_changesResolve */
 /** @typedef {{ id?: string, requestId?: string|null, query?: string|null }} Page_changesSearch */
+/** @typedef {{  }} Page_claudeModels */
 /** @typedef {{  }} Page_clipClear */
 /** @typedef {{ text?: string, source?: string, kind?: string|null }} Page_clipCopied */
 /** @typedef {{ id?: string }} Page_clipForget */
@@ -766,6 +769,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ id: string, session: string|null, usd: number, durationMs: number|null }} Host_claudeCost */
 /** @typedef {{ id: string, session: string|null, effort: string }} Host_claudeEffort */
 /** @typedef {{ id: string|null, session: string|null, fiveHour: any|null, sevenDay: any|null }} Host_claudeLimits */
+/** @typedef {{ models: Array<any> }} Host_claudeModels */
 /** @typedef {{ subscription: string|null, authMethod: string|null, org?: string|null, billing?: string|null }} Host_claudePlan */
 /** @typedef {{ id: string, usage: any }} Host_claudeUsage */
 /** @typedef {{ items: Array<ClipView>, keeping: boolean }} Host_clipClips */
@@ -965,6 +969,7 @@ export const HOST = Object.freeze({
  *   'changes:list': Page_changesList,
  *   'changes:resolve': Page_changesResolve,
  *   'changes:search': Page_changesSearch,
+ *   'claude:models': Page_claudeModels,
  *   'clip:clear': Page_clipClear,
  *   'clip:copied': Page_clipCopied,
  *   'clip:forget': Page_clipForget,
@@ -1236,6 +1241,7 @@ export const HOST = Object.freeze({
  *   'claude:cost': Host_claudeCost,
  *   'claude:effort': Host_claudeEffort,
  *   'claude:limits': Host_claudeLimits,
+ *   'claude:models': Host_claudeModels,
  *   'claude:plan': Host_claudePlan,
  *   'claude:usage': Host_claudeUsage,
  *   'clip:clips': Host_clipClips,

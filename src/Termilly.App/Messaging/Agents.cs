@@ -70,6 +70,12 @@ internal static partial class FromPage
         public static string Type => "limits:refresh";
     }
 
+    /// <summary>The page wants the models Claude Code offers this account (asked once as it starts).</summary>
+    internal sealed record ClaudeModelsAsk : IPageMessage
+    {
+        public static string Type => "claude:models";
+    }
+
     /// <summary>The status bar's model picker wants the models Codex offers.</summary>
     internal sealed record CodexModelsAsk : IPageMessage
     {
@@ -223,6 +229,12 @@ internal static partial class ToPage
     internal sealed record CodexModelList(IReadOnlyList<CodexModel> Models, string? Default, string? Effort) : IHostMessage
     {
         public static string Type => "codex:models";
+    }
+
+    /// <summary>The models Claude Code offers this account, as its /model lists them (ClaudeModels.cs); none before it was ever asked.</summary>
+    internal sealed record ClaudeModelList(IReadOnlyList<ClaudeModel> Models) : IHostMessage
+    {
+        public static string Type => "claude:models";
     }
 
     /// <summary>The models GitHub Copilot's account may use, as its newest session said (CopilotUsage.cs); none when none has.</summary>
