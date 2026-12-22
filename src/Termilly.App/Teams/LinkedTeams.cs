@@ -123,7 +123,7 @@ internal static class MembersFromTeams
     {
         var plain = spec.Specialist?.Name ?? TeamRoles.NameOf(spec.Role);
         var what = spec.Model.Length > 0 ? spec.Model : spec.Agent;
-        var tries = new[] { plain, $"{plain} ({char.ToUpperInvariant(what[0])}{what[1..]})" }.Concat(Enumerable.Range(2, 98).Select(n => $"{plain} {n}"));
+        var tries = new[] { plain, $"{plain} ({char.ToUpperInvariant(what[0])}{what[1..]})" }.Concat(Enumerable.Range(2, int.MaxValue - 2).Select(n => $"{plain} {n}"));
         return tries.First(name => !made.Any(m => string.Equals(m.Name, name, StringComparison.OrdinalIgnoreCase)));
     }
 }

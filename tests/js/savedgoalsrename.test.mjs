@@ -1,5 +1,5 @@
 // Tests that a name typed in a saved goal's inline field in Settings › Teams survives the section being drawn again
-// (selecting a team does that) and is what Save sends: through the section's own input and click handlers
+// (clicking the open tab does that) and is what Save sends: through the section's own input and click handlers
 // (src/Termilly.Desktop/wwwroot/js/settings/teams.js).
 // Run with: node --test tests/js/savedgoalsrename.test.mjs
 import { test, mock } from 'node:test';
@@ -85,7 +85,7 @@ test('a name typed in the inline field is kept when a team click draws Settings 
 
   const field = { ...target(), value: 'Typed name', matches: selector => selector === '[data-sg-name]' };
   TEAMS.input({ target: field });
-  click({ '.tm-team-list [data-tm-edit]': { dataset: { tmEdit: 'other' } } }); // the redraw
+  click({ '[data-tm-tab]': { dataset: { tmTab: 'teams' } } }); // the open tab clicked again: the redraw
   assert.match(body.innerHTML, /data-sg-name value="Typed name"/);
 
   click({ '[data-sg-save]': { dataset: { sgId: 'g1' } } });

@@ -16,6 +16,7 @@ import { onRunLimits } from './todorun.js';
 import { pauseWork } from './todoreview.js';
 import { FINISH } from './todoplan.js';
 import { planOfSetup } from './implementsetup.js';
+import { withRules } from './implementmembers.js';
 import { ITEM, hasLimits, isEarly, isGoing, isMissed, isOver, nextOf, ranOut, turnsLeft, waitWords } from './implementqueue.js';
 import { teams, teamRunOn } from './teamstate.js';
 import { markWorktree } from './worktree.js';
@@ -171,7 +172,7 @@ async function startAgent(job, item) {
   const place = implementPlace(ref)?.server ? implementPlace(ref) : implementPlaceIn(ref, folder);
   if (!place) throw new Error(cantImplement(ref) || 'No agent can start here');
   const plan = {
-    ...planOfSetup(setup), ...(job.note ? { note: job.note } : {}), ...(job.gets ? { gets: job.gets } : {}),
+    ...withRules(planOfSetup(setup), teams.members, teams.roles), ...(job.note ? { note: job.note } : {}), ...(job.gets ? { gets: job.gets } : {}),
     ...(setup.finish !== FINISH.leave && worktree ? { ownBranch: item.branch } : {}),
   };
   item.state = ITEM.going; // from here its status says it's taken

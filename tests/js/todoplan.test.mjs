@@ -222,3 +222,8 @@ test('a failed check goes back with the end of what it printed', () => {
   assert.match(prompt, /END Fix that\./);
   assert.ok(prompt.length < 3500);
 });
+
+test('a reviewer is told its own instructions as a member', () => {
+  assert.match(reviewPrompt('Task', 'Codex', 'Done', [], '', 'Check the\nedge cases.'), /Your standing instructions: Check the edge cases\./);
+  assert.doesNotMatch(reviewPrompt('Task', 'Codex', 'Done'), /standing instructions/);
+});

@@ -3,16 +3,16 @@
 // limits, and how it runs. The presets that fill it in, and how it becomes To do's plan (js/todoplan.js) and back.
 // Rules only: no page, no store (tests/js/implementsetup.test.mjs).
 
-import { AGENT_KIND } from './constants.js';
+import { AGENT_KIND, TEAM_ROLE } from './constants.js';
 import { ALLOW, FINISH, ROUNDS, RUN, fitPlan } from './todoplan.js';
+import { memberOf, membersFor, pickOfMember } from './implementmembers.js';
 
 /** @typedef {import('./worktreereviewrules.js').AgentPick} AgentPick */
 /** @typedef {import('./todoplan.js').ImplementPlan} ImplementPlan */
+/** @typedef {import('./implementmembers.js').TeamMember} TeamMember */
 
 /** When it starts. */
 export const START = Object.freeze({ now: 'now', reset: 'reset', night: 'night' });
-/** What a reviewer looks at first; '' is all of it. */
-export const FOCUS = Object.freeze({ general: '', correctness: 'Correctness', tests: 'Tests', security: 'Security', performance: 'Performance', accessibility: 'Accessibility' });
 
 /**
  * The limits, each off until it's added: what the Limits list calls it, its step, its ends, and what it starts with.
@@ -73,8 +73,10 @@ const oneOf = (of, value, otherwise) => Object.values(of).find(v => v === value)
 
 /** @param {unknown} value @returns {AgentPick | null} */
 function pickIn(value) {
-  const { agent, model, effort } = /** @type {Partial<AgentPick>} */ (value ?? {});
-  return typeof agent === 'string' && agent ? pickOf(agent, String(model ?? ''), String(effort ?? '')) : null;
+  const { agent, model, effort, member } = /** @type {Partial<AgentPick>} */ (value ?? {});
+  if (typeof agent !== 'string' || !agent) return null;
+  const pick = pickOf(agent, String(model ?? ''), String(effort ?? ''));
+  return typeof member === 'string' ? { ...pick, member } : pick;
 }
 
 /** @param {Limits | undefined} saved @returns {Limits} */
@@ -84,23 +86,40 @@ const limitsIn = saved => Object.fromEntries(LIMIT_NAMES.flatMap(name => {
 }));
 
 /**
- * A setup that can run with the agents there are: the saved one where it still fits. An agent that's gone gives way to
- * the first there is, with its own model; a reviewer that's gone goes.
+ * The builder and reviewers of a saved setup, as team members: the one each names, or, saved before there were members,
+ * one running the same agent, model and effort. A builder with none is left unpicked (its member is ''), so the window
+ * asks for one; a reviewer with none goes. Without members (not loaded yet) the agents stay as they were saved.
  * @param {Partial<Setup> | null | undefined} saved
- * @param {{ agents: readonly string[], reviewers: readonly string[] }} there reviewers: the agents that can review
+ * @param {{ agents: readonly string[], reviewers: readonly string[], members?: readonly TeamMember[] }} there
+ * @returns {Pick<Setup, 'by' | 'reviewers'>}
+ */
+function whoOf(saved, { agents, reviewers, members }) {
+  const by = pickIn(saved?.by);
+  const picks = (saved?.reviewers ?? []).flatMap(r => pickIn(r) ?? []);
+  if (!members) {
+    return { by: by && agents.includes(by.agent) ? by : pickOf(agents[0] ?? AGENT_KIND.claude), reviewers: picks.filter(r => reviewers.includes(r.agent)) };
+  }
+  const builders = membersFor(members, agents, TEAM_ROLE.builder);
+  const builder = by ? memberOf(by, builders) : builders[0];
+  const checkers = membersFor(members, reviewers, TEAM_ROLE.reviewer);
+  return {
+    by: builder ? pickOfMember(builder) : { ...(by ?? pickOf(agents[0] ?? AGENT_KIND.claude)), member: '' },
+    reviewers: picks.flatMap(r => { const m = memberOf(r, checkers); return m ? [pickOfMember(m)] : []; }),
+  };
+}
+
+/**
+ * A setup that can run with the agents and members there are: the saved one where it still fits.
+ * @param {Partial<Setup> | null | undefined} saved
+ * @param {{ agents: readonly string[], reviewers: readonly string[], members?: readonly TeamMember[] }} there reviewers: the agents that can review
  * @returns {Setup}
  */
-export function fitSetup(saved, { agents, reviewers }) {
+export function fitSetup(saved, there) {
   const start = plain();
-  const by = pickIn(saved?.by);
   const text = (/** @type {unknown} */ value) => (typeof value === 'string' ? value : '');
   return {
-    by: by && agents.includes(by.agent) ? by : pickOf(agents[0] ?? start.by.agent),
+    ...whoOf(saved, there),
     atOnce: within(Math.round(Number(saved?.atOnce) || start.atOnce), AT_ONCE.min, AT_ONCE.max),
-    reviewers: (saved?.reviewers ?? []).flatMap(r => {
-      const pick = pickIn(r);
-      return pick && reviewers.includes(pick.agent) ? [{ ...pick, focus: oneOf(FOCUS, r.focus, FOCUS.general) }] : [];
-    }),
     oneIsEnough: !!saved?.oneIsEnough,
     rounds: within(Math.round(Number(saved?.rounds) || start.rounds), ROUNDS.min, ROUNDS.max),
     tree: saved?.tree ?? start.tree, base: text(saved?.base), check: text(saved?.check),
@@ -123,14 +142,10 @@ export const setupOfPlan = (plan, tree) => ({
 /** The names of Termilly's own presets; the first is the list's plan. */
 export const PRESET = Object.freeze({ list: 'list', quick: 'quick', careful: 'careful', night: 'night' });
 export const PRESET_NAMES = Object.freeze({ [PRESET.list]: 'This list’s plan', [PRESET.quick]: 'Quick fix', [PRESET.careful]: 'Careful', [PRESET.night]: 'Overnight' });
-/** The models and efforts Termilly's presets pick, where Claude Code is there. */
-const FAST = Object.freeze({ model: 'sonnet', effort: 'medium' });
-const BEST = Object.freeze({ model: 'opus', effort: 'max' });
-
-/** What each of Termilly's presets changes in the list's plan. @type {Readonly<Record<string, Partial<Setup>>>} */
+/** What each of Termilly's presets changes in the list's plan. Who builds stays the list's: members are picked, not models. @type {Readonly<Record<string, Partial<Setup>>>} */
 const CHANGES = Object.freeze({
-  [PRESET.quick]: { by: pickOf(AGENT_KIND.claude, FAST.model, FAST.effort), reviewers: [], tree: false, limits: { turns: 20, minutes: 20 } },
-  [PRESET.careful]: { by: pickOf(AGENT_KIND.claude, BEST.model, BEST.effort), rounds: 5, limits: { turns: 80, minutes: 120 } },
+  [PRESET.quick]: { reviewers: [], tree: false, limits: { turns: 20, minutes: 20 } },
+  [PRESET.careful]: { rounds: 5, limits: { turns: 80, minutes: 120 } },
   [PRESET.night]: { run: RUN.silent, allow: ALLOW.all, start: START.reset, finish: FINISH.pr, limits: { turns: 150, minutes: 240, cost: 10 } },
 });
 
@@ -169,7 +184,7 @@ export function planOfSetup(setup) {
   const { by, reviewers, run, allow, check, finish, base } = setup;
   /** @type {PlanMore} */
   const more = {
-    ...(by.model ? { model: by.model } : {}), ...(by.effort ? { effort: by.effort } : {}), ...(reviewers.length ? { crew: reviewers } : {}),
+    ...(by.model ? { model: by.model } : {}), ...(by.effort ? { effort: by.effort } : {}), ...(by.member ? { member: by.member } : {}), ...(reviewers.length ? { crew: reviewers } : {}),
     ...(setup.oneIsEnough && reviewers.length > 1 ? { oneIsEnough: true } : {}), ...(allow !== ALLOW.ask ? { allow } : {}),
     ...(check.trim() ? { check: check.trim() } : {}), ...(finish !== FINISH.leave ? { finish } : {}), ...(base ? { base } : {}),
   };

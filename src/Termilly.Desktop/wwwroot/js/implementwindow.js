@@ -5,14 +5,14 @@
 // js/implementsetup.js has its rules, js/implementjobs.js runs what it starts.
 
 import { PAGE } from './protocol.js';
-import { state, persist, newId } from './store.js';
+import { state, persist, newId, on, EVENTS } from './store.js';
 import { modal } from './dialogs.js';
 import { find, targetOf } from './dom.js';
 import { showMenu, SIDE } from './popups.js';
 import { showToast, TOAST } from './toasts.js';
 import { askGitHub, gitHubOf } from './github.js';
 import { agentKind } from './agentkinds.js';
-import { modelNameOf, modelsOf, openAgentPicker, pickableAgents } from './agentpicker.js';
+import { modelNameOf, modelsOf, pickableAgents } from './agentpicker.js';
 import { openBranchList } from './branchlist.js';
 import { planLimits } from './plan.js';
 import { timeOf } from './teamactivity.js';
@@ -20,10 +20,13 @@ import { agentsFor, cantImplement, crewAt, keepPlan, planSavedFor } from './todo
 import { attach, takeOff } from './todofiles.js';
 import { findTask } from './todo.js';
 import { ALLOW, GETS, RUN, fitPlan } from './todoplan.js';
-import { FOCUS, LIMIT, LIMITS, LIMIT_NAMES, PRESET, PRESET_NAMES, START, fitSetup, pickOf, presetSetup, sameSetup, savedPlan, settle, setupIn, setupOfPlan, within } from './implementsetup.js';
-import {
-  FOCUS_CHOICES, PASS_CHOICES, RUN_CHOICES, allowChoices, countWords, finishChoices, startChoices,
-} from './implementwords.js';
+import { LIMIT, LIMITS, LIMIT_NAMES, PRESET, PRESET_NAMES, START, fitSetup, presetSetup, sameSetup, savedPlan, settle, setupIn, setupOfPlan, within } from './implementsetup.js';
+import { PASS_CHOICES, RUN_CHOICES, allowChoices, countWords, finishChoices, startChoices } from './implementwords.js';
+import { TEAM_ROLE } from './constants.js';
+import { loadTeams, memberById, teams } from './teamstate.js';
+import { membersFor, pickOfMember } from './implementmembers.js';
+import { pickMember } from './implementmemberpick.js';
+import { openMember } from './teammembersopen.js';
 import { afterReset, isTonight, nightAt } from './implementqueue.js';
 import { AT, DO, MENU, TEXT, flowHtml, windowHtml } from './implementhtml.js';
 import { MENU_CLASS, openNotes, openPresets } from './implementmenus.js';
@@ -71,6 +74,19 @@ class ImplementWindow {
     dialog.addEventListener('input', e => this.#typed(e));
     this.draw();
     void this.#learn();
+    loadTeams();
+  }
+
+  /** The members came or changed: the builder and reviewers are the members they are now. */
+  membersChanged() {
+    const { source, items } = this.draft;
+    this.draft.setup = fitSetup(this.draft.setup, there(source));
+    for (const item of items) {
+      const member = item.by?.member ? memberById(item.by.member) : null;
+      if (member) item.by = pickOfMember(member);
+      else delete item.by; // gone: it takes the rest's builder
+    }
+    this.draw();
   }
 
   /** What the window shows better once it's known: the models' names and efforts, and whether the repository is on GitHub. */
@@ -96,8 +112,7 @@ class ImplementWindow {
 
   /** A preset's setup, as it can run here. @param {string} id @param {Source} [source] */
   #presetNow(id, source = this.draft.source) {
-    const there = { agents: agentsFor(source.ref), reviewers: crewAt(source.ref) };
-    const setup = fitSetup(presetSetup(id, listSetup(source), state.todo.presets ?? []), there);
+    const setup = fitSetup(presetSetup(id, listSetup(source), state.todo.presets ?? []), there(source));
     // A preset's limit that couldn't stop its agents would only say it does.
     setup.limits = { ...setup.limits };
     for (const name of LIMIT_NAMES) if (silentOn(name, [setup.by, ...setup.reviewers], setup.run)) delete setup.limits[name];
@@ -108,15 +123,9 @@ class ImplementWindow {
   #names() {
     const { by } = this.draft.setup;
     return {
-      agent: kind => agentKind(kind).name, model: modelNameOf,
+      agent: kind => agentKind(kind).name, model: modelNameOf, member: pick => memberById(pick.member)?.name ?? '',
       startAt: start => (start === START.reset ? clock(resetAt(by) ?? Date.now()) : `${isTonight(Date.now()) ? 'Tonight' : 'Tomorrow'} at ${clock(nightAt(Date.now()))}`),
     };
-  }
-
-  /** @returns {readonly string[]} the efforts the agent's model takes */
-  #efforts() {
-    const { agent, model } = this.draft.setup.by;
-    return this.#models.get(agent)?.find(m => m.id === model)?.efforts ?? [];
   }
 
   /** The first agent set up here that doesn't say what a limit counts, so it couldn't stop it. @param {LimitName} name */
@@ -145,7 +154,7 @@ class ImplementWindow {
   #look() {
     const { setup, source } = this.draft;
     return {
-      names: this.#names(), presetName: this.#presetName(), efforts: this.#efforts(), effortName, resets: resetAt(setup.by) !== null,
+      names: this.#names(), presetName: this.#presetName(), builders: membersFor(teams.members, agentsFor(source.ref), TEAM_ROLE.builder).length > 0, resets: resetAt(setup.by) !== null,
       reviews: crewAt(source.ref).length > 0, limits: this.#limits(), starting: this.#starting, error: this.#error,
     };
   }
@@ -203,12 +212,14 @@ class ImplementWindow {
     [DO.preset]: button => this.#presets(button),
     [DO.notes]: button => openNotes(button, this.draft, () => { if (this.dialog.isConnected) this.draw(); }),
     [DO.base]: button => openBranchList(button, { root: this.draft.source.folder, picked: this.draft.setup.base, side: SIDE.below, onPick: base => this.#set({ base }) }),
+    [DO.builder]: button => this.#members(button, TEAM_ROLE.builder, [this.draft.setup.by], m => this.#set({ by: pickOfMember(m) })),
+    [DO.editMember]: (_button, at) => this.#toMember(at),
     [DO.pick]: (button, at) => this.#pickReviewer(button, Number(at.split('.')[1])),
     [DO.own]: (button, at) => this.#pickOwn(button, this.draft.items[Number(at)]),
     [DO.tree]: () => this.#set({ tree: !this.draft.setup.tree }),
     [DO.step]: (_button, at, by) => this.#step(at, by),
     [DO.cut]: (_button, at) => this.#cut(at),
-    [DO.addReviewer]: () => this.#set({ reviewers: [...this.draft.setup.reviewers, { ...this.#nextReviewer(), focus: FOCUS.general }] }),
+    [DO.addReviewer]: button => this.#members(button, TEAM_ROLE.reviewer, this.draft.setup.reviewers, m => this.#set({ reviewers: [...this.draft.setup.reviewers, pickOfMember(m)] })),
     [DO.addLimit]: button => {
       const { limits } = this.draft.setup;
       this.#choose(button, this.#limits().filter(name => !limits[name]).map(name => [name, LIMITS[name].label]), null, name => {
@@ -222,10 +233,15 @@ class ImplementWindow {
     },
   };
 
-  /** A new reviewer: another agent than the one doing the work, when there's one. @returns {AgentPick} */
-  #nextReviewer() {
-    const there = crewAt(this.draft.source.ref);
-    return pickOf(there.find(kind => kind !== this.draft.setup.by.agent) ?? there[0]);
+  /**
+   * The members' menu under a field.
+   * @param {HTMLElement} button @param {string} role @param {readonly AgentPick[]} picked
+   * @param {(member: import('./teamstate.js').TeamMember) => void} take @param {import('./popups.js').MenuEntry[]} [first]
+   */
+  #members(button, role, picked, take, first) {
+    const { ref } = this.draft.source;
+    const agents = role === TEAM_ROLE.reviewer ? crewAt(ref) : agentsFor(ref);
+    pickMember(button, { members: teams.members, agents, role, picked: picked.flatMap(p => p.member ?? []), take, edit: id => this.#toMember(id), first });
   }
 
   /** @param {string} at @param {number} by */
@@ -261,13 +277,9 @@ class ImplementWindow {
   #menu(button, at) {
     const { draft } = this;
     const { setup } = draft;
-    const [what, i] = at.split('.');
+    const [what] = at.split('.');
     /** @type {Record<string, () => [Choices, string, (value: string) => void]>} */
     const menus = {
-      [MENU.agent]: () => [agentsFor(draft.source.ref).map(kind => [kind, agentKind(kind).name]), setup.by.agent, agent => this.#set({ by: pickOf(agent) })],
-      [MENU.model]: () => [(this.#models.get(setup.by.agent) ?? []).map(m => [m.id, m.name]), setup.by.model, model => this.#pickModel(model)],
-      [MENU.effort]: () => [['', ...this.#efforts()].map(effort => [effort, effortName(effort)]), setup.by.effort, effort => this.#set({ by: { ...setup.by, effort } })],
-      [MENU.focus]: () => [FOCUS_CHOICES, setup.reviewers[Number(i)]?.focus ?? '', focus => this.#set({ reviewers: setup.reviewers.map((r, n) => (n === Number(i) ? { ...r, focus } : r)) })],
       [MENU.pass]: () => [PASS_CHOICES, setup.oneIsEnough ? '1' : '', one => this.#set({ oneIsEnough: !!one })],
       [MENU.finish]: () => [finishChoices(draft), setup.finish, finish => this.#set({ finish })],
       [MENU.run]: () => [RUN_CHOICES, setup.run, run => this.#set({ run })],
@@ -277,27 +289,30 @@ class ImplementWindow {
     this.#choose(button, ...menus[what]());
   }
 
-  /** @param {string} model */
-  #pickModel(model) {
-    const { by } = this.draft.setup;
-    const efforts = this.#models.get(by.agent)?.find(m => m.id === model)?.efforts ?? [];
-    this.#set({ by: { ...by, model, effort: efforts.includes(by.effort) ? by.effort : '' } });
+  /**
+   * Settings on a member; null: a new one. The window closes first: Settings can't open over it, and its keys are this window's while it's open.
+   * @param {string | null} id
+   */
+  #toMember(id) {
+    this.close(null);
+    void openMember(id, { new: id === null });
   }
 
-  /** A reviewer's agent. @param {HTMLElement} button @param {number} i */
+  /** Another member reviews in a reviewer's place. @param {HTMLElement} button @param {number} i */
   #pickReviewer(button, i) {
     const { reviewers } = this.draft.setup;
-    return openAgentPicker(button, reviewers[i], pick => this.#set({ reviewers: reviewers.map((r, n) => (n === i ? { ...r, ...pick } : r)) }), { title: 'Reviewer' });
+    this.#members(button, TEAM_ROLE.reviewer, [reviewers[i]], m => this.#set({ reviewers: reviewers.map((r, n) => (n === i ? pickOfMember(m) : r)) }));
   }
 
-  /** The agent of one of several; Reset gives it the rest's. @param {HTMLElement} button @param {SourceItem} item */
+  /** The builder of one of several; Same builder gives it the rest's. @param {HTMLElement} button @param {SourceItem} item */
   #pickOwn(button, item) {
     const { by } = this.draft.setup;
-    return openAgentPicker(button, item.by ?? by, pick => {
-      if (samePick(pick, by)) delete item.by;
+    const keep = (/** @type {AgentPick | undefined} */ pick) => {
+      if (!pick || pick.member === by.member) delete item.by;
       else item.by = pick;
       this.draw();
-    }, { title: 'Agent', own: by });
+    };
+    this.#members(button, TEAM_ROLE.builder, [item.by ?? by], m => keep(pickOfMember(m)), [{ label: 'Same builder', picked: !item.by, action: () => keep(undefined) }]);
   }
 
   /** @param {HTMLElement} button */
@@ -333,6 +348,7 @@ class ImplementWindow {
   /** What's missing before it can start; '' when nothing is. */
   #missing() {
     const { setup, source, items, branch } = this.draft;
+    if (setup.by.member === '') return 'Pick a builder';
     if (setup.tree && !source.many && !branch.trim()) return 'Enter a branch name';
     for (const name of LIMIT_NAMES.filter(limit => setup.limits[limit])) {
       const agent = this.#silentOn(name);
@@ -416,10 +432,11 @@ function silentOn(name, picks, run) {
 }
 /** @param {string} word */
 const capital = word => word.charAt(0).toUpperCase() + word.slice(1);
-/** @param {string} effort */
-const effortName = effort => (effort ? capital(effort) : 'Default');
-/** @param {AgentPick} a @param {AgentPick} b */
-const samePick = (a, b) => a.agent === b.agent && a.model === b.model && a.effort === b.effort;
+/**
+ * What can be picked where the work goes: the agents, those that can review, and the team members once they're loaded.
+ * @param {Source} source
+ */
+const there = source => ({ agents: agentsFor(source.ref), reviewers: crewAt(source.ref), ...(teams.loaded ? { members: teams.members } : {}) });
 
 /** When the 5-hour limit of an agent here lets it start again; null when that isn't known. @param {AgentPick} by */
 const resetAt = by => afterReset(planLimits(by.agent, null)?.fiveHour?.resetsAt, Date.now());
@@ -444,8 +461,13 @@ function listSetup(source) {
 /** @param {Source} source @returns {Promise<boolean | null>} */
 const open = source => modal(DIALOG, '', (dialog, close) => {
   const shown = new ImplementWindow(dialog, close, source);
+  openWindow.shown = shown;
   return { submit: () => shown.start() };
-});
+}).finally(() => { openWindow.shown = null; });
+
+/** The window while it's open, for the members it shows to follow Settings. @type {{ shown: ImplementWindow | null }} */
+const openWindow = { shown: null };
+on(EVENTS.teams, () => openWindow.shown?.membersChanged());
 
 /**
  * Opens the window on tasks of a list, or on one step of a task. True when it started.

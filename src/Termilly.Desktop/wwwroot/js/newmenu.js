@@ -19,8 +19,7 @@ import { fuzzyMatch, markMatch } from './fuzzy.js';
 import { walkList, markRow } from './listcursor.js';
 import { newTab } from './panes.js';
 import { NEW_MENU_ICONS, worktreeIcon } from './newmenuicons.js';
-import { switchTeam } from './teamswitch.js';
-import { SECTION } from './settings/page.js';
+import { openNewTeam } from './teammembersopen.js';
 import { openPopover, closePopover, closeAll, placeAgain, showMenu, isOpen, SEPARATOR, SIDE } from './popups.js';
 import { teamRunMenuItems } from './teamrunmenu.js';
 import { addComputer } from './addcomputer.js';
@@ -239,7 +238,7 @@ const targetId = () => (target && wsById(target) ? target : state.activeId) ?? u
 export function makeOther(make, wsId = targetId()) {
   if (make === MAKE.refresh) return send(PAGE.profilesRefresh);
   if (make === MAKE.teamRun) return emit(EVENTS.startRun, wsId);
-  if (make === MAKE.team) return void switchTeam('', () => emit(EVENTS.openSettings, SECTION.teams));
+  if (make === MAKE.team) return void openNewTeam();
   if (make === MAKE.computer) return addComputer();
   if (make === MAKE.sshHost) return addConnection();
 }

@@ -57,7 +57,11 @@
 .im-grid.two { grid-template-columns: 1fr 1.7fr; }
 .im-sec > .im-grid:first-child { margin-top: 0; }
 .im-grid > div { min-width: 0; }
-.im-reviewer { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr) 28px; gap: 9px; align-items: center; margin-top: 9px; }
+.im-reviewer { display: grid; grid-template-columns: minmax(0, 1fr) 28px; gap: 9px; align-items: center; margin-top: 9px; }
+.im-spec { margin-left: 8px; color: var(--muted); font-style: normal; }
+.implement .im-need { border-color: var(--attention); }
+.implement .im-need em { color: var(--attention); font-style: normal; }
+.im-sec h4 + .im-mt, .im-between + .im-mt { margin-top: 9px; }
 
 /* Several issues or tasks: each with its agent, those that can't start greyed out at the end. */
 .im-many { max-height: 236px; margin-top: 11px; overflow-y: auto; border: 1px solid var(--field-border); border-radius: 7px; }

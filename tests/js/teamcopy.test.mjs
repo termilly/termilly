@@ -23,7 +23,7 @@ function show(list, id = list[0].id) {
 const on = (selector, dataset = {}) => ({ closest: s => (s === selector ? { dataset } : null), dataset: {} });
 const click = selector => form.clickForm(/** @type {any} */ (on(selector, { tmAsk: 'goal' })));
 const change = () => click('[data-tm-ask]');
-const rename = value => form.inputForm(/** @type {any} */ ({ value, dataset: {}, classList: { contains: c => c === 'tm-team-name' }, closest: () => null }));
+const rename = value => form.renameShown(value);
 const written = () => sentToHost.filter(m => m.team).map(m => m.team);
 // A write left unanswered would hold its copy's name in the next test.
 afterEach(async () => {

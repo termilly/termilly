@@ -22,7 +22,7 @@ test('what’s gone or makes no sense gives way', () => {
   const setup = fit({ by: pickOf('copilot', 'x', 'high'), atOnce: 99, rounds: 0, reviewers: [pickOf('copilot'), { ...pickOf('codex'), focus: 'Nothing known' }], limits: { turns: 5000, minutes: -1, other: 3 } });
   assert.deepEqual(setup.by, pickOf('claude'));
   assert.deepEqual([setup.atOnce, setup.rounds], [4, 3]);
-  assert.deepEqual(setup.reviewers, [{ ...pickOf('codex'), focus: '' }]);
+  assert.deepEqual(setup.reviewers, [pickOf('codex')]);
   assert.deepEqual(setup.limits, { turns: 995 });
 });
 
@@ -35,7 +35,7 @@ test('a plan saved before the window opens as it ran: same agents, in the checko
 test('presets change the list’s plan, the user’s own replace it', () => {
   const list = fit({ by: pickOf('codex'), check: 'npm test' });
   const quick = fit(presetSetup(PRESET.quick, list, []));
-  assert.deepEqual([quick.by, quick.tree, quick.limits, quick.check], [pickOf('claude', 'sonnet', 'medium'), false, { turns: 20, minutes: 20 }, 'npm test']);
+  assert.deepEqual([quick.by, quick.tree, quick.limits, quick.check], [pickOf('codex'), false, { turns: 20, minutes: 20 }, 'npm test']);
   assert.equal(fit(presetSetup(PRESET.night, list, [])).start, START.reset);
   const mine = { id: 'own1', name: 'Mine', setup: fit({ rounds: 5 }) };
   assert.equal(fit(presetSetup('own1', list, [mine])).rounds, 5);
@@ -97,4 +97,25 @@ test('silently, nobody can be asked; an unknown reset is tonight', () => {
   assert.equal(settle(setup, HERE).allow, 'edits');
   assert.equal(settle(setup, HERE).start, START.reset);
   assert.equal(settle(setup, { ...HERE, resets: false }).start, START.night);
+});
+
+const MEMBERS = [
+  { id: 'm1', name: 'Builder', role: 'builder', agent: 'claude', model: 'opus', effort: 'high', starts: 'perTask' },
+  { id: 'm2', name: 'Reviewer', role: 'reviewer', agent: 'codex', model: '', effort: '', starts: 'perCommit' },
+  { id: 'm3', name: 'Fast builder', role: 'builder', agent: 'claude', model: 'sonnet', effort: '', starts: 'perTask' },
+];
+/** @param {any} saved */
+const fitMembers = saved => fitSetup(saved, { agents: ['claude', 'codex'], reviewers: ['claude', 'codex'], members: MEMBERS });
+
+test('the builder and reviewers are team members: named, else matched by agent, model and effort', () => {
+  assert.deepEqual(fitMembers(null).by, { agent: 'claude', model: 'opus', effort: 'high', member: 'm1' }, 'the first builder');
+  assert.equal(fitMembers({ by: { ...pickOf('claude', 'sonnet'), member: 'm3' } }).by.member, 'm3');
+  assert.equal(fitMembers({ by: pickOf('claude', 'sonnet') }).by.member, 'm3', 'saved before there were members');
+  assert.deepEqual(fitMembers({ by: pickOf('claude'), reviewers: [pickOf('codex'), pickOf('copilot')] }).reviewers, [{ agent: 'codex', model: '', effort: '', member: 'm2' }]);
+});
+
+test('a builder that is no member is left for the user to pick, and the plan names the member', () => {
+  assert.equal(fitMembers({ by: { ...pickOf('claude'), member: 'gone' } }).by.member, '');
+  assert.equal(fitMembers({ by: pickOf('codex', 'x') }).by.member, '');
+  assert.equal(planOfSetup(fitMembers(null)).member, 'm1');
 });

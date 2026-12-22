@@ -38,3 +38,8 @@ test('what the user added is said before how it finishes, ending in one stop', (
   const told = toldOf(task, { ...plan, note: 'Keep it small' });
   assert.match(implementPrompt(told.task, undefined, [], told.more), /I also ask: Keep it small\. This is task t1/);
 });
+
+test('a member’s own instructions are told with the task', () => {
+  assert.match(toldOf(task, { ...plan, rules: 'Write a failing test first' }).more, /Your standing instructions: Write a failing test first\./);
+  assert.equal(toldOf(task, { ...plan, rules: '  ' }).more, '');
+});

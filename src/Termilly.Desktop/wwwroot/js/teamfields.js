@@ -1,5 +1,5 @@
 // @ts-check
-// A member row's pickers in Settings › Teams (js/teamform.js).
+// A team member's pickers in Settings › Teams (js/teamformview.js, js/memberformview.js).
 
 import { escapeHtml } from './ui.js';
 import { TEAM_AGENT, TEAM_ROLE, TEAM_STARTS } from './constants.js';
@@ -17,8 +17,8 @@ export const STARTS_WORD = Object.freeze({
 });
 /** A dropdown's options, the picked one selected; values escaped too, so a saved one comes back as it was. */
 export const optionsHtml = (/** @type {Record<string, string>} */ options, /** @type {string} */ picked) => Object.entries(options).map(([v, w]) => `<option value="${escapeHtml(v)}"${v === picked ? ' selected' : ''}>${escapeHtml(w)}</option>`).join('');
-/** @param {Record<string, string>} options @param {string} picked @param {string} cls */
-export const select = (options, picked, cls) => `<select class="field ${cls}" aria-label="${cls}">${optionsHtml(options, picked)}</select>`;
+/** @param {Record<string, string>} options @param {string} picked @param {string} cls @param {string} [label] what a screen reader calls it */
+export const select = (options, picked, cls, label = cls) => `<select class="field ${cls}" aria-label="${escapeHtml(label)}">${optionsHtml(options, picked)}</select>`;
 
 /**
  * The models a member's agent can run, by the value saved (none for the agent's default), with the one it has kept

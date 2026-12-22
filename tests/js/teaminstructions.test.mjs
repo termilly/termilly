@@ -1,12 +1,13 @@
-// Tests for House rules and each member's instructions in Settings › Teams (js/teaminstructions.js, js/teamform.js):
-// the chip's states, Reset only when edited, one editor at a time, Default changed's choices.
+// Tests for a team member's instructions in Settings › Teams › Team members (js/teaminstructions.js, js/memberform.js):
+// the chip's states, Reset only when edited, Default changed's choices, and another role keeping your text.
 // Run with: node --test tests/js/teaminstructions.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { sentToHost } from './domstub.mjs';
 
 const js = '../../src/Termilly.Desktop/wwwroot/js/';
-const form = await import(`${js}teamform.js`);
+const form = await import(`${js}memberform.js`);
+const { membersViewHtml } = await import(`${js}memberformview.js`);
 const { teams } = await import(`${js}teamstate.js`);
 
 const OURS = 'Change only what the task needs.';
@@ -14,128 +15,82 @@ const BEFORE = 'Change what the task needs.';
 const MINE = 'Run the tests before you report.';
 const TERMILLY = 'You are a builder.\nCall report_task.';
 
-const builder = (extra = {}) => ({ role: 'builder', agent: 'claude', model: '', starts: 'perTask', ...extra });
+const builder = (extra = {}) => ({ id: 'm1', name: 'Coder', role: 'builder', agent: 'claude', model: '', effort: '', starts: 'task', instructions: null, ...extra });
 
-/** The form as drawn, for a team of these members. */
-function shown(members, { version = 1, houseRules = '' } = {}) {
+/** The member's form as drawn. */
+function shown(member, { version = 1 } = {}) {
   const role = name => ({ role: name, current: { version, release: '1.12.0', text: name === 'builder' ? OURS : 'Review it.' },
     earlier: version > 1 ? [{ version: 1, release: '1.11.0', text: BEFORE }] : [], termilly: TERMILLY });
-  const asks = { plan: true, land: true, goal: true };
-  const team = { id: `t${Math.random()}`, name: 'Mine', members, asks, buildersAtOnce: 1, costLimit: 1, sleepAfterMinutes: 1, houseRules };
-  Object.assign(teams, { list: [team], roles: [role('builder'), role('reviewer')], loaded: true });
-  form.stopEditing();
-  form.editTeam(team.id);
+  Object.assign(teams, { list: [], members: [member], roles: [role('builder'), role('reviewer')], loaded: true });
+  form.editMember(member.id);
   return draw();
 }
-function draw() {
-  const main = { innerHTML: '', querySelectorAll: () => [] };
-  form.drawForm(/** @type {any} */ (main));
-  return main.innerHTML;
-}
+const draw = () => membersViewHtml(form.shownMember(), { isNew: form.isNewMember(), using: form.teamsOfShown() });
 /** A target that answers closest() for one selector. */
-const on = (selector, dataset = {}, extra = {}) => ({ closest: s => (s === selector ? { dataset, ...extra } : null), dataset: {} });
-const click = async target => { const drawn = await form.clickForm(/** @type {any} */ (target)); return { drawn, html: draw() }; };
-const openRow = row => click(on('[data-tm-instr]', { tmInstr: String(row) }));
-/** Types into a field of a row (or of the team, with none). */
-function type(cls, value, row) {
-  const rowEl = row === undefined ? null : { dataset: { row: String(row) }, querySelector: () => null, closest: () => null };
-  form.inputForm(/** @type {any} */ ({ value, dataset: {}, classList: { contains: c => c === cls },
-    closest: s => (s === '[data-row]' ? rowEl : null) }));
-}
-const chips = html => [...html.matchAll(/class="tm-instr-chip[^"]*">([^<]+)</g)].map(m => m[1]);
+const on = (selector, dataset = {}) => ({ closest: s => (s === selector ? { dataset } : null), dataset: {} });
+const click = async target => { await form.clickMember(/** @type {any} */ (target)); return draw(); };
+const typeInstructions = value => form.inputMember(/** @type {any} */ ({ value, dataset: { mfField: 'instructions' }, classList: { contains: () => false }, matches: () => true }), null);
+const pick = (cls, value) => form.inputMember(/** @type {any} */ ({ value, dataset: {}, classList: { contains: c => c === cls }, matches: () => false }), null);
+const chip = html => /class="tm-instr-chip[^"]*">([^<]+)</.exec(html)?.[1];
 const resetShown = html => /data-tm-reset-head>/.test(html);
 async function saved() {
   sentToHost.length = 0;
-  await form.clickForm(/** @type {any} */ (on('[data-tm-save]')));
-  return sentToHost.find(m => m.type.startsWith('team') && m.team).team;
+  await form.clickMember(/** @type {any} */ (on('[data-mf-save]')));
+  return sentToHost.find(m => m.type === 'members:save').member;
 }
 
 test('the chip says Default, Edited or Default changed', () => {
-  const html = shown([builder(), builder({ instructions: MINE, defaultVersion: 2 }), builder({ instructions: MINE, defaultVersion: 1 })], { version: 2 });
-  assert.deepEqual(chips(html), ['Default', 'Edited', 'Default changed']);
+  assert.equal(chip(shown(builder(), { version: 2 })), 'Default');
+  assert.equal(chip(shown(builder({ instructions: MINE, defaultVersion: 2 }), { version: 2 })), 'Edited');
+  assert.equal(chip(shown(builder({ instructions: MINE, defaultVersion: 1 }), { version: 2 })), 'Default changed');
 });
 
 test('the field holds our default, and Reset to default shows only once it is edited', async () => {
-  shown([builder()]);
-  let { html } = await openRow(0);
+  let html = shown(builder());
   assert.ok(html.includes(`\n${OURS}</textarea>`));
   assert.equal(resetShown(html), false);
 
-  type('tm-instructions', MINE, 0);
+  typeInstructions(MINE);
   html = draw();
-  assert.deepEqual(chips(html), ['Edited', 'Edited']);
+  assert.equal(chip(html), 'Edited');
   assert.equal(resetShown(html), true);
 
-  ({ html } = await click(on('[data-tm-reset]')));
-  assert.deepEqual(chips(html), ['Default', 'Default']);
+  html = await click(on('[data-tm-reset]'));
+  assert.equal(chip(html), 'Default');
   assert.equal(resetShown(html), false);
 });
 
-test('our text typed back, or none, counts as ours', async () => {
-  shown([builder({ instructions: MINE, defaultVersion: 1 })]);
-  await openRow(0);
+test('our text typed back, or none, counts as ours', () => {
+  shown(builder({ instructions: MINE, defaultVersion: 1 }));
   for (const text of [`  ${OURS}\n`, '   ']) {
-    type('tm-instructions', MINE, 0);
-    type('tm-instructions', text, 0);
-    assert.deepEqual(chips(draw()), ['Default', 'Default']);
+    typeInstructions(MINE);
+    typeInstructions(text);
+    assert.equal(chip(draw()), 'Default');
   }
 });
 
-test('one editor is open at a time, and the pen closes its own', async () => {
-  shown([builder(), builder()]);
-  const editors = html => [...html.matchAll(/class="tm-editor" data-row="(\d+)"/g)].map(m => m[1]);
-  assert.deepEqual(editors((await openRow(0)).html), ['0']);
-  assert.deepEqual(editors((await openRow(1)).html), ['1']);
-  assert.deepEqual(editors((await openRow(1)).html), []);
-  assert.equal(form.hasChanges(), false);
-});
-
-test('the editor stays with its member when a row above is removed', async () => {
-  shown([builder(), builder({ instructions: MINE })]);
-  await openRow(1);
-  const { html } = await click(on('[data-tm-remove]', { tmRemove: '0' }));
-  assert.ok(html.includes('class="tm-editor" data-row="0"'));
-});
-
 test('Default changed shows our old and new text; Keep mine stores the current version', async () => {
-  shown([builder({ instructions: MINE, defaultVersion: 1 })], { version: 2 });
-  let { html } = await openRow(0);
+  let html = shown(builder({ instructions: MINE, defaultVersion: 1 }), { version: 2 });
   assert.ok(html.includes(`- ${BEFORE}`) && html.includes(`+ ${OURS}`) && html.includes('in 1.12.0'));
 
-  ({ html } = await click(on('[data-tm-keep]')));
-  assert.deepEqual(chips(html), ['Edited', 'Edited']);
+  html = await click(on('[data-tm-keep]'));
+  assert.equal(chip(html), 'Edited');
   assert.ok(!html.includes('tm-notice'));
-  const [member] = (await saved()).members;
+  const member = await saved();
   assert.deepEqual([member.instructions, member.defaultVersion], [MINE, 2]);
 });
 
 test('Use the new default resets to ours', async () => {
-  shown([builder({ instructions: MINE, defaultVersion: 1 })], { version: 2 });
-  await openRow(0);
-  const { html } = await click(on('[data-tm-reset]'));
-  assert.deepEqual(chips(html), ['Default', 'Default']);
-  assert.ok(form.hasChanges());
+  shown(builder({ instructions: MINE, defaultVersion: 1 }), { version: 2 });
+  const html = await click(on('[data-tm-reset]'));
+  assert.equal(chip(html), 'Default');
+  assert.ok(form.memberHasChanges());
 });
 
-test('another role keeps the text, with that role\'s current version', async () => {
-  shown([builder({ instructions: MINE, defaultVersion: 1 })], { version: 2 });
-  type('tm-role', 'reviewer', 0);
-  assert.deepEqual(chips(draw()), ['Edited']);
-  const html = draw();
-  assert.ok(html.indexOf('House rules') > html.indexOf('tm-mem-table'));
-});
-
-test('House rules are typed under the members, and Start from and Duplicate carry them and instructions', async () => {
-  shown([builder({ instructions: MINE, defaultVersion: 1 })], { houseRules: 'Tests first.' });
-  assert.ok(draw().includes('\nTests first.</textarea>'));
-  type('tm-house', 'Small commits.');
-  form.duplicateShown();
-  const copy = await saved();
-  assert.equal(copy.name, 'Mine copy');
-  assert.deepEqual([copy.houseRules, copy.members[0].instructions], ['Small commits.', MINE]);
-
-  form.stopEditing();
-  form.editTeam('');
-  const fresh = await saved();
-  assert.deepEqual([fresh.houseRules, fresh.members[0].instructions], ['Tests first.', MINE]);
+test('another role keeps the text, with that role\'s current version, and its default start', async () => {
+  shown(builder({ instructions: MINE, defaultVersion: 1 }), { version: 2 });
+  pick('mf-role', 'reviewer');
+  assert.equal(chip(draw()), 'Edited');
+  const member = await saved();
+  assert.deepEqual([member.role, member.defaultVersion, member.starts], ['reviewer', 2, 'commit']);
 });

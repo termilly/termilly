@@ -9,8 +9,9 @@ import { VERDICT_ASK } from './todoplan.js';
 import { GUIDE, DEFAULTS } from './guiderules.js';
 
 /**
- * An agent picked to review or fix: its kind (AGENT_KIND), its model and effort, each empty for the agent's own.
- * @typedef {{ agent: string, model: string, effort: string }} AgentPick
+ * An agent picked to review or fix: its kind (AGENT_KIND), its model and effort, each empty for the agent's own, and the team
+ * member it is when it was picked as one (Implement); '' when it isn't one.
+ * @typedef {{ agent: string, model: string, effort: string, member?: string }} AgentPick
  */
 
 /** What a card or row says of work a review is over with. */

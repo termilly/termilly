@@ -8,7 +8,7 @@ const { fitSetup, pickOf, START } = await import('../../src/Termilly.Desktop/www
 
 const AGENTS = ['claude', 'codex'];
 const NAMES = {
-  agent: (/** @type {string} */ kind) => (kind === 'claude' ? 'Claude Code' : 'Codex'), model: (/** @type {any} */ pick) => pick.model,
+  agent: (/** @type {string} */ kind) => (kind === 'claude' ? 'Claude Code' : 'Codex'), model: (/** @type {any} */ pick) => pick.model, member: (/** @type {any} */ pick) => (pick.member === 'm1' ? 'Builder' : pick.member === 'm2' ? 'Checker' : ''),
   startAt: (/** @type {string} */ start) => (start === START.reset ? '14:20' : 'Tonight at 23:00'),
 };
 /** @param {any} setup @param {any} [more] @returns {any} */
@@ -28,7 +28,7 @@ test('the plain plan: a worktree, the work, and it’s yours', () => {
 test('everything picked shows in its order', () => {
   assert.deepEqual(says(draft({ start: START.night, by: pickOf('claude', 'Opus'), check: 'npm test', finish: 'pr', reviewers: [pickOf('codex', 'GPT'), pickOf('claude')] })), [
     'Wait: Until 23:00', 'Create worktree: feature/a', 'Implement: Claude Code · Opus',
-    'Check: npm test', 'Review & fix: GPT + Claude Code', 'Hand off to you: Push and open a pull request',
+    'Check: npm test', 'Review · GPT: Codex · GPT', 'Review · Claude Code: Claude Code', 'Hand off to you: Push and open a pull request',
   ]);
   assert.equal(says(draft({ start: START.reset }))[0], 'Wait: Until the limit resets, 14:20');
 });
@@ -51,4 +51,12 @@ test('only choices that can be made are offered', () => {
   assert.deepEqual(values(finishChoices(draft({ tree: false }))), ['leave']);
   assert.deepEqual(values(finishChoices(draft({}, { source: { gitHub: false } }))), ['leave', 'commit']);
   assert.deepEqual(values(startChoices(NAMES, false)), ['now', 'night']);
+});
+
+test('members are named in the run plan, and a missing builder says so', () => {
+  const d = draft({ by: { ...pickOf('claude', 'Opus'), member: 'm1' }, reviewers: [{ ...pickOf('codex'), member: 'm2' }] });
+  const shown = { ...d, setup: { ...d.setup, by: { ...pickOf('claude', 'Opus'), member: 'm1' }, reviewers: [{ ...pickOf('codex'), member: 'm2' }] } };
+  assert.deepEqual(says(shown).slice(1, 3), ['Implement · Builder: Claude Code · Opus', 'Review · Checker: Codex']);
+  const none = { ...d, setup: { ...d.setup, by: { ...pickOf('claude'), member: '' } } };
+  assert.equal(says(none)[1], 'Implement: No builder yet');
 });

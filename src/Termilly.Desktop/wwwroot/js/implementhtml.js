@@ -8,7 +8,7 @@ import { agentKind } from './agentkinds.js';
 import { ALLOW, FINISH, ROUNDS } from './todoplan.js';
 import { AT_ONCE, LIMITS, LIMIT_NAMES, START, atOnceOf } from './implementsetup.js';
 import {
-  FOCUS_CHOICES, PASS_CHOICES, RUN_CHOICES, STAGE_ICON, allowChoices, countWords, eachWords, finishChoices, labelIn, longName, stagesOf, startChoices, startLabel,
+  PASS_CHOICES, RUN_CHOICES, STAGE_ICON, allowChoices, countWords, eachWords, effortName, finishChoices, labelIn, longName, stagesOf, startChoices, startLabel,
 } from './implementwords.js';
 
 /** @typedef {import('./implementwords.js').Draft} Draft */
@@ -20,8 +20,7 @@ import {
  * @typedef {object} Look
  * @property {Names} names
  * @property {string} presetName the preset shown, and whether it was changed since
- * @property {readonly string[]} efforts what the agent's model takes; none when it has only its own
- * @property {(effort: string) => string} effortName
+ * @property {boolean} builders whether any team member can build here
  * @property {boolean} resets whether it's known when the limit resets
  * @property {boolean} reviews whether there's an agent that can review
  * @property {readonly LimitName[]} limits those that can be set
@@ -32,14 +31,14 @@ import {
 /** What a control does. */
 export const DO = Object.freeze({
   menu: 'menu', pick: 'pick', own: 'own', base: 'base', preset: 'preset', notes: 'notes', tree: 'tree', step: 'step', cut: 'cut',
-  addReviewer: 'addReviewer', addLimit: 'addLimit', dropLimit: 'dropLimit', start: 'start',
+  addReviewer: 'addReviewer', addLimit: 'addLimit', dropLimit: 'dropLimit', start: 'start', builder: 'builder', editMember: 'editMember',
 });
 /** Which of the draft's text fields an input is (data-text). */
 export const TEXT = Object.freeze({ branch: 'branch', check: 'check' });
 /** What of the setup a control is on (data-at): a list's row has its number after it. */
 export const AT = Object.freeze({ atOnce: 'atOnce', rounds: 'rounds', limits: 'limits', items: 'items', reviewers: 'reviewers' });
 /** The menus of the window (data-at), besides those named after a part of the setup. */
-export const MENU = Object.freeze({ agent: 'agent', model: 'model', effort: 'effort', focus: 'focus', pass: 'pass', finish: 'finish', run: 'run', allow: 'allow', start: 'start' });
+export const MENU = Object.freeze({ pass: 'pass', finish: 'finish', run: 'run', allow: 'allow', start: 'start' });
 
 /** @param {string} d */
 const glyph = d => `<svg viewBox="0 0 16 16">${d}</svg>`;
@@ -52,6 +51,7 @@ const GLYPH = Object.freeze({
   minus: glyph('<path d="M4 8.5h9"/>'),
   tick: glyph('<path d="M3.5 8.5l3 3 6-7"/>'),
   todo: glyph('<path d="M2.5 2.5h11v11h-11zM5.5 8l2 2 3.5-4"/>'),
+  edit: glyph('<path d="M3 13l.8-3L10.5 3.3l2.2 2.2L6 12.2zM9.3 4.5l2.2 2.2"/>'),
   branch: glyph('<circle cx="4.5" cy="3.5" r="1.5"/><circle cx="4.5" cy="12.5" r="1.5"/><circle cx="11.5" cy="5.5" r="1.5"/><path d="M4.5 5v6M11.5 7c0 2.5-2.5 2.5-4.5 2.5-1.5 0-2.5.5-2.5 1.5"/>'),
 });
 /** A run plan stage's icon. @type {Readonly<Record<string, string>>} */
@@ -61,6 +61,11 @@ const STAGE_GLYPH = Object.freeze({
 });
 /** @type {Readonly<Record<string, string>>} */
 const ALLOW_ICON = Object.freeze({ [ALLOW.ask]: ICONS.shieldAsk, [ALLOW.edits]: ICONS.shieldEdit, [ALLOW.all]: ICONS.shieldAlert });
+
+/** A member as its field shows it: its name, its model and effort after it. @param {AgentPick} pick @param {Names} names */
+const memberWords = (pick, names) => `${escapeHtml(names.member(pick) || longName(pick, names))}<em class="im-spec">${escapeHtml([names.model(pick), pick.effort && effortName(pick.effort)].filter(Boolean).join(' · '))}</em>`;
+/** A member's agent, model and effort, in full. @param {AgentPick} pick @param {Names} names */
+const specWords = (pick, names) => [longName(pick, names), pick.effort && effortName(pick.effort)].filter(Boolean).join(' · ');
 
 /** @param {Draft} draft */
 const sourceIcon = ({ source }) => (source.issues ? ICONS.issue : GLYPH.todo);
@@ -105,7 +110,7 @@ function itemsHtml(draft, { names }) {
   if (!source.many) return '';
   const icon = sourceIcon(draft);
   const name = (/** @type {{ title: string, number?: number }} */ item) => `<span class="im-name">${icon}${item.number ? `<em>#${item.number}</em>` : ''}<span title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</span></span>`;
-  const rows = items.map((item, i) => `<div class="im-item">${name(item)}${field(DO.own, String(i), item.by ? escapeHtml(names.model(item.by) || names.agent(item.by.agent)) : '<em>Same agent</em>', { icon: item.by ? agentIcon(item.by.agent) : '', className: 'small', label: 'Agent' })}${iconButton(DO.cut, `${AT.items}.${i}`, 'Leave it out', ICONS.closeTerminal, items.length === 1)}</div>`);
+  const rows = items.map((item, i) => `<div class="im-item">${name(item)}${field(DO.own, String(i), item.by ? escapeHtml(names.member(item.by) || names.agent(item.by.agent)) : '<em>Same builder</em>', { icon: item.by ? agentIcon(item.by.agent) : '', className: 'small', label: 'Builder' })}${iconButton(DO.cut, `${AT.items}.${i}`, 'Leave it out', ICONS.closeTerminal, items.length === 1)}</div>`);
   const out = source.out.map(item => `<div class="im-item left">${name(item)}<small>${escapeHtml(item.why)}, left out</small></div>`);
   const order = setup.tree ? 'They start in this order.' : 'In your current checkout they go one after another.';
   return `<section class="im-sec"><h4>${source.issues ? 'Issues' : 'Tasks'} <span class="im-count">${items.length}</span></h4>
@@ -113,10 +118,21 @@ function itemsHtml(draft, { names }) {
     <div class="im-row im-between im-mt"><span class="im-hint">${order}</span>${setup.tree && items.length > 1 ? `<span class="im-row im-hint">At once ${stepper(AT.atOnce, atOnceOf(setup, items.length), { min: AT_ONCE.min, max: Math.min(AT_ONCE.max, items.length) }, 'at once')}</span>` : ''}</div></section>`;
 }
 
-/** Who does it. @param {Draft} draft @param {Look} look */
-function agentHtml({ setup }, { names, efforts, effortName }) {
-  const effort = efforts.length ? field(DO.menu, MENU.effort, escapeHtml(effortName(setup.by.effort)), { label: 'Effort' }) : '<span class="field im-plain">Its own</span>';
-  return `<section class="im-sec"><div class="im-grid">${captioned('Agent', field(DO.menu, MENU.agent, escapeHtml(names.agent(setup.by.agent)), { icon: agentIcon(setup.by.agent), label: 'Agent' }))}${captioned('Model', field(DO.menu, MENU.model, escapeHtml(names.model(setup.by) || 'Default'), { label: 'Model' }))}${captioned('Effort', effort)}</div></section>`;
+/** Why there's no builder to start with. @param {boolean} builders */
+const noBuilderWords = builders => (builders ? 'This list’s builder isn’t a team member any more. Pick one to start.' : 'No team member can build here. Add one in Settings › Teams.');
+
+/** Who does the work: a team member, picked by name. @param {Draft} draft @param {Look} look */
+function builderHtml({ setup }, { names, builders }) {
+  const { by } = setup;
+  const name = names.member(by);
+  if (by.member === '') {
+    return `<section class="im-sec"><h4>Builder</h4><div class="im-mt">${field(DO.builder, '', '<em>Pick a builder</em>', { className: 'im-need', label: 'Builder' })}</div>
+      <p class="im-hint im-mt">${noBuilderWords(builders)}</p></section>`;
+  }
+  const edit = name ? `<button type="button" class="im-link" data-im="${DO.editMember}" data-at="${escapeHtml(by.member ?? '')}" data-no-enter>${GLYPH.edit}Edit ${escapeHtml(name)}</button>` : '';
+  return `<section class="im-sec"><div class="im-row im-between"><h4>Builder</h4>${edit}</div>
+    <div class="im-mt">${field(DO.builder, '', memberWords(by, names), { icon: agentIcon(by.agent), label: 'Builder' })}</div>
+    <p class="im-hint im-mt">${escapeHtml(specWords(by, names))}, with its own instructions. Set in Settings › Teams.</p></section>`;
 }
 
 /** @param {Draft} draft @param {Look} look */
@@ -124,7 +140,7 @@ function reviewersHtml(draft, { names, reviews }) {
   const { setup, source } = draft;
   if (source.server || !reviews) return '';
   const { reviewers } = setup;
-  const rows = reviewers.map((r, i) => `<div class="im-reviewer">${field(DO.pick, `${AT.reviewers}.${i}`, escapeHtml(longName(r, names)), { icon: agentIcon(r.agent), label: `Reviewer ${i + 1}` })}${choice(`${MENU.focus}.${i}`, FOCUS_CHOICES, r.focus ?? '', { label: 'What it looks at first' })}${iconButton(DO.cut, `${AT.reviewers}.${i}`, `Remove reviewer ${i + 1}`, ICONS.closeTerminal)}</div>`);
+  const rows = reviewers.map((r, i) => `<div class="im-reviewer">${field(DO.pick, `${AT.reviewers}.${i}`, memberWords(r, names), { icon: agentIcon(r.agent), label: `Reviewer ${i + 1}` })}${iconButton(DO.cut, `${AT.reviewers}.${i}`, `Remove reviewer ${i + 1}`, ICONS.closeTerminal)}</div>`);
   const rule = reviewers.length > 1 ? choice(MENU.pass, PASS_CHOICES, setup.oneIsEnough ? '1' : '', { className: 'small auto', label: 'Who must agree' }) : '';
   return `<section class="im-sec"><div class="im-row im-between"><h4>Reviewers <span class="im-count">${reviewers.length}</span></h4>${addLink(DO.addReviewer, 'Add reviewer')}</div>
     ${rows.join('') || '<p class="im-hint im-mt">Skip automated review and send the changes directly to you.</p>'}${rule ? `<div class="im-row im-mt">${rule}</div>` : ''}</section>`;
@@ -193,6 +209,6 @@ function footHtml(draft, look) {
  * @param {Look} look
  */
 export const windowHtml = (draft, look) => `${headHtml(draft, look)}
-  <div class="im-cols"><div class="im-main">${itemsHtml(draft, look)}${agentHtml(draft, look)}${reviewersHtml(draft, look)}${workspaceHtml(draft)}</div>
+  <div class="im-cols"><div class="im-main">${itemsHtml(draft, look)}${builderHtml(draft, look)}${reviewersHtml(draft, look)}${workspaceHtml(draft)}</div>
   <aside class="im-aside"><section class="im-sec"><h4>Run plan</h4><div class="im-flow">${flowHtml(draft, look.names)}</div></section>${limitsHtml(draft, look)}</aside></div>
   ${footHtml(draft, look)}`;

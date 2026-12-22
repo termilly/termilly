@@ -1,73 +1,76 @@
 // @ts-check
-// Settings › Teams: the agent teams there are, as tabs, and the one picked, to change (js/teamform.js), with Save and
-// Cancel only while it differs from what's saved. A team is a set of roles and belongs to no workspace; it's picked when
-// a run starts (js/teamstart.js).
+// Settings › Teams: two tabs. Teams shows the team picked, to change (js/teamstab.js); Team members shows the saved
+// members a team is made of, each changed once for every team it's in (js/memberstab.js). A team belongs to no
+// workspace; it's picked when a run starts (js/teamstart.js). Leaving a tab, a team or a member with changes that
+// aren't saved asks first (js/teamswitch.js).
 
 import { on, EVENTS } from '../store.js';
-import { escapeHtml, ICONS } from '../ui.js';
 import { targetOf } from '../dom.js';
-import { teams, loadTeams } from '../teamstate.js';
-import { editTeam, isEditing, editedId, hasChanges, stopEditing, drawForm, inputForm, clickForm, duplicateShown, deleteShown, refreshModels, mayRedraw } from '../teamform.js';
-import { switchTeam } from '../teamswitch.js';
-import { showMenu } from '../popups.js';
+import { loadTeams } from '../teamstate.js';
+import { codexModels } from '../codexmodels.js';
+import { hasChanges, stopEditing, editTeam, mayRedraw } from '../teamform.js';
+import { memberHasChanges, rereadMember, mayRedrawMember, editMember, shownMember } from '../memberform.js';
+import { mayLeave, TEAM_DRAFT, MEMBER_DRAFT } from '../teamswitch.js';
 import { TEAM_ICON } from '../teamviews.js';
 import { savedGoals, loadSavedGoals, deleteSavedGoal } from '../savedgoals.js';
-import { savedGoalsHtml, savedGoalsClick, deleteClicked, isRenaming, savedGoalsTyped, NAME_FIELD } from '../savedgoalslist.js';
+import { savedGoalsClick, deleteClicked, isRenaming, savedGoalsTyped, NAME_FIELD } from '../savedgoalslist.js';
 import { confirmDialog } from '../dialogs.js';
 import { showToast, TOAST } from '../toasts.js';
+import { tabsHtml, openTab, setTab, TEAMS_TAB } from '../teamtabs.js';
+import { teamsTabHtml, drawTeamsTab, clickTeamsTab, typedInTeamsTab, askNewTeam } from '../teamstab.js';
+import { membersTabHtml, drawMembersTab, clickMembersTab, typedInMembersTab, openNewMenu } from '../memberstab.js';
 import { SECTION, body, redrawIfShowing } from './page.js';
 
 /** The section's own part of the page. */
 const ROOT = '.set-teams';
-/** Where the picked team's form is drawn. */
-const FORM_PLACE = '.tm-form-place';
-/** Save and Cancel, at the window's foot. */
-const SAVE_BAR = '.tm-save-bar';
-
-/** The team shown last, picked again after a save. */
-let lastId = '';
-
-/** A team to pick. @param {import('../teamstate.js').TeamDefinition} t */
-const teamHtml = t => `<button class="tm-tab${t.id === editedId() ? ' on' : ''}" data-tm-edit="${escapeHtml(t.id)}">${escapeHtml(t.name)}</button>`;
-
-const saveBarHtml = () => `<div class="tm-save-bar"${hasChanges() ? '' : ' hidden'}><div><span>Unsaved changes</span><button class="btn" data-tm-cancel>Cancel</button><button class="btn primary" data-tm-save>Save team</button></div></div>`;
-
-/** Shows Save and Cancel while there's something to save, in place, so the caret stays where it is. */
-function showSaveBar() {
-  const bar = /** @type {HTMLElement | null} */ (body.querySelector(SAVE_BAR));
-  if (bar) bar.hidden = !hasChanges();
-}
 
 const redrawTeams = () => redrawIfShowing(SECTION.teams);
 
-/** What's done to a whole team. @param {HTMLElement} button */
-const openTeamMenu = button => showMenu([
-  { label: 'Duplicate', icon: ICONS.copy, action: () => { duplicateShown(); redrawTeams(); } },
-  { label: 'Delete', icon: ICONS.trash, danger: true, action: () => { deleteShown().then(deleted => { if (deleted) redrawTeams(); }); } },
-], button);
+/** Drops what wasn't saved on a tab that's left: Don't save was picked, or there was nothing. @param {string} tab */
+function dropDraft(tab) {
+  if (tab === TEAMS_TAB.teams) stopEditing(); // the team shown last is picked again (js/teamstab.js)
+  else editMember(shownMember()?.id || null);
+}
 
 /**
- * A team is always being shown: the one being made or changed, else the one shown last, else the first. None until the
- * host's teams are in, so the first thing shown isn't a new team.
+ * Opens a tab once what's shown on this one may go, then does `then` there.
+ * @param {string} tab
+ * @param {() => void} [then]
  */
-function pickOne() {
-  if (isEditing() || !teams.loaded) return;
-  editTeam(teams.list.some(t => t.id === lastId) ? lastId : teams.list[0]?.id ?? '');
+async function showTab(tab, then = () => {}) {
+  if (tab !== openTab()) {
+    if (!await mayLeave(openTab() === TEAMS_TAB.teams ? TEAM_DRAFT : MEMBER_DRAFT)) return;
+    dropDraft(openTab());
+    setTab(tab);
+  }
+  then();
+  redrawTeams();
 }
 
-/** The form of the picked team, in its place. @param {ParentNode} root */
-function drawPicked(root) {
-  const place = /** @type {HTMLElement | null} */ (root.querySelector(FORM_PLACE));
-  if (!place) return;
-  pickOne();
-  lastId = editedId() ?? lastId;
-  drawForm(place);
+/** What the Teams tab asks of the page. */
+const TEAMS_PAGE = Object.freeze({ redraw: redrawTeams, editMember: (/** @type {string} */ id) => void showTab(TEAMS_TAB.members, () => editMember(id)) });
+/** What the Team members tab asks of the page. */
+const MEMBERS_PAGE = Object.freeze({
+  redraw: redrawTeams,
+  showTeam: (/** @type {string} */ id) => void showTab(TEAMS_TAB.teams, () => {
+    stopEditing();
+    editTeam(id);
+  }),
+});
+
+/** New team or New member, as the open tab has it. @param {HTMLElement} button */
+async function make(button) {
+  if (openTab() === TEAMS_TAB.members) return openNewMenu(button, redrawTeams);
+  if (!await mayLeave(TEAM_DRAFT)) return;
+  stopEditing();
+  await askNewTeam(redrawTeams);
 }
 
-/** The teams and the saved goals under them. */
+/** The teams, the members and the saved goals. */
 function loadAll() {
   loadTeams();
   loadSavedGoals();
+  codexModels(); // asked now, so Codex's models are in by the time a member's list opens
 }
 
 /** The note when a saved goal couldn't be changed. @param {string} why */
@@ -80,44 +83,40 @@ async function confirmDelete(id) {
   deleteSavedGoal(id).catch(e => failed(e.message));
 }
 
-/** @param {HTMLElement} field */
+/** A click on the Teams tab: a saved goal's, else the team's. @param {HTMLElement} target */
+function clickTeams(target) {
+  const goalId = deleteClicked(target);
+  if (goalId) void confirmDelete(goalId);
+  else if (!savedGoalsClick(target, { redraw: redrawTeams, failed })) clickTeamsTab(target, TEAMS_PAGE);
+}
+
+/** Typing or picking in the open tab. @param {HTMLElement} field */
 function typed(field) {
-  inputForm(field);
-  showSaveBar();
+  if (openTab() === TEAMS_TAB.members) typedInMembersTab(field, redrawTeams);
+  else typedInTeamsTab(field, body);
 }
 
 /** @type {import('./page.js').Section} */
 const TEAMS = {
   id: SECTION.teams,
   label: 'Teams', icon: TEAM_ICON,
-  html() {
-    pickOne();
-    return `<div class="set-teams">
-      <div class="tm-team-list">${teams.list.map(teamHtml).join('')}<button class="tm-add-member" data-tm-edit="">${ICONS.plus}New team</button></div>
-      <div class="tm-form-place"></div>
-      ${savedGoalsHtml(savedGoals.list, teams.list)}${saveBarHtml()}</div>`;
-  },
+  html: () => `<div class="set-teams">${tabsHtml()}${openTab() === TEAMS_TAB.members ? membersTabHtml() : teamsTabHtml()}</div>`,
   refresh: loadAll,
   opened: loadAll,
   drawn(root) {
-    drawPicked(root);
+    if (openTab() === TEAMS_TAB.members) return drawMembersTab(root, redrawTeams);
+    drawTeamsTab(root);
     /** @type {HTMLInputElement | null} */ (root.querySelector(NAME_FIELD))?.select();
   },
   click(e) {
     const target = targetOf(e);
     if (!target.closest(ROOT)) return false;
-    const goalId = deleteClicked(target);
-    if (goalId) void confirmDelete(goalId);
-    if (goalId || savedGoalsClick(target, { redraw: redrawTeams, failed })) return true;
-    const pick = /** @type {HTMLElement | null} */ (target.closest('.tm-team-list [data-tm-edit]'));
-    if (pick) {
-      const id = pick.dataset.tmEdit ?? '';
-      if (id !== editedId()) void switchTeam(id, redrawTeams);
-      return true;
-    }
-    const more = /** @type {HTMLElement | null} */ (target.closest('[data-tm-more]'));
-    if (more) openTeamMenu(more);
-    else clickForm(target).then(changed => { if (changed) redrawTeams(); });
+    const tab = /** @type {HTMLElement | null} */ (target.closest('[data-tm-tab]'));
+    const button = /** @type {HTMLElement | null} */ (target.closest('[data-tm-make]'));
+    if (tab) void showTab(tab.dataset.tmTab ?? TEAMS_TAB.teams);
+    else if (button) void make(button);
+    else if (openTab() === TEAMS_TAB.members) clickMembersTab(target, MEMBERS_PAGE);
+    else clickTeams(target);
     return true;
   },
   input(e) {
@@ -132,22 +131,20 @@ const TEAMS = {
   },
 };
 
-// The teams changed on the host (one saved or deleted here, or by another window): the team shown is read again as
-// it's saved now, unless it has changes of its own, which stay (and aren't drawn over while one is being typed in).
 // The saved goals came or changed: the list is drawn again, unless a name is being typed.
 on(EVENTS.savedGoals, () => {
   if (!isRenaming() && body.querySelector(ROOT)) redrawIfShowing(SECTION.teams);
 });
+// The teams or members changed on the host (saved or deleted here, or by another window): the team and member shown are
+// read again as they're saved now, unless they have changes of their own, which stay (and aren't drawn over while one
+// is being typed in). Also while another section shows: they're read anew when this one opens.
 on(EVENTS.teams, () => {
-  if (!hasChanges()) stopEditing(); // also while another section shows: it's read anew when this one opens
+  if (!hasChanges()) stopEditing();
+  if (!memberHasChanges()) rereadMember();
   const root = body.querySelector(ROOT);
-  if (!root || !mayRedraw(root.contains(document.activeElement))) return;
-  redrawIfShowing(SECTION.teams);
-});
-// Codex's models came in: the team shown lists them in place, so nothing typed or open is drawn over.
-on(EVENTS.planChanged, () => {
-  const place = /** @type {HTMLElement | null} */ (body.querySelector(FORM_PLACE));
-  if (place && isEditing()) refreshModels(place);
+  if (!root) return;
+  const inside = root.contains(document.activeElement);
+  if (openTab() === TEAMS_TAB.members ? mayRedrawMember(inside) : mayRedraw(inside)) redrawIfShowing(SECTION.teams);
 });
 
 export default TEAMS;

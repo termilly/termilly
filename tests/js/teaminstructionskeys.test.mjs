@@ -16,7 +16,9 @@ const js = '../../src/Termilly.Desktop/wwwroot/js/';
 await import(`${js}settings.js`);
 const { layer, body, page, SECTION } = await import(`${js}settings/page.js`);
 const { teams } = await import(`${js}teamstate.js`);
-const form = await import(`${js}teamform.js`);
+const form = await import(`${js}memberform.js`);
+const { membersViewHtml } = await import(`${js}memberformview.js`);
+const { setTab, TEAMS_TAB } = await import(`${js}teamtabs.js`);
 
 /** Presses a key on the focused element; true when nothing cancelled it, so the browser would click the button. */
 function press(key, target) {
@@ -42,15 +44,16 @@ function contractRow() {
 }
 
 test('Enter and Space open and close Termilly\'s part, and the row keeps focus', async () => {
-  const builder = { role: 'builder', agent: 'claude', model: '', starts: 'one per task' };
+  const builder = { id: 'm1', name: 'Coder', role: 'builder', agent: 'claude', model: '', effort: '', starts: 'task' };
   Object.assign(teams, {
-    list: [{ id: 'mine', name: 'Mine', members: [builder], asks: { plan: true, land: true, goal: true } }],
+    list: [], members: [builder],
     roles: [{ role: 'builder', current: { version: 1, release: '1.11.0', text: 'Ours.' }, earlier: [], termilly: 'You are a builder.' }],
     loaded: true,
   });
   layer.hidden = false;
   page.current = SECTION.teams;
-  form.editTeam('mine');
+  setTab(TEAMS_TAB.members);
+  form.editMember('m1');
   const head = contractRow();
   globalThis.document.activeElement = head;
   body.innerHTML = 'as drawn'; // a redraw would replace this, and the focused row with it
@@ -65,10 +68,9 @@ test('Enter and Space open and close Termilly\'s part, and the row keeps focus',
   }
 });
 
-test('the row is a button, closed when the editor opens', async () => {
-  await form.clickForm(/** @type {any} */ ({ closest: s => (s === '[data-tm-instr]' ? { dataset: { tmInstr: '0' } } : null) }));
-  const main = { innerHTML: '', querySelectorAll: () => [] };
-  form.drawForm(/** @type {any} */ (main));
-  assert.match(main.innerHTML, /<button type="button" class="tm-contract-head" data-tm-contract aria-expanded="false">/);
-  assert.match(main.innerHTML, /class="tm-contract-body" hidden><p>You are a builder\.<\/p>/);
+test('the row is a button, folded when another member is shown', async () => {
+  form.editMember('m1');
+  const html = membersViewHtml(form.shownMember(), { isNew: false, using: [] });
+  assert.match(html, /<button type="button" class="tm-contract-head" data-tm-contract aria-expanded="false">/);
+  assert.match(html, /class="tm-contract-body" hidden><p>You are a builder\.<\/p>/);
 });

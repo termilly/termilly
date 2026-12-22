@@ -1,6 +1,5 @@
-/* Settings › Teams: House rules, and a member's instructions under its row (js/teaminstructions.js). */
-.tm-mem-row.open { border-radius: 8px 8px 0 0; background: color-mix(in srgb, var(--hover) 55%, transparent); }
-.tm-instr-cell { display: flex; min-width: 0; }
+/* Settings › Teams › Team members: a member's instructions (js/teaminstructions.js), and Settings › Agents' guides, which
+   look the same (js/settings/agentguides.js). */
 .tm-instr { display: flex; flex: 1; align-items: center; gap: 5px; min-width: 0; height: 28px; padding: 0 8px; border-radius: 7px; color: var(--muted); }
 .tm-instr:is(:hover, .open, :focus-visible) { background: var(--hover); }
 .tm-instr .tm-caret { opacity: 0; }
@@ -37,14 +36,8 @@
 .tm-diff .add { color: var(--ok); }
 .tm-notice-btns { display: flex; flex: none; gap: 6px; }
 
-/* Specialists: a name where our members have a role, and fields of their own in the editor. */
-.tm-spec { display: flex; flex-direction: column; min-width: 0; padding: 2px 8px; color: var(--text-strong); font-size: 13px; font-weight: 400; line-height: 1.25; }
-.tm-spec .tm-spec-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.tm-spec small { color: var(--muted); font-size: 11px; font-weight: 400; }
+/* Specialists: what starts them, said in words. */
 .tm-spec-starts { padding: 0 8px; color: var(--muted); }
-.tm-spec-fields { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.4fr); gap: 10px; align-items: start; }
-.tm-no-plan { margin: 0; }
-.tm-no-plan[hidden] { display: none; }
 /* The files Import lists. */
 .popover.tm-import { display: flex; flex-direction: column; width: 360px; max-height: min(420px, calc(100vh - 32px)); padding: 6px; }
 .tm-imp-head { display: flex; flex: none; flex-direction: column; padding: 6px 8px 8px; color: var(--text-strong); font-size: 13px; font-weight: 600; }

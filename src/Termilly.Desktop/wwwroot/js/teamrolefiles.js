@@ -1,5 +1,5 @@
 // @ts-check
-// Import .md and Export .md in a member's editor (js/teaminstructions.js). The host reads, lists and writes the files
+// Import .md and Export .md beside a member's instructions (js/teaminstructions.js). The host reads, lists and writes the files
 // (Features/RoleFiles.cs). A file's model is only offered. Export sends the form's instructions, never anything added
 // to them for a run.
 
@@ -19,9 +19,6 @@ import { modelChoices } from './teamfields.js';
 const IMPORT_HEAD = 'Import instructions';
 const IMPORT_SUB = 'From this computer and the team\'s last folder';
 const NOTHING_TO_EXPORT = 'Write instructions first.';
-
-/** The editor open under a member's row. */
-export const EDITOR = '.tm-editor';
 
 /** The model each member's imported file named, till it's taken. @type {WeakMap<TeamMemberSpec, string>} */
 const offered = new WeakMap();
@@ -121,16 +118,16 @@ async function exportRole(m, teamId) {
  * A click on Import, Export or the offered model. Null: the click was for something else. Else whether the member
  * changed.
  * @param {HTMLElement} target
- * @param {{ id: string, members: TeamMemberSpec[] }} team the team being edited
+ * @param {TeamMemberSpec} member the member being edited
+ * @param {string} teamId a team it's in, whose last folder Import lists too ('' for none: the last run's)
  * @param {TypeInstructions} type
  * @returns {Promise<boolean> | null}
  */
-export function clickRoleFiles(target, team, type) {
+export function clickRoleFiles(target, member, teamId, type) {
   const button = /** @type {HTMLElement | null} */ (target.closest('[data-tm-import], [data-tm-export], [data-tm-use-model]'));
   if (!button) return null;
-  const member = team.members[Number(/** @type {HTMLElement} */ (button.closest(EDITOR)).dataset.row)];
-  if (button.matches('[data-tm-import]')) return importRole(button, member, team.id, type);
-  if (button.matches('[data-tm-export]')) return exportRole(member, team.id).then(() => false);
+  if (button.matches('[data-tm-import]')) return importRole(button, member, teamId, type);
+  if (button.matches('[data-tm-export]')) return exportRole(member, teamId).then(() => false);
   member.model = offered.get(member) ?? member.model;
   offered.delete(member);
   return Promise.resolve(true);

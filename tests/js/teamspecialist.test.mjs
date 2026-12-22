@@ -1,12 +1,14 @@
-// Tests for specialists in Settings › Teams (js/teamspecialist.js, js/teamform.js): added with empty instructions and a
-// Yours chip, no Reset or Default changed, Termilly's part following Works as, a refused save opening on its field, and
-// the line a team without a plan shows. Run with: node --test tests/js/teamspecialist.test.mjs
+// Tests for specialists in Settings › Teams (js/teamspecialist.js, js/memberform.js, js/teamform.js): made from New
+// member with empty instructions and a Yours chip, no Reset or Default changed, Termilly's part following Works as, a
+// refused save focusing its field, and what a team without a plan says. Run with: node --test tests/js/teamspecialist.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { sentToHost, made } from './domstub.mjs';
 
 const js = '../../src/Termilly.Desktop/wwwroot/js/';
-const form = await import(`${js}teamform.js`);
+const form = await import(`${js}memberform.js`);
+const teamForm = await import(`${js}teamform.js`);
+const { membersViewHtml } = await import(`${js}memberformview.js`);
 const { teams } = await import(`${js}teamstate.js`);
 const { receiveFromHost } = await import(`${js}host.js`);
 const { membersInWords } = await import(`${js}teammembers.js`);
@@ -14,142 +16,110 @@ const { teamLineHtml } = await import(`${js}teamstartadd.js`);
 
 const member = (role, extra = {}) => ({ role, agent: 'claude', model: '', starts: 'task', ...extra });
 const docs = (extra = {}) => member('builder', { instructions: 'Write docs.', specialist: { name: 'Docs writer', files: ['docs/**'] }, ...extra });
-const US = [member('orchestrator'), member('builder')];
+const saved = (id, name, extra) => ({ id, name, effort: '', ...extra });
+const role = name => ({ role: name, current: { version: 1, release: '1.12.0', text: 'Ours.' }, earlier: [], termilly: `You are a ${name}.` });
+Object.assign(teams, { list: [], members: [], roles: [role('orchestrator'), role('builder'), role('reviewer')], loaded: true });
 
-function shown(members) {
-  const role = name => ({ role: name, current: { version: 1, release: '1.12.0', text: 'Ours.' }, earlier: [], termilly: `You are a ${name}.` });
-  const team = { id: `t${Math.random()}`, name: 'Mine', members, asks: { plan: true, land: true, goal: true }, buildersAtOnce: 1, costLimit: 1, sleepAfterMinutes: 1 };
-  Object.assign(teams, { list: [team], roles: [role('orchestrator'), role('builder'), role('reviewer')], loaded: true });
-  form.stopEditing();
-  form.editTeam(team.id);
+const draw = () => membersViewHtml(form.shownMember(), { isNew: form.isNewMember(), using: form.teamsOfShown() });
+function newOne() {
+  form.newMember(form.MEMBER_KIND.specialist);
   return draw();
 }
-const focused = [];
-function draw() {
-  const main = { innerHTML: '', querySelectorAll: () => [], querySelector: sel => ({ focus: () => focused.push(sel) }) };
-  form.drawForm(/** @type {any} */ (main));
-  return main.innerHTML;
+function showSaved(m) {
+  teams.members = [m];
+  form.editMember(m.id);
+  return draw();
 }
-const on = (selector, dataset = {}) => ({ closest: s => (s === selector ? { dataset, closest: () => ({ dataset: { row: '2' } }) } : null), dataset: {} });
-const click = async target => { await form.clickForm(/** @type {any} */ (target)); return draw(); };
-function type(cls, value, row) {
-  const rowEl = { dataset: { row: String(row) }, querySelector: () => null, closest: () => null };
-  form.inputForm(/** @type {any} */ ({ value, dataset: {}, classList: { contains: c => c === cls }, closest: s => (s === '[data-row]' ? rowEl : null) }));
-}
-const sent = () => sentToHost.findLast(m => m.type === 'teams:save');
+const on = (selector, dataset = {}) => ({ closest: s => (s === selector ? { dataset } : null), dataset: {} });
+const click = async target => { await form.clickMember(/** @type {any} */ (target)); return draw(); };
+const field = (value, extra) => ({ value, dataset: {}, classList: { contains: () => false }, matches: () => false, ...extra });
+const typeField = (name, value) => form.inputMember(/** @type {any} */ (field(value, { dataset: { mfField: name } })), null);
+const typeClass = (cls, value) => form.inputMember(/** @type {any} */ (field(value, { classList: { contains: c => c === cls }, matches: () => true })), null);
+const sent = () => sentToHost.findLast(m => m.type === 'members:save');
 
-test('Add specialist opens an empty one with a Yours chip, no Reset and no Default changed', async () => {
-  shown([...US]);
-  const html = await click(on('[data-tm-add-specialist]'));
-  assert.ok(html.includes('class="tm-editor" data-row="2"'));
+test('New member › Specialist is empty, with a Yours chip, no Reset and no Default changed', () => {
+  const html = newOne();
   assert.match(html, /tm-instr-chip edited">Yours</);
-  assert.match(html, /tm-instructions" rows="5" spellcheck="false">\n<\/textarea>/);
+  assert.match(html, /data-mf-field="instructions" aria-label="Instructions" rows="3" spellcheck="false">\n<\/textarea>/);
   assert.ok(!html.includes('data-tm-reset') && !html.includes('tm-notice'));
-  assert.ok(html.includes('<small>a Builder</small>') && html.includes('Tasks given to it'));
+  assert.ok(html.includes('data-tm-works="builder" class="on"') && html.includes('Tasks given to it'));
+  assert.ok(html.includes('<h3>New member</h3>') && html.includes('Save member'));
 });
 
 test('an imported one is called by its file', () => {
-  assert.match(shown([...US, docs({ specialist: { name: 'Docs writer', importedFrom: 'docs-writer.md' } })]), />docs-writer\.md</);
+  assert.match(showSaved(saved('s1', 'Docs writer', docs({ specialist: { name: 'Docs writer', importedFrom: 'docs-writer.md' } }))), />docs-writer\.md</);
 });
 
-test('its fields are saved with it', async () => {
-  shown([...US]);
-  await click(on('[data-tm-add-specialist]'));
-  type('tm-spec-name', 'Docs writer', 2);
-  type('tm-spec-when', 'Docs pages', 2);
-  type('tm-spec-files', 'docs/**, README.md,', 2);
-  type('tm-instructions', 'Ours.', 2);
+test('its fields are saved with it, the name as the member\'s', async () => {
+  newOne();
+  typeField('name', 'Docs writer');
+  typeClass('tm-spec-when', 'Docs pages');
+  typeClass('tm-spec-files', 'docs/**, README.md,');
+  typeField('instructions', 'Ours.');
   sentToHost.length = 0;
-  await click(on('[data-tm-save]'));
-  const saved = sent().team.members[2];
-  assert.equal(saved.instructions, 'Ours.');
-  assert.deepEqual(saved.specialist, { name: 'Docs writer', when: 'Docs pages', files: ['docs/**', 'README.md'] });
+  await click(on('[data-mf-save]'));
+  const { member: m } = sent();
+  assert.deepEqual([m.id, m.name, m.instructions], ['', 'Docs writer', 'Ours.']);
+  assert.deepEqual(m.specialist, { name: 'Docs writer', when: 'Docs pages', files: ['docs/**', 'README.md'] });
 });
 
-test('Termilly\'s part, the files field and what starts it follow Works as', async () => {
-  shown([...US, docs()]);
-  let html = await click(on('[data-tm-instr]', { tmInstr: '2' }));
-  assert.ok(html.includes('You are a builder.') && html.includes('Files it may change'));
-  assert.match(html, /data-tm-contract aria-expanded="false"/);
+test('Termilly\'s part, the files field, what starts it and Reviews every task follow Works as', async () => {
+  let html = showSaved(saved('s1', 'Docs writer', docs()));
+  assert.ok(html.includes('You are a builder.') && html.includes('Files it may change') && !html.includes('data-tm-every'));
   html = await click(on('[data-tm-works]', { tmWorks: 'reviewer' }));
   assert.ok(html.includes('You are a reviewer.') && !html.includes('Files it may change'));
-  assert.ok(html.includes('<small>a Reviewer</small>') && html.includes('Commits it\'s given'));
+  assert.ok(html.includes('Commits it\'s given'));
+  assert.match(html, /role="switch" aria-checked="false" data-tm-every/);
+  html = await click(on('[data-tm-every]'));
+  assert.match(html, /aria-checked="true" data-tm-every/);
+  sentToHost.length = 0;
+  await click(on('[data-mf-save]'));
+  assert.deepEqual([sent().member.role, sent().member.starts, sent().member.specialist.everyTask], ['reviewer', 'commit', true]);
 });
 
 /** Saves, and returns the host's refusal of that save, to be delivered when the test likes. */
-async function refusedSave(row, field, error) {
+async function refusedSave(fieldName) {
   // The stub's remove() leaves a note where it is, and the cap on notes would wait for it to go for ever.
   for (const el of made) el.children.length = 0;
-  await click(on('[data-tm-save]'));
+  await click(on('[data-mf-save]'));
   const { requestId } = sent();
   return async () => {
-    receiveFromHost({ type: 'team:done', requestId, error, refused: { row, field } });
+    receiveFromHost({ type: 'team:done', requestId, error: 'Refused.', refused: { row: 0, field: fieldName } });
     await new Promise(setImmediate);
-    focused.length = 0;
   };
 }
-const named = (name, instructions = 'Write docs.') => docs({ instructions, specialist: { name } });
-const REFUSALS = [
-  { what: 'a blank name', members: [named('')], row: 2, field: 'name', cls: 'tm-spec-name' },
-  { what: 'blank instructions', members: [named('Docs writer', ' ')], row: 2, field: 'instructions', cls: 'tm-instructions' },
-  { what: 'a name used twice', members: [named('Docs writer'), named('docs writer')], row: 3, field: 'name', cls: 'tm-spec-name' },
-];
 
-for (const { what, members, row, field, cls } of REFUSALS) {
-  test(`a save refused for ${what} opens that specialist on its field`, async () => {
-    shown([...US, ...members]);
-    type('tm-spec-when', 'x', 2);
-    await (await refusedSave(row, field, 'Refused.'))();
-    assert.equal(/class="tm-editor" data-row="(\d+)"/.exec(draw())?.[1], String(row));
-    assert.deepEqual(focused, [`.tm-editor[data-row="${row}"] .${cls}`]);
+for (const fieldName of ['name', 'instructions']) {
+  test(`a save refused for its ${fieldName} focuses that field, once`, async () => {
+    newOne();
+    typeClass('tm-spec-when', 'x');
+    const answer = await refusedSave(fieldName);
+    assert.equal(form.mayRedrawMember(true), false);
+    await answer();
+    assert.equal(form.mayRedrawMember(true), true);
+    const focused = [];
+    form.focusRefused(/** @type {any} */ ({ querySelector: s => ({ focus: () => focused.push(s) }) }));
+    assert.deepEqual(focused, [`[data-mf-field="${fieldName}"]`]);
+    assert.equal(form.mayRedrawMember(true), false);
   });
 }
 
-test('a late refusal follows its specialist when a row above is removed', async () => {
-  shown([...US, named('A'), named(''), named('C')]);
-  type('tm-spec-when', 'x', 2);
-  const answer = await refusedSave(3, 'name', 'Refused.');
-  await click(on('[data-tm-remove]', { tmRemove: '2' }));
-  await answer();
-  assert.equal(/class="tm-editor" data-row="(\d+)"/.exec(draw())?.[1], '2');
-  assert.deepEqual(focused, ['.tm-editor[data-row="2"] .tm-spec-name']);
-});
-
-test('a late refusal of a specialist that was removed opens nothing', async () => {
-  shown([...US, named('A'), named(''), named('C')]);
-  type('tm-spec-when', 'x', 2);
-  const answer = await refusedSave(3, 'name', 'Refused.');
-  await click(on('[data-tm-remove]', { tmRemove: '3' }));
-  await answer();
-  assert.equal(/class="tm-editor"/.test(draw()), false);
-  assert.deepEqual(focused, []);
-});
-
-test('a refusal is drawn even with the keyboard in the form, once', async () => {
-  shown([...US, named('')]);
-  type('tm-spec-when', 'x', 2);
-  const answer = await refusedSave(2, 'name', 'Refused.');
-  assert.equal(form.mayRedraw(true), false);
-  await answer();
-  assert.equal(form.mayRedraw(true), true);
-  draw();
-  assert.equal(form.mayRedraw(true), false);
-});
-
-test('a specialist is not the Builder a team needs', async () => {
-  shown([member('orchestrator'), docs()]);
+test('a specialist is not the Builder a team needs, and without an Orchestrator the team says it gets no tasks', () => {
+  teams.members = [saved('o', 'Planner', member('orchestrator')), saved('s', 'Docs writer', docs()), saved('b', 'Coder', member('builder'))];
+  const team = { id: 't', name: 'Mine', asks: { plan: true, land: true, goal: true }, buildersAtOnce: 1, costLimit: 1, sleepAfterMinutes: 1,
+    members: [{ ...member('orchestrator'), member: 'o' }, { ...docs(), member: 's' }] };
+  teams.list = [team];
+  teamForm.editTeam('t');
   sentToHost.length = 0;
-  await click(on('[data-tm-save]'));
-  assert.equal(sent(), undefined);
-});
-
-test('without an Orchestrator the form says specialists get no tasks, and keeps them', () => {
-  const line = html => /data-tm-nospec( hidden)?>/.exec(html)?.[1] ?? '';
-  const html = shown([member('builder'), docs()]);
-  assert.equal(line(html), '');
-  assert.ok(html.includes('Docs writer'));
-  assert.equal(line(shown([...US, docs()])), ' hidden');
-  assert.equal(line(shown([member('builder')])), ' hidden');
+  void teamForm.saveShown();
+  assert.equal(sentToHost.find(m => m.type === 'teams:save'), undefined);
+  const main = { innerHTML: '', querySelectorAll: () => [] };
+  teamForm.drawForm(/** @type {any} */ (main));
+  assert.ok(!main.innerHTML.includes('tm-no-plan'));
+  teamForm.removeLine(0);
+  teamForm.addMembers(['b']);
+  teamForm.drawForm(/** @type {any} */ (main));
+  assert.ok(main.innerHTML.includes('tm-no-plan') && main.innerHTML.includes('Docs writer'));
 });
 
 test('the members in words use a specialist\'s name', () => {

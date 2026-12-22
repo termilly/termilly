@@ -219,11 +219,12 @@ const finishAgain = task => ` When you finish, call the termilly MCP tool finish
  * @param {Loop} loop
  * @param {TodoTask} task
  * @param {string} [focus] what this reviewer looks at first
+ * @param {string} [rules] what it was told as the team member it is
  */
-function promptForReview(loop, task, focus) {
+function promptForReview(loop, task, focus, rules) {
   const asked = loop.asked ? `. The user sent it back, saying: ${loop.asked.words}` : '';
   const files = filesWords(pathsFor(task, loop.place));
-  return reviewPrompt(`${taskWords(task, loop.plan, loop)}${asked}${files}`, agentKind(loop.plan.by).name, loop.reply, loop.before, focus);
+  return reviewPrompt(`${taskWords(task, loop.plan, loop)}${asked}${files}`, agentKind(loop.plan.by).name, loop.reply, loop.before, focus, rules);
 }
 
 /** What each reviewer going now was to look at first, by its run. @type {Map<string, string>} */
@@ -239,8 +240,8 @@ function startReviews(loop) {
   loop.round += 1;
   loop.before = loop.reviews.filter(r => !r.agrees);
   loop.reviews = [];
-  for (const { agent, model, effort, focus } of crewOf(loop.plan)) {
-    const prompt = promptForReview(loop, found.task, focus);
+  for (const { agent, model, effort, focus, rules } of crewOf(loop.plan)) {
+    const prompt = promptForReview(loop, found.task, focus, rules);
     const run = runHidden({ taskId: loop.taskId, line: loop.line, step: loop.step, role: ROLE.review, kind: agent, place: loop.place, prompt, reads: readsFor(found.task, loop.place), model, effort });
     loop.waiting.add(run);
     if (focus) focuses.set(run, focus);

@@ -3,7 +3,7 @@
 // does with the setup shown. Pure (tests/js/implementwords.test.mjs).
 
 import { ALLOW, FINISH, RUN } from './todoplan.js';
-import { FOCUS, START, atOnceOf } from './implementsetup.js';
+import { START, atOnceOf } from './implementsetup.js';
 
 /** @typedef {import('./implementsetup.js').Setup} Setup */
 /** @typedef {import('./implementsetup.js').AgentPick} AgentPick */
@@ -25,15 +25,16 @@ import { FOCUS, START, atOnceOf } from './implementsetup.js';
 
 /**
  * The names the words need, from what's installed and known.
- * @typedef {{ agent: (kind: string) => string, model: (pick: AgentPick) => string, startAt: (start: string) => string }} Names
- *   model: '' for its own; startAt: the time a start is at
+ * @typedef {{ agent: (kind: string) => string, model: (pick: AgentPick) => string, member: (pick: AgentPick) => string, startAt: (start: string) => string }} Names
+ *   model: '' for its own; member: the team member's name, '' when it isn't one; startAt: the time a start is at
  */
+
+/** The work stage's title. */
+const IMPLEMENT = 'Implement';
 
 /** What a segment, a menu and a stage draw. */
 export const STAGE_ICON = Object.freeze({ wait: 'clock', branch: 'branch', work: 'code', check: 'tick', review: 'eye', done: 'tick' });
 
-/** @type {Choices} */
-export const FOCUS_CHOICES = Object.freeze(Object.values(FOCUS).map(focus => /** @type {const} */ ([focus, focus || 'General review'])));
 /** @type {Choices} */
 export const PASS_CHOICES = Object.freeze([['', 'All must agree'], ['1', 'One is enough']]);
 /** @type {Choices} */
@@ -42,6 +43,9 @@ export const RUN_CHOICES = Object.freeze([[RUN.terminal, 'New terminal'], [RUN.s
 const ALLOW_CHOICES = Object.freeze([[ALLOW.ask, 'Ask me'], [ALLOW.edits, 'Allow edits'], [ALLOW.all, 'Allow everything']]);
 /** @type {Choices} */
 const FINISH_CHOICES = Object.freeze([[FINISH.leave, 'Leave the changes'], [FINISH.commit, 'Commit'], [FINISH.pr, 'Open a pull request']]);
+
+/** An effort as it's shown: its word, capitalised; 'Default' for the model's own. @param {string} effort */
+export const effortName = effort => (effort ? effort.charAt(0).toUpperCase() + effort.slice(1) : 'Default');
 
 /** @param {Choices} choices @param {string} value */
 export const labelIn = (choices, value) => choices.find(([v]) => v === value)?.[1] ?? value;
@@ -65,8 +69,8 @@ export const startChoices = (names, resets) => [
   [START.now, 'Start now'], ...(resets ? [/** @type {const} */ ([START.reset, `After the limit resets, ${names.startAt(START.reset)}`])] : []), [START.night, names.startAt(START.night)],
 ];
 
-/** An agent as a row names it: its model, else its own name. @param {AgentPick} pick @param {Names} names */
-const shortName = (pick, names) => names.model(pick) || names.agent(pick.agent);
+/** An agent as a row names it: the member it is, else its model, else its own name. @param {AgentPick} pick @param {Names} names */
+const shortName = (pick, names) => names.member(pick) || names.model(pick) || names.agent(pick.agent);
 /** An agent with its model. @param {AgentPick} pick @param {Names} names */
 export const longName = (pick, names) => [names.agent(pick.agent), names.model(pick)].filter(Boolean).join(' · ');
 
@@ -90,9 +94,17 @@ function placeStage(draft) {
 /** @param {Draft} draft @param {Names} names @returns {Stage} */
 function workStage(draft, names) {
   const { setup, source, items } = draft;
-  const who = source.many ? [...new Set(items.map(item => shortName(item.by ?? setup.by, names)))].join(' + ') : longName(setup.by, names);
-  return { icon: STAGE_ICON.work, title: 'Implement', says: who };
+  if (source.many) return { icon: STAGE_ICON.work, title: IMPLEMENT, says: [...new Set(items.map(item => shortName(item.by ?? setup.by, names)))].join(' + ') };
+  if (setup.by.member === '') return { icon: STAGE_ICON.work, title: IMPLEMENT, says: NO_BUILDER };
+  const name = names.member(setup.by);
+  return { icon: STAGE_ICON.work, title: name ? `${IMPLEMENT} · ${name}` : IMPLEMENT, says: longName(setup.by, names) };
 }
+
+/** The work stage while no builder is picked. */
+export const NO_BUILDER = 'No builder yet';
+
+/** A reviewer's stage. @param {AgentPick} pick @param {Names} names @returns {Stage} */
+const reviewStage = (pick, names) => ({ icon: STAGE_ICON.review, title: `Review · ${shortName(pick, names)}`, says: longName(pick, names) });
 
 /** What becomes of it, for one and for each of several. */
 const HANDED = Object.freeze({
@@ -112,7 +124,7 @@ export function stagesOf(draft, names) {
   return [
     ...waitStage(draft, names), ...placeStage(draft), workStage(draft, names),
     ...(check ? [{ icon: STAGE_ICON.check, title: 'Check', says: check }] : []),
-    ...(setup.reviewers.length ? [{ icon: STAGE_ICON.review, title: 'Review & fix', says: setup.reviewers.map(r => shortName(r, names)).join(' + ') }] : []),
+    ...setup.reviewers.map(r => reviewStage(r, names)),
     { icon: STAGE_ICON.done, title: 'Hand off to you', says: /** @type {Record<string, string>} */ (draft.source.many ? HANDED.each : HANDED.one)[setup.finish] },
   ];
 }

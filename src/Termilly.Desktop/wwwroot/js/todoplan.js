@@ -138,12 +138,14 @@ export const VERDICT_ASK = ` End your reply with one last line, exactly '${VERDI
  * @param {string} reply what that agent said it did
  * @param {AgentReview[]} [before] what this review's earlier round found, when it's a later one
  * @param {string} [focus] what this reviewer looks at first; all of it when empty
+ * @param {string} [rules] what this reviewer was told to do as the team member it is
  */
-export function reviewPrompt(task, by, reply, before = [], focus = '') {
+export function reviewPrompt(task, by, reply, before = [], focus = '', rules = '') {
   const earlier = before.length ? ` In the round before, the review found this, which ${by} says it fixed: ${quoted(before.map(r => r.text).join(' '))}` : '';
   return `Review work another agent (${by}) just did in this folder on this task: '${oneLine(task)}'. ${by} says: ${quoted(reply) || '(nothing)'}${earlier}`
     + ' Look at what changed (git status and git diff, when this is a git repository) and read the files it touched. Check that the task is done and done right: bugs, things left out, things broken.'
     + (focus ? ` Look first at this: ${focus.toLowerCase()}.` : '')
+    + (rules.trim() ? ` Your standing instructions: ${oneLine(rules)}` : '')
     + ' Do not change, create or delete any file, and do not wait for answers. Reply with your findings as a numbered list, most important first, each with its file; leave out matters of taste.'
     + VERDICT_ASK;
 }

@@ -55,6 +55,11 @@ interface PlanReviewer {
   agent: string;
   model: string;
   effort: string;
+  /** The team member it is (Settings › Teams › Team members). */
+  member?: string;
+  /** What that member was told besides its task, when the run started. */
+  rules?: string;
+  /** What it looked at first, from before reviewers were members. */
   focus?: string;
 }
 
@@ -63,6 +68,9 @@ interface PlanMore {
   /** The model and effort of the agent doing the work; its own when empty. */
   model?: string;
   effort?: string;
+  /** The team member doing the work, and what it was told besides its task when the run started. */
+  member?: string;
+  rules?: string;
   /** The reviewers in full, with several of one agent or the one doing the work among them; the plan's `reviewers` are their kinds. */
   crew?: PlanReviewer[];
   /** One reviewer agreeing is enough. */
