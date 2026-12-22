@@ -81,12 +81,16 @@ class ImplementWindow {
   /** What the window shows better once it's known: the models' names and efforts, and whether the repository is on GitHub. */
   async #learn() {
     const { source } = this.draft;
-    const models = Promise.all(pickableAgents().map(async kind => this.#models.set(kind, await modelsOf(kind).catch(() => []))));
-    const gitHub = source.git && source.gitHub === undefined ? gitHubOf(source.folder).then(status => { source.gitHub = status.available; }) : null;
-    await models;
-    this.draw();
-    if (!gitHub) return;
-    await gitHub;
+    const models = pickableAgents().map(async kind => {
+      this.#models.set(kind, await modelsOf(kind).catch(() => []));
+      // One agent can be slow to say: only the one shown waits for its own.
+      if (kind === this.draft.setup.by.agent) this.draw();
+    });
+    const gitHub = source.git && source.gitHub === undefined ? gitHubOf(source.folder).then(status => {
+      source.gitHub = status.available;
+      this.draw();
+    }) : null;
+    await Promise.all([...models, gitHub]);
     this.draw();
   }
 
@@ -146,12 +150,14 @@ class ImplementWindow {
     const top = dialog.querySelector(MAIN)?.scrollTop ?? 0;
     const active = /** @type {HTMLElement | null} */ (dialog.ownerDocument.activeElement);
     const held = active && dialog.contains(active) ? { ...active.dataset } : null;
+    const caret = held?.text ? /** @type {HTMLInputElement} */ (active).selectionStart : null;
     dialog.innerHTML = windowHtml(draft, this.#look());
     find(dialog, MAIN).scrollTop = top;
     if (!held) return;
     const same = /** @type {HTMLElement[]} */ ([...dialog.querySelectorAll('[data-im], [data-text]')])
       .find(el => el.dataset.im === held.im && el.dataset.at === held.at && el.dataset.by === held.by && el.dataset.text === held.text);
     same?.focus();
+    if (caret !== null) /** @type {HTMLInputElement | undefined} */ (same)?.setSelectionRange(caret, caret);
   }
 
   /** Changes the setup and draws. @param {Partial<Setup>} change */
@@ -392,8 +398,8 @@ class ImplementWindow {
     return {
       ref: source.ref, together, setup: setupIn(setup), parts: source.many ? [] : parts.map(part => ({ title: part.title.trim(), by: part.by })), note,
       items: draft.items.map((item, i) => ({ task: tasks[i], branch: alone && !eachOf(draft) ? branch.trim() : item.branch, state: 'waiting', ...(item.line === undefined ? {} : { line: item.line }), ...(item.by ? { by: item.by } : {}) })),
-      // An issue's comments are a file of its task; what else a task has, the agent gets unless it's unticked.
-      gets: source.issues ? null : [...gets], folder: source.folder, root: source.git ? source.folder : '',
+      // An issue's comments are a file of its task. A task's agent gets all there is by then, unless something was unticked.
+      gets: source.issues || (gets.size === source.gets.length && draft.items[0].line === undefined) ? null : [...gets], folder: source.folder, root: source.git ? source.folder : '',
       startAt: setup.start === START.now ? null : (setup.start === START.reset ? resetAt(setup.by) : null) ?? nightAt(Date.now()),
     };
   }
