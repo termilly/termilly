@@ -20,7 +20,9 @@ import { runHolding, runHoldingTask } from './todolock.js';
  * @typedef {{ kind: string, state: string, text: string, detail: string }} FinishStep
  * @typedef {{ steps: FinishStep[], ended: boolean, undone: boolean, mergeCommit: string | null, pullRequestUrl?: string | null }} RunFinish
  * @typedef {{ role: string, agent: string, model: string, starts: string, instructions?: string | null, defaultVersion?: number | null,
- *   specialist?: Specialist | null, effort?: string }} TeamMemberSpec
+ *   specialist?: Specialist | null, effort?: string, member?: string | null }} TeamMemberSpec member: the saved member it is (only starts is the team's)
+ * @typedef {{ id: string, name: string, role: string, agent: string, model: string, effort: string, starts: string, instructions?: string | null,
+ *   defaultVersion?: number | null, specialist?: Specialist | null }} TeamMember saved once (Settings › Teams › Team members), picked by teams and Implement
  * @typedef {{ name: string, when?: string, files?: string[] | null, importedFrom?: string | null, everyTask?: boolean }} Specialist everyTask: it reviews every task, planned or not
  * @typedef {{ oneIsEnough?: boolean, atEnd?: boolean, mostRounds?: number }} ReviewRules
  * @typedef {{ title: string, details?: string, who?: string | null }} PlannedStep who: the specialist that does it
@@ -56,6 +58,7 @@ export const teams = {
   /** @type {TeamDefinition[]} */ list: [],
   /** @type {TeamRun[]} */ runs: [],
   /** Per role: our default instructions and Termilly's part of the brief (Teams/TeamDefaults.cs). @type {RoleTexts[]} */ roles: [],
+  /** The team members, saved once (Teams/TeamMembers.cs). @type {TeamMember[]} */ members: [],
   loaded: false,
 };
 
@@ -195,6 +198,7 @@ onHost(HOST.teamsState, m => {
   teams.list = /** @type {TeamDefinition[]} */ (m.teams);
   teams.runs = /** @type {TeamRun[]} */ (m.runs);
   teams.roles = /** @type {RoleTexts[]} */ (m.roles);
+  teams.members = /** @type {TeamMember[]} */ (m.members ?? []);
   teams.loaded = true;
   teams.runs.forEach(keepWorkspace);
   emit(EVENTS.teams);
@@ -288,3 +292,12 @@ export const saveTeam = team => request(requestId => send(PAGE.teamsSave, { requ
 
 /** Deletes a team; resolves once it's written, or rejects with why not. @param {string} id */
 export const deleteTeam = id => request(requestId => send(PAGE.teamsDelete, { requestId, id }));
+
+/** Adds or saves a team member; every team it's in has the change. @param {TeamMember} member */
+export const saveMember = member => request(requestId => send(PAGE.membersSave, { requestId, member }));
+
+/** Deletes a team member and takes it out of its teams. @param {string} id */
+export const deleteMember = id => request(requestId => send(PAGE.membersDelete, { requestId, id }));
+
+/** A saved member by id. @param {string | null | undefined} id */
+export const memberById = id => teams.members.find(m => m.id === id);

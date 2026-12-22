@@ -14,6 +14,15 @@ internal static class TeamRoles
     /// <summary>Makes mock-ups for a design task; you pick one.</summary>
     public const string Designer = "designer";
     public static readonly string[] All = [Orchestrator, Builder, Reviewer, Designer];
+
+    /// <summary>A role as a run and the page name it.</summary>
+    public static string NameOf(string role) => role switch
+    {
+        Orchestrator => "Orchestrator",
+        Reviewer => "Reviewer",
+        Designer => "Designer",
+        _ => "Builder",
+    };
 }
 
 /// <summary>When Termilly starts a member.</summary>

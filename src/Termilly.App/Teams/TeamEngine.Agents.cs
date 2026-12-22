@@ -156,7 +156,7 @@ internal sealed partial class TeamEngine
         }
         var specialists = run.Members.Where(m => m.Specialist).Select(m => m.Name).ToList();
         return specialists.FirstOrDefault(n => string.Equals(n, who, StringComparison.OrdinalIgnoreCase))
-            ?? throw new TeamRuleException($"\"{who}\" can't be given a task. who is one of: {string.Join(", ", [RoleName(TeamRoles.Builder), .. specialists])}.");
+            ?? throw new TeamRuleException($"\"{who}\" can't be given a task. who is one of: {string.Join(", ", [TeamRoles.NameOf(TeamRoles.Builder), .. specialists])}.");
     }
 
     /// <summary>
@@ -261,7 +261,7 @@ internal sealed partial class TeamEngine
 
     /// <summary>The teams there are, for an agent asked to use one.</summary>
     public string TeamList() => string.Join('\n', teams.All().Select(t =>
-        $"{t.Name} (id {t.Id}): {string.Join(", ", t.Members.Select(m => $"{m.Specialist?.Name ?? RoleName(m.Role)} on {m.Agent}"))}"));
+        $"{t.Name} (id {t.Id}): {string.Join(", ", t.Members.Select(m => $"{m.Specialist?.Name ?? TeamRoles.NameOf(m.Role)} on {m.Agent}"))}"));
 
     /// <summary>
     /// An agent asked to have a team do something: a run on the goal in its folder, belonging to a new To do task in the
@@ -377,7 +377,7 @@ internal sealed partial class TeamEngine
                 }
                 if (role is not null && member.Role != role)
                 {
-                    throw new TeamRuleException($"Only the {RoleName(role)} does that.");
+                    throw new TeamRuleException($"Only the {TeamRoles.NameOf(role)} does that.");
                 }
                 var result = call(run, member);
                 Save(run);

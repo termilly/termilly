@@ -124,6 +124,8 @@ export const PAGE = Object.freeze({
   layoutImport: 'layout:import',
   layoutProbe: 'layout:probe',
   limitsRefresh: 'limits:refresh',
+  membersDelete: 'members:delete',
+  membersSave: 'members:save',
   memoryMeasure: 'memory:measure',
   menuState: 'menu:state',
   notepadOpen: 'notepad:open',
@@ -592,6 +594,8 @@ export const HOST = Object.freeze({
 /** @typedef {{  }} Page_layoutImport */
 /** @typedef {{ requestId?: string|null, dir?: string|null }} Page_layoutProbe */
 /** @typedef {{ agent?: string|null }} Page_limitsRefresh */
+/** @typedef {{ id?: string, requestId?: string }} Page_membersDelete */
+/** @typedef {{ member?: any|null, requestId?: string }} Page_membersSave */
 /** @typedef {{  }} Page_memoryMeasure */
 /** @typedef {{ canChange?: boolean, canSplit?: boolean, canSelect?: boolean }} Page_menuState */
 /** @typedef {{ requestId?: string|null, path?: string|null }} Page_notepadOpen */
@@ -905,7 +909,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ requestId: string, run: string|null, error: string|null }} Host_teamStarted */
 /** @typedef {{ pane: string }} Host_teamStillAsks */
 /** @typedef {{ pane: string, text: string }} Host_teamType */
-/** @typedef {{ teams: Array<any>, runs: Array<any>, roles: Array<any> }} Host_teamsState */
+/** @typedef {{ teams: Array<any>, runs: Array<any>, roles: Array<any>, members: Array<any> }} Host_teamsState */
 /** @typedef {{ id: string, code: string }} Host_testEval */
 /** @typedef {{ id: string, data: string }} Host_tmuxData */
 /** @typedef {{ id: string, code: number }} Host_tmuxExit_0 */
@@ -1059,6 +1063,8 @@ export const HOST = Object.freeze({
  *   'layout:import': Page_layoutImport,
  *   'layout:probe': Page_layoutProbe,
  *   'limits:refresh': Page_limitsRefresh,
+ *   'members:delete': Page_membersDelete,
+ *   'members:save': Page_membersSave,
  *   'memory:measure': Page_memoryMeasure,
  *   'menu:state': Page_menuState,
  *   'notepad:open': Page_notepadOpen,

@@ -39,11 +39,13 @@ internal sealed class TeamAgentListener(TeamEngine engine) : IAgentListener
 /// Agent teams' page messages: teams saved and deleted, runs started, what you do in them, and the members'
 /// terminals opening and closing. A tick every half minute moves questions to you, reminds and puts idle members to sleep.
 /// </summary>
-internal sealed class TeamsHandler(PageChannel page, TeamEngine engine, ITeamDefinitions teams, TeamDefaults defaults, TeamChecks checks) : IMessageHandler, IStartable, IDisposable
+internal sealed class TeamsHandler(PageChannel page, TeamEngine engine, ITeamDefinitions teams, ITeamMembers members, TeamDefaults defaults, TeamChecks checks) : IMessageHandler, IStartable, IDisposable
 {
     private static readonly TimeSpan TickEvery = TimeSpan.FromSeconds(30);
     /// <summary>Why a save with no team in it wasn't written.</summary>
     private const string NoTeam = "No team to save.";
+    /// <summary>Why a save with no member in it wasn't written.</summary>
+    private const string NoMember = "No member to save.";
     private Timer? _timer;
     /// <summary>Whether the runs carried on after this start yet: once, when the page first asks for them.</summary>
     private int _carriedOn;
@@ -64,6 +66,8 @@ internal sealed class TeamsHandler(PageChannel page, TeamEngine engine, ITeamDef
         });
         router.On<FromPage.TeamSave>(m => WriteTeams(m.RequestId, () => teams.Save(m.Team ?? throw new TeamRuleException(NoTeam))));
         router.On<FromPage.TeamDelete>(m => WriteTeams(m.RequestId, () => teams.Delete(m.Id)));
+        router.On<FromPage.MemberSave>(m => WriteTeams(m.RequestId, () => members.SaveMember(m.Member ?? throw new TeamRuleException(NoMember))));
+        router.On<FromPage.MemberDelete>(m => WriteTeams(m.RequestId, () => members.DeleteMember(m.Id)));
         router.On<FromPage.TeamStart>(m => Task.Run(() =>
         {
             try
@@ -88,7 +92,7 @@ internal sealed class TeamsHandler(PageChannel page, TeamEngine engine, ITeamDef
         router.On<FromPage.TeamMemberClosed>(m => engine.PaneClosed(m.Pane));
     }
 
-    private void SendState() => page.Post(new ToPage.TeamsState(engine.Teams(), engine.Runs(), defaults.ForPage()));
+    private void SendState() => page.Post(new ToPage.TeamsState(engine.Teams(), engine.Runs(), defaults.ForPage(), members.Members()));
 
     /// <summary>
     /// A team saved or deleted: the page gets the teams as they are, then whether the write went through, so it says

@@ -9,8 +9,10 @@ namespace Termilly.Desktop.Teams;
 /// <param name="Instructions">What you wrote for it; null: ours.</param>
 /// <param name="DefaultVersion">The version of our default your instructions were made from.</param>
 /// <param name="Effort">How hard its model thinks; empty: its own.</param>
+/// <param name="Member">The saved member (Settings › Teams › Team members) the line is; its details are that member's, only Starts is the team's.</param>
 internal sealed record TeamMemberSpec(
-    string Role, string Agent, string Model, string Starts, string? Instructions = null, int? DefaultVersion = null, Specialist? Specialist = null, string Effort = "");
+    string Role, string Agent, string Model, string Starts, string? Instructions = null, int? DefaultVersion = null, Specialist? Specialist = null, string Effort = "",
+    string? Member = null);
 
 /// <summary>How a run's reviewers decide, as Implement's window sets it; a team without it: every reviewer approves each task.</summary>
 /// <param name="OneIsEnough">A task passes once one reviewer approves it, and goes back only when all of them sent it back.</param>

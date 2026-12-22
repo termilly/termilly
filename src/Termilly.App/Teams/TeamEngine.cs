@@ -310,7 +310,7 @@ internal sealed partial class TeamEngine(
             }
             else if (members.All(m => m.Role != spec.Role))
             {
-                members.Add(new RunMember { Id = spec.Role, Role = spec.Role, Agent = spec.Agent, Model = spec.Model, Effort = spec.Effort, Name = RoleName(spec.Role), Shown = shown });
+                members.Add(new RunMember { Id = spec.Role, Role = spec.Role, Agent = spec.Agent, Model = spec.Model, Effort = spec.Effort, Name = TeamRoles.NameOf(spec.Role), Shown = shown });
             }
         }
         // Only a plan gives a specialist a task, or its being on every task.
@@ -318,14 +318,6 @@ internal sealed partial class TeamEngine(
             new RunMember { Id = $"s{i + 1}", Role = spec.Role, Agent = spec.Agent, Model = spec.Model, Effort = spec.Effort, Name = spec.Specialist!.Name, Specialist = true, Shown = shown }));
         return members;
     }
-
-    private static string RoleName(string role) => role switch
-    {
-        TeamRoles.Orchestrator => "Orchestrator",
-        TeamRoles.Reviewer => "Reviewer",
-        TeamRoles.Designer => "Designer",
-        _ => "Builder",
-    };
 
     /// <summary>A run's name: the goal's first line, cut short; without the colon a To do task's title has before its description.</summary>
     internal static string NameOf(string goal)

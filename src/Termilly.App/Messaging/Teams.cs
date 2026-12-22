@@ -71,6 +71,18 @@ internal static partial class FromPage
         public static string Type => "teams:save";
     }
 
+    /// <summary>Adds a team member, or saves changes to one; the answer is <see cref="ToPage.TeamDone"/>.</summary>
+    internal sealed record MemberSave(TeamMember? Member = null, string RequestId = "") : IPageMessage
+    {
+        public static string Type => "members:save";
+    }
+
+    /// <summary>Deletes a team member and takes it out of its teams; the answer is <see cref="ToPage.TeamDone"/>.</summary>
+    internal sealed record MemberDelete(string Id = "", string RequestId = "") : IPageMessage
+    {
+        public static string Type => "members:delete";
+    }
+
     /// <summary>Deletes a team; the answer is <see cref="ToPage.TeamDone"/>.</summary>
     internal sealed record TeamDelete(string Id = "", string RequestId = "") : IPageMessage
     {
@@ -132,7 +144,7 @@ internal static partial class FromPage
 
 internal static partial class ToPage
 {
-    internal sealed record TeamsState(IReadOnlyList<TeamDefinition> Teams, IReadOnlyList<TeamRun> Runs, IReadOnlyList<RoleTexts> Roles) : IHostMessage
+    internal sealed record TeamsState(IReadOnlyList<TeamDefinition> Teams, IReadOnlyList<TeamRun> Runs, IReadOnlyList<RoleTexts> Roles, IReadOnlyList<TeamMember> Members) : IHostMessage
     {
         public static string Type => "teams:state";
     }
