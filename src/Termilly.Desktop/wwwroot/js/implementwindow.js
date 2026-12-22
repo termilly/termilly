@@ -24,7 +24,7 @@ import { AS, FOCUS, LIMIT, LIMITS, LIMIT_NAMES, PRESET, PRESET_NAMES, SPLIT, STA
 import {
   AS_CHOICES, FOCUS_CHOICES, PASS_CHOICES, RUN_CHOICES, WHEN_CHOICES, allowChoices, countWords, eachOf, finishChoices, hasTree, splitChoices, startChoices,
 } from './implementwords.js';
-import { afterReset, isTonight, nightAt, unpriced } from './implementqueue.js';
+import { afterReset, isTonight, nightAt } from './implementqueue.js';
 import { AT, DO, MENU, TEXT, flowHtml, windowHtml } from './implementhtml.js';
 import { MENU_CLASS, openNotes, openPresets } from './implementmenus.js';
 import { gone, sourceOfIssues, sourceOfTasks } from './implementsource.js';
@@ -104,7 +104,8 @@ class ImplementWindow {
     const there = { agents: agentsFor(source.ref), reviewers: crewAt(source.ref), teams: teams.list.map(t => t.id) };
     const setup = fitSetup(presetSetup(id, listSetup(source), state.todo.presets ?? []), there);
     // A preset's limit that couldn't stop its agents would only say it does.
-    if (unpriced([setup.by, ...setup.reviewers].map(pick => pick.agent), saysCost).length) delete setup.limits[LIMIT.cost];
+    setup.limits = { ...setup.limits };
+    for (const name of LIMIT_NAMES) if (silentOn(name, [setup.by, ...setup.reviewers], setup.run)) delete setup.limits[name];
     return settle(setup, this.#where(setup.by, source));
   }
 
@@ -123,16 +124,16 @@ class ImplementWindow {
     return this.#models.get(agent)?.find(m => m.id === model)?.efforts ?? [];
   }
 
-  /** The agents set up here that don't say what they cost. */
-  #unpriced() {
+  /** The first agent set up here that doesn't say what a limit counts, so it couldn't stop it. @param {LimitName} name */
+  #silentOn(name) {
     const { setup, items, parts } = this.draft;
     const members = teams.list.find(t => t.id === setup.team)?.members ?? [];
-    return unpriced([setup.by, ...setup.reviewers, ...members, ...items.flatMap(item => item.by ?? []), ...(setup.split === SPLIT.mine ? parts.map(part => part.by) : [])].map(pick => pick.agent), saysCost);
+    return silentOn(name, [setup.by, ...setup.reviewers, ...members, ...items.flatMap(item => item.by ?? []), ...(setup.split === SPLIT.mine ? parts.map(part => part.by) : [])], setup.run);
   }
 
-  /** The limits that can be set: one on the cost only where every agent says it. */
+  /** The limits that can be set: those every agent here can be held to. */
   #limits() {
-    return this.#unpriced().length ? LIMIT_NAMES.filter(name => name !== LIMIT.cost) : LIMIT_NAMES;
+    return LIMIT_NAMES.filter(name => !this.#silentOn(name));
   }
 
   #presetName() {
@@ -371,8 +372,10 @@ class ImplementWindow {
     const { setup, source, parts, items, branch } = this.draft;
     if (source.git && (hasTree(setup) || (source.many && setup.as === AS.one)) && !eachOf(this.draft) && !branch.trim()) return 'Enter a branch name';
     if (setup.split === SPLIT.mine && !source.many && parts.some(part => !part.title.trim())) return 'Name every subtask';
-    const [noCost] = setup.limits.cost ? this.#unpriced() : [];
-    if (noCost) return `${agentKind(noCost).name} doesn’t say what it costs. Remove the cost limit`;
+    for (const name of LIMIT_NAMES.filter(limit => setup.limits[limit])) {
+      const agent = this.#silentOn(name);
+      if (agent) return `${agentKind(agent).name} doesn’t report its ${name}. Remove that limit`;
+    }
     return items.length === 1 ? gone(items[0]) : '';
   }
 
@@ -435,8 +438,22 @@ class ImplementWindow {
 
 /** @param {number} at */
 const clock = at => timeOf(new Date(at).toISOString());
-/** Whether an agent says what it costs. @param {string} agent */
-const saysCost = agent => !!agentKind(agent).usage?.statusLine;
+/** Whether an agent says what a limit counts, run that way. @type {Partial<Record<LimitName, (agent: string, run: string) => boolean>>} */
+const SAYS = {
+  [LIMIT.cost]: agent => !!agentKind(agent).usage?.statusLine,
+  [LIMIT.turns]: (agent, run) => run === RUN.silent || !agentKind(agent).usage?.uncounted,
+};
+/**
+ * The first of these agents a limit couldn't stop, as it doesn't say what the limit counts. The one on the cost counts Claude's
+ * alone, as it says, so it holds while any of them says it.
+ * @param {LimitName} name
+ * @param {readonly { agent: string }[]} picks
+ * @param {string} run
+ */
+function silentOn(name, picks, run) {
+  const says = (/** @type {{ agent: string }} */ pick) => SAYS[name]?.(pick.agent, run) ?? true;
+  return name === LIMIT.cost && picks.some(says) ? undefined : picks.find(pick => !says(pick))?.agent;
+}
 /** @param {string} word */
 const capital = word => word.charAt(0).toUpperCase() + word.slice(1);
 /** @param {string} effort */

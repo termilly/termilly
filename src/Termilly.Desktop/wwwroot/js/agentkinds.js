@@ -11,6 +11,7 @@ import { MINUTE_MS } from './util.js';
  * @typedef {object} AgentUsageKind what the status bar shows of a session
  * @property {'claudeUsage' | 'codexUsage' | 'copilotUsage' | 'openCodeUsage'} setting the setting (agents) that shows it
  * @property {boolean} statusLine whether its status line reports its context and cost too
+ * @property {boolean} [uncounted] its record of a session in a terminal doesn't say how many turns it took
  * @property {boolean} cacheWritten whether its figures say what went into the cache
  * @property {string} turns what its figures count: Replies
  *
@@ -144,7 +145,7 @@ export const AGENTS = Object.freeze({
     // Its record of a busy session is named by the session's id (agentstatus.js), which --session resumes.
     resume: session => `opencode --session ${session}`, exit: '/exit',
     // Its own export of a session says its model and tokens (OpenCodeUsage.cs); it says no context window.
-    usage: { setting: 'openCodeUsage', statusLine: false, cacheWritten: true, turns: 'Requests' },
+    usage: { setting: 'openCodeUsage', statusLine: false, cacheWritten: true, turns: 'Requests', uncounted: true },
     // opencode run runs it out of sight (opencodecli.js); --prompt starts a session on a prompt (teamagentwords.js).
     unattended: true, takesPrompt: true,
     // It names its sessions itself: the terminal takes that name (taskname.js), as it would Termilly's.

@@ -133,13 +133,6 @@ export function ranOut(job, now, used) {
   return name ? OUT[name](/** @type {number} */ (limits[name])) : '';
 }
 
-/**
- * The agents of these that don't say what they cost, so a limit on it couldn't stop them.
- * @param {readonly string[]} agents
- * @param {(agent: string) => boolean} saysCost
- */
-export const unpriced = (agents, saysCost) => [...new Set(agents)].filter(agent => !saysCost(agent));
-
 /** Whether a job has a limit to look after. @param {Job} job */
 export const hasLimits = job => LIMIT_NAMES.some(name => !!job.setup.limits[name] && name in LIMITS);
 
