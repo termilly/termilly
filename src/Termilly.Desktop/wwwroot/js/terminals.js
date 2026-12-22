@@ -812,6 +812,11 @@ export function holdStart(tab, until) {
   holds.set(tab.id, held);
 }
 
+/** Lets go of a start command that isn't typed yet: what asked for it was stopped. @param {Tab} tab */
+export function dropStart(tab) {
+  startOf(tab).command = null;
+}
+
 /**
  * Sets what a terminal does as its shell starts (any of output, command, resumeSession): from a layout, the API, a
  * reopened terminal, a restart (snapshot.js) or a reconnect.

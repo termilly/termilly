@@ -363,6 +363,17 @@ export function findStep(details, at, text) {
 }
 
 /**
+ * The details with a step ticked that was kept for later, wherever it's now; unchanged when it can't be told which it is.
+ * @param {string | undefined} details
+ * @param {number | undefined} at its line then
+ * @param {string | undefined} text
+ */
+export function tickStep(details = '', at, text) {
+  const step = at === undefined || text === undefined ? undefined : findStep(details, at, text);
+  return step ? tickSub(details, step.at, true) : details;
+}
+
+/**
  * The details with one sub-item ticked or not.
  * @param {string} details
  * @param {number} at its line

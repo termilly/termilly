@@ -125,6 +125,15 @@ test('a limit that runs out while others start lets no more start', async () => 
   assert.equal(sent('schedule:run').length, 3);
 });
 
+test('a limit already used up starts nothing and says so', async () => {
+  setup('a');
+  const spent = jobOf(['a'], { tree: true, limits: { minutes: 5 } }, { startAt: null });
+  meanwhile = () => { state.todo.jobs[0].startedAt = Date.now() - HOUR_MS; };
+  assert.equal(await startJob(spent), 'its 5 minutes are up');
+  await settle();
+  assert.equal(sent('schedule:run').length, 0);
+});
+
 test('a step that moved is still the one started; one that is gone starts nothing', async () => {
   setup('a');
   updateTask(REF, 'a', { details: '[ ] New first\n[ ] The step' });

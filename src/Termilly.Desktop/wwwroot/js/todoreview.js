@@ -15,7 +15,7 @@ import { beforeEnter } from './api.js';
 import { showToast, TOAST } from './toasts.js';
 import { alertReview, alertTask } from './notify.js';
 import { findTask, setStatus, updateTask, workedIn } from './todo.js';
-import { silentPrompt, detailLines, tickSub, statusOf, filesWords, TASK_STATUS, FINISH_LAST, SAY_WHAT } from './todolist.js';
+import { silentPrompt, detailLines, findStep, tickStep, statusOf, filesWords, TASK_STATUS, FINISH_LAST, SAY_WHAT } from './todolist.js';
 import { pathsFor, readsFor } from './todofiles.js';
 import { runHidden, onRunEnded, stopRun, ROLE } from './todorun.js';
 import { STAGE, RUN, FINISH, reviewPrompt, fixPrompt, checkFixPrompt, sendBackPrompt, readReview, crewOf, goesOn, commits } from './todoplan.js';
@@ -33,6 +33,7 @@ import { finishWork } from './todofinish.js';
  * @typedef {object} Loop
  * @property {string} taskId
  * @property {number} [line] the sub-item's line, when Implement is on one
+ * @property {string} [step] its words, as lines move
  * @property {ImplementPlan} plan
  * @property {RunPlace} place
  * @property {string | null} terminal the terminal the work is done in, or null when it's silent
@@ -64,12 +65,12 @@ export const silentBy = kind => `${agentKind(kind).name}, silently`;
  * A task's row line for a prompt: its text, or the step of it Implement is on, what its details say, and what the user added.
  * @param {TodoTask} task
  * @param {ImplementPlan} plan
- * @param {number} [line]
+ * @param {{ line?: number, step?: string }} [on] the step, as it was when it started
  */
-function taskWords(task, plan, line) {
+function taskWords(task, plan, on) {
   const lines = detailLines(task.details);
   const added = plan.note?.trim() ? `. Also asked: ${plan.note.trim()}` : '';
-  const step = line === undefined ? null : lines.find(l => l.at === line);
+  const step = on?.line === undefined ? null : findStep(task.details, on.line, on.step ?? '');
   if (step) return `${step.text} (a step of '${task.text}')${added}`;
   const notes = lines.filter(l => !l.sub).map(l => l.text).join(' ').trim();
   return `${notes ? `${task.text}. Details: ${notes}` : task.text}${added}`;
@@ -91,12 +92,12 @@ function live(loop) {
  * @param {TodoTask} task
  * @param {ImplementPlan} plan
  * @param {RunPlace} place
- * @param {{ line?: number, terminal?: string | null }} [where]
+ * @param {{ line?: number, step?: string, terminal?: string | null }} [where]
  */
-export function watchWork(task, plan, place, { line, terminal = null } = {}) {
+export function watchWork(task, plan, place, { line, step, terminal = null } = {}) {
   loops.delete(task.id);
   if (!goesOn(plan)) return;
-  loops.set(task.id, { taskId: task.id, line, plan, place, terminal, round: 0, reply: '', by: '', reviews: [], before: [], waiting: new Set(), earlier: [], session: null, open: [] });
+  loops.set(task.id, { taskId: task.id, line, step, plan, place, terminal, round: 0, reply: '', by: '', reviews: [], before: [], waiting: new Set(), earlier: [], session: null, open: [] });
 }
 
 /**
@@ -111,10 +112,10 @@ export function implementSilently(ref, task, sub, plan, place) {
   // Its session is kept, for a fix or what the user sends it back with to go on from.
   const { task: told, more } = toldOf(task, plan, sub);
   const run = runHidden({
-    taskId: task.id, line: sub?.at, role: ROLE.work, kind: plan.by, place, prompt: silentPrompt(told, sub, pathsFor(told, place), more), keep: true, reads: readsFor(told, place),
+    taskId: task.id, line: sub?.at, step: sub?.text, role: ROLE.work, kind: plan.by, place, prompt: silentPrompt(told, sub, pathsFor(told, place), more), keep: true, reads: readsFor(told, place),
     model: plan.model, effort: plan.effort, allow: plan.allow,
   });
-  watchWork(task, plan, place, { line: sub?.at });
+  watchWork(task, plan, place, { line: sub?.at, step: sub?.text });
   setStatus(ref, task.id, TASK_STATUS.progress, { run, plan, stage: { what: STAGE.working, round: 0 }, workedIn: workedIn(place) });
 }
 
@@ -198,7 +199,7 @@ function fixCheck(loop, command, output) {
   const found = live(loop);
   if (!found) return true;
   const stage = { what: STAGE.fixing, round: loop.round, check: true };
-  const words = taskWords(found.task, loop.plan, loop.line);
+  const words = taskWords(found.task, loop.plan, loop);
   if (!loop.terminal) {
     fixSilently(loop, found, stage, checkFixPrompt(words, command, output, ''));
     return true;
@@ -222,7 +223,7 @@ const finishAgain = task => ` When you finish, call the termilly MCP tool finish
 function promptForReview(loop, task, focus) {
   const asked = loop.asked ? `. The user sent it back, saying: ${loop.asked.words}` : '';
   const files = filesWords(pathsFor(task, loop.place));
-  return reviewPrompt(`${taskWords(task, loop.plan, loop.line)}${asked}${files}`, agentKind(loop.plan.by).name, loop.reply, loop.before, focus);
+  return reviewPrompt(`${taskWords(task, loop.plan, loop)}${asked}${files}`, agentKind(loop.plan.by).name, loop.reply, loop.before, focus);
 }
 
 /** What each reviewer going now was to look at first, by its run. @type {Map<string, string>} */
@@ -240,7 +241,7 @@ function startReviews(loop) {
   loop.reviews = [];
   for (const { agent, model, effort, focus } of crewOf(loop.plan)) {
     const prompt = promptForReview(loop, found.task, focus);
-    const run = runHidden({ taskId: loop.taskId, line: loop.line, role: ROLE.review, kind: agent, place: loop.place, prompt, reads: readsFor(found.task, loop.place), model, effort });
+    const run = runHidden({ taskId: loop.taskId, line: loop.line, step: loop.step, role: ROLE.review, kind: agent, place: loop.place, prompt, reads: readsFor(found.task, loop.place), model, effort });
     loop.waiting.add(run);
     if (focus) focuses.set(run, focus);
   }
@@ -308,7 +309,7 @@ function startFix(loop, open) {
   if (!found) return true;
   const found_ = open.reduce((sum, r) => sum + (r.count ?? 0), 0);
   const stage = { what: STAGE.fixing, round: loop.round + 1, count: found_ || null };
-  const words = taskWords(found.task, loop.plan, loop.line);
+  const words = taskWords(found.task, loop.plan, loop);
   if (loop.terminal) {
     const tab = state.tabs.get(loop.terminal);
     if (!tab || !runningAgent(tab)) return false;
@@ -331,11 +332,11 @@ function startFix(loop, open) {
  * @param {string} [asks] what it's asked, when that isn't the reviewers' findings or the user's words
  */
 function fixSilently(loop, found, stage, asks) {
-  const words = taskWords(found.task, loop.plan, loop.line);
+  const words = taskWords(found.task, loop.plan, loop);
   const prompt = asks ?? (loop.asked ? sendBackPrompt(words, loop.asked, loop.session ? null : loop.reply, '') : fixPrompt(words, loop.open, ''));
   loop.lastAsk = asks;
   const run = runHidden({
-    taskId: loop.taskId, line: loop.line, role: ROLE.fix, kind: loop.plan.by, place: loop.place, prompt, keep: true, resume: loop.session, reads: readsFor(found.task, loop.place),
+    taskId: loop.taskId, line: loop.line, step: loop.step, role: ROLE.fix, kind: loop.plan.by, place: loop.place, prompt, keep: true, resume: loop.session, reads: readsFor(found.task, loop.place),
     model: loop.plan.model, effort: loop.plan.effort, allow: loop.plan.allow,
   });
   setStatus(found.ref, loop.taskId, TASK_STATUS.progress, { run, plan: loop.plan, stage, sentBack: !!loop.asked && !asks });
@@ -398,7 +399,7 @@ function workEnded(id, run, outcome) {
     return;
   }
   const summary = [result.reply.trim(), result.failed ? result.why : ''].filter(Boolean).join('\n\n');
-  if (run.line !== undefined) updateTask(found.ref, found.task.id, { details: tickSub(found.task.details ?? '', run.line, true) });
+  if (run.line !== undefined) updateTask(found.ref, found.task.id, { details: tickStep(found.task.details, run.line, run.step) });
   if (loop && goesOn(loop.plan)) {
     loop.reply = summary;
     loop.by = silentBy(run.kind);

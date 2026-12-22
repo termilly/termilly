@@ -387,7 +387,7 @@ class ImplementWindow {
     this.draw();
     if (this.#error) return;
     try {
-      this.#error = await startJob(await this.#job());
+      this.#error = capital(await startJob(await this.#job()));
     } catch (e) {
       this.#error = /** @type {Error} */ (e).message;
     }

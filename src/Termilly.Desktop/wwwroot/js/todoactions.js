@@ -28,7 +28,7 @@ import { pathsFor, readsFor } from './todofiles.js';
 import { alertReview } from './notify.js';
 import { teamRunOn } from './teamstate.js';
 import { LIST_KIND, findTask, setStatus, updateTask, workedIn } from './todo.js';
-import { implementPrompt, remotePrompt, linkSub, statusOf, tickSub, TASK_STATUS } from './todolist.js';
+import { implementPrompt, remotePrompt, linkSub, statusOf, tickStep, TASK_STATUS } from './todolist.js';
 
 /** @typedef {import('./todo.js').ListRef} ListRef */
 
@@ -294,20 +294,20 @@ export function implementTask(ref, task, sub, plan = planOf(ref), place = implem
     const start = commandLine(agentWords(asked(remotePrompt(told, sub, more))), PROFILE_ICON.ssh);
     const there = resumeCommand(folder, null);
     agent = newTab({ wsId, profile: profile.id, name, briefed: true, command: there ? `${there} && ${start}` : start });
-    onServer.set(agent.id, { taskId: task.id, line: sub?.at, server: place.server });
+    onServer.set(agent.id, { taskId: task.id, line: sub?.at, step: sub?.text, server: place.server });
   } else {
     const start = asked(implementPrompt(told, sub, pathsFor(told, place), more));
     const words = [...agentWords(start), ...readsToo(plan.by, readsFor(told, place))];
     const variables = agentVariables(start);
     agent = newTab({ wsId, profile: profile.id, cwd: folder, name, briefed: true, command: commandLine(words, profile.shellIcon ?? profile.icon), ...(Object.keys(variables).length ? { env: variables } : {}) });
   }
-  watchWork(task, plan, place, { line: sub?.at, terminal: agent.id });
+  watchWork(task, plan, place, { line: sub?.at, step: sub?.text, terminal: agent.id });
   setStatus(ref, task.id, TASK_STATUS.progress, { terminal: agent.id, plan, stage: { what: STAGE.working, round: 0 }, workedIn: workedIn(place, agent.id) });
   return agent;
 }
 
-/** Tasks whose silent run waits for its snapshot: not started twice meanwhile. @type {Set<string>} */
-const startingSilently = new Set();
+/** Tasks whose silent run waits for its snapshot, each with its own start: not started twice meanwhile. @type {Map<string, symbol>} */
+const startingSilently = new Map();
 /** Calls off a silent start that hasn't begun its run yet. @param {string} taskId */
 export const callOff = taskId => startingSilently.delete(taskId);
 
@@ -329,10 +329,13 @@ export function implement(ref, task, sub, plan = planOf(ref), place = implementP
   if (plan.run === RUN.silent) {
     if (!kept) implementSilently(ref, task, sub, plan, place);
     else {
-      startingSilently.add(task.id);
+      const start = Symbol(task.id);
+      startingSilently.set(task.id, start);
       kept.then(() => {
         // It was called off, or a team run took the task, while its folder was kept.
-        if (!startingSilently.delete(task.id) || teamRunOn(task.id)) return;
+        if (startingSilently.get(task.id) !== start) return;
+        startingSilently.delete(task.id);
+        if (teamRunOn(task.id)) return;
         implementSilently(ref, task, sub, plan, place);
       });
     }
@@ -388,7 +391,7 @@ export function sendTaskBack(ref, task, said) {
 
 /**
  * Implement's terminals on SSH hosts: by terminal, its task, the step's line when it's on one, and the host.
- * @type {Map<string, { taskId: string, line?: number, server: string }>}
+ * @type {Map<string, { taskId: string, line?: number, step?: string, server: string }>}
  */
 const onServer = new Map();
 
@@ -401,7 +404,7 @@ on(EVENTS.agent, /** @param {Tab} tab */ tab => {
   if (!found || found.task.terminal !== tab.id || statusOf(found.task) !== TASK_STATUS.progress) return;
   const summary = (tab.agent.message ?? '').trim();
   const by = `${agentKind(runningAgent(tab) ?? found.task.plan?.by).program} on ${run.server}`;
-  if (run.line !== undefined) updateTask(found.ref, found.task.id, { details: tickSub(found.task.details ?? '', run.line, true) });
+  if (run.line !== undefined) updateTask(found.ref, found.task.id, { details: tickStep(found.task.details, run.line, run.step) });
   if (workDone(found.task, summary, by)) return;
   setStatus(found.ref, found.task.id, TASK_STATUS.review, { plan: found.task.plan, review: { summary, by, kind: found.task.plan?.by, terminal: tab.id } });
   alertReview(found.task, summary.split(/\r?\n/)[0] ?? '', tab);

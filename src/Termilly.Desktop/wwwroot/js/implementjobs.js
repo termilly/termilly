@@ -10,7 +10,7 @@ import { state, on, emit, persist, saveNow, newId, EVENTS } from './store.js';
 import { AGENT_KIND, FINISH_CHANGES, RUN_STATE, TEAM_ACTION } from './constants.js';
 import { showToast, TOAST } from './toasts.js';
 import { findTask, updateTask } from './todo.js';
-import { findStep, statusOf, tickSub, TASK_STATUS } from './todolist.js';
+import { findStep, statusOf, tickStep, TASK_STATUS } from './todolist.js';
 import { implement, implementPlace, implementPlaceIn, implementing, cantImplement, callOff, onHeld, ALREADY_IMPLEMENTING } from './todoactions.js';
 import { onRunLimits } from './todorun.js';
 import { pauseWork } from './todoreview.js';
@@ -29,6 +29,7 @@ import { isAgentWorking, pressInterrupt } from './agentline.js';
 import { costOf } from './cost.js';
 import { planLimits } from './plan.js';
 import { timeOf } from './teamactivity.js';
+import { dropStart } from './terminals.js';
 
 /** @typedef {import('./implementqueue.js').Job} Job */
 /** @typedef {import('./implementqueue.js').JobItem} JobItem */
@@ -48,6 +49,8 @@ const jobs = () => state.todo.jobs ?? [];
 
 /** Started here and not on their task yet: by item, when. @type {WeakMap<JobItem, number>} */
 const startedAt = new WeakMap();
+/** What this Termilly is starting: a start kept from before it isn't, and never got further. @type {WeakSet<JobItem>} */
+const startingHere = new WeakSet();
 /** Jobs whose next tasks are being started now. @type {Set<string>} */
 const pumping = new Set();
 
@@ -118,8 +121,13 @@ async function pump(job) {
   }
 }
 
+/** Which of a job's limits ran out, in words; '' while none did. @param {Job} job */
+const outOf = job => (hasLimits(job) ? ranOut(job, Date.now(), usedOf(job)) : '');
+
 /** @param {Job} job @param {JobItem[]} items */
 async function startThese(job, items) {
+  const out = outOf(job);
+  if (out) throw new Error(out);
   const able = items.filter(item => {
     const task = findTask(item.task)?.task;
     if (task && !task.done && !implementing(task) && !teamRunOn(item.task)) return true;
@@ -130,7 +138,10 @@ async function startThese(job, items) {
     if (job.items.length === 1) throw new Error(ALREADY_IMPLEMENTING);
     return;
   }
-  for (const item of able) item.state = ITEM.starting;
+  for (const item of able) {
+    item.state = ITEM.starting;
+    startingHere.add(item);
+  }
   try {
     if (needsTeam(job.setup, job.together ? able.length : 1)) await startTeam(job, able);
     else await startAgent(job, able[0]);
@@ -161,6 +172,8 @@ async function startAgent(job, item) {
   taskOf(item); // a step that's gone needs no worktree
   const setup = setupFor(job, item);
   const worktree = setup.tree ? await worktreeOf(job, item) : null;
+  const out = outOf(job);
+  if (out) throw new Error(out);
   if (job.paused) {
     item.state = ITEM.waiting; // a limit ran out meanwhile: it goes on in this worktree when it's told to start
     return;
@@ -224,7 +237,8 @@ async function startTeam(job, items) {
   });
   if (!run) throw new Error('The team run didn’t start');
   for (const item of items) Object.assign(item, { run, state: ITEM.going });
-  if (job.paused) return pause(job, job.paused); // a limit ran out while it started
+  const why = job.paused || outOf(job);
+  if (why) return pause(job, why); // a limit ran out while it started
   if (job.items.length === items.length) emit(EVENTS.openRun, run);
 }
 
@@ -248,8 +262,7 @@ function runThrough(job, item) {
   const run = item.run ? runById(item.run) : null;
   if (!run || run.state === RUN_STATE.closed) return;
   const found = findTask(item.task);
-  const step = item.line === undefined ? undefined : findStep(found?.task.details, item.line, item.step ?? '');
-  if (found && step) updateTask(found.ref, item.task, { details: tickSub(found.task.details ?? '', step.at, true) });
+  if (found && item.line !== undefined) updateTask(found.ref, item.task, { details: tickStep(found.task.details, item.line, item.step) });
   const first = job.items.find(other => other.run === item.run) === item;
   if (!first || job.setup.finish !== FINISH.pr || !goalAsk(run)) return;
   teamAction(run.id, TEAM_ACTION.finish, { finish: { ...defaultChoice(run), changes: FINISH_CHANGES.pullRequest } })
@@ -292,7 +305,10 @@ function pause(job, why) {
     if (item.run) continue;
     callOff(item.task);
     pauseWork(item.task, why);
-    for (const tab of tabs) if (isAgentWorking(tab)) void pressInterrupt(tab);
+    for (const tab of tabs) {
+      dropStart(tab); // where it's not even typed yet
+      if (isAgentWorking(tab)) void pressInterrupt(tab);
+    }
   }
   showToast({ text: `Implement is paused: ${why}`, state: TOAST.failed, stay: true });
 }
@@ -307,7 +323,7 @@ function lookAt(job) {
     changed = true;
   }
   // Also while a start that failed holds up the rest: what's going has its limits still.
-  const why = job.items.some(i => i.state === ITEM.going) && hasLimits(job) ? ranOut(job, Date.now(), usedOf(job)) : '';
+  const why = job.items.some(i => i.state === ITEM.going) ? outOf(job) : '';
   if (why) pause(job, why);
   else if (!job.paused && isMissed(job, Date.now())) job.paused = `it was to start at ${clock(/** @type {number} */ (job.startAt))}`;
   else return changed;
@@ -323,7 +339,7 @@ function ready() {
   if (loaded) return true;
   loaded = true;
   // Being started when Termilly closed: it didn't.
-  for (const item of jobs().flatMap(job => job.items)) if (item.state === ITEM.starting) item.state = ITEM.waiting;
+  for (const item of jobs().flatMap(job => job.items)) if (item.state === ITEM.starting && !startingHere.has(item)) item.state = ITEM.waiting;
   return true;
 }
 
