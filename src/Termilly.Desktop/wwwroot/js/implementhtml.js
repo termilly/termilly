@@ -44,7 +44,6 @@ export const MENU = Object.freeze({ pass: 'pass', finish: 'finish', run: 'run', 
 const glyph = d => `<svg viewBox="0 0 16 16">${d}</svg>`;
 /** The window's own icons, on the pixel grid at 16px. */
 const GLYPH = Object.freeze({
-  prompt: glyph('<path d="M3 4l4 4-4 4M8.5 12.5h5"/>'),
   code: glyph('<path d="M5 5L2 8l3 3M11 5l3 3-3 3M9 3.5l-2 9"/>'),
   eye: glyph('<path d="M1.5 8c1.5-3 4-4.5 6.5-4.5S13 5 14.5 8C13 11 10.5 12.5 8 12.5S3 11 1.5 8z"/><circle cx="8" cy="8" r="2"/>'),
   note: glyph('<path d="M2.5 2.5h11v11h-11zM5.5 6.5h5M5.5 9.5h3"/>'),
@@ -190,7 +189,7 @@ function headHtml(draft, { presetName }) {
   const { source, items, note } = draft;
   const more = items.length > 1 ? ` and ${items.length - 1} more` : '';
   const { title } = items[0];
-  return `<header class="im-head"><span class="im-mark">${GLYPH.prompt}</span><div class="im-grow"><div class="im-meta">Implement <span>/</span> ${sourceIcon(draft)} <span class="im-from">${escapeHtml(source.label)}</span> <span>·</span> ${escapeHtml(source.place)}</div><h3 title="${escapeHtml(title)}">${escapeHtml(title)}${more}</h3></div>
+  return `<header class="im-head"><span class="im-mark">${ICONS.play}</span><div class="im-grow"><div class="im-meta">Implement <span>/</span> ${sourceIcon(draft)} <span class="im-from">${escapeHtml(source.label)}</span> <span>·</span> ${escapeHtml(source.place)}</div><h3 title="${escapeHtml(title)}">${escapeHtml(title)}${more}</h3></div>
     ${field(DO.preset, '', escapeHtml(presetName), { className: 'auto', label: 'Preset' })}<button type="button" class="im-quiet" data-im="${DO.notes}" data-at="" data-no-enter>${GLYPH.note}${note ? 'Edit instructions' : 'Instructions'}</button><button type="button" class="im-icon" data-cancel data-no-enter title="Close" aria-label="Close">${ICONS.closeTerminal}</button></header>`;
 }
 

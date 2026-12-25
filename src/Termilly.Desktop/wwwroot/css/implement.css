@@ -13,9 +13,8 @@
 .im-hint b { color: var(--text); font-weight: 400; }
 .im-cap { display: block; margin-bottom: 6px; color: var(--muted); font-size: var(--body-size); }
 
-.im-head { display: flex; flex: none; align-items: center; gap: 14px; padding: 15px 23px; border-bottom: 1px solid var(--border); }
+.im-head { display: flex; flex: none; align-items: center; gap: 14px; padding: 15px 23px 15px 15px; border-bottom: 1px solid var(--border); }
 .im-mark { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: var(--accent-fill); color: var(--accent); }
-.implement .im-mark svg { width: 24px; height: 24px; }
 .im-grow { flex: 1; min-width: 0; }
 .im-meta { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; color: var(--muted); font-size: var(--body-size); white-space: nowrap; }
 .im-meta svg { color: var(--ok); }
