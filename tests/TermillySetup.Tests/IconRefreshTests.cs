@@ -42,4 +42,45 @@ public class IconRefreshTests
             Directory.Delete(root, true);
         }
     }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Recovering_an_update_refreshes_the_icon_only_when_the_old_version_came_back(bool interrupted)
+    {
+        var root = Path.Combine(Path.GetTempPath(), "termilly-icons-" + Guid.NewGuid().ToString("N"));
+        var folders = new UpdateFolders(Path.Combine(root, "Termilly"), dir => File.Exists(Path.Combine(dir, "Termilly.exe")) ? "1.0.0" : null);
+        var exe = Path.Combine(folders.Dir, "Termilly.exe");
+        try
+        {
+            if (!interrupted)
+            {
+                Directory.CreateDirectory(folders.Dir);
+                File.WriteAllText(exe, "new");
+            }
+            else
+            {
+                // Cut off in the middle of the swap: the program folder is gone, the old version waits next to it.
+                Directory.CreateDirectory(folders.Backup);
+                File.WriteAllText(Path.Combine(folders.Backup, "Termilly.exe"), "old");
+            }
+            var cache = new RecordingCache();
+            var askedWithFolder = false;
+
+            SupervisedUpdate.RecoverFolders(folders, new IconRefresh(cache), () =>
+            {
+                askedWithFolder = Directory.Exists(folders.Dir);
+                return false;
+            });
+
+            Assert.Equal(interrupted ? "old" : "new", File.ReadAllText(exe));
+            Assert.Equal(interrupted, askedWithFolder);
+            Assert.Equal(interrupted, cache.Calls.Contains("item " + exe));
+            Assert.Equal(interrupted, cache.Calls.Contains("rebuild"));
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
 }

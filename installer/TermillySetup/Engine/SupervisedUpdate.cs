@@ -82,14 +82,25 @@ internal sealed class SupervisedUpdate(Payload payload, string dir, string scope
     /// <summary>Whatever an earlier update left, settled; the sign-in entry goes only once that worked.</summary>
     private static void Settle(UpdateFolders folders)
     {
-        if (folders.Recover())
-        {
-            Log.Write("an unconfirmed earlier update was rolled back");
-        }
+        RecoverFolders(folders, IconRefresh.OnWindows(), ForAllUsers);
         UpdateRegistry.ShowVersionOf(folders.Dir);
         folders.ForgetConfirmed();
         UpdateRegistry.RemoveRecovery();
     }
+
+    /// <summary>Settles the folders; when that put the old version back, its icon comes back with it.</summary>
+    /// <param name="allUsers">Asked only after the recovery: an install whose folder is missing isn't found.</param>
+    internal static void RecoverFolders(UpdateFolders folders, IconRefresh icons, Func<bool> allUsers)
+    {
+        if (!folders.Recover())
+        {
+            return;
+        }
+        Log.Write("an unconfirmed update was rolled back");
+        icons.RefreshFor(folders.Dir, allUsers());
+    }
+
+    private static bool ForAllUsers() => InstalledTermilly.Find()?.Options.AllUsers ?? false;
 
     /// <summary>The new files in place, the old kept as .old; on any failure the old version is back and started.</summary>
     private bool InstallFiles()
@@ -149,7 +160,7 @@ internal sealed class SupervisedUpdate(Payload payload, string dir, string scope
             _folders.RollBack();
             _folders.Tidy();
             // The new version's icon went into Windows' cache when it was installed; the old one's comes back with it.
-            IconRefresh.OnWindows().RefreshFor(_folders.Dir, InstalledTermilly.Find()?.Options.AllUsers ?? false);
+            IconRefresh.OnWindows().RefreshFor(_folders.Dir, ForAllUsers());
             UpdateRegistry.ShowVersionOf(_folders.Dir);
             UpdateRegistry.RemoveRecovery();
         }
@@ -173,7 +184,7 @@ internal sealed class SupervisedUpdate(Payload payload, string dir, string scope
         }
         try
         {
-            _folders.Recover();
+            RecoverFolders(_folders, IconRefresh.OnWindows(), ForAllUsers);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
