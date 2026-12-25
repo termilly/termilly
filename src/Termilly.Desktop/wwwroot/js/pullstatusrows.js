@@ -6,7 +6,7 @@
 import { escapeHtml } from './ui.js';
 import { smallPixelIconOfRows } from './pixelicon.js';
 import { SETTING_VALUES } from './constants.js';
-import { pullsShown, pullOfTab, pullOfWorkspace, pullsIn } from './pullstatus.js';
+import { pullsShown, pullByKey, pullOfTab, pullOfWorkspace, pullsIn } from './pullstatus.js';
 import { CARD_SIGN, statusOf, statusLine } from './pullstatusrules.js';
 
 /** @typedef {import('./pullstatus.js').SidebarPull} SidebarPull */
@@ -15,6 +15,7 @@ const { sidebarPulls } = SETTING_VALUES;
 /** What a click opens the card of, and the terminal whose row it was on. */
 export const PULL_ATTR = 'data-pull';
 export const PULL_TAB_ATTR = 'data-pull-tab';
+const PULL_ROOT_ATTR = 'data-pull-root';
 
 /** The pull request mark: the sign of one that's ready, and of a closed one (whose number is struck through). */
 const PULL_MARK = smallPixelIconOfRows(['', '.###...#....', '.###..#.....', '.###.#####..', '..#...#..#..', '..#....#.#..', '..#......#..', '..#......#..', '.###....###.', '.###....###.', '.###....###.']);
@@ -41,8 +42,13 @@ const SIGN = Object.freeze({
 /** @param {string} sign one of CARD_SIGN */
 export const signHtml = sign => SIGN[sign] ?? '';
 
+/** The folder its row stands for, as an attribute. @param {SidebarPull} pull */
+export const rootAttribute = pull => `${PULL_ROOT_ATTR}="${escapeHtml(pull.root)}"`;
+/** @param {Element} row */
+export const pullOfRow = row => pullByKey(row.getAttribute(PULL_ATTR) ?? '', row.getAttribute(PULL_ROOT_ATTR) ?? '');
+
 /** @param {SidebarPull} pull @param {string} [tabId] */
-const attributes = (pull, tabId) => `${PULL_ATTR}="${escapeHtml(pull.key)}"${tabId ? ` ${PULL_TAB_ATTR}="${escapeHtml(tabId)}"` : ''} data-pull-status="${statusOf(pull)}" title="${escapeHtml(`#${pull.number} ${pull.title}\n${statusLine(pull)}`)}"`;
+const attributes = (pull, tabId) => `${PULL_ATTR}="${escapeHtml(pull.key)}" ${rootAttribute(pull)}${tabId ? ` ${PULL_TAB_ATTR}="${escapeHtml(tabId)}"` : ''} data-pull-status="${statusOf(pull)}" title="${escapeHtml(`#${pull.number} ${pull.title}\n${statusLine(pull)}`)}"`;
 
 /** B. @param {SidebarPull | null | undefined} pull @param {string} [tabId] */
 const chipHtml = (pull, tabId) => (pull && pullsShown() === sidebarPulls.row

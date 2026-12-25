@@ -33,20 +33,44 @@ internal sealed record GitHubBranchPull(string Root, string Branch, int Number);
 internal sealed record GitHubSidebarPull(int Number, string Title, string State, string Url, string Branch, string Base, string HeadCommit, bool Conflicts, bool MergeUnknown,
     int CheckCount, string? CheckState, IReadOnlyList<GitHubPullCheck> Checks, string? Review, IReadOnlyList<string> Reviewers);
 
+/// <summary>A folder and the repository on GitHub its origin names, in small letters; null for one that isn't there.</summary>
+internal sealed record GitHubFolder(string Root, string? Repo);
+
 internal interface IGitHubBranchPulls
 {
+    /// <summary>Which repository each folder is of now: an origin can change any time, so nothing is kept.</summary>
+    IReadOnlyList<GitHubFolder> Origins(IReadOnlyList<string>? roots);
+
     /// <summary>The user's open pull requests in a repository, and those of some of its branches: one question to GitHub.</summary>
-    GitHubSidebarPulls BranchPulls(string root, IReadOnlyList<FromPage.GitHubPlace>? places);
+    GitHubSidebarPulls BranchPulls(string root, string? repo, IReadOnlyList<FromPage.GitHubPlace>? places);
 }
 
 internal sealed partial class GitHub : IGitHubBranchPulls
 {
     private const string LocalBranches = "refs/heads/";
 
-    public GitHubSidebarPulls BranchPulls(string root, IReadOnlyList<FromPage.GitHubPlace>? places)
+    public IReadOnlyList<GitHubFolder> Origins(IReadOnlyList<string>? roots) => [.. (roots ?? []).Select(root => new GitHubFolder(root, RepoOf(root)))];
+
+    private string? RepoOf(string root)
+    {
+        try
+        {
+            return GitHubOutput.RepoName(GitHubOrigin(git.CheckRoot(root)))?.ToLowerInvariant();
+        }
+        catch (Exception e) when (e is ArgumentException or GitFailedException)
+        {
+            return null; // the folder is gone, has no origin, or one elsewhere
+        }
+    }
+
+    public GitHubSidebarPulls BranchPulls(string root, string? repo, IReadOnlyList<FromPage.GitHubPlace>? places)
     {
         root = git.CheckRoot(root);
         var origin = GitHubOrigin(root);
+        if (!string.Equals(OriginName(origin), repo, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new ArgumentException("This repository's origin changed.");
+        }
         var asked = GitHubBranchPullQuery.Asked(places);
         var json = Checked(root, origin, GitHubBranchPullQuery.Arguments(OriginName(origin), GitHubBranchPullQuery.BranchesOf(asked)), null);
         return GitHubBranchPullQuery.Parse(json, asked, (place, head) => TipOf(place) == head);
@@ -141,7 +165,10 @@ internal static class GitHubBranchPullQuery
         var data = JsonNode.Parse(json)?[GitHubPullQuery.Fields.Data] ?? throw new JsonException("GitHub returned no pull requests.");
         var mine = GitHubPullQuery.Nodes(data[MineField]).Select(Pull).ToList();
         var repository = data[GitHubPullQuery.Fields.Repository];
-        var found = BranchesOf(places).Select((branch, i) => (branch, Pulls: Own(repository?[Alias(OpenField, i)]).Concat(Own(repository?[Alias(NewestField, i)])).ToList()))
+        // The user's own come last, for one that newer forks with a branch of that name kept out of the lists.
+        var ownMine = Own(data[MineField]).ToList();
+        var found = BranchesOf(places).Select((branch, i) => (branch, Pulls: Own(repository?[Alias(OpenField, i)]).Concat(Own(repository?[Alias(NewestField, i)]))
+                .Concat(ownMine.Where(p => p.Branch == branch)).ToList()))
             .ToDictionary(b => b.branch, b => b.Pulls, StringComparer.Ordinal);
         var ofPlaces = places.Select(place => (Place: place, Pull: OfPlace(found[place.Branch], place, stillAt))).Where(p => p.Pull is not null).ToList();
         return new([.. mine.Concat(ofPlaces.Select(p => p.Pull!)).DistinctBy(p => p.Number)], [.. mine.Select(p => p.Number)],

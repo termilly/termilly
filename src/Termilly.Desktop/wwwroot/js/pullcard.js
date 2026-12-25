@@ -17,8 +17,8 @@ import { GIT_TAB } from './gitwindowstate.js';
 import { openMerge, cantMerge } from './gitpullacts.js';
 import { requestAct } from './worktreerequestcard.js';
 import { REQUEST_DO, REQUEST_STATE } from './worktreerequestrules.js';
-import { inOwnWorktree, pullByKey, tabOfPull } from './pullstatus.js';
-import { PULL_ATTR, PULL_TAB_ATTR, signHtml } from './pullstatusrows.js';
+import { inOwnWorktree, isOnPull, pullByKey, tabOfPull } from './pullstatus.js';
+import { PULL_ATTR, PULL_TAB_ATTR, pullOfRow, signHtml } from './pullstatusrows.js';
 import { PULL_ACT, askPrompt, cardLines, firstAct } from './pullstatusrules.js';
 
 /** @typedef {import('./pullstatus.js').SidebarPull} SidebarPull */
@@ -30,8 +30,12 @@ const ACT = Object.freeze({ ...PULL_ACT, open: 'open', gitHub: 'github' });
 /** @param {Tab | null} tab */
 const agentIn = tab => (tab ? runningAgent(tab) : null);
 
-/** @param {SidebarPull} pull @param {Tab | null} tab */
-function cardHtml(pull, tab) {
+/** The card's terminal, unless it went on to another branch or folder since. @param {SidebarPull} pull @param {Tab | null} tab */
+const stillOn = (pull, tab) => (tab && isOnPull(tab, pull) ? tab : null);
+
+/** @param {SidebarPull} pull @param {Tab | null} was */
+function cardHtml(pull, was) {
+  const tab = stillOn(pull, was);
   const kind = agentIn(tab);
   const first = firstAct(pull, { agent: kind ? agentKind(kind).short : null, worktree: !!tab && inOwnWorktree(tab) });
   const lines = cardLines(pull).map(l => `<div class="pull-card-line" data-pull-status="${l.sign}">${signHtml(l.sign)}<span>${escapeHtml(l.text)}</span>${l.end ? `<em title="${escapeHtml(l.end)}">${escapeHtml(l.end)}</em>` : ''}</div>`).join('');
@@ -41,10 +45,11 @@ function cardHtml(pull, tab) {
 }
 
 /** The merge dialog, on the pull request as GitHub has it now. @param {SidebarPull} pull */
-async function merge({ root, number }) {
+async function merge({ root, number, url }) {
   try {
     const now = await askGitHub(PAGE.githubPull, { root, number });
-    const why = cantMerge(now);
+    // The folder's origin changed since: this number is another repository's.
+    const why = now.url === url ? cantMerge(now) : 'This folder is of another repository now';
     if (why) return void toastHere({ text: `#${number} can’t be merged. ${why}.`, state: TOAST.failed });
     if (await openMerge(now, { root, repo: '', defaultBranch: null, branch: null })) emit(EVENTS.gitChanged);
   } catch (e) {
@@ -55,8 +60,9 @@ async function merge({ root, number }) {
 /** Its base pulled, then the worktree's own Clean up dialog. @param {SidebarPull} pull @param {Tab} tab */
 const cleanUp = ({ number, url, base }, tab) => requestAct(tab, REQUEST_DO.pullAndClean, { pr: { number, url, base, state: REQUEST_STATE.merged }, work: null, doc: document });
 
-/** @param {string | undefined} act @param {SidebarPull} pull @param {Tab | null} tab */
-function run(act, pull, tab) {
+/** @param {string | undefined} act @param {SidebarPull} pull @param {Tab | null} was */
+function run(act, pull, was) {
+  const tab = stillOn(pull, was);
   if (act === ACT.gitHub) send(PAGE.openUrl, { url: pull.url });
   else if (act === ACT.open) emit(EVENTS.openGit, { folder: pull.root, show: GIT_TAB.pulls, pull: { number: pull.number, state: pull.state } });
   else if (act === ACT.merge) void merge(pull);
@@ -74,7 +80,7 @@ let card = null;
 function followNews() {
   if (!card || !isOpen(card.el)) return void (card = null);
   const { el, tab } = card;
-  const pull = pullByKey(card.pull.key);
+  const pull = pullByKey(card.pull.key, card.pull.root);
   if (!pull) return void closePopover(el);
   const html = cardHtml(pull, tab);
   card.pull = pull;
@@ -107,9 +113,9 @@ function openCard(pull, tab, anchor) {
  */
 export function onPullClick(e) {
   const from = /** @type {HTMLElement | null} */ (targetOf(e).closest(`[${PULL_ATTR}]`));
-  const pull = from && pullByKey(from.getAttribute(PULL_ATTR) ?? '');
+  const pull = from && pullOfRow(from);
   if (!from || !pull) return !!from;
-  const tab = state.tabs.get(from.getAttribute(PULL_TAB_ATTR) ?? '') ?? tabOfPull(pull.key, t => !!agentIn(t));
+  const tab = state.tabs.get(from.getAttribute(PULL_TAB_ATTR) ?? '') ?? tabOfPull(pull, t => !!agentIn(t));
   openCard(pull, tab, from);
   return true;
 }

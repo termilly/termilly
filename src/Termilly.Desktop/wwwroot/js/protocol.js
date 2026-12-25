@@ -71,6 +71,7 @@ export const PAGE = Object.freeze({
   githubIssue: 'github:issue',
   githubIssueAct: 'github:issueAct',
   githubIssues: 'github:issues',
+  githubOrigins: 'github:origins',
   githubPrCreate: 'github:prCreate',
   githubPrFor: 'github:prFor',
   githubPull: 'github:pull',
@@ -540,11 +541,12 @@ export const HOST = Object.freeze({
 /** @typedef {{ id?: string }} Page_forwardStart */
 /** @typedef {{ id?: string }} Page_forwardStop */
 /** @typedef {{ folders?: Array<string>|null, force?: boolean }} Page_gitStatus */
-/** @typedef {{ requestId?: string|null, root?: string|null, places?: Array<GitHubPlace>|null }} Page_githubBranchPulls */
+/** @typedef {{ requestId?: string|null, root?: string|null, repo?: string|null, places?: Array<GitHubPlace>|null }} Page_githubBranchPulls */
 /** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null, runId?: number, jobId?: number|null }} Page_githubFailedLog */
 /** @typedef {{ requestId?: string|null, root?: string|null, number?: number }} Page_githubIssue */
 /** @typedef {{ requestId?: string|null, root?: string|null, number?: number, action?: string|null, body?: string|null }} Page_githubIssueAct */
 /** @typedef {{ requestId?: string|null, root?: string|null, state?: string, search?: string|null, page?: number }} Page_githubIssues */
+/** @typedef {{ requestId?: string|null, roots?: Array<string>|null }} Page_githubOrigins */
 /** @typedef {{ requestId?: string|null, root?: string|null, base?: string|null, head?: string|null, title?: string|null, body?: string|null, draft?: boolean }} Page_githubPrCreate */
 /** @typedef {{ requestId?: string|null, root?: string|null, branch?: string|null }} Page_githubPrFor */
 /** @typedef {{ requestId?: string|null, root?: string|null, number?: number }} Page_githubPull */
@@ -1017,6 +1019,7 @@ export const HOST = Object.freeze({
  *   'github:issue': Page_githubIssue,
  *   'github:issueAct': Page_githubIssueAct,
  *   'github:issues': Page_githubIssues,
+ *   'github:origins': Page_githubOrigins,
  *   'github:prCreate': Page_githubPrCreate,
  *   'github:prFor': Page_githubPrFor,
  *   'github:pull': Page_githubPull,

@@ -68,8 +68,15 @@ internal static partial class FromPage
     /// <summary>A folder of a repository and the branch there: two clones can have different commits on one branch.</summary>
     internal sealed record GitHubPlace(string Root, string Branch);
 
+    /// <summary>Which repository on GitHub each folder's origin names now, read from git alone.</summary>
+    internal sealed record GitHubOrigins(string? RequestId = null, IReadOnlyList<string>? Roots = null) : IPageMessage
+    {
+        public static string Type => "github:origins";
+    }
+
+    /// <param name="Repo">The repository the page takes the folder for: an origin changed since is an error.</param>
     /// <summary>The user's open pull requests in a repository and those of the branches named, for the sidebar (js/pullstatus.js).</summary>
-    internal sealed record GitHubBranchPulls(string? RequestId = null, string? Root = null, IReadOnlyList<GitHubPlace>? Places = null) : IPageMessage
+    internal sealed record GitHubBranchPulls(string? RequestId = null, string? Root = null, string? Repo = null, IReadOnlyList<GitHubPlace>? Places = null) : IPageMessage
     {
         public static string Type => "github:branchPulls";
     }

@@ -8,7 +8,7 @@ import { PAGE } from './protocol.js';
 import { state, on, emit, tabsOf, wsById, EVENTS } from './store.js';
 import { SETTING_VALUES } from './constants.js';
 import { debounce, SECOND_MS } from './util.js';
-import { askGitHub, gitHubNow } from './github.js';
+import { askGitHub } from './github.js';
 import { workspaceRepo } from './gitstatus.js';
 import { placeOf } from './worktreeplace.js';
 import { sameFolder } from './worktreeplacerules.js';
@@ -64,16 +64,16 @@ const keyOf = (/** @type {Place} */ { root, branch }) => `${root}\n${branch ?? '
 
 // ---- Asking ----
 
-/** The places by repository, asking GitHub's name for a folder seen first. @returns {Promise<Map<string, Place[]>>} */
+/** The places by repository, by what each folder's origin says now. @returns {Promise<Map<string, Place[]>>} */
 async function placesByRepo() {
   const now = places();
   asked = new Set(now.map(keyOf));
   /** @type {Map<string, Place[]>} */
   const found = new Map();
-  for (const root of new Set(now.map(p => p.root))) {
-    const status = await gitHubNow(root);
-    repoAt.set(root, status.available ? status.repo ?? null : null);
-  }
+  if (!now.length) return found;
+  /** @type {{ root: string, repo: string | null }[]} */
+  const origins = await askGitHub(PAGE.githubOrigins, { roots: [...new Set(now.map(p => p.root))] });
+  for (const { root, repo } of origins) repoAt.set(root, repo);
   for (const place of now) {
     const repo = repoAt.get(place.root);
     if (repo) found.set(repo, [...found.get(repo) ?? [], place]);
@@ -86,7 +86,7 @@ async function askRepository(repo, at) {
   const { root } = at[0];
   const asks = new Map(at.flatMap(p => (p.branch ? [[keyOf(p), { root: p.root, branch: p.branch }]] : [])));
   /** @type {{ pulls: BranchPull[], mine: number[], branches: { root: string, branch: string, number: number }[] }} */
-  const said = await askGitHub(PAGE.githubBranchPulls, { root, places: [...asks.values()] });
+  const said = await askGitHub(PAGE.githubBranchPulls, { root, repo, places: [...asks.values()] });
   byRepo.set(repo, {
     pulls: new Map(said.pulls.map(p => [p.number, { ...p, root, key: `${repo}#${p.number}` }])),
     mine: said.mine,
@@ -182,14 +182,23 @@ export function listedPulls() {
   return byUrgency([...new Map([...mine, ...state.workspaces.flatMap(pullsIn)].map(p => [p.key, p])).values()]);
 }
 
-/** @param {string} key */
-export const pullByKey = key => [...byRepo.values()].flatMap(r => [...r.pulls.values()]).find(p => p.key === key) ?? null;
+/** The pull request of a row, in that row's own folder: other clones have it too. None once the folder is another repository's. @param {string} key @param {string} root @returns {SidebarPull | null} */
+export function pullByKey(key, root) {
+  const pull = [...byRepo.get(repoAt.get(root) ?? '')?.pulls.values() ?? []].find(p => p.key === key);
+  return pull ? { ...pull, root } : null;
+}
 
 /** Whether a terminal still works in the worktree Termilly made for it: what cleaning up would remove. @param {Tab} tab */
 export const inOwnWorktree = tab => sameFolder(tabPlace(tab)?.root, tab.worktree?.path);
 
-/** The terminal in a pull request's worktree: one with an agent before a plain shell. @param {string} key @param {(tab: Tab) => boolean} hasAgent */
-export function tabOfPull(key, hasAgent) {
-  const there = state.workspaces.flatMap(tabsOf).filter(tab => pullAt(tabPlace(tab))?.key === key);
+/** Whether a terminal is still on a pull request's branch, in its folder. @param {Tab} tab @param {SidebarPull} pull */
+export function isOnPull(tab, { key, root }) {
+  const pull = pullAt(tabPlace(tab));
+  return pull?.key === key && pull.root === root;
+}
+
+/** The terminal in a pull request's worktree: one with an agent before a plain shell. @param {SidebarPull} pull @param {(tab: Tab) => boolean} hasAgent */
+export function tabOfPull(pull, hasAgent) {
+  const there = state.workspaces.flatMap(tabsOf).filter(tab => isOnPull(tab, pull));
   return there.find(hasAgent) ?? there[0] ?? null;
 }

@@ -3,7 +3,7 @@
 // Run with: node --test tests/js/pullstatus.test.mjs
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import './domstub.mjs';
+import { made } from './domstub.mjs';
 
 const js = '../../src/Termilly.Desktop/wwwroot/js';
 let hear = (/** @type {string} */ _text) => {};
@@ -21,13 +21,13 @@ globalThis.window.external.sendMessage = /** @type {any} */ ((/** @type {string}
     catch (e) { hear(JSON.stringify({ type: 'github:result', requestId: m.requestId, data: null, error: /** @type {Error} */ (e).message })); }
   });
 });
-const { state } = await import(`${js}/store.js`);
-const { forgetGitHub } = await import(`${js}/github.js`);
+const { state, on, EVENTS } = await import(`${js}/store.js`);
 const { refreshPulls, listedPulls, inOwnWorktree } = await import(`${js}/pullstatus.js`);
 const { tabPullChip, tabPullLine, workspacePullChip, workspacePullLine } = await import(`${js}/pullstatusrows.js`);
 const { GROUP } = await import(`${js}/sidebargrouprules.js`);
 const { groupsHtml } = await import(`${js}/sidebargroups.js`);
 const { onPullClick } = await import(`${js}/pullcard.js`);
+const { isOpen } = await import(`${js}/popups.js`);
 const { HOST } = await import(`${js}/protocol.js`);
 
 const pull = (/** @type {number} */ number, more = {}) => ({ number, title: `T${number} <b>`, state: 'open', url: 'u', branch: 'b', base: 'main', headCommit: 'c', conflicts: false,
@@ -41,18 +41,30 @@ const terminal = (/** @type {string} */ id, /** @type {string} */ branch) => {
 const asked = () => asks.filter(m => m.type === 'github:branchPulls');
 const ws = () => state.workspaces[0];
 
+/** A row's pull request, as the sidebar draws it. @param {string} key @param {string} root */
+function rowOf(key, root) {
+  const row = globalThis.document.createElement('div');
+  row.setAttribute('data-pull', key);
+  row.setAttribute('data-pull-root', root);
+  return row;
+}
+/** The card a click on it opens. @param {HTMLElement} row @returns {any} */
+function cardOf(row) {
+  onPullClick(/** @type {any} */ ({ target: { closest: () => row } }));
+  return made.findLast(el => el.className.includes('pull-card'));
+}
+
 beforeEach(async () => {
   asks = [];
   state.tabs = new Map();
   state.sidebar = { open: true };
   state.settings.interface = { ...state.settings.interface, sidebarPulls: 'row' };
-  forgetGitHub();
   terminal('one', 'fix-one');
   terminal('two', 'fix-two');
   state.workspaces = /** @type {any} */ ([{ id: 'w1', name: 'acme', color: '#fff', cwd: 'W:/acme', root: { kind: 'split', dir: 'row', ratio: 0.5, a: leaf('one'), b: leaf('two') } }]);
   hear(JSON.stringify({ type: HOST.gitStatus, states: [{ folder: 'W:/acme', state: { root: 'W:/acme', branch: 'main' } }] }));
   answers = {
-    'github:status': () => ({ available: true, repo: 'a/acme' }),
+    'github:origins': m => m.roots.map((/** @type {string} */ root) => ({ root, repo: 'a/acme' })),
     'github:branchPulls': () => ({ pulls: [pull(1, { checkState: 'failing', checkCount: 1, checks: [{ name: 'x', state: 'failing' }] }), pull(9)], mine: [9], branches: [{ root: 'W:/trees/one', branch: 'fix-one', number: 1 }] }),
   };
   await refreshPulls();
@@ -125,24 +137,62 @@ test('one GitHub still works out is asked about again soon, once per commit', as
 test('an open card follows what GitHub says: no Merge while it works out the conflicts, then Merge', async () => {
   const says = (/** @type {object} */ more) => { answers['github:branchPulls'] = () => ({ pulls: [pull(9, more)], mine: [9], branches: [] }); return refreshPulls(); };
   await says({});
-  const row = globalThis.document.createElement('div');
-  row.setAttribute('data-pull', 'a/acme#9');
-  /** @type {any[]} */
-  const made = [];
-  const create = globalThis.document.createElement;
-  globalThis.document.createElement = /** @type {any} */ ((/** @type {string} */ tag) => { const el = create.call(globalThis.document, tag); made.push(el); return el; });
-  try {
-    onPullClick(/** @type {any} */ ({ target: { closest: () => row } }));
-  } finally {
-    globalThis.document.createElement = create;
-  }
-  const card = made.find(el => el.className.includes('pull-card'));
+  const row = rowOf('a/acme#9', 'W:/acme');
+  const card = cardOf(row);
   assert.match(card.innerHTML, /="merge"/);
   await says({ mergeUnknown: true });
   assert.match(card.innerHTML, /Checking for conflicts/);
   assert.doesNotMatch(card.innerHTML, /="merge"/);
   await says({});
   assert.match(card.innerHTML, /="merge"/);
+});
+
+test('a folder whose origin changed has the new repository’s pull requests, never the old one’s', async () => {
+  const roots = asks.find(m => m.type === 'github:origins').roots;
+  assert.deepEqual(roots, ['W:/acme', 'W:/trees/one', 'W:/trees/two']);
+  answers['github:origins'] = m => m.roots.map((/** @type {string} */ root) => ({ root, repo: root === 'W:/trees/one' ? 'b/other' : 'a/acme' }));
+  answers['github:branchPulls'] = m => (m.repo === 'b/other'
+    ? { pulls: [pull(1, { title: 'Theirs' })], mine: [], branches: [{ root: 'W:/trees/one', branch: 'fix-one', number: 1 }] }
+    : { pulls: [pull(1, { title: 'Ours' })], mine: [1], branches: [] });
+  await refreshPulls();
+  assert.match(tabPullChip(/** @type {any} */ (state.tabs.get('one'))), /b\/other#1.*Theirs/s);
+  answers['github:origins'] = m => m.roots.map((/** @type {string} */ root) => ({ root, repo: root === 'W:/trees/one' ? null : 'a/acme' }));
+  await refreshPulls();
+  assert.equal(tabPullChip(/** @type {any} */ (state.tabs.get('one'))), '', 'no longer on GitHub');
+});
+
+test('the card works in the clone whose row was clicked', async () => {
+  answers['github:branchPulls'] = () => ({ pulls: [pull(9)], mine: [9], branches: [{ root: 'W:/trees/one', branch: 'fix-one', number: 9 }, { root: 'W:/trees/two', branch: 'fix-two', number: 9 }] });
+  await refreshPulls();
+  assert.match(tabPullChip(/** @type {any} */ (state.tabs.get('two'))), /data-pull-root="W:\/trees\/two"/);
+  /** @type {any[]} */
+  const opened = [];
+  on(EVENTS.openGit, (/** @type {any} */ m) => opened.push(m));
+  const press = (/** @type {any} */ card) => card.dispatch('click', { target: { closest: () => ({ getAttribute: () => 'open' }) } });
+  press(cardOf(rowOf('a/acme#9', 'W:/trees/two')));
+  const waiting = cardOf(rowOf('a/acme#9', 'W:/trees/two'));
+  answers['github:branchPulls'] = () => ({ pulls: [pull(9, { mergeUnknown: true })], mine: [9], branches: [] });
+  await refreshPulls();
+  press(waiting);
+  assert.deepEqual(opened.map(m => m.folder), ['W:/trees/two', 'W:/trees/two'], 'also after news');
+});
+
+test('an open card lets go of a terminal that went to another branch, and closes when its folder is another repository’s', async () => {
+  const one = /** @type {any} */ (state.tabs.get('one'));
+  one.interactive = 'codex';
+  const row = rowOf('a/acme#1', 'W:/trees/one');
+  row.setAttribute('data-pull-tab', 'one');
+  const card = cardOf(row);
+  assert.match(card.innerHTML, /="ask"/);
+  const failing = { checkState: 'failing', checkCount: 1, checks: [{ name: 'x', state: 'failing' }] };
+  // Another clone still has it.
+  answers['github:branchPulls'] = () => ({ pulls: [pull(1, failing), pull(9)], mine: [9], branches: [{ root: 'W:/trees/two', branch: 'fix-two', number: 1 }] });
+  await refreshPulls();
+  assert.doesNotMatch(card.innerHTML, /="ask"/);
+  assert.equal(isOpen(card), true);
+  answers['github:origins'] = m => m.roots.map((/** @type {string} */ root) => ({ root, repo: root === 'W:/trees/one' ? 'b/other' : 'a/acme' }));
+  await refreshPulls();
+  assert.equal(isOpen(card), false);
 });
 
 test('nothing is asked with the setting off and the group hidden', async () => {

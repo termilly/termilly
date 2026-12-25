@@ -19,7 +19,7 @@ import { isAgentEntry } from './closedagents.js';
 import { waitingQuestions } from './questions.js';
 import { GROUP } from './sidebargrouprules.js';
 import { listedPulls } from './pullstatus.js';
-import { PULL_ATTR, groupSignHtml } from './pullstatusrows.js';
+import { PULL_ATTR, groupSignHtml, rootAttribute } from './pullstatusrows.js';
 import { listActivityOf } from './listactivity.js';
 
 /**
@@ -73,7 +73,7 @@ const runRows = () => liveRuns()
   .map(run => ({ go: GO.run, id: run.id, icon: iconHtml(TEAM_ICON), name: run.name, what: workspaceOfRun(run)?.name ?? '', end: runProgressHtml(run) }));
 
 /** @returns {GroupRow[]} */
-const pullRows = () => listedPulls().map(p => ({ go: GO.pull, id: p.key, icon: groupSignHtml(p), name: p.title, end: endHtml(`#${p.number}`) }));
+const pullRows = () => listedPulls().map(p => ({ go: GO.pull, id: p.key, more: rootAttribute(p), icon: groupSignHtml(p), name: p.title, end: endHtml(`#${p.number}`) }));
 
 /** Each port once, with the workspace of the terminal that listens on it. @returns {GroupRow[]} */
 function portRows() {

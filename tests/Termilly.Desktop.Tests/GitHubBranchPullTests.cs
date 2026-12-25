@@ -1,4 +1,6 @@
+using System.IO;
 using System.Text.Json;
+using Termilly.Desktop.Services;
 using Termilly.Desktop.Messaging;
 
 namespace Termilly.Desktop.Tests;
@@ -52,6 +54,44 @@ public sealed class GitHubBranchPullTests
     [Fact]
     public void An_open_one_older_than_the_newest_five_is_found() =>
         Assert.Equal([2, 2], Parse("", Pull(8, "CLOSED"), (_, _) => true, open: Pull(2)).Branches.Select(b => b.Number));
+
+    [Fact]
+    public void The_users_own_open_one_is_found_behind_any_number_of_forks()
+    {
+        var forks = string.Join(',', Enumerable.Range(20, 10).Select(i => Pull(i, more: ""","isCrossRepository":true""")));
+        Assert.Equal([2, 2], Parse(Pull(2), forks, open: forks).Branches.Select(b => b.Number));
+        Assert.Empty(Parse(Pull(2, more: ""","isCrossRepository":true"""), forks, open: forks).Branches);
+        Assert.Empty(Parse(Pull(2).Replace("\"headRefName\":\"fix\"", "\"headRefName\":\"other\"", StringComparison.Ordinal), forks, open: forks).Branches);
+    }
+
+    [Fact]
+    public void A_folders_repository_is_read_from_its_origin_each_time()
+    {
+        var folder = Directory.CreateTempSubdirectory("termilly-origins-");
+        try
+        {
+            var root = folder.FullName;
+            TestServices.Git.Text(root, "init", "-q");
+            var pulls = new GitHub(new ProcessRunner(), TestServices.GitRunner);
+            Assert.Null(pulls.Origins([root]).Single().Repo);
+            TestServices.Git.Text(root, "remote", "add", "origin", "https://github.com/Ann/Shop.git");
+            Assert.Equal([new GitHubFolder(root, "ann/shop"), new GitHubFolder(root + "-gone", null)], pulls.Origins([root, root + "-gone"]));
+            TestServices.Git.Text(root, "remote", "set-url", "origin", "git@github.com:bo/shop.git");
+            Assert.Equal("bo/shop", pulls.Origins([root]).Single().Repo);
+            // Changed since the page looked: another repository's answer would land under the old name.
+            Assert.Throws<ArgumentException>(() => pulls.BranchPulls(root, "ann/shop", []));
+            TestServices.Git.Text(root, "remote", "set-url", "origin", "https://example.com/ann/shop.git");
+            Assert.Null(pulls.Origins([root]).Single().Repo);
+        }
+        finally
+        {
+            foreach (var file in folder.EnumerateFiles("*", SearchOption.AllDirectories))
+            {
+                file.Attributes = FileAttributes.Normal; // git makes its objects read-only
+            }
+            folder.Delete(recursive: true);
+        }
+    }
 
     [Fact]
     public void A_merged_one_counts_only_while_the_branch_is_still_at_its_commit()

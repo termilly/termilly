@@ -76,17 +76,6 @@ export function gitHubOf(root) {
   return status;
 }
 
-/**
- * Whether a repository is on GitHub now, for what asks again and again: one that isn't (gh missing, signed out, no
- * origin yet) is looked at anew next time.
- * @param {string} root
- */
-export async function gitHubNow(root) {
-  const status = await gitHubOf(root);
-  if (!status.available) statuses.delete(root);
-  return status;
-}
-
 /** Asks again next time: gh may have been installed or signed in meanwhile. */
 export const forgetGitHub = () => statuses.clear();
 
