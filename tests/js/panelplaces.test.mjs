@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 let focused = null;
 globalThis.CSS = /** @type {any} */ ({ escape: (/** @type {string} */ s) => s });
 globalThis.document = /** @type {any} */ ({ get activeElement() { return focused; } });
-const { addPanel, selectPanel, enterPanel, panelOf, panelsShown, keepingFocus } = await import('../../src/Termilly.Desktop/wwwroot/js/panelplaces.js');
+const { addPanel, selectPanel, enterPanel, noteUsed, panelOf, panelsShown, keepingFocus } = await import('../../src/Termilly.Desktop/wwwroot/js/panelplaces.js');
 
 /** An element's attributes. @param {Record<string, string>} data */
 const attributesOf = data => Object.entries(data).map(([name, value]) => ({ name, value }));
@@ -90,6 +90,47 @@ test('Tab goes to the control the panel names, each time', () => {
     enterPanel(el);
     assert.equal(focused, second);
   }
+});
+
+/** Uses a control, selects the panel and presses Tab. @param {any} el @param {any} used @param {() => void} [between] */
+function comeBack(el, used, between) {
+  noteUsed(el, used);
+  between?.();
+  selectPanel(el);
+  enterPanel(el);
+  return focused;
+}
+
+test('Tab goes back to the control last used; selecting the panel itself does not forget it', () => {
+  const [first, second] = [control({ 'data-a': '1' }), control({ 'data-a': '2' })];
+  const { el } = panelWith([first, second], () => first.focus());
+  assert.equal(comeBack(el, second), second);
+  noteUsed(el, el);
+  selectPanel(el);
+  enterPanel(el);
+  assert.equal(focused, second);
+});
+
+test('drawn anew, the control for the same thing has it; gone, disabled or one of several alike, the first', () => {
+  const rows = (...names) => names.map(n => control({ 'data-a': n }));
+  const { el } = panelWith(rows('1', '2'));
+  assert.equal(comeBack(el, el.controls[1], () => { el.controls = rows('1', '3', '2'); }), el.controls[2]);
+  assert.equal(comeBack(el, el.controls[2], () => { el.controls = rows('1', '3'); }), el.controls[0]);
+  assert.equal(comeBack(el, el.controls[1], () => { el.controls[1].disabled = true; }), el.controls[0]);
+  assert.equal(comeBack(el, el.controls[1], () => { el.controls = rows('1', '3', '3'); }), el.controls[0]);
+});
+
+test('an element that stands for something else now is not the one last used', () => {
+  const { el } = panelWith([control({ 'data-a': '1' }), control({ 'data-a': '2' })]);
+  const back = comeBack(el, el.controls[1], () => { el.controls[1].attributes = attributesOf({ 'data-a': '3' }); });
+  assert.equal(back, el.controls[0]);
+});
+
+test('a page only a script gives the focus does not count as used', () => {
+  const [button, page] = [control({ 'data-a': '1' }), control({})];
+  page.matches = () => false;
+  const { el } = panelWith([button, page]);
+  assert.equal(comeBack(el, page), button);
 });
 
 test('Tab on a control in the panel, or in one never selected, stays the browser\'s', () => {

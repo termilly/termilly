@@ -1,5 +1,5 @@
 // Alt+arrows select any panel, from the sidebar over the terminals to the notification center, and past the edge a window
-// of its own; Tab goes to the selected one's first control. A terminal has the keys at its prompt right away.
+// of its own; Tab goes to the control last used in the selected one, else its first. A terminal has the keys at its prompt right away.
 // Run with: npm run e2e (on Linux, under Xvfb).
 // Covers: js/panelfocus.js js/panelplaces.js js/focusrules.js js/sidebarkeys.js js/windows.js
 import { test, before, after } from 'node:test';
@@ -57,6 +57,13 @@ step('right from the terminal selects To do and the notification center, Tab goe
   await until(() => isIn('.inbox-panel', '.inbox-panel'), 'the notification center itself');
   await press('ArrowLeft');
   await until(() => isIn('.todo-panel', '.todo-panel'), 'To do itself again');
+  // The control last used there, not the first one.
+  await app.eval(t => t.$('.todo-panel button').focus());
+  await press('ArrowRight');
+  await until(() => isIn('.inbox-panel', '.inbox-panel'), 'the panel beside To do, not To do itself');
+  await press('ArrowLeft');
+  await press('Tab', false);
+  await until(() => isIn('.todo-panel', 'button'), 'the button used last');
 });
 
 step('left from To do the terminal has the keys, then the sidebar is selected and Tab goes to its first row', async () => {
