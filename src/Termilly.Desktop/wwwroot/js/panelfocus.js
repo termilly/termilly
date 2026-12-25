@@ -1,12 +1,13 @@
 // @ts-check
 // Alt+arrows select what's on that side: a terminal (its prompt has the keys then), a panel, from the sidebar to the
-// notification center, or past the main window's edge a window of its own. Tab goes into a selected panel.
+// notification center, or past the main window's edge a window of its own. Tab goes into a selected panel, to the control
+// last used there.
 
 import { mac } from './host.js';
 import { state, activeWs, isAway, tabsOf } from './store.js';
 import { focusTab, focusedTab, isCovered, restoreFocus, emptyPlace, TAB_HIDDEN } from './panes.js';
 import { DIRECTION, nearestOn, windowOn } from './focusrules.js';
-import { panelsShown, panelOf, selectPanel, enterPanel, usesKey } from './panelplaces.js';
+import { panelsShown, panelOf, selectPanel, enterPanel, noteUsed, usesKey } from './panelplaces.js';
 import { inEachDocument, windowsOnScreen, focusWindow, focusMainWindow } from './windows.js';
 
 /**
@@ -147,10 +148,10 @@ export function moveFocus(direction, keysIn) {
 const opensList = (target, direction) => target.matches('select') && (direction === DIRECTION.up || direction === DIRECTION.down);
 
 /**
- * Whether an element is in a panel, or in what a window of its own shows (not in a menu or dialog over it).
+ * The panel an element is in, or what its window of its own shows; undefined in a menu or dialog over it.
  * @param {HTMLElement} target
  */
-const inPlace = target => !!panelOf(target) || windowsOnScreen().some(w => w.el?.contains(target));
+const placeAround = target => panelOf(target)?.el ?? windowsOnScreen().find(w => w.el?.contains(target))?.el;
 
 /**
  * The keys of a panel or window, before its own (its lists take the arrows) and in its text boxes too. With nothing on
@@ -161,10 +162,21 @@ function onKey(e) {
   const target = /** @type {HTMLElement} */ (e.target);
   if (e.isComposing || !target.matches) return;
   const direction = focusDirection(e);
-  const taken = direction ? inPlace(target) && !opensList(target, direction) && !usesKey(e) && moveFocus(direction, target)
+  const taken = direction ? !!placeAround(target) && !opensList(target, direction) && !usesKey(e) && moveFocus(direction, target)
     : e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && enterPanel(target);
   if (!taken) return;
   e.preventDefault();
   e.stopPropagation();
 }
-inEachDocument(doc => doc.addEventListener('keydown', onKey, true));
+
+/** @param {FocusEvent} e */
+function onFocus(e) {
+  const target = /** @type {HTMLElement} */ (e.target);
+  const place = placeAround(target);
+  if (place) noteUsed(place, target);
+}
+
+inEachDocument(doc => {
+  doc.addEventListener('keydown', onKey, true);
+  doc.addEventListener('focusin', onFocus);
+});
