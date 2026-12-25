@@ -17,10 +17,10 @@ internal sealed class YamlExpansion(IParser parser)
     private const int MaxNodes = 40_000;
 
     /// <summary>
-    /// Characters that aliases add to the file's own, several times the largest repository file read. The file's own
-    /// have no limit here: a layout's notes can be long.
+    /// Characters that aliases and tags add to the file's own, several times the largest repository file read. The
+    /// file's own have no limit here: a layout's notes can be long.
     /// </summary>
-    private const int MaxCopiedText = 4_000_000;
+    private const int MaxAddedText = 4_000_000;
 
     /// <summary>Lists and maps used as keys, and aliases of later parts: YamlStream compares each with all the others.</summary>
     private const int MaxCompared = 1_000;
@@ -36,6 +36,7 @@ internal sealed class YamlExpansion(IParser parser)
     private int _nodes;
     private int _compared;
     private long _ownText;
+    private long _tagText;
 
     /// <exception cref="YamlException">It's too big or too deep with its aliases followed, or a part contains itself.</exception>
     public void Check()
@@ -98,9 +99,17 @@ internal sealed class YamlExpansion(IParser parser)
     /// <summary>A part as it's written. Its name and tag count as text: they are hashed and compared with it.</summary>
     private Part NewPart(NodeEvent e, int length)
     {
-        var text = (long)length + (e.Tag.IsEmpty ? 0 : e.Tag.Value.Length) + (e.Anchor.IsEmpty ? 0 : e.Anchor.Value.Length);
-        _ownText += text;
-        var part = new Part(e.Start, e.End, text);
+        var own = (long)length + (e.Anchor.IsEmpty ? 0 : e.Anchor.Value.Length);
+        var tag = e.Tag.IsEmpty ? 0 : e.Tag.Value.Length;
+        _ownText += own;
+        _tagText += tag;
+        // A tag isn't the file's own text: a handle (%TAG) makes a few characters a long one, each time it's used.
+        // Checked as they come, since reading on makes the next one.
+        if (_tagText > MaxAddedText)
+        {
+            throw new YamlException(e.Start, e.End, TooMuch);
+        }
+        var part = new Part(e.Start, e.End, own + tag);
         if (!e.Anchor.IsEmpty)
         {
             // From its start, as YamlStream does: an alias inside the part means the part itself.
@@ -188,7 +197,7 @@ internal sealed class YamlExpansion(IParser parser)
             part.Nodes += child.Nodes;
             part.Text += child.Text;
             part.Height = Math.Max(part.Height, child.Height + 1);
-            if (part.Nodes > MaxNodes || part.Text - _ownText > MaxCopiedText || part.Height > MaxDepth)
+            if (part.Nodes > MaxNodes || part.Text - _ownText > MaxAddedText || part.Height > MaxDepth)
             {
                 throw new YamlException(child.Start, child.End, TooMuch);
             }

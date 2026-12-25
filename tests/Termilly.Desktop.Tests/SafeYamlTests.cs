@@ -86,6 +86,25 @@ public sealed class SafeYamlTests : IDisposable
     public void A_long_tag_named_thousands_of_times_is_a_warning() =>
         RefusedAsLayout(LongTextOften("x: LIST\n").Replace("&t ", "&t !", StringComparison.Ordinal) + Terminal);
 
+    /// <summary>A handle stands for the start of a tag, so a short tag in the file is a long one once read.</summary>
+    [Fact]
+    public void A_long_tag_handle_used_thousands_of_times_is_a_warning()
+    {
+        const int length = 60_000;
+        const int times = 30_000;
+        var items = string.Concat(Enumerable.Repeat("  - !t!x a\n", times));
+        RefusedAsLayout($"%TAG !t! !{new string('p', length)}\n---\nx:\n{items}{Terminal}");
+    }
+
+    [Fact]
+    public void Ordinary_tags_and_tag_handles_are_read()
+    {
+        var (layout, warnings) = WorkspaceLayout.Parse("%TAG !t! !team/\n---\nterminals:\n  - name: !!str a\n    command: !t!run npm test\n", _dir);
+
+        Assert.Empty(warnings);
+        Assert.Equal("npm test", layout!["layout"]!["terminal"]!["command"]!.GetValue<string>());
+    }
+
     /// <summary>Lists of empty lists all have the same hash, so each such key is compared with every one before it.</summary>
     [Fact]
     public void Thousands_of_keys_that_are_lists_are_a_warning()
