@@ -131,7 +131,7 @@ function draftRowHtml(ws) {
   if (!shown && draftWorkspace() !== ws.id) return '';
   const id = escapeHtml(ws.id);
   const close = shown ? '' : `<span class="chips"><button class="ws-new" data-run-draft-close="${id}" title="Put this draft away" tabindex="-1">${ICONS.close}</button></span>`;
-  return `<div class="tab-row run-row new${shown ? ' focused' : ''}" data-run-draft="${id}">${runIconHtml(null)}<span class="name">${escapeHtml(draftName() || NEW_RUN)}</span>${close}</div>`;
+  return `<div class="tab-row run-row new${shown ? ' focused' : ''}" data-run-draft="${id}" role="button" tabindex="-1">${runIconHtml(null)}<span class="name">${escapeHtml(draftName() || NEW_RUN)}</span>${close}</div>`;
 }
 
 /**

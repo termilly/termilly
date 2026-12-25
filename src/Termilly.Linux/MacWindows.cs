@@ -371,8 +371,7 @@ internal static class MacWindows
                 MacWindowDrag.BeginMove(window, onMain, ReportPlace);
                 break;
             case WindowActions.Focus:
-                Send(App, "activateIgnoringOtherApps:", true);
-                Send(window, Cocoa.MakeKeyAndOrderFront, IntPtr.Zero);
+                BringToFront(window);
                 break;
             case WindowActions.OnTop:
             case WindowActions.NotOnTop:
@@ -387,6 +386,13 @@ internal static class MacWindows
                 ReportPlace();
                 break;
         }
+    }
+
+    /// <summary>A window to the front, with the keyboard.</summary>
+    public static void BringToFront(IntPtr window)
+    {
+        Send(App, "activateIgnoringOtherApps:", true);
+        Send(window, Cocoa.MakeKeyAndOrderFront, IntPtr.Zero);
     }
 
     /// <summary>Tells the page where a window is now, from the main screen's top left (as window.open's features are).</summary>

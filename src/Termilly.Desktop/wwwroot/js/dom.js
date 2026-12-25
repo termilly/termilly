@@ -241,6 +241,9 @@ export const CRUMB_ID = 'crumb';
 
 /** The sidebar's list of workspaces (index.html): this PC's (js/sidebar.js), then other computers' (js/remotepc.js). */
 export const WORKSPACE_LIST_ID = 'ws-list';
+/** The sidebar's two forms: the open list, and the icon rail. */
+export const SIDE_OPEN = '.side-open';
+export const SIDE_RAIL = '.side-rail';
 /** The title bar's Schedules button (index.html): js/scheduleswindow.js's, and its icon in the notification center. */
 export const SCHEDULES_BUTTON_ID = 'schedules-button';
 /**

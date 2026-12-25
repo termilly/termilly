@@ -44,6 +44,15 @@ internal static class GtkWindow
         g_set_application_name(name);
     }
 
+    /// <summary>Termilly's window to the front, with the keyboard, out of the taskbar if it was minimized.</summary>
+    public static void BringToFront()
+    {
+        if (Find() is { } window)
+        {
+            gtk_window_present(window);
+        }
+    }
+
     /// <summary>Starts moving the window (Termilly's, or <paramref name="other"/>) with the pointer, until the button is let go.</summary>
     public static void BeginMove(IntPtr? other = null)
     {
@@ -252,6 +261,7 @@ internal static class GtkWindow
 
     [DllImport(Gtk)] private static extern IntPtr gtk_window_list_toplevels();
     [DllImport(Gtk)] private static extern IntPtr gtk_window_get_title(IntPtr window);
+    [DllImport(Gtk)] private static extern void gtk_window_present(IntPtr window);
     [DllImport(Gtk)] private static extern int gtk_widget_get_visible(IntPtr widget);
     [DllImport(Gtk)] private static extern uint gtk_get_current_event_time();
     [DllImport(Gtk)] private static extern void gtk_window_begin_move_drag(IntPtr window, int button, int rootX, int rootY, uint timestamp);

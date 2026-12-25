@@ -32,7 +32,7 @@ import { openNewWorkspace } from './newworkspace.js';
 import { overlayScrollbar } from './overlayscroll.js';
 import { SETTING_VALUES } from './constants.js';
 import { TEAM_ICON } from './teamviews.js';
-import { byId, find, targetOf, dragPointer, MOUSE_OVER, CRUMB_ID, WORKSPACE_LIST_ID, fullNamesInRows } from './dom.js';
+import { byId, find, targetOf, dragPointer, MOUSE_OVER, CRUMB_ID, WORKSPACE_LIST_ID, SIDE_OPEN, SIDE_RAIL, fullNamesInRows } from './dom.js';
 import { beginRename, RENAME_INPUT_CLASS, RENAME_IN, shownName } from './rename.js';
 import { backgroundMenuItem } from './workspacebackground.js';
 import { runRowsHtml, waitingIn, onRunClick, onRunMenu, pageInFront, runInFront } from './teamrows.js';
@@ -58,6 +58,8 @@ import { wireWorkspaceDrag } from './workspacedrag.js';
 import { drawSidebarBar } from './sidebarbar.js';
 import { onScaleChange } from './scalewatch.js';
 import { tabPullChip, tabPullLine, workspacePullChip, workspacePullLine, fitPulls } from './pullstatusrows.js';
+import { addPanel, keepingFocus } from './panelplaces.js';
+import { sidebarKey, firstRow } from './sidebarkeys.js';
 import { onPullClick } from './pullcard.js';
 import { slidersOn, slidersHtml, slidersHeight, onSliderClick, onSliderMenu, barMenuTarget } from './sidebarslider.js';
 
@@ -241,7 +243,7 @@ export function render() {
   if (list.contains(document.activeElement) && document.activeElement?.classList.contains(RENAME_INPUT_CLASS)) return;
   document.body.classList.toggle(NO_WORKSPACES, !state.workspaces.length);
   // Patched, not replaced: the row under the pointer keeps its hover while spinners elsewhere redraw the list.
-  patchHtml(list, listHtml());
+  keepingFocus(list, () => patchHtml(list, listHtml()));
   drawSidebarBar();
   renderRail();
   renderCrumb();
@@ -314,11 +316,12 @@ const SLIDER_LOOK = {
 /** The rail: each workspace's two letters, then New workspace. */
 function renderRail() {
   const letters = workspaceLetters(state.workspaces.map(ws => ws.name));
-  patchHtml(rail, state.workspaces.map((ws, i) => `
+  const html = state.workspaces.map((ws, i) => `
     <button class="rail-tile${ws.id === state.activeId ? ' active' : ''}${unreadCount(ws) ? ' unread' : ''}" data-ws="${escapeHtml(ws.id)}" draggable="true" style="--c:${cssColor(ws.color)}" aria-label="${escapeHtml(ws.name)}${unreadCount(ws) ? `, ${unreadCount(ws)} unread` : ''}">
       ${escapeHtml(letters[i])}
       ${wsActivityHtml(ws, 'rail-activity')}${hasAttention(ws) ? '<span class="attn"></span>' : ''}
-    </button>`).join('') + `<button class="rail-add" title="New workspace (Ctrl+Shift+N)">${RAIL_PLUS}</button>`);
+    </button>`).join('') + `<button class="rail-add" title="New workspace (Ctrl+Shift+N)">${RAIL_PLUS}</button>`;
+  keepingFocus(rail, () => patchHtml(rail, html));
 }
 
 /** The title bar's crumb: the workspace (or team run) on screen, while the sidebar is closed. */
@@ -594,6 +597,17 @@ flyout.addEventListener('mouseleave', e => {
 flyout.addEventListener('click', e => {
   if (onPullClick(e) || onMoreTagsClick(e) || onBackgroundMarkClick(e, render) || onWorkerFoldClick(e, render)) return;
   if (onNoteClick(e) || onTabClick(e)) hideFlyout();
+});
+
+// ---- Keyboard ----
+
+/** The sidebar's form on screen: the list, or the icon rail. */
+const shownForm = () => find(sidebar, state.sidebar.open ? SIDE_OPEN : SIDE_RAIL);
+addPanel({ el: sidebar, focusFirst: () => firstRow(shownForm())?.focus() });
+sidebar.addEventListener('keydown', e => {
+  if (!sidebarKey(e, restoreFocus)) return;
+  e.preventDefault();
+  e.stopPropagation();
 });
 
 // The toggles must not take keyboard focus from the terminal.

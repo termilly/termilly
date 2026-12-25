@@ -27,7 +27,7 @@ import { showScrollbarsWhileScrolling } from './feedscroll.js';
  * @typedef {{ key: string, win: Window, el: HTMLElement, title: string, ready: boolean, onClosed: (el: HTMLElement) => void,
  *   onMoved?: () => void, onResize?: () => void, askClose?: () => unknown, header?: HTMLElement, close?: () => unknown,
  *   keepDoubleClick?: string, dragHandle?: string, chrome?: AbortController, onDragged?: Dragged, faded?: boolean, remember?: boolean, placed?: boolean,
- *   pictured?: boolean, returnable?: boolean }} Detached
+ *   pictured?: boolean, returnable?: boolean, at?: WindowPlace }} Detached
  */
 
 /**
@@ -208,6 +208,41 @@ export function focusWindow(key) {
   send(PAGE.window, { action: WINDOW_ACTION.focus, name: NAME_PREFIX + key });
   d.win.focus();
 }
+
+/** The main window to the front, from a window of its own. */
+export function focusMainWindow() {
+  send(PAGE.window, { action: WINDOW_ACTION.focus });
+  window.focus();
+}
+
+/**
+ * A window on the screen: its document, where it is, and for a detached one its key and what it shows.
+ * @typedef {{ doc: Document, box: { left: number, top: number, right: number, bottom: number }, key?: string, el?: HTMLElement }} WindowOnScreen
+ */
+
+/**
+ * Where a window is on the screen: maximized, all of its screen (its host says where it is only while it isn't).
+ * @param {Window} win
+ * @param {WindowPlace} [at] where its host says it is: the page doesn't see the host move it
+ */
+function boxOf(win, at) {
+  if (win.document.body.classList.contains(MAXIMIZED)) {
+    // Every browser has these two; TypeScript's list of a screen's parts doesn't.
+    const { availLeft, availTop, availWidth, availHeight } = /** @type {Screen & { availLeft: number, availTop: number }} */ (win.screen);
+    return { left: availLeft, top: availTop, right: availLeft + availWidth, bottom: availTop + availHeight };
+  }
+  const { x, y, w, h } = at ?? { x: win.screenX, y: win.screenY, w: win.innerWidth, h: win.innerHeight };
+  return { left: x, top: y, right: x + w, bottom: y + h };
+}
+
+/**
+ * The windows in sight (not minimized), the main one first.
+ * @returns {WindowOnScreen[]}
+ */
+export const windowsOnScreen = () => [
+  { doc: document, box: boxOf(window) },
+  ...[...open.values()].filter(d => d.ready && !d.win.closed).map(d => ({ doc: d.win.document, box: boxOf(d.win, d.at), key: d.key, el: d.el })),
+].filter(({ doc }) => !doc.hidden);
 
 /**
  * @param {string} key
@@ -473,9 +508,11 @@ function rememberPlace(d) {
 // A window moved or resized (not maximized or minimized, its host says): a window that remembers its place keeps it.
 onHost(HOST.windowPlaced, m => {
   const d = [...open.values()].find(o => NAME_PREFIX + o.key === m.name);
-  if (!d?.remember) return;
+  if (!d) return;
+  d.at = { x: m.x, y: m.y, w: m.w, h: m.h };
+  if (!d.remember) return;
   d.placed = true;
-  places.set(d.key, { x: m.x, y: m.y, w: m.w, h: m.h });
+  places.set(d.key, d.at);
 });
 
 /** Where windows that remember their place were: kept with the page's state (store.js gives these). */

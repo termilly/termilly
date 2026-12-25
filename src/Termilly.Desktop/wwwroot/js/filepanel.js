@@ -12,6 +12,7 @@ import { PAGE, HOST } from './protocol.js';
 import { send, sendWithFiles, onHost, platform, droppedPaths, PLATFORM } from './host.js';
 import { state, on, persist, tabTitle, isSsh, isRemote, profileOf, EVENTS } from './store.js';
 import { focusedTab, newTab } from './panes.js';
+import { addPanel } from './panelplaces.js';
 import { scheduleFit, typePaths } from './terminals.js';
 import { escapeHtml, ICONS } from './ui.js';
 import { modal, confirmDialog, CONFIRM_DIALOG } from './dialogs.js';
@@ -1035,6 +1036,7 @@ panel.addEventListener('drop', e => {
 
 // ---- Docked on the right: the terminals end where it starts; the grip on its left edge resizes it ----
 
+addPanel({ el: panel });
 dockRight(panel, {
   dockVar: SIDEBAR_DOCK.files, minWidth: MIN_WIDTH_PX, resized: scheduleFit,
   dragged: width => { state.files.width = width; persist(); },

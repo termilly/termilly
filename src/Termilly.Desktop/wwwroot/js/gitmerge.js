@@ -10,6 +10,7 @@ import { PROFILE_SOURCE, TEAM_ACTION } from './constants.js';
 import { agentKind } from './agentkinds.js';
 import { askOutOfSight } from './agentask.js';
 import { escapeHtml } from './ui.js';
+import { keepAltArrows } from './panelplaces.js';
 import { targetOf } from './dom.js';
 import { searching } from './gitsearch.js';
 import { confirmDialog } from './dialogs.js';
@@ -234,8 +235,11 @@ commitBoxEl.addEventListener('keydown', e => {
 }, true);
 
 // Alt+Up and Alt+Down: the previous and next conflict, across files.
+/** @param {KeyboardEvent} e */
+const goesToConflict = e => e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && !!conflictView.file && showsConflict(conflictView.file.path);
+keepAltArrows(e => box.contains(/** @type {Node} */ (e.target)) && goesToConflict(e));
 box.addEventListener('keydown', e => {
-  if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') || !conflictView.file || !showsConflict(conflictView.file.path)) return;
+  if (!goesToConflict(e)) return;
   e.preventDefault();
   e.stopPropagation();
   move(e.key === 'ArrowDown' ? 1 : -1);
