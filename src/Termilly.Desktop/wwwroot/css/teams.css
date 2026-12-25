@@ -112,7 +112,7 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .run-row.new.focused { cursor: default; }
 /* A draft left while you work elsewhere: its x puts it away, on hover as a workspace's +. */
 .run-row.new .chips { margin-left: auto; }
-.run-row.new:hover .ws-new { display: grid; }
+.run-row.new:is(:hover, :focus-visible) .ws-new { position: static; opacity: 1; pointer-events: auto; }
 .run-members { margin-left: 13px; padding-left: 6px; border-left: 1px solid var(--border); }
 .run-member .run-doing { margin-left: auto; min-width: 0; overflow: hidden; color: var(--faint); font-size: 11px; text-overflow: ellipsis; }
 .run-member.st-asking .run-doing { color: var(--attention); }
@@ -126,13 +126,14 @@ body.detached-window > .team-page { position: static; border: 0; border-radius: 
 .run-member .activity.spin { --c: var(--team); }
 :is(.run-member.st-waiting, .run-member.st-limited) { opacity: .6; }
 :is(.run-member.st-waiting, .run-member.st-limited):hover { opacity: 1; }
-/* A workspace's +: a terminal, an agent or a team run made there (js/newmenu.js), in place of its icons on hover. */
+/* A workspace's +: a terminal, an agent or a team run made there (js/newmenu.js), in place of its icons on hover, or with the keys on the row. */
+/* Out of sight it's still there, taking no room: the keys can go to it (js/sidebarkeys.js), and not to one not displayed. */
 /* No padding of its own: a button's default one left the icon less room than it needs, and pushed it to the right. */
-.ws-new { display: none; flex: none; place-items: center; width: 17px; height: 17px; padding: 0; border-radius: 5px; color: var(--muted); }
+.ws-new { display: grid; position: absolute; opacity: 0; pointer-events: none; flex: none; place-items: center; width: 17px; height: 17px; padding: 0; border-radius: 5px; color: var(--muted); }
 .ws-new svg { display: block; width: 13px; height: 13px; }
 .ws-new:hover, .ws-new.open { background: var(--hover); color: var(--text); }
-.ws-row:hover .ws-new, .ws-new.open { display: grid; }
-.ws-row:hover .ws-end > :not(.ws-new, .ws-cost), .ws-end > :is(.attn, .activity, .tm-need):has(~ .ws-new.open) { display: none; }
+.ws-row:is(:hover, :focus-visible) .ws-new, .ws-new:is(.open, :focus) { position: static; opacity: 1; pointer-events: auto; }
+.ws-row:is(:hover, :focus-visible) .ws-end > :not(.ws-new, .ws-cost), .ws-end > :is(.attn, .activity, .tm-need):has(~ .ws-new:is(.open, :focus)) { display: none; }
 
 /* The + menu (js/newmenu.js): a find box over one list, each row on one line. Its number shows at rest, and its whole
    shortcut on the picked row. */

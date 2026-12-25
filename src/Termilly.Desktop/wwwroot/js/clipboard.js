@@ -10,6 +10,7 @@ import { PAGE, HOST } from './protocol.js';
 import { send, request, onHost } from './host.js';
 import { state, on, emit, tabTitle, wsById, persist, EVENTS, GROUPS } from './store.js';
 import { focusedTab, restoreFocus, newTab } from './panes.js';
+import { addPanel } from './panelplaces.js';
 import { scheduleFit, pasteInto } from './terminals.js';
 import { escapeHtml, formatWhen, ICONS, COPIED } from './ui.js';
 import { byId, targetOf, dockRight, titleIconHtml, WORKSPACE_ID, DOCK_GRIP, CLIP_DRAG } from './dom.js';
@@ -604,6 +605,7 @@ onHost(HOST.clipClips, m => afterMoves(() => {
 
 button.addEventListener('click', () => toggleClips());
 
+addPanel({ el: panel, focusFirst: () => /** @type {HTMLElement | null} */ (panel.querySelector(SEARCH))?.focus() });
 dockRight(panel, {
   dockVar: SIDEBAR_DOCK.clips, minWidth: MIN_WIDTH_PX, resized: scheduleFit,
   dragged: width => { state.clips.width = width; persist(); },

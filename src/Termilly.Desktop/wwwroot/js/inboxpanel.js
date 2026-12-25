@@ -21,6 +21,7 @@ import { ICONS } from './ui.js';
 import { send } from './host.js';
 import { PAGE } from './protocol.js';
 import { restoreFocus } from './panes.js';
+import { addPanel } from './panelplaces.js';
 import { arriveAt } from './arrived.js';
 import { previewWaiting } from './inboxpreview.js';
 import { scheduleFit } from './terminals.js';
@@ -450,6 +451,7 @@ on(EVENTS.openInbox, ({ question, teams = false } = {}) => {
   setOpen(true);
   if (asked) [...panel.querySelectorAll(`${ROW}[data-key]`)].find(r => /** @type {HTMLElement} */ (r).dataset.key === asked.key)?.scrollIntoView({ block: 'nearest' });
 });
+addPanel({ el: panel, focusFirst: () => /** @type {HTMLElement | null} */ (panel.querySelector(ITEM) ?? panel.querySelector('[data-inbox-tab]'))?.focus() });
 dockRight(panel, {
   dockVar: SIDEBAR_DOCK.inbox, minWidth: MIN_WIDTH_PX,
   resized: scheduleFit,

@@ -8,6 +8,7 @@ import { PAGE, HOST } from './protocol.js';
 import { send, onHost, platform, PLATFORM } from './host.js';
 import { state, persist, newId } from './store.js';
 import { stripBar } from './panes.js';
+import { addPanel } from './panelplaces.js';
 import { escapeHtml, ICONS } from './ui.js';
 import { byId, find, targetOf, onMiddleClick, WORKSPACE_ID, DOCK_GRIP, PANEL_HEAD } from './dom.js';
 import { showMenu, SEPARATOR } from './popups.js';
@@ -276,8 +277,12 @@ function show({ quiet = false, here = false } = {}) {
   dock.setOpen(true);
   render();
   if (reopens) return dock.reopenWindow();
-  if (!quiet) (activePage() ? preview : find(panel, `.np-empty [data-np="${NOTEPAD_ACTION.newPage}"]`)).focus();
+  if (!quiet) focusMain();
 }
+
+/** The focus to the page, or New page when there's none. */
+const focusMain = () => (activePage() ? preview : find(panel, `.np-empty [data-np="${NOTEPAD_ACTION.newPage}"]`)).focus();
+addPanel({ el: panel, focusFirst: focusMain });
 
 /** The Notepad on or off (the title bar's button, the palette); in a window of its own, that window to the front. */
 export const toggleNotepad = () => dock.toggle();

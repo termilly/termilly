@@ -7,7 +7,7 @@ import { state, on, emit, wsById, tabTitle, agentChanged, EVENTS } from './store
 import { openPopover, closePopover } from './popups.js';
 import { escapeHtml, countText } from './ui.js';
 import { AGENT_STATE, AGENT_SOURCE, SETTING_VALUES } from './constants.js';
-import { byId, targetOf } from './dom.js';
+import { byId, targetOf, SIDE_RAIL } from './dom.js';
 import { lineFrom } from './buffer.js';
 
 /**
@@ -235,7 +235,7 @@ function renderCaptures() {
 /** @param {HTMLElement} [anchor] */
 export function toggleCaptures(anchor) {
   if (closePopover(panel)) return;
-  openPopover(panel, anchor ?? buttons[0], { side: anchor?.closest('.side-rail') ? 'right' : 'below' });
+  openPopover(panel, anchor ?? buttons[0], { side: anchor?.closest(SIDE_RAIL) ? 'right' : 'below' });
   renderCaptures();
 }
 

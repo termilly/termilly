@@ -11,6 +11,7 @@ import { PAGE, HOST } from './protocol.js';
 import { send, request, onHost, platform, PLATFORM } from './host.js';
 import { state, on, emit, wsById, findPreview, EVENTS, GROUPS } from './store.js';
 import { focusTab, restoreFocus, setPreviewRenderer, insertPreview, removePreview, renderWorkspace } from './panes.js';
+import { addPanel } from './panelplaces.js';
 import { scheduleFit } from './terminals.js';
 import { ICONS, ltrPath, escapeHtml } from './ui.js';
 import { buildDiffRows, diffRowHtml, DIFF_ROW, DIFF_SCROLL, DIFF_LINE, DIFF_TARGET, DIFF_ROWS } from './diffrows.js';
@@ -85,6 +86,7 @@ const settings = () => state.settings;
 const el = document.createElement('div');
 el.className = 'pane preview-pane';
 el.tabIndex = -1;
+addPanel({ el });
 el.innerHTML = `
   <div class="pane-header pv-head">
     <span class="pane-title"><span class="pv-icon">${ICONS.folder}</span><span class="pane-name pv-name"></span><span class="pv-badge" hidden></span></span>

@@ -1,5 +1,5 @@
 // macOS's text keys in a terminal, as in VS Code's: Option+arrows a word, Cmd+arrows the line's ends, Option and Cmd
-// with Backspace delete, with Shift they select; Cmd+Option+arrows move between panes. Run on macOS:
+// with Backspace delete, with Shift they select; Cmd+Option+arrows move between terminals and panels. Run on macOS:
 // E2E_APP=<termilly> node --test tests/e2e/mac-text-keys.e2e.mjs
 // Covers: js/mactextkeys.js js/keyselect.js js/terminals.js js/main.js
 import { test, before, after } from 'node:test';

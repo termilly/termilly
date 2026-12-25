@@ -366,6 +366,9 @@ internal sealed class LinuxWindow
             case WindowActions.Drag:
                 GtkWindow.BeginMove();
                 break;
+            case WindowActions.Focus:
+                GtkWindow.BringToFront();
+                break;
             case WindowActions.Resize when !window.Maximized && action.Edge is { } edge:
                 GtkWindow.BeginResize(edge);
                 break;
@@ -394,6 +397,9 @@ internal sealed class LinuxWindow
                 break;
             case WindowActions.Drag:
                 MacWindowDrag.BeginMove(main, run => window.Invoke(run));
+                break;
+            case WindowActions.Focus:
+                MacWindows.BringToFront(main);
                 break;
         }
     }
