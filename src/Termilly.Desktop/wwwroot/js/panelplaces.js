@@ -73,12 +73,37 @@ function focusFirstIn(el) {
 }
 
 /**
- * Remembers the control that got the focus in a panel, or in what a window of its own shows.
+ * Whether an element is told apart only by its number in a list (a file's row): drawn again, that number can be another
+ * file's.
+ * @param {Element} el
+ */
+function isNumbered(el) {
+  const values = [...el.attributes].filter(a => a.name.startsWith('data-')).map(a => a.value);
+  return values.length > 0 && values.every(value => /^\d+$/.test(value));
+}
+
+/**
+ * Whether a control is, or is in, a row known only by its number.
+ * @param {HTMLElement} control
+ * @param {HTMLElement} within
+ */
+function inNumberedRow(control, within) {
+  for (let el = /** @type {HTMLElement | null} */ (control); el && el !== within; el = el.parentElement) {
+    if (isNumbered(el)) return true;
+  }
+  return false;
+}
+
+/**
+ * Remembers the control that got the focus in a panel, or in what a window of its own shows. One in a numbered row isn't:
+ * coming back could land on another file's Delete.
  * @param {HTMLElement} el
  * @param {HTMLElement} control
  */
 export function noteUsed(el, control) {
-  if (control !== el && control.matches(USABLE)) lastUsed.set(el, { control, key: controlKey(control, el) });
+  if (control === el || !control.matches(USABLE)) return;
+  if (inNumberedRow(control, el)) lastUsed.delete(el);
+  else lastUsed.set(el, { control, key: controlKey(control, el) });
 }
 
 /** @param {HTMLElement} el */
@@ -92,8 +117,8 @@ function focusLastIn(el) {
 }
 
 /**
- * Tab on a selected panel: the focus to the control last used in it, else to its first. False when what has the keys isn't one, or
- * nothing in it takes the focus: Tab is the browser's then.
+ * Tab on a selected panel: the focus to the control last used in it, else to its first. False when what has the keys isn't
+ * one, or nothing in it takes the focus: Tab is the browser's then.
  * @param {HTMLElement} target
  */
 export function enterPanel(target) {

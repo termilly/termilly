@@ -43,7 +43,7 @@ function panelWith(controls, focusFirst) {
 beforeEach(() => { focused = null; });
 
 test('a selected panel has the focus itself, none of its controls', () => {
-  const { el } = panelWith([control({ 'data-a': '1' })]);
+  const { el } = panelWith([control({ 'data-a': 'a1' })]);
   assert.equal(selectPanel(el), true);
   assert.equal(focused, el);
   assert.equal(el.tabIndex, -1);
@@ -56,7 +56,7 @@ test('one that does not take the focus says so', () => {
 });
 
 test('Tab goes to the first editor, else to the first control there is', () => {
-  const [button, hidden, editor] = [control({ 'data-a': '1' }), control({ 'data-a': '2' }, { editor: true }), control({ 'data-a': '3' }, { editor: true })];
+  const [button, hidden, editor] = [control({ 'data-a': 'a1' }), control({ 'data-a': 'a2' }, { editor: true }), control({ 'data-a': 'a3' }, { editor: true })];
   hidden.shown = false;
   const { el } = panelWith([button, hidden, editor]);
   selectPanel(el);
@@ -69,7 +69,7 @@ test('Tab goes to the first editor, else to the first control there is', () => {
 });
 
 test('Tab passes over controls that do not take the focus, and is the browser\'s when none does', () => {
-  const [inert, button] = [control({ 'data-a': '1' }, { editor: true }), control({ 'data-a': '2' })];
+  const [inert, button] = [control({ 'data-a': 'a1' }, { editor: true }), control({ 'data-a': 'a2' })];
   inert.focus = () => {};
   // The control the panel names doesn't take it either.
   const { el } = panelWith([inert, button], () => inert.focus());
@@ -83,7 +83,7 @@ test('Tab passes over controls that do not take the focus, and is the browser\'s
 });
 
 test('Tab goes to the control the panel names, each time', () => {
-  const [first, second] = [control({ 'data-a': '1' }), control({ 'data-a': '2' })];
+  const [first, second] = [control({ 'data-a': 'a1' }), control({ 'data-a': 'a2' })];
   const { el } = panelWith([first, second], () => second.focus());
   for (let time = 0; time < 2; time++) {
     selectPanel(el);
@@ -102,7 +102,7 @@ function comeBack(el, used, between) {
 }
 
 test('Tab goes back to the control last used; selecting the panel itself does not forget it', () => {
-  const [first, second] = [control({ 'data-a': '1' }), control({ 'data-a': '2' })];
+  const [first, second] = [control({ 'data-a': 'a1' }), control({ 'data-a': 'a2' })];
   const { el } = panelWith([first, second], () => first.focus());
   assert.equal(comeBack(el, second), second);
   noteUsed(el, el);
@@ -113,35 +113,42 @@ test('Tab goes back to the control last used; selecting the panel itself does no
 
 test('drawn anew, the control for the same thing has it; gone, disabled or one of several alike, the first', () => {
   const rows = (...names) => names.map(n => control({ 'data-a': n }));
-  const { el } = panelWith(rows('1', '2'));
-  assert.equal(comeBack(el, el.controls[1], () => { el.controls = rows('1', '3', '2'); }), el.controls[2]);
-  assert.equal(comeBack(el, el.controls[2], () => { el.controls = rows('1', '3'); }), el.controls[0]);
+  const { el } = panelWith(rows('a1', 'a2'));
+  assert.equal(comeBack(el, el.controls[1], () => { el.controls = rows('a1', 'a3', 'a2'); }), el.controls[2]);
+  assert.equal(comeBack(el, el.controls[2], () => { el.controls = rows('a1', 'a3'); }), el.controls[0]);
   assert.equal(comeBack(el, el.controls[1], () => { el.controls[1].disabled = true; }), el.controls[0]);
-  assert.equal(comeBack(el, el.controls[1], () => { el.controls = rows('1', '3', '3'); }), el.controls[0]);
+  assert.equal(comeBack(el, el.controls[1], () => { el.controls = rows('a1', 'a3', 'a3'); }), el.controls[0]);
 });
 
 test('an element that stands for something else now is not the one last used', () => {
-  const { el } = panelWith([control({ 'data-a': '1' }), control({ 'data-a': '2' })]);
-  const back = comeBack(el, el.controls[1], () => { el.controls[1].attributes = attributesOf({ 'data-a': '3' }); });
+  const { el } = panelWith([control({ 'data-a': 'a1' }), control({ 'data-a': 'a2' })]);
+  const back = comeBack(el, el.controls[1], () => { el.controls[1].attributes = attributesOf({ 'data-a': 'a3' }); });
   assert.equal(back, el.controls[0]);
 });
 
+test('a button in a row known only by its number is not gone back to: the row can be another file\'s', () => {
+  const remove = () => control({ 'data-files': 'delete' }, { box: { 'data-i': '3', 'data-depth': '1' } });
+  const { el } = panelWith([control({ 'data-files-search': '' }), remove()]);
+  assert.equal(comeBack(el, el.controls[1], () => { el.controls = [el.controls[0], remove()]; }), el.controls[0]);
+  assert.equal(comeBack(el, el.controls[1]), el.controls[0]);
+});
+
 test('a page only a script gives the focus does not count as used', () => {
-  const [button, page] = [control({ 'data-a': '1' }), control({})];
+  const [button, page] = [control({ 'data-a': 'a1' }), control({})];
   page.matches = () => false;
   const { el } = panelWith([button, page]);
   assert.equal(comeBack(el, page), button);
 });
 
 test('Tab on a control in the panel, or in one never selected, stays the browser\'s', () => {
-  const { el } = panelWith([control({ 'data-a': '1' })]);
+  const { el } = panelWith([control({ 'data-a': 'a1' })]);
   assert.equal(enterPanel(el), false);
   selectPanel(el);
   assert.equal(enterPanel(/** @type {any} */ ({ classList: { contains: () => false } })), false);
 });
 
 test('closed panels and ones in another window are not in the main window', () => {
-  const { el, place } = panelWith([control({ 'data-a': '1' })]);
+  const { el, place } = panelWith([control({ 'data-a': 'a1' })]);
   assert.equal(panelOf(el.controls[0]), place);
   assert.ok(panelsShown().includes(place));
   el.box = { width: 0, height: 0 };
