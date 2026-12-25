@@ -48,11 +48,25 @@ test('windows are told apart by their middles, also over each other', () => {
   const beside = place('beside', 1100, 0, 1500, 600);
   const under = place('under', 0, 700, 1000, 900);
   const windows = [main, over, beside, under];
-  const goWindow = (from, direction) => windowOn(from.box, windows.filter(w => w !== from), direction)?.name ?? null;
+  const goWindow = (from, direction) => windowOn(from, windows, direction)?.name ?? null;
   assert.equal(goWindow(main, DIRECTION.left), 'over');
   assert.equal(goWindow(over, DIRECTION.right), 'main');
   assert.equal(goWindow(main, DIRECTION.right), 'beside');
   assert.equal(goWindow(beside, DIRECTION.left), 'main');
   assert.equal(goWindow(main, DIRECTION.down), 'under');
   assert.equal(goWindow(beside, DIRECTION.right), null);
+});
+
+test('windows right over each other are all reached, one after another, then the one beside', () => {
+  const [main, first, second] = ['main', 'first', 'second'].map(name => place(name, 0, 0, 1000, 600));
+  const beside = place('beside', 1000, 0, 2000, 600);
+  const windows = [main, first, beside, second];
+  const path = (from, direction) => {
+    const names = [];
+    for (let at = windowOn(from, windows, direction); at; at = windowOn(at, windows, direction)) names.push(at.name);
+    return names;
+  };
+  assert.deepEqual(path(main, DIRECTION.right), ['first', 'second', 'beside']);
+  assert.deepEqual(path(second, DIRECTION.left), ['first', 'main']);
+  assert.deepEqual(path(main, DIRECTION.left), []);
 });

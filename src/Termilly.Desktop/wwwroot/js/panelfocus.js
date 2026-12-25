@@ -113,7 +113,7 @@ function enterMain() {
 function moveToWindow(direction, doc) {
   const windows = windowsOnScreen();
   const from = windows.find(w => w.doc === doc);
-  const to = from && windowOn(from.box, windows.filter(w => w !== from), direction);
+  const to = from && windowOn(from, windows, direction);
   if (!to) return false;
   const { key, el } = to;
   if (!key || !el) enterMain();

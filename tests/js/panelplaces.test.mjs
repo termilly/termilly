@@ -63,8 +63,23 @@ test('Tab goes to the first editor, else to the first control there is', () => {
   assert.equal(enterPanel(el), true);
   assert.equal(focused, editor);
   editor.disabled = true;
+  selectPanel(el);
   enterPanel(el);
   assert.equal(focused, button);
+});
+
+test('Tab passes over controls that do not take the focus, and is the browser\'s when none does', () => {
+  const [inert, button] = [control({ 'data-a': '1' }, { editor: true }), control({ 'data-a': '2' })];
+  inert.focus = () => {};
+  // The control the panel names doesn't take it either.
+  const { el } = panelWith([inert, button], () => inert.focus());
+  selectPanel(el);
+  assert.equal(enterPanel(el), true);
+  assert.equal(focused, button);
+  button.focus = () => {};
+  selectPanel(el);
+  assert.equal(enterPanel(el), false);
+  assert.equal(focused, el);
 });
 
 test('Tab goes to the control the panel names, each time', () => {

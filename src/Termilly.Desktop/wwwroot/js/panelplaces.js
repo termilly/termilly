@@ -53,22 +53,31 @@ export function selectPanel(el) {
   return el.ownerDocument.activeElement === el;
 }
 
-/** @param {HTMLElement} el */
+/**
+ * The focus to the first editor that takes it, else the first control that does: only trying tells for one that's
+ * invisible or in an inert part.
+ * @param {HTMLElement} el
+ */
 function focusFirstIn(el) {
-  const first = [...el.querySelectorAll(EDITOR)].find(canFocus) ?? [...el.querySelectorAll(CONTROL)].find(canFocus);
-  /** @type {HTMLElement | undefined} */ (first)?.focus();
+  for (const control of /** @type {HTMLElement[]} */ ([...el.querySelectorAll(EDITOR), ...el.querySelectorAll(CONTROL)])) {
+    if (!canFocus(control)) continue;
+    control.focus();
+    if (el.ownerDocument.activeElement === control) return;
+  }
 }
 
 /**
- * Tab on a selected panel: the focus to its first control. False when what has the keys isn't one.
+ * Tab on a selected panel: the focus to its first control. False when what has the keys isn't one, or
+ * nothing in it takes the focus: Tab is the browser's then.
  * @param {HTMLElement} target
  */
 export function enterPanel(target) {
   if (!target.classList.contains(SELECTABLE)) return false;
   const panel = panels.find(p => p.el === target);
-  if (panel?.focusFirst) panel.focusFirst();
-  else focusFirstIn(target);
-  return true;
+  const entered = () => target.ownerDocument.activeElement !== target;
+  panel?.focusFirst?.();
+  if (!entered()) focusFirstIn(target);
+  return entered();
 }
 
 /**

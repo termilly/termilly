@@ -59,23 +59,27 @@ const ASIDE_WEIGHT = 2;
 const centreOf = ({ left, top, right, bottom }) => ({ x: (left + right) / 2, y: (top + bottom) / 2 });
 
 /**
- * The nearest window on that side, by their middles: windows lie over each other, so being beside can't be asked. Null
- * when there's none.
+ * The nearest window on that side, by their middles: windows lie over each other, so being beside can't be asked. Those
+ * right over each other (all maximized on a screen) are as if side by side in their order. Null when there's none.
  * @template {{ box: Box }} T
- * @param {Box} from
- * @param {T[]} windows
+ * @param {T} from
+ * @param {T[]} windows all of them, `from` too
  * @param {string} direction
  * @returns {T | null}
  */
 export function windowOn(from, windows, direction) {
-  const start = centreOf(from);
+  const start = centreOf(from.box);
+  const place = windows.indexOf(from);
   const across = direction === DIRECTION.left || direction === DIRECTION.right;
   const sign = direction === DIRECTION.right || direction === DIRECTION.down ? 1 : -1;
-  const reached = windows.map(to => {
+  const reached = windows.map((to, i) => {
     const { x, y } = centreOf(to.box);
     const ahead = sign * (across ? x - start.x : y - start.y);
     const aside = Math.abs(across ? y - start.y : x - start.x);
-    return { to, ahead, distance: ahead + ASIDE_WEIGHT * aside };
-  }).filter(({ ahead }) => ahead > TOUCHING_PX);
+    const over = Math.abs(ahead) <= TOUCHING_PX && aside <= TOUCHING_PX;
+    // Over each other: the next in order first, before any window further on.
+    if (over) return { to, there: sign * (i - place) > 0, distance: Math.abs(i - place) / windows.length };
+    return { to, there: ahead > TOUCHING_PX, distance: ahead + ASIDE_WEIGHT * aside };
+  }).filter(({ there }) => there);
   return reached.sort((a, b) => a.distance - b.distance)[0]?.to ?? null;
 }
