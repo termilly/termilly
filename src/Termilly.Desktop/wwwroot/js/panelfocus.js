@@ -28,7 +28,11 @@ export function focusDirection(e) {
 /** @param {Tab} tab */
 const paneOf = tab => /** @type {TabView} */ (tab.view).el;
 
-/** To a terminal: it's the workspace's focused one from then on, also while it's still opening. @param {Tab} tab */
+/**
+ * To a terminal. Always taken: it's the workspace's focused one from then on (focusTab opens one still waiting to), so
+ * going on to another place would leave the wrong one in front.
+ * @param {Tab} tab
+ */
 function goTo(tab) {
   focusTab(tab);
   return true;

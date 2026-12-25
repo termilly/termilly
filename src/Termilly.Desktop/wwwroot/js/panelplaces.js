@@ -89,8 +89,9 @@ export function focusPanel(panel) {
   // Still there, and for the same thing: a list drawn again gives a row's element to another one.
   const same = last && within.contains(last.control) && canFocus(last.control) && controlKey(last.control, panel.el) === last.key ? last.control : undefined;
   const control = same ?? findAgain(within, last?.key ?? null, panel.el);
-  if (control) control.focus();
-  else panel.focusMain();
+  control?.focus();
+  // None used yet, or it didn't take the focus.
+  if (!control || document.activeElement !== control) panel.focusMain();
   return panel.el.contains(document.activeElement);
 }
 

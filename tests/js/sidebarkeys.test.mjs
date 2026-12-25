@@ -11,15 +11,18 @@ let done = [];
 const rows = /** @type {any[]} */ ([]);
 const form = { querySelectorAll: () => rows };
 
-/** A row; `open` for one that opens and closes. @param {string} name @param {string} tagName @param {boolean} [open] */
+/** A row's own button. @param {any} of */
+const buttonIn = of => ({ closest: (/** @type {string} */ s) => (s === 'button.ws-new' ? {} : s === 'input' ? null : of), focus: () => done.push(`focus + of ${of.name}`) });
+
+/** A row; `open` for one that opens and closes, which has a button too. @param {string} name @param {string} tagName @param {boolean} [open] */
 function row(name, tagName, open) {
   const el = {
     name, tagName, open, shown: true, disabled: false,
     getClientRects: () => (el.shown ? [{}] : []),
     classList: { contains: () => !!el.open },
-    closest: (/** @type {string} */ s) => (s === 'input' ? null : s.startsWith('.side-open') ? form : el),
+    closest: (/** @type {string} */ s) => (s === 'input' || s === 'button.ws-new' ? null : s.startsWith('.side-open') ? form : el),
     matches: (/** @type {string} */ s) => s !== 'button' || tagName === 'BUTTON',
-    querySelector: () => (open === undefined ? null : { click: () => { el.open = !el.open; done.push(`fold ${name}`); } }),
+    querySelector: (/** @type {string} */ s) => (open === undefined ? null : s === 'button.ws-new' ? buttonIn(el) : { click: () => { el.open = !el.open; done.push(`fold ${name}`); } }),
     focus: () => done.push(`focus ${name}`), click: () => done.push(`click ${name}`),
   };
   return el;
@@ -46,9 +49,16 @@ test('rows out of sight are passed over', () => {
   assert.deepEqual(done, ['focus tab']);
 });
 
-test('Left closes an open row, Right opens it, and neither does it twice', () => {
+test('Right on an open row goes to its button, Left back, and Enter is the button\'s own', () => {
+  const [ws] = rows;
+  assert.ok(press(ws, 'ArrowRight'));
+  assert.ok(press(buttonIn(ws), 'ArrowLeft'));
+  assert.equal(press(buttonIn(ws), 'Enter'), false);
+  assert.deepEqual(done, ['focus + of ws', 'focus ws']);
+});
+
+test('Left closes an open row, Right opens it', () => {
   const [ws, tab] = rows;
-  press(ws, 'ArrowRight');
   press(ws, 'ArrowLeft');
   press(ws, 'ArrowLeft');
   press(ws, 'ArrowRight');

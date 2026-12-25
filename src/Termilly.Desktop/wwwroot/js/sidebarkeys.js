@@ -1,6 +1,7 @@
 // @ts-check
 // The sidebar's keys while it has the focus: Up and Down go from row to row, Right and Left open and close a workspace
-// or team run, Enter or Space goes to it, Escape goes back to the terminal.
+// or team run, Right again goes to its button (a workspace's +) and Left back, Enter or Space goes to it, Escape goes
+// back to the terminal.
 
 import { SIDE_OPEN, SIDE_RAIL } from './dom.js';
 import { canFocus } from './panelplaces.js';
@@ -12,6 +13,8 @@ const FORMS = `${SIDE_OPEN}, ${SIDE_RAIL}`;
 /** The arrow that opens and closes a row (on some the whole row does, and the arrow only shows it), and the class of an open one. */
 const FOLD = '.ws-chev';
 const OPEN = 'open';
+/** The button at a row's end: a workspace's +, a draft run's x. */
+const ROW_BUTTON = 'button.ws-new';
 
 /**
  * The first row of the sidebar as it shows, else its first button.
@@ -41,6 +44,27 @@ function fold(row, open) {
 }
 
 /**
+ * To the button at a row's end; false when it has none.
+ * @param {HTMLElement} row
+ */
+function goToButton(row) {
+  const button = /** @type {HTMLElement | null} */ (row.querySelector(ROW_BUTTON));
+  button?.focus();
+  return !!button;
+}
+
+/**
+ * Back from a row's button to the row; false when it isn't on it.
+ * @param {HTMLElement} target
+ * @param {HTMLElement} row
+ */
+function leaveButton(target, row) {
+  if (!target.closest(ROW_BUTTON)) return false;
+  row.focus();
+  return true;
+}
+
+/**
  * Runs a key; true when it was one of the sidebar's.
  * @param {KeyboardEvent} e
  * @param {() => void} leave the focus back to the terminal
@@ -57,8 +81,8 @@ export function sidebarKey(e, leave) {
   switch (e.key) {
     case 'ArrowDown': goToRow(row, 1); return true;
     case 'ArrowUp': goToRow(row, -1); return true;
-    case 'ArrowRight': return fold(row, true);
-    case 'ArrowLeft': return fold(row, false);
+    case 'ArrowRight': return fold(row, true) || goToButton(row);
+    case 'ArrowLeft': return leaveButton(target, row) || fold(row, false);
     // A button does this by itself.
     case 'Enter': case ' ':
       if (target !== row || row.matches('button')) return false;

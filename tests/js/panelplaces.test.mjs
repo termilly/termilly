@@ -82,6 +82,14 @@ test('of several alike after a redraw none is guessed: the main one', () => {
   assert.equal(focused, el.controls[0]);
 });
 
+test('a control last used that does not take the focus gives it to the main one', () => {
+  const { el, place, use } = panelWith([control({ 'data-a': '1' }), control({ 'data-a': '2' })]);
+  use(el.controls[1]);
+  el.controls[1].focus = () => {};
+  assert.equal(focusPanel(place), true);
+  assert.equal(focused, el.controls[0]);
+});
+
 test('a panel with nothing to take the focus says so', () => {
   assert.equal(focusPanel(panelWith([control({ 'data-a': '1' })]).place), true);
   focused = null;
