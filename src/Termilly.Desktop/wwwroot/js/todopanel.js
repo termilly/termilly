@@ -15,6 +15,7 @@ import {
 } from './todoactions.js';
 import { stopRun } from './todorun.js';
 import { openImplementTasks } from './implementwindow.js';
+import { implementsByPrompt } from './implementstart.js';
 import { waitOf, startWaiting, dontStart } from './implementjobs.js';
 import { teamRunHolding, teams } from './teamstate.js';
 import { TEAM_ICON } from './teamviews.js';
@@ -26,7 +27,7 @@ import { clearsSelected, clearLabel, doneMenuEntries, DONE_WHY } from './tododon
 import { revealSteps, RevealFocus } from './todoreveal.js';
 import { tasksWord } from './todobulk.js';
 import { agentKind } from './agentkinds.js';
-import { stageWords, verdictOf, planWords } from './todoplan.js';
+import { IMPLEMENT_WITH, stageWords, verdictOf, planWords } from './todoplan.js';
 import { answerAsk, allowWaiting, ASK } from './todoask.js';
 import { openTagManager } from './todotags.js';
 import { listItems, dotHtml } from './todomenu.js';
@@ -1490,6 +1491,18 @@ function moreRounds(task) {
   if (current && !locked(task) && !anotherRound(current, task)) showToast({ text: `It can’t go another round here. ${cantImplement(current)}`, state: TOAST.failed });
 }
 
+/** What Implement, and a task dropped on an agent's terminal, do. @returns {import('./popups.js').MenuItem[]} */
+const implementWithItems = () => [
+  { with: IMPLEMENT_WITH.window, label: 'Implement window', title: 'Implement, and dropping a task on an agent’s terminal, open the Implement window' },
+  { with: IMPLEMENT_WITH.prompt, label: 'Prompt only', title: 'Implement starts at once with the list’s plan. A task dropped on an agent’s terminal is sent to that agent' },
+].map(({ with: way, label, title }) => ({
+  label, title, picked: implementsByPrompt() === (way === IMPLEMENT_WITH.prompt),
+  action: () => {
+    state.todo.implementWith = way;
+    persist();
+  },
+}));
+
 /**
  * To do's settings, under its header's button: each is ticked while it's on.
  * @param {HTMLElement} at
@@ -1504,6 +1517,7 @@ function settingsMenu(at) {
         persist();
       },
     },
+    { label: 'Implement with', submenu: implementWithItems },
     {
       label: 'Allow all in Silent runs', checked: !!state.todo.allowAll,
       title: 'Claude Code working silently gets whatever it asks for, without waiting for Allow',

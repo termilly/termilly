@@ -1,6 +1,7 @@
 // @ts-check
 // A To do task dropped on a terminal where an agent runs (js/terminals.js takes the drop): that agent starts on it, asked
-// what Implement asks a new one. The task is In progress for its terminal, and goes to Review as Implement's does: when the
+// what Implement asks a new one, or with To do set to Implement's window (the default), that window opens on the task instead. Sent
+// to the agent, the task is In progress for its terminal, and goes to Review as Implement's does: when the
 // agent calls finish_task, or on another computer (an SSH host), when its turn ends. Nobody reviews it before the user.
 
 import { state, on, profileOf, runningAgent, EVENTS } from './store.js';
@@ -17,6 +18,8 @@ import { everyTask, findTask, setStatus, workedIn } from './todo.js';
 import { pathsFor } from './todofiles.js';
 import { implementPrompt, remotePrompt, statusOf, TASK_STATUS } from './todolist.js';
 import { STAGE, fitPlan } from './todoplan.js';
+import { implementsByPrompt } from './implementstart.js';
+import { openImplementTasks } from './implementwindow.js';
 import { implementing, reviewAtTurnEnd, serverOf, ALREADY_IMPLEMENTING } from './todoactions.js';
 
 /** @typedef {import('./todoactions.js').ImplementPlace} ImplementPlace */
@@ -26,15 +29,18 @@ const NEEDS_ANSWER = 'This agent is waiting for your answer. Answer it, then dro
 const UNSENT_TEXT = 'This agent’s prompt has text you haven’t sent. Send or clear it, then drop the task again';
 const STILL_WORKING = 'This agent is still working. Drop the task again when it’s done';
 
+/** Why a task can't be implemented now, whoever does it; '' when it can. @param {TodoTask} task */
+function cantStart(task) {
+  if (implementing(task) || teamRunHolding(task)) return ALREADY_IMPLEMENTING;
+  return statusOf(task) === TASK_STATUS.open ? '' : NOT_OPEN;
+}
+
 /**
  * Why the agent in a terminal can't start on a task now; '' when it can.
  * @param {TodoTask} task
  * @param {Tab} tab
  */
-function cantStartIn(task, tab) {
-  if (implementing(task) || teamRunHolding(task)) return ALREADY_IMPLEMENTING;
-  return statusOf(task) === TASK_STATUS.open ? cantTake(tab, task.id) : NOT_OPEN;
-}
+const cantStartIn = (task, tab) => cantStart(task) || cantTake(tab, task.id);
 
 /**
  * Why the agent in a terminal can't be sent a task now; '' when it can.
@@ -116,4 +122,13 @@ export async function implementIn(tab, id) {
   showToast({ text: why || `The agent ended before it got “${now.task.text}”. The task is open again`, state: TOAST.failed });
 }
 
-on(EVENTS.taskDrop, (/** @type {{ tab: Tab, id: string }} */ { tab, id }) => void implementIn(tab, id));
+/** Implement's window on a dropped task. @param {string} id the task's */
+async function openWindowOn(id) {
+  const found = findTask(id);
+  if (!found) return;
+  const why = cantStart(found.task);
+  if (why) showToast({ text: why, state: TOAST.failed });
+  else await openImplementTasks(found.ref, [found.task]);
+}
+
+on(EVENTS.taskDrop, (/** @type {{ tab: Tab, id: string }} */ { tab, id }) => void (implementsByPrompt() ? implementIn(tab, id) : openWindowOn(id)));

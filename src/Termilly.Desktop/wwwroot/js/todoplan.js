@@ -5,6 +5,8 @@
 
 import { AGENTS, agentKind } from './agentkinds.js';
 
+/** How a To do task gets started, by Implement or dropped on an agent's terminal: in Implement's window, or by a prompt alone. */
+export const IMPLEMENT_WITH = Object.freeze({ window: 'window', prompt: 'prompt' });
 /** How Implement runs. */
 export const RUN = Object.freeze({ terminal: 'terminal', silent: 'silent' });
 /** What each way of running is called, in the order they're offered. */

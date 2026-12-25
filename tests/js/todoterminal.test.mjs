@@ -19,7 +19,7 @@ const REF = { kind: 'workspace', id: 'A' };
 const ENTER = '\r';
 /** What happens while the folder's uncommitted work is kept. */
 let meanwhile = () => {};
-hostAnswers({ 'gitview:snapshot': () => (meanwhile(), { data: null }) });
+hostAnswers({ 'gitview:status': () => ({ data: null }), 'gitview:snapshot': () => (meanwhile(), { data: null }) });
 /** Lets the waits before Enter pass too. */
 const settle = async () => { for (let i = 0; i < 30; i++) { await new Promise(r => setImmediate(r)); mock.timers.tick(300); } };
 
@@ -32,11 +32,13 @@ const setup = ({ task = {}, agent = {}, profile = 'cl' } = {}) => {
     profiles, defaultProfile: 'cl', activeId: 'A', tabs: new Map([['t1', tab]]),
     workspaces: [{ id: 'A', name: 'A', color: 0, cwd: '/a', tasks: [{ id: 'k1', text: 'Fix the login', details: 'On Safari', created: 1, ...task }] }],
   });
-  state.todo = { list: REF, lists: {}, open: false };
+  state.todo = { list: REF, lists: {}, open: false, implementWith: 'prompt' };
   Object.assign(teams, { loaded: true, runs: [], list: [] });
   return tab;
 };
 const typed = () => sentToHost.filter(m => m.type === 'input').map(m => m.data);
+/** The dialogs open. */
+const windows = () => globalThis.document.body.children.filter(el => el.className === 'modal-layer');
 /** Shows words the user typed, and hasn't sent, in the agent's input line. */
 const showTyped = tab => {
   const rows = ['─'.repeat(40), '> fix the', '─'.repeat(40)];
@@ -70,6 +72,23 @@ test('a dropped task is sent to the agent there, and is In progress in its termi
   const { status, terminal, plan, workedIn } = now();
   assert.deepEqual([status, terminal, plan.by, plan.reviewers, workedIn], ['progress', 't1', 'claude', [], { folder: '/a/sub', terminal: 't1' }]);
   assert.equal(kept(), true);
+});
+
+test('unless To do is set to a prompt, a dropped task opens Implement’s window and nothing is typed', async () => {
+  const tab = setup();
+  delete state.todo.implementWith;
+  emit(EVENTS.taskDrop, { tab, id: 'k1' });
+  await settle();
+  assert.deepEqual([windows().length, typed(), now().status], [1, [], undefined]);
+  windows().forEach(layer => layer.remove());
+});
+
+test('no window opens on a dropped task that can’t be implemented', async () => {
+  const tab = setup({ task: { status: 'review' } });
+  delete state.todo.implementWith;
+  emit(EVENTS.taskDrop, { tab, id: 'k1' });
+  await settle();
+  assert.deepEqual([windows().length, typed()], [0, []]);
 });
 
 test('an agent that works on something takes the task too, after its turn', async () => {
