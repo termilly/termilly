@@ -411,22 +411,27 @@ export function sendTaskBack(ref, task, said) {
 }
 
 /**
- * Implement's terminals on SSH hosts: by terminal, its task, the step's line when it's on one, and the host.
- * @type {Map<string, { taskId: string, line?: number, step?: string, server: string }>}
+ * Implement's terminals on SSH hosts: by terminal, its task, the step's line when it's on one, and the host. unstarted: the
+ * agent hasn't taken the prompt yet, so a turn that ends is one before it.
+ * @type {Map<string, { taskId: string, line?: number, step?: string, server: string, unstarted?: boolean }>}
  */
 const onServer = new Map();
 
 /**
- * Has a task go to Review when the agent in a terminal on an SSH host ends its turn.
+ * Has a task go to Review when the agent in a terminal on an SSH host ends the turn its prompt, just sent, starts.
  * @param {string} terminal
  * @param {string} taskId
  * @param {string} server the host's name
  */
-export const reviewAtTurnEnd = (terminal, taskId, server) => void onServer.set(terminal, { taskId, server });
+export const reviewAtTurnEnd = (terminal, taskId, server) => void onServer.set(terminal, { taskId, server, unstarted: true });
 
 // Claude Code on a host ended its turn: its task, still In progress there, waits in Review with what it said last.
 on(EVENTS.agent, /** @param {Tab} tab */ tab => {
   const run = onServer.get(tab.id);
+  if (run?.unstarted) {
+    if (tab.agent?.state === AGENT_STATE.working) run.unstarted = false;
+    return;
+  }
   if (!run || tab.agent?.state !== AGENT_STATE.done) return;
   onServer.delete(tab.id);
   const found = findTask(run.taskId);
