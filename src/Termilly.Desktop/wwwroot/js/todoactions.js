@@ -9,7 +9,7 @@
 
 import { PAGE, HOST } from './protocol.js';
 import { send, onHost } from './host.js';
-import { state, on, emit, persist, lastFolderOf, wsById, isSsh, profileOf, defaultProfile, activityOf, installedAgents, unattendedAgents, runningAgent, ACTIVITY, EVENTS } from './store.js';
+import { state, on, emit, persist, lastFolderOf, wsById, isSsh, isRemote, isRemoteProfile, profileOf, defaultProfile, activityOf, installedAgents, unattendedAgents, runningAgent, ACTIVITY, EVENTS } from './store.js';
 import { newTab } from './panes.js';
 import { commandLine } from './quoting.js';
 import { agentWords, agentVariables } from './teamagentwords.js';
@@ -20,6 +20,7 @@ import { AGENT_STATE, PROFILE_ICON } from './constants.js';
 import { keepBeforeAgent } from './gitsafety.js';
 import { holdStart } from './terminals.js';
 import { remoteGit } from './remotehost.js';
+import { isWsl } from './filepaths.js';
 import { ALLOW, KNOWN_AGENTS, RUN, STAGE, fitPlan } from './todoplan.js';
 import { fitSetup, planOfSetup } from './implementsetup.js';
 import { toldOf } from './todotold.js';
@@ -72,6 +73,20 @@ export function reviewersAt(ref) {
 
 /** The agents Implement's window offers as reviewers: also one that does the work itself, with another model. @param {ListRef} ref */
 export const crewAt = ref => (onServer_(ref) ? [] : unattendedAgents());
+
+/** What a computer is called that a terminal reached by a command typed in it (ssh), not by its profile. */
+const OTHER_COMPUTER = 'another computer';
+
+/**
+ * Where the agent in a terminal runs when that's not this computer, whose Termilly tools it then doesn't have; null for here
+ * (WSL is here).
+ * @param {Tab} tab
+ */
+export function serverOf(tab) {
+  if (!isRemote(tab) || isWsl(tab)) return null;
+  const profile = profileOf(tab);
+  return profile && isRemoteProfile(profile) ? profile.name : OTHER_COMPUTER;
+}
 
 /** @param {ListRef} ref */
 const planKey = ref => `${ref.kind}:${ref.id}`;
@@ -363,7 +378,13 @@ export function anotherRound(ref, task) {
  */
 function workPlace(ref, task) {
   const worked = task.workedIn;
-  return worked && !worked.server ? implementPlaceIn(ref, worked.folder) : implementPlace(ref);
+  if (worked && !worked.server) return implementPlaceIn(ref, worked.folder);
+  const own = implementPlace(ref);
+  if (!worked || own?.server) return own;
+  // Dropped on a server's agent from a list that's here: its work goes on there, never in this computer's folder.
+  const tab = state.tabs.get(worked.terminal ?? '');
+  const profile = tab ? profileOf(tab) : state.profiles[0];
+  return profile ? { folder: worked.folder, profile, server: (tab && serverOf(tab)) ?? OTHER_COMPUTER } : null;
 }
 
 /**

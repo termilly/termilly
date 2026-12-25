@@ -9,6 +9,7 @@ const js = '../../src/Termilly.Desktop/wwwroot/js/';
 const { state, on, emit, EVENTS } = await import(`${js}store.js`);
 const { findTask, setStatus } = await import(`${js}todo.js`);
 const { teams } = await import(`${js}teamstate.js`);
+const { sendTaskBack } = await import(`${js}todoactions.js`);
 const { implementIn } = await import(`${js}todoterminal.js`);
 const { initTodo } = await import(`${js}todopanel.js`);
 const { wireTaskDrop } = await import(`${js}terminals.js`);
@@ -104,6 +105,66 @@ test('an SSH host’s agent in the middle of a turn is not given a task: that tu
   const tab = setup({ profile: 'srv', agent: { state: 'working' } });
   await Promise.all([implementIn(tab, 'k1'), settle()]);
   assert.deepEqual([typed(), now().status], [[], undefined]);
+});
+
+test('a second task for an SSH host’s agent waits until the first is done', async () => {
+  const tab = setup({ profile: 'srv' });
+  state.workspaces[0].tasks.push({ id: 'k2', text: 'Another', created: 2 });
+  await Promise.all([implementIn(tab, 'k1'), settle()]);
+  await Promise.all([implementIn(tab, 'k2'), settle()]);
+  assert.deepEqual([typed().length, findTask('k2').task.status], [2, undefined]);
+});
+
+test('an agent reached by ssh typed in a local shell is a server’s: it replies, and Send back goes to it', async () => {
+  const tab = Object.assign(setup(), { remoteCwd: '/srv/app' });
+  await Promise.all([implementIn(tab, 'k1'), settle()]);
+  assert.doesNotMatch(typed()[0], /finish_task/);
+  assert.deepEqual(now().workedIn, { folder: '/srv/app', terminal: 't1', server: true });
+  emit(EVENTS.agent, tab);
+  assert.equal(now().status, 'review');
+  sentToHost.length = 0;
+  assert.equal(sendTaskBack(REF, now(), { words: 'Still broken', files: [] }), '');
+  await settle();
+  assert.match(typed()[0], /Still broken/);
+  assert.doesNotMatch(typed()[0], /finish_task/);
+});
+
+test('with a server’s terminal closed, Send back never runs here instead', async () => {
+  const tab = Object.assign(setup(), { remoteCwd: '/srv/app' });
+  await Promise.all([implementIn(tab, 'k1'), settle()]);
+  emit(EVENTS.agent, tab);
+  state.tabs.delete('t1');
+  assert.match(sendTaskBack(REF, now(), { words: 'Still broken', files: [] }), /isn’t running/);
+  assert.equal(sentToHost.some(m => m.type === 'schedule:run'), false);
+});
+
+test('another agent started in the terminal meanwhile does not get the task', async () => {
+  const tab = setup({ agent: { session: 's1' } });
+  meanwhile = () => { tab.agent = { ...tab.agent, session: 's2' }; };
+  await Promise.all([implementIn(tab, 'k1'), settle()]);
+  assert.deepEqual([kept(), typed(), now().status], [true, [], undefined]);
+});
+
+test('set back to Open while the agent asks something, the task is not sent once that is answered', async () => {
+  const tab = setup();
+  meanwhile = () => { tab.agent.state = 'needs-input'; };
+  await Promise.all([implementIn(tab, 'k1').catch(() => {}), (async () => {
+    await settle();
+    setStatus(REF, 'k1', 'open');
+    tab.agent.state = 'working';
+    emit(EVENTS.agent, tab);
+    await settle();
+  })()]);
+  assert.deepEqual([kept(), typed(), now().status], [true, [], undefined]);
+});
+
+test('text the user has not sent yet is left alone', async () => {
+  const tab = setup();
+  const rows = ['─'.repeat(40), '> fix the', '─'.repeat(40)];
+  const line = text => ({ translateToString: () => text, length: text.length, isWrapped: false, getCell: x => (x < text.length ? { getChars: () => text[x], getWidth: () => 1, isDim: () => 0, isInverse: () => 0 } : undefined) });
+  tab.view = { term: { rows: 3, cols: 40, buffer: { active: { baseY: 0, cursorX: 9, cursorY: 1, length: 3, getLine: y => (rows[y] === undefined ? undefined : line(rows[y])) } }, onWriteParsed: () => ({ dispose: () => {} }) } };
+  await Promise.all([implementIn(tab, 'k1'), settle()]);
+  assert.deepEqual([kept(), typed(), now().status], [false, [], undefined]);
 });
 
 test('a task dragged from the list carries its id, and still its text', () => {
