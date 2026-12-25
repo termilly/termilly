@@ -72,14 +72,17 @@ function focusFirstIn(el) {
   }
 }
 
+/** @param {Element} el */
+const dataAttributes = el => [...el.attributes].filter(a => a.name.startsWith('data-'));
+
 /**
  * Whether an element is told apart only by its number in a list (a file's row): drawn again, that number can be another
  * file's.
  * @param {Element} el
  */
 function isNumbered(el) {
-  const values = [...el.attributes].filter(a => a.name.startsWith('data-')).map(a => a.value);
-  return values.length > 0 && values.every(value => /^\d+$/.test(value));
+  const data = dataAttributes(el);
+  return data.length > 0 && data.every(({ value }) => /^\d+$/.test(value));
 }
 
 /**
@@ -135,7 +138,7 @@ export function enterPanel(target) {
  * An element's data as a selector; '' when it has none.
  * @param {Element} el
  */
-const dataOf = el => [...el.attributes].filter(a => a.name.startsWith('data-')).map(a => `[${a.name}="${CSS.escape(a.value)}"]`).join('');
+const dataOf = el => dataAttributes(el).map(a => `[${a.name}="${CSS.escape(a.value)}"]`).join('');
 
 /**
  * A selector for the control that stands for the same thing after a redraw: its id, or its data and that of the box around
