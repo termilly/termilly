@@ -103,6 +103,11 @@ export function emptyPulls() {
   Object.assign(pulls, { list: [], total: 0, next: null, loaded: false, error: null });
 }
 
+/** Turns to the list a pull request is in. @param {{ state: string }} pull */
+export function showListOf({ state }) {
+  pulls.show = state === GITHUB_LINK_STATE.merged ? GITHUB_PULL_FILTER.merged : state === GITHUB_LINK_STATE.closed ? GITHUB_PULL_FILTER.closed : GITHUB_PULL_FILTER.open;
+}
+
 /** Forgets them (another repository, the window closed). */
 export function resetPulls() {
   emptyPulls();

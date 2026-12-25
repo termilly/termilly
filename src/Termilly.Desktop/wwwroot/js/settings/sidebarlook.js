@@ -6,7 +6,7 @@ import { toggle, seg, choices, OFF_LABEL } from './controls.js';
 import { pictureChoice } from './appearancepictures.js';
 import { SETTING_VALUES } from '../constants.js';
 
-const { costDisplay, sidebarMark, workspaceMark, recentlyClosedRows } = SETTING_VALUES;
+const { costDisplay, sidebarMark, workspaceMark, sidebarPulls, recentlyClosedRows } = SETTING_VALUES;
 
 /** The Agent activity line's setting: on or off as words (agentLine), so the panel's switch is its own. */
 export const AGENT_LINE_SETTING = 'agents.line';
@@ -32,6 +32,8 @@ export const LOOK_PICK = Object.freeze({
     [[sidebarMark.terminal, 'Terminal'], [sidebarMark.row, 'Full row'], [sidebarMark.block, 'Block'], [sidebarMark.bar, 'Bar']]) },
   workspaceMark: { label: 'Workspace highlight', control: () => pictureChoice('interface.workspaceMark',
     [[workspaceMark.soft, 'Softer mark'], [workspaceMark.name, 'Accent colour'], [workspaceMark.normal, 'Normal']]) },
+  pulls: { label: 'Pull requests', control: () => seg('interface.sidebarPulls',
+    [[sidebarPulls.row, 'Same line'], [sidebarPulls.line, 'Line below'], [sidebarPulls.off, OFF_LABEL]]) },
   cost: { label: 'Agent cost', control: () => seg('agents.costDisplay',
     [[costDisplay.cost, 'Dollars'], [costDisplay.tokens, 'Tokens'], [costDisplay.off, OFF_LABEL]]) },
   closed: { label: 'Recently closed Agents', control: () => seg('interface.recentlyClosedRows', choices(recentlyClosedRows.all, String)) },

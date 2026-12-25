@@ -56,6 +56,8 @@ import { wireGroupDrag } from './sidebargroupdrag.js';
 import { wireWorkspaceDrag } from './workspacedrag.js';
 import { drawSidebarBar } from './sidebarbar.js';
 import { onScaleChange } from './scalewatch.js';
+import { tabPullChip, tabPullLine, workspacePullChip, workspacePullLine, fitPulls } from './pullstatusrows.js';
+import { onPullClick } from './pullcard.js';
 import { slidersOn, slidersHtml, slidersHeight, onSliderClick, onSliderMenu, barMenuTarget } from './sidebarslider.js';
 
 /** The + on a workspace's row: drawn at its own 13px, an odd size, so its lines are on whole pixels and in the middle. */
@@ -164,9 +166,9 @@ function tabRowHtml(tab, ws, child = false) {
   return `<button class="tab-row${focused ? ' focused' : ''}${isUnread(tab) ? ' unread' : ''}${env ? ' env' : ''}${tab.setAside ? ' hidden-tab' : ''}${child ? ' worker-row' : ''}" data-tab="${escapeHtml(tab.id)}"${tip ? ` title="${escapeHtml(tip)}"` : ''}${env ? ` style="--env:${cssColor(env.color)}"` : ''}>
     ${tabBadgeHtml(tab)}<span class="name">${escapeHtml(shownName(tab))}</span>${lock.afterName}${markedList(tab) ? markHtml('data-note-tab', tab.id, tabHover(tab), tab.tasks) : ''}
     <span class="chips">${tabProjectHtml(tab)}${tab.tags.map(t => tagChipHtml(t, { mini: true })).join('')}${tab.tags.length > 1
-      ? `<span class="tag mini more-tags" data-more-tags title="Show all tags">+${tab.tags.length - 1}</span>` : ''}${costText(costOf(tab)) ? `<span class="cost-chip" title="${escapeHtml(costTitle(costOf(tab), tab))}">${escapeHtml(costText(costOf(tab)))}</span>` : ''}${tab.attention ? '<span class="attn"></span>' : ''}${backgroundMarkHtml(tab)}${worktreeMarkHtml(tab)}${activity}${stop}${lock.atEnd}</span>
+      ? `<span class="tag mini more-tags" data-more-tags title="Show all tags">+${tab.tags.length - 1}</span>` : ''}${costText(costOf(tab)) ? `<span class="cost-chip" title="${escapeHtml(costTitle(costOf(tab), tab))}">${escapeHtml(costText(costOf(tab)))}</span>` : ''}${tab.attention ? '<span class="attn"></span>' : ''}${backgroundMarkHtml(tab)}${tabPullChip(tab) || worktreeMarkHtml(tab)}${activity}${stop}${lock.atEnd}</span>
     ${tab.setAside ? `<span class="tab-eye">${ICONS.setAside}</span>` : ''}
-  </button>${ownLine || !showsLine(tab) ? ownLine : `<div class="agent-line ${escapeHtml(/** @type {AgentInfo} */ (tab.agent).state)}" data-tab="${escapeHtml(tab.id)}" title="${escapeHtml(/** @type {AgentInfo} */ (tab.agent).line)}">${escapeHtml(/** @type {AgentInfo} */ (tab.agent).line)}</div>`}${backgroundRowsHtml(tab)}`;
+  </button>${tabPullLine(tab)}${ownLine || !showsLine(tab) ? ownLine : `<div class="agent-line ${escapeHtml(/** @type {AgentInfo} */ (tab.agent).state)}" data-tab="${escapeHtml(tab.id)}" title="${escapeHtml(/** @type {AgentInfo} */ (tab.agent).line)}">${escapeHtml(/** @type {AgentInfo} */ (tab.agent).line)}</div>`}${backgroundRowsHtml(tab)}`;
 }
 
 /**
@@ -197,6 +199,12 @@ function fitTags(root) {
     const name = find(row, ROW_NAME);
     if (name.clientWidth < Math.min(name.scrollWidth, MIN_NAME_WIDTH)) row.classList.add(COLLAPSED);
   }
+}
+
+/** What a row leaves out so its name keeps room: the pull request's number, then tags. @param {HTMLElement} root */
+function fitRows(root) {
+  fitPulls(root);
+  fitTags(root);
 }
 
 /**
@@ -236,7 +244,7 @@ export function render() {
   drawSidebarBar();
   renderRail();
   renderCrumb();
-  fitTags(list);
+  fitRows(list);
   if (flyout.classList.contains(SHOWN)) {
     showFlyout(/** @type {HTMLElement | null} */ (rail.querySelector(`[data-ws="${flyout.dataset.ws}"]`)));
   }
@@ -276,10 +284,10 @@ function workspaceHtml(ws, i) {
         <span class="ws-dot" style="background:${cssColor(ws.color)}"></span>
         <span class="ws-name">${escapeHtml(ws.name)}</span>${workspaceWorktreeMarkHtml(ws)}${isMarked(workspaceList(ws)) ? markHtml('data-note-ws', ws.id, workspaceHover(ws), ws.tasks) : ''}
         <span class="ws-end">${costMode() === costDisplay.cost && workspaceCost(ws) >= 0.005 ? `<span class="ws-cost" title="What this workspace’s agents have cost so far">${dollars(workspaceCost(ws))}</span>` : ''}
-        ${!open && hasAttention(ws) ? '<span class="attn"></span>' : ''}${!open ? wsActivityHtml(ws) : ''}${waiting ? countCircleHtml(COUNT_KIND.needs, waiting, `${waiting} in its team runs need${waiting === 1 ? 's' : ''} you`) : ''}
+        ${workspacePullChip(ws, open)}${!open && hasAttention(ws) ? '<span class="attn"></span>' : ''}${!open ? wsActivityHtml(ws) : ''}${waiting ? countCircleHtml(COUNT_KIND.needs, waiting, `${waiting} in its team runs need${waiting === 1 ? 's' : ''} you`) : ''}
         <button class="ws-new" data-new-in="${escapeHtml(ws.id)}" title="New terminal, agent or team run here" tabindex="-1">${ICONS.rowPlus}</button></span>
       </div>
-      ${open ? `<div class="tab-tree">${treeHtml(ws, tabs, filtering)}${runs}</div>` : ''}
+      ${workspacePullLine(ws, open)}${open ? `<div class="tab-tree">${treeHtml(ws, tabs, filtering)}${runs}</div>` : ''}
     </div>`;
 }
 
@@ -294,11 +302,11 @@ function keptIn(ws) {
 
 /** This PC's workspaces in the sliders (js/sidebarslider.js): the mark after a name, a workspace's rows as the list has them. */
 const SLIDER_LOOK = {
-  mark: (/** @type {Workspace} */ ws) => wsActivityHtml(ws),
+  mark: (/** @type {Workspace} */ ws) => workspacePullChip(ws, true) + wsActivityHtml(ws),
   pane: (/** @type {Workspace} */ ws) => {
     const filtering = isFiltering(sidebarFilter());
     const { tabs, runs } = keptIn(ws);
-    return filtering && !tabs.length && !runs ? '' : treeHtml(ws, tabs, filtering) + runs;
+    return filtering && !tabs.length && !runs ? '' : workspacePullLine(ws, true) + treeHtml(ws, tabs, filtering) + runs;
   },
 };
 
@@ -329,7 +337,7 @@ function renderCrumb() {
 let fitFrame = 0;
 new ResizeObserver(() => {
   cancelAnimationFrame(fitFrame);
-  fitFrame = requestAnimationFrame(() => fitTags(list));
+  fitFrame = requestAnimationFrame(() => fitRows(list));
 }).observe(list);
 
 let frame = 0;
@@ -346,7 +354,7 @@ for (const event of [EVENTS.workspaces, EVENTS.tab, EVENTS.tags, EVENTS.focus, E
  */
 const shownSettings = () => {
   const { agents, interface: ui, terminal, safety } = state.settings;
-  return JSON.stringify([costMode(), agents.line, agents.tasksInSidebar, ui.showActivity, ui.workspaceSlider, ui.recentlyClosedRows, terminal.ports, safety.environments]);
+  return JSON.stringify([costMode(), agents.line, agents.tasksInSidebar, ui.showActivity, ui.workspaceSlider, ui.sidebarPulls, ui.recentlyClosedRows, terminal.ports, safety.environments]);
 };
 // Settings change often in the background (saves of the window's state, the cost ledger): drawn again only when one the
 // rows show did, so focus, a click under way and a menu's row stay as they are otherwise.
@@ -375,7 +383,7 @@ function showFlyout(tile) {
   flyout.style.left = `${r.right + 10}px`;
   flyout.style.top = `${Math.min(r.top - 6, innerHeight - flyout.offsetHeight - 8)}px`;
   flyout.classList.add(SHOWN);
-  fitTags(flyout);
+  fitRows(flyout);
 }
 
 function hideFlyout() {
@@ -493,7 +501,7 @@ function onTabClick(e) {
 for (const rows of [list, flyout]) fullNamesInRows(rows, '.tab-row:is([data-tab], [data-pc-terminal])', ROW_NAME);
 
 list.addEventListener('click', e => {
-  if (onSliderClick(e)) return;
+  if (onPullClick(e) || onSliderClick(e)) return;
   if (targetOf(e).closest('[data-machine]')) {
     state.sidebar.localFolded = !state.sidebar.localFolded || undefined;
     render();
@@ -517,7 +525,7 @@ list.addEventListener('click', e => {
   if (row && !targetOf(e).closest('input')) switchWorkspace(/** @type {string} */ (row.dataset.ws));
 });
 /** What a terminal's row has with a click of its own: a double-click there isn't the row's. */
-const ROW_CONTROLS = `[data-port], [data-stop], [data-note-tab], [data-more-tags], [${BACKGROUND_MARK_ATTR}]`;
+const ROW_CONTROLS = `[data-port], [data-stop], [data-note-tab], [data-more-tags], [data-pull], [${BACKGROUND_MARK_ATTR}]`;
 
 /**
  * A double-click on a terminal's row renames it there. Not one in a window of its own: the clicks go to that window,
@@ -581,7 +589,7 @@ flyout.addEventListener('mouseleave', e => {
   if (!sidebar.contains(/** @type {Node | null} */ (e.relatedTarget))) hideFlyout();
 });
 flyout.addEventListener('click', e => {
-  if (onMoreTagsClick(e) || onBackgroundMarkClick(e, render) || onWorkerFoldClick(e, render)) return;
+  if (onPullClick(e) || onMoreTagsClick(e) || onBackgroundMarkClick(e, render) || onWorkerFoldClick(e, render)) return;
   if (onNoteClick(e) || onTabClick(e)) hideFlyout();
 });
 

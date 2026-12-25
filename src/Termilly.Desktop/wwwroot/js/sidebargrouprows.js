@@ -1,6 +1,6 @@
 // @ts-check
 // What each group under the workspace list has in it (js/sidebargrouprules.js names the groups): the terminals and
-// team runs that wait for you (and the questions agents asked), the next schedules, the team runs, the ports terminals listen on, the repositories with
+// team runs that wait for you (and the questions agents asked), the next schedules, the team runs, the pull requests, the ports terminals listen on, the repositories with
 // changes, the terminals closed lately. A row says what a click on it does by an attribute; js/sidebargroups.js draws them.
 
 import { state, tabsOf, ACTIVITY, DEFAULT_TAB_TITLE } from './store.js';
@@ -18,6 +18,8 @@ import { closedTerminals } from './closedterminals.js';
 import { isAgentEntry } from './closedagents.js';
 import { waitingQuestions } from './questions.js';
 import { GROUP } from './sidebargrouprules.js';
+import { listedPulls } from './pullstatus.js';
+import { PULL_ATTR, groupSignHtml } from './pullstatusrows.js';
 import { listActivityOf } from './listactivity.js';
 
 /**
@@ -31,6 +33,8 @@ export const GO = Object.freeze({
   tab: 'data-group-tab', question: 'data-group-question', closedAll: 'data-group-closed-all', schedule: 'data-group-schedule', repo: 'data-group-repo', closed: 'data-group-closed',
   /** The list's own: a team run's row, a paired computer's terminal, a port. */
   run: 'data-run', remote: 'data-pc-terminal', port: 'data-port',
+  /** A pull request: its card (js/pullcard.js). */
+  pull: PULL_ATTR,
 });
 
 const NEEDS_HTML = activityHtml({ kind: ACTIVITY.needs, title: 'Needs you' }, MINI_ACTIVITY);
@@ -68,6 +72,9 @@ const comingRows = () => schedules().filter(s => s.on && s.nextAt)
 const runRows = () => liveRuns()
   .map(run => ({ go: GO.run, id: run.id, icon: iconHtml(TEAM_ICON), name: run.name, what: workspaceOfRun(run)?.name ?? '', end: runProgressHtml(run) }));
 
+/** @returns {GroupRow[]} */
+const pullRows = () => listedPulls().map(p => ({ go: GO.pull, id: p.key, icon: groupSignHtml(p), name: p.title, end: endHtml(`#${p.number}`) }));
+
 /** Each port once, with the workspace of the terminal that listens on it. @returns {GroupRow[]} */
 function portRows() {
   const seen = new Set();
@@ -95,7 +102,7 @@ const closedRows = () => closedTerminals().filter(isAgentEntry).map(e => ({
 
 /** @type {Record<string, () => GroupRow[]>} */
 const ROWS = {
-  [GROUP.waiting]: waitingRows, [GROUP.coming]: comingRows, [GROUP.runs]: runRows,
+  [GROUP.waiting]: waitingRows, [GROUP.coming]: comingRows, [GROUP.runs]: runRows, [GROUP.pulls]: pullRows,
   [GROUP.ports]: portRows, [GROUP.changes]: changeRows, [GROUP.closed]: closedRows,
 };
 

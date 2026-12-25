@@ -112,6 +112,19 @@ internal static partial class SettingValues
     }
 
     /// <summary>
+    /// Where a branch's pull request shows in the sidebar: a sign and its number on the terminal's own row, a line of words
+    /// under it, or not at all (js/pullstatusrows.js).
+    /// </summary>
+    public static class SidebarPulls
+    {
+        public const string Row = "row";
+        public const string Line = "line";
+        public const string Off = "off";
+        public const string Default = Row;
+        public static readonly IReadOnlyList<string> All = [Row, Line, Off];
+    }
+
+    /// <summary>
     /// How a menu that picks one of several (a dropdown, the workspace list) marks the one chosen: a tick beside it, or a
     /// soft or solid accent background on it.
     /// </summary>

@@ -65,6 +65,15 @@ internal static partial class FromPage
         public static string Type => "github:pulls";
     }
 
+    /// <summary>A folder of a repository and the branch there: two clones can have different commits on one branch.</summary>
+    internal sealed record GitHubPlace(string Root, string Branch);
+
+    /// <summary>The user's open pull requests in a repository and those of the branches named, for the sidebar (js/pullstatus.js).</summary>
+    internal sealed record GitHubBranchPulls(string? RequestId = null, string? Root = null, IReadOnlyList<GitHubPlace>? Places = null) : IPageMessage
+    {
+        public static string Type => "github:branchPulls";
+    }
+
     internal sealed record GitHubPull(string? RequestId = null, string? Root = null, int Number = 0) : IPageMessage
     {
         public static string Type => "github:pull";

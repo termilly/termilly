@@ -66,6 +66,7 @@ export const PAGE = Object.freeze({
   forwardStart: 'forward:start',
   forwardStop: 'forward:stop',
   gitStatus: 'git:status',
+  githubBranchPulls: 'github:branchPulls',
   githubFailedLog: 'github:failedLog',
   githubIssue: 'github:issue',
   githubIssueAct: 'github:issueAct',
@@ -455,6 +456,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ label: string, description: string|null }} CompactOption */
 /** @typedef {{ state: string, message: string|null }} ForwardState */
 /** @typedef {{ path?: string, name?: string }} FileCopy */
+/** @typedef {{ root: string, branch: string }} GitHubPlace */
 /** @typedef {{ id?: string, name?: string }} HistoryOpenTerminal */
 /** @typedef {{ id?: string, name?: string, paired?: number, lastSeen?: number, alerts?: boolean }} PhoneDevice */
 /** @typedef {{ text: string, at: string }} AgentPrompt */
@@ -538,6 +540,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ id?: string }} Page_forwardStart */
 /** @typedef {{ id?: string }} Page_forwardStop */
 /** @typedef {{ folders?: Array<string>|null, force?: boolean }} Page_gitStatus */
+/** @typedef {{ requestId?: string|null, root?: string|null, places?: Array<GitHubPlace>|null }} Page_githubBranchPulls */
 /** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null, runId?: number, jobId?: number|null }} Page_githubFailedLog */
 /** @typedef {{ requestId?: string|null, root?: string|null, number?: number }} Page_githubIssue */
 /** @typedef {{ requestId?: string|null, root?: string|null, number?: number, action?: string|null, body?: string|null }} Page_githubIssueAct */
@@ -1009,6 +1012,7 @@ export const HOST = Object.freeze({
  *   'forward:start': Page_forwardStart,
  *   'forward:stop': Page_forwardStop,
  *   'git:status': Page_gitStatus,
+ *   'github:branchPulls': Page_githubBranchPulls,
  *   'github:failedLog': Page_githubFailedLog,
  *   'github:issue': Page_githubIssue,
  *   'github:issueAct': Page_githubIssueAct,

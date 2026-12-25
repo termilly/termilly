@@ -131,6 +131,8 @@ interface InterfaceSettings {
   sidebarMark: string;
   /** How the sidebar marks the open workspace (). */
   workspaceMark: string;
+  /** Where a branch's pull request shows in the sidebar (). */
+  sidebarPulls: string;
   /** Going to another workspace is animated (js/workspaceswitch.js); off, it's there at once. */
   workspaceAnimation: boolean;
   /** Terminals slide into their new size when one closes or opens, or a panel docks (js/layoutmotion.js); off, they're there at once. */

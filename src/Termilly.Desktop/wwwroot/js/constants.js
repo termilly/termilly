@@ -99,6 +99,13 @@ export const GITHUB_CHECK_STATE = Object.freeze({
   other: 'other',
 });
 
+/** C#: GitHubReviewDecisions (GitHubBranchPulls.cs). */
+export const GITHUB_REVIEW_DECISION = Object.freeze({
+  approved: 'approved',
+  changesRequested: 'changes_requested',
+  waiting: 'waiting',
+});
+
 /** C#: GitHubMergeWays (GitHubPulls.cs). */
 export const GITHUB_MERGE_WAY = Object.freeze({
   merge: 'merge',
@@ -854,6 +861,13 @@ export const SETTING_VALUES = Object.freeze({
     normal: 'normal',
     default: 'soft',
     all: Object.freeze(['soft', 'name', 'normal']),
+  }),
+  sidebarPulls: Object.freeze({
+    row: 'row',
+    line: 'line',
+    off: 'off',
+    default: 'row',
+    all: Object.freeze(['row', 'line', 'off']),
   }),
   menuPick: Object.freeze({
     check: 'check',

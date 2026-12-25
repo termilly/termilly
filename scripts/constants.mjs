@@ -31,6 +31,7 @@ const SOURCES = [
   { file: 'GitHub.cs', cls: 'GitHubIssueActions', js: 'GITHUB_ISSUE_ACTION' },
   { file: 'GitHubPulls.cs', cls: 'GitHubPullFilters', js: 'GITHUB_PULL_FILTER' },
   { file: 'GitHubPulls.cs', cls: 'GitHubCheckStates', js: 'GITHUB_CHECK_STATE' },
+  { file: 'GitHubBranchPulls.cs', cls: 'GitHubReviewDecisions', js: 'GITHUB_REVIEW_DECISION' },
   { file: 'GitHubPulls.cs', cls: 'GitHubMergeWays', js: 'GITHUB_MERGE_WAY' },
   { file: 'GitHubPulls.cs', cls: 'GitHubReviewStates', js: 'GITHUB_REVIEW_STATE' },
   { file: 'DeviceKinds.cs', cls: 'DeviceKinds', js: 'DEVICE_KIND' },

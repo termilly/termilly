@@ -188,10 +188,11 @@ export function reopen(is) {
 /**
  * A pull request on the right; its row follows its checks while it shows.
  * @param {number} number
+ * @param {boolean} [direct] opened from outside the list, which may not have it: it stays when the list is loaded again
  */
-function openPull(number) {
+export function openPull(number, direct = false) {
   useRight(false);
-  gw.selection = { kind: PULL_ITEM.pull, number };
+  gw.selection = { kind: PULL_ITEM.pull, number, direct };
   showPull(rightEl, number, issueContext(), fresh => {
     const row = pulls.list.find(p => p.number === number);
     if (!row || gw.tab !== GIT_TAB.pulls) return;

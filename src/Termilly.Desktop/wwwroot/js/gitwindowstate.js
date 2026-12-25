@@ -42,9 +42,9 @@ import { request } from './host.js';
  */
 /**
  * What the right side shows: a file (by side and path), a commit (by hash), a branch (by ref), an issue or a
- * pull request (by number); and the search's row it was opened from (its hitKey).
+ * pull request (by number; direct: opened from outside its list); and the search's row it was opened from (its hitKey).
  * @typedef {{ kind: string, side?: string, path?: string, hash?: string, ref?: string, number?: number, id?: string,
- *   hit?: string | null }} Selection
+ *   hit?: string | null, direct?: boolean }} Selection
  */
 /**
  * A diff as GitView.cs sends it: the change preview's data, and what's said about it. An image comes as pictures

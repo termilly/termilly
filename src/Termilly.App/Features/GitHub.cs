@@ -4,7 +4,7 @@ using Termilly.Desktop.Services;
 
 namespace Termilly.Desktop.Features;
 
-internal sealed class GitHubHandler(PageChannel page, IGitHub github, IGitHubPulls pulls, IGitHubStar star) : IMessageHandler
+internal sealed class GitHubHandler(PageChannel page, IGitHub github, IGitHubPulls pulls, IGitHubBranchPulls branchPulls, IGitHubStar star) : IMessageHandler
 {
     public void Register(MessageRouter router)
     {
@@ -38,6 +38,7 @@ internal sealed class GitHubHandler(PageChannel page, IGitHub github, IGitHubPul
     private void RegisterPulls(MessageRouter router)
     {
         router.On<FromPage.GitHubPulls>(m => Answer(m.RequestId, () => pulls.Pulls(m.Root ?? "", m.Filter, m.Search, m.After)));
+        router.On<FromPage.GitHubBranchPulls>(m => Answer(m.RequestId, () => branchPulls.BranchPulls(m.Root ?? "", m.Places)));
         router.On<FromPage.GitHubPull>(m => Answer(m.RequestId, () => pulls.Pull(m.Root ?? "", m.Number)));
         router.On<FromPage.GitHubPullFetch>(m => Answer(m.RequestId, () => pulls.FetchPull(m.Root ?? "", m.Head, m.Base)));
         router.On<FromPage.GitHubPullComment>(m => Answer(m.RequestId, () =>

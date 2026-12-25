@@ -13,7 +13,7 @@ namespace Termilly.Desktop;
 internal static class GitHubPullQuery
 {
     internal const int PageSize = 50;
-    private const string GraphQl = "graphql";
+    internal const string GraphQl = "graphql";
     /// <summary>gh api's flag for a value that isn't text.</summary>
     private const string TypedField = "-F";
     private const string PullQualifier = "is:pr";
@@ -55,7 +55,7 @@ internal static class GitHubPullQuery
         """;
 
     /// <summary>GitHub's field names.</summary>
-    private static class Fields
+    internal static class Fields
     {
         public const string Data = "data";
         public const string Search = "search";
@@ -159,7 +159,7 @@ internal static class GitHubPullQuery
         var rollup = LastCommit(pull, Fields.Checks)?[Fields.Rollup];
         return new(NumberOf(pull), Text(pull, GitHubWords.TitleField), StateOf(pull), Login(pull), Text(pull, GitHubWords.CreatedAt), Text(pull, GitHubWords.Url),
             Text(pull, GitHubWords.BodyField), Text(pull, Fields.HeadBranch), HeadOf(pull), Text(pull, Fields.BaseBranch), Text(pull, Fields.HeadCommit), Text(pull, Fields.BaseCommit),
-            IsFork(pull), pull[Fields.Mergeable].AsText() == Words.Conflicting, pull[Fields.ChangedFiles].AsInt() ?? 0, pull[Fields.Commits]?[Fields.TotalCount].AsInt() ?? 0,
+            IsFork(pull), IsConflicting(pull), pull[Fields.ChangedFiles].AsInt() ?? 0, pull[Fields.Commits]?[Fields.TotalCount].AsInt() ?? 0,
             rollup?[Fields.Contexts]?[Fields.TotalCount].AsInt() ?? 0, RollupState(rollup), Closes(pull), WaysOf(repo), Posts(pull), [.. Nodes(pull[Fields.Commits]).Select(n => Commit(n[Fields.Commit]))],
             [.. Nodes(rollup?[Fields.Contexts]).Select(Check)]);
     }
@@ -200,7 +200,7 @@ internal static class GitHubPullQuery
     }
 
     /// <summary>A check: a workflow's job ("CI / linux"), or a status another service set.</summary>
-    private static GitHubPullCheck Check(JsonNode check)
+    internal static GitHubPullCheck Check(JsonNode check)
     {
         if (check[Fields.Context].AsText() is { } context)
         {
@@ -218,13 +218,13 @@ internal static class GitHubPullQuery
         : Neither.Contains(said) ? GitHubCheckStates.Other : GitHubCheckStates.Running;
 
     /// <summary>All of a commit's checks together; null when none ran.</summary>
-    private static string? RollupState(JsonNode? rollup) => rollup?[GitHubWords.State].AsText() is { } said ? CheckState(said) : null;
+    internal static string? RollupState(JsonNode? rollup) => rollup?[GitHubWords.State].AsText() is { } said ? CheckState(said) : null;
 
     private static int? Seconds(string? from, string? to) =>
         DateTimeOffset.TryParse(from, CultureInfo.InvariantCulture, out var start) && DateTimeOffset.TryParse(to, CultureInfo.InvariantCulture, out var end) && end >= start
             ? (int)(end - start).TotalSeconds : null;
 
-    private static string StateOf(JsonNode pull)
+    internal static string StateOf(JsonNode pull)
     {
         var state = Text(pull, GitHubWords.State).ToLowerInvariant();
         return state == GitHubLinkStates.Open && pull[Fields.IsDraft].AsBool() == true ? GitHubLinkStates.Draft : state;
@@ -233,13 +233,14 @@ internal static class GitHubPullQuery
     private static string HeadOf(JsonNode pull) => IsFork(pull) && pull[Fields.HeadOwner]?[GitHubWords.Login].AsText() is { } owner
         ? $"{owner}:{Text(pull, Fields.HeadBranch)}" : Text(pull, Fields.HeadBranch);
 
-    private static bool IsFork(JsonNode pull) => pull[Fields.IsFork].AsBool() == true;
+    internal static bool IsFork(JsonNode pull) => pull[Fields.IsFork].AsBool() == true;
+    internal static bool IsConflicting(JsonNode pull) => pull[Fields.Mergeable].AsText() == Words.Conflicting;
     private static List<GitHubClosedIssue> Closes(JsonNode pull) => [.. Nodes(pull[Fields.Closes])
         .Select(i => new GitHubClosedIssue(NumberOf(i), Text(i[Fields.Repository], GitHubWords.RepoName), Text(i, GitHubWords.Url)))];
-    private static JsonNode? LastCommit(JsonNode pull, string field) => Nodes(pull[field]).LastOrDefault()?[Fields.Commit];
-    private static int NumberOf(JsonNode node) => node[GitHubWords.Number].AsInt() ?? throw new JsonException("GitHub returned something without a number.");
-    private static string Login(JsonNode node) => node[GitHubWords.Author]?[GitHubWords.Login].AsText() ?? ""; // a deleted account
-    private static string Text(JsonNode? node, string field) => node?[field].AsText() ?? "";
+    internal static JsonNode? LastCommit(JsonNode pull, string field) => Nodes(pull[field]).LastOrDefault()?[Fields.Commit];
+    internal static int NumberOf(JsonNode node) => node[GitHubWords.Number].AsInt() ?? throw new JsonException("GitHub returned something without a number.");
+    internal static string Login(JsonNode node) => node[GitHubWords.Author]?[GitHubWords.Login].AsText() ?? ""; // a deleted account
+    internal static string Text(JsonNode? node, string field) => node?[field].AsText() ?? "";
     /// <summary>A connection's items; one the user may not see comes as null, and is left out.</summary>
-    private static IEnumerable<JsonNode> Nodes(JsonNode? connection) => (connection?[Fields.Nodes] as JsonArray ?? []).OfType<JsonNode>();
+    internal static IEnumerable<JsonNode> Nodes(JsonNode? connection) => (connection?[Fields.Nodes] as JsonArray ?? []).OfType<JsonNode>();
 }

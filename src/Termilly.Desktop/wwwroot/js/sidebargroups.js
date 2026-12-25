@@ -22,10 +22,12 @@ import { GROUP, GROUP_TITLE, cleanedGroups, withShown, withFolded, withMoved, wi
 
 /** A group lists this many rows; its heading counts them all. Recently closed Agents lists as many as Settings says. */
 const MAX_ROWS = 5;
+/** Pull requests wait for days, so there are more of them at once. */
+const PULL_ROWS = 15;
 const CLOSED_ROWS_SETTING = 'interface.recentlyClosedRows';
 
 /** How many rows a group lists. @param {string} id */
-const rowsShown = id => (id === GROUP.closed ? Number(getSetting(CLOSED_ROWS_SETTING)) || MAX_ROWS : MAX_ROWS);
+const rowsShown = id => (id === GROUP.closed ? Number(getSetting(CLOSED_ROWS_SETTING)) || MAX_ROWS : id === GROUP.pulls ? PULL_ROWS : MAX_ROWS);
 
 /**
  * The row after Recently closed Agents' last when it has more than it lists: search opens on all of them.
@@ -100,7 +102,7 @@ function openClosed(id) {
 
 /**
  * A click in a group, on its heading or one of its own rows; true when it was one. A team run's, a paired computer's
- * terminal's and a port's rows are the list's own: its handlers take those.
+ * terminal's, a pull request's and a port's rows are the list's own: its handlers take those.
  * @param {MouseEvent} e
  */
 export function onGroupClick(e) {

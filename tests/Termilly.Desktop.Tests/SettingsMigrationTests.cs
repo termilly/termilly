@@ -222,6 +222,15 @@ public sealed class SettingsMigrationTests : IDisposable
     }
 
     [Theory]
+    [InlineData("""{ }""", SettingValues.SidebarPulls.Row)]
+    [InlineData("""{ "sidebarPulls": "line" }""", SettingValues.SidebarPulls.Line)]
+    [InlineData("""{ "sidebarPulls": "loud" }""", SettingValues.SidebarPulls.Row)]
+    public void Pull_requests_show_on_the_row_unless_another_place_is_picked(string saved, string place)
+    {
+        Assert.Equal(place, new AppSettings().WithGroup("interface", JsonElement.Parse(saved)).Interface.SidebarPulls);
+    }
+
+    [Theory]
     [InlineData("""{ }""", SettingValues.SidebarMark.Terminal)]
     [InlineData("""{ "sidebarMark": "block" }""", SettingValues.SidebarMark.Block)]
     [InlineData("""{ "sidebarMark": "loud" }""", SettingValues.SidebarMark.Terminal)]

@@ -18,7 +18,7 @@ import { branchStart } from './worksinrules.js';
  * and the branch. A worktree Termilly made says so itself while git hasn't been asked yet.
  * @param {Tab} tab
  */
-function placeOf(tab) {
+export function placeOf(tab) {
   const repo = tabRepo(tab);
   // What Termilly made is this computer's: a shell that went to another machine is no longer in it.
   const made = isRemote(tab) ? null : tab.worktree;

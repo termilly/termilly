@@ -40,6 +40,7 @@ internal static class Composition
         .AddSingleton<GitHub>()
         .AddSingleton<IGitHub>(s => s.GetRequiredService<GitHub>())
         .AddSingleton<IGitHubPulls>(s => s.GetRequiredService<GitHub>())
+        .AddSingleton<IGitHubBranchPulls>(s => s.GetRequiredService<GitHub>())
         .AddSingleton<IGitHubStar, GitHubStar>()
         .AddSingleton<GitStatus>()
         .AddSingleton<Worktrees>()

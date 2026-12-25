@@ -1,0 +1,39 @@
+/* A branch's pull request in the sidebar (js/pullstatusrows.js) and its card (js/pullcard.js). */
+
+/* Yellow is only for changes requested, so in the sidebar it still means "needs you". */
+[data-pull-status] { --pull: var(--muted); }
+[data-pull-status]:is([data-pull-status="failing"], [data-pull-status="conflicts"]) { --pull: var(--danger); }
+[data-pull-status="changes"] { --pull: var(--attention); }
+[data-pull-status]:is([data-pull-status="ready"], [data-pull-status="good"]) { --pull: var(--ok); }
+[data-pull-status="merged"] { --pull: var(--accent); }
+[data-pull-status="closed"] { --pull: var(--faint); }
+:is(.pull-chip, .pull-line, .pull-card-line) svg { display: block; flex: none; }
+
+/* On the row, in the branch mark's place. */
+.pull-chip { display: inline-flex; flex: none; align-items: center; gap: 2px; height: 18px; padding: 0 2px; border-radius: 4px; color: var(--pull); font-size: var(--detail-size); font-weight: 400; font-variant-numeric: tabular-nums; cursor: pointer; }
+:is(.pull-chip, .pull-line):is(:hover, .open) { background: var(--hover); }
+[data-pull-status="closed"] .pull-no { text-decoration: line-through; }
+.pull-tight .pull-no { display: none; }
+/* With no activity mark after it, it keeps that mark's room, so the marks of all rows stay in one column. */
+.tab-row .chips > .pull-chip:last-child { margin-right: 14px; }
+.sl-picker > .pull-chip { margin-left: 2px; }
+
+/* A line under the row: a terminal's starts under its name, a workspace's under the workspace's. */
+.pull-line { display: flex; gap: 5px; align-items: center; width: calc(100% - 26px); height: 18px; margin: -2px 0 2px 26px; padding: 0 4px; border-radius: 4px; color: var(--pull); font-size: var(--detail-size); text-align: left; white-space: nowrap; }
+.pull-line span { overflow: hidden; text-overflow: ellipsis; }
+.worker-tree > .pull-line { width: calc(100% - 37px); margin-left: 37px; }
+.ws-item > .pull-line { width: calc(100% - 34px); margin-left: 34px; }
+:root.no-ws-dots .ws-item > .pull-line { width: calc(100% - 20px); margin-left: 20px; }
+
+/* In the Pull requests group. */
+.sg-icon.pull-sign { color: var(--pull); }
+
+.popover.pull-card { width: 300px; padding: 12px 14px; }
+.pull-card h3 { margin: 0; color: var(--text-strong); font-size: var(--title-size); font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.pull-card h3 i { color: var(--muted); font-style: normal; font-weight: 400; }
+.pull-card-from { margin: 2px 0 8px; overflow: hidden; color: var(--muted); font-size: var(--detail-size); text-overflow: ellipsis; white-space: nowrap; }
+.pull-card-line { display: flex; gap: 6px; align-items: center; min-height: 20px; color: var(--pull); font-size: var(--body-size); }
+.pull-card-line > span { flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pull-card-line em { min-width: 0; margin-left: auto; overflow: hidden; color: var(--muted); font-style: normal; text-overflow: ellipsis; white-space: nowrap; }
+.pull-card-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.pull-card-out svg { display: block; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1; }

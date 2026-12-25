@@ -44,6 +44,9 @@ export function pullChecksText({ checks, checkCount, checkState }) {
 /** An issue a pull request closes, as the page names it: with its repository when that's another one. @param {{ number: number, repo: string }} issue @param {string} repo */
 export const issueName = (issue, repo) => `${issue.repo.toLowerCase() === repo.toLowerCase() ? '' : issue.repo}#${issue.number}`;
 
+/** The button that merges one. */
+export const MERGE_LABEL = 'Merge';
+
 /** The branch a pull request is checked out on to try it. @param {number} number */
 export const tryBranch = number => `pr-${number}`;
 

@@ -5,20 +5,20 @@
 import { movedBefore } from './listorder.js';
 
 /** The groups, by what they list. */
-export const GROUP = Object.freeze({ waiting: 'waiting', coming: 'coming', runs: 'runs', ports: 'ports', changes: 'changes', closed: 'closed' });
+export const GROUP = Object.freeze({ waiting: 'waiting', coming: 'coming', runs: 'runs', pulls: 'pulls', ports: 'ports', changes: 'changes', closed: 'closed' });
 /** Their order on a new install, in the menu and under the list; the user moves them by dragging a heading. */
-export const GROUP_ORDER = Object.freeze([GROUP.waiting, GROUP.coming, GROUP.runs, GROUP.ports, GROUP.changes, GROUP.closed]);
+export const GROUP_ORDER = Object.freeze([GROUP.waiting, GROUP.coming, GROUP.runs, GROUP.pulls, GROUP.ports, GROUP.changes, GROUP.closed]);
 /** @type {Readonly<Record<string, string>>} */
 export const GROUP_TITLE = Object.freeze({
-  [GROUP.waiting]: 'Waiting for you', [GROUP.coming]: 'Coming up', [GROUP.runs]: 'Team runs',
+  [GROUP.waiting]: 'Waiting for you', [GROUP.coming]: 'Coming up', [GROUP.runs]: 'Team runs', [GROUP.pulls]: 'Pull requests',
   [GROUP.ports]: 'Open ports', [GROUP.changes]: 'Not committed', [GROUP.closed]: 'Recently closed Agents',
 });
 
 /** Which groups show, which of them are folded to their heading, whether one with nothing in it is left out, and their order. */
 /** @typedef {{ shown: string[], folded: string[], hideEmpty: boolean, order: string[] }} SidebarGroups */
 
-/** A new install: what needs you and the team runs, and only while there are any. @type {SidebarGroups} */
-export const DEFAULT_GROUPS = Object.freeze({ shown: [GROUP.waiting, GROUP.runs], folded: [], hideEmpty: true, order: [...GROUP_ORDER] });
+/** A new install: what needs you, the team runs and the pull requests, and only while there are any. @type {SidebarGroups} */
+export const DEFAULT_GROUPS = Object.freeze({ shown: [GROUP.waiting, GROUP.runs, GROUP.pulls], folded: [], hideEmpty: true, order: [...GROUP_ORDER] });
 
 /**
  * Every group once, in the order given: groups that no longer exist left out, any it misses (one new since) at the end.

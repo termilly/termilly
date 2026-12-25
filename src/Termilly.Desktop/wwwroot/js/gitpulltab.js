@@ -9,7 +9,7 @@ import { forgetPull, pullClicked } from './gitpullview.js';
 import { gw, ui, GIT_TAB } from './gitwindowstate.js';
 import { els, isOpen, showNothing } from './gitwindowparts.js';
 import { issueContext } from './gitcontexts.js';
-import { renderList, reopen } from './gitlist.js';
+import { openPull, renderList, reopen } from './gitlist.js';
 
 const { listEl, rightEl, issueBarEl, issuePagerEl } = els;
 /** The row of the pull request on the right. @param {import('./gitwindowstate.js').ListItem} item */
@@ -31,7 +31,10 @@ export async function showPullsTab() {
   if (gw.tab !== GIT_TAB.pulls || !isOpen()) return;
   issueBarEl.innerHTML = pullBarHtml(); // with how many there are
   renderList();
-  reopen(isShown);
+  // Opened from the sidebar, and not in this list (it's long, or GitHub counts it elsewhere by now): it shows all the same.
+  const { direct, number } = gw.selection ?? {};
+  if (direct && number && !pulls.list.some(p => p.number === number)) openPull(number, true);
+  else reopen(isShown);
 }
 
 /** The list again from its start: another filter, or other search words. */

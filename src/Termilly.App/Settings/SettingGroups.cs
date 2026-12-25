@@ -149,6 +149,8 @@ internal sealed record InterfaceSettings
     public string SidebarMark { get; init; } = SettingValues.SidebarMark.Default;
     /// <summary>How the sidebar marks the open workspace (<see cref="SettingValues.WorkspaceMark"/>).</summary>
     public string WorkspaceMark { get; init; } = SettingValues.WorkspaceMark.Default;
+    /// <summary>Where a branch's pull request shows in the sidebar (<see cref="SettingValues.SidebarPulls"/>).</summary>
+    public string SidebarPulls { get; init; } = SettingValues.SidebarPulls.Default;
     /// <summary>Going to another workspace is animated (js/workspaceswitch.js); off, it's there at once.</summary>
     public bool WorkspaceAnimation { get; init; } = true;
     /// <summary>Terminals slide into their new size when one closes or opens, or a panel docks (js/layoutmotion.js); off, they're there at once.</summary>
@@ -212,6 +214,7 @@ internal sealed record InterfaceSettings
         RecentlyClosedRows = SettingChecks.OneOf(RecentlyClosedRows, SettingValues.RecentlyClosedRows.All, SettingValues.RecentlyClosedRows.Default),
         SidebarMark = SettingChecks.OneOf(SidebarMark, SettingValues.SidebarMark.All, SettingValues.SidebarMark.Default),
         WorkspaceMark = SettingChecks.OneOf(WorkspaceMark, SettingValues.WorkspaceMark.All, SettingValues.WorkspaceMark.Default),
+        SidebarPulls = SettingChecks.OneOf(SidebarPulls, SettingValues.SidebarPulls.All, SettingValues.SidebarPulls.Default),
         MenuPick = SettingChecks.OneOf(MenuPick, SettingValues.MenuPick.All, SettingValues.MenuPick.Default),
         MinimizeTo = SettingChecks.OneOf(MinimizeTo, SettingValues.MinimizeTo.All, SettingValues.MinimizeTo.Default),
         CloseAction = SettingChecks.OneOf(CloseAction, SettingValues.CloseAction.All, SettingValues.CloseAction.Default),

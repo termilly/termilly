@@ -19,13 +19,14 @@ test('Settings › Layout keeps every sidebar switch and pick, under their names
     assert.ok(html.includes(`data-setting="${key}"`), key);
     assert.ok(html.includes(`>${label}<`), label);
   }
-  for (const pick of [LOOK_PICK.sidebarMark, LOOK_PICK.workspaceMark, LOOK_PICK.closed]) assert.ok(html.includes(`data-setting="${keyOf(pick.control())}"`), pick.label);
+  for (const pick of [LOOK_PICK.sidebarMark, LOOK_PICK.workspaceMark, LOOK_PICK.pulls, LOOK_PICK.closed]) assert.ok(html.includes(`data-setting="${keyOf(pick.control())}"`), pick.label);
 });
 
 test('the pick-one settings are bound to theirs, with pictures for the two highlights', () => {
   assert.equal(keyOf(LOOK_PICK.sidebarMark.control()), 'interface.sidebarMark');
   assert.equal(keyOf(LOOK_PICK.workspaceMark.control()), 'interface.workspaceMark');
   assert.equal(keyOf(LOOK_PICK.cost.control()), 'agents.costDisplay');
+  assert.equal(keyOf(LOOK_PICK.pulls.control()), 'interface.sidebarPulls');
   assert.equal(keyOf(LOOK_PICK.closed.control()), 'interface.recentlyClosedRows');
   assert.match(LOOK_PICK.sidebarMark.control(), /seg pictures/);
   assert.match(LOOK_PICK.workspaceMark.control(), /seg pictures/);

@@ -47,6 +47,8 @@ const LAYOUT = {
         LOOK_PICK.sidebarMark.control(), { stack: true, keywords: 'workspace terminal active selected current focused highlight accent background sidebar bar block row' })
       + row(LOOK_PICK.workspaceMark.label, 'How the sidebar marks the open workspace.',
         LOOK_PICK.workspaceMark.control(), { stack: true, keywords: 'workspace active selected current open highlight accent soft name color colour normal plain bold sidebar' })
+      + row(LOOK_PICK.pulls.label, 'Where the sidebar shows a branch’s pull request, with its checks and review.',
+        LOOK_PICK.pulls.control(), { keywords: 'pull request pr github checks ci review status merge branch sidebar number line' })
       + row(LOOK_PICK.closed.label, 'How many the sidebar lists. Show all opens the rest in search.',
         LOOK_PICK.closed.control(), { keywords:'recently closed agents history reopen rows count how many sidebar group' }))
     + group('Files',

@@ -27,7 +27,7 @@ import { samePath } from './changetree.js';
 import { gitHubOf, forgetGitHub, askGitHub } from './github.js';
 import { issues, resetIssues } from './gitissues.js';
 import { forgetIssue } from './gitissueview.js';
-import { resetPulls, emptyPulls } from './gitpulls.js';
+import { resetPulls, emptyPulls, showListOf, PULL_ITEM } from './gitpulls.js';
 import { forgetPull } from './gitpullview.js';
 import { showPullsTab } from './gitpulltab.js';
 import { commitBoxHtml, wireCommitBox, followStaged, headActionsHtml, canOpenPullRequest } from './gitwrite.js';
@@ -130,11 +130,11 @@ function forgetShown() {
  * Opens the window on the repository a folder is in; with `remote` (an SSH terminal's id), on the server that
  * terminal is connected to, where git runs over ssh. With `agent` (a terminal), its Agent changes are a tab too, and
  * the whole window without a folder or a repository; `path` is the changed file to show first; `commit` opens
- * History at that commit (or everything since another one).
+ * History at that commit (or everything since another one); `pull` is the pull request to show.
  * @param {string | null | undefined} forFolder
- * @param {{ show?: string, remote?: string | null, agent?: Tab | null, path?: string | null, commit?: ShownChange | null }} [options]
+ * @param {{ show?: string, remote?: string | null, agent?: Tab | null, path?: string | null, commit?: ShownChange | null, pull?: { number: number, state: string } | null }} [options]
  */
-export async function openGitWindow(forFolder, { show = GIT_TAB.changes, remote = null, agent: forAgent = null, path = null, commit = null } = {}) {
+export async function openGitWindow(forFolder, { show = GIT_TAB.changes, remote = null, agent: forAgent = null, path = null, commit = null, pull = null } = {}) {
   if (!forFolder && !forAgent) return;
   closeAll();
   if (gw.server !== (remote || null)) gw.worktrees = []; // another machine's: its folders may be named the same
@@ -145,6 +145,10 @@ export async function openGitWindow(forFolder, { show = GIT_TAB.changes, remote 
   agent.selected = path;
   forgetShown();
   if (commit) gw.selection = { kind: ITEM.commit, hash: commit.hash }; // or History opens its newest first
+  if (pull) {
+    showListOf(pull);
+    gw.selection = { kind: PULL_ITEM.pull, number: pull.number, direct: true };
+  }
   const opening = ++gw.opening;
   frame.show();
   showTitle(GIT_TITLE);
@@ -193,7 +197,7 @@ function closed() {
   restoreFocus();
 }
 
-on(EVENTS.openGit, ({ folder: f, show, remote, agent: forAgent, commit } = {}) => openGitWindow(f, { show, remote, agent: forAgent, commit }));
+on(EVENTS.openGit, ({ folder: f, show, remote, agent: forAgent, commit, pull } = {}) => openGitWindow(f, { show, remote, agent: forAgent, commit, pull }));
 
 /**
  * The window on a terminal's Agent changes, at a file (or the newest): in the repository the terminal works in, on
@@ -252,6 +256,10 @@ async function refresh() {
   }
   loadGitHub(); // draws the head and tabs again when GitHub answers
   loadWorktrees(); // and the title's branch, when there's another worktree to show
+  if (fromGitHub(gw.tab) && !gw.github && !gw.server && gw.repo) {
+    await gitHubOf(gw.repo.root); // opened on a list of GitHub's: whether it's there is known first
+    if (asked !== gw.opening) return;
+  }
   if (fromGitHub(gw.tab) && !onGitHub()) gw.tab = GIT_TAB.changes;
   renderHead();
   renderTabs();
