@@ -14,10 +14,11 @@ const form = { querySelectorAll: () => rows };
 /** A row; `open` for one that opens and closes. @param {string} name @param {string} tagName @param {boolean} [open] */
 function row(name, tagName, open) {
   const el = {
-    name, tagName, open,
+    name, tagName, open, shown: true, disabled: false,
+    getClientRects: () => (el.shown ? [{}] : []),
     classList: { contains: () => !!el.open },
     closest: (/** @type {string} */ s) => (s === 'input' ? null : s.startsWith('.side-open') ? form : el),
-    matches: () => tagName === 'BUTTON',
+    matches: (/** @type {string} */ s) => s !== 'button' || tagName === 'BUTTON',
     querySelector: () => (open === undefined ? null : { click: () => { el.open = !el.open; done.push(`fold ${name}`); } }),
     focus: () => done.push(`focus ${name}`), click: () => done.push(`click ${name}`),
   };
@@ -37,6 +38,12 @@ test('Up and Down go from row to row and stop at the ends', () => {
   assert.ok(press(tab, 'ArrowDown'));
   assert.ok(press(ws, 'ArrowUp'));
   assert.deepEqual(done, ['focus tab', 'focus ws']);
+});
+
+test('rows out of sight are passed over', () => {
+  rows.splice(1, 0, Object.assign(row('hidden', 'BUTTON'), { shown: false }));
+  press(rows[0], 'ArrowDown');
+  assert.deepEqual(done, ['focus tab']);
 });
 
 test('Left closes an open row, Right opens it, and neither does it twice', () => {

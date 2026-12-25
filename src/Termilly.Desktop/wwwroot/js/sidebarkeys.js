@@ -3,6 +3,7 @@
 // or team run, Enter or Space goes to it, Escape goes back to the terminal.
 
 import { SIDE_OPEN, SIDE_RAIL } from './dom.js';
+import { canFocus } from './panelplaces.js';
 
 /** The rows of the list, and of the icon rail. */
 const ROWS = ':is(.ws-row, .tab-row, .sg-head, .sl-picker, .sa-ws, .rail-tile, .rail-add):is(button, [tabindex])';
@@ -16,14 +17,14 @@ const OPEN = 'open';
  * The first row of the sidebar as it shows, else its first button.
  * @param {Element} form
  */
-export const firstRow = form => /** @type {HTMLElement | null} */ (form.querySelector(ROWS) ?? form.querySelector('button'));
+export const firstRow = form => /** @type {HTMLElement | null} */ ([...form.querySelectorAll(ROWS)].find(canFocus) ?? form.querySelector('button'));
 
 /**
  * @param {HTMLElement} row
  * @param {number} step
  */
 function goToRow(row, step) {
-  const rows = [.../** @type {Element} */ (row.closest(FORMS)).querySelectorAll(ROWS)];
+  const rows = [.../** @type {Element} */ (row.closest(FORMS)).querySelectorAll(ROWS)].filter(canFocus);
   /** @type {HTMLElement | undefined} */ (rows[rows.indexOf(row) + step])?.focus();
 }
 

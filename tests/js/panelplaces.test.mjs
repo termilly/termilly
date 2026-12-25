@@ -71,6 +71,23 @@ test('a button each row has is found again in its own row', () => {
   assert.equal(focused, el.controls[1]);
 });
 
+test('of several alike after a redraw none is guessed: the main one', () => {
+  const rows = () => [control({ 'data-main': '' }), control({ 'data-act': 'x' }), control({ 'data-act': 'x' })];
+  const { el, place, use } = panelWith(rows());
+  use(el.controls[2]);
+  focusPanel(place);
+  assert.equal(focused, el.controls[2], 'still there, it is the same one');
+  el.controls = rows();
+  focusPanel(place);
+  assert.equal(focused, el.controls[0]);
+});
+
+test('a panel with nothing to take the focus says so', () => {
+  assert.equal(focusPanel(panelWith([control({ 'data-a': '1' })]).place), true);
+  focused = null;
+  assert.equal(focusPanel(panelWith([]).place), false);
+});
+
 test('an element that stands for something else now is not the one last used', () => {
   const { el, place, use } = panelWith([control({ 'data-main': '' }), control({ 'data-run': 'a' })]);
   use(el.controls[1]);

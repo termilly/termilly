@@ -40,14 +40,21 @@ export function controlKey(control, within) {
   return box + control.tagName.toLowerCase() + data;
 }
 
-/** @param {Element} control */
-const canFocus = control => control.matches(FOCUSABLE) && !(/** @type {HTMLButtonElement} */ (control).disabled) && control.getClientRects().length > 0;
+/** Whether an element can take the focus now: on screen and not disabled. @param {Element} control */
+export const canFocus = control => control.matches(FOCUSABLE) && !(/** @type {HTMLButtonElement} */ (control).disabled) && control.getClientRects().length > 0;
 
 /**
+ * The control a key stands for, when just one has it: of several alike there's no telling which it was.
  * @param {ParentNode} within
  * @param {string | null} key
+ * @param {Element} root what the key was made in
  */
-const findAgain = (within, key) => /** @type {HTMLElement | undefined} */ (key ? [...within.querySelectorAll(key)].find(canFocus) : undefined);
+function findAgain(within, key, root) {
+  if (!key) return undefined;
+  // The selector also finds those with more data (a terminal's subagents have its row's): the whole key has to match.
+  const alike = /** @type {HTMLElement[]} */ ([...within.querySelectorAll(key)]).filter(el => canFocus(el) && controlKey(el, root) === key);
+  return alike.length === 1 ? alike[0] : undefined;
+}
 
 /** @param {PanelPlace} panel */
 export function addPanel(panel) {
@@ -73,7 +80,7 @@ export const panelsShown = () => panels.filter(({ el }) => {
 export const panelOf = target => panels.find(({ el }) => el.contains(/** @type {Node | null} */ (target))) ?? null;
 
 /**
- * The focus into a panel: the control last used there, else its main one.
+ * The focus into a panel: the control last used there, else its main one. False when neither took it.
  * @param {PanelPlace} panel
  */
 export function focusPanel(panel) {
@@ -81,9 +88,10 @@ export function focusPanel(panel) {
   const last = lastUsed.get(panel.el);
   // Still there, and for the same thing: a list drawn again gives a row's element to another one.
   const same = last && within.contains(last.control) && canFocus(last.control) && controlKey(last.control, panel.el) === last.key ? last.control : undefined;
-  const control = same ?? findAgain(within, last?.key ?? null);
+  const control = same ?? findAgain(within, last?.key ?? null, panel.el);
   if (control) control.focus();
   else panel.focusMain();
+  return panel.el.contains(document.activeElement);
 }
 
 /**
@@ -95,5 +103,5 @@ export function keepingFocus(list, draw) {
   const had = /** @type {HTMLElement | null} */ (document.activeElement);
   const key = had && list.contains(had) ? controlKey(had, list) : null;
   draw();
-  if (key && !list.contains(document.activeElement)) findAgain(list, key)?.focus();
+  if (key && !list.contains(document.activeElement)) findAgain(list, key, list)?.focus();
 }

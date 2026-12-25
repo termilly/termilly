@@ -8,8 +8,8 @@ import { DIRECTION, nearestOn } from './focusrules.js';
 import { panelsShown, panelOf, focusPanel } from './panelplaces.js';
 
 /**
- * A place the focus can go to.
- * @typedef {{ box: DOMRect, preferred?: boolean, focus: () => void }} Place
+ * A place the focus can go to; focus says whether it took it.
+ * @typedef {{ box: DOMRect, preferred?: boolean, focus: () => boolean }} Place
  */
 
 /** @type {Readonly<Record<string, string>>} */
@@ -28,11 +28,18 @@ export function focusDirection(e) {
 /** @param {Tab} tab */
 const paneOf = tab => /** @type {TabView} */ (tab.view).el;
 
+/** To a terminal: it's the workspace's focused one from then on, also while it's still opening. @param {Tab} tab */
+function goTo(tab) {
+  focusTab(tab);
+  return true;
+}
+
 /** The focus to what the workspace shows with no terminal on screen: Show them, when they're hidden or in other windows. */
 function focusEmpty() {
   const ws = activeWs();
   if (ws && tabsOf(ws).length) /** @type {HTMLElement | null} */ (emptyPlace().querySelector('button'))?.focus();
   else restoreFocus();
+  return emptyPlace().contains(document.activeElement);
 }
 
 /**
@@ -45,7 +52,7 @@ function workspacePlaces() {
   const shown = ws ? tabsOf(ws).filter(t => t.view && !isAway(t) && !paneOf(t).classList.contains(TAB_HIDDEN)) : [];
   if (!shown.length) return [{ box: emptyPlace().getBoundingClientRect(), focus: focusEmpty }];
   const last = focusedTab();
-  return shown.map(t => ({ box: paneOf(t).getBoundingClientRect(), preferred: t === last, focus: () => focusTab(t) }));
+  return shown.map(t => ({ box: paneOf(t).getBoundingClientRect(), preferred: t === last, focus: () => goTo(t) }));
 }
 
 /**
@@ -61,7 +68,7 @@ function placeOf(keysIn) {
 }
 
 /**
- * Moves the focus to the nearest terminal or panel on that side. False when there's none.
+ * Moves the focus to the nearest terminal or panel on that side, past one with nothing to take it. False when there's none.
  * @param {string} direction
  * @param {EventTarget | null} keysIn where the key was pressed
  */
@@ -71,17 +78,28 @@ export function moveFocus(direction, keysIn) {
   // From a window of its own the keys go between the main window's terminals only, as its panels aren't beside it.
   const panels = doc === document ? panelsShown().filter(p => p !== from.panel) : [];
   const terminals = workspacePlaces().filter(p => from.panel || !p.preferred);
-  const to = nearestOn(from.box, [...terminals, ...panels.map(p => ({ box: p.el.getBoundingClientRect(), focus: () => focusPanel(p) }))], direction);
-  to?.focus();
-  return !!to;
+  /** @type {Place[]} */
+  let places = [...terminals, ...panels.map(p => ({ box: p.el.getBoundingClientRect(), focus: () => focusPanel(p) }))];
+  for (let to = nearestOn(from.box, places, direction); to; to = nearestOn(from.box, places, direction)) {
+    if (to.focus()) return true;
+    const tried = to;
+    places = places.filter(p => p !== tried);
+  }
+  return false;
 }
+
+/**
+ * Whether the key opens a drop-down list: Alt+Up and Alt+Down do, in any browser. Left and Right still leave it.
+ * @param {EventTarget | null} target
+ * @param {string} direction
+ */
+const opensList = (target, direction) => target instanceof HTMLSelectElement && (direction === DIRECTION.up || direction === DIRECTION.down);
 
 // Pressed in a panel, before the panel's own keys (its lists take the arrows) and in its text boxes too. With nothing on
 // that side the key is the panel's.
 document.addEventListener('keydown', e => {
   const direction = e.isComposing ? null : focusDirection(e);
-  // Alt+Down opens a drop-down list.
-  if (!direction || !panelOf(e.target) || e.target instanceof HTMLSelectElement) return;
+  if (!direction || !panelOf(e.target) || opensList(e.target, direction)) return;
   if (!moveFocus(direction, e.target)) return;
   e.preventDefault();
   e.stopPropagation();
