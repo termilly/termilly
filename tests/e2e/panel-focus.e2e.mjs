@@ -82,7 +82,7 @@ step('past the edge it goes to a window of its own, and back to the terminal', a
   // Beside the main window, as its host would say once it's moved there.
   const RIGHT_OF_MAIN_PX = 5000;
   await app.eval(async (t, x) => {
-    t.fromHost({ type: 'window:placed', name: 'termilly-snippets', x, y: 0, w: 800, h: 600 });
+    t.fromHost('window:placed', { name: 'termilly-snippets', x, y: 0, w: 800, h: 600 });
     t.$('.inbox-panel').focus();
   }, RIGHT_OF_MAIN_PX);
   await press('ArrowRight');

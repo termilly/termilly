@@ -97,8 +97,11 @@ function enterMain() {
   focusMainWindow();
   const places = workspacePlaces();
   const to = places.find(p => p.preferred) ?? places[0];
-  if (to) to.focus();
-  else restoreFocus();
+  if (to) return void to.focus();
+  // A page over the terminals (a team run's): selected, as from the panel beside it.
+  restoreFocus();
+  const page = panelOf(document.activeElement);
+  if (page) selectPanel(page.el);
 }
 
 /**

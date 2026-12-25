@@ -220,8 +220,17 @@ export function focusMainWindow() {
  * @typedef {{ doc: Document, box: { left: number, top: number, right: number, bottom: number }, key?: string, el?: HTMLElement }} WindowOnScreen
  */
 
-/** @param {Window} win @param {WindowPlace} [at] where its host says it is: the page doesn't see the host move it */
+/**
+ * Where a window is on the screen: maximized, all of its screen (its host says where it is only while it isn't).
+ * @param {Window} win
+ * @param {WindowPlace} [at] where its host says it is: the page doesn't see the host move it
+ */
 function boxOf(win, at) {
+  if (win.document.body.classList.contains(MAXIMIZED)) {
+    // Every browser has these two; TypeScript's list of a screen's parts doesn't.
+    const { availLeft, availTop, availWidth, availHeight } = /** @type {Screen & { availLeft: number, availTop: number }} */ (win.screen);
+    return { left: availLeft, top: availTop, right: availLeft + availWidth, bottom: availTop + availHeight };
+  }
   const { x, y, w, h } = at ?? { x: win.screenX, y: win.screenY, w: win.innerWidth, h: win.innerHeight };
   return { left: x, top: y, right: x + w, bottom: y + h };
 }
