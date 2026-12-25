@@ -1,5 +1,6 @@
 // @ts-check
-// Where Alt+arrows take the focus: the nearest place (a terminal, a panel) on that side of the one it's in.
+// Where Alt+arrows take the focus: the nearest place (a terminal, a panel) on that side of the one it's in, then the
+// nearest window.
 
 /** Which way the focus moves (and which way a tab strip scrolls, js/panes.js). */
 export const DIRECTION = Object.freeze({ left: 'left', right: 'right', up: 'up', down: 'down' });
@@ -49,4 +50,32 @@ export function nearestOn(from, places, direction) {
     if (place.preferred) bestDistance -= TOUCHING_PX;
   }
   return best;
+}
+
+/** How much a window off to the side counts against one straight ahead. */
+const ASIDE_WEIGHT = 2;
+
+/** @param {Box} box */
+const centreOf = ({ left, top, right, bottom }) => ({ x: (left + right) / 2, y: (top + bottom) / 2 });
+
+/**
+ * The nearest window on that side, by their middles: windows lie over each other, so being beside can't be asked. Null
+ * when there's none.
+ * @template {{ box: Box }} T
+ * @param {Box} from
+ * @param {T[]} windows
+ * @param {string} direction
+ * @returns {T | null}
+ */
+export function windowOn(from, windows, direction) {
+  const start = centreOf(from);
+  const across = direction === DIRECTION.left || direction === DIRECTION.right;
+  const sign = direction === DIRECTION.right || direction === DIRECTION.down ? 1 : -1;
+  const reached = windows.map(to => {
+    const { x, y } = centreOf(to.box);
+    const ahead = sign * (across ? x - start.x : y - start.y);
+    const aside = Math.abs(across ? y - start.y : x - start.x);
+    return { to, ahead, distance: ahead + ASIDE_WEIGHT * aside };
+  }).filter(({ ahead }) => ahead > TOUCHING_PX);
+  return reached.sort((a, b) => a.distance - b.distance)[0]?.to ?? null;
 }

@@ -605,7 +605,7 @@ onHost(HOST.clipClips, m => afterMoves(() => {
 
 button.addEventListener('click', () => toggleClips());
 
-addPanel({ el: panel, focusMain: () => /** @type {HTMLElement | null} */ (panel.querySelector(SEARCH))?.focus() });
+addPanel({ el: panel, focusFirst: () => /** @type {HTMLElement | null} */ (panel.querySelector(SEARCH))?.focus() });
 dockRight(panel, {
   dockVar: SIDEBAR_DOCK.clips, minWidth: MIN_WIDTH_PX, resized: scheduleFit,
   dragged: width => { state.clips.width = width; persist(); },

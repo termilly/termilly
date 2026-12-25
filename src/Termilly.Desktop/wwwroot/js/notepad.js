@@ -282,7 +282,7 @@ function show({ quiet = false, here = false } = {}) {
 
 /** The focus to the page, or New page when there's none. */
 const focusMain = () => (activePage() ? preview : find(panel, `.np-empty [data-np="${NOTEPAD_ACTION.newPage}"]`)).focus();
-addPanel({ el: panel, focusMain });
+addPanel({ el: panel, focusFirst: focusMain });
 
 /** The Notepad on or off (the title bar's button, the palette); in a window of its own, that window to the front. */
 export const toggleNotepad = () => dock.toggle();

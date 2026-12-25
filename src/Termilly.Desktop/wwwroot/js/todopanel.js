@@ -809,7 +809,7 @@ function show({ quiet = false, here = false } = {}) {
 /** The caret to the add field, or the keys to the page that's over it. */
 const focusPanel = () => (view.hidden && pageOf ? page.focus() : addField.focus());
 
-addPanel({ el: panel, focusMain: focusPanel });
+addPanel({ el: panel, focusFirst: focusPanel });
 
 /** Its handle in a window of its own on Linux: its title, dragged back into the main window (js/panes.js). */
 const HANDLE = '.files-title';

@@ -1036,7 +1036,7 @@ panel.addEventListener('drop', e => {
 
 // ---- Docked on the right: the terminals end where it starts; the grip on its left edge resizes it ----
 
-addPanel({ el: panel, focusMain: () => panel.focus() });
+addPanel({ el: panel });
 dockRight(panel, {
   dockVar: SIDEBAR_DOCK.files, minWidth: MIN_WIDTH_PX, resized: scheduleFit,
   dragged: width => { state.files.width = width; persist(); },

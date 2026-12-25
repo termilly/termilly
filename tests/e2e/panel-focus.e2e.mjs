@@ -1,7 +1,7 @@
-// Alt+arrows take the focus to any panel, from the sidebar over the terminals to the notification center: to its first
-// main control, then to the one last used there. In the sidebar the arrows go from row to row.
+// Alt+arrows select any panel, from the sidebar over the terminals to the notification center, and past the edge a window
+// of its own; Tab goes to the selected one's first control. A terminal has the keys at its prompt right away.
 // Run with: npm run e2e (on Linux, under Xvfb).
-// Covers: js/panelfocus.js js/panelplaces.js js/focusrules.js js/sidebarkeys.js
+// Covers: js/panelfocus.js js/panelplaces.js js/focusrules.js js/sidebarkeys.js js/windows.js
 import { test, before, after } from 'node:test';
 import { startApp } from './harness.mjs';
 import { until } from './gitsteps.mjs';
@@ -48,24 +48,48 @@ before(async () => {
 
 after(async () => { await app?.stop({ failed }); });
 
-step('right from the terminal to To do and the notification center, and back to the sidebar', async () => {
+step('right from the terminal selects To do and the notification center, Tab goes into them', async () => {
   await press('ArrowRight');
-  await until(() => isIn('.todo-panel', '.td-add'), 'To do, on its add field');
+  await until(() => isIn('.todo-panel', '.todo-panel'), 'To do itself, none of its controls');
+  await press('Tab', false);
+  await until(() => isIn('.todo-panel', '.td-add'), 'its add field');
   await press('ArrowRight');
-  await until(() => isIn('.inbox-panel'), 'the notification center');
+  await until(() => isIn('.inbox-panel', '.inbox-panel'), 'the notification center itself');
   await press('ArrowLeft');
-  await until(() => isIn('.todo-panel', '.td-add'), 'To do again');
-  await press('ArrowLeft');
-  await until(() => isIn('.pane'), 'the terminal');
-  await press('ArrowLeft');
-  await until(() => isIn('#sidebar', '.ws-row'), 'the sidebar, on its first row');
+  await until(() => isIn('.todo-panel', '.todo-panel'), 'To do itself again');
 });
 
-step('the sidebar gives back the row last used', async () => {
+step('left from To do the terminal has the keys, then the sidebar is selected and Tab goes to its first row', async () => {
+  await press('ArrowLeft');
+  await until(() => isIn('.pane', 'textarea'), 'the terminal\'s prompt');
+  await press('ArrowLeft');
+  await until(() => isIn('#sidebar', '#sidebar'), 'the sidebar itself');
+  await press('Tab', false);
+  await until(() => isIn('#sidebar', '.ws-row'), 'its first row');
   await press('ArrowDown', false);
   await until(() => isIn('#sidebar', '.tab-row'), 'the terminal\'s row');
+});
+
+step('past the edge it goes to a window of its own, and back to the terminal', async () => {
+  await app.eval(async t => {
+    (await t.import('snippetswindow.js')).openSnippetsWindow();
+  });
+  const inWindow = control => app.eval((t, control) => {
+    const el = t.$('.snippets-win:not(.schedules-win)');
+    return el.ownerDocument.body.classList.contains('detached-window') && el.ownerDocument.activeElement.matches(control);
+  }, control);
+  await until(() => inWindow('input'), 'the Snippets window is open');
+  // Beside the main window, as its host would say once it's moved there.
+  const RIGHT_OF_MAIN_PX = 5000;
+  await app.eval(async (t, x) => {
+    t.fromHost({ type: 'window:placed', name: 'termilly-snippets', x, y: 0, w: 800, h: 600 });
+    t.$('.inbox-panel').focus();
+  }, RIGHT_OF_MAIN_PX);
   await press('ArrowRight');
-  await until(() => isIn('.pane'), 'the terminal');
-  await press('ArrowLeft');
-  await until(() => isIn('#sidebar', '.tab-row'), 'the terminal\'s row again');
+  await until(() => inWindow('.snippets-win'), 'the Snippets window itself');
+  await app.eval(t => {
+    const doc = t.$('.snippets-win:not(.schedules-win)').ownerDocument;
+    doc.activeElement.dispatchEvent(new doc.defaultView.KeyboardEvent('keydown', { key: 'ArrowLeft', code: 'ArrowLeft', altKey: true, bubbles: true, cancelable: true }));
+  });
+  await until(() => isIn('.pane', 'textarea'), 'the terminal in the main window');
 });

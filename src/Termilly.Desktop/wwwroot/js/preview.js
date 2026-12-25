@@ -86,7 +86,7 @@ const settings = () => state.settings;
 const el = document.createElement('div');
 el.className = 'pane preview-pane';
 el.tabIndex = -1;
-addPanel({ el, focusMain: () => el.focus() });
+addPanel({ el });
 el.innerHTML = `
   <div class="pane-header pv-head">
     <span class="pane-title"><span class="pv-icon">${ICONS.folder}</span><span class="pane-name pv-name"></span><span class="pv-badge" hidden></span></span>

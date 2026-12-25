@@ -2,7 +2,7 @@
 // Run with: node --test tests/js/focusrules.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DIRECTION, nearestOn } from '../../src/Termilly.Desktop/wwwroot/js/focusrules.js';
+import { DIRECTION, nearestOn, windowOn } from '../../src/Termilly.Desktop/wwwroot/js/focusrules.js';
 
 const place = (name, left, top, right, bottom, preferred = false) => ({ name, box: { left, top, right, bottom }, preferred });
 // The sidebar, two terminals above each other, the Notepad on the top of them, the notification center on the right.
@@ -40,4 +40,19 @@ test('of places as near, the terminal last in use wins, in any order', () => {
 
 test('joined panels share a line', () => {
   assert.equal(go(place('a', 200, 0, 500, 600), DIRECTION.left, [place('b', 0, 0, 201, 600)]), 'b');
+});
+
+test('windows are told apart by their middles, also over each other', () => {
+  const main = place('main', 0, 0, 1000, 600);
+  const over = place('over', 100, 100, 500, 500);
+  const beside = place('beside', 1100, 0, 1500, 600);
+  const under = place('under', 0, 700, 1000, 900);
+  const windows = [main, over, beside, under];
+  const goWindow = (from, direction) => windowOn(from.box, windows.filter(w => w !== from), direction)?.name ?? null;
+  assert.equal(goWindow(main, DIRECTION.left), 'over');
+  assert.equal(goWindow(over, DIRECTION.right), 'main');
+  assert.equal(goWindow(main, DIRECTION.right), 'beside');
+  assert.equal(goWindow(beside, DIRECTION.left), 'main');
+  assert.equal(goWindow(main, DIRECTION.down), 'under');
+  assert.equal(goWindow(beside, DIRECTION.right), null);
 });

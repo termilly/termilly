@@ -152,7 +152,7 @@ function toOwnWindow() {
   });
 }
 
-addPanel({ el: page, focusMain: () => main.focus() });
+addPanel({ el: page });
 page.addEventListener('click', e => {
   const target = targetOf(e);
   const run = shownRun();

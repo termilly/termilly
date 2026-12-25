@@ -224,6 +224,9 @@ public partial class MainWindow : Window
             case WindowActions.Drag:
                 WindowInterop.BeginNonClientDrag(this, WindowInterop.HTCAPTION);
                 break;
+            case WindowActions.Focus:
+                BringToFront();
+                break;
             case WindowActions.Resize:
                 if (WindowState == WindowState.Normal && msg.Edge is { } edge &&
                     WindowInterop.EdgeHitTests.TryGetValue(edge, out var hitTest))

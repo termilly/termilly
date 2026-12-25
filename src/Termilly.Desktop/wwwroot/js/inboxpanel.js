@@ -451,7 +451,7 @@ on(EVENTS.openInbox, ({ question, teams = false } = {}) => {
   setOpen(true);
   if (asked) [...panel.querySelectorAll(`${ROW}[data-key]`)].find(r => /** @type {HTMLElement} */ (r).dataset.key === asked.key)?.scrollIntoView({ block: 'nearest' });
 });
-addPanel({ el: panel, focusMain: () => /** @type {HTMLElement} */ (panel.querySelector(ITEM) ?? panel.querySelector('[data-inbox-tab]') ?? panel).focus() });
+addPanel({ el: panel, focusFirst: () => /** @type {HTMLElement | null} */ (panel.querySelector(ITEM) ?? panel.querySelector('[data-inbox-tab]'))?.focus() });
 dockRight(panel, {
   dockVar: SIDEBAR_DOCK.inbox, minWidth: MIN_WIDTH_PX,
   resized: scheduleFit,

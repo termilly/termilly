@@ -12,7 +12,9 @@ internal static class WindowActions
     public const string Quit = "quit";
     public const string Drag = "drag";
     public const string Resize = "resize";
-    /// <summary>One of the page's own windows (js/windows.js) to the front: the message's name says which.</summary>
+    /// <summary>
+    /// A window to the front: the page's own one (js/windows.js) the message names, or the main window when it names none.
+    /// </summary>
     public const string Focus = "focus";
     /// <summary>
     /// A detached window see-through while it's dragged over a place it would land (the page sees there), so that place
@@ -72,7 +74,7 @@ internal static partial class FromPage
     /// <param name="Edge">For a resize, which edge or corner is dragged (one of <see cref="ResizeEdges"/>).</param>
     /// <param name="Name">
     /// A detached window's name (window.open's target, js/windows.js): the action is that window's (its title bar is the
-    /// page's), not the main window's. Focus always names one.
+    /// page's), not the main window's.
     /// </param>
     /// <param name="By">For a grow, how much taller, in the page's pixels.</param>
     internal sealed record Window(string? Action = null, string? Edge = null, string? Name = null, double? By = null) : IPageMessage

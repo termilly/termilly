@@ -603,7 +603,7 @@ flyout.addEventListener('click', e => {
 
 /** The sidebar's form on screen: the list, or the icon rail. */
 const shownForm = () => find(sidebar, state.sidebar.open ? SIDE_OPEN : SIDE_RAIL);
-addPanel({ el: sidebar, shown: shownForm, focusMain: () => firstRow(shownForm())?.focus() });
+addPanel({ el: sidebar, focusFirst: () => firstRow(shownForm())?.focus() });
 sidebar.addEventListener('keydown', e => {
   if (!sidebarKey(e, restoreFocus)) return;
   e.preventDefault();
