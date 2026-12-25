@@ -1,8 +1,10 @@
 // @ts-check
 // Going to a terminal from news that it needs the user (a desktop notification, the inbox, Minimal's "needs you"):
-// its pane flashes once, so the eye finds it in a busy layout.
+// its pane flashes once, so the eye finds it in a busy layout. A terminal's row in the sidebar does it too, when the
+// setting is on.
 
 import { focusTab } from './panes.js';
+import { state } from './store.js';
 
 /** The flash laid over the pane (panes.css). */
 const ARRIVED_CLASS = 'pane-arrived';
@@ -17,6 +19,19 @@ const arrivedTimers = new WeakMap();
  */
 export function arriveAt(tab) {
   focusTab(tab);
+  flashPane(tab);
+}
+
+/**
+ * Flashes the pane of a terminal just picked in the sidebar (Settings, "Flash on sidebar click").
+ * @param {Tab | undefined} tab
+ */
+export function flashFromSidebar(tab) {
+  if (tab && state.settings.interface.sidebarFlash) flashPane(tab);
+}
+
+/** @param {Tab} tab */
+function flashPane(tab) {
   const el = tab.view?.el;
   if (el) flash(el);
 }

@@ -45,6 +45,7 @@ const LAYOUT = {
       + row(LOOK_SWITCH.slider[1], 'The sidebar shows the open workspace, with arrows to the next one and to other computers.', lookToggle('slider'), { keywords: 'workspace slider sliders arrows one at a time computer sidebar carousel' })
       + row(LOOK_PICK.sidebarMark.label, 'How the sidebar marks the terminal you’re in.',
         LOOK_PICK.sidebarMark.control(), { stack: true, keywords: 'workspace terminal active selected current focused highlight accent background sidebar bar block row' })
+      + row('Flash on sidebar click', 'The terminal you pick in the sidebar flashes once.', toggle('interface.sidebarFlash'), { keywords: 'flash blink highlight focus find click select terminal sidebar' })
       + row(LOOK_PICK.workspaceMark.label, 'How the sidebar marks the open workspace.',
         LOOK_PICK.workspaceMark.control(), { stack: true, keywords: 'workspace active selected current open highlight accent soft name color colour normal plain bold sidebar' })
       + row(LOOK_PICK.pulls.label, 'Where the sidebar shows a branch’s pull request, with its checks and review.',

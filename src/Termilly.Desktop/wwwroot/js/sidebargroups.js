@@ -8,6 +8,7 @@ import { escapeHtml, ICONS } from './ui.js';
 import { SEPARATOR, showMenu } from './popups.js';
 import { targetOf } from './dom.js';
 import { focusTab } from './panes.js';
+import { flashFromSidebar } from './arrived.js';
 import { openSchedules } from './scheduleswindow.js';
 import { runNow } from './schedules.js';
 import { GIT_TAB } from './gitwindowstate.js';
@@ -109,7 +110,10 @@ export function onGroupClick(e) {
   const target = targetOf(e);
   const fold = valueOf(target, FOLD), tab = valueOf(target, GO.tab), question = valueOf(target, GO.question), schedule = valueOf(target, GO.schedule), repo = valueOf(target, GO.repo), closed = valueOf(target, GO.closed);
   if (fold) setGroups(withFolded(groups(), fold));
-  else if (tab) focusTab(state.tabs.get(tab));
+  else if (tab) {
+    focusTab(state.tabs.get(tab));
+    flashFromSidebar(state.tabs.get(tab));
+  }
   else if (question) emit(EVENTS.openInbox, { question });
   else if (schedule) openSchedules({ scheduleId: schedule });
   else if (repo) emit(EVENTS.openGit, { folder: repo, show: GIT_TAB.changes });
