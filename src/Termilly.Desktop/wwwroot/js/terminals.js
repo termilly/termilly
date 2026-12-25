@@ -33,7 +33,7 @@ import { noteRemotePrompt, noteRemoteCwd, leftRemote } from './remotecwd.js';
 import { AGENT_STATE, AGENT_SOURCE, PROFILE_ICON, PROMPT_TIMING } from './constants.js';
 import { afterInput, highestChoice } from './inboxanswered.js';
 import { screenRows } from './compactdrawer.js';
-import { find, field, PATH_DRAG, CLIP_DRAG } from './dom.js';
+import { find, field, PATH_DRAG, CLIP_DRAG, TASK_DRAG, MOVE_EFFECT } from './dom.js';
 import { invalidateLines, readLines, tailLines } from './scrollback.js';
 import { atPrompt } from './buffer.js';
 import { isResuming, resumeTyped, cancelResume, keptAgent, wasResumed, outputComing, shownBack, CANCEL_KEY } from './resuming.js';
@@ -1088,6 +1088,35 @@ function shellMark(tab, data) {
 // ---- Dropping files, pasting several lines ----
 
 /**
+ * Whether a To do task can be given to the agent in a terminal: not to a team run's member, whose work its run gives it,
+ * nor to one on another computer, whose Termilly doesn't have the task.
+ * @param {Tab} tab
+ */
+const takesTask = tab => !tab.exited && !tab.team && !tab.virtual && !!runningAgent(tab);
+
+/**
+ * A task dragged from To do onto an agent's terminal: the agent starts on it (js/todoterminal.js).
+ * @param {Tab} tab
+ * @param {HTMLElement} body
+ */
+export function wireTaskDrop(tab, body) {
+  /** @param {DragEvent} e */
+  const taken = e => !!e.dataTransfer?.types.includes(TASK_DRAG) && takesTask(tab);
+  body.addEventListener('dragover', e => {
+    if (!taken(e)) return;
+    e.preventDefault();
+    /** @type {DataTransfer} */ (e.dataTransfer).dropEffect = MOVE_EFFECT;
+    body.classList.add(FILE_OVER);
+  });
+  body.addEventListener('drop', e => {
+    if (!taken(e)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    emit(EVENTS.taskDrop, { tab, id: /** @type {DataTransfer} */ (e.dataTransfer).getData(TASK_DRAG) });
+  });
+}
+
+/**
  * Files dropped on a terminal are typed as their paths, quoted the way its shell reads them. The page only gets
  * file names, so the files go to the host, which knows their paths (files:dropped).
  * @param {Tab} tab
@@ -1095,6 +1124,7 @@ function shellMark(tab, data) {
  */
 function wireDropAndPaste(tab, term) {
   const { body } = /** @type {TabView} */ (tab.view);
+  wireTaskDrop(tab, body);
   body.addEventListener('dragover', e => {
     const types = e.dataTransfer?.types ?? [];
     if (!types.includes('Files') && !types.includes(PATH_DRAG) && !types.includes(CLIP_DRAG)) return;

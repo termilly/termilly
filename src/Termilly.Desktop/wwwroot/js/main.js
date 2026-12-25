@@ -60,6 +60,7 @@ import { openNewTeam } from './teammembersopen.js';
 import './teamterminals.js';
 import './teamalerts.js';
 import './todoagent.js';
+import './todoterminal.js';
 import './scheduleagent.js';
 import './notepadagent.js';
 import './agentask.js';

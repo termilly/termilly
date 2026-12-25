@@ -35,14 +35,14 @@ function lookAgain() {
 on(EVENTS.agent, lookAgain);
 on(EVENTS.tabClosed, lookAgain);
 
-/** Each terminal's line being typed now, so the next waits for its Enter. @type {WeakMap<Tab, Promise<void>>} */
+/** Each terminal's line being typed now, so the next waits for its Enter. @type {WeakMap<Tab, Promise<unknown>>} */
 const typing = new WeakMap();
 
 /**
  * Types a line into a terminal's agent and sends it, after any line still being typed there.
  * @param {Tab} tab
  * @param {string} text
- * @returns {Promise<void>} done once it's in, or dropped because no agent is there
+ * @returns {Promise<boolean>} once it's in: true; false when it was dropped because no agent is there
  */
 export function typeToAgent(tab, text) {
   noteTyped(tab, text);
@@ -54,15 +54,18 @@ export function typeToAgent(tab, text) {
 /**
  * @param {Tab} tab
  * @param {string} text
+ * @returns {Promise<boolean>} whether it was sent
  */
 async function typeLine(tab, text) {
   await promptAnswered(tab);
   // Only into its agent: one that ended leaves its shell there, which would run the line as a command.
-  if (state.tabs.get(tab.id) !== tab || !runningAgent(tab)) return;
+  if (state.tabs.get(tab.id) !== tab || !runningAgent(tab)) return false;
   // Pasted, then Enter once the agent has taken it in (an Enter in the paste only adds a line).
   send(PAGE.input, { id: tab.id, data: `${PASTE.start}${text.replace(/\s*\r?\n\s*/g, ' ')}${PASTE.end}` });
   await beforeEnter(tab);
   await promptAnswered(tab);
   // Its agent may have ended meanwhile: the Enter would run the line in its shell.
-  if (state.tabs.get(tab.id) === tab && runningAgent(tab)) send(PAGE.input, { id: tab.id, data: '\r' });
+  if (state.tabs.get(tab.id) !== tab || !runningAgent(tab)) return false;
+  send(PAGE.input, { id: tab.id, data: '\r' });
+  return true;
 }

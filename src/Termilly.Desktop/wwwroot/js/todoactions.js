@@ -395,6 +395,14 @@ export function sendTaskBack(ref, task, said) {
  */
 const onServer = new Map();
 
+/**
+ * Has a task go to Review when the agent in a terminal on an SSH host ends its turn.
+ * @param {string} terminal
+ * @param {string} taskId
+ * @param {string} server the host's name
+ */
+export const reviewAtTurnEnd = (terminal, taskId, server) => void onServer.set(terminal, { taskId, server });
+
 // Claude Code on a host ended its turn: its task, still In progress there, waits in Review with what it said last.
 on(EVENTS.agent, /** @param {Tab} tab */ tab => {
   const run = onServer.get(tab.id);
