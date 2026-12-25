@@ -19,7 +19,8 @@ internal static class YamlToJson
         YamlMappingNode map => new JsonObject(map.Children.Select(kv =>
             KeyValuePair.Create(((YamlScalarNode)kv.Key).Value ?? "", Convert(kv.Value)))),
         YamlSequenceNode list => new JsonArray([.. list.Children.Select(Convert)]),
-        YamlScalarNode { Value: var value, Style: ScalarStyle.Plain } when double.TryParse(value, CultureInfo.InvariantCulture, out var number) => JsonValue.Create(number),
+        // NaN and infinity stay text: JSON can't hold them, and writing it out later would throw.
+        YamlScalarNode { Value: var value, Style: ScalarStyle.Plain } when double.TryParse(value, CultureInfo.InvariantCulture, out var number) && double.IsFinite(number) => JsonValue.Create(number),
         YamlScalarNode scalar => (scalar.Value is null || YamlNulls.Contains(scalar.Value)) && scalar.Style == ScalarStyle.Plain ? null : JsonValue.Create(scalar.Value),
         _ => null,
     };

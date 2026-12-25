@@ -204,6 +204,28 @@ public sealed class SafeYamlTests : IDisposable
         Assert.Equal("Fix it", CopilotName("summary: &s Fix it\nname: *s\n"));
     }
 
+    /// <summary>JSON has no such numbers: writing a list with one in it would throw.</summary>
+    [Theory]
+    [InlineData("NaN")]
+    [InlineData("-Infinity")]
+    [InlineData("1e999")]
+    public void A_number_json_cannot_hold_is_read_as_text(string number)
+    {
+        const int depth = 68;
+        var nested = new string('[', depth) + number + new string(']', depth);
+        var snippetWarnings = new List<string>();
+
+        var (layout, warnings) = WorkspaceLayout.Parse($"terminals: [{{ name: a, env: {{ A: [{number}], B: {number} }}, tags: [[{number}]] }}]\n", _dir);
+        var snippets = WorkspaceLayout.SnippetsOf($"x: &x {nested}\nsnippets:\n  - command: ls\n    enter: *x\n    kind: [{number}]\n", snippetWarnings);
+
+        Assert.Empty(warnings);
+        var env = layout!["layout"]!["terminal"]!["env"]!;
+        Assert.Contains(number, env["A"]!.GetValue<string>(), StringComparison.Ordinal);
+        Assert.Equal(number, env["B"]!.GetValue<string>());
+        Assert.Empty(snippetWarnings);
+        Assert.Equal("ls", Assert.Single(snippets).Command);
+    }
+
     /// <summary>Notes have no limit in Termilly, so a layout it exported can hold a lot of text.</summary>
     [Fact]
     public void A_file_with_much_text_of_its_own_is_read()
