@@ -203,6 +203,15 @@ function askParent({ question, from }) {
 }
 
 /**
+ * A worker ended with no report: its starter is told, and what its branch holds still gets its card.
+ * @param {Tab & { worker: WorkerInfo }} tab
+ */
+function stoppedShort(tab) {
+  wake(tab, stoppedLine(nameOf(tab)));
+  if (tab.worktree && state.tabs.has(tab.id)) void lookAtWork(tab);
+}
+
+/**
  * A worker follows its agent; one that stops with no report has its starter told.
  * @param {Tab} tab
  * @param {string | null | undefined} agentState
@@ -214,7 +223,7 @@ function follow(tab, agentState) {
   const after = afterAgent(before, agentState);
   if (after === before) return;
   worker.worker = after.state === WORKER_STATE.working ? { ...after, question: null } : after;
-  if (after.state === WORKER_STATE.stopped) wake(worker, stoppedLine(nameOf(worker)));
+  if (after.state === WORKER_STATE.stopped) stoppedShort(worker);
   changed(worker);
 }
 
@@ -228,7 +237,7 @@ function ended(tab) {
   const worker = /** @type {Tab & { worker: WorkerInfo }} */ (tab);
   worker.worker = quitInReview(worker.worker, !state.tabs.has(worker.id));
   // In review, it had reported: its report goes on once the review is over, or now when the review closed with it.
-  if (worker.worker.state === WORKER_STATE.stopped) wake(worker, stoppedLine(nameOf(worker)));
+  if (worker.worker.state === WORKER_STATE.stopped) stoppedShort(worker);
   if (worker.worker.state === WORKER_STATE.done) return void passOn(worker, worker.worker.report ?? '', '');
   changed(worker);
 }

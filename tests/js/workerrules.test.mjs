@@ -93,7 +93,7 @@ test('in the sidebar a worker comes right under its agent', () => {
 });
 
 const more = await import(`${js}/workerrules.js`);
-const { BRANCH_FROM, REVIEW_OFF, REVIEW_NEXT, reviewerFor, afterReview, reportLine: report, workerLine, families, foldOf } = more;
+const { BRANCH_FROM, REVIEW_OFF, REVIEW_NEXT, reviewerFor, openNotesLine, afterReview, reportLine: report, workerLine, families, foldOf } = more;
 
 test('a worker starts from its agent\'s branch or the workspace\'s, and a review needs a worktree', () => {
   assert.equal(refusal(ask({ where: WHERE.worktree, branchFrom: BRANCH_FROM.workspace })), null);
@@ -123,6 +123,11 @@ test('a reviewed worker is told to commit, and what a review leads to', () => {
 test('a reviewed report says so to the agent', () => {
   const w = { agentName: 'Codex', job: 'withSession', pane: 't4' };
   assert.equal(report(w, 'Done.', 'Claude found nothing to change'), '[Termilly] Your worker Codex (withSession, terminal t4) reports (Claude found nothing to change): Done.');
+});
+
+test('notes still open after the fix round are told as open, with what they say', () => {
+  assert.equal(openNotesLine('Codex', { count: 1, text: 'NaN throws.\nVERDICT: FINDINGS 1' }), 'Codex still has 1 note, not fixed: NaN throws. VERDICT: FINDINGS 1');
+  assert.match(openNotesLine('Codex', { count: null, text: 'x' }), /^Codex still has notes, not fixed: x$/);
 });
 
 test('a worker\'s row says where it stands once its own agent is quiet', () => {

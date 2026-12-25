@@ -200,6 +200,17 @@ const named = w => `[Termilly] Your worker ${w.agentName} (${w.job}, terminal ${
  */
 export const reportLine = (w, report, reviewed) => `${named(w)} reports${reviewed ? ` (${reviewed})` : ''}: ${oneLine(report)}`;
 
+/** The most of a review's open notes a starter is told; the review's terminal has them all. */
+const OPEN_NOTES_LENGTH = 1500;
+
+/**
+ * What a report says of notes nobody fixed, so its starter doesn't take the branch for ready.
+ * @param {string} name the reviewer's short name
+ * @param {{ count: number | null, text: string }} notes
+ */
+export const openNotesLine = (name, { count, text }) =>
+  `${name} still has ${count === null ? 'notes' : `${count} note${count === 1 ? '' : 's'}`}, not fixed: ${oneLine(text).slice(0, OPEN_NOTES_LENGTH)}`;
+
 /**
  * What a worker's starter is woken with when the worker asks it something.
  * @param {WorkerName} w

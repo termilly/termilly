@@ -11,7 +11,7 @@ import { startReview, dropReview } from './worktreereview.js';
 import { notesLine, fixNotesPrompt } from './worktreereviewrules.js';
 import { baseOf } from './worktreedone.js';
 import { readGuides } from './guides.js';
-import { WORKER_STATE, REVIEW_NEXT, afterReview, fixRound } from './workerrules.js';
+import { WORKER_STATE, REVIEW_NEXT, afterReview, fixRound, openNotesLine } from './workerrules.js';
 
 /** @typedef {Tab & { worker: WorkerInfo }} Worker */
 /** @typedef {import('./worktreereview.js').Review} Review */
@@ -81,5 +81,5 @@ function reviewed(tab, review, then) {
   // Nothing to fix: the done card shows. Notes left: the review's card does, with Fix them with.
   if (next === REVIEW_NEXT.done) dropReview(tab);
   tab.worker = { ...tab.worker, state: WORKER_STATE.done, reviewed: said };
-  then.passOn(said);
+  then.passOn(next === REVIEW_NEXT.user && notes ? openNotesLine(name, notes) : said);
 }

@@ -4,6 +4,7 @@
 
 import { runningAgent } from './store.js';
 import { typeToAgent } from './agenttyping.js';
+import { goesOnWith } from './worktreebusy.js';
 
 /** Lines held for a starter whose agent isn't running. @type {WeakMap<Tab, string[]>} */
 const waiting = new WeakMap();
@@ -14,7 +15,7 @@ const waiting = new WeakMap();
  * @param {string} line
  */
 export function tellStarter(parent, line) {
-  if (runningAgent(parent)) void typeToAgent(parent, line);
+  if (runningAgent(parent)) void goesOnWith(parent, typeToAgent(parent, line));
   else waiting.set(parent, [...(waiting.get(parent) ?? []), line]);
 }
 
@@ -23,5 +24,5 @@ export function typeWaiting(parent) {
   const lines = waiting.get(parent);
   if (!lines?.length || !runningAgent(parent)) return;
   waiting.delete(parent);
-  for (const line of lines) void typeToAgent(parent, line);
+  for (const line of lines) void goesOnWith(parent, typeToAgent(parent, line));
 }

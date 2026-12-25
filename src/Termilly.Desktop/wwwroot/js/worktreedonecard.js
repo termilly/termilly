@@ -29,7 +29,7 @@ export const CARD = Object.freeze({
 });
 
 /** The card's own buttons, beside the ways'. */
-export const CARD_DO = Object.freeze({ go: 'go', goClose: 'go-close', allFiles: 'all-files', fewerFiles: 'fewer-files' });
+export const CARD_DO = Object.freeze({ go: 'go', goClose: 'go-close', allFiles: 'all-files', fewerFiles: 'fewer-files', lookAgain: 'look-again' });
 /** The fields that open a menu. */
 export const PICK = Object.freeze({ into: 'into', kind: 'kind', reviewer: 'reviewer', fixer: 'fixer' });
 
@@ -152,6 +152,18 @@ export function progressHtml(branch, job, { steps, at }) {
   const mark = (/** @type {number} */ i) => i < at ? ICONS.tick : i === at ? '<span class="cv-step-spin"></span>' : '<span class="cv-step-dot"></span>';
   const rows = steps.map((step, i) => `<div class="cv-step${i < at ? ' done' : i === at ? ' now' : ''}">${mark(i)}<span>${escapeHtml(step)}</span></div>`).join('');
   return `<div class="cv-done working">${topHtml(ICONS.git, branch, job, '')}<div class="cv-steps">${rows}</div></div>`;
+}
+
+/**
+ * The card when git couldn't say what the branch holds: why, and another look.
+ * @param {string} branch
+ * @param {string} message git's own words
+ * @param {boolean} acting
+ */
+export function lostHtml(branch, message, acting) {
+  const button = (/** @type {string} */ action, /** @type {string} */ text, primary = '') => `<button class="btn small${primary}" ${CARD.action}="${action}"${acting ? ' disabled' : ''}>${text}</button>`;
+  return `<div class="cv-done lost">${topHtml(ICONS.git, branch, 'Couldn’t read what it holds', '')}${failedHtml(message)}`
+    + `<div class="cv-done-acts">${button(CARD_DO.lookAgain, 'Try again', ' primary')}${button(DO.keep, 'Keep working')}</div></div>`;
 }
 
 /**

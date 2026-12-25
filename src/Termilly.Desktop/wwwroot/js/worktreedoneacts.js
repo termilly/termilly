@@ -56,7 +56,7 @@ export async function merge(tab, wt, { into, kind, after = state.settings.agents
   if (!merged.ok) return void failed(merged.message);
   // Before the terminal may close: a task in its own list goes with it.
   const tasks = finishTasks(wt, doc);
-  wt.merged = { commit: merged.commit, base: merged.base, commits: merged.commits, before: merged.before, place: merged.place, head: merged.head, ...(tasks.length ? { tasks } : {}) };
+  wt.merged = { commit: merged.commit, base: merged.base, commits: merged.commits, before: merged.before, place: merged.place, head: merged.head, at: Date.now(), ...(tasks.length ? { tasks } : {}) };
   persist();
   emit(EVENTS.gitChanged);
   if (after !== AFTER.keep) {

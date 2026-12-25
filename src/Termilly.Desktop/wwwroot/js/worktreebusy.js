@@ -15,8 +15,32 @@ const mayGoOn = new WeakMap();
 /** Whether a terminal's tasks just ended, and its agent may go on by itself. @param {Tab} tab */
 export const isWaitingToGoOn = tab => mayGoOn.has(tab);
 
+/** The terminals a line is being typed to, which their agent goes on with. @type {WeakMap<Tab, Promise<boolean>>} */
+const told = new WeakMap();
+let stayedQuiet = (/** @type {Tab} */ _tab) => {};
+
 /** @param {Tab} tab */
-export const isBusy = tab => isAgentWorking(tab) || runningBackground(tab) > 0 || isWaitingToGoOn(tab);
+export const isBusy = tab => isAgentWorking(tab) || runningBackground(tab) > 0 || isWaitingToGoOn(tab) || told.has(tab);
+
+/** What runs when an agent that was told something didn't go on with it (js/worktreedone.js). @param {(tab: Tab) => void} fn */
+export function onStayedQuiet(fn) {
+  stayedQuiet = fn;
+}
+
+/**
+ * A line goes to a terminal's agent, whose turn it starts: until it has begun, the agent counts as busy.
+ * @param {Tab} tab
+ * @param {Promise<boolean>} typed whether the line got to it
+ */
+export async function goesOnWith(tab, typed) {
+  told.set(tab, typed);
+  const sent = await typed.catch(() => false);
+  if (told.get(tab) !== typed) return; // a later line: its own wait follows
+  told.delete(tab);
+  if (isAgentWorking(tab)) return;
+  if (sent) waitToGoOn(tab, () => stayedQuiet(tab));
+  else stayedQuiet(tab);
+}
 
 /** Its agent went on, or its tasks run again: the wait is over. @param {Tab} tab */
 export function stopWaiting(tab) {

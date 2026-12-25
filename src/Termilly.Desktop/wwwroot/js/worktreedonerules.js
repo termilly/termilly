@@ -14,8 +14,9 @@
 /**
  * A merge done from the card: where the branch it went into is now and was before (what Undo puts it back to; none for
  * a merge from before it was kept), how many commits it brought, how it got there (WorktreeMerger.cs MergePlaces), and
- * where the agent's branch was then: the next round's commits are counted from there. tasks: the To do tasks it finished.
- * @typedef {{ commit: string, base: string, commits: number, before?: string, place?: string, head?: string, tasks?: string[] }} Merged
+ * where the agent's branch was then: the next round's commits are counted from there. at: when it was made (none for a
+ * merge from before that was kept). tasks: the To do tasks it finished.
+ * @typedef {{ commit: string, base: string, commits: number, before?: string, place?: string, head?: string, at?: number, tasks?: string[] }} Merged
  */
 /** The branch's pull request, as GitHub says. @typedef {{ number: number, url: string, state: string }} PullRequest */
 
@@ -37,13 +38,20 @@ export const DO = Object.freeze({
 });
 
 /**
+ * Whether files were changed after a merge and aren't committed; those it left out were there before.
+ * @param {Merged} merged
+ * @param {Work | null} work
+ */
+const changedSince = (merged, work) => !!merged.at && !!work?.uncommitted && (work.editedAt ?? 0) > merged.at;
+
+/**
  * The card's state.
  * @param {{ work: Work | null, busy: boolean, merged: Merged | null, pr: PullRequest | null }} at busy: the agent is
  *   working or waits for the user
  */
 export function stateOf({ work, busy, merged, pr }) {
   // Merged, until the branch holds something the merge didn't bring.
-  if (merged && !work?.commits) return DONE.merged;
+  if (merged && !work?.commits && !changedSince(merged, work)) return DONE.merged;
   if (!work || !work.exists || (!work.commits && !work.uncommitted)) return DONE.none;
   if (busy) return DONE.working;
   if (pr) return DONE.pr;

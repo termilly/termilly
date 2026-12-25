@@ -10,20 +10,20 @@ import { showToast } from './toasts.js';
 import { askOn } from './gitwindowstate.js';
 import { openCleanup } from './worktree.js';
 import { setAside } from './worktreeaside.js';
-import { stateWord, DONE } from './worktreedonerules.js';
+import { stateWord, labelOf as cardLabelOf, DO, DONE } from './worktreedonerules.js';
 import { topHtml, failedHtml, CARD } from './worktreedonecard.js';
-import { REQUEST_DO, REQUEST_STATE, requestLine, requestJob, requestActions } from './worktreerequestrules.js';
+import { REQUEST_DO, REQUEST_STATE, requestLine, requestJob, requestActions, uncommittedLine } from './worktreerequestrules.js';
 
 /** @typedef {import('./worktreerequestrules.js').Request} Request */
 /** @typedef {NonNullable<Tab['worktree']>} Worktree */
 
 /**
- * The branch's commits its request doesn't have yet: what the branch's upstream lacks; none without one.
+ * The branch's commits its request doesn't have: what the branch's upstream lacks; none without one.
  * @param {Worktree} wt
  * @param {Request | null} pr
  */
 export async function unpushedOf(wt, pr) {
-  if (pr?.state !== REQUEST_STATE.open) return 0;
+  if (!pr) return 0;
   try {
     const repo = await askOn(null, PAGE.gitviewStatus, { folder: wt.path });
     return repo.upstream ? repo.ahead ?? 0 : 0;
@@ -36,9 +36,11 @@ export async function unpushedOf(wt, pr) {
  * A button's words.
  * @param {string} action
  * @param {Request} pr
+ * @param {string} agent the agent's short name
  */
-function labelOf(action, pr) {
+function labelOf(action, pr, agent) {
   switch (action) {
+    case REQUEST_DO.commit: return cardLabelOf(DO.commit, { state: DONE.pr, base: pr.base ?? '', agent });
     case REQUEST_DO.open: return 'Open on GitHub';
     case REQUEST_DO.keep: return 'Keep working';
     case REQUEST_DO.aside: return 'Set aside';
@@ -51,15 +53,16 @@ function labelOf(action, pr) {
 
 /**
  * The request card.
- * @param {{ pr: Request, unpushed: number, acting: boolean, failed?: string | null }} v failed: why its last button couldn't do what it says
+ * @param {{ pr: Request, unpushed: number, uncommitted?: number, agent?: string, acting: boolean, failed?: string | null }} v
+ *   failed: why its last button couldn't do what it says
  */
-export function requestCardHtml({ pr, unpushed, acting, failed = null }) {
+export function requestCardHtml({ pr, unpushed, uncommitted = 0, agent = '', acting, failed = null }) {
   const merged = pr.state === REQUEST_STATE.merged;
   const top = topHtml(merged ? ICONS.tick : ICONS.git, `Pull request #${pr.number}`, requestJob(pr, unpushed), stateWord(DONE.pr, pr));
-  const line = requestLine(pr);
-  const buttons = requestActions(pr, unpushed).map((action, i) =>
-    `<button class="btn small${i === 0 ? ' primary' : ''}" ${CARD.action}="${action}"${acting ? ' disabled' : ''}>${escapeHtml(labelOf(action, pr))}</button>`).join('');
-  return `<div class="cv-done ${DONE.pr}">${top}${line ? `<div class="cv-done-note">${escapeHtml(line)}</div>` : ''}${failedHtml(failed)}<div class="cv-done-acts">${buttons}</div></div>`;
+  const lines = [requestLine(pr), uncommittedLine(uncommitted)].filter(Boolean);
+  const buttons = requestActions(pr, unpushed, uncommitted).map((action, i) =>
+    `<button class="btn small${i === 0 ? ' primary' : ''}" ${CARD.action}="${action}"${acting ? ' disabled' : ''}>${escapeHtml(labelOf(action, pr, agent))}</button>`).join('');
+  return `<div class="cv-done ${DONE.pr}">${top}${lines.map(line => `<div class="cv-done-note">${escapeHtml(line)}</div>`).join('')}${failedHtml(failed)}<div class="cv-done-acts">${buttons}</div></div>`;
 }
 
 /**

@@ -26,7 +26,7 @@ export const REQUEST_STATE = Object.freeze({ open: 'OPEN', merged: 'MERGED', clo
 
 /** What the request card's buttons do. */
 export const REQUEST_DO = Object.freeze({
-  open: 'request-open', keep: 'keep', aside: 'request-aside', push: 'request-push', see: 'see', pullAndClean: 'request-pull', cleanOnly: 'cleanup',
+  commit: 'commit', open: 'request-open', keep: 'keep', aside: 'request-aside', push: 'request-push', see: 'see', pullAndClean: 'request-pull', cleanOnly: 'cleanup',
 });
 
 /** How many commits the dialog shows before Show all. */
@@ -99,11 +99,24 @@ export function requestJob(pr, unpushed) {
 }
 
 /**
+ * Whether the branch's work is with its request. One merged or closed holds nothing that came after it.
+ * @param {Request} pr
+ * @param {{ unpushed: number, uncommitted: number }} later
+ */
+export const requestHolds = (pr, { unpushed, uncommitted }) => pr.state === REQUEST_STATE.open || (!unpushed && !uncommitted);
+
+/** What the request card says of files that aren't in it; '' without any. @param {number} uncommitted */
+export const uncommittedLine = uncommitted => (uncommitted ? `${count(uncommitted, 'file')} changed, not committed` : '');
+
+/**
  * The request card's buttons, the suggested one first.
  * @param {Request} pr
  * @param {number} unpushed
+ * @param {number} [uncommitted]
+ * @returns {string[]}
  */
-export function requestActions(pr, unpushed) {
+export function requestActions(pr, unpushed, uncommitted = 0) {
+  if (uncommitted && pr.state === REQUEST_STATE.open) return [REQUEST_DO.commit, ...requestActions(pr, unpushed)];
   if (pr.state === REQUEST_STATE.merged) return [REQUEST_DO.pullAndClean, REQUEST_DO.keep, REQUEST_DO.cleanOnly];
   if (pr.state !== REQUEST_STATE.open) return [REQUEST_DO.open, REQUEST_DO.see, REQUEST_DO.cleanOnly];
   return unpushed ? [REQUEST_DO.push, REQUEST_DO.see, REQUEST_DO.open] : [REQUEST_DO.open, REQUEST_DO.keep, REQUEST_DO.aside];
