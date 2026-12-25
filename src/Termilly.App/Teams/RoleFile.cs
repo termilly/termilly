@@ -3,7 +3,6 @@ using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
 using YamlDotNet.Core;
-using YamlDotNet.RepresentationModel;
 
 namespace Termilly.Desktop.Teams;
 
@@ -201,7 +200,7 @@ internal sealed partial record RoleFile(string? Name, string? Description, strin
         try
         {
             // Indented, so its later lines belong to the key.
-            new YamlStream().Load(new StringReader("key: " + value.Replace("\n", "\n  ", StringComparison.Ordinal)));
+            SafeYaml.Load("key: " + value.Replace("\n", "\n  ", StringComparison.Ordinal));
         }
         catch (YamlException)
         {

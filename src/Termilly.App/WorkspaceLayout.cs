@@ -2,7 +2,6 @@ using System.IO;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using YamlDotNet.Core;
-using YamlDotNet.RepresentationModel;
 using Termilly.Desktop.Messaging;
 
 namespace Termilly.Desktop;
@@ -120,9 +119,8 @@ internal static partial class WorkspaceLayout
         root = null;
         try
         {
-            var stream = new YamlStream();
-            stream.Load(new StringReader(yaml));
-            root = stream.Documents.Count == 0 ? null : new YamlToJson().Convert(stream.Documents[0].RootNode);
+            var stream = SafeYaml.Load(yaml);
+            root = stream.Documents.Count == 0 ? null : YamlToJson.Convert(stream.Documents[0].RootNode);
             return true;
         }
         catch (YamlException e)
