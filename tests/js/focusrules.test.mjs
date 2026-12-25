@@ -1,0 +1,43 @@
+// Tests for where Alt+arrows take the focus (src/Termilly.Desktop/wwwroot/js/focusrules.js).
+// Run with: node --test tests/js/focusrules.test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { DIRECTION, nearestOn } from '../../src/Termilly.Desktop/wwwroot/js/focusrules.js';
+
+const place = (name, left, top, right, bottom, preferred = false) => ({ name, box: { left, top, right, bottom }, preferred });
+// The sidebar, two terminals above each other, the Notepad on the top of them, the notification center on the right.
+const sidebar = place('sidebar', 0, 0, 200, 600);
+const notepad = place('notepad', 206, 0, 794, 200);
+const upper = place('upper', 206, 206, 794, 400);
+const lower = place('lower', 206, 406, 794, 600);
+const inbox = place('inbox', 800, 0, 1000, 600);
+const all = [upper, lower, sidebar, notepad, inbox];
+const go = (from, direction, places = all) => nearestOn(from.box, places.filter(p => p !== from), direction)?.name ?? null;
+
+test('from the sidebar over the terminals to the notification center and back', () => {
+  assert.equal(go(upper, DIRECTION.left), 'sidebar');
+  assert.equal(go(upper, DIRECTION.right), 'inbox');
+  assert.equal(go(inbox, DIRECTION.left), 'upper');
+  assert.equal(go(sidebar, DIRECTION.left), null);
+  assert.equal(go(inbox, DIRECTION.right), null);
+});
+
+test('up and down go between the terminals and a panel on the top', () => {
+  assert.equal(go(lower, DIRECTION.up), 'upper');
+  assert.equal(go(upper, DIRECTION.up), 'notepad');
+  assert.equal(go(notepad, DIRECTION.down), 'upper');
+  assert.equal(go(lower, DIRECTION.down), null);
+});
+
+test('of places as near, the terminal last in use wins, in any order', () => {
+  const last = { ...lower, preferred: true };
+  assert.equal(go(inbox, DIRECTION.left, [upper, last]), 'lower');
+  assert.equal(go(inbox, DIRECTION.left, [last, upper]), 'lower');
+  // Not over a nearer one.
+  const far = place('far', 0, 0, 100, 600, true);
+  assert.equal(go(inbox, DIRECTION.left, [far, upper]), 'upper');
+});
+
+test('joined panels share a line', () => {
+  assert.equal(go(place('a', 200, 0, 500, 600), DIRECTION.left, [place('b', 0, 0, 201, 600)]), 'b');
+});

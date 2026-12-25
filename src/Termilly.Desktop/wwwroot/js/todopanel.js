@@ -9,6 +9,7 @@ import { PAGE, HOST } from './protocol.js';
 import { send, onHost } from './host.js';
 import { state, on, emit, persist, newId, wsById, tabsOf, tabTitle, shellTitle, EVENTS } from './store.js';
 import { focusTab } from './panes.js';
+import { addPanel } from './panelplaces.js';
 import {
   AGENT_COMMAND, agentWorking, folderOfList as folderOf, implementPlace, cantImplement, offersImplement, implementing, ALREADY_IMPLEMENTING, isOnGitHub, checkRepo, keepIssue,
   anotherRound, sendTaskBack, planOf, offersChanges, showChanges,
@@ -807,6 +808,8 @@ function show({ quiet = false, here = false } = {}) {
 
 /** The caret to the add field, or the keys to the page that's over it. */
 const focusPanel = () => (view.hidden && pageOf ? page.focus() : addField.focus());
+
+addPanel({ el: panel, focusMain: focusPanel });
 
 /** Its handle in a window of its own on Linux: its title, dragged back into the main window (js/panes.js). */
 const HANDLE = '.files-title';

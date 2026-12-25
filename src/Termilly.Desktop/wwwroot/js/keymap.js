@@ -2,7 +2,7 @@
 // Termilly's own shortcuts and the keys each has: its default, or what Settings › Keyboard set
 // (settings.interface.shortcuts: a command's id to its keys, "" for none). Keys are kept as "Ctrl+Shift+T": the
 // modifiers in the order Ctrl, Alt, Shift, then the key by its place on the keyboard. The shortcuts that are a family
-// of keys (workspaces 1-9, shells 1-9, moving between panes, text size) stay as they are.
+// of keys (workspaces 1-9, shells 1-9, moving between terminals and panels, text size) stay as they are.
 
 import { MENU_COMMAND } from './constants.js';
 import { state } from './store.js';
@@ -73,7 +73,7 @@ export const FIXED = Object.freeze([
   ['Switch to workspace 1–9', 'Ctrl Alt 1–9', /^Ctrl\+Alt\+[1-9]$/],
   ['Next / previous workspace', 'Ctrl Tab / Ctrl Shift Tab', /^Ctrl\+(Shift\+)?Tab$/],
   ['Next / previous tab in a group', 'Ctrl PageDown / Ctrl PageUp', /^Ctrl\+Page(Up|Down)$/],
-  ['Move focus between panes', mac ? 'Cmd Alt ←→ / Alt ↑↓' : 'Alt ←↑→↓', /^Alt\+(Left|Right|Up|Down)$/],
+  ['Move focus between terminals and panels', mac ? 'Cmd Alt ←→ / Alt ↑↓' : 'Alt ←↑→↓', /^Alt\+(Left|Right|Up|Down)$/],
   ...(mac ? /** @type {const} */ ([
     ['A word back / forward, select with Shift', 'Alt ← / Alt →', /^$/],
     ['The line\'s start / end, select with Shift', 'Cmd ← / Cmd →', /^$/],

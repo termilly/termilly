@@ -18,6 +18,7 @@ import { openTerminal, disposeTerminal, scheduleFit, fitSoon, prepareStart, hold
 import { isQuiet } from './outputquiet.js';
 import { savedWhenClosed } from './agentoutput.js';
 import { wake, restAside } from './hibernate.js';
+import { DIRECTION } from './focusrules.js';
 import { byId, find, targetOf, WORKSPACE_ID, CANVAS_2D, dragPointer, onMiddleClick, opensMenu, keepingSelectionIn, fullNameWhenCut } from './dom.js';
 import { ENV_CLASS, ENV_COLOR } from './environments.js';
 import { detach, closeWindow, focusWindow, setWindowTitle, OFFSET_PX, MIN_WIDTH_PX } from './windows.js';
@@ -32,14 +33,11 @@ import { moveLayout, finishMoves } from './layoutmotion.js';
 /** A pane's drop zones: beside it on a side, in it as a tab (center), or out into a window of its own. */
 const ZONE = Object.freeze({ left: 'left', right: 'right', top: 'top', bottom: 'bottom', center: 'center', window: 'window' });
 
-/** Which way focus moves from the focused pane (and which way a tab strip scrolls). */
-export const DIRECTION = Object.freeze({ left: 'left', right: 'right', up: 'up', down: 'down' });
-
 /** The body's class while there are no workspaces (app.css shows the no-workspaces state). */
 export const NO_WORKSPACES = 'workspaceless';
 
 /** A pane that's in a tab group but not its shown tab. */
-const TAB_HIDDEN = 'tab-hidden';
+export const TAB_HIDDEN = 'tab-hidden';
 /** A tab in a group's strip. */
 const STRIP_TAB = 'strip-tab';
 /** A strip tab's name (cut with an ellipsis when it's long). */
@@ -878,32 +876,10 @@ function rescroll(scrolled) {
   for (const restore of scrolled) restore();
 }
 
-/**
- * Moves focus to the nearest pane on the given side of the focused one.
- * @param {string} direction
- */
-export function moveFocus(direction) {
-  const current = focusedTab();
-  if (!current) return;
-  const a = /** @type {TabView} */ (current.view).el.getBoundingClientRect();
-  let best = null;
-  let bestDistance = Infinity;
-  for (const t of tabsOf(/** @type {Workspace} */ (activeWs()))) {
-    if (t === current || isAway(t) || /** @type {TabView} */ (t.view).el.classList.contains(TAB_HIDDEN)) continue;
-    const b = /** @type {TabView} */ (t.view).el.getBoundingClientRect();
-    const overlapsY = b.top < a.bottom && b.bottom > a.top;
-    const overlapsX = b.left < a.right && b.right > a.left;
-    let distance = Infinity;
-    if (direction === DIRECTION.left && overlapsY && b.right <= a.left + 1) distance = a.left - b.right;
-    if (direction === DIRECTION.right && overlapsY && b.left >= a.right - 1) distance = b.left - a.right;
-    if (direction === DIRECTION.up && overlapsX && b.bottom <= a.top + 1) distance = a.top - b.bottom;
-    if (direction === DIRECTION.down && overlapsX && b.top >= a.bottom - 1) distance = b.top - a.bottom;
-    if (distance < bestDistance) {
-      best = t;
-      bestDistance = distance;
-    }
-  }
-  if (best) focusTab(best);
+/** What the workspace shows with no terminal in it: its own page, or the one for no workspaces. */
+export function emptyPlace() {
+  const ws = activeWs();
+  return ws ? layerOf(ws) : byId('no-workspaces');
 }
 
 // ---- Rendering ----

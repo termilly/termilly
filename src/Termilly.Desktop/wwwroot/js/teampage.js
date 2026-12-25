@@ -8,6 +8,7 @@ import { state, on, emit, EVENTS } from './store.js';
 import { byId, targetOf, WORKSPACE_ID } from './dom.js';
 import { patchHtml } from './patchdom.js';
 import { setFront, restoreFocus } from './panes.js';
+import { addPanel } from './panelplaces.js';
 import { detach, closeWindow, focusWindow, isDetached, setWindowTitle } from './windows.js';
 import { loadTeams, runById, workspaceOfRun } from './teamstate.js';
 import { drawRun, clickRun, keepDraft, pickFinish, runTopHtml, PAGE_ACT } from './teamrun.js';
@@ -151,6 +152,7 @@ function toOwnWindow() {
   });
 }
 
+addPanel({ el: page, focusMain: () => main.focus() });
 page.addEventListener('click', e => {
   const target = targetOf(e);
   const run = shownRun();

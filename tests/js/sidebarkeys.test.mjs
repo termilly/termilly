@@ -1,0 +1,64 @@
+// Tests for the sidebar's keys (src/Termilly.Desktop/wwwroot/js/sidebarkeys.js).
+// Run with: node --test tests/js/sidebarkeys.test.mjs
+import { test, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import './domstub.mjs';
+
+const { sidebarKey } = await import('../../src/Termilly.Desktop/wwwroot/js/sidebarkeys.js');
+
+/** What happened, in order. @type {string[]} */
+let done = [];
+const rows = /** @type {any[]} */ ([]);
+const form = { querySelectorAll: () => rows };
+
+/** A row; `open` for one that opens and closes. @param {string} name @param {string} tagName @param {boolean} [open] */
+function row(name, tagName, open) {
+  const el = {
+    name, tagName, open,
+    classList: { contains: () => !!el.open },
+    closest: (/** @type {string} */ s) => (s === 'input' ? null : s.startsWith('.side-open') ? form : el),
+    matches: () => tagName === 'BUTTON',
+    querySelector: () => (open === undefined ? null : { click: () => { el.open = !el.open; done.push(`fold ${name}`); } }),
+    focus: () => done.push(`focus ${name}`), click: () => done.push(`click ${name}`),
+  };
+  return el;
+}
+const press = (target, key, more = {}) => sidebarKey(/** @type {any} */ ({ target, key, ...more }), () => done.push('leave'));
+
+beforeEach(() => {
+  done = [];
+  rows.splice(0, rows.length, row('ws', 'DIV', true), row('tab', 'BUTTON'));
+});
+
+test('Up and Down go from row to row and stop at the ends', () => {
+  const [ws, tab] = rows;
+  assert.ok(press(ws, 'ArrowDown'));
+  assert.ok(press(tab, 'ArrowUp'));
+  assert.ok(press(tab, 'ArrowDown'));
+  assert.ok(press(ws, 'ArrowUp'));
+  assert.deepEqual(done, ['focus tab', 'focus ws']);
+});
+
+test('Left closes an open row, Right opens it, and neither does it twice', () => {
+  const [ws, tab] = rows;
+  press(ws, 'ArrowRight');
+  press(ws, 'ArrowLeft');
+  press(ws, 'ArrowLeft');
+  press(ws, 'ArrowRight');
+  press(tab, 'ArrowRight');
+  assert.deepEqual(done, ['fold ws', 'fold ws']);
+});
+
+test('Enter and Space go to a workspace; a button does that by itself', () => {
+  const [ws, tab] = rows;
+  assert.ok(press(ws, 'Enter'));
+  assert.ok(press(ws, ' '));
+  assert.equal(press(tab, 'Enter'), false);
+  assert.deepEqual(done, ['click ws', 'click ws']);
+});
+
+test('Escape goes back to the terminal; keys with a modifier are not the sidebar\'s', () => {
+  assert.ok(press(rows[0], 'Escape'));
+  assert.equal(press(rows[0], 'ArrowDown', { altKey: true }), false);
+  assert.deepEqual(done, ['leave']);
+});
