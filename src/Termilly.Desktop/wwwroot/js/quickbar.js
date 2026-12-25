@@ -306,7 +306,7 @@ for (const el of [strip, railStrip, titleStrip]) {
 
 // Names change with the profiles, the workspaces (Opens in) and the title bar's buttons' tooltips.
 for (const event of [EVENTS.profiles, EVENTS.settings, EVENTS.workspaces]) on(event, renderQuickBar);
-// The Usage button is the meter itself: it follows the limits.
+// The Usage button says the limits and warns in its colour: it follows them.
 for (const event of [EVENTS.planChanged, EVENTS.usageWindow]) on(event, () => { if (inQuickBar({ kind: QUICK_KIND.usage })) renderQuickBar(); });
 
 /** A notification about a limit was clicked: the window opens by its button, where one shows. */

@@ -16,7 +16,7 @@ import { windowOf } from './claudeusage.js';
 import { PLAN_WINDOW } from './plan.js';
 import { AGENTS, agentKind } from './agentkinds.js';
 import { agentName } from './usagereport.js';
-import { FULL, level, mergeAccounts } from './usagerules.js';
+import { level, mergeAccounts } from './usagerules.js';
 import { askServersNow, measuredHere, pairedUses, reports, serverUses, startSampling } from './usagesamples.js';
 import { ACCOUNTS_TOPIC, LIMITS_TOPIC } from './usagelimits.js';
 import { COST_TOPIC } from './usagecost.js';
@@ -144,16 +144,11 @@ function fullestHere() {
   return known.sort((a, b) => (b.fiveHour?.used ?? 0) - (a.fiveHour?.used ?? 0))[0] ?? null;
 }
 
-/** The icon's two bars: where each starts, and how wide it fills. */
-const ICON_BAR = Object.freeze({ tops: [2, 9], width: 14 });
-
-/** The button's icon, the meter itself, and its name. @returns {{ icon: string, name: string }} */
+/** The button's icon, its bars in the warning colour of the limit its name says is fuller, and its name. @returns {{ icon: string, name: string }} */
 export function usageButton() {
   const top = fullestHere();
-  const icon = [top?.fiveHour, top?.week].map((w, i) => {
-    const y = ICON_BAR.tops[i], used = w?.used ?? 0;
-    return `<g class="${level(used)}"><path d="M.5 ${y}.5h15v3H.5z"/><path class="fill" d="M1 ${y + 1}h${Math.round((Math.min(FULL, used) / FULL) * ICON_BAR.width)}v2H1z"/></g>`;
-  }).join('');
+  const used = Math.max(top?.fiveHour?.used ?? 0, top?.week?.used ?? 0);
+  const icon = `<rect x="2.5" y="2.5" width="12" height="12" rx="2"/><path class="${level(used)}" d="M5.5 7v5M8.5 9v3M11.5 5v7"/>`;
   const says = top ? [top.fiveHour && `5-hour ${percent(top.fiveHour.used)}`, top.week && `week ${percent(top.week.used)}`].filter(Boolean).join(', ') : '';
   return { icon: `<svg class="us-icon" viewBox="0 0 16 16" aria-hidden="true">${icon}</svg>`, name: top ? `Usage: ${agentName(top.kind)} ${says}` : 'Usage' };
 }

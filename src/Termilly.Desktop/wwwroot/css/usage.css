@@ -158,9 +158,7 @@ button.us-row:hover, .us-row button.us-name:hover { color: var(--text-strong); }
 .us-switch + .us-switch { border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent); }
 .us-switch > span { flex: 1; }
 
-/* Its Quick bar button: the meter itself. */
-.us-icon { shape-rendering: crispEdges; }
-.us-icon path { fill: none; stroke: currentColor; }
-.us-icon .fill { fill: currentColor; stroke: none; }
+/* Its Quick bar button: the bars turn the warning colour as a limit fills. */
+.us-icon :is(rect, path) { fill: none; stroke: currentColor; stroke-linecap: butt; }
 .us-icon .high { color: var(--attention); }
 .us-icon .full { color: var(--danger); }
