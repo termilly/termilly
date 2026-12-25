@@ -40,6 +40,7 @@
     "fileIcons": "line",
     "logoColors": "original",
     "panelGaps": true,
+    "sidebarFlash": false,
     "windowStatusBar": true,
     "workspaceDots": false,
     "workspaceNameColors": false,

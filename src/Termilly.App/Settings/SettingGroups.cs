@@ -153,6 +153,8 @@ internal sealed record InterfaceSettings
     public string SidebarPulls { get; init; } = SettingValues.SidebarPulls.Default;
     /// <summary>Going to another workspace is animated (js/workspaceswitch.js); off, it's there at once.</summary>
     public bool WorkspaceAnimation { get; init; } = true;
+    /// <summary>A terminal picked in the sidebar flashes its pane once (js/arrived.js).</summary>
+    public bool SidebarFlash { get; init; }
     /// <summary>Terminals slide into their new size when one closes or opens, or a panel docks (js/layoutmotion.js); off, they're there at once.</summary>
     public bool LayoutAnimation { get; init; } = true;
     /// <summary>How menus that pick one of several mark the chosen one (<see cref="SettingValues.MenuPick"/>).</summary>

@@ -9,6 +9,7 @@ import { showMenu, SEPARATOR } from './popups.js';
 import { tabBadgeHtml, tagChipHtml, escapeHtml, cssColor, ICONS, activityHtml, MINI_ACTIVITY } from './ui.js';
 import { focusTab, switchWorkspace, newTab, restoreFocus, moveAllToTabs, allInTabs, NO_WORKSPACES } from './panes.js';
 import { exportLayout } from './layouts.js';
+import { flashFromSidebar } from './arrived.js';
 import { scheduleFit } from './terminals.js';
 import { openTabMenu, RENAME_LABEL, NOTE_LABEL, GIT_LABEL } from './tabmenu.js';
 import { openTagPicker } from './tagpicker.js';
@@ -494,6 +495,8 @@ function onTabClick(e) {
   if (tab && key) {
     unclear(tab, key);
     openTaskViewer(tab, key);
+  } else {
+    flashFromSidebar(tab);
   }
   return true;
 }

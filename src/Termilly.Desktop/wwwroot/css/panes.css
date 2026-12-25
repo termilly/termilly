@@ -91,7 +91,7 @@
   .pane[data-activity="needs"] { animation: none; }
 }
 
-/* Arrived from a notification click: one accent flash over the pane, so the eye finds it. Above the terminal,
+/* Arrived from a notification click (or a sidebar one, when that setting is on): one accent flash over the pane, so the eye finds it. Above the terminal,
    out of the mouse's way, and its own layer so it doesn't fight the needs-you ring's animation. The notification
    center's button gets the same flash when something comes in while it's closed (js/inboxalert.js). */
 :is(.pane, .inbox-button) > .pane-arrived {

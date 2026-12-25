@@ -9,6 +9,7 @@ import { PAGE, HOST } from './protocol.js';
 import { send, request, onHost } from './host.js';
 import { state, on, emit, EVENTS, ACTIVITY, WORKSPACE_COLORS, tabsOf, wsById, activityChanged } from './store.js';
 import { newTab, focusTab, closeTab, switchWorkspace, renderWorkspace, renderAll } from './panes.js';
+import { flashFromSidebar } from './arrived.js';
 import { setVirtualInput } from './terminals.js';
 import { escapeHtml, cssColor, ICONS, activityHtml, MINI_ACTIVITY, badgeHtml } from './ui.js';
 import { modal, FORM_DIALOG, confirmDialog } from './dialogs.js';
@@ -336,14 +337,18 @@ setDockWorkspaces(() => computerRows(pcs, {
  * Opens another computer's terminal in a pane here (the one already open, if there is one).
  * @param {Pc} pc
  * @param {string} pane
+ * @returns {Tab} the pane it is in
  */
 function openTerminal(pc, pane) {
   const t = stateOf(pc).terminals.find(x => x.id === pane);
   const open = [...state.tabs.values()].find(x => x.virtual?.kind === PC_KIND && x.virtual.client === pc.id && x.virtual.pane === pane);
   const ws = open ? wsById(open.wsId) ?? spaceOf(pc, t?.ws ?? '') : spaceOf(pc, t?.ws ?? '');
   showSpace(ws);
-  if (open) return focusTab(open);
-  newTab({ wsId: ws.id, name: `${t?.title ?? 'Terminal'} · ${pc.name}`, virtual: { kind: PC_KIND, client: pc.id, pane, cols: t?.cols ?? START_SIZE.cols, rows: t?.rows ?? START_SIZE.rows, icon: t?.icon ?? null, prompts: !!t?.prompts } });
+  if (open) {
+    focusTab(open);
+    return open;
+  }
+  return newTab({ wsId: ws.id, name: `${t?.title ?? 'Terminal'} · ${pc.name}`, virtual: { kind: PC_KIND, client: pc.id, pane, cols: t?.cols ?? START_SIZE.cols, rows: t?.rows ?? START_SIZE.rows, icon: t?.icon ?? null, prompts: !!t?.prompts } });
 }
 
 /**
@@ -857,7 +862,7 @@ function onTreeClick(e) {
     redraw();
   } else if (pcTerminal && pane) {
     const pc = pcs.find(p => p.id === pcTerminal);
-    if (pc) openTerminal(pc, pane);
+    if (pc) flashFromSidebar(openTerminal(pc, pane));
   }
 }
 
