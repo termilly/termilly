@@ -98,8 +98,7 @@ internal sealed class CopilotConversations(string sessions) : IConversationSourc
             {
                 return null;
             }
-            var yaml = new YamlStream();
-            yaml.Load(new StringReader(File.ReadAllText(path)));
+            var yaml = SafeYaml.Load(File.ReadAllText(path));
             return yaml.Documents.FirstOrDefault()?.RootNode is YamlMappingNode root
                 && root.Children.TryGetValue(new YamlScalarNode(NameField), out var name) && name is YamlScalarNode { Value: { Length: > 0 } text }
                 ? text.Split('\n', 2)[0].Trim()
