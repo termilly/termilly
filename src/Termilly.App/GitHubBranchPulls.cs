@@ -25,11 +25,12 @@ internal static class GitHubReviewDecisions
 internal sealed record GitHubSidebarPulls(IReadOnlyList<GitHubSidebarPull> Pulls, IReadOnlyList<int> Mine, IReadOnlyList<GitHubBranchPull> Branches);
 internal sealed record GitHubBranchPull(string Root, string Branch, int Number);
 /// <param name="HeadCommit">Its newest commit.</param>
+/// <param name="MergeUnknown">GitHub is still working out whether it conflicts.</param>
 /// <param name="CheckCount">All its checks; <paramref name="Checks"/> has the first hundred.</param>
 /// <param name="CheckState">How they stand together: one of <see cref="GitHubCheckStates"/>, or null when none ran.</param>
 /// <param name="Review">One of <see cref="GitHubReviewDecisions"/>, or null when nobody has to review it.</param>
 /// <param name="Reviewers">Who gave that review.</param>
-internal sealed record GitHubSidebarPull(int Number, string Title, string State, string Url, string Branch, string Base, string HeadCommit, bool Conflicts,
+internal sealed record GitHubSidebarPull(int Number, string Title, string State, string Url, string Branch, string Base, string HeadCommit, bool Conflicts, bool MergeUnknown,
     int CheckCount, string? CheckState, IReadOnlyList<GitHubPullCheck> Checks, string? Review, IReadOnlyList<string> Reviewers);
 
 internal interface IGitHubBranchPulls
@@ -166,7 +167,7 @@ internal static class GitHubBranchPullQuery
         var review = ReviewOf(pull);
         return new(GitHubPullQuery.NumberOf(pull), GitHubPullQuery.Text(pull, GitHubWords.TitleField), GitHubPullQuery.StateOf(pull), GitHubPullQuery.Text(pull, GitHubWords.Url),
             GitHubPullQuery.Text(pull, GitHubPullQuery.Fields.HeadBranch), GitHubPullQuery.Text(pull, GitHubPullQuery.Fields.BaseBranch), GitHubPullQuery.Text(pull, GitHubPullQuery.Fields.HeadCommit),
-            GitHubPullQuery.IsConflicting(pull), contexts?[GitHubPullQuery.Fields.TotalCount].AsInt() ?? 0, GitHubPullQuery.RollupState(rollup),
+            GitHubPullQuery.IsConflicting(pull), GitHubPullQuery.IsMergeUnknown(pull), contexts?[GitHubPullQuery.Fields.TotalCount].AsInt() ?? 0, GitHubPullQuery.RollupState(rollup),
             [.. GitHubPullQuery.Nodes(contexts).Select(GitHubPullQuery.Check)], review, ReviewersOf(pull, review));
     }
 

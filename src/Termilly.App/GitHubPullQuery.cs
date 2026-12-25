@@ -103,6 +103,7 @@ internal static class GitHubPullQuery
     private static class Words
     {
         public const string Conflicting = "CONFLICTING";
+        public const string Unknown = "UNKNOWN";
         public const string Commented = "COMMENTED";
         public const string PendingReview = "PENDING";
     }
@@ -235,6 +236,8 @@ internal static class GitHubPullQuery
 
     internal static bool IsFork(JsonNode pull) => pull[Fields.IsFork].AsBool() == true;
     internal static bool IsConflicting(JsonNode pull) => pull[Fields.Mergeable].AsText() == Words.Conflicting;
+    /// <summary>GitHub works conflicts out in the background, after a push or a merge: until then it doesn't know.</summary>
+    internal static bool IsMergeUnknown(JsonNode pull) => pull[Fields.Mergeable].AsText() == Words.Unknown;
     private static List<GitHubClosedIssue> Closes(JsonNode pull) => [.. Nodes(pull[Fields.Closes])
         .Select(i => new GitHubClosedIssue(NumberOf(i), Text(i[Fields.Repository], GitHubWords.RepoName), Text(i, GitHubWords.Url)))];
     internal static JsonNode? LastCommit(JsonNode pull, string field) => Nodes(pull[field]).LastOrDefault()?[Fields.Commit];

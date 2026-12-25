@@ -22,6 +22,8 @@ import { GROUP, cleanedGroups } from './sidebargrouprules.js';
 
 const { sidebarPulls } = SETTING_VALUES;
 const REFRESH_MS = 60 * SECOND_MS;
+/** How long GitHub gets to work out whether a pull request conflicts: the question itself sets it to work. */
+const CONFLICTS_MS = 5 * SECOND_MS;
 /** How long new branches gather before they're asked about. */
 const SOON_MS = 1.5 * SECOND_MS;
 
@@ -31,6 +33,8 @@ const byRepo = new Map();
 const repoAt = new Map();
 /** The places asked about last, so a new one is asked about at once. */
 let asked = new Set();
+/** The commits asked about again for their conflicts: once each, the minute's round does the rest. @type {Set<string>} */
+const followed = new Set();
 let askedAt = 0;
 let asking = false;
 let again = false;
@@ -90,6 +94,15 @@ async function askRepository(repo, at) {
   });
 }
 
+/** Asks again soon about those GitHub was still working out. */
+function followUnknown() {
+  const unknown = [...byRepo.values()].flatMap(r => [...r.pulls.values()]).filter(p => p.mergeUnknown && !isOver(p))
+    .map(p => `${p.key}@${p.headCommit}`).filter(commit => !followed.has(commit));
+  if (!unknown.length) return;
+  for (const commit of unknown) followed.add(commit);
+  setTimeout(() => void refreshPulls(), CONFLICTS_MS);
+}
+
 /** Everything known, to compare. */
 const known = () => JSON.stringify([...byRepo].map(([repo, r]) => [repo, [...r.pulls.values()], r.mine, [...r.branches]]));
 
@@ -106,6 +119,7 @@ export async function refreshPulls() {
     await Promise.allSettled([...repos].map(([repo, at]) => askRepository(repo, at)));
     for (const repo of byRepo.keys()) if (!repos.has(repo)) byRepo.delete(repo);
     if (known() !== before) emit(EVENTS.sidebar);
+    followUnknown();
   } finally {
     asking = false;
   }

@@ -83,6 +83,16 @@ public sealed class GitHubBranchPullTests
         Assert.Equal((review, reviewers), (pull.Review, string.Join(',', pull.Reviewers)));
     }
 
+    [Theory]
+    [InlineData("MERGEABLE", false, false)]
+    [InlineData("CONFLICTING", true, false)]
+    [InlineData("UNKNOWN", false, true)]
+    public void Conflicts_GitHub_still_works_out_are_unknown(string mergeable, bool conflicts, bool unknown)
+    {
+        var pull = Parse(Pull(3, more: $",\"mergeable\":\"{mergeable}\""), "").Pulls[0];
+        Assert.Equal((conflicts, unknown), (pull.Conflicts, pull.MergeUnknown));
+    }
+
     [Fact]
     public void An_answer_without_data_is_an_error() => Assert.Throws<JsonException>(() => GitHubBranchPullQuery.Parse("{}", [], (_, _) => false));
 }

@@ -18,6 +18,8 @@ export const PULL_TAB_ATTR = 'data-pull-tab';
 
 /** The pull request mark: the sign of one that's ready, and of a closed one (whose number is struck through). */
 const PULL_MARK = smallPixelIconOfRows(['', '.###...#....', '.###..#.....', '.###.#####..', '..#...#..#..', '..#....#.#..', '..#......#..', '..#......#..', '.###....###.', '.###....###.', '.###....###.']);
+/** Something still runs: its checks, or GitHub working out its conflicts. */
+const WORKING = smallPixelIconOfRows(['', '', '', '', '', '..##.##.##..', '..##.##.##..']);
 /**
  * A sign per status, whole pixels at 12px. Ready is no tick: an agent's own tick can stand right beside it.
  * @type {Readonly<Record<string, string>>}
@@ -27,7 +29,8 @@ const SIGN = Object.freeze({
   [CARD_SIGN.conflicts]: smallPixelIconOfRows(['', '.....##.....', '.....##.....', '.....##.....', '.....##.....', '.....##.....', '.....##.....', '', '.....##.....', '.....##.....']),
   [CARD_SIGN.changes]: smallPixelIconOfRows(['', '', '.#########..', '.#.......#..', '.#.......#..', '.#.......#..', '.#.......#..', '.#########..', '...##.......', '...#........']),
   [CARD_SIGN.ready]: PULL_MARK,
-  [CARD_SIGN.running]: smallPixelIconOfRows(['', '', '', '', '', '..##.##.##..', '..##.##.##..']),
+  [CARD_SIGN.running]: WORKING,
+  [CARD_SIGN.checking]: WORKING,
   [CARD_SIGN.review]: smallPixelIconOfRows(['', '', '....####....', '...#....#...', '..#......#..', '..#......#..', '..#......#..', '..#......#..', '...#....#...', '....####....']),
   [CARD_SIGN.draft]: smallPixelIconOfRows(['', '', '....#.##....', '', '..#......#..', '..#.........', '.........#..', '..#......#..', '', '....##.#....']),
   [CARD_SIGN.merged]: smallPixelIconOfRows(['', '.###........', '.###........', '.###........', '..##........', '..#.#..###..', '..#..#####..', '..#....###..', '.###........', '.###........', '.###........']),

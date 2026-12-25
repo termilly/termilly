@@ -27,6 +27,7 @@ const { refreshPulls, listedPulls, inOwnWorktree } = await import(`${js}/pullsta
 const { tabPullChip, tabPullLine, workspacePullChip, workspacePullLine } = await import(`${js}/pullstatusrows.js`);
 const { GROUP } = await import(`${js}/sidebargrouprules.js`);
 const { groupsHtml } = await import(`${js}/sidebargroups.js`);
+const { onPullClick } = await import(`${js}/pullcard.js`);
 const { HOST } = await import(`${js}/protocol.js`);
 
 const pull = (/** @type {number} */ number, more = {}) => ({ number, title: `T${number} <b>`, state: 'open', url: 'u', branch: 'b', base: 'main', headCommit: 'c', conflicts: false,
@@ -107,6 +108,41 @@ test('no answer for a moment keeps what was known', async () => {
   answers['github:branchPulls'] = () => { throw new Error('offline'); };
   await refreshPulls();
   assert.equal(listedPulls().length, 2);
+});
+
+test('one GitHub still works out is asked about again soon, once per commit', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const later = async () => { t.mock.timers.tick(5000); await new Promise(r => setImmediate(r)); };
+  answers['github:branchPulls'] = () => ({ pulls: [pull(9, { mergeUnknown: true })], mine: [9], branches: [] });
+  await refreshPulls();
+  asks = [];
+  await later();
+  assert.equal(asked().length, 1);
+  await later();
+  assert.equal(asked().length, 1, 'never endlessly');
+});
+
+test('an open card follows what GitHub says: no Merge while it works out the conflicts, then Merge', async () => {
+  const says = (/** @type {object} */ more) => { answers['github:branchPulls'] = () => ({ pulls: [pull(9, more)], mine: [9], branches: [] }); return refreshPulls(); };
+  await says({});
+  const row = globalThis.document.createElement('div');
+  row.setAttribute('data-pull', 'a/acme#9');
+  /** @type {any[]} */
+  const made = [];
+  const create = globalThis.document.createElement;
+  globalThis.document.createElement = /** @type {any} */ ((/** @type {string} */ tag) => { const el = create.call(globalThis.document, tag); made.push(el); return el; });
+  try {
+    onPullClick(/** @type {any} */ ({ target: { closest: () => row } }));
+  } finally {
+    globalThis.document.createElement = create;
+  }
+  const card = made.find(el => el.className.includes('pull-card'));
+  assert.match(card.innerHTML, /="merge"/);
+  await says({ mergeUnknown: true });
+  assert.match(card.innerHTML, /Checking for conflicts/);
+  assert.doesNotMatch(card.innerHTML, /="merge"/);
+  await says({});
+  assert.match(card.innerHTML, /="merge"/);
 });
 
 test('nothing is asked with the setting off and the group hidden', async () => {

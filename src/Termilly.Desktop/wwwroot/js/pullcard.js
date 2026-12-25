@@ -4,9 +4,9 @@
 
 import { PAGE } from './protocol.js';
 import { send } from './host.js';
-import { state, emit, runningAgent, EVENTS } from './store.js';
+import { state, on, emit, runningAgent, EVENTS } from './store.js';
 import { escapeHtml, ICONS } from './ui.js';
-import { openPopover, closePopover, SIDE } from './popups.js';
+import { openPopover, closePopover, isOpen, SIDE } from './popups.js';
 import { targetOf } from './dom.js';
 import { toastHere, TOAST } from './toasts.js';
 import { focusTab } from './panes.js';
@@ -67,18 +67,38 @@ function run(act, pull, tab) {
   }
 }
 
+/** The card opened last, and what's drawn on it. @type {{ el: HTMLElement, pull: SidebarPull, tab: Tab | null, html: string } | null} */
+let card = null;
+
+/** GitHub said something new while the card is open: its lines and its first button follow. */
+function followNews() {
+  if (!card || !isOpen(card.el)) return void (card = null);
+  const { el, tab } = card;
+  const pull = pullByKey(card.pull.key);
+  if (!pull) return void closePopover(el);
+  const html = cardHtml(pull, tab);
+  card.pull = pull;
+  if (html === card.html) return;
+  card.html = html;
+  el.innerHTML = html;
+}
+on(EVENTS.sidebar, followNews);
+
 /** @param {SidebarPull} pull @param {Tab | null} tab @param {HTMLElement} anchor */
 function openCard(pull, tab, anchor) {
   const el = document.createElement('div');
   el.className = 'popover pull-card';
-  el.innerHTML = cardHtml(pull, tab);
+  const html = cardHtml(pull, tab);
+  el.innerHTML = html;
+  const mine = { el, pull, tab, html };
   el.addEventListener('click', e => {
     const button = /** @type {HTMLElement | null} */ (targetOf(e).closest(`[${ACT_ATTR}]`));
     if (!button) return;
     closePopover(el);
-    run(button.getAttribute(ACT_ATTR) ?? undefined, pull, tab);
+    run(button.getAttribute(ACT_ATTR) ?? undefined, mine.pull, tab);
   });
   openPopover(el, anchor, { side: SIDE.below, dynamic: true });
+  card = mine;
 }
 
 /**

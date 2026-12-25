@@ -36,6 +36,17 @@ test('a cancelled check fails it for GitHub though none is listed as failed, and
   assert.equal(cardLines(cancelled)[0].text, 'A check failed');
 });
 
+test('while GitHub works out the conflicts it isn’t ready, and can’t be merged from the card', () => {
+  const checking = pull({ mergeUnknown: true });
+  assert.equal(statusOf(checking), PULL_STATUS.checking);
+  assert.equal(statusLine(checking), 'Checking for conflicts');
+  assert.deepEqual(cardLines(checking).map(l => l.text), ['All 1 check passed', 'Checking for conflicts']);
+  assert.equal(firstAct(checking, { agent: 'Codex', worktree: true }), null);
+  assert.equal(statusOf({ ...failing, mergeUnknown: true }), PULL_STATUS.failing, 'what is known comes first');
+  assert.equal(statusOf(pull({ state: 'merged', mergeUnknown: true })), PULL_STATUS.merged);
+  assert.deepEqual(cardLines(pull({ state: 'merged', mergeUnknown: true })).length, 1);
+});
+
 test('the most urgent first', () => {
   const list = [pull({ number: 1, state: 'merged' }), pull({ number: 2 }), { ...failing, number: 3 }, pull({ number: 4, review: 'changes_requested' })];
   assert.deepEqual(byUrgency(list).map(p => p.number), [3, 4, 2, 1]);

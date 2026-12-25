@@ -9,13 +9,13 @@ import { ALL_TOGETHER, MERGE_LABEL, pullChecksText } from './pulltext.js';
 /**
  * A pull request as the host sends it for the sidebar (GitHubBranchPulls.cs, GitHubSidebarPull).
  * @typedef {{ number: number, title: string, state: string, url: string, branch: string, base: string, headCommit: string,
- *   conflicts: boolean, checkCount: number, checkState: string | null, checks: { name: string, state: string }[],
+ *   conflicts: boolean, mergeUnknown: boolean, checkCount: number, checkState: string | null, checks: { name: string, state: string }[],
  *   review: string | null, reviewers: string[] }} BranchPull
  */
 
 /** How a pull request stands. */
 export const PULL_STATUS = Object.freeze({
-  failing: 'failing', conflicts: 'conflicts', changes: 'changes', ready: 'ready', running: 'running', review: 'review',
+  failing: 'failing', conflicts: 'conflicts', changes: 'changes', ready: 'ready', running: 'running', checking: 'checking', review: 'review',
   draft: 'draft', merged: 'merged', closed: 'closed',
 });
 /** The most urgent first: a folded workspace shows its first, and the group lists them so. @type {readonly string[]} */
@@ -33,7 +33,8 @@ export function statusOf(pull) {
   if (pull.review === GITHUB_REVIEW_DECISION.changesRequested) return PULL_STATUS.changes;
   if (pull.state === GITHUB_LINK_STATE.draft) return PULL_STATUS.draft;
   if (pull.checkState === GITHUB_CHECK_STATE.running) return PULL_STATUS.running;
-  return pull.review === GITHUB_REVIEW_DECISION.waiting ? PULL_STATUS.review : PULL_STATUS.ready;
+  if (pull.review === GITHUB_REVIEW_DECISION.waiting) return PULL_STATUS.review;
+  return pull.mergeUnknown ? PULL_STATUS.checking : PULL_STATUS.ready;
 }
 
 /** Pull requests by urgency; those that stand alike keep their order. @template {BranchPull} P @param {P[]} pulls @returns {P[]} */
@@ -41,6 +42,7 @@ export const byUrgency = pulls => [...pulls].sort((a, b) => URGENCY.indexOf(stat
 
 const REVIEW_WAITS = 'Waiting for review';
 const CLOSED = 'Closed without a merge';
+const CHECKING = 'Checking for conflicts';
 
 /**
  * Its checks in words. GitHub counts a cancelled check as a failure, the list of them doesn't: what they come to together
@@ -59,6 +61,7 @@ export function statusLine(pull) {
     case PULL_STATUS.failing: case PULL_STATUS.running: return checksText(pull) || (ALL_TOGETHER[pull.checkState ?? ''] ?? '');
     case PULL_STATUS.conflicts: return `Conflicts with ${pull.base}`;
     case PULL_STATUS.changes: return 'Changes requested';
+    case PULL_STATUS.checking: return CHECKING;
     case PULL_STATUS.review: return REVIEW_WAITS;
     case PULL_STATUS.draft: return 'Draft';
     case PULL_STATUS.merged: return 'Merged';
@@ -97,6 +100,7 @@ export function cardLines(pull) {
     ...(pull.state === GITHUB_LINK_STATE.draft ? [{ sign: CARD_SIGN.draft, text: 'Still a draft' }] : []),
     ...(checks ? [{ sign: CHECK_SIGN[pull.checkState ?? ''] ?? CARD_SIGN.review, text: checks, end: failed.join(', ') }] : []),
     ...(pull.conflicts ? [{ sign: CARD_SIGN.conflicts, text: `Conflicts with ${pull.base}` }] : []),
+    ...(pull.mergeUnknown ? [{ sign: CARD_SIGN.checking, text: CHECKING }] : []),
     ...(review ? [review] : []),
   ];
 }
