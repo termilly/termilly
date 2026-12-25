@@ -9,12 +9,15 @@ globalThis.CSS = /** @type {any} */ ({ escape: (/** @type {string} */ s) => s })
 globalThis.document = /** @type {any} */ ({ get activeElement() { return focused; } });
 const { addPanel, focusPanel, panelOf, panelsShown, keepingFocus } = await import('../../src/Termilly.Desktop/wwwroot/js/panelplaces.js');
 
-/** A control with its data. @param {Record<string, string>} data */
-const control = data => ({
-  id: '', tagName: 'BUTTON', disabled: false, attributes: Object.entries(data).map(([name, value]) => ({ name, value })),
+/** An element's attributes. @param {Record<string, string>} data */
+const attributesOf = data => Object.entries(data).map(([name, value]) => ({ name, value }));
+/** A control with its data, in a box with data of its own. @param {Record<string, string>} data @param {Record<string, string>} [box] */
+const control = (data, box) => ({
+  id: '', parentElement: box ? { attributes: attributesOf(box), parentElement: null } : null, tagName: 'BUTTON', disabled: false, attributes: attributesOf(data),
   matches: () => true, getClientRects: () => [{}], focus() { focused = this; },
 });
-const selectorOf = c => `button${c.attributes.map(a => `[${a.name}="${a.value}"]`).join('')}`;
+const dataOf = el => el.attributes.map(a => `[${a.name}="${a.value}"]`).join('');
+const selectorOf = c => `${c.parentElement ? `${dataOf(c.parentElement)} ` : ''}button${dataOf(c)}`;
 
 /** A panel with these controls. @param {any[]} controls */
 function panelWith(controls) {
@@ -55,6 +58,23 @@ test('drawn anew, the control for the same thing has it; gone or disabled, the m
   focusPanel(place);
   assert.equal(focused, el.controls[0]);
   el.controls = [control({ 'data-a': '1' })];
+  focusPanel(place);
+  assert.equal(focused, el.controls[0]);
+});
+
+test('a button each row has is found again in its own row', () => {
+  const rows = () => ['1', '2'].map(task => control({ 'data-td': 'status' }, { 'data-task': task }));
+  const { el, place, use } = panelWith(rows());
+  use(el.controls[1]);
+  el.controls = rows();
+  focusPanel(place);
+  assert.equal(focused, el.controls[1]);
+});
+
+test('an element that stands for something else now is not the one last used', () => {
+  const { el, place, use } = panelWith([control({ 'data-main': '' }), control({ 'data-run': 'a' })]);
+  use(el.controls[1]);
+  el.controls[1].attributes = attributesOf({ 'data-run': 'b' });
   focusPanel(place);
   assert.equal(focused, el.controls[0]);
 });

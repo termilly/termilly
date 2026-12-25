@@ -28,6 +28,13 @@ export function focusDirection(e) {
 /** @param {Tab} tab */
 const paneOf = tab => /** @type {TabView} */ (tab.view).el;
 
+/** The focus to what the workspace shows with no terminal on screen: Show them, when they're hidden or in other windows. */
+function focusEmpty() {
+  const ws = activeWs();
+  if (ws && tabsOf(ws).length) /** @type {HTMLElement | null} */ (emptyPlace().querySelector('button'))?.focus();
+  else restoreFocus();
+}
+
 /**
  * The terminals on screen; with none, what the workspace shows instead. None under a page that covers them.
  * @returns {Place[]}
@@ -36,7 +43,7 @@ function workspacePlaces() {
   if (isCovered()) return [];
   const ws = activeWs();
   const shown = ws ? tabsOf(ws).filter(t => t.view && !isAway(t) && !paneOf(t).classList.contains(TAB_HIDDEN)) : [];
-  if (!shown.length) return [{ box: emptyPlace().getBoundingClientRect(), focus: restoreFocus }];
+  if (!shown.length) return [{ box: emptyPlace().getBoundingClientRect(), focus: focusEmpty }];
   const last = focusedTab();
   return shown.map(t => ({ box: paneOf(t).getBoundingClientRect(), preferred: t === last, focus: () => focusTab(t) }));
 }
@@ -49,7 +56,7 @@ function workspacePlaces() {
 function placeOf(keysIn) {
   const panel = panelOf(keysIn);
   const tab = focusedTab();
-  const el = panel?.el ?? (tab?.view ? paneOf(tab) : emptyPlace());
+  const el = panel?.el ?? (tab?.view && !isAway(tab) ? paneOf(tab) : emptyPlace());
   return { panel, box: el.getBoundingClientRect() };
 }
 

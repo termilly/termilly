@@ -19,13 +19,25 @@ const panels = [];
 const lastUsed = new WeakMap();
 
 /**
- * A selector for the control that stands for the same thing after a redraw (its id, or its data); null when it has neither.
- * @param {HTMLElement} control
+ * An element's data as a selector; '' when it has none.
+ * @param {Element} el
  */
-export function controlKey(control) {
+const dataOf = el => [...el.attributes].filter(a => a.name.startsWith('data-')).map(a => `[${a.name}="${CSS.escape(a.value)}"]`).join('');
+
+/**
+ * A selector for the control that stands for the same thing after a redraw: its id, or its data and that of the box around
+ * it (a task's own button has the same data as the next task's). Null when it has neither.
+ * @param {HTMLElement} control
+ * @param {Element} within the panel or list it's in
+ */
+export function controlKey(control, within) {
   if (control.id) return `#${CSS.escape(control.id)}`;
-  const data = [...control.attributes].filter(a => a.name.startsWith('data-'));
-  return data.length ? control.tagName.toLowerCase() + data.map(a => `[${a.name}="${CSS.escape(a.value)}"]`).join('') : null;
+  const data = dataOf(control);
+  if (!data) return null;
+  let around = control.parentElement;
+  while (around && around !== within && !dataOf(around)) around = around.parentElement;
+  const box = around && around !== within ? `${dataOf(around)} ` : '';
+  return box + control.tagName.toLowerCase() + data;
 }
 
 /** @param {Element} control */
@@ -44,7 +56,7 @@ export function addPanel(panel) {
     const control = /** @type {HTMLElement} */ (e.target);
     // The panel itself has the keys (File Explorer's tree): that's no control to come back to.
     if (control === panel.el) lastUsed.delete(panel.el);
-    else lastUsed.set(panel.el, { control, key: controlKey(control) });
+    else lastUsed.set(panel.el, { control, key: controlKey(control, panel.el) });
   });
 }
 
@@ -67,7 +79,8 @@ export const panelOf = target => panels.find(({ el }) => el.contains(/** @type {
 export function focusPanel(panel) {
   const within = panel.shown?.() ?? panel.el;
   const last = lastUsed.get(panel.el);
-  const same = last && within.contains(last.control) && canFocus(last.control) ? last.control : undefined;
+  // Still there, and for the same thing: a list drawn again gives a row's element to another one.
+  const same = last && within.contains(last.control) && canFocus(last.control) && controlKey(last.control, panel.el) === last.key ? last.control : undefined;
   const control = same ?? findAgain(within, last?.key ?? null);
   if (control) control.focus();
   else panel.focusMain();
@@ -80,7 +93,7 @@ export function focusPanel(panel) {
  */
 export function keepingFocus(list, draw) {
   const had = /** @type {HTMLElement | null} */ (document.activeElement);
-  const key = had && list.contains(had) ? controlKey(had) : null;
+  const key = had && list.contains(had) ? controlKey(had, list) : null;
   draw();
   if (key && !list.contains(document.activeElement)) findAgain(list, key)?.focus();
 }

@@ -8,8 +8,8 @@ import { SIDE_OPEN, SIDE_RAIL } from './dom.js';
 const ROWS = ':is(.ws-row, .tab-row, .sg-head, .sl-picker, .sa-ws, .rail-tile, .rail-add):is(button, [tabindex])';
 /** Either of the sidebar's forms. */
 const FORMS = `${SIDE_OPEN}, ${SIDE_RAIL}`;
-/** The arrow that opens and closes a row, and the class of an open one. */
-const FOLD = 'button.ws-chev';
+/** The arrow that opens and closes a row (on some the whole row does, and the arrow only shows it), and the class of an open one. */
+const FOLD = '.ws-chev';
 const OPEN = 'open';
 
 /**
