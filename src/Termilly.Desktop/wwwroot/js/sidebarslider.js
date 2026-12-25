@@ -264,6 +264,12 @@ function openMatched(el) {
   if (at >= 0 && id) openWorkspace(computers[at], id, Math.sign(at - now));
 }
 
+/**
+ * The rows of arrows stay put while the terminals scroll, so the list's scrollbar starts under them.
+ * @param {HTMLElement} list
+ */
+export const slidersHeight = list => /** @type {HTMLElement | null} */ (list.querySelector(':scope > .sl-sliders'))?.offsetHeight ?? 0;
+
 /** A click on the sliders: an arrow, a name, or a match's heading. Returns whether it was theirs. @param {MouseEvent} e */
 export function onSliderClick(e) {
   const el = /** @type {HTMLElement | null} */ (targetOf(e).closest(`[${ATTR.computer}], [${ATTR.workspace}], [${ATTR.menu}], [${ATTR.open}], [${ATTR.add}]`));

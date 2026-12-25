@@ -2,9 +2,11 @@
    one between that computer's workspaces, and the open workspace's terminals under them. The rows stay put while the
    terminals scroll, and run edge to edge as the header does. */
 .sl-sliders { position: sticky; top: 0; z-index: 2; margin: 0 0 0 -6px; width: calc(var(--sidebar-width) - 2px); background: var(--surface); }
+/* Joined panels have no border, so the rows take its 2px too. */
+body[data-panels="joined"]:not([data-layout="minimal"]) .sl-sliders { width: var(--sidebar-width); }
 .sl-bar { display: flex; align-items: center; gap: 2px; height: 30px; padding: 0 0 0 4px; border-bottom: 1px solid var(--border); }
 .sl-bar.pc { background: var(--header); }
-.sl-arrow { position: relative; flex: none; }
+.sl-arrow { position: relative; flex: none; width: 18px; padding: 0; }
 .sl-arrow:disabled { opacity: 0.35; pointer-events: none; }
 /* Drawn at the chevron's own 12px, so its lines stay on whole pixels; the back one turned round. */
 .sl-arrow svg, .sl-caret svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.2; }
@@ -26,6 +28,7 @@
 .sl-step { display: flex; flex: none; align-items: center; margin-left: auto; }
 .sl-count { flex: none; padding: 0 2px; color: var(--faint); font-size: var(--detail-size); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .side-list > .sl-pane { width: calc(var(--sidebar-width) - 8px - var(--side-right)); }
+body[data-panels="joined"]:not([data-layout="minimal"]) .side-list > .sl-pane { width: calc(var(--sidebar-width) - 6px - var(--side-right)); }
 /* The terminals sit right under the rows and end at the list's end, with no gap above or below. */
 .side-list:has(> .sl-sliders) { padding-bottom: 0; }
 .sl-pane > .tab-tree { margin: 0 0 0 4px; }

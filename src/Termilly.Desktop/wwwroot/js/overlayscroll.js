@@ -16,17 +16,20 @@ export const WHEEL_LINE_PX = 16;
 const DOM_DELTA_LINE = 1;
 
 /** @typedef {{ scrollTop: number, scrollHeight: number, clientHeight: number }} ScrollMetrics */
+/** @typedef {() => number} RoomAbove the height of the rows that stay put at the list's top: the scrollbar starts under them */
 /** @typedef {{ shown: boolean, top: number, height: number }} Thumb */
 
 /**
  * @param {ScrollMetrics} m
+ * @param {number} [above] the height of the rows that stay put at the top
  * @returns {Thumb} where the thumb goes, from the list's top
  */
-export function thumbFor({ scrollTop, scrollHeight, clientHeight }) {
+export function thumbFor({ scrollTop, scrollHeight, clientHeight }, above = 0) {
   const hidden = scrollHeight - clientHeight;
-  if (hidden <= 0) return { shown: false, top: 0, height: 0 };
-  const height = Math.max(MIN_THUMB_PX, Math.round(clientHeight * clientHeight / scrollHeight));
-  const top = Math.round(scrollTop / hidden * (clientHeight - height));
+  const track = clientHeight - above;
+  if (hidden <= 0 || track <= MIN_THUMB_PX) return { shown: false, top: 0, height: 0 };
+  const height = Math.max(MIN_THUMB_PX, Math.round(track * track / (scrollHeight - above)));
+  const top = above + Math.round(scrollTop / hidden * (track - height));
   return { shown: true, top, height };
 }
 
@@ -34,16 +37,17 @@ export function thumbFor({ scrollTop, scrollHeight, clientHeight }) {
  * @param {number} startScrollTop where the list was when the drag began
  * @param {number} movedPx how far the pointer has moved down since (up is negative)
  * @param {ScrollMetrics} m
+ * @param {number} [above] the height of the rows that stay put at the top
  */
-export function scrollTopAfterDrag(startScrollTop, movedPx, m) {
+export function scrollTopAfterDrag(startScrollTop, movedPx, m, above = 0) {
   const hidden = m.scrollHeight - m.clientHeight;
-  const room = m.clientHeight - thumbFor(m).height;
+  const room = m.clientHeight - above - thumbFor(m, above).height;
   const top = startScrollTop + (room > 0 ? movedPx * hidden / room : 0);
   return Math.min(hidden, Math.max(0, top));
 }
 
-/** @param {HTMLElement} thumb @param {HTMLElement} list */
-function wireDrag(thumb, list) {
+/** @param {HTMLElement} thumb @param {HTMLElement} list @param {RoomAbove} above */
+function wireDrag(thumb, list, above) {
   thumb.addEventListener('pointerdown', down => {
     // One drag at a time: a second finger on the thumb is left alone.
     if (down.button !== 0 || thumb.classList.contains(DRAGGING)) return;
@@ -52,7 +56,7 @@ function wireDrag(thumb, list) {
     thumb.classList.add(DRAGGING);
     const start = list.scrollTop;
     /** @param {PointerEvent} e */
-    const move = e => { if (e.pointerId === down.pointerId) list.scrollTop = scrollTopAfterDrag(start, e.clientY - down.clientY, list); };
+    const move = e => { if (e.pointerId === down.pointerId) list.scrollTop = scrollTopAfterDrag(start, e.clientY - down.clientY, list, above()); };
     const up = () => {
       thumb.classList.remove(DRAGGING);
       thumb.removeEventListener('pointermove', move);
@@ -69,14 +73,15 @@ function wireDrag(thumb, list) {
 /**
  * Draws the list's scrollbar over its right edge. The thumb goes right after the list, in its positioned parent.
  * @param {HTMLElement} list
+ * @param {RoomAbove} [above]
  */
-export function overlayScrollbar(list) {
+export function overlayScrollbar(list, above = () => 0) {
   list.classList.add(OVERLAY_SCROLL);
   const thumb = document.createElement('div');
   thumb.className = OVERLAY_THUMB;
   list.after(thumb);
   const place = () => {
-    const { shown, top, height } = thumbFor(list);
+    const { shown, top, height } = thumbFor(list, above());
     thumb.hidden = !shown;
     if (!shown) return;
     thumb.style.top = `${list.offsetTop + top}px`;
@@ -88,6 +93,6 @@ export function overlayScrollbar(list) {
   const placeSoon = () => { pending ||= requestAnimationFrame(() => { pending = 0; place(); }); };
   new ResizeObserver(placeSoon).observe(list);
   new MutationObserver(placeSoon).observe(list, { childList: true, subtree: true });
-  wireDrag(thumb, list);
+  wireDrag(thumb, list, above);
   place();
 }

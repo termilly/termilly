@@ -29,6 +29,17 @@ test('dragging the thumb scrolls the list in step', () => {
   assert.equal(scrollTopAfterDrag(100, -500, metrics), 0, 'not past the top');
 });
 
+test('rows that stay put at the top: the thumb starts under them, still ends at the bottom, and drags in step', () => {
+  const metrics = { scrollHeight: 460, clientHeight: 260 };
+  assert.deepEqual(thumbFor({ ...metrics, scrollTop: 0 }, 60), { shown: true, top: 60, height: 100 });
+  assert.deepEqual(thumbFor({ ...metrics, scrollTop: 200 }, 60), { shown: true, top: 160, height: 100 });
+  assert.equal(scrollTopAfterDrag(0, 50, { ...metrics, scrollTop: 0 }, 60), 100);
+});
+
+test('no room for a thumb under the rows that stay put: no thumb', () => {
+  assert.equal(thumbFor({ scrollTop: 0, scrollHeight: 460, clientHeight: 75 }, 60).shown, false);
+});
+
 test('the sidebar list hides its own scrollbar and shows the drawn thumb under the mouse and while it scrolls', () => {
   const css = fs.readFileSync(new URL('../../src/Termilly.Desktop/wwwroot/css/scrollbars.css', import.meta.url), 'utf8');
   assert.match(css, /\.overlay-scroll::-webkit-scrollbar \{ display: none; \}/);

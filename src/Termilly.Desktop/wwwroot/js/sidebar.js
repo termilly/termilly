@@ -56,7 +56,7 @@ import { wireGroupDrag } from './sidebargroupdrag.js';
 import { wireWorkspaceDrag } from './workspacedrag.js';
 import { drawSidebarBar } from './sidebarbar.js';
 import { onScaleChange } from './scalewatch.js';
-import { slidersOn, slidersHtml, onSliderClick, onSliderMenu, barMenuTarget } from './sidebarslider.js';
+import { slidersOn, slidersHtml, slidersHeight, onSliderClick, onSliderMenu, barMenuTarget } from './sidebarslider.js';
 
 /** The + on a workspace's row: drawn at its own 13px, an odd size, so its lines are on whole pixels and in the middle. */
 
@@ -632,7 +632,7 @@ sidebar.addEventListener('transitionend', e => {
 });
 
 export function initSidebar() {
-  overlayScrollbar(list);
+  overlayScrollbar(list, () => slidersHeight(list));
   applyMode();
   applyWidth();
   render();
