@@ -10,6 +10,7 @@ import { AGENT_STATE, SETTING_VALUES } from './constants.js';
 import { statusOf } from './inboxhistory.js';
 import { staysOut } from './inboxskip.js';
 import { inFocus } from './focusnow.js';
+import { allowsEverything } from './allows.js';
 import { send } from './host.js';
 import { PAGE } from './protocol.js';
 
@@ -61,10 +62,12 @@ export const playQuitSound = () => playSound(state.settings.notifications.soundQ
 /**
  * Whether a terminal's agent sound stays quiet now, by Play sounds. The workspace choice is how sounds went before the
  * setting (isInView: a hidden terminal, or one in an unfocused window of its own, still pings), so it stays exactly so.
+ * One that allows everything never plays: the user left it to work alone.
  * A terminal's own Always send notifications is for the notification center: sounds go by their own setting.
  * @param {Tab} tab
  */
 function staysQuiet(tab) {
+  if (allowsEverything(tab)) return true;
   const when = state.settings.notifications.soundWhen;
   return when === soundWhen.default ? isInView(tab) : staysOut(when, inFocus(tab), false);
 }

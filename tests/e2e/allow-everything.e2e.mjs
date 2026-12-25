@@ -58,7 +58,7 @@ const shown = () => app.eval(async t => {
   const tab = [...state.tabs.values()].find(x => x.view?.term);
   const mark = t.$$('.allow-mark').find(m => !m.hidden);
   const row = t.$(`.tab-row[data-tab="${tab.id}"]`);
-  return { on: tab.allowEverything === true, agent: tab.agent?.state ?? null, mark: mark?.textContent.trim() ?? null,
+  return { on: tab.allowEverything === true, agent: tab.agent?.state ?? null, mark: mark ? [...mark.childNodes].find(n => n.nodeType === 3)?.textContent.trim() ?? null : null,
     lock: row?.querySelector('.allow-lock')?.getAttribute('title') ?? null };
 });
 
@@ -166,8 +166,11 @@ step('a prompt while it\'s on is answered at once, with no row asking for it', a
   await until(async () => (await shown()).agent !== 'needs-input', 'answered');
 });
 
-step('a click on the mark turns it off; the next prompt waits, with "Allow all from now on" on its row', async () => {
+step('a click on the mark lists what it allowed, and Turn off there turns it off; the next prompt waits, with "Allow all from now on" on its row', async () => {
   await app.eval(t => t.$$('.allow-mark').find(m => !m.hidden).click());
+  await until(() => app.eval(t => t.$$('.al-pop .al-list li').length > 0), 'the list has what it allowed');
+  await app.screenshot('allow-everything-list');
+  await app.click('.al-pop [data-allow-off]');
   await until(async () => { const s = await shown(); return !s.on && !s.mark && !s.lock; }, 'off, the mark and lock gone');
   await asks();
   await new Promise(resolve => setTimeout(resolve, NOT_ANSWERED_MS));

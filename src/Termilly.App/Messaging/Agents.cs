@@ -187,6 +187,15 @@ internal static partial class ToPage
         public string Source { get; } = AgentSources.Hooks;
     }
 
+    /// <summary>
+    /// The permission hook allowed what an agent asked, as its terminal allows everything: the tool, and the command or
+    /// file (<see cref="What"/>) when the hook says it. The header's list has them (js/allowedlist.js).
+    /// </summary>
+    internal sealed record AgentAllowed(string Id, string? Tool, string? What) : IHostMessage
+    {
+        public static string Type => "agent:allowed";
+    }
+
     /// <summary>A subagent's row under its terminal (js/subagents.js): an Agent call, its start and stop, its tools.</summary>
     internal sealed record SubagentRow(
         string Id, string Event, string? AgentId, string? AgentType, string? ToolUseId, string? Description, string? SubagentType,

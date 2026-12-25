@@ -1,19 +1,24 @@
 // @ts-check
 // Where "Allow everything" on a terminal shows (alloweverything.js keeps the flag): a checkbox in its menu for Claude Code
-// and Codex, the "Allows everything" mark in its header (a click turns it off) and an open lock on its sidebar row.
+// and Codex, the "Allows everything" mark in its header (how many it allowed, and a click lists them) and an open lock on its sidebar row.
 
-import { runningAgent } from './store.js';
+import { runningAgent, on, EVENTS } from './store.js';
 import { agentKind } from './agentkinds.js';
 import { ICONS } from './ui.js';
 import { find } from './dom.js';
-import { allowsEverything, setAllowEverything } from './alloweverything.js';
+import { setAllowEverything } from './alloweverything.js';
+import { allowsEverything } from './allows.js';
+import { allowedOf } from './allowedlist.js';
+import { toggleAllowed } from './allowedpop.js';
 import { ALLOW_LOCK_HTML, LOCK_CLASS, MARK_TEXT } from './allowallbutton.js';
 
 const MENU_LABEL = 'Allow everything';
 
 /** The header's mark while it's on (header.js has ALLOW_MARK_HTML). */
 export const ALLOW_MARK = '.allow-mark';
-export const ALLOW_MARK_HTML = `<button class="access-mark allow-mark" title="It runs every command without asking. Click to turn off." hidden>${ICONS.unlock}${MARK_TEXT}</button>`;
+/** How many it allowed so far, after the mark's words. */
+const ALLOW_COUNT = '.allow-count';
+export const ALLOW_MARK_HTML = `<button class="access-mark allow-mark" title="It runs every command without asking. Click to see what it ran." aria-haspopup="dialog" hidden>${ICONS.unlock}${MARK_TEXT}<b class="allow-count" hidden></b></button>`;
 
 /**
  * The menu has it for a terminal running an agent whose permission prompts can be answered for it (agentkinds.js
@@ -35,18 +40,29 @@ export const allowEverythingItems = tab => (offersAllowEverything(tab)
   : []);
 
 /**
- * Shows or hides the header's mark.
+ * Shows or hides the header's mark, with how many it allowed.
  * @param {Tab} tab
  * @param {HTMLElement} header
  */
-export const showAllowMark = (tab, header) => { find(header, ALLOW_MARK).hidden = !allowsEverything(tab); };
+export function showAllowMark(tab, header) {
+  const mark = find(header, ALLOW_MARK), counter = find(mark, ALLOW_COUNT);
+  const { count } = allowedOf(tab);
+  mark.hidden = !allowsEverything(tab);
+  counter.hidden = !count;
+  counter.textContent = String(count);
+}
+
+on(EVENTS.allowed, (/** @type {Tab} */ tab) => { if (tab.view?.header) showAllowMark(tab, tab.view.header); });
 
 /**
- * A click on the header's mark turns it off.
+ * A click on the header's mark lists what it allowed, where it's turned off too.
  * @param {Tab} tab
  * @param {HTMLElement} header
  */
-export const wireAllowMark = (tab, header) => find(header, ALLOW_MARK).addEventListener('click', () => setAllowEverything(tab, false));
+export function wireAllowMark(tab, header) {
+  const mark = find(header, ALLOW_MARK);
+  mark.addEventListener('click', () => toggleAllowed(tab, mark));
+}
 
 /**
  * The open lock on the terminal's sidebar row while it's on, nothing otherwise.

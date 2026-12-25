@@ -279,6 +279,7 @@ export const HOST = Object.freeze({
   actionDefaults: 'action:defaults',
   actionFailed: 'action:failed',
   agent: 'agent',
+  agentAllowed: 'agent:allowed',
   agentTaskOutput: 'agent:taskOutput',
   agentTaskOutputEarlier: 'agent:taskOutputEarlier',
   agentTasks: 'agent:tasks',
@@ -608,7 +609,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ canChange?: boolean, canSplit?: boolean, canSelect?: boolean }} Page_menuState */
 /** @typedef {{ requestId?: string|null, path?: string|null }} Page_notepadOpen */
 /** @typedef {{ requestId?: string|null, path?: string|null, name?: string|null, text?: string, ask?: boolean }} Page_notepadSave */
-/** @typedef {{ id?: string, title?: string|null, body?: string|null }} Page_notify */
+/** @typedef {{ id?: string, title?: string|null, body?: string|null, silent?: boolean }} Page_notify */
 /** @typedef {{ id?: string }} Page_notifyWithdraw */
 /** @typedef {{ path?: string|null }} Page_openPage */
 /** @typedef {{ path?: string|null }} Page_openPath */
@@ -753,6 +754,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ id: string, state: string, message: string|null, session: string|null, source: string }} Host_agent_0 */
 /** @typedef {{ id: string, state: string, event: string, tool: string|null, message: string|null, reason: string|null, session: string|null, target: string|null, folder: string|null, prompt?: string|null, agent?: string, remote?: boolean, command?: string|null, reply?: string|null, source: string }} Host_agent_1 */
 /** @typedef {Host_agent_0|Host_agent_1} Host_agent */
+/** @typedef {{ id: string, tool: string|null, what: string|null }} Host_agentAllowed */
 /** @typedef {{ path: string, text: string, reset: boolean, at: number }} Host_agentTaskOutput */
 /** @typedef {{ path: string, text: string, at: number, before: number }} Host_agentTaskOutputEarlier */
 /** @typedef {{ id: string, tasks: Array<any>, gone?: boolean }} Host_agentTasks */
@@ -1227,6 +1229,7 @@ export const HOST = Object.freeze({
  *   'action:defaults': Host_actionDefaults,
  *   'action:failed': Host_actionFailed,
  *   'agent': Host_agent,
+ *   'agent:allowed': Host_agentAllowed,
  *   'agent:taskOutput': Host_agentTaskOutput,
  *   'agent:taskOutputEarlier': Host_agentTaskOutputEarlier,
  *   'agent:tasks': Host_agentTasks,

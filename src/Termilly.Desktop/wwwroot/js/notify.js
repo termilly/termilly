@@ -11,6 +11,7 @@ import { entryDetail } from './inbox.js';
 import { AGENT_STATE } from './constants.js';
 import { statusOf } from './inboxhistory.js';
 import { windowInFront } from './windowshown.js';
+import { allowsEverything } from './allows.js';
 
 /**
  * Which setting allows a notification for each agent state, and how its title starts.
@@ -47,7 +48,7 @@ export function alertTask(task, kind, body, tab = null) {
   const title = `${TASK_NEWS[kind]}: ${task.text}`;
   send(PAGE.phoneAlert, { id: task.id, state: kind, title, body, inFront: !always && windowInFront() });
   // In a terminal, it takes the place of that terminal's own notification, and a click goes there.
-  if (always) send(PAGE.notify, { id: tab?.id ?? task.id, title, body });
+  if (always) send(PAGE.notify, { id: tab?.id ?? task.id, title, body, silent: !!tab && allowsEverything(tab) });
 }
 
 /**
@@ -105,7 +106,7 @@ on(EVENTS.agent, tab => {
   }
   if (isInView(tab) || tab.notified === key) return;
   tab.notified = key;
-  send(PAGE.notify, { id: tab.id, title, body: entryDetail(tab) });
+  send(PAGE.notify, { id: tab.id, title, body: entryDetail(tab), silent: allowsEverything(tab) });
 });
 
 /**
@@ -121,7 +122,7 @@ export function alertAgain(tab) {
   tab.phoneAlerted = key;
   tab.notified = key;
   send(PAGE.phoneAlert, { id: tab.id, state: agent.state, title, body, inFront: false, again: true });
-  send(PAGE.notify, { id: tab.id, title, body });
+  send(PAGE.notify, { id: tab.id, title, body, silent: allowsEverything(tab) });
 }
 
 // Looking at the terminal (or typing in it) makes its toast old news.

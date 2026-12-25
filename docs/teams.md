@@ -65,7 +65,7 @@ workspace; a run gives it a goal and a git repository, in the workspace it's sta
   lock. A member's permission prompt in the notification center (and on the phone) has "Allow all from now on" beside
   Allow, which turns it on for the whole run, asking once as the bar does. A single agent terminal (Claude Code,
   Codex, GitHub Copilot) has its own: Allow everything in its terminal menu, or Allow all from now on on its prompt (no extra question);
-  the header then says "Allows everything" (a click turns it off) and its sidebar row has the lock. It stays on until
+  the header then says "Allows everything" with how many it allowed (a click lists them, and Turn off is there) and its sidebar row has the lock. It plays no notification sounds. It stays on until
   turned off or the terminal closes, and is kept with the tab over a restart.
 - **What needs you** is answered in the notification center's Teams tab (the page's yellow chip opens it), and shows
   as a desktop notification while Termilly isn't in front, and on the phone: the plan, a question the Orchestrator

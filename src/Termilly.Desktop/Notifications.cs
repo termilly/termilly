@@ -24,6 +24,8 @@ internal sealed class Notifications
 
     public const string AppId = "Termilly.Termilly";
     private const string Group = "agents";
+    /// <summary>What a toast has so Windows plays no sound for it.</summary>
+    private const string NoSound = """<audio silent="true"/>""";
 
     private readonly Action<string> _activated;
     private readonly string? _log = Environment.GetEnvironmentVariable("TERMILLY_TOAST_LOG") is { Length: > 0 } log ? log : null;
@@ -35,17 +37,17 @@ internal sealed class Notifications
     public Notifications(Action<string> activated) => _activated = activated;
 
     /// <summary>Shows (or replaces) the toast for a terminal.</summary>
-    public void Show(string terminal, string title, string body)
+    public void Show(string terminal, string title, string body, bool silent)
     {
         if (_log is not null)
         {
-            File.AppendAllText(_log, JsonSerializer.Serialize(new LoggedToast(terminal, title, body), PageChannel.Json) + Environment.NewLine);
+            File.AppendAllText(_log, JsonSerializer.Serialize(new LoggedToast(terminal, title, body, silent), PageChannel.Json) + Environment.NewLine);
             return;
         }
         try
         {
             _notifier ??= CreateNotifier();
-            var toast = new ToastNotification(ToastXml(terminal, title, body)) { Tag = Tag(terminal), Group = Group };
+            var toast = new ToastNotification(ToastXml(terminal, title, body, silent)) { Tag = Tag(terminal), Group = Group };
             toast.Activated += (_, _) => _activated(terminal);
             _shown[terminal] = toast;
             _notifier.Show(toast);
@@ -93,23 +95,23 @@ internal sealed class Notifications
         }
     }
 
-    /// <summary>The toast: title and body, opening the terminal on click.</summary>
-    public static XmlDocument ToastXml(string terminal, string title, string body)
+    /// <summary>The toast: title and body, opening the terminal on click; silent, without Windows' sound.</summary>
+    public static XmlDocument ToastXml(string terminal, string title, string body, bool silent = false)
     {
         var xml = new XmlDocument();
-        xml.LoadXml(ToastXmlText(terminal, title, body));
+        xml.LoadXml(ToastXmlText(terminal, title, body, silent));
         return xml;
     }
 
-    public static string ToastXmlText(string terminal, string title, string body) =>
+    public static string ToastXmlText(string terminal, string title, string body, bool silent = false) =>
         $"""
         <toast launch="{Escape("terminal=" + terminal)}">
-          <visual><binding template="ToastGeneric"><text hint-maxLines="1">{Escape(title)}</text><text>{Escape(body)}</text></binding></visual>
+          <visual><binding template="ToastGeneric"><text hint-maxLines="1">{Escape(title)}</text><text>{Escape(body)}</text></binding></visual>{(silent ? NoSound : "")}
         </toast>
         """;
 
     private static string Escape(string text) => SecurityElement.Escape(text) ?? "";
 
     /// <summary>A toast as TERMILLY_TOAST_LOG writes it.</summary>
-    private sealed record LoggedToast(string Terminal, string Title, string Body);
+    private sealed record LoggedToast(string Terminal, string Title, string Body, bool Silent);
 }

@@ -10,18 +10,14 @@ import { PAGE } from './protocol.js';
 import { send } from './host.js';
 import { state, on, emit, persist, EVENTS } from './store.js';
 import { answerAgent, ANSWER } from './agentanswer.js';
-import { allowsEverything as ownFlag, offersAllowAll, waitsOnPermission } from './allowallbutton.js';
+import { offersAllowAll, waitsOnPermission } from './allowallbutton.js';
+import { allowsEverything } from './allows.js';
+import { noteAllowed, askedOf } from './allowedlist.js';
 import { memberAllowsEverything, teamAction } from './teamstate.js';
 import { TEAM_ACTION } from './constants.js';
 import { allowRunFromMember } from './teamallow.js';
 import { showToast, TOAST } from './toasts.js';
 import { asksToReport } from './worktreereviewrules.js';
-
-/**
- * Whether the terminal's agent runs every command without asking: its own flag, or its team run's.
- * @param {Tab} tab
- */
-export const allowsEverything = tab => ownFlag(tab) || memberAllowsEverything(tab.team);
 
 /** Each terminal's prompt answered last (when it began asking): a prompt reported again isn't answered twice. */
 /** @type {WeakMap<Tab, number | null | undefined>} */
@@ -79,7 +75,10 @@ function answerWaiting(tab) {
   if (!(allowsEverything(tab) || reviewerReports(tab)) || !waitsOnPermission(agent)) return;
   if (answered.has(tab) && answered.get(tab) === agent?.askedAt) return;
   answered.set(tab, agent?.askedAt);
-  answerAgent({ pane: tab.id, choice: ANSWER.approve }).catch((/** @type {Error} */ e) => {
+  const { tool, what } = askedOf(tab);
+  answerAgent({ pane: tab.id, choice: ANSWER.approve }).then(() => {
+    if (allowsEverything(tab)) noteAllowed(tab, tool, what);
+  }).catch((/** @type {Error} */ e) => {
     // The prompt went meanwhile (answered at the terminal, the agent gone): nothing left to answer.
     console.warn(`Allow everything: ${e.message}`);
   });

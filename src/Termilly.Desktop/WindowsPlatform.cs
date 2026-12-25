@@ -214,10 +214,10 @@ internal sealed class WindowsPlatform(MainWindow window) :
 
     // ---- Toasts ----
 
-    public void Notify(string terminal, string title, string body)
+    public void Notify(string terminal, string title, string body, bool silent)
     {
         _notifications ??= new Notifications(clicked => Clicked?.Invoke(clicked));
-        _notifications.Show(terminal, title, body);
+        _notifications.Show(terminal, title, body, silent);
     }
 
     public void Withdraw(string terminal) => _notifications?.Withdraw(terminal);

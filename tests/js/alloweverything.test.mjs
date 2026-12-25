@@ -8,7 +8,9 @@ import { sentToHost } from './domstub.mjs';
 
 const js = '../../src/Termilly.Desktop/wwwroot/js';
 const { state, emit, on, EVENTS, saveNow } = await import(`${js}/store.js`);
-const { allowsEverything, setAllowEverything } = await import(`${js}/alloweverything.js`);
+const { setAllowEverything } = await import(`${js}/alloweverything.js`);
+const { allowsEverything } = await import(`${js}/allows.js`);
+const { allowedOf, noteAllowed, KEPT_ALLOWED } = await import(`${js}/allowedlist.js`);
 const { PAGE } = await import(`${js}/protocol.js`);
 const { AGENT_STATE, CLAUDE_TOOL } = await import(`${js}/constants.js`);
 
@@ -42,6 +44,23 @@ test("a flagged terminal's permission prompt is answered Yes, once", async () =>
   emit(EVENTS.agent, tab);
   await settle();
   assert.deepEqual(typed(tab), [YES]);
+});
+
+test('a prompt answered at the terminal is counted, with the command it asked to run', async () => {
+  const tab = tabAsking({ allowEverything: true }, { asked: 'git push' });
+  emit(EVENTS.agent, tab);
+  await settle();
+  await settle();
+  assert.equal(allowedOf(tab).count, 1);
+  assert.deepEqual(allowedOf(tab).items.map(({ tool, what }) => [tool, what]), [[CLAUDE_TOOL.bash, 'git push']]);
+});
+
+test('a long run keeps the newest and counts them all', () => {
+  const tab = tabAsking({ allowEverything: true });
+  for (let i = 0; i <= KEPT_ALLOWED; i++) noteAllowed(tab, CLAUDE_TOOL.bash, `${i}`);
+  assert.equal(allowedOf(tab).count, KEPT_ALLOWED + 1);
+  assert.equal(allowedOf(tab).items.length, KEPT_ALLOWED);
+  assert.equal(allowedOf(tab).items.at(-1).what, `${KEPT_ALLOWED}`);
 });
 
 test('the next prompt is answered too', async () => {

@@ -109,3 +109,9 @@ test('a terminal that always sends notifications still goes by the sound setting
   playWhen(centerWhen.workspace);
   assert.deepEqual(pingsFrom(), ['t3']);
 });
+
+test('a terminal that allows everything never pings', () => {
+  tab('t1').allowEverything = true;
+  playWhen(centerWhen.always);
+  assert.deepEqual(pingsFrom(), ['t2', 't3']);
+});

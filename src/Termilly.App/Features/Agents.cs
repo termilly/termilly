@@ -250,6 +250,10 @@ internal sealed class AgentMonitor : IStartable, IDisposable
         {
             _tasks.OnEvent(e); // a server's task files aren't on this PC
         }
+        if (e.Allowed)
+        {
+            _page.Post(new ToPage.AgentAllowed(e.Pane, e.Tool, e.Command ?? e.Target ?? e.File));
+        }
         var limitsShown = settings.Agents.ClaudeUsage && settings.Agents.ClaudeLimits;
         if (AgentHooks.StateFor(e) is { } state)
         {

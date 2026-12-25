@@ -108,8 +108,11 @@ internal sealed class LinuxPlatform(Action<string> send, string? startFolder) :
 
     // ---- Notifications ----
 
-    public void Notify(string terminal, string title, string body) =>
-        Run("notify-send", "--app-name=Termilly", "--icon=termilly", title, body);
+    /// <summary>The desktop notification specification's hint for no sound.</summary>
+    private const string NoSound = "--hint=boolean:suppress-sound:true";
+
+    public void Notify(string terminal, string title, string body, bool silent) =>
+        Run("notify-send", ["--app-name=Termilly", "--icon=termilly", .. silent ? [NoSound] : Array.Empty<string>(), title, body]);
 
     /// <summary>notify-send's notifications can't be taken back.</summary>
     public void Withdraw(string terminal)

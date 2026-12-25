@@ -164,7 +164,8 @@ internal interface INotifier
     /// <summary>A notification was clicked: the terminal it was about.</summary>
     event Action<string>? Clicked;
 
-    void Notify(string terminal, string title, string body);
+    /// <summary>Shows a notification about a terminal; silent, without the system's sound.</summary>
+    void Notify(string terminal, string title, string body, bool silent);
 
     void Withdraw(string terminal);
 }

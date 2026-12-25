@@ -71,8 +71,8 @@ internal sealed class MacPlatform(Action<string> send, string? startFolder, IPro
 
     // ---- Notifications ----
 
-    /// <summary>The title and body go to the script as arguments, never into its text, so nothing in them can run.</summary>
-    public void Notify(string terminal, string title, string body) =>
+    /// <summary>The title and body go to the script as arguments, never into its text, so nothing in them can run. osascript's have no sound unless it asks for one.</summary>
+    public void Notify(string terminal, string title, string body, bool silent) =>
         Run("osascript", [.. NotifyScript, title, body]);
 
     /// <summary>osascript's notifications can't be taken back.</summary>

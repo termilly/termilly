@@ -67,6 +67,12 @@ const TOOLS = {
 };
 
 /**
+ * A tool's name for the user: an MCP server's as "server: tool".
+ * @param {string} tool
+ */
+export const toolName = tool => tool.replace(/^mcp__([^_]+)__/, '$1: ');
+
+/**
  * The activity line for an agent event (onHost(HOST.agent) in main.js): what it's doing while it works, what it's
  * waiting for when it needs you, the first line of its reply when it stops. Null keeps the line as it was.
  * @param {AgentEvent} m
@@ -76,7 +82,7 @@ export function activityLine(m) {
   if (m.state === AGENT_STATE.error) return `Stopped: ${firstLine(m.reason ?? m.message) || 'an error'}`;
   if (m.state === AGENT_STATE.done) return firstLine(m.message) ? `Done: ${firstLine(m.message)}` : 'Done';
   if (m.event === HOOK_EVENT.userPromptSubmit) return 'Thinking…';
-  if (m.event === HOOK_EVENT.preToolUse && m.tool) return (TOOLS[m.tool] ?? (() => `Using ${/** @type {string} */ (m.tool).replace(/^mcp__([^_]+)__/, '$1: ')}`))(m.target);
+  if (m.event === HOOK_EVENT.preToolUse && m.tool) return (TOOLS[m.tool] ?? (() => `Using ${toolName(/** @type {string} */ (m.tool))}`))(m.target);
   if (m.event === HOOK_EVENT.preCompact) return 'Compacting the conversation';
   return null;
 }

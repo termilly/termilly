@@ -128,7 +128,8 @@ internal static partial class FromPage
         public static string Type => "quit:answer";
     }
 
-    internal sealed record Notify(string Id = "", string? Title = null, string? Body = null) : IPageMessage
+    /// <summary>A desktop notification about a terminal. Silent: without the system's own sound (its terminal allows everything).</summary>
+    internal sealed record Notify(string Id = "", string? Title = null, string? Body = null, bool Silent = false) : IPageMessage
     {
         public static string Type => "notify";
     }
