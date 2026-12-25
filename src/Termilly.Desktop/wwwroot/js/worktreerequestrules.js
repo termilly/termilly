@@ -99,11 +99,29 @@ export function requestJob(pr, unpushed) {
 }
 
 /**
+ * Where a branch stood when its request was first seen merged or closed, kept with its worktree.
+ * @typedef {{ number: number, head: string }} RequestEnd
+ */
+
+/**
+ * Where the branch stood as its request ended, or null while it's open: the end known already, else now.
+ * @param {Request | null} pr
+ * @param {string} head
+ * @param {RequestEnd | null | undefined} before
+ * @returns {RequestEnd | null}
+ */
+export function endOfRequest(pr, head, before) {
+  if (!pr || pr.state === REQUEST_STATE.open) return null;
+  return before?.number === pr.number ? before : { number: pr.number, head };
+}
+
+/**
  * Whether the branch's work is with its request. One merged or closed holds nothing that came after it.
  * @param {Request} pr
- * @param {{ unpushed: number, uncommitted: number }} later
+ * @param {{ unpushed: number, uncommitted: number, head?: string, end?: RequestEnd | null }} later
  */
-export const requestHolds = (pr, { unpushed, uncommitted }) => pr.state === REQUEST_STATE.open || (!unpushed && !uncommitted);
+export const requestHolds = (pr, { unpushed, uncommitted, head, end }) =>
+  pr.state === REQUEST_STATE.open || (!unpushed && !uncommitted && (!end || end.head === head));
 
 /** What the request card says of files that aren't in it; '' without any. @param {number} uncommitted */
 export const uncommittedLine = uncommitted => (uncommitted ? `${count(uncommitted, 'file')} changed, not committed` : '');

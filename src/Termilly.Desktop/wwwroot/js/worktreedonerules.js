@@ -15,8 +15,8 @@
  * A merge done from the card: where the branch it went into is now and was before (what Undo puts it back to; none for
  * a merge from before it was kept), how many commits it brought, how it got there (WorktreeMerger.cs MergePlaces), and
  * where the agent's branch was then: the next round's commits are counted from there. at: when it was made (none for a
- * merge from before that was kept). tasks: the To do tasks it finished.
- * @typedef {{ commit: string, base: string, commits: number, before?: string, place?: string, head?: string, at?: number, tasks?: string[] }} Merged
+ * merge from before that was kept); left: how many files weren't committed then. tasks: the To do tasks it finished.
+ * @typedef {{ commit: string, base: string, commits: number, before?: string, place?: string, head?: string, at?: number, left?: number, tasks?: string[] }} Merged
  */
 /** The branch's pull request, as GitHub says. @typedef {{ number: number, url: string, state: string }} PullRequest */
 
@@ -42,7 +42,9 @@ export const DO = Object.freeze({
  * @param {Merged} merged
  * @param {Work | null} work
  */
-const changedSince = (merged, work) => !!merged.at && !!work?.uncommitted && (work.editedAt ?? 0) > merged.at;
+const changedSince = (merged, work) => !!merged.at && !!work?.uncommitted
+  // A deleted file has no time of its own: the count tells.
+  && ((work.editedAt ?? 0) > merged.at || (merged.left !== undefined && work.uncommitted !== merged.left));
 
 /**
  * The card's state.

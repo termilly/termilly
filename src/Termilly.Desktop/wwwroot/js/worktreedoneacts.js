@@ -45,18 +45,18 @@ export function mergeSteps(into, after = state.settings.agents.afterMerge) {
  * shown: told each step (MERGE_STEP) as it starts, for the card.
  * @param {Tab} tab
  * @param {Worktree} wt
- * @param {{ into: string, kind: string, after?: string | null }} how
+ * @param {{ into: string, kind: string, after?: string | null, left?: number }} how left: how many files aren't committed
  * @param {Document} doc
  * @param {(step: number) => void} [shown]
  * @param {Failed} [failed]
  */
-export async function merge(tab, wt, { into, kind, after = state.settings.agents.afterMerge }, doc, shown, failed = toastIn(doc)) {
+export async function merge(tab, wt, { into, kind, after = state.settings.agents.afterMerge, left }, doc, shown, failed = toastIn(doc)) {
   shown?.(MERGE_STEP.merge);
   const merged = await request(PAGE.worktreeMerge, { repo: wt.repo, path: wt.path, branch: wt.branch, into, kind, message: tabTitle(tab) });
   if (!merged.ok) return void failed(merged.message);
   // Before the terminal may close: a task in its own list goes with it.
   const tasks = finishTasks(wt, doc);
-  wt.merged = { commit: merged.commit, base: merged.base, commits: merged.commits, before: merged.before, place: merged.place, head: merged.head, at: Date.now(), ...(tasks.length ? { tasks } : {}) };
+  wt.merged = { commit: merged.commit, base: merged.base, commits: merged.commits, before: merged.before, place: merged.place, head: merged.head, at: Date.now(), left, ...(tasks.length ? { tasks } : {}) };
   persist();
   emit(EVENTS.gitChanged);
   if (after !== AFTER.keep) {

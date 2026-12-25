@@ -230,3 +230,80 @@ test('files changed after an open pull request offer the commit; after a merged 
   pull = null;
   close(tab);
 });
+
+test('commits pushed after a request was merged have the ways back, also after a restart', async () => {
+  forgetGitHub();
+  pull = { number: 8, url: 'https://example.invalid/8', state: 'MERGED', base: 'main' };
+  git['/p2'] = branch();
+  const { tab } = open('p2', worktree('p2'));
+  await turn(tab);
+  assert.match(doneHtml(tab), /Pull request #8/);
+  git['/p2'] = branch({ head: 'h2', commits: 2 });
+  const again = open('p2', { worktree: JSON.parse(JSON.stringify(tab.worktree)) }).tab;
+  await turn(again);
+  assert.match(doneHtml(again), QUESTION);
+  pull = null;
+  forgetGitHub();
+  close(again);
+});
+
+test('a file deleted after a merge offers the commit', async () => {
+  git['/m2'] = branch({ commits: 0, uncommitted: 1, editedAt: 0 });
+  const { tab } = open('m2', worktree('m2'));
+  tab.worktree.merged = { commit: 'c', base: 'main', commits: 1, head: 'h1', at: 100, left: 1 };
+  await turn(tab);
+  assert.match(doneHtml(tab), /Merged into main/, 'left out of the merge: known');
+  git['/m2'] = branch({ commits: 0, uncommitted: 2, editedAt: 0 });
+  await turn(tab);
+  assert.match(doneHtml(tab), /to commit it/);
+  close(tab);
+});
+
+/** Git fails until the card says so. @param {any} tab */
+async function lost(tab) {
+  git[`/${tab.id}`] = 'index.lock exists';
+  await turn(tab);
+  for (let i = 0; i < LOOKS_AGAIN; i++) {
+    mock.timers.tick(LOOK_AGAIN_MS);
+    await settled();
+  }
+  assert.match(doneHtml(tab), /index\.lock exists/);
+}
+
+test('git that fails after a merge is said too', async () => {
+  const { tab } = open('m3', worktree('m3'));
+  tab.worktree.merged = { commit: 'c', base: 'main', commits: 1, head: 'h1', at: 100, left: 0 };
+  await lost(tab);
+  close(tab);
+});
+
+test('Keep working on a card git failed stays folded as git recovers, until a later turn', async () => {
+  const { tab, click } = open('g2', worktree('g2'));
+  await lost(tab);
+  git['/g2'] = branch();
+  await click('keep');
+  assert.match(doneHtml(tab), /resting/);
+  git['/g2'] = branch({ head: 'h2', commits: 2 });
+  await turn(tab);
+  assert.match(doneHtml(tab), QUESTION);
+  close(tab);
+  const other = open('g3', worktree('g3'));
+  await lost(other.tab);
+  await other.click('keep');
+  git['/g3'] = branch();
+  await turn(other.tab);
+  assert.match(doneHtml(other.tab), QUESTION, 'what a later turn left is asked about');
+  close(other.tab);
+});
+
+test('work an agent left as it crashed, with no last word from it, is asked about', async () => {
+  git['/e3'] = branch();
+  const { tab } = open('e3', worktree('e3'));
+  tab.agentTurns++;
+  await says(tab, 'working');
+  tab.agent = null;
+  emit(EVENTS.agent, tab);
+  await settled();
+  assert.ok(tab.worktree.ask?.open);
+  close(tab);
+});

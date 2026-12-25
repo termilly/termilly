@@ -30,7 +30,7 @@ import { noteKey } from './inboxanswered.js';
 import { AGENT_STATE } from './constants.js';
 import { reviewOf, isReviewing, reviewHtml, reviewAct, startReview, openReviewPick, reviewerOf, pickLabel } from './worktreereview.js';
 import { requestCardHtml, requestAct, unpushedOf } from './worktreerequestcard.js';
-import { REQUEST_STATE, requestHolds } from './worktreerequestrules.js';
+import { REQUEST_STATE, requestHolds, endOfRequest } from './worktreerequestrules.js';
 import { setAside } from './worktreeaside.js';
 import { typeToAgent } from './agenttyping.js';
 import { isLive, routeLine } from './workerrules.js';
@@ -51,12 +51,12 @@ import { rowOf, afterMergeOf } from './worktreeroutes.js';
  * and the one it is at; the card shows them in place of its ways. ended: the turn that ended and wasn't asked about yet
  * (js/worktreeaskrules.js); turns: the terminal's turns so far as it ended, so a later one is the user's next prompt;
  * passed: that prompt came before git said what the turn left. waitsSince: when the turn ended whose background tasks
- * the card waits for. inTurn: a turn is open; tries: looks again since git couldn't say what the branch holds; lost: why it still can't. failed: why the last button's work couldn't be done, said on the card until the next one.
+ * the card waits for. restingBlind: folded while git couldn't say what the branch holds, and no turn since; inTurn: a turn is open; tries: looks again since git couldn't say what the branch holds; lost: why it still can't. failed: why the last button's work couldn't be done, said on the card until the next one.
  * @typedef {{ work: Work | null, pr: PullRequest | null, asked: boolean, again: boolean, acting: boolean, github: boolean,
  *   route: string | null, allFiles: boolean, filter: string, folded: Set<string>, into: string | null, kind: string | null, resting: boolean, restingOn: Work | null,
  *   unpushed: number, poll: ReturnType<typeof setTimeout> | null, progress: { steps: string[], at: number } | null, failed: string | null,
  *   ended: import('./worktreeaskrules.js').TurnEnd | null, turns: number,
- *   passed: import('./worktreeaskrules.js').TurnEnd | null, waitsSince: number | null, inTurn: boolean, tries: number, lost: string | null }} Known
+ *   passed: import('./worktreeaskrules.js').TurnEnd | null, waitsSince: number | null, inTurn: boolean, tries: number, lost: string | null, restingBlind: boolean }} Known
  */
 
 /** @type {WeakMap<Tab, Known>} */
@@ -82,7 +82,7 @@ const CUT_SHORT = new Set(/** @type {(string | undefined)[]} */ ([AGENT_STATE.id
 const knownOf = tab => {
   let k = known.get(tab);
   if (!k) {
-    k = { work: null, pr: null, asked: false, again: false, acting: false, github: false, route: null, allFiles: false, filter: '', folded: new Set(), into: null, kind: null, resting: false, restingOn: null, unpushed: 0, poll: null, progress: null, failed: null, ended: null, turns: 0, passed: null, waitsSince: null, inTurn: false, tries: 0, lost: null };
+    k = { work: null, pr: null, asked: false, again: false, acting: false, github: false, route: null, allFiles: false, filter: '', folded: new Set(), into: null, kind: null, resting: false, restingOn: null, unpushed: 0, poll: null, progress: null, failed: null, ended: null, turns: 0, passed: null, waitsSince: null, inTurn: false, tries: 0, lost: null, restingBlind: false };
     known.set(tab, k);
   }
   return k;
@@ -112,7 +112,7 @@ const typerOf = tab => (tab.worker ? text => typeToAgent(tab, text) : typers.get
 /** @param {Tab} tab */
 const stateNow = tab => {
   const k = knownOf(tab);
-  const pr = k.pr && requestHolds(k.pr, { unpushed: k.unpushed, uncommitted: k.work?.uncommitted ?? 0 }) ? k.pr : null;
+  const pr = k.pr && requestHolds(k.pr, { unpushed: k.unpushed, uncommitted: k.work?.uncommitted ?? 0, head: k.work?.head, end: tab.worktree?.requestEnd }) ? k.pr : null;
   return stateOf({ work: k.work, busy: isHeld(tab), merged: tab.worktree?.merged ?? null, pr });
 };
 
@@ -186,8 +186,9 @@ async function look(tab) {
     else if (k.tries >= LOOKS_AGAIN) k.lost = answer.message;
     k.github = !!k.work && (await gitHubOf(wt.repo)).available;
     k.pr = k.work ? await pullRequestOf(wt, k.work, k.github, k.pr ?? null) : null;
+    if (k.work) keepRequestEnd(wt, endOfRequest(k.pr, k.work.head, wt.requestEnd));
     k.unpushed = await unpushedOf(wt, k.pr);
-    if (k.resting && holdsNew(k.restingOn, k.work)) k.resting = false;
+    settleRest(k);
   } finally {
     k.asked = false;
   }
@@ -200,6 +201,29 @@ async function look(tab) {
     k.again = false;
     lookAtWork(tab);
   }
+}
+
+/**
+ * Keeps where the branch stood as its request ended, so what comes after it is told apart, also after a restart.
+ * @param {NonNullable<Tab['worktree']>} wt
+ * @param {import('./worktreerequestrules.js').RequestEnd | null} end
+ */
+function keepRequestEnd(wt, end) {
+  if (end === (wt.requestEnd ?? null)) return;
+  wt.requestEnd = end;
+  persist();
+}
+
+/**
+ * A card folded by Keep working unfolds once the branch holds something new. Folded while git couldn't say what it
+ * holds, what git says first is what it was folded on.
+ * @param {Known} k
+ */
+function settleRest(k) {
+  if (!k.resting || !k.work) return;
+  if (k.restingBlind) k.restingOn = k.work;
+  else if (holdsNew(k.restingOn, k.work)) k.resting = false;
+  k.restingBlind = false;
 }
 
 /**
@@ -271,7 +295,8 @@ function endOfTurn(tab) {
   const k = knownOf(tab);
   const said = tab.agent?.state;
   const at = tab.agent?.at ?? Date.now();
-  const cutShort = k.inTurn && CUT_SHORT.has(said);
+  // A crash leaves no state at all.
+  const cutShort = k.inTurn && (!said || CUT_SHORT.has(said));
   if (isAgentWorking(tab)) k.inTurn = true;
   else if (said === AGENT_STATE.done || cutShort) k.inTurn = false;
   return said === AGENT_STATE.done ? { turn: noteKey(tab), at } : cutShort ? { turn: '', at } : null;
@@ -311,6 +336,7 @@ on(EVENTS.agent, tab => {
     // What the starter did in its turn may be new on its worker's branch.
     if (ended && card !== t) knownOf(card).ended ??= ended;
     if (isAgentWorking(t)) {
+      knownOf(card).restingBlind = false;
       if (card.worktree?.ask?.open) changed(card);
       else redrawOf(card)();
       // Once its tasks ended, the look after the wait does.
@@ -446,7 +472,9 @@ function cardHtml(tab) {
   const k = knownOf(tab);
   if (k.progress) return progressHtml(tab.worktree?.branch ?? '', k.work ? summary(k.work) : '', k.progress);
   const now = stateNow(tab);
-  if (now === DONE.none) return k.lost && !k.resting && !isHeld(tab) ? lostHtml(tab.worktree?.branch ?? '', k.lost, k.acting) : '';
+  // Folded before the last turn, it says so too: what that turn left can't be told.
+  if (k.lost && !k.restingBlind && !isHeld(tab)) return lostHtml(tab.worktree?.branch ?? '', k.lost, k.acting);
+  if (now === DONE.none) return '';
   // Its notes wait for the starter too: it may have them fixed.
   if (reviewOf(tab) && (isReviewing(tab) || !isStarterBusy(tab))) return reviewHtml(tab);
   if (!k.work && !tab.worktree?.merged) return '';
@@ -490,7 +518,7 @@ async function mergeShown(tab, wt, into, doc, { kind, close } = {}) {
     k.progress = { steps: mergeSteps(into, after), at };
     redrawOf(tab)();
   };
-  await merge(tab, wt, { into, kind: kind ?? k.kind ?? state.settings.agents.mergeKind, after }, doc, shown, failedOn(tab));
+  await merge(tab, wt, { into, kind: kind ?? k.kind ?? state.settings.agents.mergeKind, after, left: k.work?.uncommitted }, doc, shown, failedOn(tab));
 }
 
 /**
@@ -526,6 +554,7 @@ function keepWorking(tab) {
   const k = knownOf(tab);
   k.resting = true;
   k.restingOn = k.work;
+  k.restingBlind = !!k.lost;
   answerWork(tab, k.work);
 }
 
