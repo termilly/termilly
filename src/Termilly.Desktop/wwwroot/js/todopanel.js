@@ -39,7 +39,7 @@ import { openTaskLink, pathsIn } from './todolinks.js';
 import { linkedHtml, LINK, LINK_SELECTOR } from './todotext.js';
 import { wireDrops } from './tododrop.js';
 import { escapeHtml, cssColor, tabBadgeHtml, badgeHtml, ICONS } from './ui.js';
-import { byId, find, targetOf, WORKSPACE_ID, DOCK_GRIP, PANEL_HEAD, DOCK_AWAY } from './dom.js';
+import { byId, find, targetOf, WORKSPACE_ID, DOCK_GRIP, PANEL_HEAD, DOCK_AWAY, TASK_DRAG, MOVE_EFFECT } from './dom.js';
 import { showMenu, openPopover, closePopover, isOpen, closeAll, SEPARATOR } from './popups.js';
 import { showToast, toastHere, TOAST, UNDO } from './toasts.js';
 import { setNote } from './notes.js';
@@ -2061,7 +2061,8 @@ listEl.addEventListener('dragstart', e => {
   const row = /** @type {HTMLElement | null} */ (targetOf(e).closest(TASK));
   dragged = row?.dataset.task ?? null;
   if (dragged && e.dataTransfer) {
-    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.effectAllowed = MOVE_EFFECT;
+    e.dataTransfer.setData(TASK_DRAG, dragged);
     e.dataTransfer.setData('text/plain', row?.querySelector(TASK_TEXT)?.textContent ?? '');
   }
 });
@@ -2080,6 +2081,8 @@ listEl.addEventListener('drop', e => {
   reorderTasks(current, tasks => moveBefore(tasks, id, /** @type {string} */ (over.dataset.task)));
 });
 listEl.addEventListener('dragend', () => { dragged = null; });
+// Dropped on an agent, its row is drawn again as In progress, and a row that's gone gets no dragend.
+on(EVENTS.taskDrop, () => { dragged = null; });
 
 // ---- What's dragged or pasted in from elsewhere ----
 

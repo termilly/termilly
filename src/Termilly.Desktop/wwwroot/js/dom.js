@@ -26,6 +26,10 @@ export const PATH_DRAG = 'application/x-termilly-path';
 export const SERVER_PATHS = 'application/x-termilly-server-paths';
 /** What a clip dragged from Clipboard carries: its id. */
 export const CLIP_DRAG = 'application/x-termilly-clip';
+/** What a task dragged from To do carries: its id. */
+export const TASK_DRAG = 'application/x-termilly-task';
+/** A drag that moves what it carries, as a task's does (to another place in its list, or to an agent). */
+export const MOVE_EFFECT = 'move';
 
 /**
  * Says changes to an element's text to a screen reader when it's idle (the tour's card, notes at the bottom).

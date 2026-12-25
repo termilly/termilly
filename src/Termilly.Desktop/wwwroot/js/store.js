@@ -311,6 +311,8 @@ export const EVENTS = Object.freeze({
   panelDrop: 'panelDrop',
   /** A clip dragged from Clipboard onto a terminal: { tab, id } (js/clipboard.js pastes it). */
   clipDrop: 'clipDrop',
+  /** A task dragged from To do onto an agent's terminal: { tab, id } (js/todoterminal.js starts the agent on it). */
+  taskDrop: 'taskDrop',
   /** Clipboard's clips changed (js/clipboard.js): the phones get the new list (js/phone.js). */
   clips: 'clips',
   openChangedFiles: 'openChangedFiles',
