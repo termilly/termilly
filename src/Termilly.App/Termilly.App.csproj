@@ -18,7 +18,7 @@
     <!-- The vault's key on Windows (DPAPI); Linux and macOS use LocalKey. -->
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.12" />
     <!-- Workspace layout files (.termilly.yml); see WorkspaceLayout. -->
-    <PackageReference Include="YamlDotNet" Version="16.3.0" />
+    <PackageReference Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
 
   <ItemGroup>

@@ -146,6 +146,19 @@ public sealed class WorkspaceLayoutTests
         Assert.NotEmpty(warnings);
     }
 
+    /// <summary>A layout comes with a repository, so it can be anyone's: these would run the stack out and end the app.</summary>
+    [Theory]
+    [InlineData("? &a [*a]\n: 1\n")]
+    [InlineData("terminals: &a [*a]\n")]
+    [InlineData("terminals: &a { panes: *a }\n")]
+    [InlineData("a: &a [x, x, x, x, x, x, x, x, x]\nb: &b [*a, *a, *a, *a, *a, *a, *a, *a, *a]\nc: &c [*b, *b, *b, *b, *b, *b, *b, *b, *b]\nd: &d [*c, *c, *c, *c, *c, *c, *c, *c, *c]\nterminals: [*d, *d, *d, *d, *d, *d, *d]\n")]
+    public void A_layout_that_contains_itself_is_a_warning(string yaml)
+    {
+        var (layout, warnings) = WorkspaceLayout.Parse(yaml, Project);
+        Assert.Null(layout);
+        Assert.NotEmpty(warnings);
+    }
+
     [Fact]
     public void Exported_yaml_reads_back_the_same_and_keeps_no_secrets()
     {

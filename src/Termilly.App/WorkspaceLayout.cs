@@ -52,8 +52,6 @@ internal static partial class WorkspaceLayout
     private const int RatioDigits = 3;
     /// <summary>A split's whole, shared out between its panes.</summary>
     private const double Whole = 1.0;
-    /// <summary>How YAML writes nothing, unquoted.</summary>
-    private static readonly string[] YamlNulls = ["~", "null"];
 
     /// <summary>The keys of a layout file (and of the layout the page gets).</summary>
     internal static class Keys
@@ -124,7 +122,7 @@ internal static partial class WorkspaceLayout
         {
             var stream = new YamlStream();
             stream.Load(new StringReader(yaml));
-            root = stream.Documents.Count == 0 ? null : ToJson(stream.Documents[0].RootNode);
+            root = stream.Documents.Count == 0 ? null : new YamlToJson().Convert(stream.Documents[0].RootNode);
             return true;
         }
         catch (YamlException e)
@@ -368,15 +366,4 @@ internal static partial class WorkspaceLayout
 
     private static string? Text(JsonObject node, string key) =>
         node[key] is JsonValue value && value.ToString().Trim() is { Length: > 0 } text ? text : null;
-
-    /// <summary>YAML to JSON: maps, lists and scalars (numbers and booleans stay as they were written).</summary>
-    private static JsonNode? ToJson(YamlNode node) => node switch
-    {
-        YamlMappingNode map => new JsonObject(map.Children.Select(kv =>
-            KeyValuePair.Create(((YamlScalarNode)kv.Key).Value ?? "", ToJson(kv.Value)))),
-        YamlSequenceNode list => new JsonArray(list.Children.Select(ToJson).ToArray()),
-        YamlScalarNode { Value: var value, Style: ScalarStyle.Plain } when double.TryParse(value, System.Globalization.CultureInfo.InvariantCulture, out var number) => JsonValue.Create(number),
-        YamlScalarNode scalar => (scalar.Value is null || YamlNulls.Contains(scalar.Value)) && scalar.Style == ScalarStyle.Plain ? null : JsonValue.Create(scalar.Value),
-        _ => null,
-    };
 }
