@@ -37,6 +37,25 @@ const setup = ({ task = {}, agent = {}, profile = 'cl' } = {}) => {
   return tab;
 };
 const typed = () => sentToHost.filter(m => m.type === 'input').map(m => m.data);
+/** Shows words the user typed, and hasn't sent, in the agent's input line. */
+const showTyped = tab => {
+  const rows = ['─'.repeat(40), '> fix the', '─'.repeat(40)];
+  const line = text => ({ translateToString: () => text, length: text.length, isWrapped: false, getCell: x => (x < text.length ? { getChars: () => text[x], getWidth: () => 1, isDim: () => 0, isInverse: () => 0 } : undefined) });
+  tab.view = { term: { rows: 3, cols: 40, focus: () => {}, buffer: { active: { baseY: 0, cursorX: 9, cursorY: 1, length: 3, getLine: y => (rows[y] === undefined ? undefined : line(rows[y])) } }, onWriteParsed: () => ({ dispose: () => {} }) } };
+};
+/** A server's agent takes the prompt, and ends its turn. */
+const turnOn = (tab, message = '') => {
+  for (const change of [{ state: 'working' }, { state: 'done', message }]) {
+    tab.agent = { ...tab.agent, ...change };
+    emit(EVENTS.agent, tab);
+  }
+};
+/** Runs `then` right after the prompt is pasted, before its Enter. */
+const oncePasted = async then => {
+  while (!typed().length) await new Promise(r => setImmediate(r));
+  then();
+  await settle();
+};
 const now = () => findTask('k1').task;
 /** Whether the task was taken as far as keeping the folder's work, which is just before it's typed. */
 const kept = () => sentToHost.some(m => m.type === 'gitview:snapshot');
@@ -96,8 +115,7 @@ test('on an SSH host the task goes to Review with the reply the turn ends with',
   const tab = setup({ profile: 'srv' });
   await Promise.all([implementIn(tab, 'k1'), settle()]);
   assert.doesNotMatch(typed()[0], /finish_task/);
-  tab.agent = { ...tab.agent, state: 'done', message: 'Fixed it' };
-  emit(EVENTS.agent, tab);
+  turnOn(tab, 'Fixed it');
   assert.deepEqual([now().status, now().review.summary], ['review', 'Fixed it']);
 });
 
@@ -120,7 +138,7 @@ test('an agent reached by ssh typed in a local shell is a server’s: it replies
   await Promise.all([implementIn(tab, 'k1'), settle()]);
   assert.doesNotMatch(typed()[0], /finish_task/);
   assert.deepEqual(now().workedIn, { folder: '/srv/app', terminal: 't1', server: true });
-  emit(EVENTS.agent, tab);
+  turnOn(tab);
   assert.equal(now().status, 'review');
   sentToHost.length = 0;
   assert.equal(sendTaskBack(REF, now(), { words: 'Still broken', files: [] }), '');
@@ -132,7 +150,7 @@ test('an agent reached by ssh typed in a local shell is a server’s: it replies
 test('with a server’s terminal closed, Send back never runs here instead', async () => {
   const tab = Object.assign(setup(), { remoteCwd: '/srv/app' });
   await Promise.all([implementIn(tab, 'k1'), settle()]);
-  emit(EVENTS.agent, tab);
+  turnOn(tab);
   state.tabs.delete('t1');
   assert.match(sendTaskBack(REF, now(), { words: 'Still broken', files: [] }), /isn’t running/);
   assert.equal(sentToHost.some(m => m.type === 'schedule:run'), false);
@@ -160,11 +178,37 @@ test('set back to Open while the agent asks something, the task is not sent once
 
 test('text the user has not sent yet is left alone', async () => {
   const tab = setup();
-  const rows = ['─'.repeat(40), '> fix the', '─'.repeat(40)];
-  const line = text => ({ translateToString: () => text, length: text.length, isWrapped: false, getCell: x => (x < text.length ? { getChars: () => text[x], getWidth: () => 1, isDim: () => 0, isInverse: () => 0 } : undefined) });
-  tab.view = { term: { rows: 3, cols: 40, buffer: { active: { baseY: 0, cursorX: 9, cursorY: 1, length: 3, getLine: y => (rows[y] === undefined ? undefined : line(rows[y])) } }, onWriteParsed: () => ({ dispose: () => {} }) } };
+  showTyped(tab);
   await Promise.all([implementIn(tab, 'k1'), settle()]);
   assert.deepEqual([kept(), typed(), now().status], [false, [], undefined]);
+});
+
+test('text typed while the folder is kept is left alone too, and the task is Open again', async () => {
+  const tab = setup();
+  meanwhile = () => showTyped(tab);
+  await Promise.all([implementIn(tab, 'k1'), settle()]);
+  assert.deepEqual([kept(), typed(), now().status], [true, [], undefined]);
+});
+
+test('set back to Open between the paste and its Enter, the task is not submitted', async () => {
+  const tab = setup();
+  await Promise.all([implementIn(tab, 'k1'), oncePasted(() => setStatus(REF, 'k1', 'open'))]);
+  assert.deepEqual([typed().includes(ENTER), now().status], [false, undefined]);
+});
+
+test('another agent started between the paste and its Enter is not sent the task', async () => {
+  const tab = setup({ agent: { session: 's1' } });
+  await Promise.all([implementIn(tab, 'k1'), oncePasted(() => { tab.agent = { ...tab.agent, session: 's2' }; })]);
+  assert.deepEqual([typed().includes(ENTER), now().status], [false, undefined]);
+});
+
+test('a server’s late word that its turn before ended does not finish the task', async () => {
+  const tab = setup({ profile: 'srv' });
+  await Promise.all([implementIn(tab, 'k1'), settle()]);
+  emit(EVENTS.agent, tab);
+  assert.equal(now().status, 'progress');
+  turnOn(tab, 'Fixed it');
+  assert.deepEqual([now().status, now().review.summary], ['review', 'Fixed it']);
 });
 
 test('a task dragged from the list carries its id, and still its text', () => {

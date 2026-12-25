@@ -33,17 +33,25 @@ const STILL_WORKING = 'This agent is still working. Drop the task again when it�
  */
 function cantStartIn(task, tab) {
   if (implementing(task) || teamRunHolding(task)) return ALREADY_IMPLEMENTING;
-  if (statusOf(task) !== TASK_STATUS.open) return NOT_OPEN;
+  return statusOf(task) === TASK_STATUS.open ? cantTake(tab, task.id) : NOT_OPEN;
+}
+
+/**
+ * Why the agent in a terminal can't be sent a task now; '' when it can.
+ * @param {Tab} tab
+ * @param {string} id the task's
+ */
+function cantTake(tab, id) {
   // What's typed into an open question answers it.
   if (tab.agent?.state === AGENT_STATE.needsInput) return NEEDS_ANSWER;
   // The task would be sent as the end of what the user is writing.
   if (tab.view?.term && inputLine(tab.view.term)) return UNSENT_TEXT;
   // Elsewhere the end of its turn says the task is done, so it's given one at a time, between turns.
-  return serverOf(tab) && (tab.agent?.state === AGENT_STATE.working || hasTask(tab)) ? STILL_WORKING : '';
+  return serverOf(tab) && (tab.agent?.state === AGENT_STATE.working || hasOther(tab, id)) ? STILL_WORKING : '';
 }
 
-/** Whether a task is In progress in a terminal. @param {Tab} tab */
-const hasTask = tab => everyTask().some(({ task }) => task.terminal === tab.id && statusOf(task) === TASK_STATUS.progress);
+/** Whether another task is In progress in a terminal. @param {Tab} tab @param {string} id */
+const hasOther = (tab, id) => everyTask().some(({ task }) => task.id !== id && task.terminal === tab.id && statusOf(task) === TASK_STATUS.progress);
 
 /** Whether the agent can't start on a task now, saying why. @param {TodoTask} task @param {Tab} tab */
 function refuses(task, tab) {
@@ -95,7 +103,9 @@ export async function implementIn(tab, id) {
   const sameAgent = () => runningAgent(tab) === kind && (!session || tab.agent?.session === session);
   // As before any agent Implement starts: what's uncommitted is kept first, so what this one does can be undone.
   if (place && !place.server) await keepBeforeAgent(place.folder);
-  const sent = await typeToAgent(tab, prompt, { settle: true, wanted: () => !!stillOn(id, tab) && sameAgent() });
+  let why = '';
+  const ready = () => !(why = cantTake(tab, id));
+  const sent = await typeToAgent(tab, prompt, { settle: true, ready, wanted: () => !!stillOn(id, tab) && sameAgent() });
   const now = stillOn(id, tab);
   if (!now) return;
   if (sent) {
@@ -103,7 +113,7 @@ export async function implementIn(tab, id) {
     return;
   }
   setStatus(now.ref, id, TASK_STATUS.open);
-  showToast({ text: `The agent ended before it got “${now.task.text}”. The task is open again`, state: TOAST.failed });
+  showToast({ text: why || `The agent ended before it got “${now.task.text}”. The task is open again`, state: TOAST.failed });
 }
 
 on(EVENTS.taskDrop, (/** @type {{ tab: Tab, id: string }} */ { tab, id }) => void implementIn(tab, id));

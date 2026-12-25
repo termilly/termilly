@@ -39,8 +39,9 @@ on(EVENTS.tabClosed, lookAgain);
 const typing = new WeakMap();
 
 /**
- * @typedef {{ wanted?: () => boolean, settle?: boolean }} TypeOptions wanted: asked right before it's typed, as the wait can
- *   be long; settle: it can be long, so Enter waits for the agent's screen (js/enterwait.js)
+ * @typedef {{ ready?: () => boolean, wanted?: () => boolean, settle?: boolean }} TypeOptions ready: whether the agent can
+ *   take it, asked right before it's typed, as the wait can be long; wanted: whether it's still to go, asked then and before
+ *   its Enter; settle: it can be long, so Enter waits for the agent's screen (js/enterwait.js)
  */
 
 /**
@@ -63,16 +64,16 @@ export function typeToAgent(tab, text, options) {
  * @param {TypeOptions} [options]
  * @returns {Promise<boolean>} whether it was sent
  */
-async function typeLine(tab, text, { wanted = () => true, settle = false } = {}) {
+async function typeLine(tab, text, { ready = () => true, wanted = () => true, settle = false } = {}) {
   await promptAnswered(tab);
   // Only into its agent: one that ended leaves its shell there, which would run the line as a command.
-  if (state.tabs.get(tab.id) !== tab || !runningAgent(tab) || !wanted()) return false;
+  if (state.tabs.get(tab.id) !== tab || !runningAgent(tab) || !wanted() || !ready()) return false;
   // Pasted, then Enter once the agent has taken it in (an Enter in the paste only adds a line).
   send(PAGE.input, { id: tab.id, data: `${PASTE.start}${text.replace(/\s*\r?\n\s*/g, ' ')}${PASTE.end}` });
   await beforeEnter(tab, true, settle);
   await promptAnswered(tab);
   // Its agent may have ended meanwhile: the Enter would run the line in its shell.
-  if (state.tabs.get(tab.id) !== tab || !runningAgent(tab)) return false;
+  if (state.tabs.get(tab.id) !== tab || !runningAgent(tab) || !wanted()) return false;
   send(PAGE.input, { id: tab.id, data: '\r' });
   return true;
 }
