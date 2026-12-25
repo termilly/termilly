@@ -101,4 +101,24 @@ public sealed class NewInstallDefaultsTests : IDisposable
             (13.0, SettingValues.TextSmoothing.Grayscale, true, SettingValues.AgentLine.On, false),
             (older.Terminal.FontSize, older.Terminal.TextSmoothing, older.Interface.PanelGaps, older.Agents.Line, older.Notifications.OpenCenter));
     }
+
+    [Fact]
+    public void Animations_start_on_in_a_new_installation()
+    {
+        var look = SettingsFile.Load(SettingsPath).Interface;
+        Assert.Equal((true, true), (look.LayoutAnimation, look.WorkspaceAnimation));
+    }
+
+    /// <summary>1.11.0 saved workspaceAnimation but had no layoutAnimation; an older file has neither.</summary>
+    [Theory]
+    [InlineData("""{ }""", true, true)]
+    [InlineData("""{ "workspaceAnimation": false }""", true, false)]
+    [InlineData("""{ "workspaceAnimation": true, "layoutAnimation": false }""", false, true)]
+    [InlineData("""{ "workspaceAnimation": false, "layoutAnimation": false }""", false, false)]
+    public void An_upgrade_turns_animations_on_unless_the_file_says_otherwise(string saved, bool layout, bool workspace)
+    {
+        File.WriteAllText(SettingsPath, $$"""{ "version": 2, "interface": {{saved}} }""");
+        var look = SettingsFile.Load(SettingsPath).Interface;
+        Assert.Equal((layout, workspace), (look.LayoutAnimation, look.WorkspaceAnimation));
+    }
 }
