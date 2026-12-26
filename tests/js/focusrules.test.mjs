@@ -2,7 +2,7 @@
 // Run with: node --test tests/js/focusrules.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DIRECTION, nearestOn, windowOn } from '../../src/Termilly.Desktop/wwwroot/js/focusrules.js';
+import { DIRECTION, nearestOn, windowOn, farWindow, edgeBox } from '../../src/Termilly.Desktop/wwwroot/js/focusrules.js';
 
 const place = (name, left, top, right, bottom, preferred = false) => ({ name, box: { left, top, right, bottom }, preferred });
 // The sidebar, two terminals above each other, the Notepad on the top of them, the notification center on the right.
@@ -69,4 +69,26 @@ test('windows right over each other are all reached, one after another, then the
   assert.deepEqual(path(main, DIRECTION.right), ['first', 'second', 'beside']);
   assert.deepEqual(path(second, DIRECTION.left), ['first', 'main']);
   assert.deepEqual(path(main, DIRECTION.left), []);
+});
+
+test('past the last window it comes round to the far end', () => {
+  const windows = [upper, inbox, sidebar];
+  assert.equal(farWindow(inbox, windows, DIRECTION.right), sidebar);
+  assert.equal(farWindow(sidebar, windows, DIRECTION.left), inbox);
+  assert.equal(farWindow(sidebar, windows, DIRECTION.right), sidebar);
+});
+
+test('coming round, the nearest place to the other edge is taken', () => {
+  const bounds = { left: 0, top: 0, right: 1000, bottom: 600 };
+  const round = (from, direction) => nearestOn(edgeBox(from.box, bounds, direction), all.filter(p => p !== from), direction)?.name ?? null;
+  assert.equal(round(inbox, DIRECTION.right), 'sidebar');
+  assert.equal(round(sidebar, DIRECTION.left), 'inbox');
+  assert.equal(round(notepad, DIRECTION.up), 'lower');
+  assert.equal(round(lower, DIRECTION.down), 'notepad');
+});
+
+test('windows almost on each other don’t go round for ever', () => {
+  const at = x => place(String(x), x, 0, x + 800, 600);
+  const windows = [at(0), at(102), at(101), at(100)];
+  assert.ok(windows.includes(farWindow(windows[0], windows, DIRECTION.left)));
 });

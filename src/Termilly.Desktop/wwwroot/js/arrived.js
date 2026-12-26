@@ -1,7 +1,7 @@
 // @ts-check
 // Going to a terminal from news that it needs the user (a desktop notification, the inbox, Minimal's "needs you"):
-// its pane flashes once, so the eye finds it in a busy layout. A terminal's row in the sidebar does it too, when the
-// setting is on.
+// its pane flashes once, so the eye finds it in a busy layout. A terminal's row in the sidebar does it too, and what
+// Alt+arrows go to, when the setting is on.
 
 import { focusTab } from './panes.js';
 import { state } from './store.js';
@@ -27,7 +27,15 @@ export function arriveAt(tab) {
  * @param {Tab | undefined} tab
  */
 export function flashFromSidebar(tab) {
-  if (tab && state.settings.interface.sidebarFlash) flashPane(tab);
+  flashPicked(tab?.view?.el);
+}
+
+/**
+ * The same for what was picked from the keyboard (js/panelfocus.js): a pane or a panel.
+ * @param {HTMLElement | undefined} el
+ */
+export function flashPicked(el) {
+  if (el && state.settings.interface.sidebarFlash) flash(el);
 }
 
 /** @param {Tab} tab */

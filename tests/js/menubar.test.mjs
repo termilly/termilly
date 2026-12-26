@@ -405,7 +405,6 @@ test('a window covered by another is still one Alt+arrows go to', async () => {
   Object.assign(doc, { hidden: true });
   doc.body.classList ??= { contains: () => false };
   Object.assign(window, { document, screenX: 0, screenY: 0, innerWidth: 1, innerHeight: 1 });
-  Object.assign(document, { body: { classList: { contains: () => false } } });
   assert.ok(windowsOnScreen().some(w => w.doc === doc));
   closeWindow('covered');
 });

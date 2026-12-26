@@ -83,3 +83,38 @@ export function windowOn(from, windows, direction) {
   }).filter(({ there }) => there);
   return reached.sort((a, b) => a.distance - b.distance)[0]?.to ?? null;
 }
+
+/** @type {Readonly<Record<string, string>>} */
+const OPPOSITE = Object.freeze({ left: 'right', right: 'left', up: 'down', down: 'up' });
+
+/**
+ * The window at the other end, where going on past the last one comes round to; `from` itself when there's no other.
+ * @template {{ box: Box }} T
+ * @param {T} from
+ * @param {T[]} windows
+ * @param {string} direction
+ */
+export function farWindow(from, windows, direction) {
+  let far = from;
+  // Windows almost on each other can lead back to one already passed: it ends there.
+  const passed = new Set([from]);
+  for (let next = windowOn(far, windows, OPPOSITE[direction]); next && !passed.has(next); next = windowOn(far, windows, OPPOSITE[direction])) {
+    far = next;
+    passed.add(next);
+  }
+  return far;
+}
+
+/**
+ * A line along the edge of `bounds` that going `direction` starts from once it comes round, as wide as `span`.
+ * @param {Box} span
+ * @param {Box} bounds
+ * @param {string} direction
+ * @returns {Box}
+ */
+export function edgeBox({ left, top, right, bottom }, bounds, direction) {
+  if (direction === DIRECTION.right) return { left: bounds.left, right: bounds.left, top, bottom };
+  if (direction === DIRECTION.left) return { left: bounds.right, right: bounds.right, top, bottom };
+  if (direction === DIRECTION.down) return { left, right, top: bounds.top, bottom: bounds.top };
+  return { left, right, top: bounds.bottom, bottom: bounds.bottom };
+}

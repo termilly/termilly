@@ -68,6 +68,11 @@ body.detached-window .files-head .np-sep { display: none; }
 :is(.notepad-panel, .files-panel, .clips-panel, .inbox-panel):focus-within { border-color: var(--border-strong); box-shadow: 0 0 0 var(--hairline) var(--accent-soft); }
 /* Selected with Alt+arrows, the panel itself has the keys: it looks in use, with no line of the browser's around it. */
 .selectable-panel:focus { outline: none; }
+/* A window of its own has the keys: no terminal in the main one is marked as having them. */
+body.keys-elsewhere .pane.focused:not([data-activity="needs"], [data-activity="error"]) { border-color: var(--border); box-shadow: none; }
+body.keys-elsewhere:is([data-layout="minimal"], [data-panels="joined"]) .pane.focused:not([data-activity="needs"], [data-activity="error"])::after { border-color: transparent; }
+/* What the flash is laid over; no weight, so a panel placed some other way stays so. */
+:where(.selectable-panel) { position: relative; }
 /* One thing looks selected at a time: while a docked panel has the focus, the terminal in use drops its ring (a
    terminal that needs you or failed keeps its own), and gets it back when the focus returns to it. */
 main:has(> :is(.notepad-panel, .files-panel, .clips-panel, .inbox-panel):focus-within) .pane.focused:not([data-activity="needs"], [data-activity="error"]) { border-color: var(--border); box-shadow: none; }

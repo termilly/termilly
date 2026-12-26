@@ -85,6 +85,14 @@ const open = new Map();
 const installers = [];
 /** The document of the window the user was in last. */
 let here = document;
+/** On the main page's body while a window of its own has the keys: its terminal isn't marked then (windows.css). */
+const KEYS_ELSEWHERE = 'keys-elsewhere';
+
+/** @param {Document} doc the window the keys are in */
+function keysAreIn(doc) {
+  here = doc;
+  document.body.classList.toggle(KEYS_ELSEWHERE, doc !== document);
+}
 let watch = 0;
 /** Keeps the windows' roots the same as the main page's, from the first window on. */
 /** @type {MutationObserver | null} */
@@ -299,13 +307,15 @@ function ready(win) {
   for (const install of installers) install(doc);
   addChrome(d, doc);
   markActive(d, doc);
-  win.addEventListener('focus', () => { here = doc; });
+  win.addEventListener('focus', () => keysAreIn(doc));
   win.addEventListener('resize', () => {
     showMaximized(d);
     d.onResize?.();
   });
   win.addEventListener(PAGE_GONE, () => closedByHost(d));
-  here = doc;
+  // Its focus may have come before the listener above.
+  if (doc.hasFocus()) keysAreIn(doc);
+  else here = doc;
   d.onMoved?.();
   if (d.pictured) takePictureAway();
   d.onResize?.();
@@ -331,7 +341,7 @@ function gone(d, quiet) {
   if (open.get(d.key) !== d) return;
   open.delete(d.key);
   rememberPlace(d);
-  if (here.defaultView === d.win) here = document;
+  if (here.defaultView === d.win) keysAreIn(document);
   if (!open.size) {
     clearInterval(watch);
     watch = 0;
@@ -580,6 +590,6 @@ onHost(HOST.windowDragged, m => {
   send(PAGE.window, { action: lands ? WINDOW_ACTION.fade : WINDOW_ACTION.solid, name: m.name });
 });
 
-window.addEventListener('focus', () => { here = document; });
+window.addEventListener('focus', () => keysAreIn(document));
 // The main page going (Termilly quitting, a reload): its windows go with it.
 window.addEventListener(PAGE_GONE, () => { for (const d of open.values()) d.win.close(); });

@@ -1,12 +1,13 @@
 // @ts-check
 // Alt+arrows select what's on that side: a terminal (its prompt has the keys then), a panel, from the sidebar to the
-// notification center, or past the main window's edge a window of its own. Tab goes into a selected panel, to the control
+// notification center, or past the main window's edge a window of its own, and past the last one round to the other end. Tab goes into a selected panel, to the control
 // last used there.
 
 import { mac } from './host.js';
 import { state, activeWs, isAway, tabsOf } from './store.js';
 import { focusTab, focusedTab, isCovered, restoreFocus, emptyPlace, TAB_HIDDEN } from './panes.js';
-import { DIRECTION, nearestOn, windowOn } from './focusrules.js';
+import { DIRECTION, nearestOn, windowOn, farWindow, edgeBox } from './focusrules.js';
+import { flashPicked } from './arrived.js';
 import { panelsShown, panelOf, selectPanel, enterPanel, noteUsed, usesKey } from './panelplaces.js';
 import { inEachDocument, windowsOnScreen, focusWindow, focusMainWindow } from './windows.js';
 
@@ -38,7 +39,18 @@ const paneOf = tab => /** @type {TabView} */ (tab.view).el;
  */
 function goTo(tab) {
   focusTab(tab);
+  flashPicked(tab.view?.el);
   return true;
+}
+
+/**
+ * Selects a panel, flashing it.
+ * @param {HTMLElement} el
+ */
+function pickPanel(el) {
+  const taken = selectPanel(el);
+  if (taken) flashPicked(el);
+  return taken;
 }
 
 /** The focus to what the workspace shows with no terminal on screen: Show them, when they're hidden or in other windows. */
@@ -75,22 +87,38 @@ function placeOf(keysIn) {
 }
 
 /**
- * Selects the nearest terminal or panel on that side in the main window, past one that doesn't take it. False when
- * there's none.
- * @param {string} direction
- * @param {EventTarget | null} keysIn where the key was pressed
+ * The terminals and panels of the main window, without the one the focus is in.
+ * @param {{ panel: import('./panelplaces.js').PanelPlace | null } | null} from null when it's in another window
+ * @returns {Place[]}
  */
-function moveInside(direction, keysIn) {
-  const from = placeOf(keysIn);
-  const panels = panelsShown().filter(p => p !== from.panel).map(({ el }) => ({ box: el.getBoundingClientRect(), focus: () => selectPanel(el) }));
-  /** @type {Place[]} */
-  let places = [...workspacePlaces().filter(p => from.panel || !p.preferred), ...panels];
-  for (let to = nearestOn(from.box, places, direction); to; to = nearestOn(from.box, places, direction)) {
+function mainPlaces(from) {
+  const panels = panelsShown().filter(p => p !== from?.panel).map(({ el }) => ({ box: el.getBoundingClientRect(), focus: () => pickPanel(el) }));
+  return [...workspacePlaces().filter(p => !from || from.panel || !p.preferred), ...panels];
+}
+
+/**
+ * Selects the nearest place on that side, past one that doesn't take it. False when there's none.
+ * @param {import('./focusrules.js').Box} box
+ * @param {Place[]} places
+ * @param {string} direction
+ */
+function pickNearest(box, places, direction) {
+  for (let to = nearestOn(box, places, direction); to; to = nearestOn(box, places, direction)) {
     if (to.focus()) return true;
     const tried = to;
     places = places.filter(p => p !== tried);
   }
   return false;
+}
+
+/**
+ * Selects the nearest terminal or panel on that side in the main window.
+ * @param {string} direction
+ * @param {EventTarget | null} keysIn where the key was pressed
+ */
+function moveInside(direction, keysIn) {
+  const from = placeOf(keysIn);
+  return pickNearest(from.box, mainPlaces(from), direction);
 }
 
 /** Into the main window from another: to the terminal last in use there, or what covers it. */
@@ -102,7 +130,7 @@ function enterMain() {
   // A page over the terminals (a team run's): selected, as from the panel beside it.
   restoreFocus();
   const page = panelOf(document.activeElement);
-  if (page) selectPanel(page.el);
+  if (page) pickPanel(page.el);
 }
 
 /**
@@ -116,28 +144,56 @@ function moveToWindow(direction, doc) {
   const from = windows.find(w => w.doc === doc);
   const to = from && windowOn(from, windows, direction);
   if (!to) return false;
-  const { key, el } = to;
-  if (!key || !el) enterMain();
-  else {
-    const tab = [...state.tabs.values()].find(t => t.detached && t.view?.el === el);
-    if (tab) focusTab(tab);
-    else {
-      focusWindow(key);
-      selectPanel(el);
-    }
-  }
+  if (!to.key || !to.el) enterMain();
+  else enterWindow(to.key, to.el);
   return true;
 }
 
 /**
- * Moves the focus to the nearest terminal or panel on that side, or past the last one to the window there. False when
- * there's none.
+ * Into a window of its own.
+ * @param {string} key
+ * @param {HTMLElement} el what it shows
+ */
+function enterWindow(key, el) {
+  const tab = [...state.tabs.values()].find(t => t.detached && t.view?.el === el);
+  if (tab) goTo(tab);
+  else {
+    focusWindow(key);
+    pickPanel(el);
+  }
+}
+
+/**
+ * Nothing further on that side: round to the far end, the other side of the windows. False when there's nowhere else.
+ * @param {string} direction
+ * @param {EventTarget | null} keysIn
+ * @param {Document} doc the window the key was pressed in
+ */
+function comeRound(direction, keysIn, doc) {
+  const windows = windowsOnScreen();
+  const from = windows.find(w => w.doc === doc);
+  if (!from) return false;
+  const far = farWindow(from, windows, direction);
+  if (far.key && far.el) {
+    if (far === from) return false;
+    enterWindow(far.key, far.el);
+    return true;
+  }
+  const here = doc === document ? placeOf(keysIn) : null;
+  if (!here) focusMainWindow();
+  const bounds = { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
+  return pickNearest(edgeBox(here?.box ?? bounds, bounds, direction), mainPlaces(here), direction);
+}
+
+/**
+ * Moves the focus to the nearest terminal or panel on that side, past the last one to the window there, and past the
+ * last window round to the other end. False when there's nowhere else to go.
  * @param {string} direction
  * @param {EventTarget | null} keysIn where the key was pressed
  */
 export function moveFocus(direction, keysIn) {
   const doc = /** @type {Document} */ (/** @type {Node | null} */ (keysIn)?.ownerDocument ?? keysIn ?? document);
-  return (doc === document && moveInside(direction, keysIn)) || moveToWindow(direction, doc);
+  return (doc === document && moveInside(direction, keysIn)) || moveToWindow(direction, doc) || comeRound(direction, keysIn, doc);
 }
 
 /**
@@ -154,8 +210,8 @@ const opensList = (target, direction) => target.matches('select') && (direction 
 const placeAround = target => panelOf(target)?.el ?? windowsOnScreen().find(w => w.el?.contains(target))?.el;
 
 /**
- * The keys of a panel or window, before its own (its lists take the arrows) and in its text boxes too. With nothing on
- * that side the key is the panel's.
+ * The keys of a panel or window, before its own (its lists take the arrows) and in its text boxes too. With nowhere else to
+ * go the key is the panel's.
  * @param {KeyboardEvent} e
  */
 function onKey(e) {
