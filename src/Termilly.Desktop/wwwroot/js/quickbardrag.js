@@ -27,6 +27,12 @@ const DRAG_CLASS = Object.freeze({ ghost: 'qb-ghost', dragged: 'qb-dragged', lea
 
 /** @type {HTMLElement | null} */
 let ghost = null;
+/**
+ * With a form of the toolbar: where the row was as a button came onto it. The button's group then goes back where it was,
+ * which can move the row (a dock along the bottom has room of its own), and the place offered must stay offered.
+ * @type {Box | null}
+ */
+let offeredAt = null;
 
 /** The row on screen: the sidebar's, or the rail's while it's closed. */
 const shownRow = () => (state.sidebar.open ? strip : railStrip);
@@ -58,12 +64,12 @@ function uncovered({ left, top, right, bottom }, over) {
 /**
  * Whether the pointer is on or near what an open form of the toolbar leaves in sight of the row, and not on the form: as
  * it is now, and as it was with the dragged group in it, which is back in it while its button is over the row.
- * @param {HTMLElement} row @param {number} x @param {number} y @param {Box | null} [form]
+ * @param {Box} row @param {number} x @param {number} y @param {Box | null} [form]
  */
 function isOnShown(row, x, y, form) {
   const over = [formBox(), form ?? null].filter(box => !!box);
   if (over.some(box => isInside(box, x, y))) return false;
-  const shown = over.reduce((parts, box) => parts.flatMap(part => uncovered(part, box)), [/** @type {Box} */ (row.getBoundingClientRect())]);
+  const shown = over.reduce((parts, box) => parts.flatMap(part => uncovered(part, box)), [row]);
   return shown.some(part => isNear(part, x, y));
 }
 
@@ -75,7 +81,10 @@ function isOnShown(row, x, y, form) {
  * @param {number} y
  * @param {Box | null} [form] the form it was dragged out of, as it was then
  */
-const dropsIn = (row, x, y, form) => onRow(row, x, y) && x > DOCK_BAND_PX && y < globalThis.innerHeight - DOCK_BAND_PX && isOnShown(row, x, y, form);
+function dropsIn(row, x, y, form) {
+  if (x <= DOCK_BAND_PX || y >= globalThis.innerHeight - DOCK_BAND_PX) return false;
+  return (onRow(row, x, y) && isOnShown(row.getBoundingClientRect(), x, y, form)) || (!!offeredAt && isOnShown(offeredAt, x, y, form));
+}
 
 /**
  * The place in the row under the pointer: before the first button whose middle is past it, or at the end.
@@ -109,6 +118,7 @@ function moveGhost(button, x, y) {
 function endDrop() {
   ghost?.remove();
   ghost = null;
+  offeredAt = null;
   showSlot(null);
 }
 
@@ -123,6 +133,7 @@ setButtonDrop({
       endDrop();
       return false;
     }
+    if (formBox()) offeredAt ??= row.getBoundingClientRect();
     moveGhost(button, x, y);
     const name = toolName(button);
     showSlot(row === strip ? { at: placeAt(row, x, y), label: `${inQuickBar({ kind: QUICK_KIND.tool, id: key }) ? 'Move' : 'Add'} ${name} here` } : null);

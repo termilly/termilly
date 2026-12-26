@@ -121,6 +121,40 @@ test('a row the form covers with its group in it takes no drop while the group i
   assert.deepEqual([kept(), state.quickBar.length], [before, 0]);
 });
 
+test('a place the Quick bar offers stays offered when the group going back moves the row', () => {
+  // A dock along the bottom takes room under the sidebar, so the row is higher while a group is there.
+  const higher = 40, x = 200;
+  for (const [settings, main] of /** @type {[object, object][]} */ ([[TILES, { side: 'top' }], [TILES, { side: 'right', at: 0.2 }]])) {
+    setUp({ ...settings }, { main });
+    screen.form = () => boxOf(10, 38, 316, 110);
+    screen.row = () => boxOf(7, 700 - (groups.main.dataset.side === 'bottom' ? higher : 0), 234, 30);
+    const before = kept();
+    let held = hold(groups.main, 0);
+    held.move(600, 795);
+    assert.equal(kept().main.side, 'bottom');
+    for (const y of [665, 666, 667, 668]) {
+      held.move(x, y);
+      assert.deepEqual(kept(), before, `at ${y}`);
+    }
+    held.up(x, 668);
+    assert.deepEqual([kept(), state.quickBar.length], [before, 1]);
+    // Away from the row, where it was and where it is, the group follows again and nothing is pinned.
+    held = hold(groups.main, 0);
+    held.along([600, 795], [x, 665], [x, 640]);
+    assert.deepEqual([kept().main.side, state.quickBar.length], ['bottom', 1]);
+  }
+});
+
+test('a docked group let go nearer another edge than its last move goes to that one', () => {
+  setUp(PANEL, { main: { side: 'left', at: 0.2 } });
+  screen.form = () => panelBox;
+  const held = hold(groups.main, 0);
+  held.move(100, 103);
+  assert.equal(kept().main.side, 'left');
+  held.up(100, 97);
+  assert.deepEqual([kept().main.side, inForm(groups.main)], ['top', true]);
+});
+
 test('a form has the groups left of the search box first, then by place, then in their saved order', () => {
   const order = ['rest', 'terminal'];
   const { main, terminal } = groups;

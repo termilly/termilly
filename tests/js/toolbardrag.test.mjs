@@ -61,6 +61,16 @@ test('a button dropped on the Quick bar is pinned there, its group and the order
   }
 });
 
+test('a group let go is where the last move put it', () => {
+  for (const [name, settings] of STYLES) {
+    setUp(settings, { main: { side: 'left', at: 0.2 } });
+    const held = hold(groups.main, 0);
+    held.move(100, 103);
+    held.up(100, 97);
+    assert.equal(kept().main.side, 'left', name);
+  }
+});
+
 test('a drag the system ends leaves the group where it was dragged, and pins nothing', () => {
   for (const [name, settings] of STYLES) {
     setUp(settings);
