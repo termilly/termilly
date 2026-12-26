@@ -23,6 +23,7 @@ import { SETTING_VALUES } from './constants.js';
 import { toggleThemePicker } from './themepicker.js';
 import { isUsageOpen, openUsage, toggleUsage, usageButton } from './usagewindow.js';
 import { pinEntry } from './quickbarpin.js';
+import { toolName } from './toolnames.js';
 
 /** @typedef {import('./store.js').QuickButton} QuickButton */
 /** @typedef {import('./popups.js').MenuEntry} MenuEntry */
@@ -62,12 +63,6 @@ export const toolKey = el => el.id || (el.dataset.command ? COMMAND_KEY + el.dat
 
 /** @param {string | undefined} key */
 const toolByKey = key => titleBarButtons().find(el => toolKey(el) === key);
-
-/**
- * A title bar button's name: its tooltip, without its keys or what it counts ("Notification center: 2 notifications").
- * @param {HTMLElement} el
- */
-export const toolName = el => (el.dataset.tip || el.title || '').replace(/\s*\(.*$/, '').replace(/:.*$/, '');
 
 /** A button's icon, as markup. @param {HTMLElement} el */
 export const toolIcon = el => el.querySelector('svg')?.outerHTML ?? '';

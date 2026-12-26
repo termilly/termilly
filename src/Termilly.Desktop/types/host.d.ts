@@ -121,6 +121,8 @@ interface InterfaceSettings {
   hideTitleBar: boolean;
   /** How it shows then (). */
   toolbarStyle: string;
+  /** What the logo opens it as, with  (). */
+  toolbarForm: string;
   /** Where the Tiles / Focus switch is (). */
   viewSwitchPlace: string;
   /** How wide a chat is in Focus (). */

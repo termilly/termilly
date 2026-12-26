@@ -8,7 +8,8 @@ import { state } from './store.js';
 import { targetOf, swallowNextClick } from './dom.js';
 import { setButtonDrop, setButtonMenu } from './toolbar.js';
 import { placeFor, within } from './quickbarslots.js';
-import { strip, railStrip, titleStrip, toolIcon, showSlot, renderQuickBar, addToQuickBar, moveInQuickBar, removeFromQuickBar, toolKey, toolName, inQuickBar, quickBarItemFor, QUICK_KIND } from './quickbar.js';
+import { strip, railStrip, titleStrip, toolIcon, showSlot, renderQuickBar, addToQuickBar, moveInQuickBar, removeFromQuickBar, toolKey, inQuickBar, quickBarItemFor, QUICK_KIND } from './quickbar.js';
+import { toolName } from './toolnames.js';
 
 /** How far the pointer goes with a button held before it drags it instead of clicking it (px). */
 const DRAG_START_PX = 5;

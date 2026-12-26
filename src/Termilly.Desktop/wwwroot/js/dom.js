@@ -240,8 +240,12 @@ export const TOOLBAR = '.toolbar';
 export const HOVER = ':hover';
 /** The title bar's id (index.html): the strip, in Minimal. */
 export const TITLEBAR_ID = 'titlebar';
+/** The title bar's search box (index.html). */
+export const SEARCH_BOX_ID = 'search-button';
 /** The body's attribute while the title bar is a bar over the terminals, only as wide as what's in it (js/titlebarhover.js). */
 export const FITTED_BAR = 'data-fitted-bar';
+/** What the title bar's buttons stand in while its logo opens them as tiles or a list (js/toolbarform.js). */
+export const TOOLS_LIST = '.titlebar-tools-list';
 /** The workspace on screen in the title bar (index.html): js/sidebar.js fills it in, Minimal makes it open the list. */
 export const CRUMB_ID = 'crumb';
 

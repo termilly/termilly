@@ -8,7 +8,8 @@
 import { showMenu } from './popups.js';
 import { setStripHost } from './toolbar.js';
 import { find, byId, targetOf, DOCK_SIDE, TITLEBAR_ID } from './dom.js';
-import { toolName, toolIcon, quickBarItemFor } from './quickbar.js';
+import { toolIcon, quickBarItemFor } from './quickbar.js';
+import { toolName } from './toolnames.js';
 
 /** @typedef {import('./popups.js').MenuEntry} MenuEntry */
 

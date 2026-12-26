@@ -139,6 +139,8 @@ internal sealed record InterfaceSettings
     public bool HideTitleBar { get; init; }
     /// <summary>How it shows then (<see cref="SettingValues.ToolbarStyle"/>).</summary>
     public string ToolbarStyle { get; init; } = SettingValues.ToolbarStyle.Default;
+    /// <summary>What the logo opens it as, with <see cref="SettingValues.ToolbarStyle.Icon"/> (<see cref="SettingValues.ToolbarForm"/>).</summary>
+    public string ToolbarForm { get; init; } = SettingValues.ToolbarForm.Default;
     /// <summary>Where the Tiles / Focus switch is (<see cref="SettingValues.ViewSwitchPlace"/>).</summary>
     public string ViewSwitchPlace { get; init; } = SettingValues.ViewSwitchPlace.Default;
     /// <summary>How wide a chat is in Focus (<see cref="SettingValues.FocusChatWidth"/>).</summary>
@@ -220,6 +222,7 @@ internal sealed record InterfaceSettings
             SettingValues.MinimalButtons.For(SettingChecks.OneOf(Layout, SettingValues.Layout.All, SettingValues.Layout.Default))),
         PaneNames = SettingChecks.OneOf(PaneNames, SettingValues.PaneNames.All, SettingValues.PaneNames.Default),
         ToolbarStyle = SettingChecks.OneOf(ToolbarStyle, SettingValues.ToolbarStyle.All, SettingValues.ToolbarStyle.Default),
+        ToolbarForm = SettingChecks.OneOf(ToolbarForm, SettingValues.ToolbarForm.All, SettingValues.ToolbarForm.Default),
         ViewSwitchPlace = SettingChecks.OneOf(ViewSwitchPlace, SettingValues.ViewSwitchPlace.All, SettingValues.ViewSwitchPlace.Default),
         FocusChatWidth = SettingChecks.OneOf(FocusChatWidth, SettingValues.FocusChatWidth.All, SettingValues.FocusChatWidth.Default),
         TabMark = SettingChecks.OneOf(TabMark, SettingValues.TabMark.All, SettingValues.TabMark.Default),

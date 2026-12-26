@@ -131,11 +131,31 @@ let host = null;
 const hosts = { dock: /** @type {ToolbarHost | null} */ (null), strip: /** @type {ToolbarHost | null} */ (null) };
 
 /**
+ * What the groups of the top edge stand in instead of the title bar's two ends, and the edge their menus open away from:
+ * the list of a form the logo opens (js/toolbarform.js). A group docked on another edge stays there.
+ * @type {ToolbarHost | null}
+ */
+let topHome = null;
+
+/** @param {ToolbarHost | null} to null: the title bar's ends again */
+export function setTopHome(to) {
+  if (topHome?.el === to?.el && topHome?.side === to?.side) return;
+  topHome = to;
+  if (host) return;
+  put();
+  slide();
+}
+
+/** Where along its edge a group comes; in a form's list, those left of the search box first. @param {Bar} b */
+const orderOf = b => (topHome && b.place.side === DOCK_SIDE.top && b.place.beside === BESIDE.left ? b.place.at - 1 : b.place.at);
+
+/**
  * Where a group goes in the page for a place: the title bar, either side of the search box, or a strip.
  * @param {BarPlace} p
  */
 function parentFor(p) {
   if (p.side !== DOCK_SIDE.top) return strips[p.side];
+  if (topHome) return topHome.el;
   return p.beside === BESIDE.left ? leftHome : home;
 }
 
@@ -187,9 +207,9 @@ function put() {
     markApart();
     return;
   }
-  for (const b of bars) b.el.dataset.side = b.place.side;
+  for (const b of bars) b.el.dataset.side = b.place.side === DOCK_SIDE.top && topHome ? topHome.side : b.place.side;
   for (const parent of new Set(bars.map(b => parentFor(b.place)))) {
-    fill(parent, inOrder(inSequence().filter(b => parentFor(b.place) === parent), b => b.place.at));
+    fill(parent, inOrder(inSequence().filter(b => parentFor(b.place) === parent), orderOf));
   }
 }
 
@@ -214,7 +234,7 @@ function track(bar) {
   const parent = /** @type {HTMLElement} */ (bar.el.parentElement);
   const group = barsIn(parent);
   // The title bar as a bar over the terminals (js/titlebarhover.js) is only as wide as what's in it: nowhere to slide.
-  if (document.body.hasAttribute(FITTED_BAR) && (parent === home || parent === leftHome)) return { across, start: natural, room: 0, natural, length };
+  if (document.body.hasAttribute(FITTED_BAR) && (parent === home || parent === leftHome || parent === topHome?.el)) return { across, start: natural, room: 0, natural, length };
   if (parent === home) {
     // No room left of them in a narrow window: they stay where the layout puts them.
     const first = naturalOf(group[0], across);
@@ -269,6 +289,13 @@ function offsetFor(bar, ev, grab) {
   return (t.across ? ev.clientX : ev.clientY) - grab * t.length - t.start;
 }
 
+/** The edge a dragged group goes to: the nearest, but the form it's dragged in is the top one's wherever it is. @param {PointerEvent} ev */
+function edgeUnder(ev) {
+  const form = topHome && /** @type {HTMLElement} */ (leftHome.parentElement).getBoundingClientRect();
+  const inForm = form && ev.clientX >= form.left && ev.clientX <= form.right && ev.clientY >= form.top && ev.clientY <= form.bottom;
+  return inForm ? DOCK_SIDE.top : nearestEdge(ev.clientX, ev.clientY);
+}
+
 /**
  * Follows the pointer while a group is dragged: onto the nearest edge, the grabbed point (a fraction of its length,
  * the same button either way round) under the pointer. Passing another group there puts it on the other side of it,
@@ -278,10 +305,18 @@ function offsetFor(bar, ev, grab) {
  * @param {number} grab
  */
 function follow(bar, ev, grab) {
-  const side = nearestEdge(ev.clientX, ev.clientY);
+  const side = edgeUnder(ev);
   const box = search.getBoundingClientRect();
   const beside = ev.clientX < box.left + box.width / 2 ? BESIDE.left : BESIDE.right;
   const was = bar.place;
+  if (topHome && side === DOCK_SIDE.top) {
+    // Nowhere to slide in a form's list; back from another edge, it's where it was in it.
+    if (was.side === side) return;
+    bar.saved = { ...was, side };
+    put();
+    slide();
+    return;
+  }
   if (!sameSpot(was, { side, beside, at: was.at })) {
     state.toolOrder = lastIn(sequence(), bar.name);
     bar.saved = { side, beside: side === DOCK_SIDE.top ? beside : was.beside };

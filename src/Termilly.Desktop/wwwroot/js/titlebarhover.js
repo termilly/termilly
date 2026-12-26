@@ -16,10 +16,11 @@ import { titleBarHeld, onTitleBarHold, TITLEBAR_HOLD } from './titlebarhold.js';
 import { mac, send } from './host.js';
 import { MAC_LIGHTS } from './macwindow.js';
 import { onTitleBarIcon, inTitleBarIcon, focusTitleBarIcon, markTitleBarIcon, openUnderIcon, leaveIcon } from './titlebaricon.js';
+import { formNow, standAs, readyForm } from './toolbarform.js';
 import { PAGE } from './protocol.js';
 import { SETTING_VALUES, WINDOW_ACTION } from './constants.js';
 
-const { toolbarStyle } = SETTING_VALUES;
+const { toolbarStyle, toolbarForm } = SETTING_VALUES;
 
 /** How near the window's top edge the pointer shows it (px): under the terminals' own buttons, which start below. */
 const WAKE_PX = 6;
@@ -60,6 +61,8 @@ function draw() {
   if (!underIcon()) opened = false;
   const now = !hides() ? undefined : near || titleBarHeld() ? TITLEBAR.down : TITLEBAR.up;
   const roomChanged = !!now !== !!body.dataset.titlebar;
+  const form = underIcon() ? formNow() : toolbarForm.bar;
+  if (now === TITLEBAR.down && body.dataset.titlebar !== now) readyForm(form);
   if (now) Object.assign(body.dataset, { titlebar: now, toolbarStyle: styleNow() });
   else {
     delete body.dataset.titlebar;
@@ -67,7 +70,9 @@ function draw() {
   }
   // Only as wide as what's in it (js/toolbar.js, css/titlebarhover.css).
   body.toggleAttribute(FITTED_BAR, !!now && styleNow() !== toolbarStyle.full);
-  if (underIcon()) openUnderIcon(now === TITLEBAR.down);
+  // Another form while it's off the screen (a broadcast's bar): that comes from its own place, not from the last one's.
+  if (standAs(form) && now === TITLEBAR.down) body.classList.add(AT_ONCE);
+  if (underIcon()) openUnderIcon(now === TITLEBAR.down, form);
   else leaveIcon();
   line.hidden = now !== TITLEBAR.up || underIcon();
   if (now !== TITLEBAR.down) body.classList.remove(AT_ONCE);
@@ -86,8 +91,10 @@ function placeLights() {
   const now = body.dataset.titlebar;
   const room = /** @type {HTMLElement | null} */ (titlebar.querySelector(`.${MAC_LIGHTS}`));
   // The whole title bar has them where they always are.
+  // A form is many rows high: they stand in the middle of their own, its first.
+  const middle = room && body.dataset.toolbarForm ? titlebar.clientTop + room.offsetTop + room.offsetHeight / 2 : titlebar.offsetHeight / 2;
   const at = now === TITLEBAR.down && room && body.hasAttribute(FITTED_BAR)
-    ? { x: titlebar.offsetLeft + titlebar.clientLeft + room.offsetLeft, y: titlebar.offsetTop + titlebar.offsetHeight / 2 } : {};
+    ? { x: titlebar.offsetLeft + titlebar.clientLeft + room.offsetLeft, y: titlebar.offsetTop + middle } : {};
   const message = { action: now === TITLEBAR.up ? WINDOW_ACTION.hideLights : WINDOW_ACTION.showLights, ...at };
   const told = JSON.stringify(message);
   if (told === lightsTold || (!now && !lightsTold)) return;
@@ -165,7 +172,7 @@ onTitleBarIcon(byKeys => {
   if (body.dataset.titlebar === TITLEBAR.down) return close();
   opened = true;
   show();
-  if (byKeys) [.../** @type {NodeListOf<HTMLElement>} */ (titlebar.querySelectorAll(BUTTON))].find(canFocus)?.focus();
+  if (byKeys) [.../** @type {NodeListOf<HTMLElement>} */ (titlebar.querySelectorAll(BUTTON))].find(b => canFocus(b) && !inTitleBarIcon(b))?.focus();
 });
 // Something in it used, it goes as it does in the other styles: once the pointer and the menu are gone.
 titlebar.addEventListener('click', e => {

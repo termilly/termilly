@@ -1,0 +1,149 @@
+/* Toolbar shape (js/toolbarform.js): the hidden title bar opened from Termilly's logo as tiles under it, a drawer under
+   the Workspaces bar or a panel from the window's left edge (research/mockups/workspace-icon-menu, B, D and E). Each is
+   the title bar itself, its parts in one column: the search box, the buttons' list and a foot row with the window's
+   buttons. As a bar it is css/titlebarhover.css's alone. */
+
+body[data-toolbar-form] {
+  --form-pad: 10px;
+  --form-space: 4px;
+  --form-tool: 54px;
+  --form-ms: 180ms;
+  --form-away: none;
+  /* The row the window's buttons are in. */
+  --form-end: foot;
+}
+body[data-toolbar-form="tiles"] { --form-cols: 4; --bar-width: 316px; }
+body[data-toolbar-form="drawer"] { --form-pad: 8px; --form-tool: 52px; --form-ms: 220ms; --form-cols: 3; }
+body[data-toolbar-form="panel"] { --form-pad: 12px; --form-space: 2px; --form-tool: 32px; --form-ms: 240ms; --bar-width: 280px; }
+
+body[data-toolbar-form] #titlebar {
+  display: grid;
+  grid-template-rows: [head] auto [search] auto [view] auto [notice] auto [tools] minmax(0, 1fr) [foot] auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0;
+  box-sizing: border-box;
+  width: var(--bar-width);
+  max-height: calc(100vh - var(--bar-top, 0px) - 8px);
+  padding: var(--form-pad);
+  transition: opacity var(--form-ms) var(--ease), transform var(--form-ms) var(--ease), clip-path var(--form-ms) var(--ease);
+}
+body[data-toolbar-form][data-titlebar="up"] #titlebar {
+  transform: var(--form-away);
+  transition: opacity var(--form-ms), transform var(--form-ms) var(--ease), clip-path var(--form-ms) var(--ease), visibility 0s var(--form-ms);
+}
+
+/* ---- Where each comes from ---- */
+
+/* Out of the logo's middle: 12px in and down its 24px, over the 6px between them (toolbarform.js). */
+body[data-toolbar-form="tiles"] { --form-away: scale(0.6); }
+body[data-toolbar-form="tiles"] #titlebar { transform-origin: 16px -18px; }
+
+/* Its clip moves against it, so its cut edge stays at the Workspaces bar it slides out from under. */
+body[data-toolbar-form="drawer"] { --form-away: translateY(-100%); }
+body[data-toolbar-form="drawer"] #titlebar { border-width: 0 0 1px; border-radius: 0; box-shadow: none; clip-path: inset(0); }
+body[data-toolbar-form="drawer"][data-titlebar="up"] #titlebar { opacity: 1; clip-path: inset(100% 0 0); }
+/* Over the terminals, with the sidebar closed, it needs edges of its own. */
+body[data-toolbar-form="drawer"]:not([data-sidebar="open"]) #titlebar { border-width: 1px; border-radius: 0 0 12px 12px; }
+
+body[data-toolbar-form="panel"] { --form-away: translateX(-100%); }
+body[data-toolbar-form="panel"] #titlebar { bottom: 0; max-height: none; border-width: 0 1px 0 0; border-radius: 0; }
+
+body.titlebar-now[data-toolbar-form] #titlebar { transition: none; }
+@media (prefers-reduced-motion: reduce) { body[data-toolbar-form] #titlebar, body[data-toolbar-form][data-titlebar="up"] #titlebar { transition: none; } }
+
+/* ---- Its parts ---- */
+
+body[data-toolbar-form] #titlebar .tb-side { display: contents; }
+body[data-toolbar-form] #titlebar .searchbox { grid-area: search / 1 / auto / -1; width: auto; }
+/* The Tiles / Focus switch, when it's in the title bar, and the new version's notice each have a line of their own. */
+body[data-toolbar-form] #titlebar .view-switch.title { grid-area: view / 1 / auto / -1; margin: 8px 0 0; }
+body[data-toolbar-form] #titlebar .brand { grid-area: notice / 1 / auto / -1; justify-self: start; margin: 8px 0 0; }
+
+/* The foot: a line, then the dots that move the window, the app's name (the workspace's while the sidebar, which shows
+   it, is closed) and the window's buttons. Its empty room moves the window too. */
+
+body[data-toolbar-form] #titlebar::before { content: ""; display: block; grid-area: foot / 1 / auto / -1; align-self: start; height: var(--hairline); margin-top: 6px; background: var(--border); }
+body[data-toolbar-form] #titlebar::after { content: "Termilly"; display: block; grid-area: var(--form-end) / 2; align-self: center; margin: var(--form-end-top) 0 0 6px; color: var(--muted); font-size: var(--body-size); }
+body[data-toolbar-form] #titlebar { --form-end-top: 12px; }
+body[data-toolbar-form] .titlebar-grip { grid-area: var(--form-end) / 1; margin-top: var(--form-end-top); }
+body[data-toolbar-form] #titlebar .window-controls { grid-area: var(--form-end) / 3; margin-top: var(--form-end-top); }
+body[data-toolbar-form] #titlebar .tb-right > .separator { display: none; }
+body[data-toolbar-form]:not([data-sidebar="open"]) #titlebar::after { display: none; }
+body[data-toolbar-form]:not([data-sidebar="open"]) #titlebar .crumb { display: inline-flex; grid-area: var(--form-end) / 2; justify-self: start; max-width: 100%; margin: var(--form-end-top) 0 0 2px; padding: 0 4px; border: 0; }
+body[data-toolbar-form] #titlebar .crumb-name { max-width: none; }
+
+/* ---- The buttons ---- */
+
+.titlebar-tools { position: relative; display: flex; grid-area: tools / 1 / auto / -1; flex-direction: column; align-self: stretch; min-height: 0; margin-top: 8px; }
+/* Its scrollbar is in the form's padding, off the buttons. */
+.titlebar-tools > .overlay-thumb { right: calc(1px - var(--form-pad)); }
+.titlebar-tools-list { display: grid; flex: 0 1 auto; gap: var(--form-space); align-content: start; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; }
+.titlebar-tools-list :is(.tool-group, .toolbar, .view-switch.toolbar) { display: contents; }
+.titlebar-tools-list > .toolbar::before { content: none !important; }
+.titlebar-tools-list :is(.tool, .view-switch button) { position: relative; display: flex; align-items: center; width: auto; min-width: 0; height: var(--form-tool); }
+.titlebar-tools-list :is(.tool, .view-switch button)::before { content: attr(data-name); order: 1; overflow: hidden; font-size: var(--detail-size); line-height: 14px; text-overflow: ellipsis; white-space: nowrap; }
+.titlebar-tools-list :is(.tool, .view-switch button) svg { flex: none; }
+/* The group being dragged has no box here to light up, so its buttons do. */
+body.moving-bar .titlebar-tools-list .toolbar.moving .tool { background: var(--accent-fill); }
+
+/* Tiles an even number of whole pixels wide, so the 16px icon in the middle of each is on whole pixels too. */
+body:is([data-toolbar-form="tiles"], [data-toolbar-form="drawer"]) .titlebar-tools-list {
+  --room: calc(var(--bar-width) - 2 * var(--form-pad) - var(--form-edges));
+  --gaps: calc((var(--form-cols) - 1) * var(--form-space));
+  --tile: round(down, (var(--room) - var(--gaps)) / var(--form-cols), 2px);
+  grid-template-columns: repeat(var(--form-cols), var(--tile));
+  padding-left: round(down, (var(--room) - var(--gaps) - var(--form-cols) * var(--tile)) / 2, 1px);
+}
+/* The form's two side borders. */
+body[data-toolbar-form] { --form-edges: 2px; }
+body[data-toolbar-form="drawer"][data-sidebar="open"] { --form-edges: 0px; }
+/* An older WebKit (Linux) has no round(). */
+@supports not (left: round(1px, 1px)) {
+  body:is([data-toolbar-form="tiles"], [data-toolbar-form="drawer"]) .titlebar-tools-list { grid-template-columns: repeat(var(--form-cols), minmax(0, 1fr)); padding-left: 0; }
+}
+body:is([data-toolbar-form="tiles"], [data-toolbar-form="drawer"]) .titlebar-tools-list :is(.tool, .view-switch button) { flex-direction: column; gap: 6px; justify-content: center; padding: 0; }
+body:is([data-toolbar-form="tiles"], [data-toolbar-form="drawer"]) .titlebar-tools-list :is(.tool, .view-switch button)::before { max-width: 100%; }
+/* At the icon's corner, as on the bar. */
+body:is([data-toolbar-form="tiles"], [data-toolbar-form="drawer"]) .titlebar-tools-list .tool-count { top: 3px; right: calc(50% - 20px); }
+
+body[data-toolbar-form="panel"] .titlebar-tools-list :is(.tool, .view-switch button) { gap: 10px; justify-content: flex-start; padding: 0 8px; }
+body[data-toolbar-form="panel"] .titlebar-tools-list :is(.tool, .view-switch button)::before { font-size: var(--title-size); }
+body[data-toolbar-form="panel"] .titlebar-tools-list .tool::after { content: attr(data-keys); order: 3; margin-left: auto; color: var(--faint); font-size: var(--detail-size); white-space: nowrap; }
+body[data-toolbar-form="panel"] .titlebar-tools-list .tool-count { position: static; order: 2; }
+
+/* ---- The panel's logo ---- */
+
+/* Over the one in the sidebar, in the same place; the search box starts 10px under it. */
+body[data-toolbar-style="icon"] #titlebar > .titlebar-icon { display: none; }
+body[data-toolbar-form="panel"] #titlebar > .titlebar-icon { position: absolute; top: var(--logo-top, 8px); left: var(--logo-left, 14px); display: grid; }
+body[data-toolbar-form="panel"] #titlebar { grid-template-rows: [head] calc(var(--logo-top, 8px) + 34px) [search] auto [view] auto [notice] auto [tools] minmax(0, 1fr) [foot] auto; padding-top: 0; }
+
+/* ---- macOS ---- */
+
+/* The system's lights go at the top, as every window's do: the row they're in comes first and there is no foot. (The host
+   makes their bar as tall as they are low, MacTitleBar.SetFrames: at the foot it would lie over the whole window.) */
+:root[data-os="mac"] body[data-toolbar-form] { --form-end: head; }
+:root[data-os="mac"] body[data-toolbar-form] #titlebar { --form-end-top: 0px; }
+:root[data-os="mac"] body[data-toolbar-form] #titlebar::before { display: none; }
+:root[data-os="mac"] body[data-toolbar-form] #titlebar .mac-lights { grid-column: 1; height: 24px; margin: 0 10px 8px 4px; }
+:root[data-os="mac"] body[data-toolbar-form] .titlebar-grip { grid-column: 3; height: 24px; margin-bottom: 8px; }
+:root[data-os="mac"] body[data-toolbar-form] #titlebar::after,
+:root[data-os="mac"] body[data-toolbar-form]:not([data-sidebar="open"]) #titlebar .crumb { margin-bottom: 8px; }
+/* On the logo's line in the panel, after it. */
+:root[data-os="mac"] body[data-toolbar-form="panel"] #titlebar :is(.mac-lights, .titlebar-grip, .crumb),
+:root[data-os="mac"] body[data-toolbar-form="panel"] #titlebar::after { align-self: start; height: 24px; line-height: 24px; }
+:root[data-os="mac"] body[data-toolbar-form="panel"] #titlebar { --form-end-top: var(--logo-top, 8px); }
+:root[data-os="mac"] body[data-toolbar-form="panel"] #titlebar .mac-lights { margin: var(--form-end-top) 10px 0 calc(var(--logo-left, 14px) + 24px); }
+
+/* ---- The search from a form ---- */
+
+/* What it finds is beside the form, level with it; with no room for that, under the search box. */
+body[data-toolbar-form] .palette-layer.under-bar { --beside: calc(var(--bar-left, 0px) + var(--bar-width) + 8px); place-items: start; padding: max(var(--bar-top, 0px), 8px) 0 0 var(--beside); }
+body[data-toolbar-form] .under-bar .palette { width: min(1240px, calc(100vw - var(--beside) - 8px)); max-height: calc(100vh - max(var(--bar-top, 0px), 8px) - 8px); }
+@media (max-width: 1000px) {
+  body[data-toolbar-form] { --form-head: 0px; }
+  body[data-toolbar-form="panel"] { --form-head: calc(var(--logo-top, 8px) + 34px - var(--form-pad)); }
+  :root[data-os="mac"] body:is([data-toolbar-form="tiles"], [data-toolbar-form="drawer"]) { --form-head: 32px; }
+  body[data-toolbar-form] .palette-layer.under-bar { --beside: 8px; --under-box: calc(var(--bar-top, 0px) + var(--form-head) + var(--form-pad) + 34px); padding-top: var(--under-box); }
+  body[data-toolbar-form] .under-bar .palette { max-height: calc(100vh - var(--under-box) - 8px); }
+}

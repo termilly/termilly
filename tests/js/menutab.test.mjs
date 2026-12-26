@@ -82,7 +82,7 @@ function fakeElement(box, doc, { tool = false, bar = null, holds = [] } = {}) {
     getBoundingClientRect: () => box,
     offsetWidth: Math.round(box.width), offsetHeight: Math.round(box.height),
     matches: selector => tool && selector === '.tool',
-    closest: selector => (!tool ? null : selector === '.toolbar' ? {} : bar),
+    closest: selector => (!tool || selector === '.titlebar-tools-list' ? null : selector === '.toolbar' ? {} : bar),
     querySelector: selector => (holds.some(c => selector.includes(c)) ? {} : null),
     siblings: [], removed: false,
     after(node) { this.siblings.push(node); },

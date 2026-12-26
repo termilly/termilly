@@ -3,7 +3,7 @@
 // which hangs from the bar's edge, one outline around both. It works on whichever edge the bar is docked; where the menu
 // has no room against the bar, it stays the floating card js/popups.js places.
 
-import { SIDE, TOOLBAR } from './dom.js';
+import { SIDE, TOOLBAR, TOOLS_LIST } from './dom.js';
 
 /** How close a popover may come to the window's edges. */
 export const WINDOW_EDGE = 8;
@@ -134,7 +134,8 @@ export function hangAsTab(el, anchor, side) {
   unhangTab(el, anchor);
   const bar = barOf(anchor);
   const view = el.ownerDocument.defaultView;
-  if (!anchor || !bar || !view) return false;
+  // In a form of tiles or rows (js/toolbarform.js) a tab would run over the buttons beside it.
+  if (!anchor || !bar || !view || anchor.closest(TOOLS_LIST)) return false;
   const button = anchor.getBoundingClientRect();
   // Its size as drawn, between pixels too: offsetWidth and offsetHeight round it, which leaves a seam at the join.
   const { width, height } = el.getBoundingClientRect();

@@ -36,7 +36,7 @@ function placeNow() {
 /** @param {Workspace} ws @param {(view: typeof VIEWS[number]) => string} face */
 const buttonsHtml = (ws, face) => VIEWS.map(v => {
   const on = isFocusView(ws) === (v.id === WORKSPACE_VIEW.focus);
-  return `<button ${VIEW}="${v.id}" class="${on ? 'on' : ''}" aria-pressed="${on}" title="${v.title}">${face(v)}</button>`;
+  return `<button ${VIEW}="${v.id}" data-name="${v.label}" class="${on ? 'on' : ''}" aria-pressed="${on}" title="${v.title}">${face(v)}</button>`;
 }).join('');
 
 /**
