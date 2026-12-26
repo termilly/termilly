@@ -39,3 +39,8 @@ test('the panel lists every switch, the activity line and every pick, and the ba
   assert.equal(AGENT_LINE_SETTING, 'agents.line');
   assert.match(read('../index.html'), /id="ws-look" title="How the list looks"/);
 });
+
+test('Settings › Layout lists the sidebar flash and the workspace highlight under Animations', () => {
+  const animations = LAYOUT.html().split('<h4>Animations</h4>')[1].split('</section>')[0];
+  for (const key of ['interface.sidebarFlash', 'interface.workspaceMark']) assert.ok(animations.includes(`data-setting="${key}"`), key);
+});

@@ -42,7 +42,10 @@ const LAYOUT = {
       pictureChoice('interface.tabMark', [[tabMark.line, 'Line'], [tabMark.outline, 'Outline'], [tabMark.joined, 'Joined'], [tabMark.soft, 'Soft']]), { stack: true, keywords: 'tab tabs shown active selected accent line outline border joined soft' }))
     + group('Animations',
       row('Panel animations', 'Terminals slide into their new size when one closes or opens, or a panel docks.', toggle('interface.layoutAnimation'), { keywords: 'animation animate resize resizing slide motion transition close split panel dock' })
-      + row(LOOK_SWITCH.animation[1], 'The new workspace grows into place while the one you left fades.', lookToggle('animation'), { keywords: 'workspace switch change animation transition motion effect zoom' }))
+      + row(LOOK_SWITCH.animation[1], 'The new workspace grows into place while the one you left fades.', lookToggle('animation'), { keywords: 'workspace switch change animation transition motion effect zoom' })
+      + row('Flash on sidebar click', 'The terminal you pick in the sidebar flashes once.', toggle('interface.sidebarFlash'), { keywords: 'flash blink highlight focus find click select terminal sidebar' })
+      + row(LOOK_PICK.workspaceMark.label, 'How the sidebar marks the open workspace.',
+        LOOK_PICK.workspaceMark.control(), { stack: true, keywords: 'workspace active selected current open highlight accent soft name color colour normal plain bold sidebar' }))
     + group('Workspaces',
       row(LOOK_SWITCH.dots[1], 'Each workspace’s colour, in the sidebar, menus and dock.', lookToggle('dots'), { keywords: 'workspace color colour dot square sidebar dock minimal' })
       + row(LOOK_SWITCH.names[1], 'Each workspace’s name in its colour, in the sidebar.', lookToggle('names'), { keywords: 'workspace color colour name text sidebar' })
@@ -50,9 +53,6 @@ const LAYOUT = {
       + row(LOOK_SWITCH.slider[1], 'The sidebar shows the open workspace, with arrows to the next one and to other computers.', lookToggle('slider'), { keywords: 'workspace slider sliders arrows one at a time computer sidebar carousel' })
       + row(LOOK_PICK.sidebarMark.label, 'How the sidebar marks the terminal you’re in.',
         LOOK_PICK.sidebarMark.control(), { stack: true, keywords: 'workspace terminal active selected current focused highlight accent background sidebar bar block row' })
-      + row('Flash on sidebar click', 'The terminal you pick in the sidebar flashes once.', toggle('interface.sidebarFlash'), { keywords: 'flash blink highlight focus find click select terminal sidebar' })
-      + row(LOOK_PICK.workspaceMark.label, 'How the sidebar marks the open workspace.',
-        LOOK_PICK.workspaceMark.control(), { stack: true, keywords: 'workspace active selected current open highlight accent soft name color colour normal plain bold sidebar' })
       + row(LOOK_PICK.pulls.label, 'Where the sidebar shows a branch’s pull request, with its checks and review.',
         LOOK_PICK.pulls.control(), { keywords: 'pull request pr github checks ci review status merge branch sidebar number line' })
       + row(LOOK_PICK.closed.label, 'How many the sidebar lists. Show all opens the rest in search.',
