@@ -7,7 +7,7 @@ import { mac } from './host.js';
 import { state, activeWs, isAway, tabsOf } from './store.js';
 import { focusTab, focusedTab, isCovered, restoreFocus, emptyPlace, TAB_HIDDEN } from './panes.js';
 import { DIRECTION, nearestOn, windowOn, farWindow, edgeBox } from './focusrules.js';
-import { flashPicked } from './arrived.js';
+import { flashPicked, flashPickedTab } from './arrived.js';
 import { panelsShown, panelOf, selectPanel, enterPanel, noteUsed, usesKey } from './panelplaces.js';
 import { inEachDocument, windowsOnScreen, focusWindow, focusMainWindow } from './windows.js';
 
@@ -39,7 +39,7 @@ const paneOf = tab => /** @type {TabView} */ (tab.view).el;
  */
 function goTo(tab) {
   focusTab(tab);
-  flashPicked(tab.view?.el);
+  flashPickedTab(tab);
   return true;
 }
 

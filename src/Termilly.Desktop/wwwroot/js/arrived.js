@@ -4,7 +4,8 @@
 // Alt+arrows go to, when the setting is on.
 
 import { focusTab } from './panes.js';
-import { state } from './store.js';
+import { state, wsById } from './store.js';
+import { isFocusView } from './workspaceview.js';
 
 /** The flash laid over the pane (panes.css). */
 const ARRIVED_CLASS = 'pane-arrived';
@@ -23,15 +24,17 @@ export function arriveAt(tab) {
 }
 
 /**
- * Flashes the pane of a terminal just picked in the sidebar (Settings, "Flash on sidebar click").
+ * Flashes the pane of a terminal just picked in the sidebar or with Alt+arrows (Settings, "Flash on sidebar click").
+ * Not in Focus: the one terminal it shows is the one picked, so there's nothing to find.
  * @param {Tab | undefined} tab
  */
-export function flashFromSidebar(tab) {
-  flashPicked(tab?.view?.el);
+export function flashPickedTab(tab) {
+  if (!tab || (!tab.detached && isFocusView(wsById(tab.wsId)))) return;
+  flashPicked(tab.view?.el);
 }
 
 /**
- * The same for what was picked from the keyboard (js/panelfocus.js): a pane or a panel.
+ * The same for what was picked from the keyboard (js/panelfocus.js): a panel.
  * @param {HTMLElement | undefined} el
  */
 export function flashPicked(el) {

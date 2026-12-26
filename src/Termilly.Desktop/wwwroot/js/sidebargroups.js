@@ -8,7 +8,7 @@ import { escapeHtml, ICONS } from './ui.js';
 import { SEPARATOR, showMenu } from './popups.js';
 import { targetOf } from './dom.js';
 import { focusTab } from './panes.js';
-import { flashFromSidebar } from './arrived.js';
+import { flashPickedTab } from './arrived.js';
 import { openSchedules } from './scheduleswindow.js';
 import { runNow } from './schedules.js';
 import { GIT_TAB } from './gitwindowstate.js';
@@ -114,7 +114,7 @@ export function onGroupClick(e) {
   if (fold) setGroups(withFolded(groups(), fold));
   else if (tab) {
     focusTab(state.tabs.get(tab));
-    flashFromSidebar(state.tabs.get(tab));
+    flashPickedTab(state.tabs.get(tab));
   }
   else if (question) emit(EVENTS.openInbox, { question });
   else if (schedule) openSchedules({ scheduleId: schedule });
