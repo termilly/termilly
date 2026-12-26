@@ -84,6 +84,15 @@ export function setUp(settings, { main = { side: 'top' }, terminal = { side: 'to
   initToolbar();
 }
 
+const logo = () => made.find((/** @type {any} */ el) => el.className === 'titlebar-icon');
+/** Whether the toolbar the logo opens is open. */
+export const isOpen = () => page.body.dataset.titlebar === 'down';
+/** Opens it from the logo, not open yet. */
+export function openFromLogo() {
+  if (isOpen()) logo().dispatch('click', { detail: 1 });
+  logo().dispatch('click', { detail: 1 });
+}
+
 /** Where the groups are kept, and in which order. */
 export const kept = () => structuredClone({ main: state.toolbar, terminal: state.toolPlaces.terminal, order: state.toolOrder });
 

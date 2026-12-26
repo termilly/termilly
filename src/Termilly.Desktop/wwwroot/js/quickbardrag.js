@@ -33,6 +33,8 @@ let ghost = null;
  * @type {Box | null}
  */
 let offeredAt = null;
+/** Where the row was as the drag began, and is again while a button is over it. @type {Box | null} */
+let rowAtStart = null;
 
 /** The row on screen: the sidebar's, or the rail's while it's closed. */
 const shownRow = () => (state.sidebar.open ? strip : railStrip);
@@ -62,16 +64,20 @@ function uncovered({ left, top, right, bottom }, over) {
 }
 
 /**
- * Whether the pointer is on or near what an open form of the toolbar leaves in sight of the row, and not on the form: as
- * it is now, and as it was with the dragged group in it, which is back in it while its button is over the row.
+ * What covers the row: an open form of the toolbar as it is now, and as it was with the dragged group in it, which is
+ * back in it while its button is over the row.
+ * @param {Box | null} [form]
+ */
+const formsOver = form => [formBox(), form ?? null].filter(box => !!box);
+
+/** The parts of the row those leave in sight. @param {Box} row @param {Box | null} [form] */
+const shownOf = (row, form) => formsOver(form).reduce((parts, box) => parts.flatMap(part => uncovered(part, box)), [row]);
+
+/**
+ * Whether the pointer is on or near what's in sight of the row, and not on a form.
  * @param {Box} row @param {number} x @param {number} y @param {Box | null} [form]
  */
-function isOnShown(row, x, y, form) {
-  const over = [formBox(), form ?? null].filter(box => !!box);
-  if (over.some(box => isInside(box, x, y))) return false;
-  const shown = over.reduce((parts, box) => parts.flatMap(part => uncovered(part, box)), [row]);
-  return shown.some(part => isNear(part, x, y));
-}
+const isOnShown = (row, x, y, form) => !formsOver(form).some(box => isInside(box, x, y)) && shownOf(row, form).some(part => isNear(part, x, y));
 
 /**
  * Whether a title bar button dragged there goes into the row: on it where it's in sight, and not so near the window's edge
@@ -83,6 +89,8 @@ function isOnShown(row, x, y, form) {
  */
 function dropsIn(row, x, y, form) {
   if (x <= DOCK_BAND_PX || y >= globalThis.innerHeight - DOCK_BAND_PX) return false;
+  // A dock can move a covered row into sight, but the group going back takes it out again.
+  if (rowAtStart && !shownOf(rowAtStart, form).length) return false;
   return (onRow(row, x, y) && isOnShown(row.getBoundingClientRect(), x, y, form)) || (!!offeredAt && isOnShown(offeredAt, x, y, form));
 }
 
@@ -126,6 +134,7 @@ function endDrop() {
 setButtonMenu(quickBarItemFor);
 
 setButtonDrop({
+  start() { rowAtStart = formBox() && shownRow().getBoundingClientRect(); },
   over(button, x, y, form) {
     const row = shownRow();
     const key = toolKey(button);

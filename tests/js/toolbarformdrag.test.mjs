@@ -1,10 +1,10 @@
 // Tests for dragging the title bar's buttons while the logo opens them as tiles, a drawer or a panel
 // (src/Termilly.Desktop/wwwroot/js/toolbardrag.js, quickbardrag.js): out of the form, back into it, and in over it.
 // Run with: node --test tests/js/toolbarformdrag.test.mjs
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { made } from './domstub.mjs';
-import { boxOf, formOrder, groups, hold, inForm, kept, screen, setUp, state, WINDOW } from './dragpage.mjs';
+import { boxOf, formOrder, groups, hold, inForm, isOpen, kept, openFromLogo, screen, setUp, state, WINDOW } from './dragpage.mjs';
 
 const PANEL = { toolbarForm: 'panel' }, TILES = { toolbarForm: 'tiles' }, DRAWER = { toolbarForm: 'drawer' };
 const panelBox = boxOf(0, 0, 280, WINDOW.height);
@@ -142,6 +142,38 @@ test('a place the Quick bar offers stays offered when the group going back moves
     held = hold(groups.main, 0);
     held.along([600, 795], [x, 665], [x, 640]);
     assert.deepEqual([kept().main.side, state.quickBar.length], ['bottom', 1]);
+  }
+});
+
+test('a row the form covers once the group is back takes no drop where a dock moved it into sight', () => {
+  // A dock on the left takes room beside the sidebar.
+  const aside = 36;
+  for (const main of [{ side: 'top' }, { side: 'right', at: 0.2 }]) {
+    setUp(PANEL, { main });
+    screen.form = () => panelBox;
+    screen.row = () => boxOf(27 + (state.toolbar.side === 'left' ? aside : 0), 400, 234, 30);
+    const held = hold(groups.main, 0);
+    held.move(10, 400);
+    assert.equal(kept().main.side, 'left');
+    for (const x of [290, 291]) {
+      held.move(x, 415);
+      assert.deepEqual([kept().main.side, inForm(groups.main)], ['left', false], `at ${x}`);
+    }
+    held.up(291, 415);
+    assert.deepEqual([kept().main.side, state.quickBar.length], ['left', 0]);
+  }
+});
+
+test('a form the logo opened goes once a group is dragged out of it, at once when it covers where that went', () => {
+  const HIDE_AFTER_MS = 700;
+  for (const [to, side, stays] of /** @type {[number[], string, boolean][]} */ ([[[4, 400], 'left', false], [[100, 796], 'bottom', false], [RIGHT, 'right', true]])) {
+    setUp(PANEL);
+    screen.form = () => panelBox;
+    openFromLogo();
+    hold(groups.main, 0).along(to);
+    assert.deepEqual([kept().main.side, isOpen()], [side, stays], side);
+    mock.timers.tick(HIDE_AFTER_MS);
+    assert.equal(isOpen(), false, side);
   }
 });
 

@@ -7,7 +7,7 @@ import { state, persist } from './store.js';
 import { closeAll } from './popups.js';
 import { holdTitleBar, TITLEBAR_HOLD } from './titlebarhold.js';
 import { bars, barsIn, put, sequence, slide, track, isHosted, hasForm, isInForm, formBox } from './toolbar.js';
-import { find, targetOf, isAcross, nearestEdge, edgeAt, isInside, swallowNextClick, DOCK_BAND_PX, DOCK_SIDE } from './dom.js';
+import { find, targetOf, isAcross, nearestEdge, edgeAt, isInside, overlaps, swallowNextClick, DOCK_BAND_PX, DOCK_SIDE } from './dom.js';
 import { BESIDE, fraction, placeOf, sameSpot, passing, besideIn, lastIn, pastAt } from './barplace.js';
 
 /** @typedef {import('./toolbar.js').Bar} Bar */
@@ -31,11 +31,22 @@ const DRAG_START_PX = 5;
  * @typedef {(button: HTMLElement, x: number, y: number, form?: Box | null) => T} AtPointer
  * @template T
  */
-/** @typedef {{ over: AtPointer<boolean>, drop: AtPointer<void>, leave: () => void }} ButtonDrop */
+/** `start` comes first, with everything where it was. @typedef {{ start: () => void, over: AtPointer<boolean>, drop: AtPointer<void>, leave: () => void }} ButtonDrop */
 /** @type {ButtonDrop | null} */
 let buttonDrop = null;
 /** Lets a dragged button be dropped somewhere of its own. @param {ButtonDrop} drop */
 export const setButtonDrop = drop => { buttonDrop = drop; };
+
+/** @type {(isCovered: boolean) => void} */
+let dragEnded = () => {};
+/** Calls `fn` when a drag has ended, with whether an open form covers where the group went. @param {typeof dragEnded} fn */
+export const onDragEnded = fn => { dragEnded = fn; };
+
+/** Whether an open form covers a docked group, or some of it. @param {Bar} bar */
+function isUnderForm(bar) {
+  const form = formBox();
+  return !!form && !isInForm(bar) && overlaps(form, bar.el.getBoundingClientRect());
+}
 
 /** The body's class while a group is dragged, and the dragged group's (app.css). */
 const MOVING = 'moving-bar';
@@ -194,6 +205,7 @@ function dragGroup(bar, e) {
       // Captured by the page, not the group: the group leaves its place in the page as it changes edge.
       body.setPointerCapture(e.pointerId);
       body.classList.add(MOVING);
+      buttonDrop?.start();
       holdTitleBar(TITLEBAR_HOLD.drag, true);
       bar.el.classList.add(DRAGGED);
       closeAll();
@@ -218,6 +230,7 @@ function dragGroup(bar, e) {
     bar.el.classList.remove(DRAGGED);
     swallowNextClick();
     persist();
+    dragEnded(isUnderForm(bar));
   };
   window.addEventListener('pointermove', move);
   window.addEventListener('pointerup', up);

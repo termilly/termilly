@@ -17,6 +17,7 @@ import { mac, send } from './host.js';
 import { MAC_LIGHTS } from './macwindow.js';
 import { onTitleBarIcon, inTitleBarIcon, focusTitleBarIcon, markTitleBarIcon, openUnderIcon, leaveIcon } from './titlebaricon.js';
 import { formNow, standAs, readyForm } from './toolbarform.js';
+import { onDragEnded } from './toolbardrag.js';
 import { PAGE } from './protocol.js';
 import { SETTING_VALUES, WINDOW_ACTION } from './constants.js';
 
@@ -176,11 +177,18 @@ onTitleBarIcon(byKeys => {
   show();
   if (byKeys) [.../** @type {NodeListOf<HTMLElement>} */ (titlebar.querySelectorAll(BUTTON))].find(b => canFocus(b) && !inTitleBarIcon(b))?.focus();
 });
-// Something in it used, it goes as it does in the other styles: once the pointer and the menu are gone.
-titlebar.addEventListener('click', e => {
-  if (!opened || !targetOf(e).closest(BUTTON)) return;
+/** Something in it used, it goes as it does in the other styles: once the pointer and the menu are gone. */
+function used() {
+  if (!opened) return;
   opened = false;
   hideSoon();
+}
+titlebar.addEventListener('click', e => { if (targetOf(e).closest(BUTTON)) used(); });
+// A drag's click never comes. A form goes at once when it's over the group just docked; the bar stays, as small as it is.
+onDragEnded(isCovered => {
+  if (!body.dataset.toolbarForm) return;
+  if (isCovered) close();
+  else used();
 });
 // Before the terminal hears it, where Esc would stop an agent. A menu or the search over the bar has its own Esc.
 window.addEventListener('keydown', e => {

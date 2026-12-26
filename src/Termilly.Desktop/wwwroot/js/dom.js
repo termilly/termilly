@@ -277,6 +277,9 @@ export const barSideOf = el => /** @type {HTMLElement | null} */ (el.closest(TOO
 /** Whether a point is on a box. @param {Box} box @param {number} x @param {number} y */
 export const isInside = (box, x, y) => x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
 
+/** Whether two boxes have some of the page in common. @param {Box} a @param {Box} b */
+export const overlaps = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+
 /**
  * The edge of `area` a point is nearest, if it's within `band` of it; null in the middle or outside.
  * @param {Box} area

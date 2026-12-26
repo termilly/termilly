@@ -6,6 +6,9 @@ import { mock } from 'node:test';
 
 // Timers the panels start must not keep the test running.
 mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+// A page's timer with no delay is due at once; the test clock's never would be, and would hold up those after it.
+const { setTimeout: mocked } = globalThis;
+globalThis.setTimeout = /** @type {any} */ ((/** @type {() => void} */ fn, ms = 0, /** @type {any[]} */ ...args) => mocked(fn, ms, ...args));
 
 /** The module a call came from, by its file name (the elements a module makes carry it). */
 const originOf = () => /** @type {string} */ (new Error().stack?.split('\n').slice(2).map(l => /\/js\/([\w-]+\.js)/.exec(l)?.[1]).find(Boolean) ?? '');

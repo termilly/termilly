@@ -1,9 +1,9 @@
 // Tests for dragging the title bar's buttons from edge to edge (src/Termilly.Desktop/wwwroot/js/toolbardrag.js) in a title
 // bar that stays and in the bar the logo opens, where nothing but the edges and the Quick bar's row takes a group.
 // Run with: node --test tests/js/toolbardrag.test.mjs
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { boxOf, groups, hold, kept, screen, setUp, state } from './dragpage.mjs';
+import { boxOf, groups, hold, isOpen, kept, openFromLogo, screen, setUp, state } from './dragpage.mjs';
 
 const STYLES = Object.entries({ stays: { hideTitleBar: false }, bar: {} });
 const round = (/** @type {number} */ n) => Math.round(n * 1000) / 1000;
@@ -69,6 +69,14 @@ test('a group let go is where the last move put it', () => {
     held.up(100, 97);
     assert.equal(kept().main.side, 'left', name);
   }
+});
+
+test('the bar the logo opened stays as a group is dragged out of it', () => {
+  setUp({});
+  openFromLogo();
+  hold(groups.main, 0).along([1190, 300]);
+  mock.timers.tick(5000);
+  assert.deepEqual([kept().main.side, isOpen()], ['right', true]);
 });
 
 test('a drag the system ends leaves the group where it was dragged, and pins nothing', () => {
