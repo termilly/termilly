@@ -57,7 +57,9 @@ const chatThere = () => !find(panel, `[data-thp-tab="${CHAT_TAB.id}"]`).hidden;
 function refreshTabs() {
   const there = tabsFor(TABS);
   for (const t of TABS) find(panel, `[data-thp-tab="${t.id}"]`).hidden = !there.includes(t);
-  show(tabToShow(TABS, view.tab));
+  const tab = tabToShow(TABS, view.tab);
+  // The one on screen is left as it is: drawn again, the Theme tab would take the keyboard from its search box.
+  if (tab !== view.tab || tab === CHAT_TAB) show(tab);
 }
 
 function place() {
@@ -76,6 +78,7 @@ export function toggleThemePicker(button, side) {
   for (const t of TABS) t.opened();
   panel.hidden = false;
   refreshTabs();
+  show(view.tab);
   place();
 }
 
@@ -114,5 +117,5 @@ panel.addEventListener('keydown', e => {
 });
 on(EVENTS.settings, () => { if (!panel.hidden) view.tab.settingsChanged(); });
 // Another terminal in use, or its agent started or ended: only the Chat style tab comes or goes with it.
-for (const event of [EVENTS.focus, EVENTS.agent, EVENTS.tab]) on(event, () => { if (!panel.hidden && (view.tab === CHAT_TAB || CHAT_TAB.available?.() !== chatThere())) refreshTabs(); });
+for (const event of [EVENTS.focus, EVENTS.agent, EVENTS.tab, EVENTS.workspaces]) on(event, () => { if (!panel.hidden && (view.tab === CHAT_TAB || CHAT_TAB.available?.() !== chatThere())) refreshTabs(); });
 addEventListener('resize', () => { if (!panel.hidden) place(); });
