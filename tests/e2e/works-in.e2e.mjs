@@ -108,7 +108,7 @@ async function startCodex() {
   });
   // The shim asks Codex its version first, which the fake answers as an agent would: the agent is the start after it.
   await until(async () => (await started()) > before, 'Codex itself started');
-  await app.click('.pane.focused .view-btn:not([hidden])');
+  await app.click('.pane.focused [data-pin="view"]');
   await until(() => app.eval(() => [...globalThis.document.querySelectorAll('.context-menu .menu-row')].some(r => r.textContent.trim().startsWith('Chat'))), 'the view menu');
   await app.eval(() => [...globalThis.document.querySelectorAll('.context-menu .menu-row')].find(r => r.textContent.trim().startsWith('Chat')).click());
   await app.waitFor('.pane.focused .compact-view:not([hidden]) .cv-input:not([readonly])');
@@ -184,7 +184,7 @@ step('the terminal says where it works: on its row, in its title bar and on the 
 });
 
 step('an agent in a worktree only names its branch: nothing to pick', async () => {
-  await app.click('.pane.focused .view-btn:not([hidden])');
+  await app.click('.pane.focused [data-pin="view"]');
   await until(() => app.eval(() => [...globalThis.document.querySelectorAll('.context-menu .menu-row')].some(r => r.textContent.trim().startsWith('Chat'))), 'the view menu');
   await app.eval(() => [...globalThis.document.querySelectorAll('.context-menu .menu-row')].find(r => r.textContent.trim().startsWith('Chat')).click());
   await until(async () => (await where())?.fixed === true, 'the button, fixed');

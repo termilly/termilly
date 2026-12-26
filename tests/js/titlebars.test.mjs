@@ -31,14 +31,17 @@ test('Snippets and Schedules add with a + button named in its tooltip, not words
   assert.match(read('js/scheduleswindow.js'), /class="pane-btn" data-sch="\$\{ACTION\.add\}" title="New schedule">\$\{ICONS\.plus\}/);
 });
 
-test('a terminal\'s bar has Open in a window, then Hide, before its close, after a line', () => {
-  assert.match(read('js/header.js'), /<i class="pane-sep"><\/i>\s*<button class="pane-btn detach-btn"[^>]*>\$\{ICONS\.terminalDetach\}<\/button>\s*<button class="pane-btn aside-btn"[^>]*>\$\{ICONS\.terminalAside\}<\/button>\s*<button class="pane-btn close-btn"/);
+test('a terminal\'s bar has only Stop, what is pinned and its close; the name\'s arrow opens the menu', () => {
+  const header = read('js/header.js');
+  assert.match(header, /agent-stop-btn"[^\n]*\n\s*\$\{PINS_HTML\}\n\s*<button class="pane-btn close-btn"/);
+  assert.match(header, /<span class="pane-name"><\/span>\$\{menuButtonHtml\('Terminal menu'\)\}/);
+  assert.match(read('js/todopanel.js'), /<span class="files-tools">\s*\$\{PINS_HTML\}\s*<button class="pane-btn" data-td="\$\{ACTION\.close\}"/);
 });
 
 test('in a window, the window\'s buttons start with the one line, and the tools\' own line goes', () => {
   const js = read('js/windows.js');
   assert.ok(js.indexOf('controls.append(separator)') < js.indexOf('controls.append(pinButton('), 'the line comes before the pin');
-  assert.match(read('css/windows.css'), /body\.detached-window :is\(\.files-head \.np-sep, \.pane-header \.pane-sep, \.pane-header \.detach-btn\) \{ display: none; \}/);
+  assert.match(read('css/windows.css'), /body\.detached-window \.files-head \.np-sep \{ display: none; \}/);
 });
 
 test('Return is Open in a window\'s frame with its arrow coming back in', async () => {
@@ -73,7 +76,7 @@ test('Draft outlines and pixel icons share the 16px title bar grid', async () =>
   const { ICONS } = await import(new URL('js/ui.js', root).href);
   const { PIXEL_ICON_CLASS } = await import(new URL('js/pixelicon.js', root).href);
   const pixel = ['more', 'setAside', 'stopSquare', 'todo', 'tag', 'detach', 'attach', 'closeWindow'];
-  const draft = ['prompts', 'terminalDetach', 'terminalAside', 'terminalClose', 'viewMinimal', 'viewDetailed', 'viewCustom', 'viewCompact', 'viewFull'];
+  const draft = ['prompts', 'terminalClose', 'viewMinimal', 'viewDetailed', 'viewCustom', 'viewCompact', 'viewFull'];
   for (const name of draft) {
     assert.match(ICONS[name], /class="draft-icon" viewBox="0 0 16 16"/, name);
     assert.match(ICONS[name], /stroke-width="1" stroke-linecap="square"/, name);

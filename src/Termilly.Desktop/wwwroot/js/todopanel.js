@@ -8,7 +8,7 @@
 import { PAGE, HOST } from './protocol.js';
 import { send, onHost } from './host.js';
 import { state, on, emit, persist, newId, wsById, tabsOf, tabTitle, shellTitle, EVENTS } from './store.js';
-import { focusTab } from './panes.js';
+import { DETACH_LABEL, focusTab } from './panes.js';
 import { addPanel } from './panelplaces.js';
 import {
   AGENT_COMMAND, agentWorking, folderOfList as folderOf, implementPlace, cantImplement, offersImplement, implementing, ALREADY_IMPLEMENTING, isOnGitHub, checkRepo, keepIssue,
@@ -42,6 +42,7 @@ import { linkedHtml, LINK, LINK_SELECTOR } from './todotext.js';
 import { wireDrops } from './tododrop.js';
 import { escapeHtml, cssColor, tabBadgeHtml, badgeHtml, ICONS } from './ui.js';
 import { byId, find, targetOf, WORKSPACE_ID, DOCK_GRIP, PANEL_HEAD, DOCK_AWAY, TASK_DRAG, MOVE_EFFECT } from './dom.js';
+import { DETACH_ENTRY, PIN_PLACE, PINS, PINS_HTML, menuButtonHtml, drawPins, wirePins, wireTitleMenu, withPins } from './titlepins.js';
 import { showMenu, openPopover, closePopover, isOpen, closeAll, SEPARATOR } from './popups.js';
 import { showToast, toastHere, TOAST, UNDO } from './toasts.js';
 import { setNote } from './notes.js';
@@ -97,12 +98,12 @@ const ISSUE_BODY = '.td-issue-body';
 const WINDOW_KEY = 'todo';
 /** What its controls do (data-td). */
 const ACTION = Object.freeze({
-  pick: 'pick', note: 'note', pin: 'pin', detach: 'detach', close: 'close', fold: 'fold', tag: 'tag', more: 'more',
-  label: 'label', create: 'create', backToList: 'backToList', pickTags: 'pickTags', dropTag: 'dropTag', manageTags: 'manageTags',
+  pick: 'pick', pin: 'pin', close: 'close', fold: 'fold', tag: 'tag', more: 'more',
+  label: 'label', create: 'create', backToList: 'backToList', pickTags: 'pickTags', dropTag: 'dropTag',
   dropAddTag: 'dropAddTag',
   implement: 'implement', issue: 'issue', openIssue: 'openIssue', status: 'status', agentTerminal: 'agentTerminal', accept: 'accept', reopen: 'reopen', round: 'round',
   edit: 'edit', remove: 'remove', openPage: 'openPage', stopRun: 'stopRun', scope: 'scope', clearSearch: 'clearSearch', searchToggle: 'searchToggle',
-  changes: 'changes', allow: 'allow', allowAll: 'allowAll', deny: 'deny', filter: 'filter', foldActive: 'foldActive', clearActive: 'clearActive', clearDone: 'clearDone', settings: 'settings',
+  changes: 'changes', allow: 'allow', allowAll: 'allowAll', deny: 'deny', filter: 'filter', foldActive: 'foldActive', clearActive: 'clearActive', clearDone: 'clearDone',
   implementAll: 'implementAll', openTeamRun: 'openTeamRun', startWaiting: 'startWaiting', dontStart: 'dontStart',
 });
 /** What changes a task: refused while a team run holds it (js/todolock.js). */
@@ -132,14 +133,10 @@ panel.innerHTML = `
   <div class="${DOCK_GRIP}" title="Drag to resize"></div>
   <div class="files-head">
     <span class="title-icon td-icon"></span>
-    <span class="files-title">${NAME}</span>
+    <span class="title-menu"><span class="files-title">${NAME}</span>${menuButtonHtml('To do menu')}</span>
     <button class="td-pick" data-td="${ACTION.pick}" title="Pick a list"><span class="td-pick-icon"></span><span class="td-pick-name"></span><span class="td-pick-sub"></span>${ICONS.chevronDown}</button>
     <span class="files-tools">
-      <button class="pane-btn td-note-btn" data-td="${ACTION.note}" title="Show or hide this list’s note" hidden>${ICONS.note}</button>
-      <button class="pane-btn" data-td="${ACTION.manageTags}" title="Manage tags">${ICONS.tag}</button>
-      <button class="pane-btn" data-td="${ACTION.settings}" title="To do settings" aria-haspopup="menu">${ICONS.settings}</button>
-      <span class="np-sep"></span>
-      <button class="pane-btn" data-td="${ACTION.detach}" title="Detach to a window">${ICONS.detach}</button>
+      ${PINS_HTML}
       <button class="pane-btn" data-td="${ACTION.close}" title="Close (Ctrl+Shift+K)">${ICONS.closeWindow}</button>
     </span>
   </div>
@@ -173,7 +170,7 @@ const pickIcon = find(panel, '.td-pick-icon');
 const pickName = find(panel, '.td-pick-name');
 const pickSub = find(panel, '.td-pick-sub');
 const view = find(panel, '.td-view');
-const noteButton = find(panel, '.td-note-btn');
+const pinsEl = find(panel, PINS);
 const noteBox = find(panel, '.td-note');
 const noteArea = /** @type {HTMLTextAreaElement} */ (find(panel, '.td-note-text'));
 const pinButton = find(panel, '.td-pin');
@@ -600,7 +597,6 @@ function fitNote() {
 
 /** @param {TodoList} list */
 function renderNote(list) {
-  noteButton.hidden = !list.note;
   noteBox.hidden = hidingNote || (!list.note && !writingNote);
   pinButton.setAttribute('aria-pressed', String(list.pinned));
   // The text being typed stays as it is: a save comes back here.
@@ -657,13 +653,13 @@ function render() {
     pickSub.textContent = '';
     pickIcon.innerHTML = '';
     listEl.innerHTML = '';
-    noteButton.hidden = true;
     selected.clear();
     return;
   }
   showPick(list);
   addField.placeholder = `Add a task to ${list.name}`;
   renderNote(list);
+  showPins();
   const tags = tagsIn(list.tasks);
   picked = picked.filter(t => tags.some(([tag]) => tag === t));
   keepSelectedShown(list);
@@ -813,12 +809,16 @@ addPanel({ el: panel, focusFirst: focusPanel });
 
 /** Its handle in a window of its own on Linux: its title, dragged back into the main window (js/panes.js). */
 const HANDLE = '.files-title';
+/** Its title and the arrow after it: a click there opens its menu. */
+const TITLE_MENU = '.title-menu';
+const titleMenu = find(panel, TITLE_MENU);
 
 const dock = dockPanel({
   panel, head, key: WINDOW_KEY, name: NAME, icon: /** @type {Element} */ (button.firstElementChild).outerHTML, handle: HANDLE,
   dockVar: TODO_DOCK, inside: NOTEPAD_DOCK, beside: NOTEPAD_DOCK, stored: () => state.todo, button, showCount, show, render, focus: () => revealFocus.focus(),
   resized: () => {
     if (isWide() !== panel.classList.contains(WIDE)) render();
+    else showPins(); // Detach goes from the menu in a window of its own
     page.fit();
   },
 });
@@ -1507,31 +1507,45 @@ const implementWithItems = () => [
 }));
 
 /**
- * To do's settings, under its header's button: each is ticked while it's on.
- * @param {HTMLElement} at
+ * To do's menu, under its title: the note, its settings (each ticked while it's on), the tags and its own window.
+ * @returns {import('./popups.js').MenuEntry[]}
  */
-function settingsMenu(at) {
-  showMenu([
+function menuEntries() {
+  const list = shown();
+  return [
+    ...(list?.note ? [{ id: 'note', label: 'Show note', icon: ICONS.note, checked: !noteBox.hidden, action: toggleNote }] : []),
     {
-      label: 'Always notify', checked: !!state.todo.alwaysNotify,
+      id: 'alwaysNotify', label: 'Always notify', checked: !!state.todo.alwaysNotify,
       title: 'When a task waits for review, needs you or its Silent run fails: a desktop notification, and the phones, even while you’re at the PC',
       action: () => {
         state.todo.alwaysNotify = !state.todo.alwaysNotify;
         persist();
+        showPins();
       },
     },
-    { label: 'Implement with', submenu: implementWithItems },
+    { id: 'implementWith', label: 'Implement with', submenu: implementWithItems },
     {
-      label: 'Allow all in Silent runs', checked: !!state.todo.allowAll,
+      id: 'allowAll', label: 'Allow all in Silent runs', checked: !!state.todo.allowAll,
       title: 'Claude Code working silently gets whatever it asks for, without waiting for Allow',
       action: () => {
         state.todo.allowAll = !state.todo.allowAll;
         persist();
+        showPins();
         if (state.todo.allowAll) allowWaiting();
       },
     },
-  ], at);
+    SEPARATOR,
+    { id: 'manageTags', label: 'Manage tags', icon: ICONS.tag, action: (at = titleMenu) => openTagManager(at, retagged) },
+    // In a window of its own, Return in its title bar docks it again.
+    ...(panel.ownerDocument === document ? [{ id: DETACH_ENTRY, label: DETACH_LABEL, icon: ICONS.detach, action: () => dock.detach() }] : []),
+  ];
 }
+
+wireTitleMenu(head, TITLE_MENU, at => showMenu(withPins(PIN_PLACE.todo, menuEntries()), at));
+wirePins(pinsEl, menuEntries);
+/** The buttons pinned from its menu (js/titlepins.js). */
+const showPins = () => drawPins(PIN_PLACE.todo, pinsEl, menuEntries);
+on(EVENTS.titlePins, (/** @type {Tab | undefined} */ tab) => { if (!tab) showPins(); });
 
 /**
  * Deletes a task, with Undo. One running out of sight is stopped first.
@@ -1973,14 +1987,11 @@ function searchAct(control) {
 function panelAct(control) {
   switch (control.dataset.td) {
     case ACTION.pick: return pickList(control);
-    case ACTION.note: return toggleNote();
     case ACTION.pin: {
       const list = shown();
       if (list) setNote(list.ref.kind, noteTarget(list.ref), noteArea.value.trim(), !list.pinned);
       return render();
     }
-    case ACTION.settings: return settingsMenu(control);
-    case ACTION.detach: return void dock.detach();
     case ACTION.close: return dock.hide();
     case ACTION.fold:
       state.todo.showDone = !state.todo.showDone;
@@ -2003,7 +2014,6 @@ function panelAct(control) {
     case ACTION.tag: return filterBy(/** @type {string} */ (control.dataset.tag));
     case PAGE_ACTION.back: return leavePage();
     case ACTION.pickTags: return pickTags(control);
-    case ACTION.manageTags: return openTagManager(control, retagged);
     case ACTION.dropTag: return togglePageTag(/** @type {string} */ (control.dataset.tag));
     case ACTION.dropAddTag: return dropAddTag(/** @type {string} */ (control.dataset.tag));
     default: return issueAct(control);

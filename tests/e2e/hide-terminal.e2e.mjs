@@ -30,11 +30,10 @@ test('a hidden terminal stays in its place in the list, dimmed with an eye, and 
 
     await app.eval(t => {
       const pane = t.$$('.pane').find(p => p.querySelector('.pane-name')?.textContent === 'two');
-      pane.querySelector('.aside-btn').click();
+      pane.querySelector('.menu-btn').click();
+      t.$$('.context-menu .menu-row').find(r => r.querySelector('.menu-label').textContent === 'Hide').click();
     });
     await until(async () => (await rows(app)).join() === 'one,two (hidden),three', 'two hidden, in its place');
-    assert.equal(await app.eval(t => t.$('.aside-btn').title), 'Hide');
-    assert.equal(await app.eval(t => t.$('.aside-btn').nextElementSibling?.className), 'pane-btn close-btn', 'Hide sits just before Close');
     assert.equal(await app.eval(t => t.$$('.aside-head, .ws-count, .mc-count, .rail-count').length), 0, 'no Set aside group, no counts');
 
     await app.eval(t => t.$$('.tab-row.hidden-tab')[0].click());

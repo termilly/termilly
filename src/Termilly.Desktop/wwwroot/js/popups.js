@@ -19,9 +19,11 @@ import { followsBar, hangAsTab, onBarMoved, unhangTab, watchMenuSize, WINDOW_EDG
  * ticks, the chosen row's tick takes its icon's place, unless it has a `pickHint`: then it keeps its icon and shows that
  * as its hint. `submenu` opens more entries beside it; `panel` opens a popover of its own there, with the options given. `key` picks it while its menu has the focus (a digit, shown as
  * its hint). `more` is what a right-click on it offers, in a menu of its own over this one. `detail` is a line under its
- * label, in smaller text (up to two lines). `heading` makes it a small title over the entries after it, not a choice.
+ * label, in smaller text (up to two lines). `id` names an entry that can be pinned to a title bar (js/titlepins.js), and `pin`
+ * is that pin, at the row's end; pinned, its action gets the button it was run from. `heading` makes it a small title over the entries after it, not a choice.
  * @typedef {{ label: string, icon?: string, hint?: string, checked?: boolean, picked?: boolean, pickHint?: string, danger?: boolean, disabled?: boolean, heading?: boolean,
- *   title?: string, action?: () => unknown, submenu?: () => MenuEntry[], panel?: (row: HTMLElement, options: BesideOptions) => void, key?: string, more?: () => MenuEntry[], detail?: string }} MenuItem
+ *   title?: string, id?: string, pin?: RowPin, action?: (from?: HTMLElement) => unknown, submenu?: () => MenuEntry[], panel?: (row: HTMLElement, options: BesideOptions) => void, key?: string, more?: () => MenuEntry[], detail?: string }} MenuItem
+ * @typedef {{ icon: string, isOn: () => boolean, label: () => string, toggle: () => void }} RowPin a row's pin: whether it's on, what it does now, and doing it
  * @typedef {MenuItem | typeof SEPARATOR} MenuEntry
  * @typedef {{ side: 'right' | 'left', nested: true, onClose: () => void }} BesideOptions how a popover opens beside a menu's row (openPopover)
  */
@@ -350,6 +352,7 @@ export function showMenu(items, anchor, { side = SIDE.below, nested = false, alo
   menu.setAttribute('role', 'menu');
   menu.hidden = true;
   menu.append(...menuEntries(menu, items, ticksAtEnd));
+  menu.classList.toggle('with-pins', items.some(item => item !== SEPARATOR && !!item.pin));
   if (footer) menu.append(footer);
   if (header) menu.prepend(header);
 
@@ -531,8 +534,34 @@ function menuRow(menu, item, ticksAtEnd) {
     button.addEventListener('mouseenter', closeSubmenus);
     button.addEventListener('click', () => pickRow(menu, button, item));
   }
-  if (item.more) wireMore(menu, button, item.more, closeSubmenus);
+  const { pin } = item;
+  if (pin) addPin(button, pin);
+  const more = item.more ?? (pin && (() => [{ label: pin.label(), icon: pin.icon, action: pin.toggle }]));
+  if (more) wireMore(menu, button, more, closeSubmenus);
   return button;
+}
+
+/**
+ * A row's pin, at its end: a click on it pins or unpins and leaves the menu open. The keys have it in the row's own menu.
+ * @param {HTMLElement} row
+ * @param {RowPin} pin
+ */
+function addPin(row, pin) {
+  const el = document.createElement('span');
+  el.className = 'menu-pin';
+  el.innerHTML = pin.icon;
+  const show = () => {
+    el.classList.toggle('on', pin.isOn());
+    el.title = pin.label();
+  };
+  el.addEventListener('click', e => {
+    e.stopPropagation();
+    pin.toggle();
+    show();
+  });
+  show();
+  row.classList.add('pinnable');
+  row.append(el);
 }
 
 /**

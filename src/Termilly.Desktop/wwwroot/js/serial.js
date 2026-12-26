@@ -182,13 +182,13 @@ export function serialMenuItems(tab) {
   const profile = state.profiles.find(p => p.id === tab.profile);
   if (profile?.source !== PROFILE_SOURCE.serial) return [];
   return [
-    { label: 'Send Break', action: () => send(PAGE.serialBreak, { id: tab.id }) },
+    { id: 'serialBreak', label: 'Send Break', action: () => send(PAGE.serialBreak, { id: tab.id }) },
     {
-      label: 'Hex view', checked: !!tab.serial?.hex,
+      id: 'serialHex', label: 'Hex view', checked: !!tab.serial?.hex,
       action: () => { serialOf(tab).hex = !serialOf(tab).hex; send(PAGE.serialHex, { id: tab.id, on: serialOf(tab).hex }); },
     },
     {
-      label: 'Enter sends',
+      id: 'serialEnter', label: 'Enter sends',
       submenu: () => LINE_ENDINGS.map(eol => ({
         label: eol, picked: (tab.serial?.eol ?? savedPort(profile.name).lineEnding) === eol,
         action: () => { serialOf(tab).eol = eol; send(PAGE.serialEol, { id: tab.id, eol }); },

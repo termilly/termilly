@@ -191,7 +191,7 @@ export function agentTaskName(tab, ms) {
  */
 export const taskNameItems = tab => (state.settings.agents.nameByTask && runningAgent(tab) && !tab.team
   ? [{
-    label: 'Name by task', icon: ICONS.rename, checked: !tab.taskNameOff,
+    id: 'nameByTask', label: 'Name by task', icon: ICONS.rename, checked: !tab.taskNameOff,
     action: () => {
       tab.taskNameOff = !tab.taskNameOff || undefined;
       emit(EVENTS.tab, tab);

@@ -36,7 +36,7 @@ function offersAllowEverything(tab) {
  * @returns {import('./popups.js').MenuItem[]}
  */
 export const allowEverythingItems = tab => (offersAllowEverything(tab)
-  ? [{ label: MENU_LABEL, icon: ICONS.unlock, checked: allowsEverything(tab), action: () => setAllowEverything(tab, !allowsEverything(tab)) }]
+  ? [{ id: 'allowEverything', label: MENU_LABEL, icon: ICONS.unlock, checked: allowsEverything(tab), action: () => setAllowEverything(tab, !allowsEverything(tab)) }]
   : []);
 
 /**

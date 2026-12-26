@@ -12,7 +12,7 @@ import { send, onHost } from './host.js';
 import { state, on, emit, runningAgent, runsClaude, persist, agentChanged, EVENTS } from './store.js';
 import { AGENT_STATE, AGENT_KIND, COMPACT_KIND, COMPACT_LIMIT, COMPACT_VERB, CLAUDE_TOOL, HOOK_EVENT, SETTING_VALUES } from './constants.js';
 import { agentKind } from './agentkinds.js';
-import { escapeHtml, ICONS, COPIED } from './ui.js';
+import { escapeHtml, COPIED } from './ui.js';
 import { copyOut } from './textmenu.js';
 import { showMenu, closeAnchoredIn } from './popups.js';
 import { viewMenuItems } from './agentviewmenu.js';
@@ -107,7 +107,7 @@ const SINCE = '[data-since]';
 const COUNT_MS = 1000;
 
 /** The header's view button (header.js has it). */
-export const VIEW_BUTTON = '.view-btn';
+const VIEW_ENTRY = Object.freeze({ id: 'view', label: 'Agent view' });
 
 /** Enter, as a terminal gets it. */
 const ENTER = '\r';
@@ -1980,33 +1980,32 @@ const suggestionOf = tab => (runningAgent(tab) && agentKind(runningAgent(tab)).s
 const shownView = tab => (isCompact(tab) ? pickedView(tab) : VIEW.full);
 
 /**
- * The view picker: the title bar's button, wherever an agent runs, in every view (so it stays in one place when the
- * view changes). It shows the icon of the view on.
+ * The terminal menu's entry for its view, with the icon of the one on, where it has more than one.
+ * @param {Tab} tab
+ * @returns {import('./popups.js').MenuEntry[]}
+ */
+export function viewEntries(tab) {
+  if (!hasCompact(tab)) return [];
+  const shown = VIEWS.find(v => v.view === shownView(tab)) ?? VIEWS[VIEWS.length - 1];
+  return [{ ...VIEW_ENTRY, title: `View: ${shown.label}`, icon: shown.icon, submenu: () => viewItems(tab) }];
+}
+
+/**
+ * Its view changed: the title bar's pinned button shows the icon of the one on.
  * @param {Tab} tab
  */
-export function updateSwitch(tab) {
-  const button = /** @type {HTMLElement | null | undefined} */ (tab.view?.header?.querySelector(VIEW_BUTTON));
-  if (!button) return;
-  button.hidden = !hasCompact(tab);
-  const shown = VIEWS.find(v => v.view === shownView(tab)) ?? VIEWS[VIEWS.length - 1];
-  const html = `${shown.icon}<span class="view-caret">${ICONS.caret}</span>`;
-  if (button.dataset.view !== shown.view) {
-    button.innerHTML = html;
-    button.dataset.view = shown.view;
-    button.title = `View: ${shown.label}`;
-  }
-}
+const updateSwitch = tab => emit(EVENTS.titlePins, tab);
 
 /**
  * The view picker's menu: Chat or Native, how much Chat shows, then its styles, the ones on ticked.
  * @param {Tab} tab
  * @param {HTMLElement} anchor
  */
-export function openViewMenu(tab, anchor) {
-  const items = viewMenuItems({ shown: shownView(tab), amount: amountFor(tab), style: styleNow(), onView: view => setView(tab, view), onStyle: style => setSetting(STYLE_SETTING, style),
-    onEditOutput: () => emit(EVENTS.openSettings, SECTION.appearanceAgents) });
-  showMenu(items, anchor);
-}
+export const openViewMenu = (tab, anchor) => showMenu(viewItems(tab), anchor);
+
+/** @param {Tab} tab */
+const viewItems = tab => viewMenuItems({ shown: shownView(tab), amount: amountFor(tab), style: styleNow(), onView: view => setView(tab, view), onStyle: style => setSetting(STYLE_SETTING, style),
+  onEditOutput: () => emit(EVENTS.openSettings, SECTION.appearanceAgents) });
 
 /**
  * The host's lines: all of them (the view was switched on, or the session is new), or what changed since. The view

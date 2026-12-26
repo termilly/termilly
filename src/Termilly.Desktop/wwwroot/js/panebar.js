@@ -1,6 +1,6 @@
 // @ts-check
 // A terminal's name line, or its bar shown on hover, in Minimal (js/minimal.js): what it shows is picked in a submenu of
-// the terminal's menu (tabmenu.js). Set aside, Close and Stop always stay.
+// the terminal's menu (tabmenu.js). Close, Stop and what's pinned there (titlepins.js) always stay.
 
 import { state, persist, GROUPS } from './store.js';
 import { SEPARATOR } from './popups.js';
@@ -27,9 +27,6 @@ const PARTS = /** @type {const} */ ([
   ['badge', 'Shell badge', '.badge-slot'],
   ['name', 'Name', '.pane-name'],
   ['note', 'Pinned note', '.pane-note'],
-  ['view', 'Agent view switch', '.view-btn'],
-  ['prompts', 'My prompts', '.prompts-btn'],
-  ['todo', 'To do', '.note-btn'],
   ['menu', 'Menu button', '.menu-btn'],
 ]);
 
@@ -58,7 +55,7 @@ function togglePart(id) {
  * @returns {MenuItem}
  */
 export function paneBarItem() {
-  return { label: 'Title bar', submenu: paneBarItems };
+  return { id: 'titleBar', label: 'Title bar', submenu: paneBarItems };
 }
 
 /** @returns {MenuEntry[]} */

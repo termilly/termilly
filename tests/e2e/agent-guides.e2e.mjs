@@ -126,7 +126,7 @@ step('an agent in a worktree gets the repository\'s guide and where it is beside
     (await t.import('terminals.js')).typeAtPrompt(focusedTab(), 'codex');
   });
   await until(async () => (await app.agentCalls()).some(c => c.agent === 'codex' && c.args?.length > 1), 'Codex itself started');
-  await app.click('.pane.focused .view-btn:not([hidden])');
+  await app.click('.pane.focused [data-pin="view"]');
   await clickText('.context-menu .menu-row', 'Chat');
   await app.waitFor('.pane.focused .compact-view:not([hidden]) .cv-input:not([readonly])');
   await app.eval(() => {
@@ -143,7 +143,7 @@ step('an agent in a worktree gets the repository\'s guide and where it is beside
 });
 
 step('the Chat view shows the prompts without the guides', async () => {
-  await app.click('.pane.focused .view-btn:not([hidden])');
+  await app.click('.pane.focused [data-pin="view"]');
   await clickText('.context-menu .menu-row', 'Chat');
   await until(() => app.eval(async (t, session) => (await t.import('panes.js')).focusedTab().compact?.session === session, SESSION), 'the Chat view on its session');
   const pane = await app.eval(async t => (await t.import('panes.js')).focusedTab().id);

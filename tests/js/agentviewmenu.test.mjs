@@ -13,9 +13,9 @@ const { COMPOSER_HTML } = await import(`${js}/compactcomposer.js`);
 const { SETTING_VALUES } = await import(`${js}/constants.js`);
 const { agentView, agentStyle } = SETTING_VALUES;
 
-test('the view picker is in one place, the title bar: the message line has none', () => {
+test('the view picker is in one place, the terminal menu: the message line has none', () => {
   assert.doesNotMatch(COMPOSER_HTML, /cv-view/);
-  assert.match(source('header.js'), /class="pane-btn view-btn"/);
+  assert.match(source('tabmenu.js'), /\.\.\.viewEntries\(tab\),/);
 });
 
 const menuOf = (shown, amount, picked = []) => viewMenuItems({ shown, amount, style: agentStyle.terminals, onView: v => picked.push(v), onStyle: st => picked.push(st), onEditOutput: () => picked.push('edit') });
@@ -63,6 +63,6 @@ test('on Native: Show is greyed with the amount Termilly comes back in, no Style
   assert.deepEqual(picked, [agentView.detailed]);
 });
 
-test('the title bar button shows wherever an agent runs, whatever the view', () => {
-  assert.match(source('compact.js'), /button\.hidden = !hasCompact\(tab\);/);
+test('the menu has the view wherever an agent runs, whatever the view', () => {
+  assert.match(source('compact.js'), /function viewEntries\(tab\) \{\s+if \(!hasCompact\(tab\)\) return \[\];/);
 });

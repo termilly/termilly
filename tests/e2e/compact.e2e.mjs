@@ -94,7 +94,7 @@ async function scenario(name, lines, body, { waiting = false, ready = '.cv-choic
       const { state, runningAgent } = await t.import('store.js');
       return [...state.tabs.values()].some(tab => runningAgent(tab) === 'codex');
     }), 'shell recognizes Codex');
-    await app.waitFor('.view-btn');
+    await app.waitFor('[data-pin="view"]');
     if (typed) {
       await skipTour(app); // it would hold the keyboard the prompt box should get
       await until(async () => (await events(app)).some(e => e.event === 'ready'), 'the fake drew its screen');
@@ -364,9 +364,9 @@ async function pickView(app, label) {
 }
 
 test('the title bar button names the view and picks views and styles, in Chat and in Native', () => scenario('compact-view-chip', approval, async app => {
-  const viewTitle = () => app.eval(t => t.$('.view-btn').title);
+  const viewTitle = () => app.eval(t => t.$('[data-pin="view"]').title);
   assert.equal(await app.eval(t => t.$$('.cv-view').length), 0, 'no picker under the message box');
-  assert.equal(await app.eval(t => t.$('.view-btn').hidden), false, 'the title bar button shows in the Chat view');
+  assert.equal(await app.eval(t => !!t.$('[data-pin="view"]')), true, 'the title bar button shows in the Chat view');
   assert.equal(await viewTitle(), 'View: Custom');
   await app.screenshot('view-button');
   await app.click(viewSwitch());
@@ -377,7 +377,7 @@ test('the title bar button names the view and picks views and styles, in Chat an
   await until(async () => await viewTitle() === 'View: Minimal', 'the button says Minimal');
   await pickView(app, 'Native');
   await until(async () => await viewTitle() === 'View: Native', 'the button says Native');
-  assert.equal(await app.eval(t => t.$('.view-btn').hidden), false, 'the same button stays with the agent\'s own screen');
+  assert.equal(await app.eval(t => !!t.$('[data-pin="view"]')), true, 'the same button stays with the agent\'s own screen');
   // On Native the amounts are greyed and Style is gone; Termilly comes back in the amount it had.
   await app.click(viewSwitch());
   assert.equal(await app.eval(t => [...t.$$('.context-menu .menu-row')].some(r => r.textContent.includes('Style'))), false, 'Style is offered on Native');

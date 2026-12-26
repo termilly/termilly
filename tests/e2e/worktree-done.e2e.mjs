@@ -40,7 +40,7 @@ async function prompts() {
 
 /** Picks a view of the terminal in use. @param {string} view */
 async function pickView(view) {
-  await app.click('.pane.focused .view-btn:not([hidden])');
+  await app.click('.pane.focused [data-pin="view"]');
   await until(() => app.eval(() => [...globalThis.document.querySelectorAll('.context-menu .menu-row')].some(r => r.textContent.trim().startsWith('Chat'))), 'the view menu');
   await app.eval((t, view) => [...globalThis.document.querySelectorAll('.context-menu .menu-row')].find(r => r.textContent.trim().startsWith(view)).click(), view);
 }

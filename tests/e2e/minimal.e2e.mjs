@@ -381,9 +381,9 @@ step('right-click on a name line opens the terminal menu, whose Title bar picks 
   await app.eval((t, at) => globalThis.document.querySelector('.ws-layer.active .pane > .pane-header').dispatchEvent(new globalThis.MouseEvent('contextmenu', { clientX: at.x, clientY: at.y, bubbles: true })), at);
   await app.waitFor('.context-menu .menu-row');
   const labels = await app.eval(t => t.$$('.context-menu .menu-label').map(el => el.textContent));
-  assert.ok(labels.includes('Rename') && labels.includes('Title bar') && labels.includes('Close') && !labels.includes('Agent view switch'), labels.join(', '));
+  assert.ok(labels.includes('Rename') && labels.includes('Title bar') && labels.includes('Close') && !labels.includes('Shell badge'), labels.join(', '));
   await app.eval(t => [...t.$$('.context-menu .menu-row')].find(r => r.textContent.includes('Title bar')).click());
-  await until(() => app.eval(t => t.$$('.context-menu .menu-label').some(el => el.textContent === 'Agent view switch')), 'the Title bar submenu');
+  await until(() => app.eval(t => t.$$('.context-menu .menu-label').some(el => el.textContent === 'Shell badge')), 'the Title bar submenu');
   await pause(300);
   await app.screenshot('05-line-menu');
   await app.eval(t => [...t.$$('.context-menu .menu-row')].find(r => r.textContent.includes('Shell badge')).click());

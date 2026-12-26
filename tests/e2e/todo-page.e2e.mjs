@@ -82,7 +82,8 @@ test('a click selects, a double click opens the page, and a wide window shows it
     assert.equal((await shows(app)).page, true, 'back in Active it did not open');
     await app.click('[data-td="back"]');
     assert.equal((await shows(app)).list, true);
-    await app.click('[data-td="detach"]');
+    await app.click('.todo-panel .menu-btn');
+    await app.eval(t => t.$$('.context-menu .menu-row').find(r => r.textContent.includes('Detach to a window')).click());
     await until(() => app.eval(t => t.$('.todo-panel').ownerDocument.body.classList.contains('detached-window')), 'To do in a window of its own');
     await app.eval(t => {
       const panel = t.$('.todo-panel');

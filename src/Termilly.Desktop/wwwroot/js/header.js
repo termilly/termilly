@@ -1,25 +1,26 @@
 // @ts-check
-// A pane's header: shell badge, tab name (double-click to rename), what's going on in the terminal (an
-// environment, notes, results, broadcast), Stop while an agent works, and its buttons. Its agent's session,
+// A pane's header: shell badge, tab name (a click opens its menu, a double click renames), what's going on in the terminal (an
+// environment, notes, results, broadcast), Stop while an agent works, what's pinned from its menu (js/titlepins.js), and Close. Its agent's session,
 // the files it changed and the git branch are in its status bar (statusbar.js). The tag picker, the menu and renaming
 // are modules of their own.
 
 import { state, on, activityOf, EVENTS, wsById } from './store.js';
 import { tabBadgeHtml, escapeHtml, ICONS, activityHtml } from './ui.js';
-import { setAsideTab, setHeaderBuilder, detachTab, SET_ASIDE_LABEL, DETACH_LABEL } from './panes.js';
+import { setHeaderBuilder } from './panes.js';
 import { isCandidate, isReceiving, toggleReceiver } from './broadcast.js';
 import { notesFor, noteTitle, firstLine, editHostNote, NOTE_KIND } from './notes.js';
-import { openTodo, markedList, tabHover, terminalList, workspaceList } from './todo.js';
+import { openTodo, terminalList, workspaceList } from './todo.js';
 import { environmentOf, ENV_CLASS, ENV_COLOR } from './environments.js';
 import { isAgentWorking, stopAgent, stopTitle } from './agentline.js';
 import { accessMarkText } from './together.js';
 import { closeByHand } from './closeterminal.js';
 import { beginRename, shownName, PANE_NAME } from './rename.js';
-import { openTabMenu } from './tabmenu.js';
+import { openTabMenu, tabMenuEntries } from './tabmenu.js';
+import { viewEntries } from './compact.js';
+import { closeAll } from './popups.js';
+import { PIN_PLACE, PINS, PINS_HTML, menuButtonHtml, drawPins, drawButtons, wirePins, wireTitleMenu } from './titlepins.js';
 import { find, setHtmlIfChanged, targetOf, fullNameWhenCut } from './dom.js';
 import { titleBranch } from './worktreeplace.js';
-import { openPrompts, hasPrompts, PROMPTS_TITLE } from './myprompts.js';
-import { updateSwitch, openViewMenu, VIEW_BUTTON } from './compact.js';
 import { markBarParts } from './panebar.js';
 import { showTaskChip } from './backgroundtasks.js';
 import { openTaskViewer } from './taskviewer.js';
@@ -30,8 +31,8 @@ const PINNED_NOTE = '.pane-note';
 const TASKS_CHIP = '.tasks-chip';
 const BROADCAST_TOGGLE = '.bc-toggle';
 const STOP_BUTTON = '.agent-stop-btn';
-const NOTE_BUTTON = '.note-btn';
-const PROMPTS_BUTTON = '.prompts-btn';
+/** The icon and name (and what's beside them): a click there opens the terminal's menu. */
+const TITLE = '.pane-title';
 
 /** A team member's title bar. */
 const MEMBER_CLASS = 'team-member';
@@ -39,7 +40,7 @@ const MEMBER_CLASS = 'team-member';
 const RECEIVING_CLASS = 'broadcast';
 
 const HEADER_HTML = `
-    <span class="pane-title"><span class="env-chip" hidden></span><span class="badge-slot"></span><span class="pane-name"></span><span class="activity-slot"></span><span class="pane-status" hidden></span></span>
+    <span class="pane-title"><span class="env-chip" hidden></span><span class="badge-slot"></span><span class="pane-name"></span>${menuButtonHtml('Terminal menu')}<span class="activity-slot"></span><span class="pane-status" hidden></span></span>
     <span class="pane-worktree" hidden></span>
     <button class="pane-note" hidden></button>
     <span class="access-mark" hidden></span>
@@ -48,13 +49,7 @@ const HEADER_HTML = `
     <button class="tasks-chip" title="Background agents and tasks: show them live" hidden></button>
     <span class="pane-actions">
       <button class="pane-btn agent-stop-btn" title="Stop the agent (Esc)" aria-label="Stop" hidden>${ICONS.stopSquare}</button>
-      <button class="pane-btn menu-btn" title="Terminal menu">${ICONS.more}</button>
-      <button class="pane-btn view-btn" aria-haspopup="menu" hidden></button>
-      <button class="pane-btn prompts-btn" title="${PROMPTS_TITLE}" hidden>${ICONS.prompts}</button>
-      <button class="pane-btn note-btn" hidden>${ICONS.todo}</button>
-      <i class="pane-sep"></i>
-      <button class="pane-btn detach-btn" title="${DETACH_LABEL}">${ICONS.terminalDetach}</button>
-      <button class="pane-btn aside-btn" title="${SET_ASIDE_LABEL}">${ICONS.terminalAside}</button>
+      ${PINS_HTML}
       <button class="pane-btn close-btn" title="Close terminal (Ctrl+Shift+W)">${ICONS.terminalClose}</button>
     </span>`;
 
@@ -87,19 +82,17 @@ function wireHeader(tab, header) {
   // On the header, not the name: dragging it captures the pointer (panes.js), so the clicks land on the header.
   header.addEventListener('dblclick', e => {
     const name = header.ownerDocument.elementFromPoint(e.clientX, e.clientY)?.closest(PANE_NAME);
-    if (name && header.contains(name) && !tab.team) beginRename(tab);
+    if (!name || !header.contains(name) || tab.team) return;
+    closeAll(); // the menu its first click opened
+    beginRename(tab);
   });
   // The same menu as a right-click on the header.
-  click('.menu-btn', e => openTabMenu(tab, /** @type {HTMLElement} */ (e.currentTarget)));
-  click('.aside-btn', () => setAsideTab(tab));
-  click('.detach-btn', () => detachTab(tab));
+  if (!tab.team) wireTitleMenu(header, TITLE, title => openTabMenu(tab, title));
+  wirePins(find(header, PINS), () => (tab.team ? viewEntries(tab) : tabMenuEntries(tab)));
   click('.close-btn', () => closeByHand(tab));
   click(BROADCAST_TOGGLE, () => toggleReceiver(tab));
   click(TASKS_CHIP, () => openTaskViewer(tab));
   click(STOP_BUTTON, () => stopAgent(tab));
-  click(NOTE_BUTTON, () => openTodo(markedList(tab) ?? terminalList(tab)));
-  click(VIEW_BUTTON, e => openViewMenu(tab, /** @type {HTMLElement} */ (e.currentTarget)));
-  click(PROMPTS_BUTTON, e => openPrompts(tab, /** @type {HTMLElement} */ (e.currentTarget)));
   wireAllowMark(tab, header);
   click(PINNED_NOTE, e => openPinned(tab, /** @type {string} */ (/** @type {HTMLElement} */ (e.currentTarget).dataset.kind)));
   header.addEventListener('contextmenu', e => {
@@ -120,8 +113,7 @@ export function updateHeader(tab) {
   if (name) name.textContent = shownName(tab);
   find(header, STOP_BUTTON).hidden = !isAgentWorking(tab);
   find(header, STOP_BUTTON).title = stopTitle(tab);
-  find(header, PROMPTS_BUTTON).hidden = !hasPrompts(tab);
-  updateSwitch(tab);
+  showPins(tab);
   showChips(tab, header);
   showNotes(tab, header);
   showStatus(tab, header);
@@ -192,10 +184,6 @@ function showNotes(tab, header) {
     noteEl.dataset.kind = pinned.kind;
     noteEl.title = `${noteTitle(notes)}\nClick to open`;
   }
-  // Anything in its lists: a To do button beside the menu button, what's in them on hover.
-  const noteBtn = find(header, NOTE_BUTTON);
-  noteBtn.hidden = !markedList(tab);
-  noteBtn.title = noteBtn.hidden ? '' : `${tabHover(tab)}\nClick to open`;
 }
 
 /**
@@ -204,7 +192,7 @@ function showNotes(tab, header) {
  * @param {HTMLElement} header
  */
 function showStatus(tab, header) {
-  find(header, '.pane-title').title = tab.openedBy ? `Opened from ${tab.openedBy}` : '';
+  find(header, TITLE).title = tab.openedBy ? `Opened from ${tab.openedBy}` : '';
   const status = find(header, '.pane-status');
   status.hidden = !tab.status;
   status.textContent = tab.status ?? '';
@@ -253,7 +241,20 @@ function showActivity(tab, header) {
   if (slot) setHtmlIfChanged(slot, activityHtml(activity));
 }
 
+/**
+ * The buttons pinned from its menu (js/titlepins.js); a team member's bar has its view instead.
+ * @param {Tab} tab
+ */
+function showPins(tab) {
+  const header = tab.view?.header;
+  if (!header) return;
+  const pins = find(header, PINS);
+  if (tab.team) drawButtons(pins, viewEntries(tab));
+  else drawPins(PIN_PLACE.terminal, pins, () => tabMenuEntries(tab));
+}
+
 on(EVENTS.tab, updateHeader);
+on(EVENTS.titlePins, (/** @type {Tab | undefined} */ tab) => { for (const t of tab ? [tab] : state.tabs.values()) showPins(t); });
 // Git said where a terminal is, or its shell moved: the worktree's branch in the title follows.
 for (const event of [EVENTS.workspaces, EVENTS.cwd]) {
   on(event, () => { for (const tab of state.tabs.values()) if (tab.view?.header) showWorktree(tab, tab.view.header); });

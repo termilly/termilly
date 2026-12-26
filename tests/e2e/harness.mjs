@@ -34,9 +34,12 @@ async function suiteSettings() {
  * @param {string} view
  */
 async function openAgentsIn(t, view) {
-  const { state } = await t.import('store.js');
+  const { state, emit, EVENTS } = await t.import('store.js');
   const { savedView } = await t.import('agentview.js');
   (await t.import('preferences.js')).updateSettings('agents', { openIn: view });
+  // The view's button on every title bar, which tests pick views with (viewswitch.mjs).
+  state.paneBar = { ...state.paneBar, pins: { ...state.paneBar.pins, terminal: ['view'] } };
+  emit(EVENTS.titlePins);
   for (const tab of state.tabs.values()) if (!tab.team && !tab.virtual) tab.compactView = savedView(view);
 }
 

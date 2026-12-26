@@ -175,9 +175,25 @@
 
 /* The 1px under the buttons keeps them on whole pixels: the header has 29px inside its border, 22px buttons centred in
    that would sit half a pixel off and blur their icons. */
-.pane-actions { display: flex; flex: none; gap: 2px; align-items: center; margin-left: auto; padding-bottom: 1px; }
-/* The line before Open in a window and Close, as the tools' (.np-sep). */
-.pane-sep { flex: none; width: var(--hairline); height: 16px; margin: 0 4px; background: var(--border-strong); }
+.pane-actions { display: flex; min-width: 0; gap: 2px; align-items: center; margin-left: auto; padding-bottom: 1px; }
+/* The buttons pinned from the menu (js/titlepins.js). In a bar too narrow for all of them the last ones wrap out of
+   sight, never Close or Stop. */
+.pane-pins { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px; min-width: 0; height: 22px; overflow: hidden; }
+:is(.pane-actions, .files-tools) > .pane-btn { flex: none; }
+.todo-panel .files-tools { flex-shrink: 1; min-width: 0; }
+.pane-pins .pane-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: var(--tool-icon-stroke); }
+.pane-pins .pane-btn[aria-pressed="true"] { background: var(--pressed); }
+/* The name opens the menu; the arrow after it says so. */
+.pane-header:not(.team-member) > .pane-title, .title-menu { cursor: pointer; }
+.title-menu { display: flex; align-items: center; min-width: 0; margin-right: -8px; }
+.pane-btn.menu-btn { flex: none; width: 16px; margin-left: -6px; }
+.title-menu > .menu-btn { margin-left: 2px; }
+.pane-btn.menu-btn > svg { width: 8px; height: 8px; fill: none; stroke: currentColor; stroke-width: 1; }
+.open > .menu-btn { background: var(--hover); }
+/* Quiet until you're there: only the terminal in use or under the mouse shows its buttons (Stop always). Faded, not
+   taken away, so Tab still reaches them. */
+body:not(.detached-window) .pane:not(.focused, :hover) > .pane-header:not(.team-member) :is(.pane-pins, .close-btn, .menu-btn):not(:focus-visible, :focus-within),
+body:not(.detached-window) .todo-panel:not(:hover, :focus-within) > .files-head :is(.pane-btn, .menu-btn) { opacity: 0; }
 .pane-btn {
   display: grid;
   place-items: center;
@@ -201,21 +217,12 @@
 /* Closing a terminal goes red, as the window's Close does (css/inbox.css .window-controls). */
 .pane-btn.close-btn:hover { background: var(--danger); color: #ffffff; }
 .pane-btn svg { width: 10px; height: 10px; stroke-width: 1.4; }
-/* The terminal header's icons (js/header.js) are drawn for 16px at a 1px line, all in the same 10px-tall box. */
-.pane-btn:is(.menu-btn, .note-btn, .prompts-btn, .aside-btn, .detach-btn) svg { width: 16px; height: 16px; stroke-width: var(--tool-icon-stroke); }
 /* Every title bar's close is the window's cross (index.html .window-controls): 12px at a 1.3 line. */
 :is(.pane-btn, .set-close) > svg[viewBox="0 0 12 12"] { width: 12px; height: 12px; stroke-width: 1.3; }
 /* A whole-pixel icon (js/pixelicon.js) stays at the 16px it was drawn for in any button, whatever that button's other
    icons measure: at another size its pixels would land between the screen's. The class twice outweighs those rules. */
 :is(.pane-btn, .set-close) > svg.px-icon.px-icon { width: 16px; height: 16px; }
-/* Only while the terminal has a note. */
-.pane-btn:is(.note-btn, .td-note-btn, .prompts-btn, .view-btn)[hidden] { display: none; }
-/* The agent view button (compact.js): the view's 16px icon and an 8px caret, both drawn for those sizes. */
-.pane-btn.view-btn { grid-auto-flow: column; gap: 1px; width: auto; padding: 0 3px; }
-.pane-btn > svg.draft-icon,
-.pane-btn.view-btn > svg { width: 16px; height: 16px; stroke-width: var(--tool-icon-stroke); }
-.view-caret { display: grid; }
-.view-caret svg { width: 8px; height: 8px; stroke-width: 1; }
+.pane-btn > svg.draft-icon { width: 16px; height: 16px; stroke-width: var(--tool-icon-stroke); }
 
 /* My prompts (js/myprompts.js): by day, newest first. */
 .prompts-pop { width: 440px; padding: 0; }

@@ -295,6 +295,9 @@ onHost(HOST.remoteRemove, m => {
   send(PAGE.input, { id: tab.id, data: `${m.command}\r` });
 });
 
+/** The menu's entry that sets Termilly up on a host or removes it: one or the other shows. */
+const SETUP_ENTRY = 'remoteSetup';
+
 /**
  * The terminal menu's entries for an SSH or WSL terminal.
  * @param {Tab} tab
@@ -303,8 +306,8 @@ export function remoteMenuItems(tab) {
   const place = placeOf(tab);
   if (!place || tab.virtual) return [];
   return remoteOf(tab).integration
-    ? [{ label: `Remove Termilly from this ${place}`, action: () => removeFromHost(tab) }]
-    : [{ label: setUpLabel(place), action: () => setUpHost(tab) }];
+    ? [{ id: SETUP_ENTRY, label: `Remove Termilly from this ${place}`, action: () => removeFromHost(tab) }]
+    : [{ id: SETUP_ENTRY, label: setUpLabel(place), action: () => setUpHost(tab) }];
 }
 
 /** @param {string} place */

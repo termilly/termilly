@@ -156,7 +156,7 @@ const quickButtons = kinds => kinds.map(kind => ({ kind }));
 
 /**
  * What Minimal shows on a terminal's name line or bar (js/panebar.js): the parts the user turned off.
- * @typedef {{ hidden?: string[] }} PaneBarState
+ * @typedef {{ hidden?: string[], pins?: { terminal?: string[], todo?: string[] } }} PaneBarState
  */
 
 /**
@@ -370,6 +370,8 @@ export const EVENTS = Object.freeze({
   /** What the team page shows changed (a run, the start page, nothing): the sidebar marks its row. */
   teamPage: 'teamPage',
   tags: 'tags',
+  /** What's pinned to the title bars changed, or what one terminal's pinned buttons show (its tab): js/titlepins.js. */
+  titlePins: 'titlePins',
   terminalOpened: 'terminalOpened',
   /** A To do list or a note changed: what shows it draws it again (js/todopanel.js). */
   todo: 'todo',

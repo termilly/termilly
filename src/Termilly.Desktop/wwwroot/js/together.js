@@ -566,9 +566,9 @@ export function sendLastOutput(tab, anchor) {
  */
 export function togetherMenuItems(tab) {
   return [
-    ...(tab.lastCommand ? [{ label: 'Send the last output to an agent', action: () => sendLastOutput(tab, tab.view?.header) }] : []),
+    ...(tab.lastCommand ? [{ id: 'sendLastOutput', label: 'Send the last output to an agent', action: () => sendLastOutput(tab, tab.view?.header) }] : []),
     {
-      label: 'Scripts and agents', submenu: () => [
+      id: 'scriptsAndAgents', label: 'Scripts and agents', submenu: () => [
         // The terminal that opened this one may read it and type here by itself, until one of the two below is set.
         ...(tab.openedBy && isOpener(tab, tab.openedBy) ? [{ label: `Opened by ${who(tab.openedBy)}: it reads and types here`, disabled: true, action: () => {} }] : []),
         { label: 'Can read this terminal', checked: canRead(tab), action: () => { tab.agentRead = !canRead(tab); emit(EVENTS.tab, tab); } },

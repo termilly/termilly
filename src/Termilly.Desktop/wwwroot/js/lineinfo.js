@@ -176,7 +176,7 @@ function size(view, term, chars) {
  * @returns {import('./popups.js').MenuEntry[]}
  */
 export const lineInfoMenuItems = tab => (views.has(tab)
-  ? PARTS.map(part => ({ label: part.label, checked: isOn(tab, part), action: () => toggleLinePart(tab, part) }))
+  ? PARTS.map(part => ({ id: part.key, label: part.label, checked: isOn(tab, part), action: () => toggleLinePart(tab, part) }))
   : []);
 
 /**

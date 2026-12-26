@@ -337,8 +337,6 @@ export const ICONS = {
   splitDown: '<svg viewBox="0 0 16 16"><path d="M2.5 3.5h11v9h-11zM2.5 8.5h11"/><rect x="3" y="9" width="10" height="3" fill="currentColor" stroke="none" opacity=".45"/></svg>',
   viewFull: draftIcon('M2.5 4.5H13.5V12.5H2.5Z M4.5 6.5L6.5 8.5 4.5 10.5 M7.5 10.5H10.5'),
   prompts: draftIcon('M2.5 3.5H13.5V9.5H7.5L4.5 12.5V9.5H2.5Z M4.5 5.5H11.5 M4.5 7.5H9.5'),
-  terminalDetach: draftIcon('M7.5 4.5H3.5V12.5H11.5V8.5 M8.5 7.5L13.5 2.5 M9.5 2.5H13.5V6.5'),
-  terminalAside: draftIcon('M5.5 3.5H2.5V5.5 M10.5 3.5H13.5V5.5 M2.5 9.5V11.5H5.5 M13.5 9.5V11.5H10.5 M5.5 7.5H10.5'),
   terminalClose: draftIcon('M4.5 4.5L11.5 11.5 M11.5 4.5L4.5 11.5'),
   // Center 1px strokes on half coordinates so both edges land on pixel boundaries.
   viewCompact: draftIcon('M2.5 4.5H13.5V12.5H2.5Z M4.5 6.5H8.5 M7.5 10.5H11.5'),

@@ -21,7 +21,7 @@ body.detached-window > .git-win { width: auto; height: auto; max-width: none; ma
    its own close and detach buttons; it moves the window, so no pane drag cursor. */
 body.detached-window .pane-header > .pane-actions > .close-btn,
 body.detached-window [data-np="detach"], body.detached-window [data-np="close"],
-body.detached-window [data-td="detach"], body.detached-window [data-td="close"],
+body.detached-window [data-td="close"],
 body.detached-window [data-sw="detach"], body.detached-window [data-sw="close"] { display: none; }
 body.detached-window .pane-header { cursor: default; }
 /* A window has square corners: so has its title bar (docked, a tool's top follows its rounded panel). */
@@ -36,7 +36,7 @@ body.detached-window .pane-header .env-chip { display: none; }
 /* As a terminal's buttons: 22px, so a hovered or lit one has the same room above and below in the 30px title bar. */
 .detached-controls > button { width: 22px; height: 22px; padding: 0; border-radius: 6px; }
 /* The Notepad's divider after New page, as the one before the window's buttons. */
-body.detached-window :is(.files-head .np-sep, .pane-header .pane-sep, .pane-header .detach-btn) { display: none; }
+body.detached-window .files-head .np-sep { display: none; }
 /* As far from the icon on each side: Return's reaches 2px nearer its button's edge than Minimize's. */
 .detached-controls > .separator { height: 16px; margin: 0 4px 0 6px; }
 /* The pin while the window is kept on top. */
