@@ -75,10 +75,10 @@
 .inbox-group.errors .inbox-group-fold .name { color: var(--danger-text); }
 .inbox-group.done .inbox-group-fold .name { color: var(--ok); }
 /* Done or Errors on its own tab: the rows under their days, the first day's line with their Clear. */
-.inbox-day { display: flex; align-items: center; justify-content: space-between; height: 26px; padding-left: 6px; color: var(--muted); font-size: var(--detail-size); font-weight: 400; }
+.inbox-day { display: flex; align-items: center; justify-content: space-between; height: 26px; padding-left: 6px; color: var(--muted); font-size: var(--detail-size); font-weight: var(--weight-text); }
 /* Where a row is from, after its name: a terminal's workspace, or who in a run. It gives way to the name first and
    ends in "…", so it stays clear of the row's ×. A seen finish or error is dimmed. */
-.inbox-where { display: inline-flex; flex: 0 10 auto; align-items: center; gap: 5px; min-width: 0; color: var(--muted); font-size: var(--detail-size); font-weight: 400; white-space: nowrap; }
+.inbox-where { display: inline-flex; flex: 0 10 auto; align-items: center; gap: 5px; min-width: 0; color: var(--muted); font-size: var(--detail-size); font-weight: var(--weight-text); white-space: nowrap; }
 .inbox-where-name { overflow: hidden; min-width: 0; text-overflow: ellipsis; }
 /* The workspace's name on the title's baseline: centred, its smaller text landed between two pixels and rounded up on
    one row and down on the next. The rest of the title line stays centred (its icons). */
@@ -86,17 +86,17 @@
 .inbox-where .ws-dot { width: 8px; height: 8px; flex: none; }
 .inbox-where:has(.ws-dot) { min-width: 8px; }
 .inbox-seen-note { color: var(--faint); font-size: var(--detail-size); }
-.inbox-day .inbox-group-clear { font-weight: 400; }
+.inbox-day .inbox-group-clear { font-weight: var(--weight-text); }
 .inbox-group + .inbox-group { margin-top: 4px; }
 .inbox-group-head { display: flex; align-items: center; gap: 4px; height: 28px; }
-.inbox-group-fold { display: flex; flex: 1; align-items: center; gap: 6px; min-width: 0; height: 100%; padding: 0 6px 0 2px; border-radius: 6px; color: var(--text); font-size: var(--title-size); font-weight: 500; text-align: left; white-space: nowrap; }
+.inbox-group-fold { display: flex; flex: 1; align-items: center; gap: 6px; min-width: 0; height: 100%; padding: 0 6px 0 2px; border-radius: 6px; color: var(--text); font-size: var(--title-size); font-weight: var(--weight-medium); text-align: left; white-space: nowrap; }
 .inbox-group-fold:hover, .inbox-group-fold:focus-visible { background: var(--hover); outline: none; }
 .inbox-group-fold .name { overflow: hidden; min-width: 0; text-overflow: ellipsis; }
 /* The chevron and Schedules' clock, at the size they're drawn for so they stay sharp. */
 .inbox-group-fold > svg, .inbox-group-fold .title-icon svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1; color: var(--muted); }
 .inbox-group-fold .title-icon { margin: 0; color: var(--muted); }
 /* Its smaller text centres high beside the name; 1px down sits it on the name's line. */
-.inbox-group-count { position: relative; top: 0; color: var(--faint); font-size: var(--detail-size); font-weight: 400; font-variant-numeric: tabular-nums; }
+.inbox-group-count { position: relative; top: 0; color: var(--faint); font-size: var(--detail-size); font-weight: var(--weight-text); font-variant-numeric: tabular-nums; }
 .inbox-group-clear { flex: none; height: 22px; padding: 0 8px; border-radius: 6px; color: var(--muted); font-size: var(--detail-size); }
 .inbox-group-clear:hover, .inbox-group-clear:focus-visible { background: var(--hover); color: var(--text); outline: none; }
 /* Normal, the center closed (js/inboxalert.js): the pane's flash (panes.css) kept within the button, a thin ring and a
@@ -145,7 +145,7 @@
 .inbox-edge-tab:hover, .inbox-edge-tab:focus-visible { background: var(--hover); color: var(--text); outline: none; }
 .inbox-edge-tab svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
 .inbox-edge-tab .inbox-dot { width: 7px; height: 7px; margin: 0; box-shadow: none; }
-.inbox-edge-count { color: var(--text); font: 600 10px var(--ui-font); font-variant-numeric: tabular-nums; }
+.inbox-edge-count { color: var(--text); font: var(--weight-strong) 10px var(--ui-font); font-variant-numeric: tabular-nums; }
 .inbox-peek {
   display: flex;
   gap: 9px;
@@ -164,7 +164,7 @@
 @media (prefers-reduced-motion: reduce) { .inbox-peek { animation: none; } }
 .inbox-peek-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .inbox-peek-from { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: var(--title-size); }
-.inbox-peek-from .name { overflow: hidden; color: var(--text-strong); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.inbox-peek-from .name { overflow: hidden; color: var(--text-strong); font-weight: var(--weight-strong); text-overflow: ellipsis; white-space: nowrap; }
 .inbox-peek-ws { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: var(--detail-size); white-space: nowrap; }
 .inbox-peek-ws .ws-dot { width: 7px; height: 7px; }
 .inbox-peek-says { display: -webkit-box; overflow: hidden; color: var(--text); font-size: var(--title-size); line-height: 1.4; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
@@ -223,7 +223,7 @@
 .inbox-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
 .inbox-title { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: var(--title-size); }
 .inbox-title .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.inbox-item.unread .inbox-title .name { color: var(--text-strong); font-weight: 600; }
+.inbox-item.unread .inbox-title .name { color: var(--text-strong); font-weight: var(--weight-strong); }
 .inbox-tag { padding: 0 5px; border-radius: 4px; background: var(--hover); color: var(--muted); font-size: var(--detail-size); }
 .inbox-age { margin-left: auto; color: var(--faint); font-size: var(--detail-size); font-variant-numeric: tabular-nums; }
 .inbox-detail {
@@ -288,5 +288,5 @@ body.maximized .edge { display: none; }
 .inbox-said > :last-child { margin-bottom: 0; }
 .inbox-said code { font-family: var(--mono); font-size: 11.5px; }
 .inbox-said pre { overflow: auto; white-space: pre; }
-.inbox-said strong { color: var(--text-strong); font-weight: 600; }
-.inbox-closed { flex: none; color: var(--faint); font-size: var(--detail-size); font-weight: 400; }
+.inbox-said strong { color: var(--text-strong); font-weight: var(--weight-strong); }
+.inbox-closed { flex: none; color: var(--faint); font-size: var(--detail-size); font-weight: var(--weight-text); }

@@ -9,7 +9,7 @@
   border-radius: 3px;
   background: var(--attention);
   color: #0b0b0b;
-  font: 600 11px/14px var(--mono);
+  font: var(--weight-strong) 11px/14px var(--mono);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
   transform: translateY(1px);
 }
@@ -18,7 +18,7 @@
 .hint.dim { opacity: 0.25; }
 .pane-body.file-over { outline: 2px dashed var(--accent); outline-offset: -4px; }
 .dialog.paste-check { width: 560px; }
-.paste-preview { max-height: 200px; margin: 8px 0 10px; padding: 8px 10px; overflow: auto; border-radius: 8px; background: var(--term-bg); color: var(--term-text); font: 12px/1.45 var(--mono); white-space: pre; }
+.paste-preview { max-height: 200px; margin: 8px 0 10px; padding: 8px 10px; overflow: auto; border-radius: 8px; background: var(--term-bg); color: var(--term-text); font: var(--weight-text) 12px/1.45 var(--mono); white-space: pre; }
 .paste-never { display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: var(--title-size); }
 
 /* ---- Guided tour (js/tour.js) ---- */

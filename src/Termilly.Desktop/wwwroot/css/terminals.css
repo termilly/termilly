@@ -120,7 +120,7 @@
   background: var(--surface);
   color: var(--muted);
   font-size: var(--title-size);
-  font-weight: 400;
+  font-weight: var(--weight-text);
   cursor: pointer;
   -webkit-user-select: none; user-select: none;
 }

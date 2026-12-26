@@ -75,7 +75,7 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
   background: var(--header);
   color: var(--muted);
   font-size: var(--title-size);
-  font-weight: 600;
+  font-weight: var(--weight-strong);
   white-space: nowrap;
   transition: color 0.15s;
 }
@@ -105,9 +105,9 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
 .dc-pop { display: flex; flex-direction: column; width: 260px; max-height: calc(100vh - 64px); padding: 0 5px 5px; }
 .dc-pop[hidden] { display: none; }
 .dc-pop .bp-search { flex: none; margin: 6px 1px 4px; }
-.dc-head { display: flex; flex: none; align-items: center; justify-content: space-between; padding: 7px 8px 3px; color: var(--muted); font-size: var(--detail-size); font-weight: 400; }
+.dc-head { display: flex; flex: none; align-items: center; justify-content: space-between; padding: 7px 8px 3px; color: var(--muted); font-size: var(--detail-size); font-weight: var(--weight-text); }
 .dc-head[hidden] { display: none; }
-.dc-count { font-weight: 400; }
+.dc-count { font-weight: var(--weight-text); }
 .dc-list { min-height: 0; overflow-y: auto; }
 .dc-list[hidden] { display: none; }
 .dc-pinned { flex: 0 1 auto; min-height: 60px; max-height: 150px; }
@@ -176,15 +176,15 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
 /* The tree by computer (js/sidebar.js, js/remotepc.js): with a computer paired, This PC and each paired one hold their
    workspaces, under a row with the computer's kind (js/machines.js). An offline one is greyed, with nothing under it. */
 /* Three steps by weight (research/mockups/sidebar-weights, C): a computer 600, a workspace 500, a terminal 400. */
-.mc-row, .mc-row:hover { color: var(--text-strong); font-weight: 600; }
-.ws-row:not(.mc-row) { color: var(--text); font-weight: 500; }
+.mc-row, .mc-row:hover { color: var(--text-strong); font-weight: var(--weight-strong); }
+.ws-row:not(.mc-row) { color: var(--text); font-weight: var(--weight-medium); }
 button:is(.mc-row, .mc-ws, .nw-row) { width: 100%; text-align: left; }
 .mc-name { min-width: 0; }
 .mc-icon { display: grid; flex: none; place-items: center; width: 16px; height: 16px; color: var(--muted); }
 .mc-icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
-.mc-row.offline { color: var(--faint); font-weight: 400; }
+.mc-row.offline { color: var(--faint); font-weight: var(--weight-text); }
 .mc-row.offline .ws-chev { visibility: hidden; }
-.mc-off { margin-left: auto; color: var(--faint); font-size: var(--detail-size); font-weight: 400; }
+.mc-off { margin-left: auto; color: var(--faint); font-size: var(--detail-size); font-weight: var(--weight-text); }
 .mc-tree { margin-left: 19px; }
 .mc-item + .mc-item { margin-top: 6px; }
 /* Its + under the computers' icons, its text under their names. */
@@ -258,7 +258,7 @@ button:is(.mc-row, .mc-ws, .nw-row) { width: 100%; text-align: left; }
 .tasks-mark.failed { color: var(--danger, #ff7b72); }
 .tasks-mark.needs { color: var(--attention); }
 .tasks-mark:hover { background: var(--hover); }
-.tasks-count { margin-left: 2px; font-size: var(--detail-size); font-weight: 400; font-variant-numeric: tabular-nums; }
+.tasks-count { margin-left: 2px; font-size: var(--detail-size); font-weight: var(--weight-text); font-variant-numeric: tabular-nums; }
 /* Shown only under the mouse and while the list is open, so the mark takes little room. */
 .tasks-chev { display: none; color: var(--muted); transition: transform 0.15s; }
 .tasks-mark:is(:hover, [aria-expanded="true"]) .tasks-chev { display: grid; }
@@ -306,7 +306,7 @@ svg.px-icon-small.px-icon-small { width: 12px; height: 12px; }
 .rail-list { display: flex; flex: 1; flex-direction: column; align-items: center; gap: 4px; padding: 10px 0; overflow-y: auto; }
 /* A workspace's two letters: no box till it's open or pointed at. */
 .rail-tile, .rail-add { display: grid; flex: none; place-items: center; width: 36px; height: 32px; border-radius: 8px; color: var(--muted); }
-.rail-tile { position: relative; color: color-mix(in srgb, var(--c) 80%, var(--text)); font: 600 12.5px var(--ui-font); }
+.rail-tile { position: relative; color: color-mix(in srgb, var(--c) 80%, var(--text)); font: var(--weight-strong) 12.5px var(--ui-font); }
 /* Workspace colours off (js/workspacelook.js): plain letters, and the open one's bar in the accent. */
 :root.no-ws-dots .rail-tile { --c: var(--accent) !important; color: var(--text-name); }
 .rail-tile:hover, .rail-add:hover { background: var(--hover); }
@@ -317,9 +317,9 @@ svg.px-icon-small.px-icon-small { width: 12px; height: 12px; }
 /* New output, under the state's corner. */
 .rail-tile .attn { position: absolute; right: 2px; bottom: 3px; width: 5px; height: 5px; box-shadow: none; }
 /* Agent news nobody has looked at: bold in the sidebar, and bright letters in the rail. */
-.tab-row.unread .name { color: var(--text-strong); font-weight: 600; }
+.tab-row.unread .name { color: var(--text-strong); font-weight: var(--weight-strong); }
 /* The selected workspace's is bolder already (css/sidebarmark.css). */
-.ws-row.unread:not(.active) .ws-name { color: var(--text-strong); font-weight: 600; }
+.ws-row.unread:not(.active) .ws-name { color: var(--text-strong); font-weight: var(--weight-strong); }
 .rail-add svg { width: 14px; height: 14px; stroke-width: 1.3; }
 .rail-foot { display: grid; place-items: center; padding: 10px 0; border-top: 1px solid var(--border); color: var(--muted); }
 .rail-foot:hover { color: var(--text); }
@@ -369,6 +369,6 @@ svg.px-icon-small.px-icon-small { width: 12px; height: 12px; }
   transition: opacity 0.12s, transform 0.12s var(--ease);
 }
 .ws-flyout.show { opacity: 1; transform: none; pointer-events: auto; }
-.fly-head { display: flex; align-items: center; gap: 8px; padding: 6px 8px 8px; font-size: var(--title-size); font-weight: 600; }
-.fly-key { display: flex; gap: 2px; margin-left: auto; font-weight: 400; }
+.fly-head { display: flex; align-items: center; gap: 8px; padding: 6px 8px 8px; font-size: var(--title-size); font-weight: var(--weight-strong); }
+.fly-key { display: flex; gap: 2px; margin-left: auto; font-weight: var(--weight-text); }
 .fly-key kbd { min-width: 0; padding: 0 3px; font-size: 9.5px; }

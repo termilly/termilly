@@ -5,14 +5,14 @@
 .tm-instr .tm-caret { opacity: 0; }
 .tm-instr:is(:hover, .open, :focus-visible) .tm-caret { opacity: 1; }
 /* Our default is the usual one: plain words in the table. */
-.tm-instr .tm-instr-chip:not(.edited, .changed) { padding: 0; background: none; font-size: 13px; font-weight: 400; }
+.tm-instr .tm-instr-chip:not(.edited, .changed) { padding: 0; background: none; font-size: 13px; font-weight: var(--weight-text); }
 .tm-instr svg, .tm-caret svg, .tm-editor .btn svg, .tm-contract-head > svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
 .tm-caret { display: grid; margin-left: auto; color: var(--muted); }
-.tm-instr-chip { overflow: hidden; padding: 1px 6px; border-radius: 5px; background: var(--hover); color: var(--muted); font-size: 11px; font-weight: 400; white-space: nowrap; text-overflow: ellipsis; }
+.tm-instr-chip { overflow: hidden; padding: 1px 6px; border-radius: 5px; background: var(--hover); color: var(--muted); font-size: 11px; font-weight: var(--weight-text); white-space: nowrap; text-overflow: ellipsis; }
 .tm-instr-chip.edited { background: var(--accent-fill); color: var(--accent); }
 .tm-instr-chip.changed { background: color-mix(in srgb, var(--attention) 18%, transparent); color: var(--attention); }
 .tm-hint { color: var(--faint); font-size: 11.5px; }
-.tm-label .field.tm-text, .field.tm-text { width: 100%; height: auto; padding: 8px 10px; resize: vertical; font: 12.5px/1.55 var(--mono); }
+.tm-label .field.tm-text, .field.tm-text { width: 100%; height: auto; padding: 8px 10px; resize: vertical; font: var(--weight-text) 12.5px/1.55 var(--mono); }
 
 .tm-editor { display: flex; flex-direction: column; gap: 10px; margin-bottom: 8px; padding: 6px 8px 12px; border-radius: 0 0 8px 8px; background: color-mix(in srgb, var(--hover) 55%, transparent); }
 .tm-editor .field { border-color: transparent; }
@@ -24,14 +24,14 @@
 .tm-offer { display: flex; align-items: center; gap: 8px; margin: 0; }
 .tm-contract { border-radius: 7px; background: var(--hover); }
 .tm-contract-head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 10px; color: var(--muted); font-size: var(--body-size); text-align: left; }
-.tm-contract-head b { flex: none; color: var(--text); font-weight: 600; }
-.tm-contract-body { padding: 0 12px 8px 34px; color: var(--muted); font: 12px/1.55 var(--mono); }
+.tm-contract-head b { flex: none; color: var(--text); font-weight: var(--weight-strong); }
+.tm-contract-body { padding: 0 12px 8px 34px; color: var(--muted); font: var(--weight-text) 12px/1.55 var(--mono); }
 .tm-contract-body p { margin: 0 0 3px; }
 .tm-notice { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--attention) 40%, transparent); border-radius: 9px; background: color-mix(in srgb, var(--attention) 7%, transparent); color: var(--text); font-size: var(--title-size); }
 .tm-notice b { color: var(--text-strong); }
 .tm-notice > div:first-of-type { flex: 1; min-width: 0; }
 .tm-notice-dot { flex: none; width: 8px; height: 8px; margin-top: 5px; border-radius: 50%; background: var(--attention); }
-.tm-diff { margin-top: 6px; font: 12px/1.5 var(--mono); }
+.tm-diff { margin-top: 6px; font: var(--weight-text) 12px/1.5 var(--mono); }
 .tm-diff .del { color: var(--danger-text); }
 .tm-diff .add { color: var(--ok); }
 .tm-notice-btns { display: flex; flex: none; gap: 6px; }
@@ -40,10 +40,10 @@
 .tm-spec-starts { padding: 0 8px; color: var(--muted); }
 /* The files Import lists. */
 .popover.tm-import { display: flex; flex-direction: column; width: 360px; max-height: min(420px, calc(100vh - 32px)); padding: 6px; }
-.tm-imp-head { display: flex; flex: none; flex-direction: column; padding: 6px 8px 8px; color: var(--text-strong); font-size: 13px; font-weight: 600; }
-.tm-imp-head span { color: var(--muted); font-size: 11.5px; font-weight: 400; }
+.tm-imp-head { display: flex; flex: none; flex-direction: column; padding: 6px 8px 8px; color: var(--text-strong); font-size: 13px; font-weight: var(--weight-strong); }
+.tm-imp-head span { color: var(--muted); font-size: 11.5px; font-weight: var(--weight-text); }
 .tm-imp-list { min-height: 0; overflow-y: auto; }
-.tm-imp-group { padding: 8px 8px 4px; color: var(--muted); font-size: var(--detail-size); font-weight: 400; letter-spacing: 0.06em; text-transform: uppercase; }
+.tm-imp-group { padding: 8px 8px 4px; color: var(--muted); font-size: var(--detail-size); font-weight: var(--weight-text); letter-spacing: 0.06em; text-transform: uppercase; }
 .tm-imp { display: flex; gap: 9px; align-items: flex-start; width: 100%; padding: 7px 8px; border-radius: calc(7px * var(--corners)); color: var(--text); text-align: left; }
 .tm-imp:hover { background: var(--hover); }
 .tm-imp svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; color: var(--muted); }

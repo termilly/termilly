@@ -3,14 +3,14 @@
 .dialog.implement { display: flex; flex-direction: column; width: 928px; max-width: calc(100vw - 32px); max-height: calc(100vh - 32px); padding: 0; overflow: hidden; font-size: var(--title-size); }
 .modal-layer:has(.implement) ~ .popover { z-index: 3100; }
 .implement svg:not(.badge-mark) { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
-.implement h3 { overflow: hidden; margin: 0; color: var(--text-strong); font-weight: 600; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
-.implement h4 { display: flex; align-items: center; gap: 9px; margin: 0; color: var(--text-strong); font-size: var(--title-size); font-weight: 600; }
+.implement h3 { overflow: hidden; margin: 0; color: var(--text-strong); font-weight: var(--weight-strong); line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; }
+.implement h4 { display: flex; align-items: center; gap: 9px; margin: 0; color: var(--text-strong); font-size: var(--title-size); font-weight: var(--weight-strong); }
 .im-row { display: flex; align-items: center; gap: 9px; }
 .im-between { justify-content: space-between; }
 .im-mt { margin-top: 13px; }
 .im-hint { margin: 0; color: var(--muted); font-size: var(--body-size); }
 .im-hint.im-mt { margin-top: 13px; }
-.im-hint b { color: var(--text); font-weight: 400; }
+.im-hint b { color: var(--text); font-weight: var(--weight-text); }
 .im-cap { display: block; margin-bottom: 6px; color: var(--muted); font-size: var(--body-size); }
 
 .im-head { display: flex; flex: none; align-items: center; gap: 14px; padding: 15px 23px 15px 15px; border-bottom: 1px solid var(--border); }
@@ -51,7 +51,7 @@
 .im-main, .im-aside { min-width: 0; padding: 20px 24px; overflow-y: auto; }
 .im-aside { border-left: 1px solid var(--border); background: var(--surface); }
 .im-sec + .im-sec { margin-top: 18px; padding-top: 17px; border-top: 1px solid var(--border); }
-.im-count { padding: 1px 6px; border-radius: 5px; background: var(--pressed); color: var(--muted); font-size: var(--detail-size); font-weight: 400; }
+.im-count { padding: 1px 6px; border-radius: 5px; background: var(--pressed); color: var(--muted); font-size: var(--detail-size); font-weight: var(--weight-text); }
 .im-grid { display: grid; grid-template-columns: 1.2fr 1fr 0.83fr; gap: 12px; margin-top: 14px; }
 .im-grid.two { grid-template-columns: 1fr 1.7fr; }
 .im-sec > .im-grid:first-child { margin-top: 0; }
@@ -81,7 +81,7 @@
 .im-stage:not(:last-child)::before { content: ""; position: absolute; top: 29px; bottom: 0; left: 14px; border-left: 1px solid var(--border-strong); }
 .im-node { display: grid; place-items: center; width: 29px; height: 29px; border: 1px solid var(--field-border); border-radius: 8px; background: var(--raised); color: var(--accent); }
 .im-stage:last-child .im-node { color: var(--ok); }
-.im-stage b { font-weight: 600; }
+.im-stage b { font-weight: var(--weight-strong); }
 .im-stage small { display: block; margin-top: 2px; color: var(--muted); font-size: var(--body-size); overflow-wrap: anywhere; }
 .im-limit { display: flex; align-items: center; justify-content: space-between; min-height: 28px; margin-top: 10px; font-size: var(--body-size); }
 .im-limit > span:first-child { display: inline-flex; align-items: center; gap: 2px; }

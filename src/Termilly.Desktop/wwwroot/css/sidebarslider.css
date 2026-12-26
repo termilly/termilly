@@ -13,7 +13,7 @@ body[data-panels="joined"]:not([data-layout="minimal"]) .sl-sliders { width: var
 .sl-arrow.back svg { transform: rotate(180deg); }
 /* Something on that side needs the user: the app's "needs you" colour, on the arrow's corner. */
 .sl-flag { position: absolute; top: 3px; right: 3px; width: 5px; height: 5px; border-radius: 50%; background: var(--attention); }
-.sl-picker { display: flex; flex: 0 1 auto; align-items: center; gap: 8px; min-width: 0; height: 24px; padding: 0 4px; border-radius: 6px; color: var(--text-strong); font-size: var(--title-size); font-weight: 600; text-align: left; }
+.sl-picker { display: flex; flex: 0 1 auto; align-items: center; gap: 8px; min-width: 0; height: 24px; padding: 0 4px; border-radius: 6px; color: var(--text-strong); font-size: var(--title-size); font-weight: var(--weight-strong); text-align: left; }
 .sl-picker:hover { background: var(--hover); }
 .sl-picker .ws-name { flex: 0 1 auto; min-width: 0; }
 /* Its name being edited: the field takes the room up to the arrows. */

@@ -25,10 +25,10 @@ a.td-link:hover { text-decoration: underline; }
 /* A team run holds the task, or it's done: nothing that edits it. A done one can still be deleted. */
 .td-page.fixed .td-add-tag, .td-page.fixed:not(.done) [data-td="remove"] { display: none; }
 .td-page-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 14px; }
-.td-title { display: block; box-sizing: border-box; width: 100%; padding: 0; border: 0; outline: none; overflow: hidden; resize: none; background: none; color: var(--text-strong); font: 600 16px/1.35 var(--ui-font); }
+.td-title { display: block; box-sizing: border-box; width: 100%; padding: 0; border: 0; outline: none; overflow: hidden; resize: none; background: none; color: var(--text-strong); font: var(--weight-strong) 16px/1.35 var(--ui-font); }
 .td-props { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0 12px; }
 .td-slot { display: contents; }
-.td-props .td-status { gap: 4px; width: auto; padding: 0 6px 0 2px; font: 400 11.5px var(--ui-font); }
+.td-props .td-status { gap: 4px; width: auto; padding: 0 6px 0 2px; font: var(--weight-text) 11.5px var(--ui-font); }
 .td-props .td-chip { display: inline-flex; gap: 3px; align-items: center; cursor: default; }
 .td-props .td-gh { margin-left: 0; }
 .td-hint { color: var(--muted); font-size: 11.5px; }
@@ -42,9 +42,9 @@ a.td-link:hover { text-decoration: underline; }
 /* Save under the title or description being typed in. */
 .td-save-row { display: flex; justify-content: flex-end; margin-top: 6px; }
 .td-save-row[hidden] { display: none; }
-.td-h { display: flex; gap: 6px; align-items: center; min-height: 24px; margin: 14px 0 6px; color: var(--muted); font-size: 11.5px; font-weight: 600; }
+.td-h { display: flex; gap: 6px; align-items: center; min-height: 24px; margin: 14px 0 6px; color: var(--muted); font-size: 11.5px; font-weight: var(--weight-strong); }
 .td-h > .td-attach { margin-left: auto; }
-.td-attach { display: inline-flex; gap: 4px; align-items: center; height: 24px; padding: 0 6px; border: 0; border-radius: 6px; background: none; color: var(--muted); font: 11.5px var(--ui-font); cursor: pointer; }
+.td-attach { display: inline-flex; gap: 4px; align-items: center; height: 24px; padding: 0 6px; border: 0; border-radius: 6px; background: none; color: var(--muted); font: var(--weight-text) 11.5px var(--ui-font); cursor: pointer; }
 .td-attach:hover { background: var(--hover); color: var(--text); }
 :is(.td-attach, .td-clip) svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
 .td-page-foot { display: flex; flex: none; gap: 6px; align-items: center; padding: 8px 12px; border-top: 1px solid var(--border); }
@@ -64,7 +64,7 @@ a.td-link:hover { text-decoration: underline; }
 .td-clip { display: inline-flex; gap: 2px; align-items: center; color: var(--muted); font-size: 11px; }
 .td-files { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .td-file { position: relative; display: flex; min-width: 0; }
-.td-file-open { display: flex; flex: 1; gap: 5px; align-items: center; min-width: 0; height: 40px; padding: 0 8px 0 6px; overflow: hidden; border: 1px solid var(--border-strong); border-radius: 7px; background: var(--raised); color: var(--text); font: 11.5px var(--ui-font); text-align: left; cursor: pointer; }
+.td-file-open { display: flex; flex: 1; gap: 5px; align-items: center; min-width: 0; height: 40px; padding: 0 8px 0 6px; overflow: hidden; border: 1px solid var(--border-strong); border-radius: 7px; background: var(--raised); color: var(--text); font: var(--weight-text) 11.5px var(--ui-font); text-align: left; cursor: pointer; }
 .td-file-open:hover { border-color: var(--hover-border); }
 .td-file-open svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
 .td-file-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -81,9 +81,9 @@ a.td-link:hover { text-decoration: underline; }
 .td-viewer-bar { display: flex; gap: 10px; align-items: center; max-width: 90vw; padding: 4px 4px 4px 12px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--raised-2); color: var(--text); font-size: var(--title-size); }
 .td-viewer-bar span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* ---- GitHub issues and pull requests named in it, and its history ---- */
-.td-issue-card { display: flex; gap: 8px; align-items: flex-start; width: 100%; margin-top: 6px; padding: 7px 9px; border: 1px solid var(--border-strong); border-radius: 7px; background: var(--raised); color: var(--text); font: 13px/18px var(--ui-font); text-align: left; }
+.td-issue-card { display: flex; gap: 8px; align-items: flex-start; width: 100%; margin-top: 6px; padding: 7px 9px; border: 1px solid var(--border-strong); border-radius: 7px; background: var(--raised); color: var(--text); font: var(--weight-text) 13px/18px var(--ui-font); text-align: left; }
 .td-issue-card:hover { border-color: var(--hover-border); }
-.td-issue-card b { display: block; color: var(--text-strong); font-weight: 600; }
+.td-issue-card b { display: block; color: var(--text-strong); font-weight: var(--weight-strong); }
 .td-issue-card small { color: var(--muted); font-size: var(--body-size); }
 .td-issue-dot { box-sizing: border-box; flex: none; width: 10px; height: 10px; margin-top: 4px; border: 2px solid var(--ok); border-radius: 50%; }
 .td-issue-dot.merged { border-color: var(--accent); }
@@ -94,7 +94,7 @@ a.td-link:hover { text-decoration: underline; }
 
 /* ---- Where something dragged goes ---- */
 .td-over, .td-task.td-over:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); box-shadow: inset 0 0 0 var(--hairline) var(--accent); }
-.td-over::after { content: attr(data-over); position: absolute; right: 6px; bottom: 4px; z-index: 2; padding: 1px 8px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: 11px; font-weight: 600; pointer-events: none; }
+.td-over::after { content: attr(data-over); position: absolute; right: 6px; bottom: 4px; z-index: 2; padding: 1px 8px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-size: 11px; font-weight: var(--weight-strong); pointer-events: none; }
 .td-new-row { display: flex; gap: 7px; align-items: center; margin: 2px 6px; padding: 6px; border: 1px dashed var(--accent); border-radius: 6px; color: var(--accent); font-size: var(--title-size); pointer-events: none; }
 .td-new-row[hidden] { display: none; }
 .td-new-row svg { width: 14px; height: 14px; fill: none; stroke: currentColor; }

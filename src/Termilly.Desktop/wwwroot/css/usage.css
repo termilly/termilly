@@ -16,7 +16,7 @@
   animation: pop-in 0.12s ease-out;
 }
 .usage-window[hidden] { display: none; }
-.us-head { display: flex; flex: none; align-items: center; height: 36px; padding: 0 6px 0 14px; border-bottom: 1px solid var(--border); font-weight: 600; }
+.us-head { display: flex; flex: none; align-items: center; height: 36px; padding: 0 6px 0 14px; border-bottom: 1px solid var(--border); font-weight: var(--weight-strong); }
 .us-close { margin-left: auto; }
 .us-body { display: flex; flex: 1; min-height: 0; }
 .us-foot { display: flex; flex: none; align-items: center; padding: 8px 12px; border-top: 1px solid var(--border); color: var(--muted); font-size: var(--body-size); }
@@ -36,7 +36,7 @@
 
 /* The picked topic's figures. */
 .us-shown { flex: 1; min-width: 0; padding: 2px 18px 16px; overflow-y: auto; }
-.us-figure h5 { margin: 16px 0 0; font-size: var(--title-size); font-weight: 600; }
+.us-figure h5 { margin: 16px 0 0; font-size: var(--title-size); font-weight: var(--weight-strong); }
 .us-figure + .us-figure { margin-top: 18px; border-top: 1px solid var(--border); }
 .us-why { margin: 2px 0 0; color: var(--muted); font-size: var(--body-size); }
 .us-none { margin-top: 8px; color: var(--muted); font-size: var(--body-size); }
@@ -44,19 +44,19 @@
 .us-group .seg { --seg-gap: 10px; margin-left: auto; box-shadow: none; letter-spacing: 0; text-transform: none; }
 .us-group .seg button { padding: 2px 0 4px; font-size: var(--body-size); }
 .us-big { display: flex; align-items: baseline; gap: 8px; margin-top: 6px; }
-.us-big b { font-size: calc(var(--title-size) * 1.6); font-weight: 600; font-variant-numeric: tabular-nums; }
+.us-big b { font-size: calc(var(--title-size) * 1.6); font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; }
 .us-big span { color: var(--muted); font-size: var(--body-size); }
 
 /* A limit: its percent, its bar with a mark at where time is, when it resets and whether it lasts. */
-.us-account-head { display: flex; align-items: center; gap: 7px; margin-top: 12px; font-size: var(--body-size); font-weight: 600; }
-.us-account-head :is(.us-plan, .us-places, .us-where) { font-weight: 400; }
+.us-account-head { display: flex; align-items: center; gap: 7px; margin-top: 12px; font-size: var(--body-size); font-weight: var(--weight-strong); }
+.us-account-head :is(.us-plan, .us-places, .us-where) { font-weight: var(--weight-text); }
 .us-plan { color: var(--muted); }
 .us-places { min-width: 0; margin-left: auto; overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
 .us-meter { padding: 8px 0; }
 .us-meter + .us-meter { border-top: 1px solid color-mix(in srgb, var(--border) 70%, transparent); }
 .us-meter-head { display: flex; align-items: baseline; gap: 8px; margin-top: 2px; }
-.us-meter-head b { font-weight: 400; }
-.us-pct { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
+.us-meter-head b { font-weight: var(--weight-text); }
+.us-pct { margin-left: auto; font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; }
 .us-bar { position: relative; display: block; height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--text) 12%, transparent); }
 .us-meter .us-bar { margin: 5px 0 4px; }
 .us-bar i { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--accent); }
@@ -94,7 +94,7 @@ button.us-row:hover, .us-row button.us-name:hover { color: var(--text-strong); }
 .us-value { flex: none; width: 44px; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
 .us-value.wide { width: 64px; }
 .us-value.context { width: 124px; }
-.us-row .hot { color: var(--danger-text); font-weight: 600; }
+.us-row .hot { color: var(--danger-text); font-weight: var(--weight-strong); }
 .us-heads { min-height: 20px; color: var(--muted); font-size: var(--detail-size); }
 .us-share { flex: none; width: 60px; height: 4px; overflow: hidden; border-radius: 2px; background: color-mix(in srgb, var(--text) 12%, transparent); }
 .us-share b { display: block; height: 100%; background: var(--accent); }
@@ -150,8 +150,8 @@ button.us-row:hover, .us-row button.us-name:hover { color: var(--text-strong); }
 .us-card > i { flex: none; width: 8px; height: 8px; margin-top: 4px; border-radius: 50%; background: var(--ok); }
 .us-card > i.warn { background: var(--attention); }
 .us-card > div { flex: 1; min-width: 0; }
-.us-card b { display: flex; gap: 8px; font-weight: 600; }
-.us-card time { margin-left: auto; color: var(--muted); font-size: var(--detail-size); font-weight: 400; }
+.us-card b { display: flex; gap: 8px; font-weight: var(--weight-strong); }
+.us-card time { margin-left: auto; color: var(--muted); font-size: var(--detail-size); font-weight: var(--weight-text); }
 .us-card span { color: var(--muted); }
 .us-card .btn { display: block; margin-top: 6px; }
 .us-switch { display: flex; align-items: center; gap: 10px; min-height: 32px; font-size: var(--body-size); }

@@ -4,7 +4,7 @@
 .set-main:has(> .set-body > .set-teams) > .set-head { border-bottom-color: transparent; }
 /* As tall as the page, so Save and Cancel are at the window's foot for a short team too. */
 .set-teams { display: flex; flex-direction: column; gap: 22px; min-height: 100%; font-size: 13px; }
-.set-teams h4 { margin: 0 0 6px; color: var(--muted); font-size: var(--body-size); font-weight: 600; }
+.set-teams h4 { margin: 0 0 6px; color: var(--muted); font-size: var(--body-size); font-weight: var(--weight-strong); }
 .tm-form { display: flex; flex-direction: column; gap: 22px; }
 /* Switches and limits: the words on the left, the control on the right. */
 .tm-set-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; }
@@ -47,14 +47,14 @@
 .tm-role-ic { display: grid; flex: none; place-items: center; width: 26px; height: 26px; border-radius: 7px; background: var(--accent-fill); color: var(--accent); }
 .tm-role-ic svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
 .tm-who-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; text-align: left; }
-.tm-who-text b { overflow: hidden; color: var(--text-strong); font-weight: 400; white-space: nowrap; text-overflow: ellipsis; }
+.tm-who-text b { overflow: hidden; color: var(--text-strong); font-weight: var(--weight-text); white-space: nowrap; text-overflow: ellipsis; }
 .tm-who-text small { overflow: hidden; color: var(--muted); font-size: var(--body-size); white-space: nowrap; text-overflow: ellipsis; }
 
 /* The team's name opens the list of teams; its count, Add members and its menu follow. */
 .tm-team-head { display: flex; align-items: center; gap: 10px; margin-bottom: -10px; }
 .tm-team-switch { display: inline-flex; align-items: center; gap: 4px; min-width: 0; max-width: 55%; height: 32px; margin-left: -6px; padding: 0 6px; border-radius: 7px; color: var(--text-strong); font-size: 17px; }
 .tm-team-switch:is(:hover, :focus-visible) { background: var(--hover); }
-.tm-team-switch b { overflow: hidden; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+.tm-team-switch b { overflow: hidden; font-weight: var(--weight-strong); white-space: nowrap; text-overflow: ellipsis; }
 .tm-team-switch svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; color: var(--muted); }
 .tm-team-head > .btn { margin-left: auto; }
 .tm-team-head .pane-btn svg { width: 16px; height: 16px; }
@@ -101,7 +101,7 @@
 .mf-pick.on .tm-who-text b { color: var(--accent); }
 .mf-form { display: flex; flex-direction: column; gap: 16px; min-width: 0; padding: 18px 20px; }
 .mf-head { display: flex; align-items: center; gap: 10px; }
-.mf-head h3 { flex: 1; min-width: 0; margin: 0; overflow: hidden; color: var(--text-strong); font-size: var(--title-size); font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+.mf-head h3 { flex: 1; min-width: 0; margin: 0; overflow: hidden; color: var(--text-strong); font-size: var(--title-size); font-weight: var(--weight-strong); white-space: nowrap; text-overflow: ellipsis; }
 .mf-head .pane-btn svg { width: 16px; height: 16px; }
 .mf-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px 14px; }
 .mf-fields .tm-spec-starts { padding: 6px 0; color: var(--text); font-size: var(--title-size); }
@@ -125,7 +125,7 @@
 .pm-row:hover { background: color-mix(in srgb, var(--hover) 50%, transparent); }
 .pm-row:has(input:disabled) { cursor: default; opacity: 0.5; }
 .pm-text { display: flex; flex: 1; flex-direction: column; min-width: 0; font-size: var(--title-size); }
-.pm-text b { color: var(--text-strong); font-weight: 400; }
+.pm-text b { color: var(--text-strong); font-weight: var(--weight-text); }
 .pm-text small { color: var(--muted); font-size: var(--body-size); }
 .pm-row input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
 .pm-count { margin-right: auto; align-self: center; color: var(--muted); font-size: var(--body-size); }

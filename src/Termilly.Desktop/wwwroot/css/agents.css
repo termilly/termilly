@@ -38,7 +38,7 @@
 @keyframes sub-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .sub-spin, .busy-spin, .cv-done.reviewing:not(.asks) .cv-done-state::before { animation: none; } }
 .sub-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sub-name b { color: var(--text); font-weight: 600; }
+.sub-name b { color: var(--text); font-weight: var(--weight-strong); }
 .sub-row.done .sub-name b, .sub-row.unknown .sub-name b { color: var(--muted); }
 .sub-bg { padding: 0 4px; border-radius: 3px; background: var(--hover); font-size: 10px; }
 .sub-tool { flex: none; padding: 0 5px; border-radius: 4px; background: var(--accent-fill); color: var(--text); font-size: var(--detail-size); }
@@ -50,7 +50,7 @@
 .tab-row:hover .cost-chip, .tab-row.focused .cost-chip { color: var(--text); }
 .ws-cost { color: var(--muted); font-size: var(--detail-size); font-variant-numeric: tabular-nums; }
 .sub-cost { flex: none; color: var(--muted); font-size: var(--detail-size); font-variant-numeric: tabular-nums; }
-.cu-cost { margin-right: 6px; color: var(--ok, #7ee787); font-weight: 400; font-variant-numeric: tabular-nums; }
+.cu-cost { margin-right: 6px; color: var(--ok, #7ee787); font-weight: var(--weight-text); font-variant-numeric: tabular-nums; }
 .cu-cost-rows { border-top: 1px solid var(--border); }
 
 .results-all { display: flex; flex-direction: column; gap: 2px; max-height: 420px; overflow-y: auto; }
@@ -74,7 +74,7 @@
 .viewer { flex: 1; border-color: var(--border-strong); }
 .vw-icon svg { width: 13px; height: 13px; color: var(--accent); }
 .vw-name { max-width: 380px; font-family: var(--mono); font-size: var(--body-size); }
-.vw-live { padding: 0 6px; border-radius: 8px; background: color-mix(in srgb, var(--ok, #7ee787) 18%, transparent); color: var(--ok, #7ee787); font-size: 10px; font-weight: 400; text-transform: uppercase; }
+.vw-live { padding: 0 6px; border-radius: 8px; background: color-mix(in srgb, var(--ok, #7ee787) 18%, transparent); color: var(--ok, #7ee787); font-size: 10px; font-weight: var(--weight-text); text-transform: uppercase; }
 .vw-live[hidden] { display: none; }
 .vw-count { margin-left: auto; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
 .vw-bar { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--border); background: var(--surface); }
@@ -87,7 +87,7 @@
 .vw-levels [data-level="error"].on { background: color-mix(in srgb, var(--danger, #ff7b72) 22%, transparent); }
 .vw-levels [data-level="warn"].on { background: color-mix(in srgb, var(--attention) 22%, transparent); }
 .vw-toggles [hidden] { display: none; }
-.vw-scroll { position: relative; flex: 1; min-height: 0; overflow: auto; background: var(--term-surface, var(--bg)); font: var(--term-font-size, 13px)/1.45 var(--term-font, var(--mono)); }
+.vw-scroll { position: relative; flex: 1; min-height: 0; overflow: auto; background: var(--term-surface, var(--bg)); font: var(--weight-text) var(--term-font-size, 13px)/1.45 var(--term-font, var(--mono)); }
 .vw-rows { min-width: max-content; }
 .viewer.wrap .vw-rows { min-width: 0; }
 .vw-row { display: flex; padding-right: 12px; white-space: pre; }
@@ -117,25 +117,25 @@
 /* Allow everything (js/allowmark.js): the open lock drawn at its own 16px, the words, then how many it allowed; a click lists them. */
 .allow-mark { display: inline-flex; align-items: center; gap: 2px; margin-right: 6px; padding-left: 3px; border: 0; font-family: inherit; cursor: pointer; }
 .allow-mark svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
-.allow-count { margin-left: 4px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.allow-count { margin-left: 4px; font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; }
 .allow-count[hidden] { display: none; }
 .allow-mark:is(:hover, .open) { background: color-mix(in srgb, var(--accent) 28%, transparent); }
 /* What it allowed (js/allowedpop.js), the newest first. */
 .popover.al-pop { width: 420px; max-width: calc(100vw - 16px); font-size: var(--body-size); }
 .al-pop header, .al-pop footer { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; }
 .al-pop header { border-bottom: 1px solid var(--border); }
-.al-pop header b { font-weight: 600; }
+.al-pop header b { font-weight: var(--weight-strong); }
 .al-pop header span, .al-pop p, .al-pop time { color: var(--muted); font-variant-numeric: tabular-nums; }
 .al-pop footer { justify-content: flex-end; border-top: 1px solid var(--border); }
 .al-pop p { margin: 0; padding: 10px; }
 .al-list { max-height: min(320px, 50vh); margin: 0; padding: 4px; overflow-y: auto; list-style: none; }
 .al-list li { display: flex; gap: 8px; align-items: baseline; padding: 4px 6px; border-radius: 5px; }
 .al-list li:hover { background: var(--hover); }
-.al-list b { flex: none; font-weight: 400; }
+.al-list b { flex: none; font-weight: var(--weight-text); }
 .al-list code { flex: 1; min-width: 0; overflow: hidden; color: var(--muted); font-family: var(--mono); text-overflow: ellipsis; white-space: nowrap; }
 .al-list time { flex: none; font-size: var(--detail-size); }
 @keyframes access-in { from { opacity: 0; transform: translateY(-2px); } }
-.pane-btn.vw-send { width: auto; padding: 0 8px; border: 1px solid var(--accent-soft); color: var(--accent); font-size: 11px; font-weight: 400; opacity: 1; }
+.pane-btn.vw-send { width: auto; padding: 0 8px; border: 1px solid var(--accent-soft); color: var(--accent); font-size: 11px; font-weight: var(--weight-text); opacity: 1; }
 
 /* SSH reconnect (js/reconnect.js): the bar over a terminal whose connection dropped. */
 .reconnect-bar { position: absolute; top: 38px; left: 50%; z-index: 6; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 24px); padding: 7px 8px 7px 12px; transform: translateX(-50%); border: 1px solid color-mix(in srgb, var(--attention) 50%, transparent); border-radius: 9px; background: color-mix(in srgb, var(--attention) 12%, var(--surface)); box-shadow: var(--shadow-pop); font-size: var(--title-size); white-space: nowrap; }

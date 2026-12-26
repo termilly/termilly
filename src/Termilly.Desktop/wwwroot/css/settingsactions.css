@@ -26,7 +26,7 @@
 .act-args { display: contents; }
 .act-args[hidden], .act-waiting[hidden] { display: none; }
 .act-vars { grid-column: 2; display: flex; flex-wrap: wrap; gap: 4px; margin-top: -4px; }
-.act-vars button { padding: 1px 6px; border-radius: 4px; background: var(--hover); color: var(--muted); font: 11px var(--mono); }
+.act-vars button { padding: 1px 6px; border-radius: 4px; background: var(--hover); color: var(--muted); font: var(--weight-text) 11px var(--mono); }
 .act-vars button:hover { color: var(--text); }
 .act-set-keys { display: inline-flex; gap: 3px; align-items: center; justify-self: start; min-height: 24px; padding: 0; color: var(--muted); font-size: var(--title-size); }
 .act-set-keys:hover { color: var(--text); }

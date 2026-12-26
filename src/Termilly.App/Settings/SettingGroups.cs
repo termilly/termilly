@@ -31,6 +31,8 @@ internal sealed record TerminalSettings
     public string TextSmoothing { get; init; } = SettingValues.TextSmoothing.Default;
     /// <summary>How bright its text is: steps dimmer or brighter than the theme's own colour, 0 for that colour.</summary>
     public double TextBrightness { get; init; } = SettingValues.TextBrightness.Default;
+    /// <summary>How heavy its text is: font weights lighter or bolder than normal, 0 for normal.</summary>
+    public int TextWeight { get; init; } = SettingValues.TextWeight.Default;
     /// <summary>Terminals drawn on the GPU (xterm's WebGL add-on, js/gpu.js): smoother scrolling; text is greyscale-smoothed then.</summary>
     public bool GpuRendering { get; init; } = true;
     /// <summary>
@@ -82,6 +84,7 @@ internal sealed record TerminalSettings
         FontFamily = string.IsNullOrWhiteSpace(FontFamily) ? DefaultFont : FontFamily.Trim(),
         FontSize = AllowedFontSize(FontSize),
         TextBrightness = SettingValues.TextBrightness.Allowed(TextBrightness),
+        TextWeight = SettingValues.TextWeight.Allowed(TextWeight),
         CursorStyle = SettingChecks.OneOf(CursorStyle, SettingValues.CursorStyle.All, SettingValues.CursorStyle.Default),
         LineHeight = Math.Clamp(Math.Round(LineHeight, LineHeightDigits), MinLineHeight, MaxLineHeight),
         Scrollback = Math.Clamp(Scrollback, MinScrollback, MaxScrollback),
@@ -194,6 +197,8 @@ internal sealed record InterfaceSettings
     public int Zoom { get; init; } = DefaultZoom;
     /// <summary>How bright its text is: steps dimmer or brighter than the theme's own colour, 0 for that colour.</summary>
     public double TextBrightness { get; init; } = SettingValues.TextBrightness.Default;
+    /// <summary>How heavy its text is: font weights lighter or bolder than normal, 0 for normal.</summary>
+    public int TextWeight { get; init; } = SettingValues.TextWeight.Default;
 
     public const int DefaultZoom = 100;
     public const int MinZoom = 50;
@@ -231,6 +236,7 @@ internal sealed record InterfaceSettings
         Font = SettingChecks.Trimmed(Font),
         Zoom = Math.Clamp(Zoom, MinZoom, MaxZoom),
         TextBrightness = SettingValues.TextBrightness.Allowed(TextBrightness),
+        TextWeight = SettingValues.TextWeight.Allowed(TextWeight),
         DisabledPlugins = (DisabledPlugins ?? []).Where(id => !string.IsNullOrWhiteSpace(id)).Distinct().Take(MaxDisabledPlugins).ToList(),
         Shortcuts = (Shortcuts ?? new Dictionary<string, string>())
             .Where(s => s.Key.Length is > 0 and <= MaxShortcutText && (s.Value ?? "").Length <= MaxShortcutText)
@@ -601,6 +607,8 @@ internal sealed record AgentSettings
     public double? FontSize { get; init; }
     /// <summary>How bright its text is: steps dimmer or brighter than the theme's own colour, 0 for that colour.</summary>
     public double TextBrightness { get; init; } = SettingValues.TextBrightness.Default;
+    /// <summary>How heavy its text is: font weights lighter or bolder than normal, 0 for normal.</summary>
+    public int TextWeight { get; init; } = SettingValues.TextWeight.Default;
 
     /// <summary>Views there were before the Custom one, which shows what they did: a line per step, or only what's said.</summary>
     private const string OldSteps = "compact";
@@ -627,6 +635,7 @@ internal sealed record AgentSettings
         Font = SettingChecks.Trimmed(Font),
         FontSize = FontSize is { } size ? TerminalSettings.AllowedFontSize(size) : null,
         TextBrightness = SettingValues.TextBrightness.Allowed(TextBrightness),
+        TextWeight = SettingValues.TextWeight.Allowed(TextWeight),
         AskView = SettingChecks.OneOf(AskView, SettingValues.AskView.All, SettingValues.AskView.Default),
         TaskView = SettingChecks.OneOf(TaskView, SettingValues.TaskView.All, SettingValues.TaskView.Default),
         BranchNames = SettingChecks.Trimmed(BranchNames) is { Length: > 0 and <= MaxBranchNames } names && names.Contains(SettingValues.AgentBranchNames.Task, StringComparison.Ordinal) ? names : null,

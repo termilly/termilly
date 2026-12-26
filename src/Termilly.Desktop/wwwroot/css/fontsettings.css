@@ -1,5 +1,5 @@
 /* Settings › Appearance › Text, Font: a Terminal | Agents | App switch, then that font's card: its name and a sample
-   in it, its size and brightness, and the one font list, shut until Change. */
+   in it, its size, weight and brightness, and the one font list, shut until Change. */
 .font-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
 .font-head > .seg.font-target { margin-bottom: 0; }
 .size-control.font-size-steps { gap: 4px; }
@@ -13,15 +13,15 @@
 .font-sample-dim { color: var(--muted); }
 .font-sample-add { color: var(--ok); }
 .font-sample-del { color: var(--danger-text); }
-/* Size, then brightness, under the sample: a line each, its name at the left and - value + at the right. */
+/* Size, weight, then brightness, under the sample: a line each, its name at the left and - value + at the right. */
 .font-card-row { display: flex; gap: 10px; align-items: center; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
 .font-card-row[hidden] { display: none; }
 .font-card-row + .font-card-row { margin-top: 0; padding-top: 6px; border-top: 0; }
 .font-card-label { flex: 1; color: var(--muted); }
 .font-card-row .size-control { width: auto; }
 .font-card-row .font-step-value { width: 72px; color: var(--muted); text-align: center; }
-/* Brightness is a slider as wide as the size stepper is, its level after it ("Stronger 1.5" fits). */
-.font-card-row .bright-slider { width: 240px; }
-.font-card-row .bright-slider .font-step-value { width: 84px; font-variant-numeric: tabular-nums; text-align: right; }
+/* Weight and brightness are sliders as wide as the size stepper is, the level after it ("Stronger 1.5" fits). */
+.font-card-row .level-slider { width: 240px; }
+.font-card-row .level-slider .font-step-value { width: 84px; font-variant-numeric: tabular-nums; text-align: right; }
 .font-card .font-picker { margin-top: 12px; }
 .font-card .font-picker[hidden] { display: none; }

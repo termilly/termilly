@@ -7,19 +7,19 @@
 .snippet-item.on, .snippet-item:hover { background: var(--hover); }
 .snippet-item.on { box-shadow: inset 0 0 0 var(--hairline) var(--accent-soft); }
 .snippet-text { flex: 1; min-width: 0; }
-.snippet-name { display: flex; align-items: baseline; gap: 8px; font-size: 13px; font-weight: 400; }
-.snippet-scope { color: var(--muted); font-size: 11px; font-weight: 400; }
-.snippet-cmd { display: block; overflow: hidden; margin-top: 2px; color: var(--muted); font: 11.5px var(--term-font); text-overflow: ellipsis; white-space: nowrap; }
+.snippet-name { display: flex; align-items: baseline; gap: 8px; font-size: 13px; font-weight: var(--weight-text); }
+.snippet-scope { color: var(--muted); font-size: 11px; font-weight: var(--weight-text); }
+.snippet-cmd { display: block; overflow: hidden; margin-top: 2px; color: var(--muted); font: var(--weight-text) 11.5px var(--term-font); text-overflow: ellipsis; white-space: nowrap; }
 .snippet-empty { padding: 18px 4px; }
 .dialog.snippet-edit, .dialog.snippet-run { width: 520px; }
-.snippet-command { width: 100%; resize: vertical; font: 12.5px/1.5 var(--term-font); }
+.snippet-command { width: 100%; resize: vertical; font: var(--weight-text) 12.5px/1.5 var(--term-font); }
 /* `snippet:` at a prompt (js/snippetprompt.js): the held text over the prompt, and the list of matches under it. */
 .snippet-typed { position: fixed; z-index: 1700; padding-right: 1px; background: var(--term-surface, var(--surface)); white-space: pre; pointer-events: none; }
 .snippet-typed[hidden] { display: none; }
 .popover.snippet-suggest { width: 380px; animation: none; }
 .snippet-suggest .snippet-item { cursor: pointer; }
 .snippet-vars { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
-.snippet-var { padding: 1px 6px; border: 1px solid var(--border); border-radius: 5px; color: var(--muted); font: 11px var(--term-font); }
+.snippet-var { padding: 1px 6px; border: 1px solid var(--border); border-radius: 5px; color: var(--muted); font: var(--weight-text) 11px var(--term-font); }
 /* Manage snippets at the end, as in a menu (css/menus.css); Up and Down pick it like a snippet. */
 .snippet-suggest .menu-row { cursor: pointer; }
 .snippet-suggest .menu-row.on { background: var(--hover); box-shadow: inset 0 0 0 var(--hairline) var(--accent-soft); }
@@ -28,11 +28,11 @@
 /* Autocomplete (js/autocomplete.js): the grey rest of a command after the cursor, and the list under it */
 .ac-ghost { position: absolute; z-index: 5; overflow: hidden; opacity: 0.4; pointer-events: none; white-space: pre; }
 .popover.ac-list { width: 440px; max-width: calc(100vw - 16px); padding: 4px; animation: none; }
-.ac-group { padding: 6px 8px 2px; color: var(--faint); font-size: var(--detail-size); font-weight: 400; letter-spacing: 0.05em; text-transform: uppercase; }
+.ac-group { padding: 6px 8px 2px; color: var(--faint); font-size: var(--detail-size); font-weight: var(--weight-text); letter-spacing: 0.05em; text-transform: uppercase; }
 .ac-row { display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 8px; border-radius: 5px; cursor: pointer; }
 .ac-row.on, .ac-row:hover { background: var(--hover); }
-.ac-cmd { flex: 1; min-width: 0; overflow: hidden; color: var(--text); font: 12.5px var(--term-font); text-overflow: ellipsis; white-space: nowrap; }
-.ac-cmd b { color: var(--accent); font-weight: 400; }
+.ac-cmd { flex: 1; min-width: 0; overflow: hidden; color: var(--text); font: var(--weight-text) 12.5px var(--term-font); text-overflow: ellipsis; white-space: nowrap; }
+.ac-cmd b { color: var(--accent); font-weight: var(--weight-text); }
 .ac-here { flex: none; padding: 0 5px; border-radius: 3px; background: var(--accent-fill); color: var(--text); font-size: 10px; }
 .ac-fail { flex: none; color: var(--danger-text); font-size: 11px; }
 .ac-meta { flex: none; color: var(--faint); font-size: 11px; }
@@ -41,7 +41,7 @@
 .ac-foot kbd { margin: 0 2px 0 6px; }
 .ac-foot kbd:first-child { margin-left: 0; }
 .snippet-suggest .snippet-empty { margin: 6px 8px; }
-.snippet-preview { margin: 6px 0 12px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); font: 12.5px/1.5 var(--term-font); white-space: pre-wrap; word-break: break-all; }
+.snippet-preview { margin: 6px 0 12px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); font: var(--weight-text) 12.5px/1.5 var(--term-font); white-space: pre-wrap; word-break: break-all; }
 .snippet-list .dialog-actions .spacer, .snippet-edit .dialog-actions .spacer { flex: 1; }
 /* The same space under the title as a dialog's first field (.dialog-field). */
 .snippet-list [data-search] { width: 100%; margin-top: 12px; }
@@ -59,9 +59,9 @@
 .sw-row:hover { background: var(--hover); }
 .sw-row.selected { background: var(--accent-fill); }
 .sw-list:focus-visible .sw-row.selected, .sw-list:focus .sw-row.selected { box-shadow: inset 0 0 0 var(--hairline) var(--accent); }
-.sw-name { overflow: hidden; color: var(--text); font-size: 13px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+.sw-name { overflow: hidden; color: var(--text); font-size: 13px; font-weight: var(--weight-text); text-overflow: ellipsis; white-space: nowrap; }
 .sw-row.selected .sw-name { color: var(--text-strong); }
-.sw-cmd { overflow: hidden; color: var(--muted); font: 11.5px var(--term-font); text-overflow: ellipsis; white-space: nowrap; }
+.sw-cmd { overflow: hidden; color: var(--muted); font: var(--weight-text) 11.5px var(--term-font); text-overflow: ellipsis; white-space: nowrap; }
 .sw-empty { padding: 14px 8px; }
 .sw-edit { display: flex; flex: 1; flex-direction: column; gap: 4px; min-width: 0; padding: 18px 24px 20px; overflow-y: auto; }
 .sw-edit .dialog-field .field { width: 100%; }
@@ -73,7 +73,7 @@
 
 /* The Snippets window itself, in the Git window's look: Commands and Prompts as tabs with their counts, the bar that
    picks where to look, rows with where each is kept, and a flat editor (one edged box, plain rows under it). */
-.sn-tabs .sn-count { margin-left: 5px; color: var(--faint); font-weight: 400; }
+.sn-tabs .sn-count { margin-left: 5px; color: var(--faint); font-weight: var(--weight-text); }
 .sn-side { display: flex; flex-direction: column; width: clamp(220px, 34%, 360px); flex: none; border-right: 1px solid var(--border); }
 .sn-bar { flex-wrap: wrap; padding: 0 10px 8px; }
 /* Wraps rather than hiding a place when the repository's name is long; the name itself is cut short. */
@@ -83,11 +83,11 @@
 .sn-row { flex-direction: column; align-items: stretch; gap: 2px; height: auto; margin-bottom: 2px; padding: 8px 12px; }
 .gw-list:focus-visible .sn-row.selected, .gw-list:focus .sn-row.selected { box-shadow: inset 0 0 0 var(--hairline) var(--accent); }
 .sn-row-top { display: flex; gap: 8px; align-items: baseline; min-width: 0; }
-.sn-row-name { flex: 1; min-width: 0; overflow: hidden; color: var(--text); font-weight: 400; text-overflow: ellipsis; }
+.sn-row-name { flex: 1; min-width: 0; overflow: hidden; color: var(--text); font-weight: var(--weight-text); text-overflow: ellipsis; }
 .sn-row.selected .sn-row-name { color: var(--text-strong); }
 .sn-where { display: inline-flex; flex: none; gap: 4px; align-items: center; color: var(--faint); font-size: 11px; }
 .sn-where svg { width: 11px; height: 11px; }
-.sn-cmd { overflow: hidden; color: var(--muted); font: 11.5px var(--term-font); text-overflow: ellipsis; white-space: nowrap; }
+.sn-cmd { overflow: hidden; color: var(--muted); font: var(--weight-text) 11.5px var(--term-font); text-overflow: ellipsis; white-space: nowrap; }
 .sn-empty { padding: 14px 8px; }
 .sn-edit { display: flex; flex: 1; flex-direction: column; min-width: 0; overflow-y: auto; }
 .sn-none { margin: auto; }
@@ -96,7 +96,7 @@
 .sn-actions { display: flex; flex: none; gap: 6px; align-items: center; }
 .sn-run { display: inline-flex; gap: 6px; align-items: center; }
 .sn-run svg { width: 12px; height: 12px; }
-.sn-title, .sn-name { color: var(--text-strong); font: 600 16px var(--ui-font); }
+.sn-title, .sn-name { color: var(--text-strong); font: var(--weight-strong) 16px var(--ui-font); }
 .sn-title { overflow-wrap: anywhere; }
 .sn-name { width: 100%; margin-left: -7px; padding: 2px 6px; border: 1px solid transparent; border-radius: 6px; background: none; outline: none; }
 .sn-name:hover { border-color: var(--field-border); }
@@ -106,9 +106,9 @@
 .sn-dirty { color: var(--accent); }
 .sn-body { display: flex; flex-direction: column; gap: 10px; padding: 18px 22px 22px; }
 /* Its own height, not squeezed by the column when the editor scrolls: otherwise dragging its corner does nothing. */
-.sn-text { flex: none; width: 100%; min-height: 72px; resize: vertical; font: 12px/1.55 var(--term-font); }
-.sn-text.sn-prose { min-height: 120px; font: 12.5px/1.55 var(--ui-font); }
-.sn-code { margin: 0; padding: 10px 12px; overflow-wrap: anywhere; border-radius: 7px; background: var(--term-bg); color: var(--term-text); font: 12px/1.55 var(--term-font); white-space: pre-wrap; }
+.sn-text { flex: none; width: 100%; min-height: 72px; resize: vertical; font: var(--weight-text) 12px/1.55 var(--term-font); }
+.sn-text.sn-prose { min-height: 120px; font: var(--weight-text) 12.5px/1.55 var(--ui-font); }
+.sn-code { margin: 0; padding: 10px 12px; overflow-wrap: anywhere; border-radius: 7px; background: var(--term-bg); color: var(--term-text); font: var(--weight-text) 12px/1.55 var(--term-font); white-space: pre-wrap; }
 .sn-under { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin-top: -2px; }
 .sn-uses { min-width: 0; color: var(--muted); font-size: var(--body-size); }
 /* A value asked for when it's used, and one Termilly fills in. */
@@ -127,7 +127,7 @@
 .sn-link { padding: 0; color: var(--accent); font-size: inherit; cursor: pointer; }
 .sn-link:hover { text-decoration: underline; }
 /* The run form: why a value Termilly knows couldn't be filled in. */
-.snippet-why { margin-left: 6px; color: var(--faint); font-weight: 400; }
+.snippet-why { margin-left: 6px; color: var(--faint); font-weight: var(--weight-text); }
 
 /* Schedules (js/scheduleswindow.js): built on the Snippets window. */
 .sch-main { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
@@ -145,7 +145,7 @@
 /* A snippet's values as the schedule runs it, and the button that asks for them. */
 .sch-values { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
 .sch-values-text { flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--muted); font-size: var(--title-size); }
-.sch-head { margin: 16px 0 4px; color: var(--text-strong); font-size: var(--title-size); font-weight: 600; }
+.sch-head { margin: 16px 0 4px; color: var(--text-strong); font-size: var(--title-size); font-weight: var(--weight-strong); }
 .sch-row { display: flex; gap: 10px; }
 .sch-row .dialog-field { flex: 1; min-width: 0; }
 .sch-days { --seg-gap: 8px; }
@@ -173,8 +173,8 @@
 .sch-report { display: flex; flex: none; flex-direction: column; gap: 8px; margin: 4px 0 10px 26px; }
 .sch-report-head { display: flex; align-items: center; gap: 6px; }
 .sch-report-head .spacer { flex: 1; }
-.sch-report-title { font-size: var(--title-size); font-weight: 600; }
-.sch-output { max-height: 320px; margin: 0; overflow: auto; color: var(--text); font: 12px/1.45 var(--term-font); white-space: pre-wrap; word-break: break-word; }
+.sch-report-title { font-size: var(--title-size); font-weight: var(--weight-strong); }
+.sch-output { max-height: 320px; margin: 0; overflow: auto; color: var(--text); font: var(--weight-text) 12px/1.45 var(--term-font); white-space: pre-wrap; word-break: break-word; }
 .sch-output, .sch-why { -webkit-user-select: text; user-select: text; cursor: text; }
 /* Links in a report: as a terminal's under the mouse (js/termlinks.js), opened with a click. */
 .sch-link { color: #76e3ea; cursor: pointer; }

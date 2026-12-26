@@ -24,7 +24,7 @@
 .cw-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .cw-folder .cw-name { color: var(--muted); }
 .cw-count { flex: none; padding: 0 6px; border-radius: 8px; background: var(--hover); color: var(--muted); font-size: var(--detail-size); font-variant-numeric: tabular-nums; }
-.cw-what { flex: none; font: 11px var(--mono); }
+.cw-what { flex: none; font: var(--weight-text) 11px var(--mono); }
 .cw-what .pv-badge { margin: 0; }
 .preview-pane.in-window { flex: 1; min-width: 0; border: 0; border-radius: 0; }
 
@@ -38,7 +38,7 @@
 .git-win > .set-head > .gw-actions { gap: 4px; }
 .gw-branch { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: var(--muted); font-size: var(--body-size); white-space: nowrap; }
 .gw-branch-name { overflow: hidden; text-overflow: clip; }
-.gw-ab { flex: none; color: var(--attention); font: 11px var(--mono); }
+.gw-ab { flex: none; color: var(--attention); font: var(--weight-text) 11px var(--mono); }
 /* With another worktree to show, the branch is the picker's button (js/gitworktrees.js): the terminal working in the
    one shown, its branch, and a caret. */
 .gw-branch.pick { height: 22px; padding: 0 6px 0 8px; border: 1px solid var(--border-strong); border-radius: 5px; cursor: pointer; }
@@ -55,11 +55,11 @@
 .gw-list { flex: 1; min-height: 0; padding: 4px; overflow: auto; outline: none; }
 .gw-list:focus-visible .cw-row.cursor, .gw-list:focus .cw-row.cursor { box-shadow: inset 0 0 0 var(--hairline) var(--accent); }
 .gw-empty { padding: 18px 12px; color: var(--muted); font-size: var(--title-size); line-height: 1.5; }
-.gw-section { margin-top: 6px; color: var(--muted); font-size: 11.5px; font-weight: 600; }
+.gw-section { margin-top: 6px; color: var(--muted); font-size: 11.5px; font-weight: var(--weight-strong); }
 .gw-section:first-child { margin-top: 0; }
 .gw-section.open .cw-chev svg { transform: rotate(90deg); }
 .gw-file { padding-left: 18px; }
-.gw-status { flex: none; width: 14px; color: var(--muted); font: 400 11px var(--mono); text-align: center; }
+.gw-status { flex: none; width: 14px; color: var(--muted); font: var(--weight-text) 11px var(--mono); text-align: center; }
 .gw-status[data-s="M"], .gw-status[data-s="T"] { color: var(--attention); }
 .gw-status[data-s="A"], .gw-status[data-s="U"], .gw-status[data-s="C"] { color: var(--ok); }
 .gw-status[data-s="D"], .gw-status[data-s="conflict"] { color: var(--danger-text); }
@@ -69,7 +69,7 @@
 .gw-commit { flex-direction: column; align-items: stretch; gap: 1px; height: auto; padding: 5px 8px; }
 .gw-commit-main { display: flex; align-items: center; gap: 5px; min-width: 0; }
 .gw-subject { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.gw-subject.current { color: var(--accent); font-weight: 600; }
+.gw-subject.current { color: var(--accent); font-weight: var(--weight-strong); }
 .gw-commit-meta { display: flex; gap: 10px; min-width: 0; overflow: hidden; color: var(--faint); font-size: 11px; }
 .gw-commit-meta > span:nth-child(2) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .gw-commit-meta > span:last-child { flex: none; margin-left: auto; }
@@ -112,7 +112,7 @@
 .gw-filters[hidden] { display: none; }
 .gw-filters .fchip { height: 22px; padding: 0 9px; font-size: 11.5px; }
 .gw-hit .gw-dir { flex: 1 1 0; }
-.gw-hit-line { display: flex; gap: 6px; min-width: 0; margin-top: 2px; color: var(--muted); font: 11px/1.45 var(--mono); }
+.gw-hit-line { display: flex; gap: 6px; min-width: 0; margin-top: 2px; color: var(--muted); font: var(--weight-text) 11px/1.45 var(--mono); }
 .gw-hit-line.add { color: color-mix(in srgb, var(--ok) 75%, var(--text)); }
 .gw-hit-line.del { color: var(--danger-text); }
 .gw-line-no { flex: none; min-width: 3ch; color: var(--faint); text-align: right; }
@@ -125,10 +125,10 @@
 .gw-right { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; outline: none; }
 .gw-message { padding: 28px 20px; color: var(--muted); font-size: 13px; text-align: center; }
 /* What git said when an action failed (js/gitwindow.js), in its own words, in a popup. */
-.git-error-text { max-height: 260px; margin: 0 0 16px; padding: 10px 12px; overflow: auto; border-radius: 8px; background: color-mix(in srgb, var(--danger) 10%, var(--surface)); color: var(--danger-text); font: 12px/1.45 Consolas, "Cascadia Mono", monospace; white-space: pre-wrap; }
+.git-error-text { max-height: 260px; margin: 0 0 16px; padding: 10px 12px; overflow: auto; border-radius: 8px; background: color-mix(in srgb, var(--danger) 10%, var(--surface)); color: var(--danger-text); font: var(--weight-text) 12px/1.45 Consolas, "Cascadia Mono", monospace; white-space: pre-wrap; }
 .gw-diff-head { display: flex; flex: none; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; border-bottom: 1px solid var(--border); background: var(--header); }
 .gw-side-label { flex: none; padding: 0 6px; border-radius: 4px; background: var(--hover); color: var(--muted); font-size: 11px; }
-.gw-diff-path { flex: 1; min-width: 0; overflow: hidden; color: var(--text); font: 12px var(--mono); text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
+.gw-diff-path { flex: 1; min-width: 0; overflow: hidden; color: var(--text); font: var(--weight-text) 12px var(--mono); text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
 .gw-diff-head .pv-badge { flex: none; margin: 0; }
 .gw-diff { flex: 1; }
 /* An image's versions (js/gitwindow.js imagesHtml): side by side, fitted, on a checkerboard so transparency shows. */
@@ -139,18 +139,18 @@
   background: repeating-conic-gradient(var(--hover) 0 25%, var(--surface) 0 50%) 0 0 / 16px 16px; }
 .gw-image-box img { display: block; max-width: 100%; max-height: 60vh; object-fit: contain; image-rendering: auto; }
 .gw-image figcaption { color: var(--muted); font-size: var(--body-size); text-align: center; }
-.gw-image figcaption b { color: var(--text); font-weight: 600; }
+.gw-image figcaption b { color: var(--text); font-weight: var(--weight-strong); }
 .gw-commit-info { flex: none; padding: 12px 14px 10px; border-bottom: 1px solid var(--border); }
-.gw-commit-subject { color: var(--text-strong); font-size: 14px; font-weight: 600; line-height: 1.4; }
-.gw-commit-body { max-height: 140px; margin: 8px 0 0; overflow: auto; color: var(--text); font: 12px/1.5 var(--mono); white-space: pre-wrap; }
+.gw-commit-subject { color: var(--text-strong); font-size: 14px; font-weight: var(--weight-strong); line-height: 1.4; }
+.gw-commit-body { max-height: 140px; margin: 8px 0 0; overflow: auto; color: var(--text); font: var(--weight-text) 12px/1.5 var(--mono); white-space: pre-wrap; }
 .gw-commit-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-top: 8px; color: var(--muted); font-size: var(--body-size); }
 .gw-commit-facts .btn.small { padding: 1px 8px; }
-.gw-link { padding: 0; border: 0; background: none; color: var(--accent); font: 12px var(--mono); cursor: pointer; }
+.gw-link { padding: 0; border: 0; background: none; color: var(--accent); font: var(--weight-text) 12px var(--mono); cursor: pointer; }
 .gw-link:hover { text-decoration: underline; }
 .gw-commit-files { flex: none; max-height: 28%; padding: 4px; overflow: auto; border-bottom: 1px solid var(--border); }
 .gw-commit-files .gw-file { padding-left: 8px; }
 .gw-commit-files .cw-name { flex: 1; direction: rtl; text-align: left; }
-.gw-counts { flex: none; font: 11px var(--mono); }
+.gw-counts { flex: none; font: var(--weight-text) 11px var(--mono); }
 .gw-binary { color: var(--faint); }
 .gw-commit-diff { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 .gw-branch-log { flex: 1; min-height: 0; padding: 4px; overflow: auto; }
@@ -160,24 +160,24 @@
 .cu-meter.full i { background: var(--danger, #ff7b72); }
 .cu-meter.big { width: 100%; height: 6px; border-radius: 3px; }
 .cu-pop { width: 280px; padding: 0; font-size: var(--body-size); }
-.cu-head { display: flex; align-items: baseline; gap: 8px; padding: 10px 12px 8px; color: var(--text-strong); font-size: 13px; font-weight: 600; }
-.cu-head span { overflow: hidden; color: var(--faint); font: 11px var(--mono); text-overflow: ellipsis; white-space: nowrap; }
+.cu-head { display: flex; align-items: baseline; gap: 8px; padding: 10px 12px 8px; color: var(--text-strong); font-size: 13px; font-weight: var(--weight-strong); }
+.cu-head span { overflow: hidden; color: var(--faint); font: var(--weight-text) 11px var(--mono); text-overflow: ellipsis; white-space: nowrap; }
 .cu-ctx { display: grid; gap: 6px; padding: 0 12px 10px; }
 .cu-ctx-text { color: var(--muted); }
-.cu-ctx-text b { color: var(--text); font-weight: 600; }
+.cu-ctx-text b { color: var(--text); font-weight: var(--weight-strong); }
 .cu-rows { padding: 6px 12px; border-top: 1px solid var(--border); }
 .cu-row { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; color: var(--muted); }
-.cu-row b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.cu-row b { color: var(--text); font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; }
 .cu-id { font-family: var(--mono); cursor: text; -webkit-user-select: all; user-select: all; }
 .cu-plan { display: grid; gap: 4px; padding: 8px 12px 10px; border-top: 1px solid var(--border); }
-.cu-plan-head { display: flex; justify-content: space-between; margin-bottom: 2px; color: var(--faint); font-size: 11px; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; }
-.cu-plan-head b { color: var(--accent); font-weight: 600; letter-spacing: 0; text-transform: none; }
+.cu-plan-head { display: flex; justify-content: space-between; margin-bottom: 2px; color: var(--faint); font-size: 11px; font-weight: var(--weight-strong); letter-spacing: 0.02em; text-transform: uppercase; }
+.cu-plan-head b { color: var(--accent); font-weight: var(--weight-strong); letter-spacing: 0; text-transform: none; }
 .cu-limit-row { display: flex; justify-content: space-between; margin-top: 4px; color: var(--muted); }
-.cu-limit-row b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.cu-limit-row b { color: var(--text); font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; }
 .cu-reset { color: var(--faint); font-size: 11px; }
 .cu-reset.stale { opacity: 0.55; }
 .cu-note { margin-top: 6px; line-height: 1.45; }
-.cu-note code { font: 10.5px var(--mono); color: var(--muted); }
+.cu-note code { font: var(--weight-text) 10.5px var(--mono); color: var(--muted); }
 
 /* Staging part of a file (js/gitstage.js): a bar before each block of changes, line numbers that pick a line, and a
    bar over the diff while lines are picked. */

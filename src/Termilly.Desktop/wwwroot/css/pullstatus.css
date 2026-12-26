@@ -10,7 +10,7 @@
 :is(.pull-chip, .pull-line, .pull-card-line) svg { display: block; flex: none; }
 
 /* On the row, in the branch mark's place. */
-.pull-chip { display: inline-flex; flex: none; align-items: center; gap: 2px; height: 18px; padding: 0 2px; border-radius: 4px; color: var(--pull); font-size: var(--detail-size); font-weight: 400; font-variant-numeric: tabular-nums; cursor: pointer; }
+.pull-chip { display: inline-flex; flex: none; align-items: center; gap: 2px; height: 18px; padding: 0 2px; border-radius: 4px; color: var(--pull); font-size: var(--detail-size); font-weight: var(--weight-text); font-variant-numeric: tabular-nums; cursor: pointer; }
 :is(.pull-chip, .pull-line):is(:hover, .open) { background: var(--hover); }
 [data-pull-status="closed"] .pull-no { text-decoration: line-through; }
 .pull-tight .pull-no { display: none; }
@@ -29,8 +29,8 @@
 .sg-icon.pull-sign { color: var(--pull); }
 
 .popover.pull-card { width: 300px; padding: 12px 14px; }
-.pull-card h3 { margin: 0; color: var(--text-strong); font-size: var(--title-size); font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
-.pull-card h3 i { color: var(--muted); font-style: normal; font-weight: 400; }
+.pull-card h3 { margin: 0; color: var(--text-strong); font-size: var(--title-size); font-weight: var(--weight-strong); line-height: 1.35; overflow-wrap: anywhere; }
+.pull-card h3 i { color: var(--muted); font-style: normal; font-weight: var(--weight-text); }
 .pull-card-from { margin: 2px 0 8px; overflow: hidden; color: var(--muted); font-size: var(--detail-size); text-overflow: ellipsis; white-space: nowrap; }
 .pull-card-line { display: flex; gap: 6px; align-items: center; min-height: 20px; color: var(--pull); font-size: var(--body-size); }
 .pull-card-line > span { flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

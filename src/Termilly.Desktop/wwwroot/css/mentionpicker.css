@@ -2,7 +2,7 @@
 .mention-picker, .mp-dialog {
   position: fixed; inset: auto; margin: 0; padding: 0; width: min(366px, calc(100vw - 16px));
   border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--raised);
-  color: var(--text); font: var(--body-size)/1.35 var(--ui-font); box-shadow: var(--shadow-pop); overflow: auto;
+  color: var(--text); font: var(--weight-text) var(--body-size)/1.35 var(--ui-font); box-shadow: var(--shadow-pop); overflow: auto;
 }
 .mention-picker:popover-open, .mp-dialog[open] { display: flex; flex-direction: column; }
 .mention-picker [hidden] { display: none !important; }
@@ -13,7 +13,7 @@
 .mp-search.btn svg, .mp-filter.pane-btn svg { width: 16px; height: 16px; }
 .mp-search, .mp-foot span { margin-left: auto; }
 .mp-head input { flex: 1; min-width: 0; }
-.mp-title { color: var(--text-strong); font-weight: 600; }
+.mp-title { color: var(--text-strong); font-weight: var(--weight-strong); }
 .mention-picker .mp-clear { align-self: flex-start; margin: 6px 10px 0; color: var(--accent); font-size: var(--detail-size); }
 .mp-list { max-height: min(300px, 44vh); overflow: auto; padding: 5px; }
 .mp-list [data-mention], .mp-list > small { display: block; padding: 9px 10px; border-radius: var(--radius); cursor: default; }

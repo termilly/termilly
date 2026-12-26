@@ -1,24 +1,24 @@
 // @ts-check
-// The Quick bar Appearance picker's Layout tab (js/themepicker.js): the app's zoom, how strong the app's, terminals' and
-// agents' text is, the title bar hidden or not, and the panels' gaps and outline, one line each as the Background tab. A change shows at once.
+// The Quick bar Appearance picker's Layout tab (js/themepicker.js): the app's zoom, how strong and how heavy the app's,
+// terminals' and agents' text is, the title bar hidden or not, and the panels' gaps and outline, one line each as the Background tab. A change shows at once.
 
 import { state } from './store.js';
 import { setSetting } from './preferences.js';
 import { escapeHtml } from './ui.js';
 import { zoomStepsHtml, zoomOf } from './zoomrules.js';
 import { syncZoomSteps } from './zoomsteps.js';
-import { brightnessSliderHtml, brightnessInput, syncBrightness } from './brightnessslider.js';
+import { brightnessSlider, weightSlider } from './textsliders.js';
 import { syncBound, greyByNeeds, boundClick } from './settings/bound.js';
 import { toggle, seg } from './settings/controls.js';
 import { TOOLBAR_STYLE_PICK, FOCUS_WIDTH_PICK } from './settings/appearancepictures.js';
 import { SECTION } from './settings/page.js';
 import { find } from './dom.js';
 
-/** The fonts whose brightness is set here, by the setting that holds it. */
-const BRIGHTNESS_ROWS = Object.freeze([
-  { label: 'App', key: 'interface.textBrightness' },
-  { label: 'Terminals', key: 'terminal.textBrightness' },
-  { label: 'Agents', key: 'agents.textBrightness' },
+/** The fonts whose text is set here, by the settings group that holds it. */
+const FONT_ROWS = Object.freeze([
+  { label: 'App', group: 'interface' },
+  { label: 'Terminals', group: 'terminal' },
+  { label: 'Agents', group: 'agents' },
 ]);
 
 /** @param {{ label: string, control: string, needs?: string, description?: string }} o */
@@ -29,7 +29,9 @@ const HTML = `<div class="thp-bg">
   <h4 class="thp-group">Size</h4>
   ${optionHtml({ label: 'Zoom', description: 'The whole app: text, icons and terminals.', control: `<div class="size-control font-size-steps zoom-steps">${zoomStepsHtml(zoomOf(state.settings))}</div>` })}
   <h4 class="thp-group">Text brightness</h4>
-  ${BRIGHTNESS_ROWS.map(r => optionHtml({ label: r.label, control: brightnessSliderHtml(r.key, `${r.label} text brightness`) })).join('')}
+  ${FONT_ROWS.map(r => optionHtml({ label: r.label, control: brightnessSlider.html(`${r.group}.textBrightness`, `${r.label} text brightness`) })).join('')}
+  <h4 class="thp-group">Text weight</h4>
+  ${FONT_ROWS.map(r => optionHtml({ label: r.label, control: weightSlider.html(`${r.group}.textWeight`, `${r.label} text weight`) })).join('')}
   <h4 class="thp-group">Title bar</h4>
   ${optionHtml({ label: 'Hide the title bar', description: 'Search, the toolbar and the window buttons show when the mouse is at the top edge.', control: toggle('interface.hideTitleBar') })}
   ${optionHtml({ label: TOOLBAR_STYLE_PICK.label, description: TOOLBAR_STYLE_PICK.description, control: seg(TOOLBAR_STYLE_PICK.key, TOOLBAR_STYLE_PICK.options), needs: TOOLBAR_STYLE_PICK.needs })}
@@ -47,7 +49,8 @@ function sync() {
   syncZoomSteps(tab.rows);
   syncBound(tab.rows);
   greyByNeeds(tab.rows);
-  syncBrightness(tab.rows);
+  brightnessSlider.sync(tab.rows);
+  weightSlider.sync(tab.rows);
 }
 
 /** @type {import('./themepickertab.js').PickerTab} */
@@ -62,6 +65,8 @@ export const LAYOUT_TAB = {
   shown: sync,
   // Zoom's buttons work wherever they are (js/zoomsteps.js), so a click on them is left to that.
   click: target => boundClick(target, setSetting),
-  input(target) { brightnessInput(target, setSetting); },
+  input(target) {
+    if (!brightnessSlider.input(target, setSetting)) weightSlider.input(target, setSetting);
+  },
   settingsChanged: sync,
 };

@@ -5,6 +5,7 @@
 
 import { SETTING_VALUES } from './constants.js';
 import { blendAny, solidOf } from './colour.js';
+import { levelText } from './textlevel.js';
 
 export const BRIGHTNESS = SETTING_VALUES.textBrightness;
 const SHARE_PER_STEP = 15;
@@ -37,7 +38,7 @@ const TERMINAL_TEXT = Object.freeze(['foreground', 'black', 'red', 'green', 'yel
   'brightBlack', 'brightRed', 'brightGreen', 'brightYellow', 'brightBlue', 'brightMagenta', 'brightCyan', 'brightWhite']);
 
 /** @param {number} level */
-export const brightnessText = level => (level === 0 ? 'Normal' : `${level < 0 ? 'Softer' : 'Stronger'} ${Math.abs(level)}`);
+export const brightnessText = level => levelText(level, { less: 'Softer', more: 'Stronger' });
 
 /** A slider step, as part of a level. */
 export const BRIGHTNESS_STEP = 1 / BRIGHTNESS.stepsPerLevel;

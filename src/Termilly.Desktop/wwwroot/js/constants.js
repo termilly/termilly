@@ -810,7 +810,7 @@ export const UPDATE_STATE = Object.freeze({
   byHand: 'byHand',
 });
 
-/** C#: SettingValues (Settings/SettingValues.cs, Settings/SettingValues.Changes.cs, Settings/SettingValues.Agents.cs, Settings/SettingValues.Notifications.cs, Settings/SettingValues.TitleBar.cs, Settings/SettingValues.FocusChat.cs). */
+/** C#: SettingValues (Settings/SettingValues.cs, Settings/SettingValues.Changes.cs, Settings/SettingValues.Agents.cs, Settings/SettingValues.Notifications.cs, Settings/SettingValues.TitleBar.cs, Settings/SettingValues.FocusChat.cs, Settings/SettingValues.Text.cs). */
 export const SETTING_VALUES = Object.freeze({
   theme: Object.freeze({
     dark: 'dark',
@@ -920,12 +920,6 @@ export const SETTING_VALUES = Object.freeze({
     forever: 0,
     max: 36500,
     daysPerMonth: 30,
-  }),
-  textBrightness: Object.freeze({
-    default: 0,
-    min: -3,
-    max: 3,
-    stepsPerLevel: 10,
   }),
   recentlyClosedRows: Object.freeze({
     default: 5,
@@ -1223,6 +1217,17 @@ export const SETTING_VALUES = Object.freeze({
     wide: 'wide',
     default: 'normal',
     all: Object.freeze(['narrow', 'normal', 'wide']),
+  }),
+  textBrightness: Object.freeze({
+    default: 0,
+    min: -3,
+    max: 3,
+    stepsPerLevel: 10,
+  }),
+  textWeight: Object.freeze({
+    default: 0,
+    min: -2,
+    max: 3,
   }),
 });
 

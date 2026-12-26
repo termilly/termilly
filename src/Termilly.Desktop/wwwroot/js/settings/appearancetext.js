@@ -10,7 +10,8 @@ import { setSetting, updateSettings } from '../preferences.js';
 import { zoomStepsHtml, zoomOf, MINUS_ICON, PLUS_ICON } from '../zoomrules.js';
 import { syncZoomSteps } from '../zoomsteps.js';
 import { textVariables } from '../textbrightness.js';
-import { brightnessSliderHtml, brightnessInput, showBrightness, BRIGHTNESS_SLIDER } from '../brightnessslider.js';
+import { textWeight } from '../textweight.js';
+import { brightnessSlider, weightSlider } from '../textsliders.js';
 import { terminalSampleColours } from '../terminals.js';
 import { row, seg, toggle, group } from './controls.js';
 import { cursorChoice, lineHeightChoice } from './appearancepictures.js';
@@ -75,7 +76,7 @@ const PLAIN_SIZE_TITLES = { smaller: 'Smaller', larger: 'Larger' };
 const textSize = (px, titles) => ({ value: px, step: FONT_STEP, text: `${px}px`, titles });
 
 /**
- * What the switch picks between: the fonts the list shows, and the size and brightness in the card. The agents' font can go back to the
+ * What the switch picks between: the fonts the list shows, and the size, weight and brightness in the card. The agents' font can go back to the
  * terminals', and the app's to the system's default ('' → null; unset, its name in the note and its look in the list).
  * @typedef {object} FontTarget
  * @property {string} label
@@ -87,6 +88,7 @@ const textSize = (px, titles) => ({ value: px, step: FONT_STEP, text: `${px}px`,
  * @property {string} sample a few words as they look where the font is used (HTML)
  * @property {() => Size} [size] none for the app's: Zoom is its size
  * @property {(value: number) => void} [setSize]
+ * @property {string} weight the setting of its text's weight
  * @property {string} brightness the setting of its text's brightness
  * @property {(level: number) => [string, string][]} [colours] the sample's text colours at a level; else the app's
  */
@@ -97,6 +99,7 @@ const FONT_TARGETS = {
     sample: '<span class="font-sample-dim">~/project</span> $ git status<br>On branch main',
     size: () => textSize(state.settings.terminal.fontSize, TEXT_SIZE_TITLES),
     setSize: value => updateSettings(GROUPS.terminal, { fontSize: value }),
+    weight: 'terminal.textWeight',
     brightness: 'terminal.textBrightness',
     colours: terminalSampleColours,
   },
@@ -107,6 +110,7 @@ const FONT_TARGETS = {
     sample: 'I read the failing test and fixed the date check.<br><span class="font-sample-dim">Edited</span> src/schedule.js <span class="font-sample-add">+4</span> <span class="font-sample-del">-2</span>',
     size: () => textSize(agentFontSize(), PLAIN_SIZE_TITLES),
     setSize: setAgentFontSize,
+    weight: 'agents.textWeight',
     brightness: 'agents.textBrightness',
   },
   [APP_FONT]: {
@@ -115,6 +119,7 @@ const FONT_TARGETS = {
       ? { label: 'System default', note: 'System default', css: 'var(--ui-default-font)' }
       : { label: 'Windows default (Corbel)', note: 'Windows default', css: 'var(--ui-default-font)' },
     sample: 'Workspaces · Settings · Notifications',
+    weight: 'interface.textWeight',
     brightness: 'interface.textBrightness',
   },
 };
@@ -165,7 +170,7 @@ function renderFontLists(root) {
  */
 function showFontTarget(key) {
   fontTarget = key;
-  syncFonts(body); // the card's size and brightness are now the ones of what it picks
+  syncFonts(body); // the card's size, weight and brightness are now the ones of what it picks
   const picker = /** @type {HTMLElement | null} */ (body.querySelector(FONT_PICKER));
   if (!picker) return;
   picker.dataset.fontSetting = key;
@@ -200,7 +205,7 @@ function syncFonts(root) {
 }
 
 /**
- * The card under the switch: the picked font by name and a sample in it, Change or Done, its size and brightness.
+ * The card under the switch: the picked font by name and a sample in it, Change or Done, its size, weight and brightness.
  * @param {HTMLElement} root
  */
 function showPickedFont(root) {
@@ -213,9 +218,9 @@ function showPickedFont(root) {
     find(root, '#font-larger').title = size.titles.larger;
   }
   const brightness = getSetting(target.brightness) ?? 0;
-  const slider = /** @type {HTMLInputElement} */ (find(root, BRIGHTNESS_SLIDER));
-  slider.dataset.brightRange = target.brightness; // the switch picks whose brightness it sets
-  showBrightness(slider, brightness);
+  // The switch picks whose weight and brightness the sliders set.
+  weightSlider.point(root, target.weight);
+  brightnessSlider.point(root, target.brightness);
   const font = getSetting(fontTarget) ?? '';
   const name = find(root, '#font-card-name');
   name.textContent = font || target.unset?.note || '';
@@ -225,6 +230,7 @@ function showPickedFont(root) {
   sample.innerHTML = target.sample;
   sample.style.fontFamily = fontCss(target, font);
   sample.style.fontSize = size ? `${size.value}px` : '';
+  sample.style.fontWeight = String(textWeight(getSetting(target.weight) ?? 0));
   const colours = target.colours ?? (level => textVariables(level, currentTheme().base === THEME_BASE.light));
   for (const [name, value] of colours(brightness)) sample.style.setProperty(name, value);
   find(root, '#font-change').textContent = fontListOpen ? LIST_BUTTON.shut : LIST_BUTTON.open;
@@ -261,7 +267,7 @@ function toggleFontList() {
 const TEXT = {
   id: SECTION.appearanceText,
   label: 'Text', tab: 'Text', parent: SECTION.appearance, icon: ICONS.appearance,
-  // The switch picks which font the card shows, with its size and brightness; one font list, shut until Change, sets it.
+  // The switch picks which font the card shows, with its size, weight and brightness; one font list, shut until Change, sets it.
   html: () => (fontListOpen = false, group('Font', row('', '', `
         <div class="font-head">
           <span class="seg font-target" role="tablist" aria-label="Font for">
@@ -275,12 +281,16 @@ const TEXT = {
           </div>
           <div class="font-sample" id="font-sample"></div>
           ${cardSteps({ id: 'font-size-row', label: 'Size', less: 'font-smaller', value: 'font-size-value', more: 'font-larger', titles: PLAIN_SIZE_TITLES })}
+          <div class="font-card-row" id="font-weight-row">
+            <span class="font-card-label">Weight</span>
+            ${weightSlider.html(FONT_TARGETS[fontTarget].weight, 'Weight')}
+          </div>
           <div class="font-card-row" id="font-brightness-row">
             <span class="font-card-label">Brightness</span>
-            ${brightnessSliderHtml(FONT_TARGETS[fontTarget].brightness, 'Brightness')}
+            ${brightnessSlider.html(FONT_TARGETS[fontTarget].brightness, 'Brightness')}
           </div>
           ${fontPicker(fontTarget)}
-        </div>`, { stack: true, keywords: 'font family typeface terminal agent agents minimal compact detailed app size bigger smaller brightness brighter dimmer softer stronger contrast intensity' })
+        </div>`, { stack: true, keywords: 'font family typeface terminal agent agents minimal compact detailed app size bigger smaller weight bold bolder thin lighter brightness brighter dimmer softer stronger contrast intensity' })
       + row('Zoom', 'The whole app: text, icons and terminals.',
         `<div class="size-control font-size-steps zoom-steps">${zoomStepsHtml(zoomOf(state.settings))}</div>`, { keywords: 'zoom app size scale bigger smaller percent' })))
     + group('Terminal text',
@@ -322,7 +332,7 @@ const TEXT = {
     return true;
   },
   input(e) {
-    if (brightnessInput(targetOf(e), setSetting)) return;
+    if (weightSlider.input(targetOf(e), setSetting) || brightnessSlider.input(targetOf(e), setSetting)) return;
     if (targetOf(e).classList.contains('font-search')) renderFontLists(body);
   },
 };
