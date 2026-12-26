@@ -3,6 +3,7 @@
 // the Chat view's style. What agents may do and report stays in Settings › Terminal › Agents.
 
 import { ICONS } from '../ui.js';
+import { SETTING_VALUES } from '../constants.js';
 import { row, seg, group } from './controls.js';
 import { SECTION } from './page.js';
 import { VIEWS } from '../agentview.js';
@@ -19,7 +20,10 @@ const AGENTS = {
     + row('Custom view', 'Your prompts and the final answer always show.', customViewHtml(),
       { stack: true, keywords: 'agent claude codex view custom designer lines messages tools thinking steps reads searches edits commands times summary output' })
     + row('Chat view style', 'For every view but Native.', styleChoice(),
-      { stack: true, keywords: 'agent claude codex view style margin thread chapters small terminals look output' })),
+      { stack: true, keywords: 'agent claude codex view style margin thread chapters small terminals look output templates bubbles timeline team inline review ledger newsprint sticky notes workflow correspondence' })
+    + row('Chat template colors', 'The first four styles always use the active theme.',
+      seg('agents.chatColors', [[SETTING_VALUES.chatColors.original, 'Original'], [SETTING_VALUES.chatColors.theme, 'Theme']]),
+      { keywords: 'agent chat template colors colours palette theme' })),
   sync: customViewSync,
   click: customViewClick,
   change: customViewChange,

@@ -16,6 +16,19 @@ const linesHtml = (/** @type {Parameters<typeof drawLines>} */ ...args) => drawL
   .replace(/<span class="cv-gotos">.*?<\/span>/g, '').replace(/<span class="cv-meta">(.*?)<\/span>/g, '$1')
   .replace(/<div class="cv-reply-tools">.*?<\/div>/g, '');
 
+test('Workflow numbers the visible steps of each turn after folding reads', () => {
+  const lines = [
+    { key: 'p1', kind: 'prompt', text: 'One' },
+    tool('1', 'Read', 'a.cs', '12 lines'), tool('2', 'Read', 'b.cs', '8 lines'),
+    tool('3', 'Edit', 'a.cs', '+2 -1'),
+    { key: 'p2', kind: 'prompt', text: 'Two' },
+    tool('4', 'Run', 'npm test', 'passed'),
+  ];
+  const html = drawLines(lines, undefined, { amount: 'detailed', style: 'workflow' });
+  assert.deepEqual([...html.matchAll(/data-order="(\d+)"/g)].map(m => m[1]), ['1', '2', '1']);
+  assert.doesNotMatch(drawLines(lines), /data-order/);
+});
+
 test('each turn\'s last reply has a copy button under it, naming that reply', () => {
   const lines = [
     { key: 'p1', kind: 'prompt', text: 'One', failed: false, done: true },

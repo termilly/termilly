@@ -41,7 +41,7 @@ const copyReplyHtml = line => `<div class="cv-reply-tools"><button class="cv-too
 /** A prompt's buttons to the user's prompt before (-1) and after (1) it, which compact.js scrolls to. */
 export const GOTO = Object.freeze({ selector: '.cv-goto', before: -1, after: 1 });
 /** Which of the prompts a prompt is: the first has no prompt before it, the last none after. */
-/** @typedef {{ first: boolean, last: boolean, reply?: CompactLine }} PromptPlace reply: the turn's last reply */
+/** @typedef {{ first: boolean, last: boolean, reply?: CompactLine, order?: number }} PromptPlace reply: the turn's last reply */
 
 /** A tool line's state, its class. */
 const STATE = Object.freeze({ running: 'running', failed: 'failed', worked: 'worked' });
@@ -229,14 +229,15 @@ const overHtml = (line, open) => [detailHtml(resultOf(line, open)), line.step?.t
  * @param {LineLinks} links
  * @param {How} how
  */
-function toolHtml(line, links, how) {
+function toolHtml(line, links, how, order = 0) {
   const state = stateOf(line);
   const under = underOf(line, how);
   const more = line.more ? ` <i>+${line.more} file${line.more === 1 ? '' : 's'}</i>` : '';
   const detail = line.done ? overHtml(line, under.open) : runningHtml(line, how);
   const toggle = under.has ? toggleAttrs(TOGGLE.step, line.key, under.open) : '';
   const subject = linkedHtml(line.text, links.paths(line), { plainClick: links.plainClick });
-  return `<div class="cv-step ${state}"><div class="cv-tool ${state}"${toggle} title="${escapeHtml(line.text)}"><span class="cv-dot"></span><span class="cv-verb">${escapeHtml(line.verb ?? '')}</span>`
+  const number = order ? ` data-order="${order}"` : '';
+  return `<div class="cv-step ${state}"><div class="cv-tool ${state}"${toggle} title="${escapeHtml(line.text)}"><span class="cv-dot"${number}></span><span class="cv-verb">${escapeHtml(line.verb ?? '')}</span>`
     + `<span class="cv-subject">${subject}${more}</span><span class="cv-detail">${detail}</span></div>${under.html}</div>`;
 }
 
@@ -331,7 +332,7 @@ function lineHtml(line, turn, links, how, place) {
     case COMPACT_KIND.prompt: return `<div class="cv-prompt">${promptHtml(line, links)}<span class="cv-meta">${timeHtml(line, how)}${gotoHtml(place)}</span></div>${cutHtml(line)}`;
     case COMPACT_KIND.reply: return `<div class="cv-reply">${replyHtml(line.text, links.paths(line), (text, paths) => wordsHtml(text, paths, links.plainClick))}${timeHtml(line, how)}</div>${line === place.reply ? copyReplyHtml(line) : ''}${cutHtml(line)}`;
     case COMPACT_KIND.thinking: return `<div class="cv-thinking">${escapeHtml(line.text)}</div>`;
-    case COMPACT_KIND.tool: return toolHtml(line, links, how);
+    case COMPACT_KIND.tool: return toolHtml(line, links, how, place.order);
     case COMPACT_KIND.end: return endHtml(line, turn);
     case COMPACT_KIND.interrupted: return '<div class="cv-note">Stopped</div>';
     default: return '';
@@ -367,7 +368,7 @@ function madeFrom(line, links, how, place) {
   const prompt = line.kind === COMPACT_KIND.prompt;
   return [
     links.paths(line), links.plainClick, how.amount, how.picks?.under, how.picks?.time, !line.done && !!how.live,
-    prompt && place.first, prompt && place.last, line === place.reply,
+    prompt && place.first, prompt && place.last, line === place.reply, place.order ?? 0,
     line.at == null ? '' : zoneOf(new Date(line.at)),
     ...Object.values(TOGGLE).map(what => clicked(how, what, line.key)),
   ];
@@ -403,10 +404,12 @@ export function linesParts(lines, links = NO_LINKS, how = {}, cache) {
     const newest = i === turns.length - 1;
     // Each turn's copy button goes under its last reply the view shows.
     const reply = turn.findLast(line => line.kind === COMPACT_KIND.reply);
-    const place = { first: i === firstPrompt, last: newest, reply };
+    const place = { first: i === firstPrompt, last: newest, reply, order: 0 };
     const here = heres[i];
     // A footer sums up all its turn changed, shown or not.
     const drawn = turn.map(line => {
+      // Virtualized lines are isolated CSS scopes. Number only visible workflow steps, per turn.
+      if (here.style === agentStyle.workflow && line.kind === COMPACT_KIND.tool) place.order++;
       const make = () => lineHtml(line, line.kind === COMPACT_KIND.end ? turns[i].slice(0, turns[i].indexOf(line)) : [], links, here, place);
       // A footer is always made: it sums up lines that may have changed.
       const html = cache && line.kind !== COMPACT_KIND.end ? cache.html(line, madeFrom(line, links, here, place), make) : make();

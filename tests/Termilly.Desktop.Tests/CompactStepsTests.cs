@@ -109,6 +109,20 @@ public class CompactStepsTests
     public void A_step_says_how_long_it_took(int ms, string took) => Assert.Equal(took, CompactSteps.Took(ms));
 
     [Theory]
+    [InlineData("original", "original")]
+    [InlineData("theme", "theme")]
+    [InlineData("unknown", "original")]
+    public void Chat_styles_and_colors_survive_settings_updates(string colors, string expected)
+    {
+        foreach (var style in SettingValues.AgentStyle.All)
+        {
+            var saved = JsonSerializer.SerializeToElement(new { viewStyle = style, chatColors = colors });
+            var agents = new AppSettings().WithGroup("agents", saved).Agents;
+            Assert.Equal((style, expected), (agents.ViewStyle, agents.ChatColors));
+        }
+    }
+
+    [Theory]
     [InlineData("""{ "openIn": "full", "viewStyle": "chapters" }""", "full", "chapters")]
     [InlineData("""{ "openIn": "huge", "viewStyle": "neon" }""", "detailed", "margin")]
     [InlineData("{}", "detailed", "margin")]

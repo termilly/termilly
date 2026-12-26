@@ -18,7 +18,7 @@ import { showMenu, closeAnchoredIn } from './popups.js';
 import { viewMenuItems } from './agentviewmenu.js';
 import { WORKING_DOT } from './agentworking.js';
 import { setSetting } from './preferences.js';
-import { STYLE_SETTING } from './settings/agentstyles.js';
+import { applyChatPalette, STYLE_SETTING } from './settings/agentstyles.js';
 import { SECTION } from './settings/page.js';
 import { repoOf } from './gitstatus.js';
 import { GIT_TAB } from './gitwindowstate.js';
@@ -1189,7 +1189,9 @@ function askedHtml(tab) {
 function draw(tab) {
   const c = compactOf(tab);
   if (!c.el || c.el.hidden) return;
-  Object.assign(c.el.dataset, { style: styleNow(), amount: pickedView(tab), under: underShown(howDrawn(tab)) });
+  const style = styleNow();
+  Object.assign(c.el.dataset, { style, amount: pickedView(tab), under: underShown(howDrawn(tab)) });
+  if (tab.view) applyChatPalette(tab.view.el, style, state.settings.agents.chatColors);
   const feed = find(c.el, FEED);
   const following = isFollowing(feed);
   const parts = c.lines.length || waitsForAnswer(tab) ? linesParts(c.lines, lineLinks(tab, c.lines, () => render(tab)), howDrawn(tab), c.made) : null;

@@ -11,6 +11,7 @@ import { SETTING_VALUES } from '../constants.js';
 import { find, targetOf, setHtmlIfChanged } from '../dom.js';
 import { linesHtml } from '../compactlines.js';
 import { styleNow } from '../agentview.js';
+import { applyChatPalette } from './agentstyles.js';
 import { PICK, UNDER, PRESETS, ALL_AGENTS, picksFor, isApart, setApart, withPick, withPicks } from '../customview.js';
 import { SAMPLE_TURN } from './customviewsample.js';
 
@@ -85,7 +86,9 @@ function show(root) {
   for (const button of /** @type {NodeListOf<HTMLButtonElement>} */ (root.querySelectorAll(PART.under))) button.classList.toggle(CLASS.on, button.dataset.vdUnder === picks.under);
   // Not by the keyboard either, while the agent follows All agents.
   for (const button of /** @type {NodeListOf<HTMLButtonElement>} */ (root.querySelectorAll(`${PART.under}, ${PART.from}`))) button.disabled = follows;
-  Object.assign(find(root, PART.view).dataset, { style: styleNow(), under: picks.under });
+  const preview = find(root, PART.view);
+  Object.assign(preview.dataset, { style: styleNow(), under: picks.under });
+  applyChatPalette(preview, styleNow(), state.settings.agents.chatColors);
   setHtmlIfChanged(find(root, PART.feed), `<div class="cv-lines">${linesHtml([...SAMPLE_TURN], undefined, { amount: agentView.custom, picks, style: styleNow() })}</div>`);
 }
 

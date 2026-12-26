@@ -16,12 +16,35 @@ const CHAPTERS = '<path class="strong" d="M6 8h40v2h-40zM6 20h48v2h-48z"/><path 
 const TERMINALS = '<path class="strong" d="M50 6h40v2h-40z"/><path class="line" d="M6.5 13.5h83v14h-83zM6.5 32.5h83v10h-83z"/>'
   + '<path class="ok" d="M10 16h4v4h-4z"/><path class="live" d="M10 36h4v4h-4z"/><path d="M18 17h34v2h-34zM10 23h28v2h-28zM18 37h40v2h-40z"/>';
 
+/** The templates have their own palettes. Keep their miniature layouts in the same order as the picker.
+ * @type {readonly [string, string, string][]} */
+const TEMPLATES = [
+  [agentStyle.bubbles, 'Bubbles', '<rect x="38" y="6" width="52" height="10" rx="5" fill="var(--accent)"/><rect x="6" y="20" width="60" height="10" rx="5" fill="var(--muted)"/><rect x="6" y="33" width="37" height="9" rx="4" fill="var(--muted)"/>'],
+  [agentStyle.terminal, 'Terminal', '<path class="live" d="M6 6l5 4-5 4v-3l2-1-2-1zM6 36h49v2H6z"/><path class="strong" d="M16 9h67v2H16z"/><path d="M6 20h16v2H6zM27 20h40v2H27zM6 27h16v2H6zM27 27h53v2H27z"/>'],
+  [agentStyle.timeline, 'Timeline', '<path class="live" d="M6 5h2v10H6zM12 9h72v2H12z"/><path class="line" d="M9 19v14"/><path class="ok" d="M7 18h4v4H7zM7 27h4v4H7z"/><path d="M16 19h46v2H16zM16 28h56v2H16zM6 38h75v2H6z"/>'],
+  [agentStyle.teamThread, 'Team thread', '<circle cx="11" cy="10" r="5" fill="var(--attention)"/><circle cx="11" cy="24" r="5" fill="var(--accent)"/><circle cx="11" cy="38" r="5" fill="var(--ok)"/><path d="M21 9h63v2H21zM21 23h52v2H21zM21 37h60v2H21z"/>'],
+  [agentStyle.inlineReview, 'Inline review', '<path class="live" d="M6 7h68v3H6z"/><path d="M6 16h80v2H6z"/><path class="bad" d="M8 26h72v4H8z"/><path class="ok" d="M8 34h76v4H8z"/>'],
+  [agentStyle.ledger, 'Change ledger', '<path class="strong" d="M6 7h70v3H6z"/><path d="M6 18h48v2H6zM6 28h48v2H6zM6 38h48v2H6z"/><path class="ok" d="M74 18h16v2H74zM74 28h16v2H74zM74 38h16v2H74z"/>'],
+  [agentStyle.newsprint, 'Newsprint', '<path class="strong" d="M6 7h62v2H6zM6 13h84v2H6zM6 21h73v6H6z"/><path d="M6 32h78v2H6zM6 38h58v2H6z"/>'],
+  [agentStyle.stickyNotes, 'Sticky notes', '<path class="strong" d="M31 7h58v12H31zM7 24h66v16H7z"/><path class="on" d="M36 11h46v2H36zM12 28h55v2H12zM12 33h41v2H12z"/>'],
+  [agentStyle.workflow, 'Workflow', '<path class="strong" d="M6 8h68v2H6zM6 37h80v2H6z"/><path class="live" d="M7 19h8v8H7zM19 22h21v2H19zM44 19h8v8H44zM56 22h21v2H56zM81 19h8v8H81z"/>'],
+  [agentStyle.correspondence, 'Correspondence', '<path class="line" d="M6 14h84"/><path d="M6 7h58v2H6zM6 20h83v2H6zM6 26h77v2H6zM6 32h61v2H6z"/><path class="live" d="M6 39h23v2H6z"/>'],
+];
+
+/** @param {HTMLElement} element @param {string} style @param {string} colors */
+export function applyChatPalette(element, style, colors) {
+  const original = colors !== SETTING_VALUES.chatColors.theme && TEMPLATES.some(([id]) => id === style);
+  if (!original) delete element.dataset.palette;
+  else if (element.dataset.palette !== style) element.dataset.palette = style;
+}
+
 /** @type {readonly { style: string, label: string, picture: string }[]} */
 export const STYLES = Object.freeze([
   { style: agentStyle.margin, label: 'Margin', picture: MARGIN },
   { style: agentStyle.thread, label: 'Thread', picture: THREAD },
   { style: agentStyle.chapters, label: 'Chapters', picture: CHAPTERS },
   { style: agentStyle.terminals, label: 'Small terminals', picture: TERMINALS },
+  ...TEMPLATES.map(([style, label, art]) => ({ style, label, picture: `<g data-palette="${style}"><rect width="96" height="48" fill="var(--surface)"/>${art}</g>` })),
 ]);
 
 /**

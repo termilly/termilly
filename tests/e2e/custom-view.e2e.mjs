@@ -30,7 +30,11 @@ test('the Custom view shows the lines ticked in Settings, for all agents or one 
 
     // The views there are, and a tab for all agents and each agent found.
     assert.deepEqual(await app.eval(t => t.$$('.seg[data-setting="agents.openIn"] button').map(b => b.textContent.trim())), ['Minimal', 'Full', 'Custom', 'Native']);
-    assert.deepEqual(await app.eval((t, sel) => t.$$(`${sel} [data-vd-tab]`).map(b => b.textContent.trim()), DESIGNER), ['All agents', 'Claude Code', 'Codex']);
+    const installed = await app.eval(async t => {
+      const { AGENTS } = await t.import('agentkinds.js');
+      return (await t.import('store.js')).installedAgents().filter(kind => AGENTS[kind].compact).map(kind => AGENTS[kind].name);
+    });
+    assert.deepEqual(await app.eval((t, sel) => t.$$(`${sel} [data-vd-tab]`).map(b => b.textContent.trim()), DESIGNER), ['All agents', ...installed]);
     assert.ok(await count(app, `${PREVIEW} .cv-step`) > 0, 'as it starts, the preview has the steps');
     assert.equal(await count(app, `${PREVIEW} .cv-thinking`), 2);
 
@@ -92,6 +96,38 @@ test('the Custom view shows the lines ticked in Settings, for all agents or one 
       (await t.import('preferences.js')).updateSettings('agents', { customView: withPick(state.settings.agents.customView, ALL_AGENTS, PICK.thinking, true) });
     });
     await until(async () => (await count(app, '.pane .cv-thinking')) === 1, 'thinking shows once it is ticked');
+
+    // The ten template palettes are local to Chat. Switching to the theme keeps the layout and feed.
+    await app.eval(async t => (await t.import('settings.js')).openSettings('appearance-agents'));
+    await app.waitFor(`${PREVIEW} .cv-prompt`);
+    const templates = await app.eval(t => t.$$('.seg[data-setting="agents.viewStyle"] button:has(g[data-palette])').map(b => b.dataset.value));
+    assert.equal(templates.length, 10);
+    const colors = new Set();
+    for (const style of templates) {
+      await app.click(`[data-setting="agents.viewStyle"] [data-value="${style}"]`);
+      await app.waitFor(`.pane.compact-on[data-palette="${style}"] .compact-view[data-style="${style}"] .cv-reply`);
+      await app.waitFor(`${PREVIEW} [data-palette="${style}"] .cv-prompt`);
+      const [chat, preview] = await app.eval(t => ['.pane.compact-on', '.vd-preview'].map(s => {
+        const view = t.$(s + ' .compact-view');
+        return view.ownerDocument.defaultView.getComputedStyle(view).backgroundColor;
+      }));
+      assert.equal(chat, preview);
+      colors.add(chat);
+    }
+    assert.equal(colors.size, templates.length);
+    await app.click('[data-setting="agents.chatColors"] [data-value="theme"]');
+    await app.waitFor('.pane.compact-on:not([data-palette]) [data-style="correspondence"] .cv-reply');
+    await app.waitFor(`${PREVIEW} [data-style="correspondence"]:not([data-palette]) .cv-reply`);
+    assert.equal(await app.eval(t => {
+      const pane = t.$('.pane.compact-on');
+      const win = pane.ownerDocument.defaultView;
+      const surface = el => win.getComputedStyle(el).getPropertyValue('--surface');
+      return surface(pane) === surface(pane.ownerDocument.documentElement);
+    }), true);
+    await app.click('[data-setting="agents.chatColors"] [data-value="original"]');
+    await app.waitFor('.pane.compact-on[data-palette="correspondence"] .cv-reply');
+    await app.click('[data-setting="agents.viewStyle"] [data-value="margin"]');
+    await app.waitFor('.pane.compact-on:not([data-palette]) [data-style="margin"] .cv-reply');
     failed = false;
   } finally {
     await app?.stop({ failed });

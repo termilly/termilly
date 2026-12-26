@@ -587,6 +587,8 @@ internal sealed record AgentSettings
     public CustomView CustomView { get; init; } = new();
     /// <summary>How the Chat view draws an agent's steps.</summary>
     public string ViewStyle { get; init; } = SettingValues.AgentStyle.Default;
+    /// <summary>Use a chat template's own palette or the active theme.</summary>
+    public string ChatColors { get; init; } = SettingValues.ChatColors.Default;
     /// <summary>The Chat view's font (js/agentfont.js); null: the terminals'.</summary>
     public string? Font { get; init; }
     /// <summary>The Chat view's text size in pixels; null: the terminals'.</summary>
@@ -615,6 +617,7 @@ internal sealed record AgentSettings
             : SettingChecks.OneOf(OpenIn, SettingValues.AgentView.All, SettingValues.AgentView.Default),
         CustomView = (OpenIn == OldMessages && CustomIsUnset ? new CustomView { All = ViewPicks.WithoutSteps } : CustomView ?? new()).Normalize(),
         ViewStyle = SettingChecks.OneOf(ViewStyle, SettingValues.AgentStyle.All, SettingValues.AgentStyle.Default),
+        ChatColors = SettingChecks.OneOf(ChatColors, SettingValues.ChatColors.All, SettingValues.ChatColors.Default),
         Font = SettingChecks.Trimmed(Font),
         FontSize = FontSize is { } size ? TerminalSettings.AllowedFontSize(size) : null,
         TextBrightness = SettingValues.TextBrightness.Allowed(TextBrightness),
