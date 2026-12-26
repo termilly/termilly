@@ -273,7 +273,7 @@ internal sealed class AgentMonitor : IStartable, IDisposable
             {
                 RefreshPlan(); // the plan's name shows before the first limits do
             }
-            var report = new ToPage.HookedAgent(e.Pane, state, e.Event, e.Tool, e.Message, e.Reason, e.Session, e.Target ?? e.File, e.Folder, e.Prompt, e.Agent, remote, e.Command, e.Reply, AgentHooks.StartsFresh(e));
+            var report = new ToPage.HookedAgent(e.Pane, state, e.Event, e.Tool, e.Message, e.Reason, e.Session, e.Target ?? e.File, e.Folder, e.Prompt, e.Agent, remote, e.Command, e.Reply, SessionSources.StartsNew(e.Event, e.Source));
             // An agent started before the page was up may report before the page knows its terminal, which would drop it.
             if (remote || _early.Get(e.Pane)?.Keep(() => _page.Post(report)) != true)
             {

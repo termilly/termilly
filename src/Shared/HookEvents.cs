@@ -82,8 +82,8 @@ internal static class SessionSources
     /// </summary>
     public static bool Replaces(string? source) => source is Clear;
 
-    /// <summary>Whether the session is a new one, with no conversation until its first turn.</summary>
-    public static bool IsNew(string? source) => source is Startup or Clear;
+    /// <summary>Whether a hook reports a new session's start: it has no conversation to resume until its first turn.</summary>
+    public static bool StartsNew(string hookEvent, string? source) => hookEvent == HookEvents.SessionStart && source is (Startup or Clear);
 
     /// <summary>Whether the session knows nothing yet of what it was told at its start: not one brought back, which has it.</summary>
     public static bool NeedsGuides(string? source) => source is not Resume;

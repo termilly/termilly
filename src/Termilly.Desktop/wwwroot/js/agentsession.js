@@ -34,9 +34,11 @@ export function agentSessionOf(tab) {
  * @param {{ state: string, session?: string | null, event?: string | null, fresh?: boolean }} report
  */
 export function startsUnused(before, report) {
-  if (HAD_TURN.has(report.state)) return false;
+  const same = (report.session ?? before?.session) === before?.session;
+  // Reports can come out of order: a start heard after its first turn changes nothing.
+  if (HAD_TURN.has(report.state) || (same && before?.hadTurn)) return false;
   if (report.event === HOOK_EVENT.sessionStart) return !!report.fresh;
-  return !!before?.unused && (report.session ?? before.session) === before.session;
+  return same && !!before?.unused;
 }
 
 /**

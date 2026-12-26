@@ -115,13 +115,9 @@ internal sealed class EarlyShell(string command, string versionReply, int column
         List<string> replies = [];
         bool taken;
         Action? drawn = null;
-        List<string> colors = [];
+        data = AnswerColors(data);
         lock (_gate)
         {
-            if (Colors is { } known && Stopwatch.GetElapsedTime(_startedAt) < AnswersColorsFor)
-            {
-                data = known.Answer(data, colors); // the page doesn't see what was answered here
-            }
             var old = _tail.Length;
             seen = _tail + data;
             _tail = seen[^Math.Min(TailLength, seen.Length)..];
@@ -143,7 +139,7 @@ internal sealed class EarlyShell(string command, string versionReply, int column
             }
         }
         // Written outside the gate: a shell that doesn't read them yet mustn't hold its own output up.
-        foreach (var reply in colors.Concat(replies))
+        foreach (var reply in replies)
         {
             Reply(reply);
         }
@@ -153,6 +149,31 @@ internal sealed class EarlyShell(string command, string versionReply, int column
             ThreadPool.QueueUserWorkItem(_ => drawn());
         }
         TypeAtPrompt(seen);
+    }
+
+    /// <summary>The start of a colour question that the next output may end. Only its shell's reader touches it.</summary>
+    private string _asking = "";
+
+    /// <summary>
+    /// Answers the colours asked for, and gives the output without those questions, so the page doesn't answer them too.
+    /// Before the output goes on: that may wait for a busy page.
+    /// </summary>
+    private string AnswerColors(string data)
+    {
+        data = _asking + data;
+        _asking = "";
+        if (Colors is not { } known || Stopwatch.GetElapsedTime(_startedAt) >= AnswersColorsFor)
+        {
+            return data;
+        }
+        List<string> replies = [];
+        data = known.Answer(data, replies);
+        foreach (var reply in replies)
+        {
+            Reply(reply);
+        }
+        _asking = TerminalColors.UnfinishedIn(data);
+        return data[..^_asking.Length];
     }
 
     /// <summary>What runs once its agent is drawn (WhenDrawn), and the wait's end if it never is.</summary>

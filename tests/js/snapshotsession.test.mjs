@@ -56,6 +56,10 @@ test('a session brought back (claude --resume typed by the user) or not heard st
   assert.equal(startsUnused({ session: OTHER, state: AGENT_STATE.idle, unused: true, at: 0 }, { state: AGENT_STATE.idle, session: SESSION }), false, 'another session');
 });
 
+test('a start heard after its first turn does not make a session unused again', () => {
+  assert.equal(startsUnused({ session: SESSION, state: AGENT_STATE.working, hadTurn: true, at: 0 }, started(true)), false);
+});
+
 test('the session /clear starts is unused again', () => {
   assert.equal(startsUnused({ session: OTHER, state: AGENT_STATE.done, hadTurn: true, at: 0 }, started(true)), true);
 });

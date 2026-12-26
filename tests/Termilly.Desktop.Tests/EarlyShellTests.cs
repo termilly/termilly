@@ -129,6 +129,42 @@ public sealed class EarlyShellTests
     }
 
     [Fact]
+    public void A_colour_question_split_between_chunks_anywhere_is_answered_once()
+    {
+        for (var at = 1; at < ForegroundAsked.Length; at++)
+        {
+            var (early, shell) = StartedWithColors();
+            var shown = "";
+            early.Take(data => shown += data, _ => { }, _ => { });
+            early.Print("a" + ForegroundAsked[..at]);
+            early.Print(ForegroundAsked[at..] + "b");
+            Assert.Equal([ForegroundReply], shell.Typed);
+            Assert.Equal("ab", shown);
+        }
+    }
+
+    [Fact]
+    public void What_only_began_like_a_colour_question_still_reaches_the_page()
+    {
+        var (early, _) = StartedWithColors();
+        var shown = "";
+        early.Take(data => shown += data, _ => { }, _ => { });
+        early.Print("a\u001b");
+        early.Print("[1mb");
+        Assert.Equal("a\u001b[1mb", shown);
+    }
+
+    [Fact]
+    public void The_colours_are_answered_before_the_page_takes_the_output_which_may_wait_for_it()
+    {
+        var (early, shell) = StartedWithColors();
+        var answered = 0;
+        early.Take(_ => answered = shell.Typed.Count, _ => { }, _ => { });
+        early.Print(ForegroundAsked + "b");
+        Assert.Equal(1, answered);
+    }
+
+    [Fact]
     public void A_shell_asking_where_its_cursor_is_is_answered_at_once_until_the_page_takes_over()
     {
         // PowerShell asks as it starts, and waits about 11 s for an answer that doesn't come.

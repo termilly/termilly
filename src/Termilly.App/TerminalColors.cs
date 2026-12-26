@@ -25,6 +25,9 @@ internal sealed partial record TerminalColors(string? Foreground, string? Backgr
         return "";
     });
 
+    /// <summary>The start of a question at the end of <paramref name="output"/>, the rest of which is still to come; or none.</summary>
+    public static string UnfinishedIn(string output) => Unfinished().Match(output).Value;
+
     /// <summary>A colour as xterm answers it: rgb:cece/c0c0/9d9d, each part's two digits twice.</summary>
     private static string? Spec(string? color)
     {
@@ -43,6 +46,9 @@ internal sealed partial record TerminalColors(string? Foreground, string? Backgr
 
     [GeneratedRegex(@"\e\](1[01]);\?(?:\a|\e\\)")]
     private static partial Regex Asked();
+
+    [GeneratedRegex(@"\e(?:\](?:1(?:[01](?:;(?:\?\e?)?)?)?)?)?\z")]
+    private static partial Regex Unfinished();
 
     [GeneratedRegex(@"^#(?<r>[0-9a-fA-F]{2})(?<g>[0-9a-fA-F]{2})(?<b>[0-9a-fA-F]{2})(?:[0-9a-fA-F]{2})?$")]
     private static partial Regex Hex();
