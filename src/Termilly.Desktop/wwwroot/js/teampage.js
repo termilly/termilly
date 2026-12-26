@@ -7,7 +7,7 @@
 import { state, on, emit, EVENTS } from './store.js';
 import { byId, targetOf, WORKSPACE_ID } from './dom.js';
 import { patchHtml } from './patchdom.js';
-import { setFront, restoreFocus } from './panes.js';
+import { setFront, takeAway, restoreFocus } from './panes.js';
 import { addPanel } from './panelplaces.js';
 import { detach, closeWindow, focusWindow, isDetached, setWindowTitle } from './windows.js';
 import { loadTeams, runById, workspaceOfRun } from './teamstate.js';
@@ -147,7 +147,8 @@ function toOwnWindow() {
   detach(WINDOW_KEY, {
     el: page, title: run.name, header: bar, remember: true, onClosed: backHere, close: closeOwnWindow, askClose: closeOwnWindow,
     onMoved: () => {
-      setFront(null);
+      // New workspace may have opened here while the window did.
+      takeAway(IN_FRONT);
       render();
       emit(EVENTS.teamPage);
       main.focus();

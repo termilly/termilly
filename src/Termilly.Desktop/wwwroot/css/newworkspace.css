@@ -64,5 +64,7 @@
 .nw-page .nw-depth-text { flex: none; }
 .nw-page .nw-depth-text small { display: none; }
 .nw-page .nw-progress { background: var(--page-box); }
+/* In the middle of the window, however far the form is scrolled. */
+.nw-page .nw-stop { position: fixed; }
 .nw-page .nw-foot { gap: 8px; }
 .nw-page .btn[hidden] { display: none; }

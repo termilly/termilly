@@ -921,6 +921,14 @@ export function setFront(page) {
   byId(WORKSPACE_ID).classList.toggle(PAGE_IN_FRONT, !!page);
 }
 
+/**
+ * Takes a page away from in front of the active workspace, unless another one has taken its place.
+ * @param {NonNullable<typeof front>} page
+ */
+export function takeAway(page) {
+  if (front === page) setFront(null);
+}
+
 /** Gives keyboard focus back to where it belongs: the page in front, the focused terminal, or an empty workspace's page. */
 export function restoreFocus() {
   if (front) return front.focus();

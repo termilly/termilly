@@ -5,7 +5,7 @@
 // is elsewhere.
 
 import { state, emit, defaultProfile, newWorkspaceInFront, EVENTS } from './store.js';
-import { setFront, restoreFocus } from './panes.js';
+import { setFront, takeAway, restoreFocus } from './panes.js';
 import { addPanel, canFocus } from './panelplaces.js';
 import { anyOpen, closeAll } from './popups.js';
 import { dropdowns } from './dialogs.js';
@@ -115,7 +115,7 @@ function tell() {
 function hide() {
   if (page.hidden) return;
   page.hidden = true;
-  setFront(null);
+  takeAway(IN_FRONT);
 }
 
 /** The user goes elsewhere: what was typed is kept, and a form nobody touched isn't. */

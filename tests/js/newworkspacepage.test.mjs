@@ -8,7 +8,7 @@ import './domstub.mjs';
 const js = '../../src/Termilly.Desktop/wwwroot/js/';
 const { state } = await import(`${js}store.js`);
 const { formHtml, newWorkspaceDraftHtml } = await import(`${js}newworkspacepage.js`);
-const { setFront, isCovered } = await import(`${js}panes.js`);
+const { setFront, takeAway, isCovered } = await import(`${js}panes.js`);
 
 state.profiles = [{ id: 'pwsh', name: 'PowerShell', icon: 'pwsh' }];
 state.settings.shells.defaultProfile = 'pwsh';
@@ -40,7 +40,8 @@ test('a page put in front makes the one there leave; the same page again stays',
   assert.deepEqual(left, []);
   setFront(two);
   assert.deepEqual(left, ['one']);
-  assert.equal(isCovered(), true);
-  setFront(null);
+  takeAway(one);
+  assert.equal(isCovered(), true, 'a page no longer in front takes nothing away');
+  takeAway(two);
   assert.equal(isCovered(), false);
 });
