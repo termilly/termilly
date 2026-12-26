@@ -70,14 +70,15 @@ test('Codex is as big as the other vectors on a small badge, a pixel smaller eac
   assert.deepEqual([BADGE_SIZE.small, BADGE_SIZE.large].map(size => sizeOf(PROFILE_ICON.pwsh, size)), [[14, 14], [18, 18]]);
 });
 
-test('Claude is as wide on a terminal as on a team member, whose badge has the large picture', () => {
-  const { small, large } = BADGE_PICTURES[PROFILE_ICON.claude];
-  assert.deepEqual(small, large.slice(1, -1).map(row => row.slice(1, -1)));
+test('Claude is its logo as a vector, 16 pixels on every badge: as wide on a terminal as on a team member', () => {
+  assert.ok(BADGE_VECTORS[PROFILE_ICON.claude]?.path, 'Claude has no vector');
+  assert.ok(!Object.hasOwn(BADGE_PICTURES, PROFILE_ICON.claude), 'Claude is still a pixel picture');
+  for (const size of [BADGE_SIZE.small, BADGE_SIZE.large]) assert.match(badgeMarkHtml(PROFILE_ICON.claude, size), /width="16" height="16"/);
 });
 
-test('the agents and shells of the + menu are all 14 pixels on their longest side', () => {
-  const { claude, openCode, powerShell, cmd, bash, codex, copilot, pwsh } = PROFILE_ICON;
-  for (const icon of [claude, openCode, powerShell, cmd, bash]) {
+test('the agents and shells of the + menu, but Claude, are all 14 pixels on their longest side', () => {
+  const { openCode, powerShell, cmd, bash, codex, copilot, pwsh } = PROFILE_ICON;
+  for (const icon of [openCode, powerShell, cmd, bash]) {
     const rows = BADGE_PICTURES[icon].small;
     const [left, , top] = margins(rows);
     assert.equal(rows.length - 2 * Math.min(left, top), 14, icon);

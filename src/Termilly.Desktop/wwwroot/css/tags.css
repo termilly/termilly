@@ -40,7 +40,7 @@
    (The larger sizes snap such a move to a whole pixel, which overshoots, so they keep the font's own place.) */
 .badge.small .badge-text { translate: -0.5px 0; }
 .badge[data-icon="powershell"], .badge[data-icon="pwsh"] { --tint: #5aa9ff; }
-/* Claude Code running in the terminal (ui.js tabBadgeHtml): its mascot in Claude's colour. */
+/* Claude Code running in the terminal (ui.js tabBadgeHtml): Claude's logo in its colour. */
 .badge[data-icon="claude"] { --tint: #d97757; }
 /* Codex, GitHub Copilot and OpenCode: black or white as the text is. */
 .badge:is([data-icon="codex"], [data-icon="copilot"], [data-icon="opencode"]) { --tint: var(--text); }

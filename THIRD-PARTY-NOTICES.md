@@ -13,6 +13,7 @@ Termilly includes the components below, each under its own license. Termilly its
 | [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) | 1.4.4 | MIT | `wwwroot/lib/qrcode.js` |
 | Codex badge: OpenAI's mark as an SVG path, from [Orca](https://github.com/stablyai/orca) | - | MIT | `wwwroot/js/badgeicons.js` (`BADGE_VECTORS`) |
 | GitHub Copilot badge: GitHub's mark as an SVG path, from [Octicons](https://github.com/primer/octicons) | - | MIT | `wwwroot/js/badgeicons.js` (`BADGE_VECTORS`) |
+| Claude Code badge: Claude's mark as an SVG path, from [Simple Icons](https://github.com/simple-icons/simple-icons) | - | CC0-1.0; the mark is a trademark of Anthropic PBC | `wwwroot/js/badgeicons.js` (`BADGE_VECTORS`) |
 | Discord's mark as an SVG path, from [Simple Icons](https://github.com/simple-icons/simple-icons) | - | CC0-1.0; the mark is a trademark of Discord Inc. | `wwwroot/js/ui.js` (`ICONS.discord`) |
 | LinkedIn's, Reddit's and Product Hunt's marks as SVG paths, from [Simple Icons](https://github.com/simple-icons/simple-icons) | - | CC0-1.0; the marks are trademarks of LinkedIn Corp., Reddit Inc. and Product Hunt | `wwwroot/js/ui.js` (`ICONS.linkedin`, `ICONS.reddit`, `ICONS.productHunt`) |
 | [YamlDotNet](https://github.com/YamlDotNet/YamlDotNet) | 18.1.2 | MIT | `YamlDotNet.dll` |
