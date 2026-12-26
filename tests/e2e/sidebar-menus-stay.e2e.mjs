@@ -1,18 +1,19 @@
 // @ts-check
 // The Workspaces bar's Groups menu stays open while things are ticked in it, until a click outside, Escape or its own
-// button.
+// button. A right-click on a group's heading opens the same menu.
 // Run with: npm run e2e (on Linux, under Xvfb; see tests/e2e/harness.mjs).
-// Covers: js/sidebarbar.js js/popups.js css/sidebargroups.css
+// Covers: js/sidebarbar.js js/sidebargroups.js js/popups.js css/sidebargroups.css
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { startApp } from './harness.mjs';
-import { menuCount, pick } from './buttonmenu.mjs';
+import { menuCount, menuLabels, pick, rightClick } from './buttonmenu.mjs';
 
 const GROUPS = '#ws-groups', MENU = '.context-menu';
 const OUTSIDE = '.pane .xterm';
-const FOLD_ALL = 'Fold all';
+const HEADING = '[data-group-fold="ports"]';
+const FOLD_ALL = 'Fold all', HIDE_EMPTY = 'Hide when empty';
 /** The Groups menu's rows that aren't groups. */
-const SWITCHES = [FOLD_ALL, 'Hide when empty'];
+const SWITCHES = [FOLD_ALL, HIDE_EMPTY];
 
 /** The open menu's ticked rows. @param {any} app */
 const ticked = app => app.eval((/** @type {any} */ t) => t.$$('.context-menu .menu-row[aria-checked="true"] .menu-label').map((/** @type {Element} */ el) => el.textContent));
@@ -38,6 +39,7 @@ test('the Groups menu stays open while things are ticked in it', async () => {
 
     await app.click(GROUPS);
     await app.waitFor(MENU);
+    const rows = await menuLabels(app);
     const before = await ticked(app);
     await pick(app, 'Open ports');
     await pick(app, 'Not committed');
@@ -60,6 +62,19 @@ test('the Groups menu stays open while things are ticked in it', async () => {
     await app.waitFor(MENU);
     await app.key(MENU, 'Escape');
     assert.equal(await menuCount(app), 0, 'Escape closes it');
+
+    // Shown though empty, so there is a heading to click.
+    await app.click(GROUPS);
+    await app.waitFor(MENU);
+    if ((await ticked(app)).includes(HIDE_EMPTY)) await pick(app, HIDE_EMPTY);
+    await app.key(MENU, 'Escape');
+    await app.waitFor(HEADING);
+    await rightClick(app, HEADING);
+    await app.waitFor(MENU);
+    assert.deepEqual(await menuLabels(app), rows, 'a heading has the button\'s menu');
+    await pick(app, 'Not committed');
+    assert.equal((await ticked(app)).includes('Not committed'), true);
+    assert.equal(await menuCount(app), 1, 'it stays open there too');
     failed = false;
   } finally {
     await app?.stop({ failed });

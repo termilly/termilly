@@ -410,12 +410,12 @@ const stayingMenus = new WeakMap();
  * A menu of things to tick that stays open while they're picked, drawn again after each: a click outside it, Escape or
  * its own button closes it.
  * @param {() => MenuEntry[]} itemsNow
- * @param {Element} button
+ * @param {Anchor} anchor its button, or where a right-click opened it
  */
-export function showStayingMenu(itemsNow, button) {
-  const open = stack.find(entry => entry.anchorEl === button);
+export function showStayingMenu(itemsNow, anchor) {
+  const open = stack.find(entry => entry.anchorEl === anchor);
   if (open) closePopover(open.el);
-  else stayingMenus.set(showMenu(itemsNow(), button), itemsNow);
+  else stayingMenus.set(showMenu(itemsNow(), anchor), itemsNow);
 }
 
 /**
