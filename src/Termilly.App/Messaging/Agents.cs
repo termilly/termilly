@@ -176,11 +176,13 @@ internal static partial class ToPage
     /// <see cref="Remote"/>: it reported through the terminal (a server, WSL), not on this PC, so it may be signed in to
     /// another account than this PC's Claude Code. <see cref="Command"/>: the shell command it asks the user to allow
     /// (PermissionRequest), exactly, for the permission dialog. <see cref="Reply"/>: the whole last reply (Stop) when
-    /// <see cref="Message"/> is cut, for the notification center.
+    /// <see cref="Message"/> is cut, for the notification center. <see cref="Fresh"/> (SessionStart): a new session, not
+    /// one brought back, so there's no conversation to resume until its first turn.
     /// </summary>
     internal sealed record HookedAgent(
         string Id, string State, string Event, string? Tool, string? Message, string? Reason, string? Session, string? Target,
-        string? Folder, string? Prompt = null, string Agent = AgentKinds.Claude, bool Remote = false, string? Command = null, string? Reply = null) : IHostMessage
+        string? Folder, string? Prompt = null, string Agent = AgentKinds.Claude, bool Remote = false, string? Command = null, string? Reply = null,
+        bool Fresh = false) : IHostMessage
     {
         public static string Type => "agent";
 

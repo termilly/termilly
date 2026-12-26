@@ -637,6 +637,8 @@ interface AgentStart {
   command: string | null;
   cols: number;
   rows: number;
+  foreground: string | null;
+  background: string | null;
 }
 
 /** A terminal's id and how its agent starts again. */

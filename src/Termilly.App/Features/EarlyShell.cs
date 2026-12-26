@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text;
 using System.Text.RegularExpressions;
 using Termilly.Pty;
@@ -10,7 +11,7 @@ namespace Termilly.Desktop.Features;
 /// it over (<see cref="Take"/>), then goes straight to the page. Until then it answers the terminal's queries itself
 /// (the page answers them after): its version, so the agent knows the terminal as it does when the page starts it, and
 /// where its cursor is (followed from the output) and what it is, which a shell waits for (PowerShell at each prompt,
-/// seconds when unanswered, then taking what's typed for the answer).
+/// seconds when unanswered, then taking what's typed for the answer). Its colours it answers a while longer (<see cref="Colors"/>).
 /// </summary>
 /// <param name="columns">The terminal's size, which its cursor wraps at.</param>
 /// <param name="answersTerminal">
@@ -72,6 +73,19 @@ internal sealed class EarlyShell(string command, string versionReply, int column
     public bool Opened { get => Volatile.Read(ref _opened); set => Volatile.Write(ref _opened, value); }
     private bool _opened;
 
+    /// <summary>
+    /// The terminal's colours, answered here also once the page has taken over, for <see cref="AnswersColorsFor"/>: the
+    /// page is busy then, and an answer that comes late is taken for typing (Codex shows it at its prompt).
+    /// </summary>
+    public TerminalColors? Colors { get; init; }
+
+    private const int ColorsAnsweredSeconds = 30;
+
+    /// <summary>How long from its start: the page answers after, as the theme may have changed.</summary>
+    public TimeSpan AnswersColorsFor { get; init; } = TimeSpan.FromSeconds(ColorsAnsweredSeconds);
+
+    private readonly long _startedAt = Stopwatch.GetTimestamp();
+
     private readonly PromptBoxWatch _box = new();
     private bool _boxSeen;
 
@@ -101,8 +115,13 @@ internal sealed class EarlyShell(string command, string versionReply, int column
         List<string> replies = [];
         bool taken;
         Action? drawn = null;
+        List<string> colors = [];
         lock (_gate)
         {
+            if (Colors is { } known && Stopwatch.GetElapsedTime(_startedAt) < AnswersColorsFor)
+            {
+                data = known.Answer(data, colors); // the page doesn't see what was answered here
+            }
             var old = _tail.Length;
             seen = _tail + data;
             _tail = seen[^Math.Min(TailLength, seen.Length)..];
@@ -124,7 +143,7 @@ internal sealed class EarlyShell(string command, string versionReply, int column
             }
         }
         // Written outside the gate: a shell that doesn't read them yet mustn't hold its own output up.
-        foreach (var reply in replies)
+        foreach (var reply in colors.Concat(replies))
         {
             Reply(reply);
         }

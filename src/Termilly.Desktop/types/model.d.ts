@@ -226,6 +226,8 @@ interface AgentInfo {
   line?: string | null;
   /** The session has had a turn, so there's a conversation to resume (js/hibernate.js). */
   hadTurn?: boolean;
+  /** The session is new and has had no turn: there's nothing to resume after a restart (js/agentsession.js). */
+  unused?: boolean;
   /** The folder its session belongs to (SessionStart), where it resumes after a restart (js/snapshot.js). */
   folder?: string | null;
   /** Its news arrived out of sight and hasn't been looked at (store.js agentChanged). */

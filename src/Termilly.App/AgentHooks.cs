@@ -142,6 +142,9 @@ internal sealed class AgentHooks : IDisposable
     /// <summary>Termilly's MCP server for Claude Code (ClaudeMcpConfig), next to the hooks.</summary>
     public static string ClaudeMcpPath => Path.Combine(AppPaths.DataDirectory, AgentFolder, AgentFiles.ClaudeMcp);
 
+    /// <summary>Whether a report is a new session's start: it has no conversation to resume until its first turn.</summary>
+    public static bool StartsFresh(AgentEvent e) => e.Event == HookEvents.SessionStart && SessionSources.IsNew(e.Source);
+
     /// <summary>
     /// What an event means for the pane: working, needs-input, done, error, exited, or idle (an agent is there,
     /// waiting for a prompt). Null for events that don't change anything.

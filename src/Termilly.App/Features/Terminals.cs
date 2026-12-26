@@ -131,6 +131,7 @@ internal sealed class TerminalHandler(
             SizeOr(start.Rows, PtyOptions.DefaultRows), answersTerminal: !OperatingSystem.IsWindows())
         {
             Name = id,
+            Colors = TerminalColors.Of(start.Foreground, start.Background),
             DrawsPromptBox = start.Command!.StartsWith(AgentKinds.Claude + " ", StringComparison.Ordinal),
         };
         early.Add(id, shell);

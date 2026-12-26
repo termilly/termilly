@@ -19,7 +19,7 @@ import { showClosing, painted } from './closing.js';
 import { resumeCommand, attachFor } from './resume.js';
 import { sharedLines } from './scrollback.js';
 import { savedInSnapshot } from './agentoutput.js';
-import { agentSessionOf, savedAgentSession } from './agentsession.js';
+import { restartAgentSessionOf, savedAgentSession } from './agentsession.js';
 
 /** @typedef {import('./agentsession.js').AgentSessionToResume} AgentSessionToResume */
 
@@ -34,6 +34,12 @@ const EVERY = 30000;
  * @param {any} s
  */
 const scrollOf = s => (Number.isInteger(s.scroll) && s.scroll > 0 ? s.scroll : null);
+
+/**
+ * The terminal's colours, which the host tells an agent that asks before the page can (EarlyShell.cs).
+ * @param {any} term xterm
+ */
+const colorsOf = term => ({ foreground: term.options.theme?.foreground ?? null, background: term.options.theme?.background ?? null });
 
 /**
  * How the host starts a terminal's agent session again at the next start, before the page is up (AgentStart in
@@ -52,7 +58,7 @@ function agentStartOf(tab, session, kind, folder, hibernated) {
   const local = localFolder(folder ?? lastFolderOf(tab));
   const command = session ? resumeAgentCommand(session, kind) : null;
   if (!command || hibernated || tab.setAside || tab.virtual || isSsh(tab) || !term || !local) return null;
-  return { profile: tab.profile, folder: local, env: tab.env ?? null, command, cols: term.cols, rows: term.rows };
+  return { profile: tab.profile, folder: local, env: tab.env ?? null, command, cols: term.cols, rows: term.rows, ...colorsOf(term) };
 }
 
 /** @type {string[]} */
@@ -71,7 +77,7 @@ function snapshot(prepared) {
     const waiting = isHeld(tab) || toShow || (tab.setAside && !tab.view?.term) ? (toShow ?? tab.start?.output ?? { lines: emptyLines, scroll: null }) : null;
     if ((!tab.view?.term && !waiting) || tab.noHistory) continue;
     // A session still waiting to resume (its shell hasn't shown a prompt yet) is kept for the next start too.
-    const { agentSession, agentKind, agentFolder } = agentSessionOf(tab) ?? { agentSession: null, agentKind: AGENT_KIND.claude, agentFolder: null };
+    const { agentSession, agentKind, agentFolder } = restartAgentSessionOf(tab) ?? { agentSession: null, agentKind: AGENT_KIND.claude, agentFolder: null };
     // The whole scrollback: it all comes back. Not Claude Code's, which draws its session again (js/agentoutput.js).
     const lines = waiting ? waiting.lines : savedInSnapshot(tab) ? (prepared?.get(tab) ?? bufferLines(tab)) : emptyLines;
     const hibernated = !tab.agent?.session && !!tab.hibernated;

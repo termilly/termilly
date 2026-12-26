@@ -69,6 +69,65 @@ public sealed class EarlyShellTests
         Assert.Single(shell.Typed, VersionReply);
     }
 
+    private const string ForegroundAsked = "\u001b]10;?\u001b\\";
+    private const string BackgroundAsked = "\u001b]11;?\u0007";
+    private const string ForegroundReply = "\u001b]10;rgb:cece/c0c0/9d9d\u001b\\";
+    private const string BackgroundReply = "\u001b]11;rgb:2828/2828/2828\u001b\\";
+
+    private static (EarlyShell Early, FakeShell Shell) StartedWithColors(string? background = "#28282800", int answersForSeconds = 30)
+    {
+        var shell = new FakeShell();
+        return (new EarlyShell(Command, VersionReply, 80, 24)
+        {
+            Session = shell,
+            Colors = TerminalColors.Of("#cec09d", background),
+            AnswersColorsFor = TimeSpan.FromSeconds(answersForSeconds),
+        }, shell);
+    }
+
+    /// <summary>What the page is sent of <paramref name="output"/> once it has taken the shell over.</summary>
+    private static string ShownAfterTake(EarlyShell early, string output)
+    {
+        var shown = "";
+        early.Take(data => shown += data, _ => { }, _ => { });
+        early.Print(output);
+        return shown;
+    }
+
+    [Fact]
+    public void The_colours_asked_for_are_answered_before_the_page_takes_over()
+    {
+        var (early, shell) = StartedWithColors();
+        early.Print($"a{ForegroundAsked}{BackgroundAsked}b");
+        Assert.Equal([ForegroundReply, BackgroundReply], shell.Typed);
+    }
+
+    [Fact]
+    public void The_colours_asked_for_while_the_page_is_busy_are_answered_at_once_and_not_by_the_page_too()
+    {
+        // Codex asked as the page wrote its saved output: the page's answer came too late, and Codex took it as typed.
+        var (early, shell) = StartedWithColors();
+        Assert.Equal("ab", ShownAfterTake(early, $"a{ForegroundAsked}{BackgroundAsked}b"));
+        Assert.Equal([ForegroundReply, BackgroundReply], shell.Typed);
+    }
+
+    [Fact]
+    public void The_page_answers_for_the_colours_later_as_the_theme_may_have_changed()
+    {
+        var (early, shell) = StartedWithColors(answersForSeconds: 0);
+        Assert.Equal(ForegroundAsked, ShownAfterTake(early, ForegroundAsked));
+        Assert.Empty(shell.Typed);
+    }
+
+    [Fact]
+    public void Colours_it_does_not_know_and_colours_being_set_are_left_to_the_page()
+    {
+        var (early, shell) = StartedWithColors(background: "rgb(40, 40, 40)");
+        const string output = BackgroundAsked + "\u001b]11;#101010\u0007";
+        Assert.Equal(output, ShownAfterTake(early, output));
+        Assert.Empty(shell.Typed);
+    }
+
     [Fact]
     public void A_shell_asking_where_its_cursor_is_is_answered_at_once_until_the_page_takes_over()
     {

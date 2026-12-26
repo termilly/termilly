@@ -3,7 +3,10 @@
 // closed terminal's history entry (panes.js), so that reopening it resumes the conversation (palette.js reopen).
 
 import { resumableKind, SESSION_ID } from './agentkinds.js';
-import { AGENT_KIND } from './constants.js';
+import { AGENT_KIND, AGENT_STATE, HOOK_EVENT } from './constants.js';
+
+/** The states only a session that had a turn reports. @type {ReadonlySet<string>} */
+export const HAD_TURN = new Set([AGENT_STATE.working, AGENT_STATE.needsInput, AGENT_STATE.done, AGENT_STATE.error]);
 
 /** @typedef {{ agentSession: string, agentKind: string, agentFolder: string | null }} KeptAgentSession */
 /** @typedef {{ session: string, kind: string, folder: string | null }} AgentSessionToResume */
@@ -23,6 +26,24 @@ export function agentSessionOf(tab) {
   const folder = tab.agent?.folder ?? tab.hibernated?.folder ?? tab.start?.resumeFolder ?? null;
   return { agentSession: session, agentKind: kind, agentFolder: folder };
 }
+
+/**
+ * Whether an agent's session is still one without a conversation after a report: a new one (its start hook says so, not
+ * one brought back) that hasn't had a turn. Claude Code saves nothing for it, so it can't be resumed.
+ * @param {AgentInfo | null | undefined} before the terminal's agent until now
+ * @param {{ state: string, session?: string | null, event?: string | null, fresh?: boolean }} report
+ */
+export function startsUnused(before, report) {
+  if (HAD_TURN.has(report.state)) return false;
+  if (report.event === HOOK_EVENT.sessionStart) return !!report.fresh;
+  return !!before?.unused && (report.session ?? before.session) === before.session;
+}
+
+/**
+ * What a restart brings back of a terminal's agent session: none for a new one that never had a turn.
+ * @param {Tab} tab
+ */
+export const restartAgentSessionOf = tab => (tab.agent?.session && tab.agent.unused ? null : agentSessionOf(tab));
 
 /**
  * What a closing terminal keeps of its agent's session: none for a new agent that never had a turn, as there's no

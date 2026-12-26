@@ -752,7 +752,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ actions: Array<any> }} Host_actionDefaults */
 /** @typedef {{ name: string, message: string }} Host_actionFailed */
 /** @typedef {{ id: string, state: string, message: string|null, session: string|null, source: string }} Host_agent_0 */
-/** @typedef {{ id: string, state: string, event: string, tool: string|null, message: string|null, reason: string|null, session: string|null, target: string|null, folder: string|null, prompt?: string|null, agent?: string, remote?: boolean, command?: string|null, reply?: string|null, source: string }} Host_agent_1 */
+/** @typedef {{ id: string, state: string, event: string, tool: string|null, message: string|null, reason: string|null, session: string|null, target: string|null, folder: string|null, prompt?: string|null, agent?: string, remote?: boolean, command?: string|null, reply?: string|null, fresh?: boolean, source: string }} Host_agent_1 */
 /** @typedef {Host_agent_0|Host_agent_1} Host_agent */
 /** @typedef {{ id: string, tool: string|null, what: string|null }} Host_agentAllowed */
 /** @typedef {{ path: string, text: string, reset: boolean, at: number }} Host_agentTaskOutput */

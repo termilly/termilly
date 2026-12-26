@@ -11,8 +11,11 @@ namespace Termilly.Desktop;
 /// <param name="Command">What its shell runs at its first prompt: the agent's resume command.</param>
 /// <param name="Cols">Its width when it was saved, so the agent draws at the size the page gives it.</param>
 /// <param name="Rows">Its height when it was saved.</param>
+/// <param name="Foreground">The terminal's text colour when it was saved, for an agent that asks (<see cref="TerminalColors"/>).</param>
+/// <param name="Background">Its background colour.</param>
 internal sealed record AgentStart(
-    string? Profile = null, string? Folder = null, Dictionary<string, string>? Env = null, string? Command = null, int Cols = 0, int Rows = 0);
+    string? Profile = null, string? Folder = null, Dictionary<string, string>? Env = null, string? Command = null, int Cols = 0, int Rows = 0,
+    string? Foreground = null, string? Background = null);
 
 /// <summary>A terminal's id and how its agent starts again.</summary>
 internal sealed record PlannedStart(string Id, AgentStart Start);

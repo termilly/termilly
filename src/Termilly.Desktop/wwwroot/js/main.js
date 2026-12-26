@@ -44,6 +44,7 @@ import { askedSince, askedCommand } from './inboxanswered.js';
 import './inboxalert.js';
 import './alloweverything.js';
 import './screenapprovals.js';
+import { HAD_TURN, startsUnused } from './agentsession.js';
 import { applySnapshot, resumeAfterHost } from './snapshot.js';
 import { keepEarlierOfOpen } from './earlier.js';
 import { toggleCaptures, outputSeen } from './triggers.js';
@@ -551,7 +552,8 @@ onHost(HOST.agent, report => {
       // The sidebar's activity line (agentline.js): kept until an event says something new.
       line: refused ?? activityLine(m) ?? tab.agent?.line ?? null,
       // Whether this session has had a turn: only then is there a conversation to resume (hibernate.js).
-      hadTurn: (tab.agent?.hadTurn && (m.session ?? tab.agent?.session) === tab.agent?.session) || /** @type {string[]} */ ([AGENT_STATE.working, AGENT_STATE.needsInput, AGENT_STATE.done, AGENT_STATE.error]).includes(m.state),
+      hadTurn: (tab.agent?.hadTurn && (m.session ?? tab.agent?.session) === tab.agent?.session) || HAD_TURN.has(m.state),
+      unused: startsUnused(tab.agent, /** @type {Partial<Host_agent_1> & { state: string }} */ (m)),
       // Where it resumes after a restart (snapshot.js): SessionStart says, the events after it don't.
       folder: /** @type {Partial<Host_agent_1>} */ (m).folder ?? tab.agent?.folder ?? null,
       // Claude Code or Codex: what resumes it and its badge. The poll only knows Claude Code.
