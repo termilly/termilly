@@ -9,9 +9,9 @@ import { setFront, takeAway, restoreFocus } from './panes.js';
 import { addPanel, canFocus } from './panelplaces.js';
 import { anyOpen, closeAll } from './popups.js';
 import { dropdowns } from './dialogs.js';
-import { sourceHtml, worktreeRowsHtml } from './newworkspacesource.js';
+import { sourceHtml, worktreeRowsHtml, wireSeg } from './newworkspacesource.js';
 import { cloneHtml, stopClone, mayClose, wireClone } from './newworkspaceclone.js';
-import { newForm, nameHtml, colourHtml, wireForm, submitForm, NEW_WORKSPACE_SUB } from './newworkspaceform.js';
+import { newForm, nameHtml, viewHtml, colourHtml, wireForm, submitForm, NEW_WORKSPACE_SUB } from './newworkspaceform.js';
 import { CREATE_LABEL, NEW_WORKSPACE, SOURCE } from './newworkspacerules.js';
 import { START_WITH } from './workspaces.js';
 import { focusMainWindow, hereDoc } from './windows.js';
@@ -54,6 +54,7 @@ export const formHtml = color => `<div class="ew-body">
     ${sourceHtml('From')}
     ${worktreeRowsHtml()}
     ${startHtml()}
+    ${viewHtml()}
     <div class="dialog-field">${colourHtml(color)}</div>
     ${cloneHtml()}
     <div class="ew-foot nw-foot"><span class="ew-gap"></span>
@@ -64,11 +65,8 @@ export const formHtml = color => `<div class="ew-body">
 
 /** @param {HTMLElement} root @param {import('./newworkspaceform.js').NewWorkspaceForm} form */
 function wireStart(root, form) {
-  find(root, '[data-start]').addEventListener('click', e => {
-    const option = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-value]'));
-    if (!option) return;
-    form.startWith = /** @type {string} */ (option.dataset.value);
-    for (const o of root.querySelectorAll('[data-start] [data-value]')) o.classList.toggle('on', o === option);
+  wireSeg(root, 'data-start', startWith => {
+    form.startWith = startWith;
     const shell = /** @type {HTMLSelectElement} */ (find(root, '[name=profile]'));
     shell.disabled = form.startWith !== START_WITH.tab;
     // The button the app's own menu opens from stands in for the select (js/popups.js dropdown).

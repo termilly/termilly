@@ -5,6 +5,7 @@ import { state, emit, persist, newId, wsById, tabsOf, WORKSPACE_COLORS, noteDir,
 import {
   newTab, closeTab, switchWorkspace, renderWorkspace, dropLayer, restoreFocus, setWorkspaceProvider,
 } from './panes.js';
+import { WORKSPACE_VIEW } from './workspaceview.js';
 
 /** What a new workspace starts with: one terminal, or none. */
 export const START_WITH = Object.freeze({ tab: 'tab', empty: 'empty' });
@@ -19,11 +20,12 @@ const MAX_MADE_NAME = 36;
 /**
  * Creates a workspace and switches to it (unless `stay`). startWith: 'tab' opens one terminal, 'empty' none.
  * agentsWorkIn and worktreesFrom: where its agents work and the branch their worktrees start from (js/worksinrules.js).
+ * view: how it shows its terminals (WORKSPACE_VIEW); Tiles when none is given.
  * @param {{ name?: string, color?: string, cwd?: string | null, startWith?: string, profile?: string, stay?: boolean, agentsWorkIn?: string,
- *   worktreesFrom?: string | null }} [options]
+ *   worktreesFrom?: string | null, view?: string }} [options]
  * @returns {Workspace}
  */
-export function createWorkspace({ name, color, cwd = null, startWith = START_WITH.tab, profile, stay = false, agentsWorkIn, worktreesFrom } = {}) {
+export function createWorkspace({ name, color, cwd = null, startWith = START_WITH.tab, profile, stay = false, agentsWorkIn, worktreesFrom, view } = {}) {
   const ws = {
     id: newId('w'),
     name: name?.trim() || nextName(),
@@ -31,6 +33,7 @@ export function createWorkspace({ name, color, cwd = null, startWith = START_WIT
     cwd: cwd?.trim() || null,
     ...(agentsWorkIn ? { agentsWorkIn } : {}),
     ...(worktreesFrom ? { worktreesFrom } : {}),
+    ...(view === WORKSPACE_VIEW.focus ? { view } : {}),
     focusId: null,
     root: null,
   };

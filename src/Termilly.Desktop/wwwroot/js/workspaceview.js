@@ -4,6 +4,8 @@
 
 /** A workspace's view, as saved with it; none saved is Tiles. */
 export const WORKSPACE_VIEW = Object.freeze({ tiles: 'tiles', focus: 'focus' });
+/** Their names, on the switch and in New workspace. */
+export const WORKSPACE_VIEW_LABEL = Object.freeze({ [WORKSPACE_VIEW.tiles]: 'Tiles', [WORKSPACE_VIEW.focus]: 'Focus' });
 
 /** @param {{ view?: string } | null | undefined} ws */
 export const isFocusView = ws => ws?.view === WORKSPACE_VIEW.focus;

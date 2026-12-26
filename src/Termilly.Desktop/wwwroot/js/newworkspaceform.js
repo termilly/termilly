@@ -1,12 +1,14 @@
 // @ts-check
 // What New workspace asks and does, on its page (js/newworkspacepage.js) and in the dialog that moves a terminal to a
-// new workspace (js/newworkspace.js): its name, its colour, where its folder comes from (js/newworkspacesource.js), and
-// making the workspace from them, with the layout a project's folder offers.
+// new workspace (js/newworkspace.js): its name, its colour, where its folder comes from (js/newworkspacesource.js),
+// how it shows its terminals (js/workspaceview.js), and making the workspace from them, with the layout a project's
+// folder offers.
 
 import { state, WORKSPACE_COLORS } from './store.js';
-import { newSourceForm, wireSource, worktreeChoice } from './newworkspacesource.js';
+import { newSourceForm, wireSource, worktreeChoice, segHtml, wireSeg } from './newworkspacesource.js';
 import { folderOf } from './newworkspaceclone.js';
 import { createWorkspace, nameTaken, nameTakenMessage, freeName, MAX_WORKSPACE_NAME, START_WITH } from './workspaces.js';
+import { WORKSPACE_VIEW, WORKSPACE_VIEW_LABEL } from './workspaceview.js';
 import { moveTab } from './panes.js';
 import { probeFolder, offerLayout, applyLayout } from './layouts.js';
 import { field, find, targetOf } from './dom.js';
@@ -17,10 +19,13 @@ export const NEW_WORKSPACE_SUB = 'Group the terminals for one project or task.';
 /** The colours offered as swatches: the palette's last (grey) makes room for the colour picker. */
 const SWATCH_COLORS = WORKSPACE_COLORS.slice(0, -1);
 
+/** The switch for the workspace's view. */
+const VIEW_ATTR = 'data-view-pick';
+
 /**
- * What the form's choices hold: the colour picked, what the workspace starts with (START_WITH), and where its folder
- * comes from.
- * @typedef {{ color: string, startWith: string, source: import('./newworkspacesource.js').SourceForm }} NewWorkspaceForm
+ * What the form's choices hold: the colour picked, what the workspace starts with (START_WITH), its view (WORKSPACE_VIEW),
+ * and where its folder comes from.
+ * @typedef {{ color: string, startWith: string, view: string, source: import('./newworkspacesource.js').SourceForm }} NewWorkspaceForm
  */
 
 /**
@@ -28,7 +33,7 @@ const SWATCH_COLORS = WORKSPACE_COLORS.slice(0, -1);
  * @param {string} startWith START_WITH
  * @returns {NewWorkspaceForm}
  */
-export const newForm = startWith => ({ color: WORKSPACE_COLORS[state.workspaces.length % WORKSPACE_COLORS.length], startWith, source: newSourceForm() });
+export const newForm = startWith => ({ color: WORKSPACE_COLORS[state.workspaces.length % WORKSPACE_COLORS.length], startWith, view: WORKSPACE_VIEW.tiles, source: newSourceForm() });
 
 /** The name's row, and what is wrong with it. */
 export const nameHtml = () => `
@@ -37,12 +42,15 @@ export const nameHtml = () => `
     </label>
     <p class="dialog-error" data-name-error hidden></p>`;
 
+/** How the workspace shows its terminals; its own switch changes it later (js/viewswitch.js). */
+export const viewHtml = () => `<div class="dialog-field">View${segHtml(WORKSPACE_VIEW_LABEL, WORKSPACE_VIEW.tiles, VIEW_ATTR)}</div>`;
+
 /** @param {string} color */
 export const colourHtml = color => `Colour
         ${swatchesHtml(color, SWATCH_COLORS)}`;
 
 /**
- * Wires the name, the colour and where the folder comes from.
+ * Wires the name, the view, the colour and where the folder comes from.
  * @param {HTMLElement} root the dialog, or the page's form
  * @param {NewWorkspaceForm} form
  */
@@ -52,6 +60,7 @@ export function wireForm(root, form) {
     find(root, '[data-name-error]').hidden = true;
     nameInput.classList.remove('invalid');
   });
+  wireSeg(root, VIEW_ATTR, view => { form.view = view; });
   wireSwatches(root, form);
   wireSource(root, form.source);
 }
@@ -122,6 +131,7 @@ function create(root, form, cwd, tabToMove) {
     // Free when the form checked it; a clone that ran in the background may find it taken by now.
     name: nameTaken(typed) ? freeName(typed) : typed,
     color: form.color,
+    view: form.view,
     cwd,
     ...worktreeChoice(root, form.source),
     startWith: tabToMove ? START_WITH.empty : form.startWith,

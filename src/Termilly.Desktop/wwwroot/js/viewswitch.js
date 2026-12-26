@@ -8,7 +8,7 @@ import { setWorkspaceView } from './panes.js';
 import { find, targetOf } from './dom.js';
 import { smallPixelIconOfRows } from './pixelicon.js';
 import { SETTING_VALUES } from './constants.js';
-import { WORKSPACE_VIEW, isFocusView } from './workspaceview.js';
+import { WORKSPACE_VIEW, WORKSPACE_VIEW_LABEL, isFocusView } from './workspaceview.js';
 import { slidersOn } from './sidebarslider.js';
 
 const { viewSwitchPlace } = SETTING_VALUES;
@@ -19,10 +19,10 @@ const FRAME = '###########', SIDES = '#.........#', HALVES = '#....#....#', BLOC
 
 /** Each view: its name, what it does, and its icon at the toolbar's size and at the bars' and the row's. */
 const VIEWS = Object.freeze([
-  { id: WORKSPACE_VIEW.tiles, label: 'Tiles', title: 'Tiles: all terminals side by side',
+  { id: WORKSPACE_VIEW.tiles, label: WORKSPACE_VIEW_LABEL[WORKSPACE_VIEW.tiles], title: 'Tiles: all terminals side by side',
     icon: '<svg viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M8.5 2.5v11M1.5 8.5h13"/></svg>',
     small: smallPixelIconOfRows(['', FRAME, HALVES, HALVES, HALVES, FRAME, HALVES, HALVES, HALVES, FRAME]) },
-  { id: WORKSPACE_VIEW.focus, label: 'Focus', title: 'Focus: one terminal at a time',
+  { id: WORKSPACE_VIEW.focus, label: WORKSPACE_VIEW_LABEL[WORKSPACE_VIEW.focus], title: 'Focus: one terminal at a time',
     icon: '<svg viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M5 6h6v4H5z" fill="currentColor" stroke="none"/></svg>',
     small: smallPixelIconOfRows(['', FRAME, SIDES, BLOCK, BLOCK, BLOCK, BLOCK, BLOCK, SIDES, FRAME]) },
 ]);

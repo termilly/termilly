@@ -5,7 +5,7 @@
 import { modal, FORM_DIALOG } from './dialogs.js';
 import { sourceHtml, worktreeRowsHtml } from './newworkspacesource.js';
 import { cloneHtml, stopClone, mayClose, wireClone } from './newworkspaceclone.js';
-import { newForm, nameHtml, colourHtml, wireForm, submitForm, NEW_WORKSPACE_SUB } from './newworkspaceform.js';
+import { newForm, nameHtml, viewHtml, colourHtml, wireForm, submitForm, NEW_WORKSPACE_SUB } from './newworkspaceform.js';
 import { showNewWorkspacePage } from './newworkspacepage.js';
 import { CREATE_LABEL, NEW_WORKSPACE, SOURCE } from './newworkspacerules.js';
 import { START_WITH } from './workspaces.js';
@@ -17,6 +17,7 @@ const dialogHtml = color => `
     ${nameHtml()}
     ${sourceHtml()}
     ${worktreeRowsHtml()}
+    ${viewHtml()}
     ${cloneHtml()}
     <div class="dialog-actions nw-actions">
       <div class="dialog-field nw-colour">${colourHtml(color)}

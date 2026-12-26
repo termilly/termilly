@@ -19,6 +19,8 @@ import { cloneTarget, lastParent, lastDepth } from './newworkspaceclone.js';
 /** How long after the last key a folder or an address is looked at, in ms: an address is asked over the network. */
 const FOLDER_PAUSE_MS = 250;
 const ADDRESS_PAUSE_MS = 600;
+/** The switch for where agents work. */
+const WORK_IN_ATTR = 'data-work-in';
 /** The mark on "Clone into"'s line when the folder the clone makes is there already. */
 const TAKEN = 'taken';
 
@@ -26,8 +28,24 @@ const TAKEN = 'taken';
 export const newSourceForm = () => ({ source: SOURCE.folder, workIn: WORKS_IN.folder, repo: REPO_STATE.looking, cloning: null, background: false, taken: false, parent: lastParent(), named: '' });
 
 /** @param {Record<string, string>} labels @param {string} on @param {string} attr */
-const segHtml = (labels, on, attr) => `<span class="seg" ${attr}>${Object.entries(labels).map(([value, label]) =>
+export const segHtml = (labels, on, attr) => `<span class="seg" ${attr}>${Object.entries(labels).map(([value, label]) =>
   `<button${value === on ? ' class="on"' : ''} data-value="${value}" data-no-enter>${escapeHtml(label)}</button>`).join('')}</span>`;
+
+/**
+ * A click on one of a switch's choices marks it and says which it is.
+ * @param {HTMLElement} root
+ * @param {string} attr the switch's
+ * @param {(value: string) => void} picked
+ */
+export function wireSeg(root, attr, picked) {
+  const seg = find(root, `[${attr}]`);
+  seg.addEventListener('click', e => {
+    const option = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-value]'));
+    if (!option) return;
+    for (const o of seg.querySelectorAll('[data-value]')) o.classList.toggle('on', o === option);
+    picked(/** @type {string} */ (option.dataset.value));
+  });
+}
 
 /** The source switch, then the folder's row or the clone's. @param {string} [label] the switch's own (the page names each row) */
 export const sourceHtml = (label = '') => `
@@ -59,7 +77,7 @@ export const sourceHtml = (label = '') => `
 /** Where the workspace's agents work, for any folder; the branch their worktrees start from, for a repository. */
 export const worktreeRowsHtml = () => `
     <div class="dialog-field" data-agents>Agents work in
-      <span class="field-row">${segHtml(WORKSPACE_WORKS_IN_LABEL, WORKS_IN.folder, 'data-work-in')}</span>
+      <span class="field-row">${segHtml(WORKSPACE_WORKS_IN_LABEL, WORKS_IN.folder, WORK_IN_ATTR)}</span>
     </div>
     <p class="nw-no-repo" data-no-repo hidden>${NOT_A_REPO_YET}</p>
     <label class="dialog-field" data-from hidden>Worktrees start from
@@ -237,11 +255,8 @@ export function wireSource(dialog, form) {
     lookAtTarget();
   });
   wireDepth(dialog);
-  find(dialog, '[data-work-in]').addEventListener('click', e => {
-    const place = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-value]'))?.dataset.value;
-    if (!place) return;
+  wireSeg(dialog, WORK_IN_ATTR, place => {
     form.workIn = place;
-    for (const o of dialog.querySelectorAll('[data-work-in] [data-value]')) o.classList.toggle('on', /** @type {HTMLElement} */ (o).dataset.value === place);
     showRows(dialog, form);
   });
   // The folder the dialog starts on (none: the user's own) is looked at too, so worktrees picked for it say what happens.
