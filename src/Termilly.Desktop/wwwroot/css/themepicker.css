@@ -68,3 +68,7 @@
 .thp-opt-ctl .bg-error { flex-basis: 100%; }
 .thp-opt.needs-off { opacity: 0.45; }
 .thp-opt.needs-off .thp-opt-ctl { pointer-events: none; }
+/* The Chat style tab (js/themepickerchat.js): Settings' pictures, two to a row, at the size they're drawn for. */
+.thp-chat .seg.pictures { display: grid; grid-template-columns: 1fr 1fr; padding: 6px 0; }
+.thp-chat .seg.pictures button { justify-items: center; }
+.thp-native { margin: 10px 0 4px; color: var(--muted); font-size: var(--body-size); }

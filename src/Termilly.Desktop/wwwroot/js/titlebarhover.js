@@ -1,6 +1,6 @@
 // @ts-check
 // Settings › Appearance › Layout › Hide the title bar (Normal only): the title bar takes no room, and is a bar in the
-// middle, over the terminals, while the mouse is at the window's top edge. Hidden, it is a short line there, amber while a terminal needs
+// middle, or the whole title bar (Toolbar style), over the terminals, while the mouse is at the window's top edge. Hidden, it is a short line there, amber while a terminal needs
 // you, as Minimal's dock is (js/dock.js). It also stays while something in it is in use (js/titlebarhold.js, an open menu).
 
 import { state, on, EVENTS } from './store.js';
@@ -14,7 +14,9 @@ import { titleBarHeld, onTitleBarHold, TITLEBAR_HOLD } from './titlebarhold.js';
 import { mac, send } from './host.js';
 import { MAC_LIGHTS } from './macwindow.js';
 import { PAGE } from './protocol.js';
-import { WINDOW_ACTION } from './constants.js';
+import { SETTING_VALUES, WINDOW_ACTION } from './constants.js';
+
+const { toolbarStyle } = SETTING_VALUES;
 
 /** How near the window's top edge the pointer shows it (px): under the terminals' own buttons, which start below. */
 const WAKE_PX = 6;
@@ -41,13 +43,19 @@ let hideTimer = 0;
 /** What macOS was last told of its traffic lights, which are the system's and not on the page. */
 let lightsTold = '';
 
+/** How it shows while it hides itself: SETTING_VALUES.toolbarStyle. */
+const styleNow = () => (state.settings.interface.toolbarStyle === toolbarStyle.full ? toolbarStyle.full : toolbarStyle.floating);
+
 const hides = () => !isMinimal() && !!state.settings.interface.hideTitleBar;
 
 function draw() {
   const now = !hides() ? undefined : near || titleBarHeld() ? TITLEBAR.down : TITLEBAR.up;
   const roomChanged = !!now !== !!body.dataset.titlebar;
-  if (now) body.dataset.titlebar = now;
-  else delete body.dataset.titlebar;
+  if (now) Object.assign(body.dataset, { titlebar: now, toolbarStyle: styleNow() });
+  else {
+    delete body.dataset.titlebar;
+    delete body.dataset.toolbarStyle;
+  }
   line.hidden = now !== TITLEBAR.up;
   if (now !== TITLEBAR.down) body.classList.remove(AT_ONCE);
   placeLights();
@@ -64,7 +72,8 @@ function placeLights() {
   if (!mac) return;
   const now = body.dataset.titlebar;
   const room = /** @type {HTMLElement | null} */ (titlebar.querySelector(`.${MAC_LIGHTS}`));
-  const at = now === TITLEBAR.down && room
+  // The whole title bar has them where they always are.
+  const at = now === TITLEBAR.down && room && body.dataset.toolbarStyle === toolbarStyle.floating
     ? { x: titlebar.offsetLeft + titlebar.clientLeft + room.offsetLeft, y: titlebar.offsetTop + titlebar.offsetHeight / 2 } : {};
   const message = { action: now === TITLEBAR.up ? WINDOW_ACTION.hideLights : WINDOW_ACTION.showLights, ...at };
   const told = JSON.stringify(message);

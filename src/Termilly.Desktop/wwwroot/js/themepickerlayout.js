@@ -1,6 +1,6 @@
 // @ts-check
 // The Quick bar Appearance picker's Layout tab (js/themepicker.js): the app's zoom, how strong the app's, terminals' and
-// agents' text is, and the panels' gaps and outline, one line each as the Background tab. A change shows at once.
+// agents' text is, the title bar hidden or not, and the panels' gaps and outline, one line each as the Background tab. A change shows at once.
 
 import { state } from './store.js';
 import { setSetting } from './preferences.js';
@@ -9,7 +9,8 @@ import { zoomStepsHtml, zoomOf } from './zoomrules.js';
 import { syncZoomSteps } from './zoomsteps.js';
 import { brightnessSliderHtml, brightnessInput, syncBrightness } from './brightnessslider.js';
 import { syncBound, greyByNeeds, boundClick } from './settings/bound.js';
-import { toggle } from './settings/controls.js';
+import { toggle, seg } from './settings/controls.js';
+import { TOOLBAR_STYLE_PICK } from './settings/appearancepictures.js';
 import { SECTION } from './settings/page.js';
 import { find } from './dom.js';
 
@@ -29,6 +30,9 @@ const HTML = `<div class="thp-bg">
   ${optionHtml({ label: 'Zoom', description: 'The whole app: text, icons and terminals.', control: `<div class="size-control font-size-steps zoom-steps">${zoomStepsHtml(zoomOf(state.settings))}</div>` })}
   <h4 class="thp-group">Text brightness</h4>
   ${BRIGHTNESS_ROWS.map(r => optionHtml({ label: r.label, control: brightnessSliderHtml(r.key, `${r.label} text brightness`) })).join('')}
+  <h4 class="thp-group">Title bar</h4>
+  ${optionHtml({ label: 'Hide the title bar', description: 'Search, the toolbar and the window buttons show when the mouse is at the top edge.', control: toggle('interface.hideTitleBar') })}
+  ${optionHtml({ label: TOOLBAR_STYLE_PICK.label, description: TOOLBAR_STYLE_PICK.description, control: seg(TOOLBAR_STYLE_PICK.key, TOOLBAR_STYLE_PICK.options), needs: TOOLBAR_STYLE_PICK.needs })}
   <h4 class="thp-group">Panels</h4>
   ${optionHtml({ label: 'Distance between panels', description: 'Space and rounded corners around the sidebar, terminals and panels.', control: toggle('interface.panelGaps') })}
   ${optionHtml({ label: 'Full outline', description: 'Mark the selected pane on all sides instead of just the left.', control: toggle('interface.fullPaneOutline'), needs: '!interface.panelGaps' })}</div>`;

@@ -12,6 +12,7 @@ import { state, persist } from './store.js';
 import { showMenu, closeAll } from './popups.js';
 import { scheduleFit } from './terminals.js';
 import { holdTitleBar, TITLEBAR_HOLD } from './titlebarhold.js';
+import { SETTING_VALUES } from './constants.js';
 import { find, targetOf, isAcross, nearestEdge, swallowNextClick, DOCK_SIDE, BRAND } from './dom.js';
 import { BESIDE, fraction, placeOf, seeded, formerPlace, sameSpot, inOrder, passing, sequenceOf,
   besideIn, lastIn, pastAt, isApart, TERMINAL_GROUP } from './barplace.js';
@@ -214,8 +215,8 @@ function track(bar) {
   const length = across ? box.width : box.height;
   const parent = /** @type {HTMLElement} */ (bar.el.parentElement);
   const group = barsIn(parent);
-  // The title bar that hides itself (js/titlebarhover.js) is only as wide as what's in it: nowhere to slide.
-  if (document.body.dataset.titlebar && (parent === home || parent === leftHome)) return { across, start: natural, room: 0, natural, length };
+  // The floating title bar (js/titlebarhover.js) is only as wide as what's in it: nowhere to slide.
+  if (document.body.dataset.toolbarStyle === SETTING_VALUES.toolbarStyle.floating && (parent === home || parent === leftHome)) return { across, start: natural, room: 0, natural, length };
   if (parent === home) {
     // No room left of them in a narrow window: they stay where the layout puts them.
     const first = naturalOf(group[0], across);

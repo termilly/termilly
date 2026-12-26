@@ -1,6 +1,7 @@
 // @ts-check
-// The Quick bar's Appearance picker (research/mockups/theme-picker): a panel by its button with three tabs, Layout
-// (js/themepickerlayout.js), Theme (js/themepickerthemes.js) and Background (js/themepickerbg.js). A change shows on
+// The Quick bar's Appearance picker (research/mockups/theme-picker): a panel by its button with tabs, Layout
+// (js/themepickerlayout.js), Theme (js/themepickerthemes.js), Background (js/themepickerbg.js) and, in an agent's
+// terminal, Chat style (js/themepickerchat.js). A change shows on
 // the whole window at once and the panel stays open, so one after another can be tried; a click elsewhere, its button
 // again, its close button or Enter on a theme closes it. It opens on the tab last shown.
 
@@ -14,11 +15,13 @@ import { restoreFocus } from './panes.js';
 import { LAYOUT_TAB } from './themepickerlayout.js';
 import { THEMES_TAB } from './themepickerthemes.js';
 import { BACKGROUND_TAB } from './themepickerbg.js';
+import { CHAT_TAB } from './themepickerchat.js';
+import { tabsFor, tabToShow } from './themepickertab.js';
 
 /** @typedef {import('./themepickertab.js').PickerTab} PickerTab */
 
 /** @type {PickerTab[]} */
-const TABS = [LAYOUT_TAB, THEMES_TAB, BACKGROUND_TAB];
+const TABS = [LAYOUT_TAB, THEMES_TAB, BACKGROUND_TAB, CHAT_TAB];
 const TAB_BUTTON = '[data-thp-tab]';
 
 document.body.insertAdjacentHTML('beforeend', `<div class="theme-picker" role="dialog" aria-label="Appearance" hidden>
@@ -48,6 +51,15 @@ function show(t) {
   t.shown();
 }
 
+const chatThere = () => !find(panel, `[data-thp-tab="${CHAT_TAB.id}"]`).hidden;
+
+/** The tabs there now, as another terminal may be in use, and the shown one's place taken by the first if it's gone. */
+function refreshTabs() {
+  const there = tabsFor(TABS);
+  for (const t of TABS) find(panel, `[data-thp-tab="${t.id}"]`).hidden = !there.includes(t);
+  show(tabToShow(TABS, view.tab));
+}
+
 function place() {
   if (view.anchor?.isConnected) placeBy(panel, view.anchor, view.side);
 }
@@ -63,7 +75,7 @@ export function toggleThemePicker(button, side) {
   view.side = side;
   for (const t of TABS) t.opened();
   panel.hidden = false;
-  show(view.tab);
+  refreshTabs();
   place();
 }
 
@@ -101,4 +113,6 @@ panel.addEventListener('keydown', e => {
   restoreFocus();
 });
 on(EVENTS.settings, () => { if (!panel.hidden) view.tab.settingsChanged(); });
+// Another terminal in use, or its agent started or ended: only the Chat style tab comes or goes with it.
+for (const event of [EVENTS.focus, EVENTS.agent, EVENTS.tab]) on(event, () => { if (!panel.hidden && (view.tab === CHAT_TAB || CHAT_TAB.available?.() !== chatThere())) refreshTabs(); });
 addEventListener('resize', () => { if (!panel.hidden) place(); });

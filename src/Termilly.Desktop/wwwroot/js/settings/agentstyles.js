@@ -2,7 +2,7 @@
 // Settings › Appearance › Agents: the Chat view's styles, each with a small picture of it, drawn at its size on whole pixels.
 
 import { SETTING_VALUES } from '../constants.js';
-import { pictureSeg } from './controls.js';
+import { pictureSeg, seg } from './controls.js';
 
 const { agentStyle } = SETTING_VALUES;
 
@@ -55,6 +55,11 @@ export const stylePicture = picture => `<span class="style-pic"><svg viewBox="0 
 
 /** The setting that holds the style, as the Settings controls name it. */
 export const STYLE_SETTING = 'agents.viewStyle';
+
+/** The templates' colors: the setting's name (short where its place says what it's about) and what it does. */
+export const CHAT_COLORS = Object.freeze({ label: 'Chat template colors', short: 'Template colors', description: 'The first four styles always use the active theme.' });
+/** The choice of the templates' colors, bound to its setting. */
+export const chatColorChoice = () => seg('agents.chatColors', [[SETTING_VALUES.chatColors.original, 'Original'], [SETTING_VALUES.chatColors.theme, 'Theme']]);
 
 /** The choice of a style, bound to its setting. */
 export const styleChoice = () => pictureSeg(STYLE_SETTING, STYLES.map(s => [s.style, s.label, s.picture]));

@@ -22,6 +22,7 @@ function offered(html, key) {
 const LAYOUT_SETTINGS = {
   'interface.layout': SETTING_VALUES.layout,
   'interface.minimalButtons': SETTING_VALUES.minimalButtons,
+  'interface.toolbarStyle': SETTING_VALUES.toolbarStyle,
   'interface.paneNames': SETTING_VALUES.paneNames,
   'interface.tabMark': SETTING_VALUES.tabMark,
   'interface.sidebarMark': SETTING_VALUES.sidebarMark,

@@ -50,6 +50,18 @@ test('on, it comes from the very top edge and goes a moment after the mouse leav
   assert.equal(shows(), 'up');
 });
 
+test('it shows as a floating bar, or across the window, as Toolbar style says', () => {
+  const style = () => /** @type {any} */ (globalThis.document.body).dataset.toolbarStyle;
+  setUp(true);
+  assert.equal(style(), 'floating');
+  state.settings.interface = { ...state.settings.interface, toolbarStyle: 'full' };
+  initTitleBarHover();
+  assert.equal(style(), 'full');
+  setUp(false);
+  assert.equal(style(), undefined, 'a title bar that stays is as it was');
+  delete state.settings.interface.toolbarStyle;
+});
+
 test('it stays while something in it is in use', () => {
   setUp(true);
   holdTitleBar(TITLEBAR_HOLD.broadcast, true);

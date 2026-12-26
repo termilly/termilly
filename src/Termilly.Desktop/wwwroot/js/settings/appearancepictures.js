@@ -9,7 +9,7 @@
 import { SETTING_VALUES } from '../constants.js';
 import { pictureSeg } from './controls.js';
 
-const { layout, paneNames, menuPick, tabMark, minimalButtons, fileIcons, sidebarMark, workspaceMark, cursorStyle } = SETTING_VALUES;
+const { layout, paneNames, menuPick, tabMark, minimalButtons, toolbarStyle, fileIcons, sidebarMark, workspaceMark, cursorStyle } = SETTING_VALUES;
 
 /** The terminal's output, beside the sidebar and on its own. */
 const OUTPUT_BESIDE = '<path d="M30 14h34v2h-34zM30 20h24v2h-24zM30 26h30v2h-30zM30 32h18v2h-18z"/>';
@@ -25,6 +25,13 @@ const WINDOW = { [layout.normal]: NORMAL + OUTPUT_BESIDE, [layout.minimal]: STRI
 const STRIP_BUTTONS = '<path d="M74 2h3v2h-3zM80 2h3v2h-3zM86 2h3v2h-3z"/>';
 const DOCK = '<path class="panel" d="M34 9h28v7h-28z"/><path class="line" d="M34.5 9.5h27v6h-27z"/><path d="M39 12h3v2h-3zM46 12h3v2h-3zM53 12h3v2h-3z"/>';
 const MINIMAL_BUTTONS = { [minimalButtons.strip]: STRIP + STRIP_BUTTONS + OUTPUT, [minimalButtons.dock]: STRIP + OUTPUT_UNDER_DOCK + DOCK };
+
+/** The hidden title bar as it shows: a bar in the middle, or all of it, over the sidebar and the terminal. */
+const SIDE_AND_OUTPUT = '<path class="panel" d="M0 0h22v48h-22z"/><path class="strong" d="M4 17h12v2h-12z"/><path d="M6 23h10v2h-10zM6 29h12v2h-12zM30 20h34v2h-34zM30 26h24v2h-24zM30 32h30v2h-30zM30 38h18v2h-18z"/>';
+const TOOLBAR_STYLE = {
+  [toolbarStyle.floating]: `${SIDE_AND_OUTPUT}<path class="panel" d="M24 3h48v9h-48z"/><path class="line" d="M24.5 3.5h47v8h-47z"/><path d="M28 7h18v2h-18zM50 7h3v2h-3zM56 7h3v2h-3zM64 7h3v2h-3z"/>`,
+  [toolbarStyle.full]: `${SIDE_AND_OUTPUT}<path class="panel" d="M0 0h96v10h-96z"/><path class="line" d="M0.5 10.5h95"/><path d="M36 4h24v2h-24zM74 4h3v2h-3zM80 4h3v2h-3zM88 4h3v2h-3z"/>`,
+};
 
 /** Two terminals side by side, and their names: a line over each, or over the one the mouse is on. */
 const TWO = '<path class="line" d="M3.5 9.5h43v35h-43zM49.5 9.5h43v35h-43z"/><path d="M7 20h30v2h-30zM7 26h20v2h-20zM53 20h26v2h-26zM53 26h32v2h-32z"/>';
@@ -105,6 +112,7 @@ const LINE_HEIGHT = Object.fromEntries(LINE_HEIGHTS.map(([value, , picture]) => 
 export const PICTURES = Object.freeze({
   'interface.layout': WINDOW,
   'interface.minimalButtons': MINIMAL_BUTTONS,
+  'interface.toolbarStyle': TOOLBAR_STYLE,
   'interface.paneNames': PANE_NAMES,
   'interface.tabMark': TAB_MARK,
   'interface.sidebarMark': SIDEBAR_MARK,
@@ -121,6 +129,13 @@ export const PICTURES = Object.freeze({
  * @param {Array<[string, string]>} options
  */
 export const pictureChoice = (key, options) => pictureSeg(key, options.map(([value, label]) => [value, label, PICTURES[key][value]]));
+
+/** How the hidden title bar shows: its name, what it does, and its choices. */
+export const TOOLBAR_STYLE_PICK = Object.freeze({
+  key: 'interface.toolbarStyle', label: 'Toolbar style', needs: 'interface.hideTitleBar',
+  description: 'What the top edge shows: a floating bar, or the whole title bar.',
+  options: /** @type {Array<[string, string]>} */ ([[toolbarStyle.floating, 'Floating'], [toolbarStyle.full, 'Full width']]),
+});
 
 /** The cursor's styles. */
 export const cursorChoice = () => pictureChoice('terminal.cursorStyle', [[cursorStyle.bar, 'Bar'], [cursorStyle.block, 'Block'], [cursorStyle.underline, 'Underline']]);

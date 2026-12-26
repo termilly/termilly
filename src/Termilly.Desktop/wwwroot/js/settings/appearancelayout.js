@@ -5,7 +5,7 @@
 import { sys, SYSTEM_NAME } from '../host.js';
 import { ICONS } from '../ui.js';
 import { row, toggle, group } from './controls.js';
-import { pictureChoice } from './appearancepictures.js';
+import { pictureChoice, TOOLBAR_STYLE_PICK } from './appearancepictures.js';
 import { LOOK_SWITCH, LOOK_PICK, lookToggle } from './sidebarlook.js';
 import { SECTION } from './page.js';
 import { SETTING_VALUES } from '../constants.js';
@@ -34,6 +34,8 @@ const LAYOUT = {
       toggle('interface.fullPaneOutline'), { needs: '!interface.panelGaps', keywords: 'focused active terminal border vertical line frame' })
     + row('Window status bar', 'Along the window’s bottom: the version, plan limits and the branch.', toggle('interface.windowStatusBar'), { keywords: 'status bar footer bottom window version limits branch' })
     + row('Hide the title bar', 'Search, the toolbar and the window buttons show when the mouse is at the top edge.', toggle('interface.hideTitleBar'), { keywords: 'title bar toolbar search box window buttons auto hide hover top edge room' })
+    + row(TOOLBAR_STYLE_PICK.label, TOOLBAR_STYLE_PICK.description, pictureChoice(TOOLBAR_STYLE_PICK.key, TOOLBAR_STYLE_PICK.options),
+      { stack: true, needs: TOOLBAR_STYLE_PICK.needs, keywords: 'title bar toolbar floating full width hide hover dock' })
     + row('Tabbed terminals', 'How terminals in tabs mark the one on screen.',
       pictureChoice('interface.tabMark', [[tabMark.line, 'Line'], [tabMark.outline, 'Outline'], [tabMark.joined, 'Joined'], [tabMark.soft, 'Soft']]), { stack: true, keywords: 'tab tabs shown active selected accent line outline border joined soft' }))
     + group('Animations',

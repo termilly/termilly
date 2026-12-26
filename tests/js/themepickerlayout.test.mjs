@@ -14,7 +14,7 @@ const read = file => readFileSync(new URL(`${js}/${file}`, import.meta.url), 'ut
 
 test('the Quick bar button is Appearance, and Layout is its first tab', () => {
   assert.match(read('quickbar.js'), /const THEMES_LABEL = 'Appearance';/);
-  assert.match(read('themepicker.js'), /const TABS = \[LAYOUT_TAB, THEMES_TAB, BACKGROUND_TAB\];/);
+  assert.match(read('themepicker.js'), /const TABS = \[LAYOUT_TAB, THEMES_TAB, BACKGROUND_TAB, CHAT_TAB\];/);
   assert.equal(LAYOUT_TAB.label, 'Layout');
 });
 
@@ -26,6 +26,13 @@ test('Layout has the zoom, the three brightnesses, Distance between panels and F
     assert.ok(html.includes(`data-bright-range="${key}"`), key);
   }
   assert.match(html, /data-needs="!interface.panelGaps"[^>]*>\s*<span class="thp-opt-name">Full outline/);
+});
+
+test('Layout hides the title bar, and picks how it shows then', () => {
+  const { html } = LAYOUT_TAB;
+  assert.match(html, /data-setting="interface.hideTitleBar"/);
+  assert.match(html, /data-needs="interface.hideTitleBar"[^>]*>\s*<span class="thp-opt-name">Toolbar style/);
+  for (const style of ['floating', 'full']) assert.match(html, new RegExp(`data-setting="interface.toolbarStyle"[^]*data-value="${style}"`));
 });
 
 test('a slider sets a font\'s brightness in tenths, within the steps', () => {

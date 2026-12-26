@@ -119,6 +119,8 @@ interface InterfaceSettings {
   windowStatusBar: boolean;
   /** The title bar shows only while the mouse is at the window's top edge (Normal layout; js/titlebarhover.js). */
   hideTitleBar: boolean;
+  /** How it shows then (). */
+  toolbarStyle: string;
   /** Each workspace's colour dot: in the sidebar (Normal) and on the dock's workspace button (Minimal). */
   workspaceDots: boolean;
   /** Workspaces' names in the sidebar are in their own colours. */
