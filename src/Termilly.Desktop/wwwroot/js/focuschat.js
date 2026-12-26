@@ -7,7 +7,7 @@
 import { state, on, emit, tabsOf, wsById, tabTitle, activityOf, EVENTS, ACTIVITY } from './store.js';
 import { escapeHtml, tabBadgeHtml, activityHtml } from './ui.js';
 import { patchHtml } from './patchdom.js';
-import { find, targetOf } from './dom.js';
+import { find, targetOf, BORDER_BOX } from './dom.js';
 import { isCompact, promptsIn, scrollToPrompt } from './compact.js';
 import { ownPrompts } from './chatprompts.js';
 import { clockOf } from './compactlines.js';
@@ -26,6 +26,9 @@ const ON_PAGE = 'on-page';
 const WITH_LISTS = 'with-lists';
 const WIDTH_VAR = '--focus-col';
 const FEED = '.cv-feed';
+const COMPOSER = '.cv-composer';
+/** The prompt box's height, which the feed's lines go under (css/focuschat.css). */
+const FOOT_VAR = '--cv-foot';
 /** What's right over the prompt box: the place its suggestions open from. */
 const PICKS_PLACE = '.cv-picks-place';
 /** The prompt the feed is at. */
@@ -106,6 +109,15 @@ function onClick(tab, target) {
   }
 }
 
+/** Keeps its prompt box's height on the chat's view. @param {HTMLElement} chat */
+function watchFoot(chat) {
+  const composer = find(chat, COMPOSER);
+  new ResizeObserver(() => {
+    // Hidden, it has none: it's told of again when it shows.
+    if (composer.offsetHeight) chat.style.setProperty(FOOT_VAR, `${composer.offsetHeight}px`);
+  }).observe(composer, { box: BORDER_BOX });
+}
+
 /** @param {Tab} tab @param {HTMLElement} chat its view */
 function build(tab, chat) {
   const doc = chat.ownerDocument, body = /** @type {TabView} */ (tab.view).body;
@@ -120,6 +132,7 @@ function build(tab, chat) {
     body.append(list);
   }
   beside.feed.addEventListener('scroll', () => followFeed(tab), { passive: true });
+  watchFoot(chat);
   besides.set(tab, beside);
   return beside;
 }

@@ -6,6 +6,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { scrolledUp, wireScrollToEnd, wireFeedScrollToEnd, feedScrolledUp, SCROLL_TO_END_ICON } from '../../src/Termilly.Desktop/wwwroot/js/scrolltoend.js';
 
+/** The margin under what the button is in: less than none where a feed goes on under the prompt box. */
+let marginBottom = '0px';
+/** @type {any} */ (globalThis).getComputedStyle = () => ({ marginBottom });
+
 const BOX = { left: 0, top: 0, right: 800, bottom: 600 };
 
 test('scrolled up means the view is above the end of the buffer', () => {
@@ -64,6 +68,16 @@ test('the button shows while scrolled up and the pointer is in the terminal\'s b
   term.element.listeners.mousemove({ clientX: 790, clientY: 590 });
   term.element.listeners.mouseleave();
   assert.equal(button.classList.contains(SHOWN), false);
+});
+
+test('what goes on under the prompt box is no part of the bottom third', t => {
+  const { term, button } = fakeTerminal();
+  marginBottom = '-150px';
+  t.after(() => { marginBottom = '0px'; });
+  term.element.listeners.mousemove({ clientX: 100, clientY: 299 });
+  assert.equal(button.classList.contains(SHOWN), false);
+  term.element.listeners.mousemove({ clientX: 100, clientY: 300 });
+  assert.equal(button.classList.contains(SHOWN), true);
 });
 
 test('the bottom third is measured from where the terminal is on the page', () => {

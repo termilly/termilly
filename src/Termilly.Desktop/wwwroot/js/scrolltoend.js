@@ -25,7 +25,9 @@ const NEAR_END_FROM = 2 / 3;
  */
 const nearEnd = (host, e) => {
   const box = host.getBoundingClientRect();
-  return e.clientY >= box.top + (box.bottom - box.top) * NEAR_END_FROM;
+  // In Focus the feed goes on under the prompt box, by a margin less than none: its end is over the box.
+  const under = Math.min(0, parseFloat(getComputedStyle(host).marginBottom) || 0);
+  return e.clientY >= box.top + (box.bottom + under - box.top) * NEAR_END_FROM;
 };
 
 /**

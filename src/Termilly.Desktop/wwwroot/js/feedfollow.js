@@ -4,6 +4,8 @@
 // followed. So whether it followed is noted before the size changes: after each scroll, and after each change of size.
 // Its lines change size on their own too: one out of sight has a guessed height until it's first seen (css/agentview.css).
 
+import { BORDER_BOX } from './dom.js';
+
 /**
  * @typedef {{ scrollTop: number, scrollHeight: number, clientHeight: number, clientWidth: number,
  *   addEventListener: (name: string, f: () => void, options?: object) => void }} Feed
@@ -43,6 +45,9 @@ export function followOnResize(feed, { isFollowing, onResized, Observer = Resize
     ended = isAtEnd(feed);
   };
   new Observer(paneResized).observe(/** @type {any} */ (feed));
+  // An observer tells of the room for lines alone: a feed made longer by as much as its padding grew (a chat in Focus,
+  // whose lines go under the prompt box) has another size too.
+  new Observer(() => { if (!sameSize(seen, sizeOf(feed))) paneResized(); }).observe(/** @type {any} */ (feed), { box: BORDER_BOX });
   const lines = new Observer(() => {
     if (ended && sameSize(seen, sizeOf(feed))) feed.scrollTop = feed.scrollHeight;
   });
