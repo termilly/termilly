@@ -3,7 +3,7 @@
 // Run with: node --test tests/js/sidebargroups.test.mjs
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import './domstub.mjs';
+import { closeMenus, menuShape, rightClick } from './domstub.mjs';
 
 const js = '../../src/Termilly.Desktop/wwwroot/js';
 let hear = (/** @type {string} */ _text) => {};
@@ -138,6 +138,16 @@ test('a Coming up row\'s menu runs its schedule now', () => {
   const on = (/** @type {string | null} */ id) => ({ clientX: 0, clientY: 0, target: { closest: (/** @type {string} */ sel) => (id && sel === '[data-group-schedule]' ? { getAttribute: () => id } : null) } });
   assert.equal(onGroupMenu(/** @type {any} */ (on('s1'))), true);
   assert.equal(onGroupMenu(/** @type {any} */ (on(null))), false, 'a right-click elsewhere is not a Coming up row\'s');
+});
+
+test('a right-click on a group\'s heading opens the groups button\'s menu', () => {
+  closeMenus();
+  state.sidebar.groups = { shown: [GROUP.waiting], folded: [], hideEmpty: true, order: [] };
+  const heading = { '[data-group-fold]': { getAttribute: () => GROUP.waiting } };
+  assert.equal(onGroupMenu(/** @type {any} */ (rightClick(heading))), true);
+  assert.deepEqual(menuShape(), groupsMenuItems().filter(i => typeof i !== 'object' || !i.heading).map(i => (typeof i === 'object' ? `${i.checked ? '*' : ''}${i.label}` : '-')));
+  assert.deepEqual(state.sidebar.groups?.folded, [], 'it does not fold the group');
+  closeMenus();
 });
 
 test('a filter saved by an older version is not kept', async () => {
