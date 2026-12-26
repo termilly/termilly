@@ -3,7 +3,7 @@
 // over it. Its terminals lie on top of each other at one size, as a tab group's do, so going to another never resizes
 // one; the workspace's own layout (ws.root) stays as it was, for Tiles.
 
-import { state, on, tabsOf, wsById, isAway, tabTitle, activityOf, EVENTS, ACTIVITY } from './store.js';
+import { state, on, emit, tabsOf, wsById, isAway, tabTitle, activityOf, EVENTS, ACTIVITY } from './store.js';
 import { escapeHtml, tabBadgeHtml, activityHtml } from './ui.js';
 import { patchHtml } from './patchdom.js';
 import { scheduleFit } from './terminals.js';
@@ -16,6 +16,25 @@ export const FOCUS_TAB = 'data-focus-tab';
 
 /** Each workspace's strip, while it's drawn in Focus. @type {WeakMap<Workspace, HTMLElement>} */
 const strips = new WeakMap();
+/** Each workspace's element, while it's drawn in Focus, and its width as last measured. @type {WeakMap<Workspace, { el: HTMLElement, width: number }>} */
+const rooms = new WeakMap();
+
+/** A workspace's element in Focus and its width; null until it has one. @param {Workspace} ws */
+export const focusRoom = ws => rooms.get(ws) ?? null;
+
+/** Notes a workspace's width as it changes, so nothing has to measure it. @param {Workspace} ws @param {HTMLElement} el */
+function followWidth(ws, el) {
+  // Drawn anew, it's as wide as it was.
+  const room = { el, width: rooms.get(ws)?.width ?? 0 };
+  rooms.set(ws, room);
+  new ResizeObserver(([entry]) => {
+    const width = entry.contentRect.width;
+    // Taken off the page (drawn anew, or its workspace closed) it has none.
+    if (!width || rooms.get(ws) !== room || room.width === width) return;
+    room.width = width;
+    emit(EVENTS.focusShown, ws);
+  }).observe(el);
+}
 
 /** @param {Tab} tab @param {boolean} shown */
 function stripTabHtml(tab, shown) {
@@ -59,6 +78,7 @@ export function focusLayer(ws) {
   body.append(...here.map(tab => /** @type {TabView} */ (tab.view).el));
   el.append(strip, body);
   strips.set(ws, strip);
+  followWidth(ws, el);
   showInFocus(ws);
   return el;
 }
@@ -72,6 +92,7 @@ export function showInFocus(ws) {
   for (const tab of tabs) if (!isAway(tab)) tab.view?.el.classList.toggle(TAB_HIDDEN, tab !== shown);
   drawStrip(ws);
   strips.get(ws)?.querySelector('.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  emit(EVENTS.focusShown, ws);
 }
 
 on(EVENTS.tab, (/** @type {Tab} */ tab) => {

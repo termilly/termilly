@@ -5,7 +5,7 @@
 import { sys, SYSTEM_NAME } from '../host.js';
 import { ICONS } from '../ui.js';
 import { row, toggle, group, seg } from './controls.js';
-import { pictureChoice, TOOLBAR_STYLE_PICK, VIEW_SWITCH_PICK } from './appearancepictures.js';
+import { pictureChoice, TOOLBAR_STYLE_PICK, VIEW_SWITCH_PICK, FOCUS_WIDTH_PICK } from './appearancepictures.js';
 import { LOOK_SWITCH, LOOK_PICK, lookToggle } from './sidebarlook.js';
 import { SECTION } from './page.js';
 import { SETTING_VALUES } from '../constants.js';
@@ -38,6 +38,8 @@ const LAYOUT = {
       { stack: true, needs: TOOLBAR_STYLE_PICK.needs, keywords: 'title bar toolbar floating full width hide hover dock' })
     + row(VIEW_SWITCH_PICK.label, VIEW_SWITCH_PICK.description, seg(VIEW_SWITCH_PICK.key, VIEW_SWITCH_PICK.options),
       { stack: true, keywords: 'tiles focus view switch one terminal maximize toolbar title bar sidebar workspace status bar place position' })
+    + row(FOCUS_WIDTH_PICK.label, FOCUS_WIDTH_PICK.description, seg(FOCUS_WIDTH_PICK.key, FOCUS_WIDTH_PICK.options),
+      { keywords: 'focus chat width narrow normal wide column text line length middle center agent' })
     + row('Tabbed terminals', 'How terminals in tabs mark the one on screen.',
       pictureChoice('interface.tabMark', [[tabMark.line, 'Line'], [tabMark.outline, 'Outline'], [tabMark.joined, 'Joined'], [tabMark.soft, 'Soft']]), { stack: true, keywords: 'tab tabs shown active selected accent line outline border joined soft' }))
     + group('Animations',

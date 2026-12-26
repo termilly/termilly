@@ -335,6 +335,7 @@ button.sb-item:hover, button.sb-item.open { background: var(--hover); color: var
 .compact-view.drawer .cv-composer, .compact-view.drawer .cv-picks { display: none; }
 .cv-picks { position: absolute; right: 8px; bottom: 42px; left: 8px; z-index: 2; max-height: 260px; padding: 4px; overflow: auto; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--raised); box-shadow: var(--shadow-pop); }
 .cv-picks[hidden] { display: none; }
+.cv-picks-place { display: contents; }
 .cv-pick { display: flex; align-items: baseline; gap: 10px; padding: 4px 8px; border-radius: 5px; color: var(--text); font: .96em var(--cv-font); cursor: default; }
 .cv-pick.on, .cv-pick:hover { background: var(--pressed); }
 .cv-pick small { overflow: hidden; color: var(--faint); font: .92em var(--cv-font); white-space: nowrap; text-overflow: ellipsis; }

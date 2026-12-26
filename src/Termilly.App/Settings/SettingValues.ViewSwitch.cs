@@ -1,6 +1,6 @@
 namespace Termilly.Desktop;
 
-/// <summary>Where the switch between Tiles and Focus is (js/viewswitch.js).</summary>
+/// <summary>Where the switch between Tiles and Focus is (js/viewswitch.js), and how wide a chat is in Focus (js/focuschat.js).</summary>
 internal static partial class SettingValues
 {
     /// <summary>
@@ -16,5 +16,15 @@ internal static partial class SettingValues
         public const string Status = "status";
         public const string Default = Toolbar;
         public static readonly IReadOnlyList<string> All = [Toolbar, Title, Sidebar, Workspace, Status];
+    }
+
+    /// <summary>How wide a chat is in Focus, in the middle of the window (js/focuschatrules.js has the widths).</summary>
+    public static class FocusChatWidth
+    {
+        public const string Narrow = "narrow";
+        public const string Normal = "normal";
+        public const string Wide = "wide";
+        public const string Default = Normal;
+        public static readonly IReadOnlyList<string> All = [Narrow, Normal, Wide];
     }
 }

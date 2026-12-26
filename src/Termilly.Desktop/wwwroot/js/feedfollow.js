@@ -16,8 +16,8 @@
  * @param {{ isFollowing: (feed: F) => boolean, onResized: () => void, Observer?: typeof ResizeObserver }} parts
  *   isFollowing: whether the feed shows its newest line; onResized: runs after each change of size, before the feed
  *   is looked at again (what's under it may take another height)
- * @returns {{ watchLines: (lines: Element | null) => void }} watchLines: keeps the feed at its end as this element in it
- *   changes size too
+ * @returns {{ watchLines: (lines: Element | null) => void, letGo: () => void }} watchLines: keeps the feed at its end as
+ *   this element in it changes size too; letGo: not until it's scrolled, for a jump that leaves the end
  */
 export function followOnResize(feed, { isFollowing, onResized, Observer = ResizeObserver }) {
   let followed = isFollowing(feed);
@@ -53,6 +53,7 @@ export function followOnResize(feed, { isFollowing, onResized, Observer = Resize
       if (el) lines.observe(el);
       watched = el;
     },
+    letGo() { ended = false; },
   };
 }
 

@@ -31,6 +31,7 @@ import { focusDirection, moveFocus } from './panelfocus.js';
 import { initSidebar, toggleSidebar } from './sidebar.js';
 import { toggleWorkspaceView } from './viewswitch.js';
 import './focusstrip.js';
+import './focuschat.js';
 import { initToolbar } from './toolbar.js';
 import { initQuickBar } from './quickbar.js';
 import './quickbardrag.js';

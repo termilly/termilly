@@ -112,3 +112,14 @@ test('the same lines are watched once, and no longer once others take their plac
   w.follower.watchLines(null);
   assert.deepEqual(w.watchedLines(), []);
 });
+
+// A jump to a prompt lays every line out first, and scrolls smoothly: its first step comes a frame later.
+test('lines laid out for a jump up from the end don\'t take it back', () => {
+  const w = watched();
+  w.follower.letGo();
+  w.linesResized(1200);
+  assert.equal(w.feed.scrollTop, 700);
+  w.scrollTo(900);
+  w.linesResized(1300);
+  assert.ok(atEnd(w.feed));
+});

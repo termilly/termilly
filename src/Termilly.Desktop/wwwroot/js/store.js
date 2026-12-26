@@ -299,7 +299,11 @@ export const EVENTS = Object.freeze({
   /** A terminal's shell moved to another folder (OSC 7): tab.cwd. */
   cwd: 'cwd',
   dialogClosed: 'dialogClosed',
+  /** A chat was drawn, or its view came or went (its tab): js/focuschat.js draws what's beside it. */
+  chatDrawn: 'chatDrawn',
   focus: 'focus',
+  /** A workspace in Focus shows another terminal, or has another width (the workspace): js/focuschat.js. */
+  focusShown: 'focusShown',
   gitChanged: 'gitChanged',
   history: 'history',
   /** The Notification center's list changed (cleared): the phones get it again. */

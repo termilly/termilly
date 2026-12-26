@@ -9,7 +9,7 @@
 import { SETTING_VALUES } from '../constants.js';
 import { pictureSeg } from './controls.js';
 
-const { layout, paneNames, menuPick, tabMark, minimalButtons, toolbarStyle, viewSwitchPlace, fileIcons, sidebarMark, workspaceMark, cursorStyle } = SETTING_VALUES;
+const { layout, paneNames, menuPick, tabMark, minimalButtons, toolbarStyle, viewSwitchPlace, focusChatWidth, fileIcons, sidebarMark, workspaceMark, cursorStyle } = SETTING_VALUES;
 
 /** The terminal's output, beside the sidebar and on its own. */
 const OUTPUT_BESIDE = '<path d="M30 14h34v2h-34zM30 20h24v2h-24zM30 26h30v2h-30zM30 32h18v2h-18z"/>';
@@ -142,6 +142,13 @@ export const VIEW_SWITCH_PICK = Object.freeze({
   key: 'interface.viewSwitchPlace', label: 'Tiles / Focus switch',
   description: 'Where you switch between all terminals (Tiles) and one at a time (Focus).',
   options: /** @type {Array<[string, string]>} */ ([[viewSwitchPlace.toolbar, 'Toolbar'], [viewSwitchPlace.title, 'Title bar'], [viewSwitchPlace.sidebar, 'Sidebar'], [viewSwitchPlace.workspace, 'Workspace'], [viewSwitchPlace.status, 'Status bar']]),
+});
+
+/** How wide a chat is in Focus: its name, what it does, and its choices. */
+export const FOCUS_WIDTH_PICK = Object.freeze({
+  key: 'interface.focusChatWidth', label: 'Chat width in Focus',
+  description: 'The chat stays in the middle of the window.',
+  options: /** @type {Array<[string, string]>} */ ([[focusChatWidth.narrow, 'Narrow'], [focusChatWidth.normal, 'Normal'], [focusChatWidth.wide, 'Wide']]),
 });
 
 /** The cursor's styles. */

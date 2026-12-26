@@ -1225,6 +1225,13 @@ export const SETTING_VALUES = Object.freeze({
     default: 'toolbar',
     all: Object.freeze(['toolbar', 'title', 'sidebar', 'workspace', 'status']),
   }),
+  focusChatWidth: Object.freeze({
+    narrow: 'narrow',
+    normal: 'normal',
+    wide: 'wide',
+    default: 'normal',
+    all: Object.freeze(['narrow', 'normal', 'wide']),
+  }),
 });
 
 /** C#: TerminalSettings (Settings/SettingGroups.cs). */

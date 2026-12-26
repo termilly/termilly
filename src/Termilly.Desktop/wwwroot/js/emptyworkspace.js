@@ -78,7 +78,7 @@ function computerRows(pcId, wsId) {
 const subLine = parts => parts.filter(Boolean).map(s => escapeHtml(/** @type {string} */ (s))).join(' · ');
 
 /** The line under the name: the folder and the branch it's on, or its folder on the computer. @param {Workspace} ws */
-function subHtml(ws) {
+export function subHtml(ws) {
   if (ws.remote) {
     const offer = computerOffer(ws.remote, ws.remoteWs);
     return subLine([offer.folder, `On ${offer.name}`]);

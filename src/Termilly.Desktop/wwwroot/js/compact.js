@@ -5,11 +5,11 @@
 // the agent; a switch in the pane's header (header.js) flips between the views, remembered per terminal (agentview.js: how
 // much of the agent shows, and in which style).
 
-import { isSettingCommand } from './settingturns.js';
+import { ownPrompts } from './chatprompts.js';
 import { PAGE, HOST } from './protocol.js';
 import { wireFeedScrollToEnd } from './scrolltoend.js';
 import { send, onHost } from './host.js';
-import { state, on, emit, runningAgent, runsClaude, persist, agentChanged, EVENTS } from './store.js';
+import { state, on, emit, wsById, runningAgent, runsClaude, persist, agentChanged, EVENTS } from './store.js';
 import { AGENT_STATE, AGENT_KIND, COMPACT_KIND, COMPACT_LIMIT, COMPACT_VERB, CLAUDE_TOOL, HOOK_EVENT, SETTING_VALUES } from './constants.js';
 import { agentKind } from './agentkinds.js';
 import { escapeHtml, COPIED } from './ui.js';
@@ -80,6 +80,7 @@ import { pickSame } from './printedline.js';
 import { drawFeed, feedDiffers, layOutForJump } from './feedparts.js';
 import { lineCache } from './linecache.js';
 import { inHiddenWorkspace } from './workspacelayer.js';
+import { isFocusView } from './workspaceview.js';
 
 /** @typedef {import('./compactlines.js').CompactLine} CompactLine */
 
@@ -125,6 +126,10 @@ const FEED = '.cv-feed';
 /** The feed's class while the mouse is over the view: its scrollbar thumb shows (css/scrollbars.css). */
 const POINTED = 'pointed';
 const FEED_WRAP = '.cv-feed-wrap';
+/** The note in a feed with nothing in it yet. */
+const EMPTY_NOTE = '.cv-empty';
+/** The view of a new chat: in Focus its prompt box is in the middle (css/focuschat.css). */
+const NEW_CHAT_CLASS = 'new-chat';
 /** The user's prompts in the feed. */
 const PROMPT = '.cv-prompt';
 /** A card's button that shows all its question says. */
@@ -164,7 +169,7 @@ const TEXT_FONT = '--cv-font';
 const VIEW_HTML = `
   <div class="cv-feed-wrap"><div class="cv-feed" tabindex="-1"></div></div>
   <div class="cv-live">Live terminal below: keys go to the agent</div>
-  <div class="cv-picks" hidden></div>
+  <div class="cv-picks-place"><div class="cv-picks" hidden></div></div>
   ${COMPOSER_HTML}`;
 
 /**
@@ -173,8 +178,8 @@ const VIEW_HTML = `
  *   picked?: { menu: string, at: number }, ready?: boolean, drawer?: boolean, drawerFrame?: number, settleTimer?: number, setupTimer?: number, drawerWin?: Window,
  *   resizes?: { dispose(): void }, mentions?: { close(): void }, drawerRow?: number, drawerMenu?: boolean, started?: boolean, runningSince?: number, sendingNow?: number, sentAt?: number, typing?: boolean, asked?: number, askedBy?: object | null, waiting?: boolean,
  *   keys?: import('./compacttyped.js').TypedKeys, keysTerm?: object, suggestion?: string | null, takeLater?: number, toggled?: Map<string, boolean>, counting?: number, copilot?: import('./copilotdialog.js').Collected | null, copilotPaging?: number,
- *   made: import('./linecache.js').LineCache, waits?: boolean }} CompactState
- *   drawerMenu: whether a list of the agent's own opened the drawer; started: whether the agent has shown its input line since it started; sendingNow: how many prompts the prompt box is typing into the agent; asked: how many questions the agent has asked; askedBy: the report that asked the last one; keys: the keys typed into keysTerm since its last Enter; suggestion: the prompt the agent suggests, which the empty box shows; takeLater: the timer that moves typed words into the box once an Enter has settled; toggled: what the user opened or closed in the feed; counting: the timer that counts a running step's time; copilot: what was read of the Copilot dialog on the screen, page by page; copilotPaging: the timer that pages it down; made: the lines' HTML as last drawn; waits: whether it's drawn once its workspace shows
+ *   made: import('./linecache.js').LineCache, waits?: boolean, fresh?: boolean, answered?: boolean, known?: string | null }} CompactState
+ *   drawerMenu: whether a list of the agent's own opened the drawer; started: whether the agent has shown its input line since it started; sendingNow: how many prompts the prompt box is typing into the agent; asked: how many questions the agent has asked; askedBy: the report that asked the last one; keys: the keys typed into keysTerm since its last Enter; suggestion: the prompt the agent suggests, which the empty box shows; takeLater: the timer that moves typed words into the box once an Enter has settled; toggled: what the user opened or closed in the feed; counting: the timer that counts a running step's time; copilot: what was read of the Copilot dialog on the screen, page by page; copilotPaging: the timer that pages it down; made: the lines' HTML as last drawn; waits: whether it's drawn once its workspace shows; fresh: a new chat, with nothing in it but the note; answered: whether the host has sent the session's lines, even none; known: the session that had lines
  */
 
 /**
@@ -404,11 +409,13 @@ function apply(tab) {
   const session = shown ? sessionOf(tab) : null;
   if (session !== c.session) {
     c.session = session;
+    c.answered = false;
     c.lines = [];
     c.toggled = undefined;
     send(PAGE.compactWatch, { id: tab.id, session, agent: runningAgent(tab) });
   }
   if (shown) render(tab);
+  else emit(EVENTS.chatDrawn, tab);
   placeDrawerSoon(tab);
 }
 
@@ -498,6 +505,7 @@ function placeDrawer(tab) {
   if (open === !!c.drawer) return;
   c.drawer = open;
   updateSwitch(tab);
+  emit(EVENTS.chatDrawn, tab);
   // The prompt box shows again (the drawer hid it, and it wasn't fitted to a resize meanwhile): its height for its text.
   if (!open) refitInput(c.el);
   // Only a pane that has the keyboard hands it over: a drawer opening in another pane mustn't take what's typed here.
@@ -734,7 +742,7 @@ function wireBox(tab, el, input, sendNow) {
     suggestion: () => compactOf(tab).suggestion ?? null,
     hasPictures: () => shownPictures(el).length > 0,
     // The user's own: not the lines Termilly typed into the agent (a worker's report, a team member's note).
-    prompts: () => compactOf(tab).lines.filter(line => line.kind === COMPACT_KIND.prompt && !typedByTermilly(tab, line.text) && !isSettingCommand(line.text)).map(line => line.text),
+    prompts: () => ownPrompts(compactOf(tab).lines, text => typedByTermilly(tab, text)).map(prompt => prompt.line.text),
     ownScreen: () => !!compactOf(tab).drawer,
     listsCommands: () => agentKind(runningAgent(tab)).listsCommands,
     openCommands: () => openCommands(tab),
@@ -1211,9 +1219,24 @@ function draw(tab) {
     keepCardScroll(feed, scrolled);
     keepTypedDraft(feed, typed);
   }
+  c.fresh = !parts && isNewChat(tab, feed);
+  c.el.classList.toggle(NEW_CHAT_CLASS, c.fresh);
   countTimes(tab, feed);
   if (following) feed.scrollTop = feed.scrollHeight;
   updateComposer(tab, c.el);
+  emit(EVENTS.chatDrawn, tab);
+}
+
+/**
+ * Whether a feed without lines is a new chat's: only its note is in it (no card, no worker), and no lines are on their way
+ * for a session that has some (resumed, or shown before).
+ * @param {Tab} tab
+ * @param {HTMLElement} feed
+ */
+function isNewChat(tab, feed) {
+  const c = compactOf(tab);
+  const coming = !!c.session && !c.answered && (c.session === c.known || c.session === tab.start?.resumeSession);
+  return !coming && feed.childElementCount === 1 && !!feed.firstElementChild?.matches(EMPTY_NOTE);
 }
 
 /**
@@ -1405,10 +1428,24 @@ function goToPrompt(target) {
   const button = /** @type {HTMLButtonElement | null} */ (target.closest?.(GOTO.selector));
   const feed = /** @type {HTMLElement | null | undefined} */ (button?.closest(FEED));
   if (!button || !feed) return;
-  const prompts = [.../** @type {NodeListOf<HTMLElement>} */ (feed.querySelectorAll(PROMPT))];
-  const to = prompts[prompts.indexOf(/** @type {HTMLElement} */ (button.closest(PROMPT))) + Number(button.dataset.goto)];
+  const prompts = promptsIn(feed);
+  scrollToPrompt(feed, prompts[prompts.indexOf(/** @type {HTMLElement} */ (button.closest(PROMPT))) + Number(button.dataset.goto)]);
+}
+
+/** The prompts a feed shows, oldest first. @param {HTMLElement} feed */
+export const promptsIn = feed => [.../** @type {NodeListOf<HTMLElement>} */ (feed.querySelectorAll(PROMPT))];
+
+/**
+ * Scrolls a feed to one of its prompts, and marks it.
+ * @param {HTMLElement} feed
+ * @param {HTMLElement | undefined} to
+ */
+export function scrollToPrompt(feed, to) {
   if (!to) return;
   layOutForJump(feed);
+  // Laid out, the lines over it change size, which at the feed's end would scroll back there. One that's in sight at the
+  // end already stays where it is, and the end goes on being followed.
+  if (to.getBoundingClientRect().top < feed.getBoundingClientRect().top) followers.get(feed)?.letGo();
   to.scrollIntoView({ block: 'start', behavior: 'smooth' });
   mark(to, REACHED_CLASS);
 }
@@ -1924,6 +1961,9 @@ function startingHtml(tab, name) {
   return `<div class="cv-empty">${name} is starting. Anything it asks first is in the terminal.<br><button class="${OPEN_TERMINAL.slice(1)}">Open terminal</button></div>`;
 }
 
+/** Whether it's a new chat in Focus, whose prompt box is in the middle of the page. @param {Tab} tab */
+const asksFirst = tab => !!compactOf(tab).fresh && !tab.detached && isFocusView(wsById(tab.wsId));
+
 /**
  * The prompt box: what it says, and whether it takes text now.
  * @param {Tab} tab
@@ -1936,7 +1976,7 @@ function updateComposer(tab, el) {
   const starting = !atPrompt(tab);
   const suggestion = waiting || starting || tab.exited ? null : suggestionOf(tab);
   compactOf(tab).suggestion = suggestion;
-  input.placeholder = waiting ? `${name} is waiting for your answer above` : starting ? `${name} is starting` : suggestion ?? `Message ${name}`;
+  input.placeholder = waiting ? `${name} is waiting for your answer above` : starting ? `${name} is starting` : suggestion ?? (asksFirst(tab) ? `What should ${name} do?` : `Message ${name}`);
   // Read-only, not disabled: its keys still go to the agent (Esc, Up and Down, Enter on a question's choices).
   input.readOnly = waiting || starting || !!tab.exited;
   showPictures(el, isCompact(tab) ? picturesOf(pictureLine(tab) ?? '') : []);
@@ -2037,6 +2077,8 @@ onHost(HOST.compactLines, m => {
   // Asked before the lines are taken in: they join the ones known.
   const stop = !m.reset && stoppedNow(c.lines, m.lines);
   takeLines(c, m);
+  c.answered = true;
+  if (c.lines.length) c.known = c.session;
   if (stop) stopped(tab);
   render(tab);
 });
@@ -2070,6 +2112,8 @@ on(EVENTS.settings, () => {
 });
 // Their workspace shows, or they moved to one that does: the views that waited are drawn, before the next frame shows.
 on(EVENTS.layerShown, () => { for (const tab of state.tabs.values()) if (tab.compact?.waits) render(tab); });
+// Tiles or Focus: a new chat's prompt box asks in other words.
+on(EVENTS.workspaces, () => { for (const tab of state.tabs.values()) if (tab.compact?.fresh && tab.compact.el) updateComposer(tab, tab.compact.el); });
 // A question asked, answered or put away: the Chats show it.
 watchQuestions(() => { for (const tab of state.tabs.values()) if (tab.compact?.el) render(tab); });
 // Termilly saw the agent's program start or stop (a session restored at start: Codex reports nothing before its first

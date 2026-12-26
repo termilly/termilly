@@ -285,6 +285,9 @@ function timeFormats(zone) {
   return made;
 }
 
+/** A time as the feed's lines show it: its hour and minute. @param {number} at */
+export const clockOf = at => timeFormats(zoneOf(new Date(at))).short.format(at);
+
 /**
  * When a prompt or a reply was written, as its hour and minute, with the whole date on hover; nothing when the file
  * didn't say, or the Custom view leaves times out. The time is drawn from its attribute (css/agentview.css), so finding,

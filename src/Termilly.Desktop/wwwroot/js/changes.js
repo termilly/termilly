@@ -162,7 +162,7 @@ const rowsEl = find(list, '.inbox-list');
 let listTab = null;
 
 /** The list shows the newest files; more than this and its last row opens them all in the Git window's Agent changes. */
-const LIST_LIMIT = 10;
+export const LIST_LIMIT = 10;
 /** A file's row in the list, and the attribute of its last row, which opens them all. */
 const ROW = '.change-row';
 const ALL_ATTR = 'data-all';
