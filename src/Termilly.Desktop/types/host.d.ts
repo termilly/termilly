@@ -121,8 +121,6 @@ interface InterfaceSettings {
   hideTitleBar: boolean;
   /** How it shows then (). */
   toolbarStyle: string;
-  /** Where the Tiles / Focus switch is (). */
-  viewSwitchPlace: string;
   /** How wide a chat is in Focus (). */
   focusChatWidth: string;
   /** Each workspace's colour dot: in the sidebar (Normal) and on the dock's workspace button (Minimal). */

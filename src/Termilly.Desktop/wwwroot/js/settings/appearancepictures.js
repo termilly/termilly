@@ -9,7 +9,7 @@
 import { SETTING_VALUES } from '../constants.js';
 import { pictureSeg } from './controls.js';
 
-const { layout, paneNames, menuPick, tabMark, minimalButtons, toolbarStyle, viewSwitchPlace, focusChatWidth, fileIcons, sidebarMark, workspaceMark, cursorStyle } = SETTING_VALUES;
+const { layout, paneNames, menuPick, tabMark, minimalButtons, toolbarStyle, focusChatWidth, fileIcons, sidebarMark, workspaceMark, cursorStyle } = SETTING_VALUES;
 
 /** The terminal's output, beside the sidebar and on its own. */
 const OUTPUT_BESIDE = '<path d="M30 14h34v2h-34zM30 20h24v2h-24zM30 26h30v2h-30zM30 32h18v2h-18z"/>';
@@ -139,13 +139,6 @@ export const TOOLBAR_STYLE_PICK = Object.freeze({
   key: 'interface.toolbarStyle', label: 'Toolbar style', needs: 'interface.hideTitleBar',
   description: 'Floating and Full width show at the top edge. Workspace icon opens from the logo in the Workspaces bar.',
   options: /** @type {Array<[string, string]>} */ ([[toolbarStyle.floating, 'Floating'], [toolbarStyle.full, 'Full width'], [toolbarStyle.icon, 'Workspace icon']]),
-});
-
-/** Where the Tiles / Focus switch is: its name, what it does, and its choices. */
-export const VIEW_SWITCH_PICK = Object.freeze({
-  key: 'interface.viewSwitchPlace', label: 'Tiles / Focus switch',
-  description: 'Where you switch between all terminals (Tiles) and one at a time (Focus).',
-  options: /** @type {Array<[string, string]>} */ ([[viewSwitchPlace.toolbar, 'Toolbar'], [viewSwitchPlace.title, 'Title bar'], [viewSwitchPlace.sidebar, 'Sidebar'], [viewSwitchPlace.workspace, 'Workspace'], [viewSwitchPlace.status, 'Status bar']]),
 });
 
 /** How wide a chat is in Focus: its name, what it does, and its choices. */

@@ -5,7 +5,7 @@
 import { sys, SYSTEM_NAME } from '../host.js';
 import { ICONS } from '../ui.js';
 import { row, toggle, group, seg } from './controls.js';
-import { pictureChoice, LAYOUT_OPTIONS, TOOLBAR_STYLE_PICK, VIEW_SWITCH_PICK, FOCUS_WIDTH_PICK } from './appearancepictures.js';
+import { pictureChoice, LAYOUT_OPTIONS, TOOLBAR_STYLE_PICK, FOCUS_WIDTH_PICK } from './appearancepictures.js';
 import { LOOK_SWITCH, LOOK_PICK, lookToggle } from './sidebarlook.js';
 import { SECTION } from './page.js';
 import { SETTING_VALUES } from '../constants.js';
@@ -36,8 +36,6 @@ const LAYOUT = {
     + row('Hide the title bar', 'Search, the toolbar and the window buttons show when the mouse is at the top edge.', toggle('interface.hideTitleBar'), { keywords: 'title bar toolbar search box window buttons auto hide hover top edge room' })
     + row(TOOLBAR_STYLE_PICK.label, TOOLBAR_STYLE_PICK.description, pictureChoice(TOOLBAR_STYLE_PICK.key, TOOLBAR_STYLE_PICK.options),
       { stack: true, needs: TOOLBAR_STYLE_PICK.needs, keywords: 'title bar toolbar floating full width workspace icon logo hide hover dock' })
-    + row(VIEW_SWITCH_PICK.label, VIEW_SWITCH_PICK.description, seg(VIEW_SWITCH_PICK.key, VIEW_SWITCH_PICK.options),
-      { stack: true, keywords: 'tiles focus view switch one terminal maximize toolbar title bar sidebar workspace status bar place position' })
     + row(FOCUS_WIDTH_PICK.label, FOCUS_WIDTH_PICK.description, seg(FOCUS_WIDTH_PICK.key, FOCUS_WIDTH_PICK.options),
       { keywords: 'focus chat width narrow normal wide column text line length middle center agent' })
     + row('Tabbed terminals', 'How terminals in tabs mark the one on screen.',
