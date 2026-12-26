@@ -35,7 +35,7 @@ const LAYOUT = {
     + row('Window status bar', 'Along the window’s bottom: the version, plan limits and the branch.', toggle('interface.windowStatusBar'), { keywords: 'status bar footer bottom window version limits branch' })
     + row('Hide the title bar', 'Search, the toolbar and the window buttons show when the mouse is at the top edge.', toggle('interface.hideTitleBar'), { keywords: 'title bar toolbar search box window buttons auto hide hover top edge room' })
     + row(TOOLBAR_STYLE_PICK.label, TOOLBAR_STYLE_PICK.description, pictureChoice(TOOLBAR_STYLE_PICK.key, TOOLBAR_STYLE_PICK.options),
-      { stack: true, needs: TOOLBAR_STYLE_PICK.needs, keywords: 'title bar toolbar floating full width hide hover dock' })
+      { stack: true, needs: TOOLBAR_STYLE_PICK.needs, keywords: 'title bar toolbar floating full width workspace icon logo hide hover dock' })
     + row(VIEW_SWITCH_PICK.label, VIEW_SWITCH_PICK.description, seg(VIEW_SWITCH_PICK.key, VIEW_SWITCH_PICK.options),
       { stack: true, keywords: 'tiles focus view switch one terminal maximize toolbar title bar sidebar workspace status bar place position' })
     + row(FOCUS_WIDTH_PICK.label, FOCUS_WIDTH_PICK.description, seg(FOCUS_WIDTH_PICK.key, FOCUS_WIDTH_PICK.options),

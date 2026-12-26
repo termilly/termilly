@@ -3,12 +3,15 @@
 // Run with: node --test tests/js/titlebarhover.test.mjs
 import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
-import './domstub.mjs';
+import { made } from './domstub.mjs';
 
 const js = '../../src/Termilly.Desktop/wwwroot/js';
 /** @type {Record<string, Array<(e: any) => void>>} */
 const pageHears = {};
 /** @type {any} */ (globalThis.document).addEventListener = (/** @type {string} */ type, /** @type {any} */ fn) => { (pageHears[type] ??= []).push(fn); };
+/** @type {Record<string, Array<(e: any) => void>>} */
+const windowHears = {};
+/** @type {any} */ (globalThis.window).addEventListener = (/** @type {string} */ type, /** @type {any} */ fn) => { (windowHears[type] ??= []).push(fn); };
 const { state } = await import(`${js}/store.js`);
 const { holdTitleBar, TITLEBAR_HOLD } = await import(`${js}/titlebarhold.js`);
 const { initTitleBarHover } = await import(`${js}/titlebarhover.js`);
@@ -72,4 +75,34 @@ test('it stays while something in it is in use', () => {
   assert.equal(shows(), 'down');
   holdTitleBar(TITLEBAR_HOLD.broadcast, false);
   assert.equal(shows(), 'up');
+});
+
+test('as the workspace icon, only a click on the logo opens it, and it stays till a press elsewhere or Esc', () => {
+  setUp(true);
+  state.settings.interface = { ...state.settings.interface, toolbarStyle: 'icon' };
+  initTitleBarHover();
+  const logo = made.find((/** @type {any} */ el) => el.className === 'titlebar-icon');
+  const bar = /** @type {any} */ (globalThis.document).getElementById('titlebar');
+  const hear = (/** @type {string} */ type, /** @type {any} */ e = {}) => windowHears[type].forEach(fn => fn({ target: outside, preventDefault() {}, stopPropagation() {}, ...e }));
+  move(3);
+  assert.equal(shows(), 'up', 'the top edge does nothing');
+  logo.dispatch('click', { detail: 1 });
+  assert.equal(shows(), 'down');
+  move(500);
+  mock.timers.tick(HIDE_AFTER_MS * 2);
+  assert.equal(shows(), 'down', 'the pointer going away leaves it open');
+  hear('mousedown');
+  assert.equal(shows(), 'up');
+  logo.dispatch('click', { detail: 1 });
+  hear('keydown', { key: 'Escape' });
+  assert.equal(shows(), 'up');
+  logo.dispatch('click', { detail: 1 });
+  logo.dispatch('click', { detail: 1 });
+  assert.equal(shows(), 'up', 'the logo again closes it');
+  // A button in it used, the pointer still over it.
+  logo.dispatch('click', { detail: 1 });
+  bar.dispatch('click', { target: { closest: () => bar } });
+  hear('keydown', { key: 'Escape' });
+  assert.equal(shows(), 'up');
+  delete state.settings.interface.toolbarStyle;
 });

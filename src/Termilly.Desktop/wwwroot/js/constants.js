@@ -1213,8 +1213,9 @@ export const SETTING_VALUES = Object.freeze({
   toolbarStyle: Object.freeze({
     floating: 'floating',
     full: 'full',
+    icon: 'icon',
     default: 'floating',
-    all: Object.freeze(['floating', 'full']),
+    all: Object.freeze(['floating', 'full', 'icon']),
   }),
   viewSwitchPlace: Object.freeze({
     toolbar: 'toolbar',

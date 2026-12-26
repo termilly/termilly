@@ -32,7 +32,7 @@ import { openNewWorkspace } from './newworkspace.js';
 import { overlayScrollbar } from './overlayscroll.js';
 import { SETTING_VALUES } from './constants.js';
 import { TEAM_ICON } from './teamviews.js';
-import { byId, find, targetOf, dragPointer, MOUSE_OVER, CRUMB_ID, WORKSPACE_LIST_ID, SIDE_OPEN, SIDE_RAIL, fullNamesInRows } from './dom.js';
+import { byId, find, targetOf, dragPointer, MOUSE_OVER, CRUMB_ID, WORKSPACE_LIST_ID, SIDE_OPEN, SIDE_RAIL, fullNamesInRows, SIDEBAR_ID, isWidthReached } from './dom.js';
 import { beginRename, RENAME_INPUT_CLASS, RENAME_IN, shownName } from './rename.js';
 import { backgroundMenuItem } from './workspacebackground.js';
 import { runRowsHtml, waitingIn, onRunClick, onRunMenu, pageInFront, runInFront } from './teamrows.js';
@@ -81,7 +81,7 @@ const COLLAPSED = 'collapsed';
 /** The body's class while the sidebar's edge is dragged. */
 const RESIZING = 'resizing-sidebar';
 
-const sidebar = byId('sidebar');
+const sidebar = byId(SIDEBAR_ID);
 const list = byId(WORKSPACE_LIST_ID);
 wireGroupDrag(list);
 const rail = byId('ws-rail');
@@ -669,7 +669,7 @@ gap.addEventListener('dblclick', () => {
 
 // Terminals change size while the sidebar animates open or closed; refit when it settles.
 sidebar.addEventListener('transitionend', e => {
-  if (e.propertyName === 'width') scheduleFit();
+  if (isWidthReached(e)) scheduleFit();
 });
 
 export function initSidebar() {

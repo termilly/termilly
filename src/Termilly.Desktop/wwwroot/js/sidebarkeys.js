@@ -20,7 +20,7 @@ const ROW_BUTTON = 'button.ws-new';
  * The first row of the sidebar as it shows, else its first button.
  * @param {Element} form
  */
-export const firstRow = form => /** @type {HTMLElement | null} */ ([...form.querySelectorAll(ROWS)].find(canFocus) ?? form.querySelector('button'));
+export const firstRow = form => /** @type {HTMLElement | null} */ ([...form.querySelectorAll(ROWS)].find(canFocus) ?? [...form.querySelectorAll('button')].find(canFocus) ?? null);
 
 /**
  * @param {HTMLElement} row

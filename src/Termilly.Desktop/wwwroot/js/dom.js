@@ -238,11 +238,17 @@ export const TOOLBAR = '.toolbar';
 export const HOVER = ':hover';
 /** The title bar's id (index.html): the strip, in Minimal. */
 export const TITLEBAR_ID = 'titlebar';
+/** The body's attribute while the title bar is a bar over the terminals, only as wide as what's in it (js/titlebarhover.js). */
+export const FITTED_BAR = 'data-fitted-bar';
 /** The workspace on screen in the title bar (index.html): js/sidebar.js fills it in, Minimal makes it open the list. */
 export const CRUMB_ID = 'crumb';
 
 /** The sidebar's list of workspaces (index.html): this PC's (js/sidebar.js), then other computers' (js/remotepc.js). */
 export const WORKSPACE_LIST_ID = 'ws-list';
+/** The sidebar's id (index.html). */
+export const SIDEBAR_ID = 'sidebar';
+/** Whether an element's slide to another width has ended. @param {TransitionEvent} e */
+export const isWidthReached = e => e.propertyName === 'width';
 /** The sidebar's two forms: the open list, and the icon rail. */
 export const SIDE_OPEN = '.side-open';
 export const SIDE_RAIL = '.side-rail';

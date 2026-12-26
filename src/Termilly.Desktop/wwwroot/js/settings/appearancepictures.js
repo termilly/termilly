@@ -30,6 +30,7 @@ const MINIMAL_BUTTONS = { [minimalButtons.strip]: STRIP + STRIP_BUTTONS + OUTPUT
 const SIDE_AND_OUTPUT = '<path class="panel" d="M0 0h22v48h-22z"/><path class="strong" d="M4 17h12v2h-12z"/><path d="M6 23h10v2h-10zM6 29h12v2h-12zM30 20h34v2h-34zM30 26h24v2h-24zM30 32h30v2h-30zM30 38h18v2h-18z"/>';
 const TOOLBAR_STYLE = {
   [toolbarStyle.floating]: `${SIDE_AND_OUTPUT}<path class="panel" d="M24 3h48v9h-48z"/><path class="line" d="M24.5 3.5h47v8h-47z"/><path d="M28 7h18v2h-18zM50 7h3v2h-3zM56 7h3v2h-3zM64 7h3v2h-3z"/>`,
+  [toolbarStyle.icon]: `${SIDE_AND_OUTPUT}<path class="live" d="M4 4h6v6h-6z"/><path class="panel" d="M4 13h54v9h-54z"/><path class="line" d="M4.5 13.5h53v8h-53z"/><path d="M8 17h18v2h-18zM30 17h3v2h-3zM36 17h3v2h-3zM42 17h3v2h-3zM50 17h3v2h-3z"/>`,
   [toolbarStyle.full]: `${SIDE_AND_OUTPUT}<path class="panel" d="M0 0h96v10h-96z"/><path class="line" d="M0.5 10.5h95"/><path d="M36 4h24v2h-24zM74 4h3v2h-3zM80 4h3v2h-3zM88 4h3v2h-3z"/>`,
 };
 
@@ -133,8 +134,8 @@ export const pictureChoice = (key, options) => pictureSeg(key, options.map(([val
 /** How the hidden title bar shows: its name, what it does, and its choices. */
 export const TOOLBAR_STYLE_PICK = Object.freeze({
   key: 'interface.toolbarStyle', label: 'Toolbar style', needs: 'interface.hideTitleBar',
-  description: 'What the top edge shows: a floating bar, or the whole title bar.',
-  options: /** @type {Array<[string, string]>} */ ([[toolbarStyle.floating, 'Floating'], [toolbarStyle.full, 'Full width']]),
+  description: 'Floating and Full width show at the top edge. Workspace icon opens from the logo in the Workspaces bar.',
+  options: /** @type {Array<[string, string]>} */ ([[toolbarStyle.floating, 'Floating'], [toolbarStyle.full, 'Full width'], [toolbarStyle.icon, 'Workspace icon']]),
 });
 
 /** Where the Tiles / Focus switch is: its name, what it does, and its choices. */
