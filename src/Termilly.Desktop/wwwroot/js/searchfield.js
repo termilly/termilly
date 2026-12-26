@@ -24,6 +24,10 @@ const row = find(layer, '.pal-input');
 /** The line running along the field's bottom edge while a search waits for a pause in typing, or runs. */
 export const searchingLine = Object.assign(document.createElement('span'), { className: 'pal-searching', hidden: true });
 
+/** What darkens the page behind a search in the title bar, under the bar (css/titlebarhover.css); a press on it closes it. */
+export const searchShade = Object.assign(document.createElement('div'), { className: 'search-shade' });
+document.body.append(searchShade);
+
 const isNormal = () => document.body.dataset.layout !== SETTING_VALUES.layout.minimal;
 
 /** @param {boolean} inBar */

@@ -19,7 +19,7 @@ import { pickFolder } from './dialogs.js';
 import { probeFolder, offerLayout, applyLayout } from './layouts.js';
 import { notesFor } from './notes.js';
 import { byId, targetOf, TITLEBAR_ID } from './dom.js';
-import { searchLayer, searchField, searchingLine, searchBox, openSearchField, restSearchField, searchesInBar } from './searchfield.js';
+import { searchLayer, searchShade, searchField, searchingLine, searchBox, openSearchField, restSearchField, searchesInBar } from './searchfield.js';
 import { toggleWrap } from './preview.js';
 import { fileMatches, fileRowHtml, filePreviewHtml, openFile, stillLooking } from './palettefiles.js';
 import { systemClipboard } from './sysclipboard.js';
@@ -1321,6 +1321,7 @@ previewEl.addEventListener('click', e => {
 layer.addEventListener('mousedown', e => {
   if (e.target === layer) closePalette();
 });
+searchShade.addEventListener('mousedown', closePalette);
 searchBox.addEventListener('click', () => {
   if (layer.hidden) openPalette();
 });

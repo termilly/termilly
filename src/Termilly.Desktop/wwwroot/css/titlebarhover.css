@@ -50,9 +50,16 @@ body[data-titlebar][data-panels="joined"]:not([data-layout="minimal"]) #app-body
 /* Inside the box's rounded corners. */
 .searchbox .pal-searching { right: 7px; bottom: 0; left: 7px; }
 
-/* What it finds hangs under the bar, which stays in reach. */
-.palette-layer.under-bar { top: var(--titlebar-height); padding-top: 5px; }
+/* What it finds hangs under the bar and over it: its shadow falls on the bar. The shade is an element of its own, under
+   both, so the bar stays clear and in reach; the layer itself lets clicks through to them. */
+.palette-layer.under-bar { padding-top: calc(var(--titlebar-height) + 5px); background: none; backdrop-filter: none; pointer-events: none; }
+.under-bar .palette { box-shadow: var(--shadow-up), var(--shadow-modal); pointer-events: auto; }
+:root { --shadow-up: 0 -4px 22px rgba(0, 0, 0, 0.75); }
+:root[data-theme="light"] { --shadow-up: 0 -4px 20px rgba(30, 30, 60, 0.22); }
+.search-shade { position: fixed; z-index: 2498; inset: var(--titlebar-height) 0 0; display: none; background: var(--scrim); backdrop-filter: blur(2px); animation: fade-in 0.12s ease-out; }
+.searching-in-bar .search-shade { display: block; }
 .under-bar .pal-input { display: none; }
 /* Under the floating bar the shade covers the whole window, and the bar is over it. */
-body[data-titlebar] .palette-layer.under-bar { top: 0; padding-top: 49px; }
-body[data-titlebar].searching-in-bar #titlebar { z-index: 2501; }
+body[data-titlebar] .palette-layer.under-bar { padding-top: 49px; }
+body[data-titlebar] .search-shade { top: 0; }
+body[data-titlebar].searching-in-bar #titlebar { z-index: 2499; }
