@@ -33,12 +33,3 @@ test('with one workspace at a time, the open one’s name is found, another one�
   assert.ok(found(html, 'b'));
   assert.ok(!found(html, 'a'), 'it opens first (js/sidebar.js)');
 });
-
-test('with Show only on, a workspace’s heading has the name to rename', () => {
-  state.sidebar.filter = { show: 'needs', kind: 'any' };
-  try {
-    assert.ok(found(slidersHtml(look), 'a'));
-  } finally {
-    state.sidebar.filter = undefined;
-  }
-});

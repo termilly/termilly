@@ -95,10 +95,9 @@ const NEW_SETUP_QUICK_BAR = [QUICK_KIND.layout, QUICK_KIND.history, QUICK_KIND.t
 const quickButtons = kinds => kinds.map(kind => ({ kind }));
 
 /**
- * The sidebar: open or closed (and what it shows then), its width, whether This PC is folded in it, the filter on
- * its list (js/sidebarfilter.js) and the groups under it (js/sidebargroups.js).
- * @typedef {{ open: boolean, width?: number, localFolded?: boolean, filter?: import('./sidebarfilterrules.js').SidebarFilter,
- *   groups?: import('./sidebargrouprules.js').SidebarGroups }} SidebarState
+ * The sidebar: open or closed (and what it shows then), its width, whether This PC is folded in it, and the
+ * groups under its list (js/sidebargroups.js).
+ * @typedef {{ open: boolean, width?: number, localFolded?: boolean, groups?: import('./sidebargrouprules.js').SidebarGroups }} SidebarState
  */
 
 /**

@@ -80,7 +80,7 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
   transition: color 0.15s;
 }
 /* The row with the keys: its line drawn inside, where the list doesn't cut it. */
-#sidebar :is(.ws-row, .tab-row, .sg-head, .sl-picker, .sa-ws, .rail-tile, .rail-add):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+#sidebar :is(.ws-row, .tab-row, .sg-head, .sl-picker, .rail-tile, .rail-add):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 /* In use (the keys are in it), as a terminal or a tool is. */
 #sidebar:focus-within { border-color: var(--border-strong); box-shadow: 0 0 0 var(--hairline) var(--accent-soft); }
 /* An odd 23px button around a 13px icon: the icons' middle lines (the + and the funnel's stem) sit on the button's

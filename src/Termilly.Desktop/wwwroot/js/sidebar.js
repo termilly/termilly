@@ -54,13 +54,11 @@ import { unclear } from './tasklist.js';
 import { TASK_KEY_ATTR } from './taskkeys.js';
 import { workspaceLetters } from './workspaceletters.js';
 import { lockOnRow } from './allowmark.js';
-import { keepsTab, keepsRemote, sidebarFilter } from './sidebarfilter.js';
-import { isFiltering, keepsRuns } from './sidebarfilterrules.js';
 import { listActivityOf } from './listactivity.js';
 import { groupsHtml, onGroupClick, onGroupMenu } from './sidebargroups.js';
 import { wireGroupDrag } from './sidebargroupdrag.js';
 import { wireWorkspaceDrag } from './workspacedrag.js';
-import { drawSidebarBar } from './sidebarbar.js';
+import './sidebarbar.js';
 import { onScaleChange } from './scalewatch.js';
 import { tabPullChip, tabPullLine, workspacePullChip, workspacePullLine, fitPulls } from './pullstatusrows.js';
 import { addPanel, keepingFocus } from './panelplaces.js';
@@ -192,15 +190,13 @@ function startedCountHtml(started) {
 /**
  * A workspace's terminals in the list, in their order: a hidden one (panes.js setAsideTab) stays in its place, dimmed,
  * with Hide's dotted screen; a click on it shows it again (research/mockups/hide-terminal A). In Focus, what an agent
- * started is a count on its row (js/focuslayer.js lists them over the terminal); a filter lists what it keeps, as in Tiles.
+ * started is a count on its row (js/focuslayer.js lists them over the terminal).
  * @param {Workspace} ws
- * @param {Tab[]} tabs
- * @param {boolean} [filtered] the list with a filter on (js/sidebarfilter.js)
  */
-function treeHtml(ws, tabs, filtered = false) {
-  // Filtered (the list, not the rail's flyout), a workspace is listed for what the filter keeps: it doesn't say it has no terminals.
-  if (!tabs.length) return filtered ? '' : '<div class="tab-empty">No terminals</div>';
-  if (isFocusView(ws)) return (filtered ? tabs.map(tab => ({ tab, children: [] })) : startedFamilies(tabs)).map(f => tabRowHtml(f.tab, ws, false, f.children)).join('');
+function treeHtml(ws) {
+  const tabs = tabsOf(ws);
+  if (!tabs.length) return '<div class="tab-empty">No terminals</div>';
+  if (isFocusView(ws)) return startedFamilies(tabs).map(f => tabRowHtml(f.tab, ws, false, f.children)).join('');
   // A worker comes right under the agent that started it (js/workerrows.js).
   return families(tabs).map(f => familyHtml(f, (tab, child) => tabRowHtml(tab, ws, child))).join('');
 }
@@ -261,7 +257,6 @@ export function render() {
   document.body.classList.toggle(NO_WORKSPACES, !state.workspaces.length);
   // Patched, not replaced: the row under the pointer keeps its hover while spinners elsewhere redraw the list.
   keepingFocus(list, () => patchHtml(list, listHtml()));
-  drawSidebarBar();
   renderRail();
   renderCrumb();
   fitRows(list);
@@ -281,7 +276,7 @@ function listHtml() {
   const open = !state.sidebar.localFolded;
   return `<div class="mc-item"><button class="ws-row mc-row${open ? ' open' : ''}" data-machine="${THIS_PC}" aria-expanded="${open}">
       <span class="ws-chev">${CHEVRON}</span><span class="mc-icon">${machineIcon(thisKind())}</span><span class="mc-name">This PC</span>
-    </button>${open ? `<div class="mc-tree">${workspaces}</div>` : ''}</div>${computersHtml(isFiltering(sidebarFilter()) ? keepsRemote : null)}${groupsHtml()}`;
+    </button>${open ? `<div class="mc-tree">${workspaces}</div>` : ''}</div>${computersHtml()}${groupsHtml()}`;
 }
 
 /**
@@ -293,9 +288,6 @@ function workspaceHtml(ws, i) {
   const active = ws.id === state.activeId && !newWorkspaceInFront();
   // Each workspace stays open or closed as the user left it, active or not (saved with the workspace).
   const open = !ws.collapsed;
-  const filtering = isFiltering(sidebarFilter());
-  const { tabs, runs } = keptIn(ws);
-  if (filtering && !tabs.length && !runs) return '';
   const unread = unreadCount(ws);
   const waiting = open ? 0 : waitingIn(ws);
   return `<div class="ws-item" data-ws="${escapeHtml(ws.id)}">
@@ -307,27 +299,14 @@ function workspaceHtml(ws, i) {
         ${workspacePullChip(ws, open)}${!open && hasAttention(ws) ? '<span class="attn"></span>' : ''}${!open ? wsActivityHtml(ws) : ''}${waiting ? countCircleHtml(COUNT_KIND.needs, waiting, `${waiting} in its team runs need${waiting === 1 ? 's' : ''} you`) : ''}
         <button class="ws-new" data-new-in="${escapeHtml(ws.id)}" title="New terminal, agent or team run here" tabindex="-1">${ICONS.rowPlus}</button></span>
       </div>
-      ${workspacePullLine(ws, open)}${open ? `<div class="tab-tree">${treeHtml(ws, tabs, filtering)}${runs}</div>` : ''}
+      ${workspacePullLine(ws, open)}${open ? `<div class="tab-tree">${treeHtml(ws)}${runRowsHtml(ws)}</div>` : ''}
     </div>`;
-}
-
-/**
- * With a filter on, the terminals it keeps and the team runs when it keeps those; with none, all of them.
- * @param {Workspace} ws
- */
-function keptIn(ws) {
-  const filter = sidebarFilter();
-  return { tabs: isFiltering(filter) ? tabsOf(ws).filter(keepsTab) : tabsOf(ws), runs: keepsRuns(filter, waitingIn(ws)) ? runRowsHtml(ws) : '' };
 }
 
 /** This PC's workspaces in the sliders (js/sidebarslider.js): the mark after a name, a workspace's rows as the list has them. */
 const SLIDER_LOOK = {
   mark: (/** @type {Workspace} */ ws) => workspacePullChip(ws, true) + wsActivityHtml(ws),
-  pane: (/** @type {Workspace} */ ws) => {
-    const filtering = isFiltering(sidebarFilter());
-    const { tabs, runs } = keptIn(ws);
-    return filtering && !tabs.length && !runs ? '' : workspacePullLine(ws, true) + treeHtml(ws, tabs, filtering) + runs;
-  },
+  pane: (/** @type {Workspace} */ ws) => workspacePullLine(ws, true) + treeHtml(ws) + runRowsHtml(ws),
 };
 
 /** The rail: each workspace's two letters, then New workspace. */
@@ -366,7 +345,7 @@ const renderSoon = () => {
   cancelAnimationFrame(frame);
   frame = requestAnimationFrame(render);
 };
-// The sidebar's own event: its filter or its groups changed. The schedules: the Coming up group names the next ones.
+// The sidebar's own event: its groups changed. The schedules: the Coming up group names the next ones.
 for (const event of [EVENTS.workspaces, EVENTS.tab, EVENTS.tags, EVENTS.focus, EVENTS.teams, EVENTS.teamPage, EVENTS.newWorkspacePage, EVENTS.machines, EVENTS.computers, EVENTS.sidebar, EVENTS.schedules, EVENTS.scheduleClock]) on(event, renderSoon);
 
 /**
@@ -395,11 +374,10 @@ function showFlyout(tile) {
   const ws = wsById(tile.dataset.ws);
   if (!ws) return hideFlyout();
   const i = state.workspaces.indexOf(ws);
-  const tabs = tabsOf(ws);
   flyout.dataset.ws = ws.id;
   patchHtml(flyout, `<div class="fly-head"><span class="ws-dot" style="background:${cssColor(ws.color)}"></span>${escapeHtml(ws.name)}
       ${i < 9 ? `<span class="fly-key"><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>${i + 1}</kbd></span>` : ''}</div>
-    ${treeHtml(ws, tabs)}`);
+    ${treeHtml(ws)}`);
   const r = tile.getBoundingClientRect();
   flyout.style.left = `${r.right + 10}px`;
   flyout.style.top = `${Math.min(r.top - 6, innerHeight - flyout.offsetHeight - 8)}px`;

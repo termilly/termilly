@@ -12,7 +12,6 @@ const { startedFamilies, familyOf, shownInFocus, backFrom } = await import(`${js
 const { WORKSPACE_VIEW, isFocusView } = await import(`${js}workspaceview.js`);
 const { setWorkspaceView, focusTab, setAsideTab, goBackTo, noteOutput } = await import(`${js}panes.js`);
 const { render } = await import(`${js}sidebar.js`);
-const { NO_FILTER, SHOW } = await import(`${js}sidebarfilterrules.js`);
 const { AGENT_STATE, AGENT_KIND } = await import(`${js}constants.js`);
 
 const WS = 'w1';
@@ -46,7 +45,6 @@ const split = (/** @type {any} */ a, /** @type {any} */ b) => ({ kind: 'split', 
 
 beforeEach(() => {
   state.tabs.clear();
-  state.sidebar.filter = { ...NO_FILTER };
   lead = terminal('lead');
   worker = terminal('worker', { worker: { parent: 'lead', state: 'working' }, setAside: 1 });
   other = terminal('other');
@@ -145,14 +143,6 @@ test('the count is yellow while one of them needs the user', () => {
   assert.match(listed(), /class="tm-need"[^>]*title="Started 1 terminal, one needs you"/);
 });
 
-test('with a filter on, Focus lists what it keeps in rows of their own', () => {
-  worker.agent = { kind: AGENT_KIND.claude, state: AGENT_STATE.needsInput, line: '' };
-  setWorkspaceView(ws, WORKSPACE_VIEW.focus);
-  state.sidebar.filter = { ...NO_FILTER, show: SHOW.needs };
-  assert.match(listed(), /data-tab="worker"/);
-  assert.doesNotMatch(listed(), /data-tab="other"/);
-});
-
 test('going through a tab group\'s terminals in Focus leaves its shown tab for Tiles', () => {
   ws.root = split({ kind: 'tabs', items: [leaf('lead'), leaf('worker')], active: 'lead' }, leaf('other'));
   worker.setAside = undefined;
@@ -174,14 +164,6 @@ test('back to Tiles from a hidden terminal nobody started: a terminal in the lay
 test('a starter in a window of its own doesn\'t stand for what it started: they have rows of their own', () => {
   const tabs = [{ ...lead, detached: true }, worker, other];
   assert.deepEqual(startedFamilies(tabs).map((/** @type {any} */ f) => [f.tab.id, f.children.length]), [['lead', 0], ['worker', 0], ['other', 0]]);
-});
-
-test('a filter in Focus lists workers folded in Tiles too', () => {
-  for (const tab of [lead, worker]) tab.agent = { kind: AGENT_KIND.claude, state: AGENT_STATE.needsInput, line: '' };
-  lead.workersFolded = true;
-  setWorkspaceView(ws, WORKSPACE_VIEW.focus);
-  state.sidebar.filter = { ...NO_FILTER, show: SHOW.needs };
-  assert.match(listed(), /data-tab="worker"/);
 });
 
 test('output of a terminal Focus isn\'t showing marks it until it is on screen; in Tiles nothing is marked', () => {
