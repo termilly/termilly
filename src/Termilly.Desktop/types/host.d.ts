@@ -121,6 +121,8 @@ interface InterfaceSettings {
   hideTitleBar: boolean;
   /** How it shows then (). */
   toolbarStyle: string;
+  /** Where the Tiles / Focus switch is (). */
+  viewSwitchPlace: string;
   /** Each workspace's colour dot: in the sidebar (Normal) and on the dock's workspace button (Minimal). */
   workspaceDots: boolean;
   /** Workspaces' names in the sidebar are in their own colours. */

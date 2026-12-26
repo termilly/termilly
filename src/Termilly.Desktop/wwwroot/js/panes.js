@@ -8,7 +8,7 @@ import { keepElementScroll } from './scrollkeep.js';
 import { SETTING_VALUES } from './constants.js';
 import { send, request, platform, PLATFORM, mac } from './host.js';
 import {
-  state, on, emit, persist, newId, activeWs, isAway, firstShown, wsById, tabsOf, tabTitle, defaultProfile, ensureTag, activityOf, leaves, runsClaude,
+  state, on, emit, persist, newId, activeWs, isAway, behindFocus, firstShown, wsById, tabsOf, tabTitle, defaultProfile, ensureTag, activityOf, leaves, runsClaude,
   replaceNode, findLeaf, detachLeaf, groupOf, firstTabOf, markSeen, findPreview, withoutPreview, EVENTS, NODE, SPLIT,
   SPLIT_EVEN, TAB_WINDOW,
 } from './store.js';
@@ -26,9 +26,12 @@ import { followGpu } from './gpu.js';
 import { openingView } from './agentview.js';
 import { closedAgentSessionOf } from './agentsession.js';
 import { savedWorktreeOf } from './worksinrules.js';
-import { WS_LAYER, ACTIVE_LAYER, PAGE_IN_FRONT, bringToFront, stopLeaving } from './workspacelayer.js';
+import { WS_LAYER, ACTIVE_LAYER, PAGE_IN_FRONT, TAB_HIDDEN, TAB_LIST, bringToFront, stopLeaving } from './workspacelayer.js';
 import { animatesSwitch } from './workspaceswitch.js';
 import { moveLayout, finishMoves } from './layoutmotion.js';
+import { isFocusView, WORKSPACE_VIEW } from './workspaceview.js';
+import { focusLayer, showInFocus } from './focuslayer.js';
+import { backFrom } from './focusviewrules.js';
 
 /** A pane's drop zones: beside it on a side, in it as a tab (center), or out into a window of its own. */
 const ZONE = Object.freeze({ left: 'left', right: 'right', top: 'top', bottom: 'bottom', center: 'center', window: 'window' });
@@ -37,7 +40,7 @@ const ZONE = Object.freeze({ left: 'left', right: 'right', top: 'top', bottom: '
 export const NO_WORKSPACES = 'workspaceless';
 
 /** A pane that's in a tab group but not its shown tab. */
-export const TAB_HIDDEN = 'tab-hidden';
+export { TAB_HIDDEN };
 /** A tab in a group's strip. */
 const STRIP_TAB = 'strip-tab';
 /** A strip tab's name (cut with an ellipsis when it's long). */
@@ -389,7 +392,7 @@ export function closeTab(tab, wholeWorkspace = false) {
   // After it's gone from the list, so what listens (its notifications, questions, schedule runs, Compact view) doesn't
   // take it back in.
   emit(EVENTS.tabClosed, tab);
-  if (ws.focusId === tab.id) ws.focusId = sibling ? shownIn(sibling) ?? firstShown(ws)?.id ?? null : null;
+  if (ws.focusId === tab.id) ws.focusId = startedIt(ws, tab) ?? (sibling ? shownIn(sibling) ?? firstShown(ws)?.id ?? null : null);
   // Closing the entire workspace drops its layer and chooses the next focus once.
   if (wholeWorkspace) return;
   moveLayout(layerOf(ws), () => renderWorkspace(ws));
@@ -410,6 +413,9 @@ function shownIn(node) {
   if (first && !state.tabs.get(first)?.setAside) return first;
   return [...leaves(node)].find(leaf => !state.tabs.get(leaf.tabId)?.setAside)?.tabId ?? null;
 }
+
+/** In Focus, the terminal that started this one: the focus goes back to it. @param {Workspace} ws @param {Tab} tab */
+const startedIt = (ws, tab) => (isFocusView(ws) ? backFrom(tabsOf(ws), tab) : null);
 
 /** @param {Tab} tab @param {boolean} notify */
 function recordHistory(tab, notify) {
@@ -462,6 +468,7 @@ export function moveTab(tab, targetWsId, { follow = true } = {}) {
   dropLonePreview(from);
   if (from.focusId === tab.id) from.focusId = sibling ? shownIn(sibling) ?? firstShown(from)?.id ?? null : null;
   tab.wsId = to.id;
+  tab.peeked = undefined;
   insertLeaf(to, tab);
   to.focusId = tab.id;
   renderWorkspace(from);
@@ -528,6 +535,7 @@ function moved(tab) {
   const ws = wsById(tab.wsId);
   const view = /** @type {TabView} */ (tab.view);
   tab.detached = true;
+  tab.peeked = undefined;
   takeBackHeader(tab);
   view.el.classList.remove(TAB_HIDDEN);
   rehome(tab);
@@ -535,7 +543,7 @@ function moved(tab) {
   view.term?.focus();
   if (!ws) return;
   // The workspace's focus moves to a terminal still in it.
-  if (ws.focusId === tab.id) ws.focusId = tabsOf(ws).find(t => !t.detached)?.id ?? null;
+  if (ws.focusId === tab.id) ws.focusId = startedIt(ws, tab) ?? tabsOf(ws).find(t => !t.detached)?.id ?? null;
   renderWorkspace(ws);
   emit(EVENTS.tab, tab);
   emit(EVENTS.workspaces);
@@ -629,7 +637,8 @@ export function setAsideTab(tab) {
   }
   keepScroll(tab);
   tab.setAside = Date.now();
-  if (ws.focusId === tab.id) ws.focusId = tabsOf(ws).find(t => !isAway(t))?.id ?? null;
+  tab.peeked = undefined;
+  if (ws.focusId === tab.id) ws.focusId = startedIt(ws, tab) ?? tabsOf(ws).find(t => !isAway(t))?.id ?? null;
   moveLayout(layerOf(ws), () => renderWorkspace(ws));
   if (ws.id === state.activeId) {
     const next = state.tabs.get(/** @type {string} */ (ws.focusId));
@@ -645,11 +654,13 @@ export function setAsideTab(tab) {
  * Puts a set-aside terminal back in its workspace's layout, where it was; its agent resumes when it's focused (wake).
  * @param {Tab} tab
  * @param {boolean} [focus] focus it too (false while bringing several back)
+ * @param {boolean} [peek] in Focus, only while the user is in it (hidePeeked), so Tiles stays as it was
  */
-export function bringBack(tab, focus = true) {
+export function bringBack(tab, focus = true, peek = false) {
   const ws = wsById(tab.wsId);
   if (!tab.setAside || !ws) return;
   tab.setAside = undefined;
+  if (peek && isFocusView(ws)) tab.peeked = true;
   moveLayout(layerOf(ws), () => renderWorkspace(ws));
   rehome(tab);
   restoreScroll(tab);
@@ -658,6 +669,60 @@ export function bringBack(tab, focus = true) {
   persist();
   if (focus) focusTab(tab);
   restoreScroll(tab);
+}
+
+/**
+ * Hides again the terminals Focus showed only while the user was in them.
+ * @param {Workspace} ws
+ * @param {string | null} except the one the user is in now
+ */
+function hidePeeked(ws, except) {
+  for (const tab of tabsOf(ws)) {
+    if (!tab.peeked || tab.id === except) continue;
+    keepScroll(tab);
+    tab.peeked = undefined;
+    tab.setAside = Date.now();
+    tab.view?.el.remove();
+    restAside(tab);
+    emit(EVENTS.tab, tab);
+  }
+}
+
+/**
+ * Shows a workspace in Tiles or in Focus (WORKSPACE_VIEW). Its layout isn't touched: back in Tiles it's as it was.
+ * @param {Workspace | null | undefined} ws
+ * @param {string} view
+ */
+export function setWorkspaceView(ws, view) {
+  const focus = view === WORKSPACE_VIEW.focus;
+  if (!ws || ws.team || isFocusView(ws) === focus) return;
+  if (!focus) {
+    const at = state.tabs.get(ws.focusId ?? '');
+    if (at?.peeked) ws.focusId = startedIt(ws, at);
+    hidePeeked(ws, null);
+    if (!ws.focusId || state.tabs.get(ws.focusId)?.setAside) ws.focusId = tabsOf(ws).find(t => !isAway(t))?.id ?? null;
+  }
+  ws.view = focus ? view : undefined;
+  if (ws.id === state.activeId) seeOnScreen(ws);
+  renderWorkspace(ws);
+  emit(EVENTS.workspaces);
+  persist();
+  if (ws.id !== state.activeId) return;
+  const tab = state.tabs.get(ws.focusId ?? '');
+  if (tab) focusTab(tab); else restoreFocus();
+}
+
+/**
+ * In Focus, back to what was shown after a terminal opened that the user didn't open: it waits in the strip.
+ * @param {Workspace} ws
+ * @param {string | null} id
+ */
+export function goBackTo(ws, id) {
+  const tab = state.tabs.get(id ?? '');
+  if (!tab || ws.focusId === id) return;
+  if (ws.id === state.activeId) return focusTab(tab);
+  ws.focusId = tab.id;
+  showInFocus(ws);
 }
 
 /**
@@ -733,6 +798,25 @@ function focusTeamTab(ws, tab) {
 }
 
 /**
+ * Shows a terminal that shares its place with others: its tab in a tab group, or the one Focus shows.
+ * @param {Workspace} ws
+ * @param {Tab} tab
+ */
+function showOnTop(ws, tab) {
+  if (isFocusView(ws)) {
+    showInFocus(ws);
+    // Once what's under way is done: a terminal that opens takes the focus for a moment before it goes back.
+    queueMicrotask(() => { if (isFocusView(ws)) hidePeeked(ws, ws.focusId); });
+    return;
+  }
+  const group = groupOf(ws, tab.id);
+  if (!group || group.active === tab.id) return;
+  group.active = tab.id;
+  showGroupTab(group);
+  persist();
+}
+
+/**
  * Focuses a tab, switching to its workspace if needed. Looking at a tab clears its attention dot.
  * @param {Tab | null | undefined} tab
  */
@@ -740,7 +824,7 @@ export function focusTab(tab) {
   if (!tab || !state.tabs.has(tab.id)) return;
   // Set aside: going to it brings it back (the sidebar's list, the palette, a notification).
   if (tab.setAside) {
-    bringBack(tab);
+    bringBack(tab, true, true);
     return;
   }
   // Still waiting to open after a start: it opens now, ahead of the others.
@@ -768,13 +852,7 @@ export function focusTab(tab) {
     return;
   }
   for (const t of tabsOf(ws)) t.view?.el.classList.toggle('focused', t === tab);
-  // In a tab group, focusing a terminal shows its tab.
-  const group = groupOf(ws, tab.id);
-  if (group && group.active !== tab.id) {
-    group.active = tab.id;
-    showGroupTab(group);
-    persist();
-  }
+  showOnTop(ws, tab);
   tab.view?.term?.focus();
   if (tab.attention) {
     tab.attention = false;
@@ -783,6 +861,19 @@ export function focusTab(tab) {
   if (focusChanged) {
     emit(EVENTS.focus, tab);
     persist();
+  }
+}
+
+/**
+ * A workspace's terminals on screen have had their new output seen, not just the focused one: not one set aside or in a
+ * window of its own, nor a group's tab that isn't the one it shows, nor one Focus isn't showing.
+ * @param {Workspace} ws
+ */
+function seeOnScreen(ws) {
+  const onTop = (/** @type {Tab} */ t) => (isFocusView(ws) ? ws.focusId : groupOf(ws, t.id)?.active ?? t.id) === t.id;
+  for (const shown of tabsOf(ws).filter(t => t.attention && !isAway(t) && onTop(t))) {
+    shown.attention = false;
+    emit(EVENTS.tab, shown);
   }
 }
 
@@ -795,12 +886,7 @@ export function switchWorkspace(id) {
   const animated = !front && animatesSwitch();
   front?.leave();
   state.activeId = id;
-  // Its terminals on screen now have had their new output seen, not just the focused one: not one set aside or in a
-  // window of its own, nor a group's tab that isn't the one it shows.
-  for (const shown of tabsOf(ws).filter(t => t.attention && !isAway(t) && (groupOf(ws, t.id)?.active ?? t.id) === t.id)) {
-    shown.attention = false;
-    emit(EVENTS.tab, shown);
-  }
+  seeOnScreen(ws);
   bringToFront(layers, id, animated);
   emit(EVENTS.workspaces);
   emit(EVENTS.layerShown);
@@ -914,7 +1000,7 @@ export function renderWorkspace(ws) {
   drawing = ws;
   // Taken off the page and put back, everything in the panes that scrolls (an agent view's feed) would be at its top.
   const scrolled = scrolledIn(layer);
-  layer.replaceChildren(renderNode(ws.root) ?? allAwayNote(ws));
+  layer.replaceChildren((isFocusView(ws) ? renderFocus(ws) : renderNode(ws.root)) ?? allAwayNote(ws));
   rescroll(scrolled);
   drawing = null;
   for (const tab of tabsOf(ws)) {
@@ -1049,7 +1135,36 @@ function renderNode(node) {
   const a = renderNode(node.a);
   const b = renderNode(node.b);
   if (!a || !b) return a ?? b;
+  return splitElement(node, a, b, new Set([...leaves(node)].map(leaf => leaf.tabId)));
+}
 
+/** How the change preview shares a workspace's room with Focus; not saved. @type {WeakMap<Workspace, SplitShare>} */
+const focusShares = new WeakMap();
+
+/**
+ * A workspace in Focus: its terminals on top of each other, with the change preview beside them while that's open.
+ * @param {Workspace} ws
+ * @returns {HTMLElement | null}
+ */
+function renderFocus(ws) {
+  const shown = focusLayer(ws);
+  const preview = findPreview(ws.root) ? previewElement(ws) : null;
+  if (!shown || !preview) return shown ?? preview;
+  const share = focusShares.get(ws) ?? { dir: SPLIT.row, ratio: SPLIT_EVEN };
+  focusShares.set(ws, share);
+  return splitElement(share, shown, preview, new Set(tabsOf(ws).map(t => t.id)));
+}
+
+/** @typedef {{ dir: string, ratio: number }} SplitShare */
+
+/**
+ * Two parts side by side, or one over the other, with a divider that shares the room between them.
+ * @param {SplitShare} node its ratio follows the divider
+ * @param {HTMLElement} a
+ * @param {HTMLElement} b
+ * @param {Set<string>} affected the terminals in it, fitted as the divider moves
+ */
+function splitElement(node, a, b, affected) {
   const split = document.createElement('div');
   split.className = `split ${node.dir}`;
   const cellA = document.createElement('div');
@@ -1068,7 +1183,6 @@ function renderNode(node) {
   divider.addEventListener('pointerdown', e => {
     e.preventDefault();
     divider.classList.add('dragging');
-    const affected = new Set([...leaves(node)].map(leaf => leaf.tabId));
     dragPointer(divider, e, ev => {
       const r = split.getBoundingClientRect();
       const ratio = node.dir === SPLIT.row ? (ev.clientX - r.left) / r.width : (ev.clientY - r.top) / r.height;
@@ -1107,7 +1221,7 @@ function renderGroup(node) {
   group.className = 'tab-group';
   const strip = document.createElement('div');
   strip.className = 'tab-strip';
-  strip.setAttribute('role', 'tablist');
+  strip.setAttribute('role', TAB_LIST);
   const body = document.createElement('div');
   body.className = 'tab-group-body';
   for (const item of items) {
@@ -2065,6 +2179,8 @@ function findDropTarget(source, x, y) {
   if (!target) return emptyWorkspaceDrop(source, x, y);
   if (!lands(target)) return null;
   const ws = /** @type {Workspace} */ (wsById(target.wsId));
+  // Focus shows one terminal: there is nothing to put another beside.
+  if (isFocusView(ws)) return null;
   const ownGroup = target === source && groupOf(ws, source.id);
   if (target === source && !ownGroup) return null;
   const drop = paneZone(/** @type {HTMLElement} */ (el), target, x, y);
@@ -2266,12 +2382,12 @@ function movePane(source, target, zone) {
 // ---- Output ----
 
 /**
- * Marks a tab in a hidden workspace as having new output (start-up and resize repaints don't count).
+ * Marks a tab in a hidden workspace, or behind the one Focus shows, as having new output (start-up and resize repaints don't count).
  * @param {Tab} tab
  */
 export function noteOutput(tab) {
   const quietNow = isQuiet(tab);
-  if (tab.wsId === state.activeId || tab.attention || quietNow) return;
+  if (tab.attention || quietNow || (tab.wsId === state.activeId && !behindFocus(tab))) return;
   // An agent that reports (hooks, or Claude Code's poll) redraws its screen on its own: what it has to say comes in the
   // notification center, not from new output. One that doesn't report keeps the dot, and a shell back at its prompt
   // after the agent exited gets it at once.

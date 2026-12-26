@@ -10,7 +10,7 @@ import { syncZoomSteps } from './zoomsteps.js';
 import { brightnessSliderHtml, brightnessInput, syncBrightness } from './brightnessslider.js';
 import { syncBound, greyByNeeds, boundClick } from './settings/bound.js';
 import { toggle, seg } from './settings/controls.js';
-import { TOOLBAR_STYLE_PICK } from './settings/appearancepictures.js';
+import { TOOLBAR_STYLE_PICK, VIEW_SWITCH_PICK } from './settings/appearancepictures.js';
 import { SECTION } from './settings/page.js';
 import { find } from './dom.js';
 
@@ -33,6 +33,8 @@ const HTML = `<div class="thp-bg">
   <h4 class="thp-group">Title bar</h4>
   ${optionHtml({ label: 'Hide the title bar', description: 'Search, the toolbar and the window buttons show when the mouse is at the top edge.', control: toggle('interface.hideTitleBar') })}
   ${optionHtml({ label: TOOLBAR_STYLE_PICK.label, description: TOOLBAR_STYLE_PICK.description, control: seg(TOOLBAR_STYLE_PICK.key, TOOLBAR_STYLE_PICK.options), needs: TOOLBAR_STYLE_PICK.needs })}
+  <h4 class="thp-group">${VIEW_SWITCH_PICK.label}</h4>
+  <div class="thp-opt" title="${escapeHtml(VIEW_SWITCH_PICK.description)}"><span class="thp-opt-ctl">${seg(VIEW_SWITCH_PICK.key, VIEW_SWITCH_PICK.options)}</span></div>
   <h4 class="thp-group">Panels</h4>
   ${optionHtml({ label: 'Distance between panels', description: 'Space and rounded corners around the sidebar, terminals and panels.', control: toggle('interface.panelGaps') })}
   ${optionHtml({ label: 'Full outline', description: 'Mark the selected pane on all sides instead of just the left.', control: toggle('interface.fullPaneOutline'), needs: '!interface.panelGaps' })}</div>`;

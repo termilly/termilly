@@ -248,17 +248,18 @@ export function workerLine(w, reviewer) {
 
 /**
  * A workspace's terminals as the sidebar lists them: each with the workers it started, in their order, and theirs (a
- * worker's reviewer). A worker whose starter isn't in the list stands on its own.
+ * worker's reviewer). A worker whose starter isn't in the list stands on its own. starterOf: who started a terminal.
  * @template {{ id: string, worker?: { parent: string } | null }} T
  * @param {T[]} tabs
+ * @param {(t: T) => string | null | undefined} [starterOf]
  * @returns {{ tab: T, workers: T[] }[]}
  */
-export function families(tabs) {
+export function families(tabs, starterOf = t => t.worker?.parent) {
   const byId = new Map(tabs.map(t => [t.id, t]));
   const rootOf = (/** @type {T} */ t) => {
     const seen = new Set([t.id]);
     let at = t;
-    for (let up = at.worker ? byId.get(at.worker.parent) : undefined; up && !seen.has(up.id); up = up.worker ? byId.get(up.worker.parent) : undefined) {
+    for (let up = byId.get(starterOf(at) ?? ''); up && !seen.has(up.id); up = byId.get(starterOf(up) ?? '')) {
       seen.add(up.id);
       at = up;
     }

@@ -10,7 +10,7 @@ const { KEYMAP, KEY_ID } = await import('../../src/Termilly.Desktop/wwwroot/js/k
 const { keyCommands } = await import('../../src/Termilly.Desktop/wwwroot/js/keycommands.js');
 
 const ACTIONS = [
-  'newTerminal', 'closeTerminal', 'renameTerminal', 'splitRight', 'splitDown', 'toggleBroadcast', 'newWorkspace', 'toggleSidebar',
+  'newTerminal', 'closeTerminal', 'renameTerminal', 'splitRight', 'splitDown', 'toggleBroadcast', 'newWorkspace', 'toggleSidebar', 'toggleWorkspaceView',
   'nextNeedingMe', 'inbox', 'search', 'commandHistory', 'jumpToPrompt', 'goTo', 'settings', 'toggleHints', 'toggleScratch',
   'toggleNotepad', 'toggleTodo', 'toggleSchedules', 'toggleClips', 'toggleSnippetPick', 'toggleSuggestions', 'toggleFiles',
   'openGit', 'selectAll', 'closePreview', 'openAgentChanges',
@@ -83,6 +83,7 @@ const RUNS = {
   broadcastWorkspace: tab => ['toggleBroadcast', tab],
   newWorkspace: () => ['newWorkspace'],
   toggleSidebar: () => ['toggleSidebar'],
+  workspaceView: () => ['toggleWorkspaceView'],
   nextNeedingMe: () => ['nextNeedingMe'],
   inbox: () => ['inbox'],
   agentChanges: tab => ['openAgentChanges', tab],

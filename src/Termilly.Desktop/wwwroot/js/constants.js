@@ -810,7 +810,7 @@ export const UPDATE_STATE = Object.freeze({
   byHand: 'byHand',
 });
 
-/** C#: SettingValues (Settings/SettingValues.cs, Settings/SettingValues.Changes.cs, Settings/SettingValues.Agents.cs, Settings/SettingValues.Notifications.cs, Settings/SettingValues.TitleBar.cs). */
+/** C#: SettingValues (Settings/SettingValues.cs, Settings/SettingValues.Changes.cs, Settings/SettingValues.Agents.cs, Settings/SettingValues.Notifications.cs, Settings/SettingValues.TitleBar.cs, Settings/SettingValues.ViewSwitch.cs). */
 export const SETTING_VALUES = Object.freeze({
   theme: Object.freeze({
     dark: 'dark',
@@ -1215,6 +1215,15 @@ export const SETTING_VALUES = Object.freeze({
     full: 'full',
     default: 'floating',
     all: Object.freeze(['floating', 'full']),
+  }),
+  viewSwitchPlace: Object.freeze({
+    toolbar: 'toolbar',
+    title: 'title',
+    sidebar: 'sidebar',
+    workspace: 'workspace',
+    status: 'status',
+    default: 'toolbar',
+    all: Object.freeze(['toolbar', 'title', 'sidebar', 'workspace', 'status']),
   }),
 });
 

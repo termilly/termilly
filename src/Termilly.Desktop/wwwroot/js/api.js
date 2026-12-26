@@ -8,7 +8,8 @@ import { send, onHost, platform, PLATFORM } from './host.js';
 import { state, emit, wsById, tabTitle, profileOf, defaultProfile, runningAgent, EVENTS } from './store.js';
 import { findProfile } from './profilematch.js';
 import { agentKind } from './agentkinds.js';
-import { newTab, focusedTab, focusTab, switchWorkspace } from './panes.js';
+import { newTab, focusedTab, focusTab, switchWorkspace, goBackTo } from './panes.js';
+import { isFocusView } from './workspaceview.js';
 import { createWorkspace, ensureActiveWorkspace } from './workspaces.js';
 import { confirmProduction } from './environments.js';
 import { listForApi, runForApi } from './snippets.js';
@@ -280,9 +281,14 @@ const METHODS = {
     const ws = workspace
       ? state.workspaces.find(w => w.name.toLowerCase() === String(workspace).toLowerCase()) ?? createWorkspace({ name: workspace, startWith: 'empty' })
       : ensureActiveWorkspace();
+    const shown = ws.focusId;
     const tab = newTab({ wsId: ws.id, profile: profileId, name: name ? String(name).slice(0, 60) : null, cwd: cwd ?? null, command: command ?? null });
     // Opened by a terminal's agent or script: that terminal may read it and type into it (together.js isOpener).
-    if (from && state.tabs.has(from)) tab.openedBy = from;
+    if (from && state.tabs.has(from)) {
+      tab.openedBy = from;
+      // In Focus it waits in the strip: what the user looks at stays.
+      if (isFocusView(ws)) goBackTo(ws, shown);
+    }
     return { id: tab.id };
   },
   snippets: () => listForApi(),

@@ -139,6 +139,8 @@ internal sealed record InterfaceSettings
     public bool HideTitleBar { get; init; }
     /// <summary>How it shows then (<see cref="SettingValues.ToolbarStyle"/>).</summary>
     public string ToolbarStyle { get; init; } = SettingValues.ToolbarStyle.Default;
+    /// <summary>Where the Tiles / Focus switch is (<see cref="SettingValues.ViewSwitchPlace"/>).</summary>
+    public string ViewSwitchPlace { get; init; } = SettingValues.ViewSwitchPlace.Default;
     /// <summary>Each workspace's colour dot: in the sidebar (Normal) and on the dock's workspace button (Minimal).</summary>
     public bool WorkspaceDots { get; init; } = true;
     /// <summary>Workspaces' names in the sidebar are in their own colours.</summary>
@@ -216,6 +218,7 @@ internal sealed record InterfaceSettings
             SettingValues.MinimalButtons.For(SettingChecks.OneOf(Layout, SettingValues.Layout.All, SettingValues.Layout.Default))),
         PaneNames = SettingChecks.OneOf(PaneNames, SettingValues.PaneNames.All, SettingValues.PaneNames.Default),
         ToolbarStyle = SettingChecks.OneOf(ToolbarStyle, SettingValues.ToolbarStyle.All, SettingValues.ToolbarStyle.Default),
+        ViewSwitchPlace = SettingChecks.OneOf(ViewSwitchPlace, SettingValues.ViewSwitchPlace.All, SettingValues.ViewSwitchPlace.Default),
         TabMark = SettingChecks.OneOf(TabMark, SettingValues.TabMark.All, SettingValues.TabMark.Default),
         FileIcons = SettingChecks.OneOf(FileIcons, SettingValues.FileIcons.All, SettingValues.FileIcons.Default),
         RecentlyClosedRows = SettingChecks.OneOf(RecentlyClosedRows, SettingValues.RecentlyClosedRows.All, SettingValues.RecentlyClosedRows.Default),

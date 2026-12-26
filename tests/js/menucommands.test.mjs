@@ -18,7 +18,7 @@ test('every command of the menu bar but the text size ones and Select All is a s
 test('the ids are the ones users’ settings have', () => {
   assert.deepEqual(KEYMAP.map(([id]) => id), [
     'newTerminal', 'closeTerminal', 'renameTerminal', 'splitRight', 'splitDown', 'suggestions', 'selectAll', 'broadcastWorkspace',
-    'newWorkspace', 'toggleSidebar', 'nextNeedingMe', 'inbox', 'agentChanges', 'search', 'commandHistory', 'previousPrompt',
+    'newWorkspace', 'toggleSidebar', 'workspaceView', 'nextNeedingMe', 'inbox', 'agentChanges', 'search', 'commandHistory', 'previousPrompt',
     'nextPrompt', 'hints', 'scratch', 'notepad', 'todo', 'schedules', 'clips', 'snippets', 'files', 'git', 'goTo', 'settings',
   ]);
 });

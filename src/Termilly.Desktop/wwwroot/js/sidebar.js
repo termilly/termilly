@@ -7,7 +7,7 @@ import {
 } from './store.js';
 import { showMenu, SEPARATOR } from './popups.js';
 import { tabBadgeHtml, tagChipHtml, escapeHtml, cssColor, ICONS, activityHtml, MINI_ACTIVITY } from './ui.js';
-import { focusTab, switchWorkspace, newTab, restoreFocus, moveAllToTabs, allInTabs, NO_WORKSPACES } from './panes.js';
+import { focusTab, switchWorkspace, newTab, restoreFocus, moveAllToTabs, allInTabs, setWorkspaceView, NO_WORKSPACES } from './panes.js';
 import { exportLayout } from './layouts.js';
 import { flashFromSidebar } from './arrived.js';
 import { scheduleFit } from './terminals.js';
@@ -42,6 +42,9 @@ import { pairedCount, computersHtml } from './remotepc.js';
 import { addComputer } from './addcomputer.js';
 import { THIS_PC, thisKind, machineIcon, kindMenu } from './machines.js';
 import { families } from './workerrules.js';
+import { startedFamilies } from './focusviewrules.js';
+import { isFocusView, WORKSPACE_VIEW } from './workspaceview.js';
+import { viewSwitchHtml, onViewSwitchClick } from './viewswitch.js';
 import { familyHtml, workerLineHtml, onWorkerFoldClick } from './workerrows.js';
 import { openTaskViewer } from './taskviewer.js';
 import { countCircleHtml, COUNT_KIND } from './countcircles.js';
@@ -153,9 +156,11 @@ const markHtml = (attr, id, hover, tasks) => `<span class="note-mark" ${attr}="$
 /**
  * @param {Tab} tab
  * @param {Workspace} ws
+ * @param {boolean} [child] a worker, under the agent that started it
+ * @param {Tab[]} [started] in Focus, all it started, which its row stands for: their count, and its mark while the user is in one
  */
-function tabRowHtml(tab, ws, child = false) {
-  const focused = ws.id === state.activeId && ws.focusId === tab.id && !pageInFront();
+function tabRowHtml(tab, ws, child = false, started = []) {
+  const focused = ws.id === state.activeId && (ws.focusId === tab.id || started.some(t => t.id === ws.focusId)) && !pageInFront();
   const env = environmentOf(tab);
   // Only what the row doesn't show: its name is there already (cut short, fullNamesInRows has it whole).
   const tip = [tab.setAside && HIDDEN_TITLE, env?.label].filter(Boolean).join(' · ');
@@ -169,14 +174,23 @@ function tabRowHtml(tab, ws, child = false) {
   return `<button class="tab-row${focused ? ' focused' : ''}${isUnread(tab) ? ' unread' : ''}${env ? ' env' : ''}${tab.setAside ? ' hidden-tab' : ''}${child ? ' worker-row' : ''}" data-tab="${escapeHtml(tab.id)}"${tip ? ` title="${escapeHtml(tip)}"` : ''}${env ? ` style="--env:${cssColor(env.color)}"` : ''}>
     ${tabBadgeHtml(tab)}<span class="name">${escapeHtml(shownName(tab))}</span>${lock.afterName}${markedList(tab) ? markHtml('data-note-tab', tab.id, tabHover(tab), tab.tasks) : ''}
     <span class="chips">${tabProjectHtml(tab)}${tab.tags.map(t => tagChipHtml(t, { mini: true })).join('')}${tab.tags.length > 1
-      ? `<span class="tag mini more-tags" data-more-tags title="Show all tags">+${tab.tags.length - 1}</span>` : ''}${costText(costOf(tab)) ? `<span class="cost-chip" title="${escapeHtml(costTitle(costOf(tab), tab))}">${escapeHtml(costText(costOf(tab)))}</span>` : ''}${tab.attention ? '<span class="attn"></span>' : ''}${backgroundMarkHtml(tab)}${tabPullChip(tab) || worktreeMarkHtml(tab)}${activity}${stop}${lock.atEnd}</span>
+      ? `<span class="tag mini more-tags" data-more-tags title="Show all tags">+${tab.tags.length - 1}</span>` : ''}${costText(costOf(tab)) ? `<span class="cost-chip" title="${escapeHtml(costTitle(costOf(tab), tab))}">${escapeHtml(costText(costOf(tab)))}</span>` : ''}${[tab, ...started].some(t => t.attention) ? '<span class="attn"></span>' : ''}${startedCountHtml(started)}${backgroundMarkHtml(tab)}${tabPullChip(tab) || worktreeMarkHtml(tab)}${activity}${stop}${lock.atEnd}</span>
     ${tab.setAside ? `<span class="tab-eye">${ICONS.setAside}</span>` : ''}
   </button>${tabPullLine(tab)}${ownLine || !showsLine(tab) ? ownLine : `<div class="agent-line ${escapeHtml(/** @type {AgentInfo} */ (tab.agent).state)}" data-tab="${escapeHtml(tab.id)}" title="${escapeHtml(/** @type {AgentInfo} */ (tab.agent).line)}">${escapeHtml(/** @type {AgentInfo} */ (tab.agent).line)}</div>`}${backgroundRowsHtml(tab)}`;
 }
 
+/** How many terminals an agent started, yellow while one of them needs the user. @param {Tab[]} started */
+function startedCountHtml(started) {
+  if (!started.length) return '';
+  const title = `Started ${started.length} terminal${started.length === 1 ? '' : 's'}`;
+  return started.some(t => listActivityOf(t)?.kind === ACTIVITY.needs) ? countCircleHtml(COUNT_KIND.needs, started.length, `${title}, one needs you`)
+    : `<span class="child-count" title="${title}">${started.length}</span>`;
+}
+
 /**
  * A workspace's terminals in the list, in their order: a hidden one (panes.js setAsideTab) stays in its place, dimmed,
- * with Hide's dotted screen; a click on it shows it again (research/mockups/hide-terminal A).
+ * with Hide's dotted screen; a click on it shows it again (research/mockups/hide-terminal A). In Focus, what an agent
+ * started is a count on its row (js/focuslayer.js lists them over the terminal); a filter lists what it keeps, as in Tiles.
  * @param {Workspace} ws
  * @param {Tab[]} tabs
  * @param {boolean} [filtered] the list with a filter on (js/sidebarfilter.js)
@@ -184,6 +198,7 @@ function tabRowHtml(tab, ws, child = false) {
 function treeHtml(ws, tabs, filtered = false) {
   // Filtered (the list, not the rail's flyout), a workspace is listed for what the filter keeps: it doesn't say it has no terminals.
   if (!tabs.length) return filtered ? '' : '<div class="tab-empty">No terminals</div>';
+  if (isFocusView(ws)) return (filtered ? tabs.map(tab => ({ tab, children: [] })) : startedFamilies(tabs)).map(f => tabRowHtml(f.tab, ws, false, f.children)).join('');
   // A worker comes right under the agent that started it (js/workerrows.js).
   return families(tabs).map(f => familyHtml(f, (tab, child) => tabRowHtml(tab, ws, child))).join('');
 }
@@ -286,7 +301,7 @@ function workspaceHtml(ws, i) {
         <button class="ws-chev" data-collapse="${escapeHtml(ws.id)}" title="${open ? 'Hide tabs' : 'Show tabs'}" tabindex="-1">${CHEVRON}</button>
         <span class="ws-dot" style="background:${cssColor(ws.color)}"></span>
         <span class="ws-name">${escapeHtml(ws.name)}</span>${workspaceWorktreeMarkHtml(ws)}${isMarked(workspaceList(ws)) ? markHtml('data-note-ws', ws.id, workspaceHover(ws), ws.tasks) : ''}
-        <span class="ws-end">${costMode() === costDisplay.cost && workspaceCost(ws) >= 0.005 ? `<span class="ws-cost" title="What this workspace’s agents have cost so far">${dollars(workspaceCost(ws))}</span>` : ''}
+        <span class="ws-end">${viewSwitchHtml(SETTING_VALUES.viewSwitchPlace.workspace, ws)}${costMode() === costDisplay.cost && workspaceCost(ws) >= 0.005 ? `<span class="ws-cost" title="What this workspace’s agents have cost so far">${dollars(workspaceCost(ws))}</span>` : ''}
         ${workspacePullChip(ws, open)}${!open && hasAttention(ws) ? '<span class="attn"></span>' : ''}${!open ? wsActivityHtml(ws) : ''}${waiting ? countCircleHtml(COUNT_KIND.needs, waiting, `${waiting} in its team runs need${waiting === 1 ? 's' : ''} you`) : ''}
         <button class="ws-new" data-new-in="${escapeHtml(ws.id)}" title="New terminal, agent or team run here" tabindex="-1">${ICONS.rowPlus}</button></span>
       </div>
@@ -419,6 +434,7 @@ export function workspaceMenuItems(ws) {
     ...(repoOf(ws.cwd) ? [{ label: GIT_LABEL, icon: ICONS.git, hint: '<kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>G</kbd>', action: () => emit(EVENTS.openGit, { folder: ws.cwd }) }] : []),
     { label: 'Export layout', icon: ICONS.move, disabled: !tabsOf(ws).length, title: tabsOf(ws).length ? '' : 'No terminals to export', action: () => exportLayout(ws) },
     ...(tabsOf(ws).some(isAgentWorking) ? [{ label: 'Stop all agents here', icon: ICONS.stop, action: () => stopAllAgents(ws) }] : []),
+    { label: isFocusView(ws) ? 'Show in Tiles' : 'Show in Focus', icon: ICONS.tabs, action: () => setWorkspaceView(ws, isFocusView(ws) ? WORKSPACE_VIEW.tiles : WORKSPACE_VIEW.focus) },
     { label: 'Move terminals to tabs', icon: ICONS.tabs, disabled: tabsOf(ws).length < 2 || allInTabs(ws), title: tabsOf(ws).length < 2 ? 'Only one terminal here' : allInTabs(ws) ? 'They are all tabs already' : '', action: () => moveAllToTabs(ws) },
     {
       label: 'Colour', icon: ICONS.palette,
@@ -526,7 +542,7 @@ list.addEventListener('click', e => {
   }
   const newIn = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-new-in]'));
   if (newIn) return openNewMenu(newIn, newIn.dataset.newIn);
-  if (onBackgroundMarkClick(e, render) || onWorkerFoldClick(e, render) || onGroupClick(e) || onRunClick(e) || onNoteClick(e) || onMoreTagsClick(e) || onTabClick(e)) return;
+  if (onViewSwitchClick(e) || onBackgroundMarkClick(e, render) || onWorkerFoldClick(e, render) || onGroupClick(e) || onRunClick(e) || onNoteClick(e) || onMoreTagsClick(e) || onTabClick(e)) return;
   const row = /** @type {HTMLElement | null} */ (targetOf(e).closest(WS_ROW));
   if (row && !targetOf(e).closest('input')) switchWorkspace(/** @type {string} */ (row.dataset.ws));
 });

@@ -17,6 +17,7 @@ import { agentKind, agentOfProgram, agentOfCommand, AGENTS, AGENT_PROGRAMS } fro
 import { keepPlaces, keepPins, whenHostCloses } from './windows.js';
 import { sourceOf } from './newkinds.js';
 import { FRESH_PLACE, TERMINAL_GROUP } from './barplace.js';
+import { isFocusView } from './workspaceview.js';
 
 /** The kinds of node in a workspace's layout tree (see the top of this file). */
 export const NODE = Object.freeze({ leaf: 'leaf', split: 'split', tabs: 'tabs', preview: 'preview' });
@@ -666,12 +667,18 @@ const NEWS = new Set([AGENT_STATE.done, AGENT_STATE.error, AGENT_STATE.attention
 /**
  * Whether the user can see a terminal now: its workspace is showing and the window is in front (the host's word,
  * js/windowshown.js, as well as the page's focus). One in a window of its own: that window has the focus. One set aside
- * isn't on screen at all.
+ * isn't on screen at all, nor is one that Focus (js/focuslayer.js) isn't showing.
  * @param {Tab} tab
  */
 export const isInView = tab => (tab.setAside ? false : tab.detached
   ? !!tab.view?.el.ownerDocument.hasFocus()
-  : tab.wsId === state.activeId && windowInFront() && document.hasFocus());
+  : tab.wsId === state.activeId && !behindFocus(tab) && windowInFront() && document.hasFocus());
+
+/** Whether its workspace is in Focus on another terminal. @param {Tab} tab */
+export function behindFocus(tab) {
+  const ws = wsById(tab.wsId);
+  return !!ws && isFocusView(ws) && ws.focusId !== tab.id;
+}
 
 /**
  * Whether a terminal is out of its workspace's layout: in a window of its own, or set aside (the layout is drawn
@@ -1091,13 +1098,13 @@ function serialize() {
     windowPlaces: state.windowPlaces,
     windowsOnTop: state.windowsOnTop,
     // tmux windows aren't saved: they're tmux's, and attaching again brings them back (tmux.js).
-    workspaces: state.workspaces.filter(w => !w.tmux).map(({ id, name, color, cwd, agentsWorkIn, worktreesFrom, reviewWorkers, setAside, focusId, root, note, tasks, tasksRev, snippets, collapsed, copyTo, background }) => ({ id, name, color, cwd, agentsWorkIn, worktreesFrom: worktreesFrom || undefined, reviewWorkers: reviewWorkers || undefined, setAside: setAside?.length ? setAside : undefined, focusId, tasks, tasksRev, root: withoutPreview(root), note, snippets, collapsed: collapsed || undefined, copyTo, background })),
+    workspaces: state.workspaces.filter(w => !w.tmux).map(({ id, name, color, cwd, agentsWorkIn, worktreesFrom, reviewWorkers, setAside, focusId, root, note, tasks, tasksRev, snippets, collapsed, view, copyTo, background }) => ({ id, name, color, cwd, agentsWorkIn, worktreesFrom: worktreesFrom || undefined, reviewWorkers: reviewWorkers || undefined, setAside: setAside?.length ? setAside : undefined, focusId, tasks, tasksRev, root: withoutPreview(root), note, snippets, collapsed: collapsed || undefined, view, copyTo, background })),
     // A team member's terminal isn't saved: its run opens it again, resuming its session (Teams/TeamEngine.cs).
     tabs: [...state.tabs.values()].filter(t => !t.virtual && !t.team).map(t => {
       const { id, wsId, profile, name, tags, noHistory, startCwd, env, startCommand, worktree, note, tasks, tasksRev, agentRead, agentType, openedBy, agentSessions, promptsClearedAt, stepsClearedAt, compactView, setAside, lineTimes, lineNumbers, alwaysNotify, allowEverything, taskNames, taskNameOff } = t;
       // In a window of its own: it opens in one again after a restart, where it was (windowPlaces).
       const windowed = t.detached || t.windowed || undefined;
-      return { id, wsId, profile, name, tags, noHistory, startCwd, env, startCommand, worktree, note, tasks, tasksRev, agentRead, agentType, openedBy, agentSessions, promptsClearedAt: promptsClearedAt || undefined, stepsClearedAt: stepsClearedAt && Object.keys(stepsClearedAt).length ? stepsClearedAt : undefined, lastCwd: lastFolderOf(t) ?? undefined, windowed, compactView, setAside, lineTimes, lineNumbers, alwaysNotify, allowEverything, taskNames: taskNames?.length ? taskNames.map(t => ({ session: t.session, name: t.name })) : undefined, taskNameOff };
+      return { id, wsId, profile, name, tags, noHistory, startCwd, env, startCommand, worktree, note, tasks, tasksRev, agentRead, agentType, openedBy, agentSessions, promptsClearedAt: promptsClearedAt || undefined, stepsClearedAt: stepsClearedAt && Object.keys(stepsClearedAt).length ? stepsClearedAt : undefined, lastCwd: lastFolderOf(t) ?? undefined, windowed, compactView, setAside: setAside ?? (t.peeked ? Date.now() : undefined), lineTimes, lineNumbers, alwaysNotify, allowEverything, taskNames: taskNames?.length ? taskNames.map(t => ({ session: t.session, name: t.name })) : undefined, taskNameOff };
     }),
   };
 }

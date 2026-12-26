@@ -13,6 +13,10 @@ export const ACTIVE_LAYER = 'active';
 export const LEAVING_LAYER = 'leaving';
 /** The class of the terminals' area while a page covers the active workspace (js/panes.js setFront). */
 export const PAGE_IN_FRONT = 'page-in-front';
+/** The class of a pane laid out under another one: a tab group's or Focus's not on screen. */
+export const TAB_HIDDEN = 'tab-hidden';
+/** The role of a strip of tabs over panes that share a place. */
+export const TAB_LIST = 'tablist';
 
 /**
  * Puts a workspace's layer in front. Animated, the one that was in front stays in sight while it fades away (until its

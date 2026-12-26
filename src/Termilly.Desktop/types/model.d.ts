@@ -180,6 +180,8 @@ interface Workspace {
   snippets?: SnippetSetting[];
   /** Folded in the sidebar. */
   collapsed?: boolean;
+  /** Its view (js/workspaceview.js WORKSPACE_VIEW): Focus shows one terminal at a time; none: Tiles. */
+  view?: string;
   /** Where "Copy to" last copied from here (js/copyto.js): the terminal picked, and the folder picked in each. */
   copyTo?: { tab: string | null; dirs: Record<string, string> };
   /** Its own background (js/backgrounds.js): none means the window's (Settings › Appearance › Background). */
@@ -409,6 +411,8 @@ interface Tab {
   worksIn?: string;
   /** Set aside (js/panes.js setAsideTab): out of the layout, listed under its workspace until brought back; when. */
   setAside?: number;
+  /** Hidden, but shown in Focus while the user is in it (js/panes.js): it hides again as they leave it. */
+  peeked?: boolean;
   /** Its compact view's lines and elements (js/compact.js). */
   compact?: import('../wwwroot/js/compact.js').CompactState;
   /** The Claude Code sessions it ran, oldest first, for My prompts (js/myprompts.js). */

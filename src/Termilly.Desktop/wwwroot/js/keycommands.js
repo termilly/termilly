@@ -22,6 +22,7 @@ import { KEY_ID } from './keymap.js';
  * @property {(tab: Tab | null) => unknown} toggleBroadcast
  * @property {() => unknown} newWorkspace
  * @property {() => unknown} toggleSidebar
+ * @property {() => unknown} toggleWorkspaceView
  * @property {() => unknown} nextNeedingMe
  * @property {() => unknown} inbox
  * @property {() => unknown} search
@@ -128,6 +129,7 @@ export function keyCommands(actions) {
     [KEY_ID.broadcastWorkspace]: at => actions.toggleBroadcast(terminalToChange(at)),
     [KEY_ID.newWorkspace]: () => actions.newWorkspace(),
     [KEY_ID.toggleSidebar]: () => actions.toggleSidebar(),
+    [KEY_ID.workspaceView]: () => actions.toggleWorkspaceView(),
     [KEY_ID.nextNeedingMe]: () => actions.nextNeedingMe(),
     [KEY_ID.inbox]: () => actions.inbox(),
     [KEY_ID.search]: () => actions.search(),

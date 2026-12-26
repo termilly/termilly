@@ -1,0 +1,196 @@
+// @ts-check
+// Tests for Focus (js/focuslayer.js, js/focusviewrules.js, js/panes.js setWorkspaceView): one terminal at a time, what it
+// started as a count on its row in the sidebar, rows of their own while a filter is on, and Tiles as it was after it.
+// Run with: node --test tests/js/focusview.test.mjs
+import { test, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { made } from './domstub.mjs';
+
+const js = '../../src/Termilly.Desktop/wwwroot/js/';
+const { state, isInView } = await import(`${js}store.js`);
+const { startedFamilies, familyOf, shownInFocus, backFrom } = await import(`${js}focusviewrules.js`);
+const { WORKSPACE_VIEW, isFocusView } = await import(`${js}workspaceview.js`);
+const { setWorkspaceView, focusTab, setAsideTab, goBackTo, noteOutput } = await import(`${js}panes.js`);
+const { render } = await import(`${js}sidebar.js`);
+const { NO_FILTER, SHOW } = await import(`${js}sidebarfilterrules.js`);
+const { AGENT_STATE, AGENT_KIND } = await import(`${js}constants.js`);
+
+const WS = 'w1';
+/** What waits for the current step to end has run. */
+const settled = () => new Promise(resolve => setImmediate(resolve));
+
+/** The sidebar's list drawn now, as markup (js/patchdom.js reads it into a template). */
+function listed() {
+  render();
+  return made.findLast(el => el.tag === 'template' && el.innerHTML.includes('ws-item'))?.innerHTML ?? '';
+}
+
+/** A stand-in pane, its terminal open. */
+const view = () => ({
+  el: globalThis.document.createElement('div'), body: globalThis.document.createElement('div'),
+  term: { focus() {}, scrollToBottom() {}, buffer: { active: { viewportY: 0, baseY: 0, cursorY: 0 } } },
+});
+/** @param {string} id @param {object} [more] */
+function terminal(id, more = {}) {
+  const tab = /** @type {any} */ ({ id, wsId: WS, name: id, tags: [], profile: 'pwsh', view: view(), ...more });
+  state.tabs.set(id, tab);
+  return tab;
+}
+const leaf = (/** @type {string} */ tabId) => ({ kind: 'leaf', tabId });
+const split = (/** @type {any} */ a, /** @type {any} */ b) => ({ kind: 'split', dir: 'row', ratio: 0.5, a, b });
+
+/** @type {any} */ let ws;
+/** @type {any} */ let lead;
+/** @type {any} */ let worker;
+/** @type {any} */ let other;
+
+beforeEach(() => {
+  state.tabs.clear();
+  state.sidebar.filter = { ...NO_FILTER };
+  lead = terminal('lead');
+  worker = terminal('worker', { worker: { parent: 'lead', state: 'working' }, setAside: 1 });
+  other = terminal('other');
+  ws = { id: WS, name: 'one', color: '#58a6ff', cwd: null, focusId: 'lead', root: split(split(leaf('lead'), leaf('worker')), leaf('other')) };
+  state.workspaces = [ws];
+  state.activeId = WS;
+});
+
+test('a family is the terminal nobody started with all that came from it, workers and opened ones', () => {
+  const opened = terminal('opened', { openedBy: 'worker' });
+  const tabs = [lead, worker, other, opened];
+  assert.deepEqual(startedFamilies(tabs).map((/** @type {any} */ f) => [f.tab.id, f.children.map((/** @type {any} */ c) => c.id)]), [['lead', ['worker', 'opened']], ['other', []]]);
+  assert.deepEqual(familyOf(tabs, 'opened').map((/** @type {any} */ t) => t.id), ['lead', 'worker', 'opened']);
+  assert.deepEqual(familyOf(tabs, 'other'), []);
+  assert.equal(backFrom(tabs, opened), 'worker');
+  assert.equal(backFrom(tabs, lead), null);
+});
+
+test('an opener that is gone leaves the terminal on its own', () => {
+  assert.deepEqual(startedFamilies([terminal('x', { openedBy: 'gone' })]).map((/** @type {any} */ f) => f.tab.id), ['x']);
+});
+
+test('Focus shows the focused terminal, or the first one in the layout', () => {
+  assert.equal(shownInFocus([lead, worker, other], 'other'), other);
+  assert.equal(shownInFocus([lead, worker, other], 'worker'), lead);
+  assert.equal(shownInFocus([worker], 'worker'), null);
+});
+
+test('only the shown terminal is on screen, and the layout stays as it was', () => {
+  const layout = JSON.stringify(ws.root);
+  setWorkspaceView(ws, WORKSPACE_VIEW.focus);
+  assert.ok(isFocusView(ws));
+  assert.equal(lead.view.el.classList.contains('tab-hidden'), false);
+  assert.equal(other.view.el.classList.contains('tab-hidden'), true);
+  assert.equal(isInView(other), false);
+  focusTab(other);
+  assert.equal(other.view.el.classList.contains('tab-hidden'), false);
+  assert.equal(lead.view.el.classList.contains('tab-hidden'), true);
+  setWorkspaceView(ws, WORKSPACE_VIEW.tiles);
+  assert.equal(ws.view, undefined);
+  assert.equal(lead.view.el.classList.contains('tab-hidden'), false);
+  assert.equal(JSON.stringify(ws.root), layout);
+});
+
+test('a hidden worker shows in Focus while the user is in it, and hides again after', async () => {
+  setWorkspaceView(ws, WORKSPACE_VIEW.focus);
+  focusTab(worker);
+  await settled();
+  assert.equal(worker.setAside, undefined);
+  assert.equal(ws.focusId, 'worker');
+  focusTab(other);
+  await settled();
+  assert.ok(worker.setAside);
+  assert.equal(worker.peeked, undefined);
+});
+
+test('back to Tiles from a hidden worker: it hides, and its starter has the focus', () => {
+  setWorkspaceView(ws, WORKSPACE_VIEW.focus);
+  focusTab(worker);
+  setWorkspaceView(ws, WORKSPACE_VIEW.tiles);
+  assert.ok(worker.setAside);
+  assert.equal(ws.focusId, 'lead');
+});
+
+test('a terminal an agent opens doesn\'t take the place of the one shown, even a hidden one', async () => {
+  setWorkspaceView(ws, WORKSPACE_VIEW.focus);
+  focusTab(worker);
+  await settled();
+  focusTab(other); // as a new terminal does when it opens
+  goBackTo(ws, 'worker');
+  await settled();
+  assert.equal(ws.focusId, 'worker');
+  assert.equal(worker.setAside, undefined);
+});
+
+test('hiding the one shown goes back to the terminal that started it', () => {
+  worker.setAside = undefined;
+  setWorkspaceView(ws, WORKSPACE_VIEW.focus);
+  focusTab(other);
+  focusTab(worker);
+  setAsideTab(worker);
+  assert.equal(ws.focusId, 'lead');
+});
+
+test('in Focus a worker is a count on its starter\'s row; in Tiles it has its own', () => {
+  assert.match(listed(), /data-tab="worker"/);
+  assert.doesNotMatch(listed(), /child-count/);
+  setWorkspaceView(ws, WORKSPACE_VIEW.focus);
+  assert.doesNotMatch(listed(), /data-tab="worker"/);
+  assert.match(listed(), /class="child-count" title="Started 1 terminal">1</);
+});
+
+test('the count is yellow while one of them needs the user', () => {
+  worker.agent = { kind: AGENT_KIND.claude, state: AGENT_STATE.needsInput, line: '' };
+  setWorkspaceView(ws, WORKSPACE_VIEW.focus);
+  assert.match(listed(), /class="tm-need"[^>]*title="Started 1 terminal, one needs you"/);
+});
+
+test('with a filter on, Focus lists what it keeps in rows of their own', () => {
+  worker.agent = { kind: AGENT_KIND.claude, state: AGENT_STATE.needsInput, line: '' };
+  setWorkspaceView(ws, WORKSPACE_VIEW.focus);
+  state.sidebar.filter = { ...NO_FILTER, show: SHOW.needs };
+  assert.match(listed(), /data-tab="worker"/);
+  assert.doesNotMatch(listed(), /data-tab="other"/);
+});
+
+test('going through a tab group\'s terminals in Focus leaves its shown tab for Tiles', () => {
+  ws.root = split({ kind: 'tabs', items: [leaf('lead'), leaf('worker')], active: 'lead' }, leaf('other'));
+  worker.setAside = undefined;
+  setWorkspaceView(ws, WORKSPACE_VIEW.focus);
+  focusTab(worker);
+  focusTab(other);
+  assert.equal(ws.root.a.active, 'lead');
+});
+
+test('back to Tiles from a hidden terminal nobody started: a terminal in the layout has the focus', () => {
+  delete worker.worker;
+  setWorkspaceView(ws, WORKSPACE_VIEW.focus);
+  focusTab(worker);
+  setWorkspaceView(ws, WORKSPACE_VIEW.tiles);
+  assert.ok(worker.setAside);
+  assert.equal(ws.focusId, 'lead');
+});
+
+test('a starter in a window of its own doesn\'t stand for what it started: they have rows of their own', () => {
+  const tabs = [{ ...lead, detached: true }, worker, other];
+  assert.deepEqual(startedFamilies(tabs).map((/** @type {any} */ f) => [f.tab.id, f.children.length]), [['lead', 0], ['worker', 0], ['other', 0]]);
+});
+
+test('a filter in Focus lists workers folded in Tiles too', () => {
+  for (const tab of [lead, worker]) tab.agent = { kind: AGENT_KIND.claude, state: AGENT_STATE.needsInput, line: '' };
+  lead.workersFolded = true;
+  setWorkspaceView(ws, WORKSPACE_VIEW.focus);
+  state.sidebar.filter = { ...NO_FILTER, show: SHOW.needs };
+  assert.match(listed(), /data-tab="worker"/);
+});
+
+test('output of a terminal Focus isn\'t showing marks it until it is on screen; in Tiles nothing is marked', () => {
+  noteOutput(other);
+  assert.equal(!!other.attention, false);
+  setWorkspaceView(ws, WORKSPACE_VIEW.focus);
+  noteOutput(lead);
+  noteOutput(other);
+  assert.deepEqual([!!lead.attention, other.attention], [false, true]);
+  setWorkspaceView(ws, WORKSPACE_VIEW.tiles);
+  assert.equal(other.attention, false);
+});

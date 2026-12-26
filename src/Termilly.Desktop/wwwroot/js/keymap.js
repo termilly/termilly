@@ -41,6 +41,7 @@ export const KEYMAP = Object.freeze([
   ['broadcastWorkspace', 'Terminals', 'Broadcast input to the workspace (on / off)', 'Ctrl+Shift+I'],
   [MENU_COMMAND.newWorkspace, 'Workspaces', 'New workspace', 'Ctrl+Shift+N'],
   [MENU_COMMAND.toggleSidebar, 'Workspaces', 'Show or hide the sidebar', 'Ctrl+Shift+B'],
+  ['workspaceView', 'Workspaces', 'Tiles or Focus', 'Alt+Shift+F'],
   ['nextNeedingMe', 'Agents', 'Next terminal that needs you', 'Ctrl+Shift+J'],
   [MENU_COMMAND.inbox, 'Agents', 'Open the notification center', 'Ctrl+Alt+A'],
   ['agentChanges', 'Agents', 'Show the last file the agent changed here (turn on in Change preview)', 'Ctrl+Shift+D'],

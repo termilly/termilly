@@ -1,0 +1,82 @@
+// @ts-check
+// Focus: a workspace shows one terminal at a time, with the agent it started from and all that agent started in a strip
+// over it. Its terminals lie on top of each other at one size, as a tab group's do, so going to another never resizes
+// one; the workspace's own layout (ws.root) stays as it was, for Tiles.
+
+import { state, on, tabsOf, wsById, isAway, tabTitle, activityOf, EVENTS, ACTIVITY } from './store.js';
+import { escapeHtml, tabBadgeHtml, activityHtml } from './ui.js';
+import { patchHtml } from './patchdom.js';
+import { scheduleFit } from './terminals.js';
+import { TAB_HIDDEN, TAB_LIST } from './workspacelayer.js';
+import { isFocusView } from './workspaceview.js';
+import { familyOf, shownInFocus } from './focusviewrules.js';
+
+/** A terminal's button in the strip: its id. */
+export const FOCUS_TAB = 'data-focus-tab';
+
+/** Each workspace's strip, while it's drawn in Focus. @type {WeakMap<Workspace, HTMLElement>} */
+const strips = new WeakMap();
+
+/** @param {Tab} tab @param {boolean} shown */
+function stripTabHtml(tab, shown) {
+  const activity = activityOf(tab), needs = activity?.kind === ACTIVITY.needs;
+  return `<button class="focus-tab${shown ? ' active' : ''}${needs ? ' needs' : ''}" role="tab" aria-selected="${shown}" ${FOCUS_TAB}="${escapeHtml(tab.id)}" title="${escapeHtml(tabTitle(tab))}">`
+    + `${tabBadgeHtml(tab)}<span class="focus-name">${escapeHtml(tabTitle(tab))}</span>${tab.attention ? '<span class="attn"></span>' : ''}${activityHtml(activity)}</button>`;
+}
+
+/**
+ * The strip as its terminals are now; none while the one shown started nothing and nobody started it.
+ * @param {Workspace} ws
+ */
+function drawStrip(ws) {
+  const strip = strips.get(ws);
+  if (!strip) return;
+  const tabs = tabsOf(ws), shown = shownInFocus(tabs, ws.focusId);
+  const family = familyOf(tabs, shown?.id), was = strip.hidden;
+  strip.hidden = !family.length;
+  patchHtml(strip, family.map(tab => stripTabHtml(tab, tab === shown)).join(''));
+  // The strip takes its height from the terminal, or gives it back.
+  if (was !== strip.hidden) scheduleFit();
+}
+
+/**
+ * A workspace drawn in Focus; null when none of its terminals is in the layout now (all hidden or in windows of their own).
+ * @param {Workspace} ws
+ * @returns {HTMLElement | null}
+ */
+export function focusLayer(ws) {
+  const here = tabsOf(ws).filter(tab => tab.view && !isAway(tab));
+  if (!here.length) return null;
+  const el = document.createElement('div'), strip = document.createElement('div'), body = document.createElement('div');
+  el.className = 'focus-view';
+  strip.className = 'focus-strip';
+  strip.setAttribute('role', TAB_LIST);
+  strip.hidden = true;
+  // A click on it leaves the keyboard to the terminal it goes to.
+  strip.addEventListener('mousedown', e => e.preventDefault());
+  strip.addEventListener('wheel', e => { if (!e.deltaX) strip.scrollLeft += e.deltaY; }, { passive: true });
+  body.className = 'focus-body';
+  body.append(...here.map(tab => /** @type {TabView} */ (tab.view).el));
+  el.append(strip, body);
+  strips.set(ws, strip);
+  showInFocus(ws);
+  return el;
+}
+
+/**
+ * Shows the workspace's focused terminal, in place, and marks it in the strip.
+ * @param {Workspace} ws
+ */
+export function showInFocus(ws) {
+  const tabs = tabsOf(ws), shown = shownInFocus(tabs, ws.focusId);
+  for (const tab of tabs) if (!isAway(tab)) tab.view?.el.classList.toggle(TAB_HIDDEN, tab !== shown);
+  drawStrip(ws);
+  strips.get(ws)?.querySelector('.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+
+on(EVENTS.tab, (/** @type {Tab} */ tab) => {
+  const ws = wsById(tab.wsId);
+  if (ws && isFocusView(ws)) drawStrip(ws);
+});
+// Settings can change what the badges and the activity show.
+on(EVENTS.settings, () => { for (const ws of state.workspaces) if (isFocusView(ws)) drawStrip(ws); });

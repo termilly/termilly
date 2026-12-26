@@ -1,0 +1,55 @@
+/* Focus (js/focuslayer.js): one terminal at a time, with its family in a strip over it; and the Tiles / Focus switch
+   (js/viewswitch.js) in each of its places. */
+.focus-view { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
+.focus-body { position: relative; flex: 1; min-width: 0; min-height: 0; }
+.focus-body > .pane { position: absolute; inset: 0; }
+.focus-strip { display: flex; flex: none; gap: 4px; padding-bottom: var(--gap); overflow-x: auto; scrollbar-width: none; }
+.focus-strip::-webkit-scrollbar { display: none; }
+.focus-strip[hidden] { display: none; }
+/* With no gaps between panels, the strip keeps its own room from their edges. */
+body:is([data-panels="joined"], [data-layout="minimal"]) .focus-strip { padding: 4px 6px; background: var(--surface); }
+.focus-tab {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  align-items: center;
+  max-width: 240px;
+  height: 26px;
+  padding: 0 8px;
+  border: var(--hairline) solid var(--border);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: var(--body-size);
+}
+.focus-tab:hover { background: var(--hover); color: var(--text); }
+.focus-tab.active { border-color: var(--border-strong); background: var(--header); color: var(--text-strong); }
+.focus-tab.needs { border-color: var(--attention); }
+/* The one it all started from comes first, apart from what it started. */
+.focus-tab:first-child { margin-right: 6px; }
+.focus-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* How many terminals an agent started, on its row in the sidebar. */
+.child-count { display: grid; flex: none; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--chip); color: var(--muted); font-size: var(--detail-size); line-height: 1; font-variant-numeric: tabular-nums; place-items: center; }
+
+/* The switch's places, on one line in the Appearance picker. */
+.thp-opt-ctl .seg[data-setting="interface.viewSwitchPlace"] { --seg-gap: 9px; }
+
+/* The switch. */
+.view-switch { display: inline-flex; flex: none; gap: 2px; }
+.view-switch button { display: grid; width: 30px; height: 28px; border-radius: 7px; color: var(--muted); place-items: center; }
+.view-switch button:hover { background: var(--hover); color: var(--text); }
+.view-switch button.on { background: var(--accent-fill); color: var(--accent); }
+.view-switch svg { width: 16px; height: 16px; stroke-width: 1; }
+.view-switch.toolbar { margin-right: 6px; }
+.toolbar:is([data-side="left"], [data-side="right"]) > .view-switch { flex-direction: column; margin: 0 0 6px; }
+.view-switch.title button { width: auto; height: 24px; padding: 0 9px; font-size: var(--body-size); }
+.view-switch.title { margin-right: 10px; }
+.view-switch.small button { width: 20px; height: 18px; border-radius: 5px; }
+.view-switch.small svg { width: 12px; height: 12px; }
+/* In the Workspaces bar there isn't room for the heading too, so it takes the heading's place. */
+.view-switch.sidebar { align-self: center; margin: 0 auto 0 -4px; }
+.side-head:has(.view-switch) > span { display: none; }
+.side-actions:has(.view-switch) { flex: 1; }
+/* One terminal shows: a split would have nothing to show beside it. */
+body[data-view="focus"] .tool:is([data-command="splitRight"], [data-command="splitDown"]) { opacity: 0.35; pointer-events: none; }

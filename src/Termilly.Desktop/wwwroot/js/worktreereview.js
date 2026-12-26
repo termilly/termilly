@@ -245,7 +245,7 @@ export function reviewAct(tab, action, type) {
   if (action === REVIEW_DO.open) {
     // Shown once already, it's still focused again.
     if (reviewer) {
-      bringBack(reviewer);
+      bringBack(reviewer, true, true);
       focusTab(reviewer);
     }
     return true;

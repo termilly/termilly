@@ -45,5 +45,5 @@ test('a command Termilly types at the first prompt (the cd back over SSH) is not
 
 test('the prompt mark ends a start; the sidebar asks on every output, in view or not', () => {
   assert.match(source('terminals.js'), /if \(mark === 'A' \|\| mark === 'B'\) promptShown\(tab\);/);
-  assert.match(source('panes.js'), /const quietNow = isQuiet\(tab\);\s*if \(tab\.wsId === state\.activeId \|\| tab\.attention \|\| quietNow\) return;/);
+  assert.match(source('panes.js'), /const quietNow = isQuiet\(tab\);\s*if \(tab\.attention \|\| quietNow \|\| \(tab\.wsId === state\.activeId && !behindFocus\(tab\)\)\) return;/);
 });
