@@ -133,6 +133,7 @@ internal static class MacTitleBar
     {
         Moving.Remove(window);
         WithoutLights.Remove(window);
+        Floating.Remove(window);
         if (Framed.Remove(window))
         {
             foreach (var observed in LightViews(window).Prepend(window))
@@ -200,10 +201,31 @@ internal static class MacTitleBar
     /// <summary>The windows whose page hides its title bar now: their lights go with it.</summary>
     private static readonly HashSet<IntPtr> WithoutLights = [];
 
-    /// <summary>The page's title bar went off the screen or came back (js/titlebarhover.js): the lights in it too.</summary>
-    public static void ShowLights(IntPtr window, bool show)
+    /// <summary>Where a page's floating bar keeps its lights: the first one's left and their middle's height, in page pixels.</summary>
+    internal readonly record struct LightsPlace(double Left, double Middle);
+
+    /// <summary>The windows whose lights stand in a floating bar, not at their title bar's start.</summary>
+    private static readonly Dictionary<IntPtr, LightsPlace> Floating = [];
+
+    /// <summary>The page's title bar went off the screen (js/titlebarhover.js): the lights in it too.</summary>
+    public static void HideLights(IntPtr window)
     {
-        _ = show ? WithoutLights.Remove(window) : WithoutLights.Add(window);
+        WithoutLights.Add(window);
+        LayOut(window);
+    }
+
+    /// <summary>The lights are back: in the page's floating bar, or with no place, at its title bar's start.</summary>
+    public static void ShowLights(IntPtr window, LightsPlace? place)
+    {
+        WithoutLights.Remove(window);
+        if (place is { } floating)
+        {
+            Floating[window] = floating;
+        }
+        else
+        {
+            Floating.Remove(window);
+        }
         LayOut(window);
     }
 
@@ -251,7 +273,10 @@ internal static class MacTitleBar
 
     private static void SetFrames(IntPtr window, IntPtr container, double titleBarHeight)
     {
-        var height = Math.Round(titleBarHeight * _zoom());
+        // The lights stand in the middle of their bar, so for a floating one it's twice as tall as their middle is low.
+        var floats = Floating.TryGetValue(window, out var place);
+        var height = Math.Round((floats ? place.Middle * 2 : titleBarHeight) * _zoom());
+        var left = floats ? Math.Round(place.Left * _zoom()) : LightsLeft;
         var windowFrame = SendRect(window, Cocoa.Frame);
         var bar = SendRect(container, Cocoa.Frame);
         SetViewFrame(container, bar with { Y = windowFrame.Height - height, Height = height });
@@ -259,7 +284,7 @@ internal static class MacTitleBar
         {
             var light = Send(window, Cocoa.StandardWindowButton, (IntPtr)kind);
             var size = SendRect(light, Cocoa.Frame);
-            SetViewFrame(light, size with { X = LightsLeft + kind * LightsStep, Y = Math.Round((height - size.Height) / 2) });
+            SetViewFrame(light, size with { X = left + kind * LightsStep, Y = Math.Round((height - size.Height) / 2) });
         }
     }
 

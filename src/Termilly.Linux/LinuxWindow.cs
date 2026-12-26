@@ -402,8 +402,10 @@ internal sealed class LinuxWindow
                 MacWindows.BringToFront(main);
                 break;
             case WindowActions.HideLights:
+                MacTitleBar.HideLights(main);
+                break;
             case WindowActions.ShowLights:
-                MacTitleBar.ShowLights(main, action.Action == WindowActions.ShowLights);
+                MacTitleBar.ShowLights(main, action is { X: { } x, Y: { } y } ? new(x, y) : null);
                 break;
         }
     }

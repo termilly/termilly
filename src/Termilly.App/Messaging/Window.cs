@@ -36,7 +36,10 @@ internal static class WindowActions
     /// taller than it has room for (the Schedules window's command box).
     /// </summary>
     public const string Grow = "grow";
-    /// <summary>macOS: the main window's traffic lights go while its page's title bar is hidden, and come back with it.</summary>
+    /// <summary>
+    /// macOS: the main window's traffic lights go while its page's title bar is hidden, and come back with it, at the
+    /// message's X and Y in the bar that floats over the page, or with neither, at the title bar's start.
+    /// </summary>
     public const string HideLights = "hideLights";
     public const string ShowLights = "showLights";
 }
@@ -80,7 +83,9 @@ internal static partial class FromPage
     /// page's), not the main window's.
     /// </param>
     /// <param name="By">For a grow, how much taller, in the page's pixels.</param>
-    internal sealed record Window(string? Action = null, string? Edge = null, string? Name = null, double? By = null) : IPageMessage
+    /// <param name="X">For showLights, where the first light starts from the window's left, in the page's pixels.</param>
+    /// <param name="Y">For showLights, where the lights' middle is from the window's top.</param>
+    internal sealed record Window(string? Action = null, string? Edge = null, string? Name = null, double? By = null, double? X = null, double? Y = null) : IPageMessage
     {
         public static string Type => "window";
     }

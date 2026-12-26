@@ -1,6 +1,6 @@
 // @ts-check
-// Settings › Appearance › Layout › Hide the title bar (Normal only): the title bar takes no room, and slides over the
-// terminals while the mouse is at the window's top edge. Hidden, it is a short line there, amber while a terminal needs
+// Settings › Appearance › Layout › Hide the title bar (Normal only): the title bar takes no room, and is a bar in the
+// middle, over the terminals, while the mouse is at the window's top edge. Hidden, it is a short line there, amber while a terminal needs
 // you, as Minimal's dock is (js/dock.js). It also stays while something in it is in use (js/titlebarhold.js, an open menu).
 
 import { state, on, EVENTS } from './store.js';
@@ -12,28 +12,34 @@ import { edgeLine, markNeeds } from './edgeline.js';
 import { scheduleFit } from './terminals.js';
 import { titleBarHeld, onTitleBarHold, TITLEBAR_HOLD } from './titlebarhold.js';
 import { mac, send } from './host.js';
+import { MAC_LIGHTS } from './macwindow.js';
 import { PAGE } from './protocol.js';
 import { WINDOW_ACTION } from './constants.js';
 
 /** How near the window's top edge the pointer shows it (px): under the terminals' own buttons, which start below. */
 const WAKE_PX = 6;
+/** How far past the bar's ends that edge still shows it (px), as the dock's does. */
+const WAKE_ALONG_PX = 60;
 /** How long after the pointer leaves it hides, as the dock does. */
 const HIDE_AFTER_MS = 700;
 /** The body's data-titlebar while the title bar hides itself: off the screen now, or over the terminals. */
 const TITLEBAR = Object.freeze({ up: 'up', down: 'down' });
+/** Six dots, on whole pixels. */
+const GRIP = '<svg viewBox="0 0 6 10"><path d="M0 0h2v2H0zM4 0h2v2H4zM0 4h2v2H0zM4 4h2v2H4zM0 8h2v2H0zM4 8h2v2H4z"/></svg>';
 /** The body's class while it comes at once, not sliding: something is about to be placed against it. */
 const AT_ONCE = 'titlebar-now';
 
 const body = document.body;
 const titlebar = byId(TITLEBAR_ID);
+titlebar.insertAdjacentHTML('afterbegin', `<span class="titlebar-grip" title="Move the window">${GRIP}</span>`);
 const line = edgeLine();
 line.dataset.side = DOCK_SIDE.top;
 
 /** Whether the pointer brought it down, and hasn't been away long enough yet. */
 let near = false;
 let hideTimer = 0;
-/** Whether macOS shows its traffic lights, which are the system's and not on the page. */
-let lights = true;
+/** What macOS was last told of its traffic lights, which are the system's and not on the page. */
+let lightsTold = '';
 
 const hides = () => !isMinimal() && !!state.settings.interface.hideTitleBar;
 
@@ -44,17 +50,27 @@ function draw() {
   else delete body.dataset.titlebar;
   line.hidden = now !== TITLEBAR.up;
   if (now !== TITLEBAR.down) body.classList.remove(AT_ONCE);
-  showLights(now !== TITLEBAR.up);
+  placeLights();
   if (!roomChanged) return;
   refreshDockedPanels();
   scheduleFit();
 }
 
-/** @param {boolean} on */
-function showLights(on) {
-  if (!mac || lights === on) return;
-  lights = on;
-  send(PAGE.window, { action: on ? WINDOW_ACTION.showLights : WINDOW_ACTION.hideLights });
+/**
+ * macOS: the lights go with the bar, and stand in it where the page keeps their room (platform.css .mac-lights); with a
+ * title bar that stays, at its start as ever. Measured without the bar's slide, which moves it only for the eye.
+ */
+function placeLights() {
+  if (!mac) return;
+  const now = body.dataset.titlebar;
+  const room = /** @type {HTMLElement | null} */ (titlebar.querySelector(`.${MAC_LIGHTS}`));
+  const at = now === TITLEBAR.down && room
+    ? { x: titlebar.offsetLeft + titlebar.clientLeft + room.offsetLeft, y: titlebar.offsetTop + titlebar.offsetHeight / 2 } : {};
+  const message = { action: now === TITLEBAR.up ? WINDOW_ACTION.hideLights : WINDOW_ACTION.showLights, ...at };
+  const told = JSON.stringify(message);
+  if (told === lightsTold || (!now && !lightsTold)) return;
+  lightsTold = told;
+  send(PAGE.window, message);
 }
 
 function show() {
@@ -76,10 +92,17 @@ function hideSoon() {
   }, HIDE_AFTER_MS);
 }
 
+/** Whether the pointer is at the window's top edge, along the bar. @param {PointerEvent} e */
+function atEdge(e) {
+  if (e.clientY > WAKE_PX) return false;
+  const box = titlebar.getBoundingClientRect();
+  return e.clientX >= box.left - WAKE_ALONG_PX && e.clientX <= box.right + WAKE_ALONG_PX;
+}
+
 document.addEventListener('pointermove', e => {
   if (!body.dataset.titlebar) return;
   // A button held is a drag (text being selected up to the edge, a terminal moved), not a way to the title bar.
-  if (titlebar.contains(targetOf(e)) || (!e.buttons && e.clientY <= WAKE_PX)) show();
+  if (titlebar.contains(targetOf(e)) || (!e.buttons && atEdge(e))) show();
   else hideSoon();
 }, { passive: true });
 document.documentElement.addEventListener('pointerleave', hideSoon);
@@ -106,6 +129,11 @@ window.addEventListener('mouseup', () => { pressedHere = false; }, true);
 const drawNeeds = () => markNeeds(line, [...state.tabs.values()].some(needsYou));
 for (const event of [EVENTS.workspaces, EVENTS.tab, EVENTS.agent]) on(event, drawNeeds);
 on(EVENTS.settings, draw);
+// The bar is in the middle: with the window's width, or its own, the lights in it move.
+if (mac) {
+  new ResizeObserver(placeLights).observe(titlebar);
+  window.addEventListener('resize', placeLights);
+}
 
 /** Applies the saved setting (main.js, after the layout). */
 export function initTitleBarHover() {

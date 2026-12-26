@@ -1,14 +1,22 @@
 /* The title bar that hides itself (js/titlebarhover.js, Settings › Appearance › Layout), and the search window under the
    title bar's search box (js/searchfield.js). */
 
-/* It lies over the terminals' tops, as Minimal's dock does (minimal.css .dock). */
+/* A bar in the middle, over the terminals' tops, that looks as Minimal's dock does (minimal.css .dock). */
 body[data-titlebar] #titlebar {
   position: fixed;
   z-index: 900;
-  top: 0;
+  top: 6px;
   right: 0;
   left: 0;
-  border-bottom: 1px solid var(--border-strong);
+  display: flex;
+  gap: 4px;
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  height: auto;
+  margin: 0 auto;
+  padding: 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
   background: var(--raised);
   box-shadow: var(--shadow-pop);
   transition: opacity 0.16s, transform 0.16s var(--ease);
@@ -16,6 +24,17 @@ body[data-titlebar] #titlebar {
 /* Out of reach of Tab too, not only of the mouse. */
 body[data-titlebar="up"] #titlebar { opacity: 0; transform: translateY(-8px); visibility: hidden; pointer-events: none; transition: opacity 0.16s, transform 0.16s var(--ease), visibility 0s 0.16s; }
 body.titlebar-now #titlebar { transition: none; }
+/* No wider than what's in it: the search box gives way in a narrow window, and the workspace's name, unseen while the
+   sidebar is open, takes no room. */
+body[data-titlebar] #titlebar .tb-side { flex: none; }
+body[data-titlebar] #titlebar .searchbox { flex: 0 1 220px; width: 220px; }
+body[data-titlebar][data-sidebar="open"] #titlebar .crumb { display: none; }
+/* The dots at its start move the window, as a title bar's empty room does, which this one hasn't got. */
+.titlebar-grip { display: none; }
+body[data-titlebar] .titlebar-grip { display: grid; flex: none; place-items: center; width: 16px; height: 28px; color: var(--muted); cursor: move; }
+.titlebar-grip svg { width: 6px; height: 10px; fill: currentColor; stroke: none; }
+/* macOS: room in the bar for the system's lights alone (three, 20pt apart), which the host puts there. */
+:root[data-os="mac"] body[data-titlebar] #titlebar .mac-lights { width: calc(54px * 100 / var(--app-zoom, 100)); margin: 0 10px 0 4px; }
 /* Its room goes to the panels, which keep their gap to the window's edge. */
 body[data-titlebar] #app-body { padding-top: var(--gap); }
 body[data-titlebar][data-panels="joined"]:not([data-layout="minimal"]) #app-body { padding-top: 0; }
@@ -31,3 +50,6 @@ body[data-titlebar][data-panels="joined"]:not([data-layout="minimal"]) #app-body
 /* What it finds hangs under the bar, which stays in reach. */
 .palette-layer.under-bar { top: var(--titlebar-height); padding-top: 5px; }
 .under-bar .pal-input { display: none; }
+/* Under the floating bar the shade covers the whole window, and the bar is over it. */
+body[data-titlebar] .palette-layer.under-bar { top: 0; padding-top: 49px; }
+body[data-titlebar].searching-in-bar #titlebar { z-index: 2501; }

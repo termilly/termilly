@@ -14,7 +14,7 @@ const { holdTitleBar, TITLEBAR_HOLD } = await import(`${js}/titlebarhold.js`);
 const { initTitleBarHover } = await import(`${js}/titlebarhover.js`);
 
 const outside = { closest: () => null };
-const move = (/** @type {number} */ clientY, buttons = 0) => pageHears.pointermove.forEach(fn => fn({ target: outside, clientX: 300, clientY, buttons }));
+const move = (/** @type {number} */ clientY, buttons = 0, clientX = 0) => pageHears.pointermove.forEach(fn => fn({ target: outside, clientX, clientY, buttons }));
 const shows = () => /** @type {any} */ (globalThis.document.body).dataset.titlebar;
 const HIDE_AFTER_MS = 700;
 /** @param {boolean} hideTitleBar @param {string} [layout] */
@@ -37,6 +37,8 @@ test('on, it comes from the very top edge and goes a moment after the mouse leav
   assert.equal(shows(), 'up');
   move(20);
   assert.equal(shows(), 'up', 'a terminal’s own buttons are there');
+  move(3, 0, 300);
+  assert.equal(shows(), 'up', 'the edge away from the bar');
   move(3, 1);
   assert.equal(shows(), 'up', 'text selected up to the edge');
   move(3);
