@@ -236,13 +236,14 @@ function boxOf(win, at) {
 }
 
 /**
- * The windows in sight (not minimized), the main one first.
+ * Every window, the main one first. Covered and minimized ones too (their pages say hidden): going to one brings it
+ * to the front.
  * @returns {WindowOnScreen[]}
  */
 export const windowsOnScreen = () => [
   { doc: document, box: boxOf(window) },
   ...[...open.values()].filter(d => d.ready && !d.win.closed).map(d => ({ doc: d.win.document, box: boxOf(d.win, d.at), key: d.key, el: d.el })),
-].filter(({ doc }) => !doc.hidden);
+];
 
 /**
  * @param {string} key

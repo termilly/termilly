@@ -25,7 +25,7 @@ const { MENU_COMMAND } = await import('../../src/Termilly.Desktop/wwwroot/js/con
 const { PAGE, HOST } = await import('../../src/Termilly.Desktop/wwwroot/js/protocol.js');
 const { state, emit, EVENTS } = await import('../../src/Termilly.Desktop/wwwroot/js/store.js');
 const { setFront } = await import('../../src/Termilly.Desktop/wwwroot/js/panes.js');
-const { detach, closeWindow, frontDoc, hereDoc } = await import('../../src/Termilly.Desktop/wwwroot/js/windows.js');
+const { detach, closeWindow, frontDoc, hereDoc, windowsOnScreen } = await import('../../src/Termilly.Desktop/wwwroot/js/windows.js');
 const { keyCommands } = await import('../../src/Termilly.Desktop/wwwroot/js/keycommands.js');
 const { chordOf, commandOf, needsModifier } = await import('../../src/Termilly.Desktop/wwwroot/js/keymap.js');
 const { initMenuBar } = await import('../../src/Termilly.Desktop/wwwroot/js/menubar.js');
@@ -398,4 +398,14 @@ test('Cmd+, is the menu’s: no shortcut of the page has it, and Ctrl+, still op
   assert.equal(commandOf(cmd), null);
   assert.notEqual(needsModifier(String(cmd)), '', 'nor can Settings give a shortcut those keys');
   assert.equal(commandOf(chordOf(/** @type {any} */ ({ ...comma, ctrlKey: true }))), MENU_COMMAND.settings);
+});
+
+test('a window covered by another is still one Alt+arrows go to', async () => {
+  const doc = await ownWindow('covered');
+  Object.assign(doc, { hidden: true });
+  doc.body.classList ??= { contains: () => false };
+  Object.assign(window, { document, screenX: 0, screenY: 0, innerWidth: 1, innerHeight: 1 });
+  Object.assign(document, { body: { classList: { contains: () => false } } });
+  assert.ok(windowsOnScreen().some(w => w.doc === doc));
+  closeWindow('covered');
 });
