@@ -1542,7 +1542,7 @@ function menuEntries() {
 }
 
 wireTitleMenu(head, TITLE_MENU, at => showMenu(withPins(PIN_PLACE.todo, menuEntries()), at));
-wirePins(pinsEl, menuEntries);
+wirePins(pinsEl, PIN_PLACE.todo, menuEntries);
 /** The buttons pinned from its menu (js/titlepins.js). */
 const showPins = () => drawPins(PIN_PLACE.todo, pinsEl, menuEntries);
 on(EVENTS.titlePins, (/** @type {Tab | undefined} */ tab) => { if (!tab) showPins(); });

@@ -102,14 +102,33 @@ export function drawButtons(pins, entries) {
   setHtmlIfChanged(pins, html);
 }
 
+/** The pinned button an event is on, if any. @param {Event} e */
+const pinButtonAt = e => /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-pin]'));
+
+/**
+ * The menu of a pinned button, instead of its title bar's.
+ * @param {PinPlace} place
+ * @param {MouseEvent} e
+ */
+function offerUnpin(place, e) {
+  const id = pinButtonAt(e)?.dataset.pin;
+  if (!id) return;
+  e.preventDefault();
+  e.stopPropagation();
+  showMenu([{ label: UNPIN_LABEL, icon: ICONS.pin, action: () => togglePin(place, id) }], { x: e.clientX, y: e.clientY });
+}
+
 /**
  * Makes a title bar's pinned buttons do what their entries do; a second click closes what the first opened.
+ * A right-click on one (or the context menu key) offers to unpin it.
  * @param {HTMLElement} pins
+ * @param {PinPlace | null} place null where the buttons aren't pins: a team member's bar
  * @param {() => MenuEntry[]} entriesNow
  */
-export function wirePins(pins, entriesNow) {
+export function wirePins(pins, place, entriesNow) {
+  if (place) pins.addEventListener('contextmenu', e => offerUnpin(place, e));
   pins.addEventListener('click', e => {
-    const button = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-pin]'));
+    const button = pinButtonAt(e);
     if (!button) return;
     if (button.classList.contains(OPEN)) return closeAll();
     const item = entriesNow().filter(isPinnable).find(entry => entry.id === button.dataset.pin);
