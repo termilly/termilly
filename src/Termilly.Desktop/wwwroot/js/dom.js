@@ -11,6 +11,8 @@ export const WORKSPACE_ID = 'workspace';
 export const XTERM_SCREEN = '.xterm-screen';
 /** A canvas's flat drawing (getContext). */
 export const CANVAS_2D = '2d';
+/** A ResizeObserver's box with an element's padding and border in it. */
+export const BORDER_BOX = 'border-box';
 /** The mouse coming over an element (it bubbles, unlike mouseenter). */
 export const MOUSE_OVER = 'mouseover';
 /** Comes before mouseover, for what has to be there when a tooltip shows. */

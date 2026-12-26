@@ -22,14 +22,15 @@ function watched() {
     set scrollTop(to) { top = Math.max(0, Math.min(to, this.scrollHeight - this.clientHeight)); },
     addEventListener: (name, f) => { listeners[name] = f; },
   };
-  // The first observer is the feed's, the second its lines'.
+  // The first observer is the feed's, the second its whole box's, the third its lines'.
   const observers = [];
   const resized = () => observers[0].f();
   const refits = [];
   class Observer { constructor(f) { this.f = f; this.on = []; observers.push(this); } observe(el) { this.on.push(el); } unobserve(el) { this.on.splice(this.on.indexOf(el), 1); } }
   const follower = followOnResize(feed, { isFollowing, onResized: () => refits.push(feed.clientHeight), Observer });
-  return { feed, refits, follower, watchedLines: () => observers[1].on,
-    linesResized: height => { feed.scrollHeight = height; observers[1].f(); }, resize: height => { feed.clientHeight = height; resized(); }, scrolled: () => listeners.scroll(),
+  return { feed, refits, follower, watchedLines: () => observers[2].on,
+    linesResized: height => { feed.scrollHeight = height; observers[2].f(); },
+    resizeBox: height => { feed.clientHeight = height; observers[1].f(); }, resize: height => { feed.clientHeight = height; resized(); }, scrolled: () => listeners.scroll(),
     hide: () => { Object.assign(feed, { scrollHeight: 0, clientHeight: 0, clientWidth: 0 }); resized(); },
     show: () => { Object.assign(feed, { scrollHeight: 1000, clientHeight: 300, clientWidth: 500 }); resized(); }, scrollTo: top => { feed.scrollTop = top; listeners.scroll(); } };
 }
@@ -122,4 +123,21 @@ test('lines laid out for a jump up from the end don\'t take it back', () => {
   w.scrollTo(900);
   w.linesResized(1300);
   assert.ok(atEnd(w.feed));
+});
+
+// In Focus the feed goes under the prompt box: longer, with as much more padding, so the room for its lines is the same.
+test('a feed made longer by its padding alone goes on hearing its scrolls', () => {
+  const w = watched();
+  w.feed.scrollHeight = 1100;
+  w.resizeBox(400);
+  w.scrollTo(200);
+  w.resize(300);
+  assert.equal(w.feed.scrollTop, 200);
+});
+
+test('a change of size both observers tell of is looked at once', () => {
+  const w = watched();
+  w.resize(150);
+  w.resizeBox(150);
+  assert.deepEqual(w.refits, [150]);
 });

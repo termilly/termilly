@@ -38,6 +38,13 @@ body .focus-view.on-page > .focus-body > .pane.compact-on:not([data-activity="ne
 
 /* The feed is as wide as the page, so its scroll bar is at the edge; the other side keeps the same room, for the middle. */
 .focus-body .cv-feed { padding: 14px max(var(--cv-side), calc((100% - var(--focus-col, 820px)) / 2 - var(--scroll-width))) 16px; scrollbar-gutter: stable both-edges; }
+/* The lines go on under the prompt box, down to the chat's bottom edge, and at the feed's end the last one stops over the
+   box: the feed is longer by the room the box takes (its height, --cv-foot from js/focuschat.js, and the margin under
+   it), and has as much more padding. Not with a question's card at its foot, which no line may show under. */
+.focus-body .compact-view:not(.drawer, .new-chat, :has(> .cv-feed-wrap > .cv-feed > .cv-card:last-child)) { --cv-under: calc(var(--cv-foot, -16px) + 16px); }
+.focus-body .cv-feed-wrap { margin-bottom: calc(-1 * var(--cv-under, 0px)); }
+.focus-body .compact-view .cv-feed { padding-bottom: calc(16px + var(--cv-under, 0px)); scroll-padding-bottom: var(--cv-under, 0px); }
+.focus-body .cv-feed-wrap > .scroll-to-end { bottom: calc(12px + var(--cv-under, 0px)); }
 /* A question's card, held at the feed's foot, goes down into that padding: no lines show under it. */
 .focus-body .cv-feed > .cv-card:last-child { bottom: -12px; }
 .focus-body .cv-composer { box-sizing: border-box; width: min(var(--focus-col, 820px), 100% - 28px); margin: 0 auto 16px; padding: 12px 12px 8px 14px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--page-box); }
