@@ -197,12 +197,17 @@ const MOVING = 'transform';
 
 /**
  * Calls `follow` when a bar may have moved under a title bar button's open menu: the window was resized, or something
- * holding the button finished moving (Minimal's dock sliding in). A menu placed once would otherwise part from its tab.
+ * holding the button finished moving (Minimal's dock sliding in), or the list the button is in scrolled. A menu placed once would otherwise part from its tab.
  * @param {Document} doc
  * @param {() => void} follow
  */
 export function onBarMoved(doc, follow) {
   doc.defaultView?.addEventListener('resize', follow);
+  // A scroll doesn't bubble, so it's heard on its way down.
+  doc.addEventListener('scroll', e => {
+    const target = /** @type {Element} */ (e.target);
+    if ('matches' in target && target.matches(TOOLS_LIST)) follow();
+  }, { capture: true, passive: true });
   doc.addEventListener('transitionend', e => {
     const target = /** @type {Element} */ (e.target);
     if (e.propertyName === MOVING && 'querySelector' in target && target.querySelector(OPEN_BUTTON)) follow();

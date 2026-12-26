@@ -62,7 +62,7 @@ function draw() {
   const now = !hides() ? undefined : near || titleBarHeld() ? TITLEBAR.down : TITLEBAR.up;
   const roomChanged = !!now !== !!body.dataset.titlebar;
   const form = underIcon() ? formNow() : toolbarForm.bar;
-  if (now === TITLEBAR.down && body.dataset.titlebar !== now) readyForm(form);
+  const opening = now === TITLEBAR.down && body.dataset.titlebar !== now;
   if (now) Object.assign(body.dataset, { titlebar: now, toolbarStyle: styleNow() });
   else {
     delete body.dataset.titlebar;
@@ -71,7 +71,9 @@ function draw() {
   // Only as wide as what's in it (js/toolbar.js, css/titlebarhover.css).
   body.toggleAttribute(FITTED_BAR, !!now && styleNow() !== toolbarStyle.full);
   // Another form while it's off the screen (a broadcast's bar): that comes from its own place, not from the last one's.
-  if (standAs(form) && now === TITLEBAR.down) body.classList.add(AT_ONCE);
+  const changed = standAs(form);
+  if (changed && now === TITLEBAR.down) body.classList.add(AT_ONCE);
+  if (opening || changed) readyForm(form);
   if (underIcon()) openUnderIcon(now === TITLEBAR.down, form);
   else leaveIcon();
   line.hidden = now !== TITLEBAR.up || underIcon();

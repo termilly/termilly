@@ -5,8 +5,8 @@
 // pointer, the others sliding aside as it passes them, and stays there when let go; dragged off it and let go, it goes.
 
 import { state } from './store.js';
-import { targetOf, swallowNextClick } from './dom.js';
-import { setButtonDrop, setButtonMenu } from './toolbar.js';
+import { targetOf, swallowNextClick, DOCK_BAND_PX } from './dom.js';
+import { setButtonDrop, setButtonMenu, inToolbarForm } from './toolbar.js';
 import { placeFor, within } from './quickbarslots.js';
 import { strip, railStrip, titleStrip, toolIcon, showSlot, renderQuickBar, addToQuickBar, moveInQuickBar, removeFromQuickBar, toolKey, inQuickBar, quickBarItemFor, QUICK_KIND } from './quickbar.js';
 import { toolName } from './toolnames.js';
@@ -15,11 +15,6 @@ import { toolName } from './toolnames.js';
 const DRAG_START_PX = 5;
 /** How far around the row the pointer still counts as on it, so a drop needn't be aimed exactly (px). */
 const REACH_PX = 16;
-/**
- * How close to the window's edge a dragged title bar button still docks its group there rather than going into the row
- * (px): the row sits in the window's bottom-left corner, where a group is also docked at the bottom or on the left.
- */
-const DOCK_BAND_PX = 16;
 /** The copy of a dragged button under the pointer, a little off it so it doesn't hide where it goes (px). */
 const GHOST_OFFSET_PX = 10;
 /** How long the other buttons take to slide aside for a dragged one (ms). */
@@ -42,12 +37,13 @@ function onRow(row, x, y) {
 }
 
 /**
- * Whether a title bar button dragged there goes into the row: on it, and not so near the window's edge that it docks.
+ * Whether a title bar button dragged there goes into the row: on it, not so near the window's edge that it docks, and not
+ * over a form of the toolbar that covers the row.
  * @param {HTMLElement} row
  * @param {number} x
  * @param {number} y
  */
-const dropsIn = (row, x, y) => onRow(row, x, y) && x > DOCK_BAND_PX && y < globalThis.innerHeight - DOCK_BAND_PX;
+export const dropsIn = (row, x, y) => onRow(row, x, y) && x > DOCK_BAND_PX && y < globalThis.innerHeight - DOCK_BAND_PX && !inToolbarForm(x, y);
 
 /**
  * The place in the row under the pointer: before the first button whose middle is past it, or at the end.

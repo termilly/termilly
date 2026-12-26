@@ -13,7 +13,7 @@ import { closeAll } from './popups.js';
 import { openToolbarMenu } from './toolbarmenu.js';
 import { scheduleFit } from './terminals.js';
 import { holdTitleBar, TITLEBAR_HOLD } from './titlebarhold.js';
-import { find, targetOf, isAcross, nearestEdge, swallowNextClick, DOCK_SIDE, BRAND, FITTED_BAR, TITLEBAR_ID } from './dom.js';
+import { find, targetOf, isAcross, nearestEdge, edgeAt, swallowNextClick, DOCK_BAND_PX, DOCK_SIDE, BRAND, FITTED_BAR, TITLEBAR_ID } from './dom.js';
 import { BESIDE, fraction, placeOf, seeded, formerPlace, sameSpot, inOrder, passing, sequenceOf,
   besideIn, lastIn, pastAt, isApart, TERMINAL_GROUP } from './barplace.js';
 
@@ -289,11 +289,22 @@ function offsetFor(bar, ev, grab) {
   return (t.across ? ev.clientX : ev.clientY) - grab * t.length - t.start;
 }
 
-/** The edge a dragged group goes to: the nearest, but the form it's dragged in is the top one's wherever it is. @param {PointerEvent} ev */
-function edgeUnder(ev) {
-  const form = topHome && /** @type {HTMLElement} */ (leftHome.parentElement).getBoundingClientRect();
-  const inForm = form && ev.clientX >= form.left && ev.clientX <= form.right && ev.clientY >= form.top && ev.clientY <= form.bottom;
-  return inForm ? DOCK_SIDE.top : nearestEdge(ev.clientX, ev.clientY);
+/** Whether a point is on the form the logo opened, which covers what's under it. @param {number} x @param {number} y */
+export function inToolbarForm(x, y) {
+  if (!topHome) return false;
+  const form = /** @type {HTMLElement} */ (leftHome.parentElement).getBoundingClientRect();
+  return x >= form.left && x <= form.right && y >= form.top && y <= form.bottom;
+}
+
+/**
+ * The edge a dragged group goes to: the nearest. Over the form it's in it stays there, but right at the window's edge,
+ * which the panel covers, it docks.
+ * @param {Pick<PointerEvent, 'clientX' | 'clientY'>} ev
+ */
+export function edgeUnder({ clientX, clientY }) {
+  const view = { left: 0, top: 0, right: globalThis.innerWidth, bottom: globalThis.innerHeight };
+  const stays = inToolbarForm(clientX, clientY) && !edgeAt(view, clientX, clientY, DOCK_BAND_PX);
+  return stays ? DOCK_SIDE.top : nearestEdge(clientX, clientY);
 }
 
 /**

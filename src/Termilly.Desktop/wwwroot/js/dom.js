@@ -244,6 +244,11 @@ export const TITLEBAR_ID = 'titlebar';
 export const SEARCH_BOX_ID = 'search-button';
 /** The body's attribute while the title bar is a bar over the terminals, only as wide as what's in it (js/titlebarhover.js). */
 export const FITTED_BAR = 'data-fitted-bar';
+/**
+ * How close to the window's edge a dragged title bar button docks its group there (px), whatever else is under it: the
+ * Quick bar's row in the bottom-left corner (js/quickbardrag.js), or an open form of the toolbar (js/toolbar.js).
+ */
+export const DOCK_BAND_PX = 16;
 /** What the title bar's buttons stand in while its logo opens them as tiles or a list (js/toolbarform.js). */
 export const TOOLS_LIST = '.titlebar-tools-list';
 /** The workspace on screen in the title bar (index.html): js/sidebar.js fills it in, Minimal makes it open the list. */

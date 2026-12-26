@@ -11,11 +11,13 @@ const windowHears = {};
 /** @type {any} */ (globalThis.window).addEventListener = (/** @type {string} */ type, /** @type {any} */ fn) => { (windowHears[type] ??= []).push(fn); };
 const page = /** @type {any} */ (globalThis.document);
 page.querySelector('#titlebar .tb-left').parentElement = page.getElementById('titlebar');
+const notepad = { title: 'Notepad (Ctrl+Shift+M)', dataset: /** @type {Record<string, string>} */ ({}) };
 const strips = ['left', 'right', 'bottom'].map(side => Object.assign(page.createElement('div'), { dataset: { side } }));
-page.querySelectorAll = (/** @type {string} */ sel) => (sel === '.bar-dock' ? strips : []);
+page.querySelectorAll = (/** @type {string} */ sel) => (sel === '.bar-dock' ? strips : sel === '.toolbar > .tool' ? [notepad] : []);
 const { state } = await import(`${js}/store.js`);
 const { holdTitleBar, TITLEBAR_HOLD } = await import(`${js}/titlebarhold.js`);
-const { initToolbar } = await import(`${js}/toolbar.js`);
+const { initToolbar, edgeUnder } = await import(`${js}/toolbar.js`);
+const { dropsIn } = await import(`${js}/quickbardrag.js`);
 const { initTitleBarHover } = await import(`${js}/titlebarhover.js`);
 const { placeOf } = await import(`${js}/toolbarform.js`);
 const { toolName, toolKeys, shortToolName } = await import(`${js}/toolnames.js`);
@@ -97,6 +99,32 @@ test('a search opens the form; a broadcast or the tour, which keep it open for l
     holdTitleBar(hold, false);
     assert.deepEqual([shows(), form(), isHeld(groups.main)], ['up', 'panel', true]);
   }
+});
+
+test('a form that comes back while the toolbar stays open has its names and shortcuts', () => {
+  setUp({ toolbarForm: 'panel' });
+  holdTitleBar(TITLEBAR_HOLD.broadcast, true);
+  holdTitleBar(TITLEBAR_HOLD.search, true);
+  notepad.dataset = {};
+  holdTitleBar(TITLEBAR_HOLD.broadcast, false);
+  assert.deepEqual([shows(), form(), notepad.dataset], ['down', 'panel', { name: 'Notepad', keys: 'Ctrl+Shift+M' }]);
+  holdTitleBar(TITLEBAR_HOLD.search, false);
+});
+
+test('a group dragged in the panel stays in it, but docks at the window’s edges, in a low window too', () => {
+  const bar = page.getElementById('titlebar');
+  const { innerHeight } = globalThis;
+  Object.assign(globalThis, { innerHeight: 500 });
+  bar.getBoundingClientRect = () => ({ left: 0, top: 0, right: 280, bottom: 500 });
+  const at = (/** @type {number} */ clientX, /** @type {number} */ clientY) => edgeUnder({ clientX, clientY });
+  setUp({ toolbarForm: 'panel' });
+  assert.deepEqual([at(100, 250), at(4, 250), at(100, 496)], ['top', 'left', 'bottom']);
+  // The Quick bar's row is under the panel: nothing is dropped on what can't be seen.
+  const row = { getBoundingClientRect: () => ({ left: 7, right: 241, top: 440, bottom: 470, width: 234 }) };
+  assert.equal(dropsIn(row, 100, 455), false);
+  setUp({});
+  assert.deepEqual([dropsIn(row, 100, 455), at(4, 250)], [true, 'left']);
+  Object.assign(globalThis, { innerHeight });
 });
 
 test('where each form goes: under the logo, under the Workspaces bar as wide as it, or the window’s edge', () => {

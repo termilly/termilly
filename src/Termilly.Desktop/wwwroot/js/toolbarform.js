@@ -32,7 +32,7 @@ overlayScrollbar(list);
 export const formNow = () => (titleBarHeld(TITLEBAR_HOLD.broadcast) || titleBarHeld(TITLEBAR_HOLD.tour) ? toolbarForm.bar
   : state.settings.interface.toolbarForm ?? toolbarForm.default);
 
-/** As it opens: from its first button again, each with its name and shortcut for the stylesheet to show. @param {string} form */
+/** As it opens, or becomes another form while it's open: from its first button again, each with its name and shortcut for the stylesheet to show. @param {string} form */
 export function readyForm(form) {
   if (form === toolbarForm.bar) return;
   list.scrollTop = 0;
