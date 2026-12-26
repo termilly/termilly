@@ -912,10 +912,11 @@ export function switchWorkspace(id) {
 let front = null;
 
 /**
- * Puts a page in front of the active workspace, or takes it away (null).
+ * Puts a page in front of the active workspace, or takes it away (null). Another page there leaves first.
  * @param {{ focus: () => void, leave: () => void } | null} page
  */
 export function setFront(page) {
+  if (page && page !== front) front?.leave();
   front = page;
   byId(WORKSPACE_ID).classList.toggle(PAGE_IN_FRONT, !!page);
 }

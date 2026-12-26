@@ -4,7 +4,7 @@
 // listed under it with what each does now, so several runs can be watched without opening them. A click opens the run's
 // page (js/teampage.js).
 
-import { state, on, emit, persist, EVENTS, ACTIVITY } from './store.js';
+import { state, on, emit, persist, newWorkspaceInFront, EVENTS, ACTIVITY } from './store.js';
 import { escapeHtml, activityHtml, ICONS, MINI_ACTIVITY } from './ui.js';
 import { showMenu, SEPARATOR } from './popups.js';
 import { confirmDialog } from './dialogs.js';
@@ -33,10 +33,13 @@ const NEW_RUN = 'New team run';
 const CHEVRON = '<svg viewBox="0 0 12 12"><path d="M4.5 3L7.5 6 4.5 9"/></svg>';
 
 /** Whether the team page covers the terminals now (not while it's out in a window of its own). */
-export const pageInFront = () => !!state.teamPage && !state.teamPage.away;
+const teamPageInFront = () => !!state.teamPage && !state.teamPage.away;
+
+/** Whether a page covers the terminals now: the team page or New workspace. */
+export const pageInFront = () => teamPageInFront() || newWorkspaceInFront();
 
 /** The run whose page covers the terminals now, if one does: Minimal names it where it names the workspace. */
-export const runInFront = () => (pageInFront() && state.teamPage?.run ? runById(state.teamPage.run) : null);
+export const runInFront = () => (teamPageInFront() && state.teamPage?.run ? runById(state.teamPage.run) : null);
 
 /**
  * How much waits on you in a workspace's runs: shown on its row while it's folded.
@@ -205,7 +208,7 @@ export const runMenuRows = ws => runsOf(ws).map(run => {
   const asks = asksOf(run).length;
   const landed = run.tasks.filter(t => t.state === TEAM_TASK_STATE.landed).length;
   return {
-    label: run.name, icon: TEAM_ICON, picked: pageInFront() && state.teamPage?.run === run.id,
+    label: run.name, icon: TEAM_ICON, picked: teamPageInFront() && state.teamPage?.run === run.id,
     hint: asks ? `${asks} need${asks === 1 ? 's' : ''} you` : waitingText(run) || (run.tasks.length ? `${landed}/${run.tasks.length}` : ''),
     title: `Team run in ${ws.name}`, action: () => emit(EVENTS.openRun, run.id),
   };

@@ -3,6 +3,9 @@
 // comes from, the name a repository's address gives, where a clone goes, and the branches worktrees can start from.
 // No DOM.
 
+/** What the page, the dialog, the menus' entry and the page's row in the sidebar are called. */
+export const NEW_WORKSPACE = 'New workspace';
+
 /** Where a new workspace's folder comes from: one on this computer, or a repository cloned for it. */
 export const SOURCE = Object.freeze({ folder: 'folder', clone: 'clone' });
 export const SOURCE_LABEL = Object.freeze({ [SOURCE.folder]: 'A folder on this computer', [SOURCE.clone]: 'Clone from Git' });

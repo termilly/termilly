@@ -12,7 +12,7 @@ import { field, find, targetOf } from './dom.js';
 import { debounce } from './util.js';
 import { WORKS_IN, WORKSPACE_WORKS_IN_LABEL } from './worksinrules.js';
 import { SOURCE, SOURCE_LABEL, CREATE_LABEL, REPO_STATE, NOT_A_REPO_YET, DEPTH_LABEL, DEFAULT_DEPTH, MAX_DEPTH, repoName, startChoices, worktreeRows } from './newworkspacerules.js';
-import { cloneHtml, cloneTarget, lastParent, lastDepth } from './newworkspaceclone.js';
+import { cloneTarget, lastParent, lastDepth } from './newworkspaceclone.js';
 
 /** @typedef {import('./newworkspacerules.js').SourceForm} SourceForm */
 
@@ -29,9 +29,9 @@ export const newSourceForm = () => ({ source: SOURCE.folder, workIn: WORKS_IN.fo
 const segHtml = (labels, on, attr) => `<span class="seg" ${attr}>${Object.entries(labels).map(([value, label]) =>
   `<button${value === on ? ' class="on"' : ''} data-value="${value}" data-no-enter>${escapeHtml(label)}</button>`).join('')}</span>`;
 
-/** The source switch, then the folder's row or the clone's two. */
-export const sourceHtml = () => `
-    <div class="dialog-field nw-source">${segHtml(SOURCE_LABEL, SOURCE.folder, 'data-source')}</div>
+/** The source switch, then the folder's row or the clone's. @param {string} [label] the switch's own (the page names each row) */
+export const sourceHtml = (label = '') => `
+    <div class="dialog-field nw-source">${label}${segHtml(SOURCE_LABEL, SOURCE.folder, 'data-source')}</div>
     <label class="dialog-field" data-for="${SOURCE.folder}">Start folder
       <span class="field-row">
         <input class="field" name="cwd" placeholder="Your user folder" spellcheck="false">
@@ -64,9 +64,7 @@ export const worktreeRowsHtml = () => `
     <p class="nw-no-repo" data-no-repo hidden>${NOT_A_REPO_YET}</p>
     <label class="dialog-field" data-from hidden>Worktrees start from
       <select class="field" name="from" aria-label="Worktrees start from"></select>
-    </label>
-    ${cloneHtml()}
-    <p class="dialog-error" data-source-error hidden></p>`;
+    </label>`;
 
 /**
  * Shows the rows under "Agents work in" for what is known now: the branch choice, or the note of no repository.

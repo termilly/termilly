@@ -78,10 +78,13 @@ function render(changed = false) {
   setWindowTitle(WINDOW_KEY, START_TITLE);
 }
 
+/** The page as what's in front of the active workspace: the same each time, so it isn't taken for another page. */
+const IN_FRONT = { focus: () => main.focus(), leave: () => leave() };
+
 /** The page in front of the active workspace, with the keys. */
 function putInFront() {
   page.hidden = false;
-  setFront({ focus: () => main.focus(), leave });
+  setFront(IN_FRONT);
 }
 
 /**

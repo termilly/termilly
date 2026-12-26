@@ -12,13 +12,12 @@
 }
 
 /* Every workspace stays laid out (so hidden terminals keep their size); only the active one shows. */
-.ws-layer {
+:is(.ws-layer, .nw-page) {
   position: absolute;
   inset: calc(var(--notepad-dock-top, 0px) + var(--todo-dock-top, 0px)) calc(var(--files-dock, 0px) + var(--notepad-dock, 0px) + var(--todo-dock, 0px) + var(--clips-dock, 0px) + var(--inbox-dock, 0px)) calc(var(--notepad-dock-bottom, 0px) + var(--todo-dock-bottom, 0px)) calc(var(--notepad-dock-left, 0px) + var(--todo-dock-left, 0px));
   display: flex;
-  visibility: hidden;
-  --layer-time: 0.18s;
 }
+.ws-layer { visibility: hidden; --layer-time: 0.18s; }
 .ws-layer.active { visibility: visible; animation: layer-in var(--layer-time) var(--ease); }
 /* Going to another workspace (js/workspacelayer.js): it grows into place while the one left fades away under it, out of
    the mouse's reach. Only opacity and transform move, so the terminals aren't drawn again for it. Settings can turn it

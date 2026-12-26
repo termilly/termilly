@@ -36,3 +36,33 @@
 /* Worktrees picked for a folder that is no repository yet. */
 .nw-no-repo { margin: 6px 0 0; color: var(--attention); font-size: var(--body-size); line-height: 1.5; }
 .nw-no-repo[hidden] { display: none; }
+
+/* The page (js/newworkspacepage.js): the form over the terminals, on the empty workspace's page, its labels at the left. The
+   lines and fields are those of a new chat in Focus (focuschat.css). */
+.nw-page[hidden] { display: none; }
+/* Nothing of what it covers shows through: the page has no background of its own, so a picture or a see-through window
+   stays as an empty workspace shows it. */
+#workspace.page-in-front > .no-workspaces { display: none; }
+.nw-page > .ew-page { position: relative; --border: color-mix(in srgb, var(--text) 17%, var(--page)); --border-strong: var(--border); }
+.nw-page .ew-sub { margin-bottom: 22px; }
+.nw-page .dialog-field:not([hidden]) {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr);
+  gap: 6px 18px;
+  align-items: center;
+  margin: 16px 0 0;
+  font-size: var(--title-size);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.nw-page .dialog-field > .seg { justify-self: start; }
+.nw-page .field { background: var(--page-box); }
+.nw-page .field:disabled { opacity: 0.5; }
+/* What is said of a row is under its field, not its label. */
+.nw-page :is(.nw-into, .dialog-field > .dropdown) { grid-column: 2; }
+.nw-page :is([data-name-error], .nw-no-repo) { margin-left: 148px; }
+.nw-page .nw-depth-text { flex: none; }
+.nw-page .nw-depth-text small { display: none; }
+.nw-page .nw-progress { background: var(--page-box); }
+.nw-page .nw-foot { gap: 8px; }
+.nw-page .btn[hidden] { display: none; }

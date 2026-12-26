@@ -178,7 +178,7 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
 /* Three steps by weight (research/mockups/sidebar-weights, C): a computer 600, a workspace 500, a terminal 400. */
 .mc-row, .mc-row:hover { color: var(--text-strong); font-weight: 600; }
 .ws-row:not(.mc-row) { color: var(--text); font-weight: 500; }
-button:is(.mc-row, .mc-ws) { width: 100%; text-align: left; }
+button:is(.mc-row, .mc-ws, .nw-row) { width: 100%; text-align: left; }
 .mc-name { min-width: 0; }
 .mc-icon { display: grid; flex: none; place-items: center; width: 16px; height: 16px; color: var(--muted); }
 .mc-icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
@@ -311,7 +311,7 @@ svg.px-icon-small.px-icon-small { width: 12px; height: 12px; }
 :root.no-ws-dots .rail-tile { --c: var(--accent) !important; color: var(--text-name); }
 .rail-tile:hover, .rail-add:hover { background: var(--hover); }
 :root .rail-tile:is(:hover, .active, .unread), .rail-add:hover { color: var(--text-strong); }
-.rail-tile.active { background: var(--pressed); }
+:is(.rail-tile, .rail-add).active { background: var(--pressed); }
 /* The open one's bar, on the sidebar's edge. */
 .rail-tile.active::before { content: ""; position: absolute; top: 8px; bottom: 8px; left: -7px; width: 2px; border-radius: 0 2px 2px 0; background: var(--c); }
 /* New output, under the state's corner. */
