@@ -234,6 +234,8 @@ export function swallowNextClick() {
 
 /** The title bar's buttons, New terminal to Settings (js/toolbar.js). */
 export const TOOLBAR = '.toolbar';
+/** What matches an element the pointer is on. */
+export const HOVER = ':hover';
 /** The title bar's id (index.html): the strip, in Minimal. */
 export const TITLEBAR_ID = 'titlebar';
 /** The workspace on screen in the title bar (index.html): js/sidebar.js fills it in, Minimal makes it open the list. */

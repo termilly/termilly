@@ -11,6 +11,7 @@
 import { state, persist } from './store.js';
 import { showMenu, closeAll } from './popups.js';
 import { scheduleFit } from './terminals.js';
+import { holdTitleBar, TITLEBAR_HOLD } from './titlebarhold.js';
 import { find, targetOf, isAcross, nearestEdge, swallowNextClick, DOCK_SIDE, BRAND } from './dom.js';
 import { BESIDE, fraction, placeOf, seeded, formerPlace, sameSpot, inOrder, passing, sequenceOf,
   besideIn, lastIn, pastAt, isApart, TERMINAL_GROUP } from './barplace.js';
@@ -401,6 +402,7 @@ function dragGroup(bar, e) {
       // Captured by the page, not the group: the group leaves its place in the page as it changes edge.
       body.setPointerCapture(e.pointerId);
       body.classList.add(MOVING);
+      holdTitleBar(TITLEBAR_HOLD.drag, true);
       bar.el.classList.add(DRAGGED);
       closeAll();
     }
@@ -418,6 +420,7 @@ function dragGroup(bar, e) {
     dropping = holdFor(bar, start, dropping, dropped);
     if (dropped) buttonDrop?.drop(grabbed, ev.clientX, ev.clientY);
     body.classList.remove(MOVING);
+    holdTitleBar(TITLEBAR_HOLD.drag, false);
     bar.el.classList.remove(DRAGGED);
     swallowNextClick();
     persist();

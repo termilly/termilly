@@ -785,6 +785,8 @@ export const WINDOW_ACTION = Object.freeze({
   notOnTop: 'notOnTop',
   opened: 'opened',
   grow: 'grow',
+  hideLights: 'hideLights',
+  showLights: 'showLights',
 });
 
 /** C#: QuitAnswers (Messaging/Window.cs). */

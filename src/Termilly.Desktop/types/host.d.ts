@@ -117,6 +117,8 @@ interface InterfaceSettings {
   fullPaneOutline: boolean;
   /** The bar along the window's bottom: the version, the plan's limits, the branch (js/windowbar.js). The terminals' bars have their own switch. */
   windowStatusBar: boolean;
+  /** The title bar shows only while the mouse is at the window's top edge (Normal layout; js/titlebarhover.js). */
+  hideTitleBar: boolean;
   /** Each workspace's colour dot: in the sidebar (Normal) and on the dock's workspace button (Minimal). */
   workspaceDots: boolean;
   /** Workspaces' names in the sidebar are in their own colours. */

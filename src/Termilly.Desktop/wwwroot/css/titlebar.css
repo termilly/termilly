@@ -2,6 +2,7 @@
 
 /* ---- Title bar ---- */
 
+:root { --titlebar-height: 42px; }
 #titlebar {
   display: grid;
   flex: none;
@@ -10,7 +11,7 @@
   grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
   align-items: center;
   gap: 14px;
-  height: 42px;
+  height: var(--titlebar-height);
   padding: 0 8px;
 }
 
@@ -69,7 +70,6 @@ body:not([data-sidebar="open"]) .crumb { opacity: 1; transform: none; }
 }
 .searchbox:hover { background: var(--chip-hover); color: var(--text); }
 .searchbox svg { width: 14px; height: 14px; flex: none; stroke-width: 1.5; }
-.searchbox > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
 .toolbar, .window-controls {
   display: flex;

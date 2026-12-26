@@ -18,7 +18,8 @@ import { fuzzyMatch, highlightPositions } from './fuzzy.js';
 import { pickFolder } from './dialogs.js';
 import { probeFolder, offerLayout, applyLayout } from './layouts.js';
 import { notesFor } from './notes.js';
-import { byId, targetOf } from './dom.js';
+import { byId, targetOf, TITLEBAR_ID } from './dom.js';
+import { searchLayer, searchField, searchingLine, searchBox, openSearchField, restSearchField, searchesInBar } from './searchfield.js';
 import { toggleWrap } from './preview.js';
 import { fileMatches, fileRowHtml, filePreviewHtml, openFile, stillLooking } from './palettefiles.js';
 import { systemClipboard } from './sysclipboard.js';
@@ -96,13 +97,11 @@ import { askClosedChats, closedChatOf, closedChatLineHtml, closedChatHtml, promp
  *   | import('./paletteconversations.js').ConversationResult} PaletteResult
  */
 
-const layer = byId('palette-layer');
-const input = /** @type {HTMLInputElement} */ (byId('pal-input'));
+const layer = searchLayer;
+/** The title bar's search box, or the search window's own field (js/searchfield.js). */
+const input = searchField;
 /** The search window's class while its results wait for a search of the text as typed. */
 const STALE = 'pal-stale';
-/** The line running along the search box's bottom edge while a search waits for a pause in typing, or runs. */
-const searchingLine = Object.assign(document.createElement('span'), { className: 'pal-searching', hidden: true });
-input.parentElement?.append(searchingLine); // none in a test's page
 // While a search waits, the results shown are for the text before the last keys: they take no hover, click or button.
 /** Whether typing waits for a pause, and whether past conversations are still coming: either shows the searching line. */
 let typingWaits = false;
@@ -253,7 +252,9 @@ export const openCommandHistory = () => openPalette({ filter: PALETTE_VIEW.ran }
 export function openPalette({ filter: initialFilter = PALETTE_VIEW.all, query = '' } = {}) {
   closeAll();
   filter = initialFilter;
-  input.value = query;
+  openSearchField();
+  // Typed in the box, it's there already: set again, it would break off a letter being composed.
+  if (input.value !== query) input.value = query;
   lineCache = new Map();
   loadingOutput = false;
   askedCommands = false;
@@ -261,6 +262,7 @@ export function openPalette({ filter: initialFilter = PALETTE_VIEW.all, query = 
   layer.hidden = false;
   if (historyStale) send(PAGE.historyList);
   pause.runNow();
+  if (document.activeElement === input) return;
   input.focus();
   input.setSelectionRange(input.value.length, input.value.length);
 }
@@ -281,6 +283,7 @@ export function closePalette() {
   earlierFound = new Map();
   forgetConversations();
   forgetClosedChats();
+  restSearchField();
   restoreFocus();
 }
 
@@ -1027,10 +1030,11 @@ function activate(r = results[selected]) {
     whenAnswered(() => activate());
     return;
   }
+  const searched = input.value; // closing empties it
   closePalette();
   if (r.kind === KIND.open) {
     focusTab(r.tab);
-    if (r.match.inOutput) showMatch(r.tab, r.lines, r.match.line, input.value);
+    if (r.match.inOutput) showMatch(r.tab, r.lines, r.match.line, searched);
   } else if (r.kind === KIND.closed) {
     reopen(r.entry);
   } else if (r.kind === KIND.workspaces) {
@@ -1212,15 +1216,29 @@ function forget(entry) {
 // ---- Events ----
 
 input.addEventListener('input', () => {
+  if (layer.hidden) return openPalette({ query: input.value });
   selected = 0;
   pause.typed();
 });
+
+/**
+ * A key in the title bar's box before a search is open (Tab went there): Enter or the arrow down opens it, Esc leaves.
+ * @param {KeyboardEvent} e
+ */
+function keyAtRest(e) {
+  if (e.key === 'Enter' || e.key === 'ArrowDown') openPalette();
+  else if (e.key === 'Escape') restoreFocus();
+  else return;
+  e.preventDefault();
+}
 
 /** The keys that act on the results: a search still waiting for a pause in typing runs before them. */
 const ON_RESULTS = new Set(['ArrowDown', 'ArrowUp', 'Enter']);
 
 input.addEventListener('keydown', e => {
   e.stopPropagation(); // keep app shortcuts out while typing
+  if (e.isComposing) return; // Enter and Esc are the input method's: they take or drop the word being composed
+  if (layer.hidden) return keyAtRest(e);
   if (ON_RESULTS.has(e.key)) pause.flush();
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
     e.preventDefault();
@@ -1303,6 +1321,13 @@ previewEl.addEventListener('click', e => {
 layer.addEventListener('mousedown', e => {
   if (e.target === layer) closePalette();
 });
+searchBox.addEventListener('click', () => {
+  if (layer.hidden) openPalette();
+});
+// Under the title bar, a press elsewhere in the bar closes it too, and does what it does there.
+byId(TITLEBAR_ID).addEventListener('mousedown', e => {
+  if (searchesInBar() && !searchBox.contains(targetOf(e))) closePalette();
+}, true);
 
 // A click in it takes the focus from the search box: it goes back, so the arrows, Enter and typing go on working. Not
 // with text selected in the preview, which is there to be copied.
@@ -1316,7 +1341,7 @@ const OPEN_DIALOG = '.modal-layer > .dialog';
 // Esc closes it wherever the focus is: in its preview, nowhere, or in a terminal that took it meanwhile (so the Esc
 // doesn't stop an agent there). A menu or a dialog open over it has its own Esc.
 window.addEventListener('keydown', e => {
-  if (e.key !== 'Escape' || layer.hidden || anyOpen() || document.querySelectorAll(OPEN_DIALOG).length) return;
+  if (e.key !== 'Escape' || e.isComposing || layer.hidden || anyOpen() || document.querySelectorAll(OPEN_DIALOG).length) return;
   const dialog = targetOf(e).closest?.('.modal-layer');
   if (dialog && dialog !== layer) return;
   e.preventDefault();

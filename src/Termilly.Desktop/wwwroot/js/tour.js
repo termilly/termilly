@@ -11,6 +11,7 @@ import { escapeHtml, keysHtml } from './ui.js';
 import { updateSettings } from './preferences.js';
 import { find, targetOf, announce } from './dom.js';
 import { SECOND_MS } from './util.js';
+import { holdTitleBar, TITLEBAR_HOLD } from './titlebarhold.js';
 
 /**
  * Where the card sits: on a side of its target, in the middle of the window (no target), or inside a target too
@@ -156,6 +157,7 @@ export const tourActive = () => index >= 0;
 export function startTour() {
   stopTour(false);
   closeAll();
+  holdTitleBar(TITLEBAR_HOLD.tour, true); // several steps point at it
   index = 0;
   light = document.createElement('div');
   light.className = 'tour-light';
@@ -176,6 +178,7 @@ export function stopTour(markSeen = true) {
   card?.remove();
   light?.remove();
   card = light = null;
+  holdTitleBar(TITLEBAR_HOLD.tour, false);
   if (index >= 0 && markSeen) markTourSeen();
   index = -1;
   restoreFocus();

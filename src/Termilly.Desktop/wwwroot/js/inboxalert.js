@@ -21,7 +21,7 @@ import { toggleInbox, watchInboxOpen, inboxShown } from './inboxpanel.js';
 import { flash } from './arrived.js';
 import { OPEN_SETTING } from './inboxautoopen.js';
 import { isMinimal } from './panebar.js';
-import { byId, WORKSPACE_ID } from './dom.js';
+import { byId, HOVER, WORKSPACE_ID } from './dom.js';
 import { escapeHtml, tabBadgeHtml, cssColor, ICONS } from './ui.js';
 import { SECOND_MS } from './util.js';
 
@@ -114,7 +114,7 @@ function showPeek(item) {
   peekEl.innerHTML = peekHtml(item);
   peekEl.hidden = false;
   // A new one under the mouse stays until the mouse leaves, as the one before it did.
-  if (peekEl.matches(':hover')) clearTimeout(peekTimer);
+  if (peekEl.matches(HOVER)) clearTimeout(peekTimer);
   else startPeekTimer();
 }
 

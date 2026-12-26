@@ -13,7 +13,8 @@ import { newWorkspaceRow } from './newworkspace.js';
 import { openPalette } from './palette.js';
 import { cssColor, ICONS } from './ui.js';
 import { askCloseWorkspace, CLOSE_WORKSPACE_LABEL } from './workspaceclose.js';
-import { targetOf, find, byId, nearestEdge, swallowNextClick, DOCK_SIDE, TITLEBAR_ID } from './dom.js';
+import { targetOf, find, byId, nearestEdge, swallowNextClick, DOCK_SIDE, TITLEBAR_ID, HOVER } from './dom.js';
+import { edgeLine, markNeeds } from './edgeline.js';
 import { AGENT_STATE } from './constants.js';
 import { workspaceSwatch, workspaceHint } from './workspacelist.js';
 import { showsWorkspaceDots } from './workspacelook.js';
@@ -36,9 +37,8 @@ const HIDE_AFTER_MS = 700;
 const DRAG_START_PX = 5;
 /** The dock's classes: hidden to its line, and being dragged. */
 const TUCKED = 'tucked';
-/** Its id and class, and what says the pointer is over it. */
+/** Its id and class. */
 const DOCK = 'dock';
-const HOVER = ':hover';
 const MOVING = 'moving';
 /** Where its menus open, away from its edge. */
 /** @type {Readonly<Record<string, 'below' | 'above' | 'right' | 'left'>>} */
@@ -56,10 +56,8 @@ dock.innerHTML = `<button class="dock-ws" title="Workspaces"><span class="dock-w
   <span class="dock-sep"></span>
   <button class="tool dock-search" title="Search terminals, history and output (Ctrl+Shift+F)">${SEARCH}</button>
   <div class="dock-tools"></div>`;
-const line = document.createElement('div');
-line.className = 'dock-line';
-line.hidden = true;
-document.body.append(dock, line);
+document.body.append(dock);
+const line = edgeLine();
 const wsButton = find(dock, '.dock-ws');
 const tools = find(dock, '.dock-tools');
 
@@ -102,7 +100,7 @@ function drawWorkspace() {
   const worst = others.includes(AGENT_STATE.needsInput) ? AGENT_STATE.needsInput : others.includes(AGENT_STATE.working) ? AGENT_STATE.working : '';
   badge.hidden = !worst;
   badge.dataset.state = worst;
-  line.classList.toggle('needs', [...state.tabs.values()].some(needsYou));
+  markNeeds(line, [...state.tabs.values()].some(needsYou));
 }
 
 /** Shows it, or its line, where it is now. */

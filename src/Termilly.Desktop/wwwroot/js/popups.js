@@ -49,6 +49,8 @@ const AWAY_FROM_BAR = Object.freeze({
 /** @type {Array<{ el: HTMLElement, anchorEl: Element | null, onClose?: () => void, dynamic: boolean, refocus?: () => void, side?: string, unwatch?: () => void }>} */
 const stack = [];
 let restoreFocus = () => {};
+/** @type {(anchor: Element) => void} */
+let anchoring = () => {};
 
 /** How far a popover sits from its anchor: beside it, and below it. */
 const GAP_BESIDE = 4;
@@ -64,6 +66,14 @@ const RECT_EDGE = 'left';
  */
 export function setFocusRestorer(fn) {
   restoreFocus = fn;
+}
+
+/**
+ * Called with the element a popover is about to be placed against, so one that's off the screen can come back first.
+ * @param {(anchor: Element) => void} fn
+ */
+export function onAnchoring(fn) {
+  anchoring = fn;
 }
 
 /**
@@ -111,6 +121,7 @@ export function openPopover(el, anchor, { side = SIDE.below, nested = false, onC
   if (dynamic && !el.isConnected) (anchorEl?.ownerDocument ?? hereDoc()).body.append(el);
   el.hidden = false;
   anchorEl?.classList.add('open');
+  if (anchorEl) anchoring(anchorEl);
   keepWheel(el);
   const where = anchorEl && side === SIDE.below ? AWAY_FROM_BAR[barSideOf(anchorEl)] ?? side : side;
   // A title bar button's menu hangs from the bar as its tab (js/menutab.js); any other, or one with no room there, floats.

@@ -1,0 +1,33 @@
+/* The title bar that hides itself (js/titlebarhover.js, Settings › Appearance › Layout), and the search window under the
+   title bar's search box (js/searchfield.js). */
+
+/* It lies over the terminals' tops, as Minimal's dock does (minimal.css .dock). */
+body[data-titlebar] #titlebar {
+  position: fixed;
+  z-index: 900;
+  top: 0;
+  right: 0;
+  left: 0;
+  border-bottom: 1px solid var(--border-strong);
+  background: var(--raised);
+  box-shadow: var(--shadow-pop);
+  transition: opacity 0.16s, transform 0.16s var(--ease);
+}
+/* Out of reach of Tab too, not only of the mouse. */
+body[data-titlebar="up"] #titlebar { opacity: 0; transform: translateY(-8px); visibility: hidden; pointer-events: none; transition: opacity 0.16s, transform 0.16s var(--ease), visibility 0s 0.16s; }
+body.titlebar-now #titlebar { transition: none; }
+/* Its room goes to the panels, which keep their gap to the window's edge. */
+body[data-titlebar] #app-body { padding-top: var(--gap); }
+body[data-titlebar][data-panels="joined"]:not([data-layout="minimal"]) #app-body { padding-top: 0; }
+
+/* The field in the search box. */
+.searchbox { position: relative; }
+.searchbox input { flex: 1; min-width: 0; padding: 0; border: 0; outline: none; background: none; color: var(--text-strong); font-family: inherit; font-size: var(--body-size); text-overflow: ellipsis; -webkit-user-select: text; user-select: text; }
+.searchbox input::placeholder { color: inherit; opacity: 1; }
+.searchbox:focus-within, .searching-in-bar .searchbox { border-color: var(--accent); background: var(--surface); }
+/* Inside the box's rounded corners. */
+.searchbox .pal-searching { right: 7px; bottom: 0; left: 7px; }
+
+/* What it finds hangs under the bar, which stays in reach. */
+.palette-layer.under-bar { top: var(--titlebar-height); padding-top: 5px; }
+.under-bar .pal-input { display: none; }

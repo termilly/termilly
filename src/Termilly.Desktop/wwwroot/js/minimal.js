@@ -13,6 +13,7 @@ import { scheduleFit } from './terminals.js';
 import { showDock, needsYou, showWorkspaceList, CHEVRON } from './dock.js';
 import { showStripButtons, buttonsInStrip } from './stripbuttons.js';
 import { isMinimal, PANE_HEADER } from './panebar.js';
+import { restSearchField } from './searchfield.js';
 import { find, byId, targetOf, refreshDockedPanels, CRUMB_ID } from './dom.js';
 import { SIDE } from './popups.js';
 import { SETTING_VALUES } from './constants.js';
@@ -79,6 +80,7 @@ function applyLayout() {
   const changed = body.dataset.layout !== now || body.dataset.paneNames !== names;
   body.dataset.layout = now;
   body.dataset.paneNames = names;
+  restSearchField();
   // How a tab group marks its shown tab (css/terminals.css draws it, in both layouts).
   body.dataset.tabMark = state.settings.interface.tabMark ?? tabMark.default;
   for (const [name, value] of CRUMB_BUTTON) {

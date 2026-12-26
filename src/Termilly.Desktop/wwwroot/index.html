@@ -31,10 +31,11 @@
     <div class="title-quick" id="title-quick-bar" role="toolbar" aria-label="Quick bar"></div>
     </div>
 
-    <button class="searchbox" id="search-button" title="Search terminals, closed sessions and output (Ctrl+Shift+F)">
+    <label class="searchbox" id="search-button" title="Search terminals, closed sessions and output (Ctrl+Shift+F)">
       <svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5l3 3"/></svg>
-      <span>Search everything</span>
-    </button>
+      <!-- The search's one field: in Minimal it moves to the search window's own row (js/searchfield.js). -->
+      <input id="pal-input" placeholder="Search everything" aria-label="Search everything" spellcheck="false" autocomplete="off">
+    </label>
 
     <div class="tb-side tb-right">
     <!-- The title bar's buttons, in two groups that dock on their own: New terminal with the splits, and the rest
@@ -194,7 +195,6 @@
     <div class="palette" role="dialog" aria-label="Search" tabindex="-1">
       <div class="pal-input">
         <svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5l3 3"/></svg>
-        <input id="pal-input" placeholder="Search terminals, closed sessions, output and commands" spellcheck="false" autocomplete="off">
       </div>
       <div class="pal-filters" id="pal-filters"></div>
       <div class="pal-main">

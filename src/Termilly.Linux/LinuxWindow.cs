@@ -401,6 +401,10 @@ internal sealed class LinuxWindow
             case WindowActions.Focus:
                 MacWindows.BringToFront(main);
                 break;
+            case WindowActions.HideLights:
+            case WindowActions.ShowLights:
+                MacTitleBar.ShowLights(main, action.Action == WindowActions.ShowLights);
+                break;
         }
     }
 }

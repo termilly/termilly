@@ -135,6 +135,8 @@ internal sealed record InterfaceSettings
     public bool FullPaneOutline { get; init; }
     /// <summary>The bar along the window's bottom: the version, the plan's limits, the branch (js/windowbar.js). The terminals' bars have their own switch.</summary>
     public bool WindowStatusBar { get; init; } = true;
+    /// <summary>The title bar shows only while the mouse is at the window's top edge (Normal layout; js/titlebarhover.js).</summary>
+    public bool HideTitleBar { get; init; }
     /// <summary>Each workspace's colour dot: in the sidebar (Normal) and on the dock's workspace button (Minimal).</summary>
     public bool WorkspaceDots { get; init; } = true;
     /// <summary>Workspaces' names in the sidebar are in their own colours.</summary>

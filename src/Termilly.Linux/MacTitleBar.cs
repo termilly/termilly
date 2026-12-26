@@ -132,6 +132,7 @@ internal static class MacTitleBar
     public static void Forget(IntPtr window)
     {
         Moving.Remove(window);
+        WithoutLights.Remove(window);
         if (Framed.Remove(window))
         {
             foreach (var observed in LightViews(window).Prepend(window))
@@ -196,12 +197,37 @@ internal static class MacTitleBar
         }
     }
 
+    /// <summary>The windows whose page hides its title bar now: their lights go with it.</summary>
+    private static readonly HashSet<IntPtr> WithoutLights = [];
+
+    /// <summary>The page's title bar went off the screen or came back (js/titlebarhover.js): the lights in it too.</summary>
+    public static void ShowLights(IntPtr window, bool show)
+    {
+        _ = show ? WithoutLights.Remove(window) : WithoutLights.Add(window);
+        LayOut(window);
+    }
+
+    /// <summary>The lights shown or not. In full screen always: the system's own bar holds them there.</summary>
+    private static void DrawLights(IntPtr window)
+    {
+        if (!Framed.ContainsKey(window))
+        {
+            return;
+        }
+        var hidden = WithoutLights.Contains(window) && !IsFullScreen(window);
+        foreach (var kind in Lights)
+        {
+            Send(Send(window, Cocoa.StandardWindowButton, (IntPtr)kind), "setHidden:", hidden);
+        }
+    }
+
     /// <summary>
     /// The lights in the middle of the page's title bar, from the left as the page leaves room for them (platform.css).
     /// Not in full screen: macOS shows them in the bar that slides down there.
     /// </summary>
     private static void LayOut(IntPtr window)
     {
+        DrawLights(window);
         if (!Framed.TryGetValue(window, out var framed) || IsFullScreen(window))
         {
             return;

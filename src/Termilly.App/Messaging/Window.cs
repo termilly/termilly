@@ -36,6 +36,9 @@ internal static class WindowActions
     /// taller than it has room for (the Schedules window's command box).
     /// </summary>
     public const string Grow = "grow";
+    /// <summary>macOS: the main window's traffic lights go while its page's title bar is hidden, and come back with it.</summary>
+    public const string HideLights = "hideLights";
+    public const string ShowLights = "showLights";
 }
 
 /// <summary>

@@ -33,6 +33,7 @@ import { initToolbar } from './toolbar.js';
 import { initQuickBar } from './quickbar.js';
 import './quickbardrag.js';
 import { initMinimal } from './minimal.js';
+import { initTitleBarHover } from './titlebarhover.js';
 import './remotepc.js';
 import { openPalette, setCommands, openGoTo, openCommandHistory, PALETTE_VIEW } from './palette.js';
 import { jumpToPrompt, copyLastOutput } from './commands.js';
@@ -421,7 +422,7 @@ titlebar.addEventListener('mousedown', e => {
   if (targetOf(e).closest(TITLEBAR_BUTTON)) e.preventDefault();
 });
 titlebar.addEventListener('mousedown', e => {
-  if (e.button !== 0 || targetOf(e).closest(`${TITLEBAR_BUTTON}, input`)) return;
+  if (e.button !== 0 || targetOf(e).closest(`${TITLEBAR_BUTTON}, .searchbox`)) return;
   send(PAGE.window, { action: e.detail === 2 ? WINDOW_ACTION.maximize : WINDOW_ACTION.drag });
 });
 for (const button of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('[data-window]'))) {
@@ -435,7 +436,6 @@ for (const edge of /** @type {NodeListOf<HTMLElement>} */ (document.querySelecto
     if (e.button === 0) send(PAGE.window, { action: WINDOW_ACTION.resize, edge: edge.dataset.edge });
   });
 }
-byId('search-button').addEventListener('click', () => openPalette());
 
 onHost(HOST.windowState, m => {
   document.body.classList.toggle('maximized', m.maximized);
@@ -637,6 +637,7 @@ function boot(saved, snapshot, liveSessions = [], earlyStarted = []) {
   initInbox();
   applySettings();
   initMinimal();
+  initTitleBarHover();
   if (state.activeId) switchWorkspace(state.activeId);
   initFiles();
   // Terminals that were in windows of their own when Termilly closed open in them again; the Snippets window too.

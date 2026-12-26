@@ -10,6 +10,7 @@ import { confirmDialog, modal } from './dialogs.js';
 import { escapeHtml } from './ui.js';
 import { isProduction } from './environments.js';
 import { byId, find } from './dom.js';
+import { holdTitleBar, TITLEBAR_HOLD } from './titlebarhold.js';
 
 /**
  * A broadcast's scopes: a workspace, a tag (started as "tag:" and the tag's name), or terminals picked one by one.
@@ -150,6 +151,7 @@ function scopeLabel() {
 }
 
 function changed() {
+  holdTitleBar(TITLEBAR_HOLD.broadcast, !!current); // its Stop stays in sight
   if (current) {
     const n = receivers().length;
     bar.hidden = false;
