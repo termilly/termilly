@@ -283,13 +283,8 @@ test('work that only shows up as the last task ends is asked about too', async (
 });
 
 const { listActivityOf } = await import('../../src/Termilly.Desktop/wwwroot/js/listactivity.js');
-const { keeps } = await import('../../src/Termilly.Desktop/wwwroot/js/sidebarfilterrules.js');
-/** Whether the workspace list shows a terminal as waiting for the user, and Needs you keeps it. @param {any} tab */
-function dotted(tab) {
-  const activity = listActivityOf(tab)?.kind ?? null;
-  assert.equal(keeps({ show: 'needs', kind: 'any' }, { activity, agent: true }), activity === 'needs');
-  return activity === 'needs';
-}
+/** Whether the workspace list shows a terminal as waiting for the user. @param {any} tab */
+const dotted = tab => listActivityOf(tab)?.kind === 'needs';
 
 test('a card that asks puts the Needs you dot on its terminal in the workspace list, until it is answered', async () => {
   work = branch();

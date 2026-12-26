@@ -87,27 +87,6 @@ test('the sliders’ arrows are drawn at the chevron’s own size, so they stay 
   assert.match(css, /\.sl-arrow svg, \.sl-caret svg \{ width: 12px; height: 12px;/);
 });
 
-test('with Show only on, every workspace that has a match is listed under its name, and a click on a name opens it', () => {
-  const kept = (/** @type {any} */ ws) => (ws.id === 'b' ? '' : `<rows of ${ws.name}>`);
-  state.sidebar.filter = { show: 'needs', kind: 'any' };
-  try {
-    const html = slidersHtml({ mark: () => '', pane: kept });
-    assert.match(html, /sl-sliders/, 'the sliders stay');
-    assert.match(html, /<rows of ws a>/);
-    assert.match(html, /<rows of ws c>/);
-    assert.doesNotMatch(html, /<span class="ws-name">ws b<\/span><\/button>/, 'no heading for a workspace with no match');
-    assert.match(html, /class="sa-ws" data-slide-open data-ws="a"/);
-    assert.equal(onSliderClick({ target: { closest: () => ({ getAttribute: (/** @type {string} */ k) => (k === 'data-slide-open' ? '' : null), dataset: { ws: 'a' } }) } }), true);
-    assert.equal(state.activeId, 'a');
-  } finally {
-    state.sidebar.filter = undefined;
-  }
-});
-
-test('with no filter, only the open workspace is listed, as before', () => {
-  assert.doesNotMatch(slidersHtml(look), /sa-ws/);
-});
-
 test('This PC’s row has no +, another computer’s offers a new workspace there', () => {
   const pc = (/** @type {string} */ id, /** @type {string} */ name) => ({ id, name, icon: '', workspaces: [] });
   const computers = [pc(THIS_PC, 'This PC'), pc('desk', 'Desk')];

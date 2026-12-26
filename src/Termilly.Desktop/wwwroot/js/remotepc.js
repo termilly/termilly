@@ -152,7 +152,7 @@ function inFront(pc, pane) {
 }
 
 /** A terminal's activity there (busy, waiting), as this PC's sidebar shows its own. @param {PcState['terminals'][number]} t */
-const activityOfRemote = t => (t.activity && Object.values(ACTIVITY).includes(/** @type {any} */ (t.activity))
+export const activityOfRemote = t => (t.activity && Object.values(ACTIVITY).includes(/** @type {any} */ (t.activity))
   ? activityHtml({ kind: /** @type {any} */ (t.activity === ACTIVITY.percent ? ACTIVITY.spin : t.activity), title: t.hint ?? '' }, MINI_ACTIVITY) : '');
 
 /** A row's chevron: turned down while the rows below it show (css/sidebar.css). */
@@ -163,14 +163,12 @@ const terminalsHtml = (pc, terms) => terms.map(t => `<button class="tab-row${inF
   ${badgeHtml({ icon: t.icon ?? '' })}<span class="name">${escapeHtml(t.title)}</span><span class="chips">${activityOfRemote(t)}</span></button>`).join('');
 
 /**
- * A computer's workspaces, each with its terminals unless folded. With the sidebar's filter on (`keeps`), only the
- * terminals it keeps, and no workspace without one.
- * @param {Pc} pc @param {PcState} s @param {KeepsTerminal | null} keeps
+ * A computer's workspaces, each with its terminals unless folded.
+ * @param {Pc} pc @param {PcState} s
  */
-const workspacesHtml = (pc, s, keeps) => s.workspaces.map(w => {
+const workspacesHtml = (pc, s) => s.workspaces.map(w => {
   const key = `${pc.id}/${w.id}`;
-  const terms = s.terminals.filter(t => t.ws === w.id && (!keeps || keeps(t)));
-  if (keeps && !terms.length) return '';
+  const terms = s.terminals.filter(t => t.ws === w.id);
   const open = !folded.has(key);
   const active = terms.some(t => inFront(pc, t.id));
   return `<div class="ws-item"><button class="ws-row mc-ws${active ? ' active' : ''}${open ? ' open' : ''}" data-pc-workspace="${escapeHtml(key)}" style="--ws-color:${cssColor(w.color)}" aria-expanded="${open}">${CHEV_HTML}<span class="ws-dot" style="background:${cssColor(w.color)}"></span>
@@ -179,14 +177,12 @@ const workspacesHtml = (pc, s, keeps) => s.workspaces.map(w => {
 
 /**
  * A paired computer in the sidebar's tree: its row (its kind's icon, offline greyed), then its workspaces while it's
- * reachable and unfolded. Filtered (`keeps`), a computer with no terminal kept is left out.
+ * reachable and unfolded.
  * @param {Pc} pc
- * @param {KeepsTerminal | null} keeps
  */
-function computerHtml(pc, keeps) {
+function computerHtml(pc) {
   const s = stateOf(pc);
-  const spaces = workspacesHtml(pc, s, keeps);
-  if (keeps && !spaces) return '';
+  const spaces = workspacesHtml(pc, s);
   const open = pc.online && !folded.has(pc.id);
   const head = `<button class="ws-row mc-row${open ? ' open' : ''}${pc.online ? '' : ' offline'}" data-pc-computer="${escapeHtml(pc.id)}" aria-expanded="${open}" title="${escapeHtml(`${pc.name} · ${pc.address}${pc.online ? '' : ` · ${pc.error ?? 'offline'}`}`)}">
     ${CHEV_HTML}<span class="mc-icon">${iconOf(pc)}</span><span class="mc-name">${escapeHtml(pc.name)}</span>
@@ -195,15 +191,12 @@ function computerHtml(pc, keeps) {
 }
 
 /** A paired computer's terminal, as that computer lists it. @typedef {PcState['terminals'][number]} RemoteTerminal */
-/** Whether the sidebar's filter keeps one (js/sidebarfilter.js). @typedef {(t: RemoteTerminal) => boolean} KeepsTerminal */
 
 /** The terminals on the reachable paired computers, each with its computer. */
 export const remoteTerminalsByComputer = () => pcs.filter(pc => pc.online).flatMap(pc => {
   const s = stateOf(pc); // read once: it is the computer's whole state
   return s.terminals.map(t => ({ pc, t, workspace: s.workspaces.find(w => w.id === t.ws)?.name ?? '' }));
 });
-/** Those terminals alone. */
-export const remoteTerminals = () => remoteTerminalsByComputer().map(r => r.t);
 
 /** What each terminal on the reachable paired computers is doing (its sidebar row's spinner or dot), for the window bar. */
 export const remoteActivities = () => pcs.filter(pc => pc.online).flatMap(pc => stateOf(pc).terminals.map(t => t.activity ?? null));
@@ -223,11 +216,8 @@ export function openTerminalThere(pcId, pane) {
 /** How many computers are paired: with any, the sidebar lists workspaces by computer. */
 export const pairedCount = () => pcs.length;
 
-/**
- * The paired computers' trees, and adding another, for the sidebar's list under This PC.
- * @param {KeepsTerminal | null} [keeps] the sidebar's filter, while one is on
- */
-export const computersHtml = (keeps = null) => pcs.map(pc => computerHtml(pc, keeps)).join('')
+/** The paired computers' trees, and adding another, for the sidebar's list under This PC. */
+export const computersHtml = () => pcs.map(computerHtml).join('')
   + `<button class="tab-row mc-add" data-pc-add>${ICONS.plus}<span class="name">Add a computer</span></button>`;
 
 /**
@@ -265,20 +255,10 @@ export const offlineRows = () => pcs.filter(pc => !pc.online).map(pc => offlineR
 /**
  * The terminals a computer's workspace shown here has there, as the tree lists them (a click opens one here).
  * @param {Workspace} ws one of state.remoteSpaces
- * @param {KeepsTerminal | null} keeps the sidebar's filter, while one is on
  */
-export const remoteRowsHtml = (ws, keeps) => remoteRowsThere(ws.remote ?? '', ws.remoteWs ?? '', keeps);
-
-/**
- * The terminals one of a computer's workspaces has there, as the tree lists them; '' when it has none (or none kept).
- * @param {string} pcId
- * @param {string} wsId its workspace there
- * @param {KeepsTerminal | null} keeps
- */
-export function remoteRowsThere(pcId, wsId, keeps) {
-  const pc = pcs.find(p => p.id === pcId);
-  if (!pc?.online) return '';
-  return terminalsHtml(pc, stateOf(pc).terminals.filter(t => t.ws === wsId && (!keeps || keeps(t))));
+export function remoteRowsHtml(ws) {
+  const pc = pcs.find(p => p.id === ws.remote);
+  return pc?.online ? terminalsHtml(pc, stateOf(pc).terminals.filter(t => t.ws === ws.remoteWs)) : '';
 }
 
 /**

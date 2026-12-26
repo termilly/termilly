@@ -1,15 +1,4 @@
-/* The sidebar's filter line and the groups under its list (css/sidebar.css holds the rest). */
-
-/* ---- The filter on the list (js/sidebarbar.js): the funnel's dot while one is on, and the line that names it ---- */
-#ws-filter.filtering { position: relative; color: var(--text); }
-#ws-filter.filtering::after { content: ""; position: absolute; top: 3px; right: 3px; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
-.side-filter { display: flex; flex: none; gap: 8px; align-items: center; padding: 6px 12px 2px; font-size: var(--detail-size); }
-.side-filter[hidden] { display: none; }
-.side-chip { display: inline-flex; gap: 4px; align-items: center; min-width: 0; height: 20px; padding: 0 3px 0 8px; border-radius: 999px; background: var(--accent-fill); color: var(--accent); white-space: nowrap; }
-.side-chip button { display: grid; flex: none; place-items: center; width: 16px; height: 16px; border-radius: 50%; color: inherit; }
-.side-chip button:hover { background: color-mix(in srgb, var(--accent) 22%, transparent); }
-.side-chip svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1; }
-.side-hidden { color: var(--faint); white-space: nowrap; }
+/* The groups under the sidebar's list (css/sidebar.css holds the rest). */
 
 /* ---- Groups under the list (js/sidebargroups.js): a line, a heading that folds with its number, rows as a terminal's ---- */
 .side-list > .sg-group { width: calc(var(--sidebar-width) - 8px - var(--side-right)); margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--border); }

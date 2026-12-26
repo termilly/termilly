@@ -6,10 +6,10 @@ import { renameWorkspace, nameTakenMessage, MAX_WORKSPACE_NAME } from './workspa
 import { RENAME_INPUT_CLASS } from './rename.js';
 import { showError } from './dom.js';
 
-/** What holds a workspace's name: its row in the list, the slider's name, its heading over the matches of Show only. */
-const NAME_HOLDERS = ['.ws-row', '.sl-picker', '.sa-ws'];
+/** What holds a workspace's name: its row in the list, the slider's name. */
+const NAME_HOLDERS = ['.ws-row', '.sl-picker'];
 /** The rows a "name taken" message goes under. */
-const NAME_ROWS = '.ws-row, .sl-bar, .sa-ws';
+const NAME_ROWS = '.ws-row, .sl-bar';
 
 /**
  * A workspace's name as the sidebar shows it now, if it does.

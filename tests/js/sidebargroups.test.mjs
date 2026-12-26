@@ -1,5 +1,5 @@
-// Tests for the sidebar's filter and groups against the app's state (src/Termilly.Desktop/wwwroot/js/sidebarfilter.js,
-// sidebargroups.js): what the filter keeps and counts, what the groups list, and what their menus do.
+// Tests for the groups under the sidebar's list against the app's state (src/Termilly.Desktop/wwwroot/js/sidebargroups.js):
+// what they list, and what their menu does.
 // Run with: node --test tests/js/sidebargroups.test.mjs
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,8 +11,6 @@ globalThis.window.external.receiveMessage = /** @type {any} */ ((/** @type {type
 const { state, agentChanged } = await import(`${js}/store.js`);
 const { AGENT_STATE } = await import(`${js}/constants.js`);
 const { HOST } = await import(`${js}/protocol.js`);
-const { keepsTab, keepsRemote, setFilter, sidebarFilter, filterMenuItems, filterLineHtml } = await import(`${js}/sidebarfilter.js`);
-const { SHOW, KIND, NO_FILTER } = await import(`${js}/sidebarfilterrules.js`);
 const { groupsHtml, groupsMenuItems, onGroupClick, onGroupMenu, scheduleMenuItems, moveGroup } = await import(`${js}/sidebargroups.js`);
 const { GROUP } = await import(`${js}/sidebargrouprules.js`);
 
@@ -42,33 +40,28 @@ beforeEach(() => {
   state.workspaces = /** @type {any} */ ([{ id: 'w1', name: 'acme-api', color: '#fff', cwd: 'W:/acme', root: { kind: 'split', dir: 'row', ratio: 0.5, a: leaf(asks.id), b: { kind: 'split', dir: 'row', ratio: 0.5, a: leaf(works.id), b: leaf(shell.id) } } }]);
 });
 
-test('the filter keeps this PC\'s and a paired computer\'s terminals by state and kind, and is saved with the sidebar', () => {
-  setFilter({ show: SHOW.needs, kind: KIND.any });
-  assert.deepEqual(state.sidebar.filter, { show: SHOW.needs, kind: KIND.any });
-  assert.deepEqual(['asks', 'works', 'shell'].filter(id => keepsTab(/** @type {any} */ (state.tabs.get(id)))), ['asks']);
-  assert.equal(keepsRemote(/** @type {any} */ ({ id: 'p0', ws: 'l1', title: 'x', activity: 'needs' })), true);
-  assert.equal(keepsRemote(/** @type {any} */ ({ id: 'p1', ws: 'l1', title: 'x', activity: 'spin' })), false);
-  setFilter({ show: SHOW.all, kind: KIND.agents });
-  assert.equal(keepsRemote(/** @type {any} */ ({ id: 'p1', ws: 'l1', title: 'x', icon: 'codex' })), true);
-  assert.equal(keepsRemote(/** @type {any} */ ({ id: 'p2', ws: 'l1', title: 'x', icon: 'bash' })), false);
-  setFilter(NO_FILTER);
-  assert.equal(state.sidebar.filter, undefined, 'no filter is nothing saved');
+test('Working, Done, Agents and Shells each list this PC\'s terminals and the paired computers\' of that state or kind', () => {
+  laptop([{ id: 'p0', ws: 'l1', title: 'build', activity: 'percent', icon: 'codex' }, { id: 'p1', ws: 'l1', title: 'logs', activity: null, icon: 'bash' }]);
+  agent('finished', AGENT_STATE.done).agent.unread = true;
+  state.workspaces[0].root = /** @type {any} */ ({ kind: 'split', dir: 'row', ratio: 0.5, a: state.workspaces[0].root, b: leaf('finished') });
+  const listed = (/** @type {string} */ id) => {
+    state.sidebar.groups = { shown: [id], folded: [], hideEmpty: true, order: [] };
+    return [...groupsHtml().matchAll(/<span class="name">([^<]+)</g)].map(m => m[1]);
+  };
+  assert.deepEqual(listed(GROUP.working), ['works', 'build'], 'a spinner and a progress ring both work');
+  assert.deepEqual(listed(GROUP.done), ['finished']);
+  assert.deepEqual(listed(GROUP.agents), ['asks', 'works', 'finished', 'build']);
+  assert.deepEqual(listed(GROUP.shells), ['shell', 'logs']);
+  assert.match(groupsHtml(), /data-group-tab="shell"[^]*data-pc-terminal="pc1" data-pane="p1"/, 'a click goes to the terminal');
 });
 
-test('the filter\'s menu counts every terminal, here and on paired computers, and ticks what is on', () => {
-  laptop([{ id: 'p0', ws: 'l1', title: 'x', activity: 'spin', icon: 'codex' }]);
-  setFilter({ show: SHOW.working, kind: KIND.any });
-  assert.deepEqual(labels(filterMenuItems()), ['Needs you:1:false', 'Working:2:true', 'Done:0:false', 'Agents only:3:false', 'Shells only:1:false']);
-  /** @type {any} */ (filterMenuItems().find(i => typeof i === 'object' && i.label === 'Working')).action();
-  assert.deepEqual(sidebarFilter(), NO_FILTER, 'picking the one that is on turns it off');
-});
-
-test('the line under the bar names the filter and says how many it hides; none without a filter', () => {
-  assert.equal(filterLineHtml(false), '');
-  setFilter({ show: SHOW.needs, kind: KIND.any });
-  assert.match(filterLineHtml(false), /class="side-chip">Needs you<button data-clear-filter/);
-  assert.match(filterLineHtml(false), /<span class="side-hidden">2 hidden<\/span>/);
-  assert.match(filterLineHtml(true), /<span class="side-hidden">in every workspace<\/span>/, 'one workspace at a time: it looks in all of them');
+test('Waiting for you, Agents and Shells list every terminal, however many', () => {
+  laptop(Array.from({ length: 9 }, (_, i) => ({ id: `n${i}`, ws: 'l1', title: `ask ${i}`, activity: 'needs' })));
+  state.sidebar.groups = { shown: [GROUP.waiting], folded: [], hideEmpty: true, order: [] };
+  assert.equal((groupsHtml().match(/sg-row/g) ?? []).length, 10);
+  laptop(Array.from({ length: 9 }, (_, i) => ({ id: `p${i}`, ws: 'l1', title: `sh ${i}`, icon: 'bash' })));
+  state.sidebar.groups = { shown: [GROUP.shells], folded: [], hideEmpty: true, order: [] };
+  assert.equal((groupsHtml().match(/sg-row/g) ?? []).length, 10);
 });
 
 test('Waiting for you lists the terminals that need you, with their workspace; an empty group is left out', () => {
@@ -95,7 +88,7 @@ test('a folded group is its heading alone, and a click on the heading folds and 
 
 test('the groups menu ticks what shows, counts each group, and its ticks change what shows', () => {
   state.sidebar.groups = { shown: [GROUP.waiting], folded: [], hideEmpty: true };
-  assert.deepEqual(labels(groupsMenuItems()), ['Waiting for you:1:true', 'Coming up:0:false', 'Team runs:0:false', 'Pull requests:0:false', 'Open ports:0:false', 'Not committed:0:false', 'Recently closed Agents:0:false', 'Fold all::false', 'Hide when empty::true']);
+  assert.deepEqual(labels(groupsMenuItems()), ['Waiting for you:1:true', 'Working:1:false', 'Done:0:false', 'Agents:2:false', 'Shells:1:false', 'Coming up:0:false', 'Team runs:0:false', 'Pull requests:0:false', 'Open ports:0:false', 'Not committed:0:false', 'Recently closed Agents:0:false', 'Fold all::false', 'Hide when empty::true']);
   const pick = (/** @type {string} */ label) => /** @type {any} */ (groupsMenuItems().find(i => typeof i === 'object' && i.label === label)).action();
   pick('Open ports');
   assert.deepEqual(state.sidebar.groups?.shown, [GROUP.waiting, GROUP.ports]);
@@ -145,4 +138,10 @@ test('a Coming up row\'s menu runs its schedule now', () => {
   const on = (/** @type {string | null} */ id) => ({ clientX: 0, clientY: 0, target: { closest: (/** @type {string} */ sel) => (id && sel === '[data-group-schedule]' ? { getAttribute: () => id } : null) } });
   assert.equal(onGroupMenu(/** @type {any} */ (on('s1'))), true);
   assert.equal(onGroupMenu(/** @type {any} */ (on(null))), false, 'a right-click elsewhere is not a Coming up row\'s');
+});
+
+test('a filter saved by an older version is not kept', async () => {
+  const { restore } = await import(`${js}/store.js`);
+  restore({ sidebar: { open: true, filter: { show: 'needs', kind: 'any' } } });
+  assert.equal('filter' in state.sidebar, false);
 });

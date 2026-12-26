@@ -95,10 +95,9 @@ const NEW_SETUP_QUICK_BAR = [QUICK_KIND.layout, QUICK_KIND.history, QUICK_KIND.t
 const quickButtons = kinds => kinds.map(kind => ({ kind }));
 
 /**
- * The sidebar: open or closed (and what it shows then), its width, whether This PC is folded in it, the filter on
- * its list (js/sidebarfilter.js) and the groups under it (js/sidebargroups.js).
- * @typedef {{ open: boolean, width?: number, localFolded?: boolean, filter?: import('./sidebarfilterrules.js').SidebarFilter,
- *   groups?: import('./sidebargrouprules.js').SidebarGroups }} SidebarState
+ * The sidebar: open or closed (and what it shows then), its width, whether This PC is folded in it, and the
+ * groups under its list (js/sidebargroups.js).
+ * @typedef {{ open: boolean, width?: number, localFolded?: boolean, groups?: import('./sidebargrouprules.js').SidebarGroups }} SidebarState
  */
 
 /**
@@ -1212,6 +1211,13 @@ function savedFolds(saved) {
   return Object.fromEntries(Object.entries(saved).filter(([, f]) => f && typeof f === 'object').map(([run, f]) => [run, fold(f)]));
 }
 
+/** The saved sidebar without its list's filter, which versions before its choices became groups saved. @param {any} saved @returns {Partial<SidebarState>} */
+function savedSidebar(saved) {
+  const sidebar = { ...saved };
+  delete sidebar.filter;
+  return sidebar;
+}
+
 /**
  * Restores saved state (workspaces.json, as serialize wrote it). Returns false when there was nothing usable, so the
  * caller creates a default.
@@ -1240,7 +1246,7 @@ export function restore(saved) {
   state.windowsOnTop = Object.fromEntries(Object.keys(saved.windowsOnTop ?? {})
     .filter(key => !key.startsWith(TAB_WINDOW) || (saved.tabs ?? []).some((/** @type {any} */ t) => TAB_WINDOW + t.id === key))
     .map(key => [key, /** @type {true} */ (true)]));
-  state.sidebar = { ...state.sidebar, ...saved.sidebar };
+  state.sidebar = { ...state.sidebar, ...savedSidebar(saved.sidebar) };
   state.recentDirs = Array.isArray(saved.recentDirs) ? saved.recentDirs.filter((/** @type {unknown} */ d) => typeof d === 'string').slice(0, MAX_RECENT_DIRS) : [];
   if (!Array.isArray(saved.workspaces) || !saved.workspaces.length) return false;
   for (const t of saved.tabs ?? []) {

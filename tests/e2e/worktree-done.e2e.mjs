@@ -156,16 +156,14 @@ step('a turn that ends with commits shows the card: the branch, its files, and w
   await app.screenshot('done-ready');
 });
 
-/** The terminal's row in the workspace list, filtered to Needs you: whether it's kept, and has the dot. */
+/** The terminal's row in Waiting for you, under the workspace list: whether it's there, and has the dot. */
 const waitingRow = () => app.eval(async t => {
   const id = (await t.import('panes.js')).focusedTab().id;
-  const row = globalThis.document.querySelector(`.tab-row[data-tab="${id}"]`);
+  const row = globalThis.document.querySelector(`[data-group="waiting"] [data-group-tab="${id}"]`);
   return { kept: !!row, dot: !!row?.querySelector('.activity.needs') };
 });
-/** Filters the workspace list by state (js/sidebarfilterrules.js SHOW). @param {string} show */
-const filterList = show => app.eval(async (t, show) => (await t.import('sidebarfilter.js')).setFilter({ show, kind: 'any' }), show);
 
-step('while the card asks, the workspace list has the Needs you dot on the terminal, and its filter keeps it', async () => {
+step('while the card asks, the workspace list has the Needs you dot on the terminal, and Waiting for you lists it', async () => {
   // The turn's end as the agent's hooks say it; what was known of the agent comes back after.
   await app.eval(async t => {
     const { emit, EVENTS } = await t.import('store.js');
@@ -175,7 +173,6 @@ step('while the card asks, the workspace list has the Needs you dot on the termi
     emit(EVENTS.agent, tab);
     tab.agent = before;
   });
-  await filterList('needs');
   await until(async () => (await waitingRow()).dot, 'the dot on the row');
   await app.screenshot('done-needs-you');
   // Native doesn't show the card, so nothing asks there.
@@ -223,10 +220,7 @@ step('Keep working folds the card to a line, which opens it again', async () => 
   await until(async () => (await card()).card?.state === 'resting', 'the card, folded');
   assert.equal((await card()).card.job, '1 commit, not merged');
   // Answered: nothing waits here any more.
-  await until(async () => !(await waitingRow()).kept, 'the row gone from Needs you');
-  await filterList('all');
-  await until(async () => (await waitingRow()).kept, 'the row back in the whole list');
-  assert.equal((await waitingRow()).dot, false);
+  await until(async () => !(await waitingRow()).kept, 'the row gone from Waiting for you');
   await app.eval(() => globalThis.document.querySelector('.pane.focused .cv-done-line').click());
   await until(async () => (await card()).card?.state === 'ready', 'the card, open again');
   await pickWay('Merge into');

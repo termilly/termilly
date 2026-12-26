@@ -18,7 +18,7 @@ body[data-panels="joined"]:not([data-layout="minimal"]) .sl-sliders { width: var
 .sl-picker .ws-name { flex: 0 1 auto; min-width: 0; }
 /* Its name being edited: the field takes the room up to the arrows. */
 .sl-picker:has(.rename-input) { flex: 1; }
-:is(.sl-picker, .sa-ws) .rename-input { flex: 1; min-width: 0; }
+.sl-picker .rename-input { flex: 1; min-width: 0; }
 .sl-caret { display: grid; flex: none; place-items: center; margin-left: -2px; color: var(--faint); transform: rotate(90deg); }
 /* The row's +, shown while it's pointed at (research/mockups/workspace-bar-hover D), at its 13px grid. */
 .sl-new { display: none; flex: none; }
@@ -32,12 +32,6 @@ body[data-panels="joined"]:not([data-layout="minimal"]) .side-list > .sl-pane { 
 /* The terminals sit right under the rows and end at the list's end, with no gap above or below. */
 .side-list:has(> .sl-sliders) { padding-bottom: 0; }
 .sl-pane > .tab-tree { margin: 0 0 0 4px; }
-/* With Show only on, every workspace's matches under its name (research/mockups/workspace-slider-activity A). */
-.sa-ws { display: flex; gap: 8px; align-items: center; width: 100%; height: 22px; margin-top: 4px; padding: 0 8px 0 5px; border-radius: 6px; color: var(--muted); font-size: var(--detail-size); text-align: left; }
-.sa-ws:first-child { margin-top: 0; }
-.sa-ws:hover { background: var(--hover); }
-.sa-ws .ws-name { min-width: 0; overflow: hidden; color: var(--text); text-overflow: ellipsis; white-space: nowrap; }
-.sa-pc { flex: none; margin-left: auto; color: var(--faint); }
 /* What is open slides in from the side it came from. */
 .sl-pane.from-right { animation: sl-in-right 0.18s ease-out; }
 .sl-pane.from-left { animation: sl-in-left 0.18s ease-out; }

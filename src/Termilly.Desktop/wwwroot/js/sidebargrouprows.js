@@ -1,9 +1,10 @@
 // @ts-check
 // What each group under the workspace list has in it (js/sidebargrouprules.js names the groups): the terminals and
-// team runs that wait for you (and the questions agents asked), the next schedules, the team runs, the pull requests, the ports terminals listen on, the repositories with
+// team runs that wait for you (and the questions agents asked), the terminals that work or are done, the agents, the
+// shells, the next schedules, the team runs, the pull requests, the ports terminals listen on, the repositories with
 // changes, the terminals closed lately. A row says what a click on it does by an attribute; js/sidebargroups.js draws them.
 
-import { state, tabsOf, ACTIVITY, DEFAULT_TAB_TITLE } from './store.js';
+import { state, tabsOf, runningAgent, ACTIVITY, DEFAULT_TAB_TITLE } from './store.js';
 import { tabBadgeHtml, badgeHtml, escapeHtml, activityHtml, formatWhen, ICONS, MINI_ACTIVITY } from './ui.js';
 import { BRANCH_ICON, branchIcon } from './branchicon.js';
 import { shownName } from './rename.js';
@@ -13,7 +14,8 @@ import { liveRuns, workspaceOfRun, asksOf } from './teamstate.js';
 import { runProgressHtml } from './teamrows.js';
 import { TEAM_ICON } from './teamviews.js';
 import { portsOf, workspaceRepo, DETACHED_LABEL } from './gitstatus.js';
-import { remoteTerminalsByComputer } from './remotepc.js';
+import { AGENTS } from './agentkinds.js';
+import { remoteTerminalsByComputer, activityOfRemote } from './remotepc.js';
 import { closedTerminals } from './closedterminals.js';
 import { isAgentEntry } from './closedagents.js';
 import { waitingQuestions } from './questions.js';
@@ -37,6 +39,8 @@ export const GO = Object.freeze({
   pull: PULL_ATTR,
 });
 
+/** A terminal as a group sees it: its activity mark, or none, and whether an agent runs in it. @typedef {{ activity: string | null, agent: boolean }} Listed */
+
 const NEEDS_HTML = activityHtml({ kind: ACTIVITY.needs, title: 'Needs you' }, MINI_ACTIVITY);
 const iconHtml = (/** @type {string} */ svg) => `<span class="sg-icon">${svg}</span>`;
 const endHtml = (/** @type {string} */ text) => `<span class="sg-end">${escapeHtml(text)}</span>`;
@@ -44,14 +48,32 @@ const endHtml = (/** @type {string} */ text) => `<span class="sg-end">${escapeHt
 /** This PC's terminals with their workspace, in the list's order. */
 const listedTabs = () => state.workspaces.flatMap(ws => tabsOf(ws).map(tab => ({ ws, tab })));
 
+/**
+ * This PC's terminals that a group takes, then the paired computers', each with the mark its row in the list has.
+ * @param {(t: Listed) => boolean} takes
+ * @returns {{ here: GroupRow[], there: GroupRow[] }}
+ */
+function terminalRows(takes) {
+  const here = listedTabs().map(at => ({ ...at, activity: listActivityOf(at.tab) }))
+    .filter(({ tab, activity }) => takes({ activity: activity?.kind ?? null, agent: !!runningAgent(tab) }))
+    .map(({ ws, tab, activity }) => ({ go: GO.tab, id: tab.id, icon: tabBadgeHtml(tab), name: shownName(tab), what: ws.name, end: activityHtml(activity, MINI_ACTIVITY) }));
+  // A paired computer's terminal with an agent has the agent's icon.
+  const there = remoteTerminalsByComputer().filter(({ t }) => takes({ activity: t.activity ?? null, agent: Object.hasOwn(AGENTS, t.icon ?? '') }))
+    .map(r => ({ go: GO.remote, id: r.pc.id, more: `data-pane="${escapeHtml(r.t.id)}"`, icon: badgeHtml({ icon: r.t.icon ?? '' }), name: r.t.title, what: `${r.pc.name} · ${r.workspace}`, end: activityOfRemote(r.t) }));
+  return { here, there };
+}
+
+/** The terminals a group takes, all of them. @param {(t: Listed) => boolean} takes @returns {() => GroupRow[]} */
+const rowsOfTerminals = takes => () => {
+  const { here, there } = terminalRows(takes);
+  return [...here, ...there];
+};
+
 /** @returns {GroupRow[]} */
 function waitingRows() {
-  const here = listedTabs().filter(({ tab }) => listActivityOf(tab)?.kind === ACTIVITY.needs)
-    .map(({ ws, tab }) => ({ go: GO.tab, id: tab.id, icon: tabBadgeHtml(tab), name: shownName(tab), what: ws.name, end: NEEDS_HTML }));
+  const { here, there } = terminalRows(t => t.activity === ACTIVITY.needs);
   const runs = liveRuns().filter(run => asksOf(run).length)
     .map(run => ({ go: GO.run, id: run.id, icon: iconHtml(TEAM_ICON), name: run.name, what: workspaceOfRun(run)?.name ?? '', end: runProgressHtml(run) }));
-  const there = remoteTerminalsByComputer().filter(r => r.t.activity === ACTIVITY.needs)
-    .map(r => ({ go: GO.remote, id: r.pc.id, more: `data-pane="${escapeHtml(r.t.id)}"`, icon: badgeHtml({ icon: r.t.icon ?? '' }), name: r.t.title, what: `${r.pc.name} · ${r.workspace}`, end: NEEDS_HTML }));
   return [...here, ...questionRows(), ...runs, ...there];
 }
 
@@ -102,7 +124,11 @@ const closedRows = () => closedTerminals().filter(isAgentEntry).map(e => ({
 
 /** @type {Record<string, () => GroupRow[]>} */
 const ROWS = {
-  [GROUP.waiting]: waitingRows, [GROUP.coming]: comingRows, [GROUP.runs]: runRows, [GROUP.pulls]: pullRows,
+  [GROUP.waiting]: waitingRows,
+  // A spinner and a progress ring both work.
+  [GROUP.working]: rowsOfTerminals(t => t.activity === ACTIVITY.spin || t.activity === ACTIVITY.percent), [GROUP.done]: rowsOfTerminals(t => t.activity === ACTIVITY.done),
+  [GROUP.agents]: rowsOfTerminals(t => t.agent), [GROUP.shells]: rowsOfTerminals(t => !t.agent),
+  [GROUP.coming]: comingRows, [GROUP.runs]: runRows, [GROUP.pulls]: pullRows,
   [GROUP.ports]: portRows, [GROUP.changes]: changeRows, [GROUP.closed]: closedRows,
 };
 
