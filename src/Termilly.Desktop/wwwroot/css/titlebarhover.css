@@ -29,6 +29,9 @@ body.titlebar-now #titlebar { transition: none; }
 body[data-titlebar] #titlebar .tb-side { flex: none; }
 body[data-titlebar] #titlebar .searchbox { flex: 0 1 220px; width: 220px; }
 body[data-titlebar][data-sidebar="open"] #titlebar .crumb { display: none; }
+/* A long name is cut, and in a narrow window it goes, so the window's buttons always have room. */
+body[data-titlebar] #titlebar .crumb-name { max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 960px) { body[data-titlebar] #titlebar .crumb { display: none; } }
 /* The dots at its start move the window, as a title bar's empty room does, which this one hasn't got. */
 .titlebar-grip { display: none; }
 body[data-titlebar] .titlebar-grip { display: grid; flex: none; place-items: center; width: 16px; height: 28px; color: var(--muted); cursor: move; }

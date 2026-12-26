@@ -214,6 +214,8 @@ function track(bar) {
   const length = across ? box.width : box.height;
   const parent = /** @type {HTMLElement} */ (bar.el.parentElement);
   const group = barsIn(parent);
+  // The title bar that hides itself (js/titlebarhover.js) is only as wide as what's in it: nowhere to slide.
+  if (document.body.dataset.titlebar && (parent === home || parent === leftHome)) return { across, start: natural, room: 0, natural, length };
   if (parent === home) {
     // No room left of them in a narrow window: they stay where the layout puts them.
     const first = naturalOf(group[0], across);
