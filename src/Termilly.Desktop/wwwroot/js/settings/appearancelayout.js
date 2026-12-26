@@ -5,14 +5,14 @@
 import { sys, SYSTEM_NAME } from '../host.js';
 import { ICONS } from '../ui.js';
 import { row, toggle, group, seg } from './controls.js';
-import { pictureChoice, TOOLBAR_STYLE_PICK, VIEW_SWITCH_PICK, FOCUS_WIDTH_PICK } from './appearancepictures.js';
+import { pictureChoice, LAYOUT_OPTIONS, TOOLBAR_STYLE_PICK, VIEW_SWITCH_PICK, FOCUS_WIDTH_PICK } from './appearancepictures.js';
 import { LOOK_SWITCH, LOOK_PICK, lookToggle } from './sidebarlook.js';
 import { SECTION } from './page.js';
 import { SETTING_VALUES } from '../constants.js';
 import { LAYOUT_SETTING } from '../panebar.js';
 
 /** The choices of the settings used here (C#'s SettingValues). */
-const { layout, paneNames, menuPick, tabMark, minimalButtons, fileIcons } = SETTING_VALUES;
+const { paneNames, menuPick, tabMark, minimalButtons, fileIcons } = SETTING_VALUES;
 
 /** Linux, not macOS (the same build, and the same page's 'linux'). */
 const onLinux = sys.name === SYSTEM_NAME.linux && !/Mac/.test(navigator.platform);
@@ -23,7 +23,7 @@ const LAYOUT = {
   label: 'Layout', tab: 'Layout', parent: SECTION.appearance, icon: ICONS.appearance,
   html: () => group('Layout',
     row('Layout', 'Minimal: a thin strip, no sidebar.',
-      pictureChoice(LAYOUT_SETTING, [[layout.normal, 'Normal'], [layout.minimal, 'Minimal']]), { stack: true, keywords: 'minimal compact clean dock sidebar title bar toolbar' })
+      pictureChoice(LAYOUT_SETTING, LAYOUT_OPTIONS), { stack: true, keywords: 'minimal compact clean dock sidebar title bar toolbar' })
     + row('Minimal’s buttons', 'In the strip, or in a floating dock. You can also right-click a button.',
       pictureChoice('interface.minimalButtons', [[minimalButtons.strip, 'In the strip'], [minimalButtons.dock, 'In a floating dock']]), { stack: true, keywords: 'minimal dock strip toolbar buttons floating title bar' })
     + row('Quick bar in Minimal', 'Its buttons in the strip, after the workspace.', toggle('interface.minimalQuickBar'), { keywords: 'quick bar shortcuts minimal strip' })

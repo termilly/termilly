@@ -131,6 +131,9 @@ export const PICTURES = Object.freeze({
  */
 export const pictureChoice = (key, options) => pictureSeg(key, options.map(([value, label]) => [value, label, PICTURES[key][value]]));
 
+/** The two layouts, by the names the user sees. */
+export const LAYOUT_OPTIONS = /** @type {Array<[string, string]>} */ ([[layout.normal, 'Normal'], [layout.minimal, 'Minimal']]);
+
 /** How the hidden title bar shows: its name, what it does, and its choices. */
 export const TOOLBAR_STYLE_PICK = Object.freeze({
   key: 'interface.toolbarStyle', label: 'Toolbar style', needs: 'interface.hideTitleBar',

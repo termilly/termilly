@@ -1,4 +1,5 @@
-// The menus of Minimal's buttons, fired as a right-click would: the floating dock's and the strip's empty space's.
+// The toolbar's menu off its buttons, fired as a right-click would: on the title bar in Normal and in Minimal's strip, on
+// the floating dock, and on the logo that stands for the hidden title bar.
 import { wired, rightClick, menuShape, closeMenus } from './domstub.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -6,19 +7,30 @@ import assert from 'node:assert/strict';
 const JS = '../../src/Termilly.Desktop/wwwroot/js';
 await import(`${JS}/dock.js`);
 await import(`${JS}/stripbuttons.js`);
+await import(`${JS}/titlebaricon.js`);
 const { state } = await import(`${JS}/store.js`);
 
-test('the dock\'s menu has the two places, the four edges and Hide when not in use', () => {
+const REST = ['-', 'Title bar', 'Minimal’s buttons', '*Quick bar in Minimal'];
+const titlebar = globalThis.document.querySelector('#titlebar');
+/** @param {any} on @param {Record<string, unknown>} settings @param {Record<string, unknown>} [closest] */
+function menuOn(on, settings, closest = {}) {
   closeMenus();
-  state.settings.interface = { ...state.settings.interface, minimalButtons: 'dock' };
-  wired('dock.js', 'div').dispatch('contextmenu', rightClick({}));
-  assert.deepEqual(menuShape(), ['Buttons in the strip', '*Buttons in a floating dock', '-', '*Top', 'Bottom', 'Left', 'Right', '-', '*Hide when not in use']);
+  state.settings.interface = { ...state.settings.interface, minimalQuickBar: undefined, ...settings };
+  let prevented = false;
+  on.dispatch('contextmenu', { ...rightClick(closest), preventDefault: () => { prevented = true; } });
+  return prevented ? menuShape() : null;
+}
+
+test('the title bar\'s empty space has it in Normal and in Minimal', () => {
+  assert.deepEqual(menuOn(titlebar, { layout: 'normal' }), ['*Normal', 'Minimal', ...REST]);
+  assert.deepEqual(menuOn(titlebar, { layout: 'minimal' }), ['Normal', '*Minimal', ...REST]);
 });
 
-test('the menu on the strip\'s empty space has the two places, a line and Show the Quick bar', () => {
-  closeMenus();
-  state.settings.interface = { ...state.settings.interface, minimalButtons: undefined, minimalQuickBar: undefined };
-  globalThis.document.body.dataset.layout = 'minimal';
-  globalThis.document.getElementById('titlebar').dispatch('contextmenu', rightClick({}));
-  assert.deepEqual(menuShape(), ['*Buttons in the strip', 'Buttons in a floating dock', '-', '*Show the Quick bar']);
+test('what has a menu or a use of its own in the title bar is left alone', () => {
+  assert.equal(menuOn(titlebar, { layout: 'normal' }, { 'button, [role="button"], .searchbox': {} }), null);
+});
+
+test('the dock and the logo have it too', () => {
+  assert.deepEqual(menuOn(wired('dock.js', 'div'), { layout: 'minimal', minimalButtons: 'dock' }), ['Normal', '*Minimal', ...REST]);
+  assert.deepEqual(menuOn(wired('titlebaricon.js', 'button'), { layout: 'normal', hideTitleBar: true, toolbarStyle: 'icon' }), ['*Normal', 'Minimal', ...REST]);
 });

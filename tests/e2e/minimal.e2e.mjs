@@ -9,7 +9,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startApp } from './harness.mjs';
 import { until, skipTour } from './gitsteps.mjs';
-import { PIN, UNPIN, IN_STRIP, IN_DOCK, PLACES, rightClick, menuLabels, menuCount, pick, quickNames, pointTo, wakeDock, keepingSetup } from './buttonmenu.mjs';
+import { PIN, UNPIN, IN_STRIP, IN_DOCK, TOOLBAR_ROWS, rightClick, menuLabels, menuCount, pick, pickPlace, quickNames, pointTo, wakeDock, keepingSetup } from './buttonmenu.mjs';
 
 /** The button these tests pin (its menu opens at once), its name and its copy on the Quick bar. */
 const ACTIONS = '#actions-button';
@@ -17,8 +17,6 @@ const ACTIONS_NAME = 'Actions';
 const ACTIONS_COPY = `#title-quick-bar .qb-btn[title="${ACTIONS_NAME}"]`;
 /** The dock's edges, as its menu names them; the first is where it starts. */
 const EDGES = ['Top', 'Bottom', 'Left', 'Right'];
-/** What a button's right-click in the dock offers after Pin or Unpin. */
-const DOCK_ROWS = [...PLACES, ...EDGES, 'Hide when not in use'];
 /** Longer than the dock waits before hiding (ms). */
 const HIDDEN_AFTER_MS = 1200;
 
@@ -230,7 +228,7 @@ keptStep('a right-click on a button in the dock opens one menu with all its rows
   await wake();
   await rightClick(app, ACTIONS);
   assert.equal(await menuCount(app), 1, 'one menu');
-  assert.deepEqual(await menuLabels(app), [PIN, ...DOCK_ROWS]);
+  assert.deepEqual(await menuLabels(app), [PIN, ...TOOLBAR_ROWS]);
   await app.screenshot('03a-dock-button-menu');
   await pick(app, PIN);
   assert.deepEqual(await quickNames(app), [...before, ACTIONS_NAME]);
@@ -269,7 +267,7 @@ keptStep('on each of the four edges, a button\'s menu is inside the window and t
   for (const edge of EDGES) {
     await wake();
     await rightClick(app, ACTIONS);
-    await pick(app, edge);
+    await pickPlace(app, edge);
     await tuck();
     await wake();
     assert.equal(await drawnEdge(), edge, `the dock is drawn on the ${edge} edge`);
@@ -290,7 +288,7 @@ keptStep('changing the place with the dock showing moves the buttons at once and
   await app.eval(() => globalThis.document.querySelector('.ws-layer.active .pane.focused .xterm textarea').focus());
   await wake();
   await rightClick(app, ACTIONS);
-  await pick(app, IN_STRIP);
+  await pickPlace(app, IN_STRIP);
   const now = await app.eval(() => ({
     menus: globalThis.document.querySelectorAll('.context-menu').length,
     inStrip: !!globalThis.document.querySelector('#titlebar .mini-tools #actions-button'),
@@ -300,7 +298,7 @@ keptStep('changing the place with the dock showing moves the buttons at once and
   assert.deepEqual(now, { menus: 0, inStrip: true, dock: false, line: false });
   await until(() => app.eval(() => !!globalThis.document.activeElement?.closest('.pane .xterm')), 'the terminal has the keyboard');
   await rightClick(app, ACTIONS);
-  await pick(app, IN_DOCK);
+  await pickPlace(app, IN_DOCK);
   await app.waitFor('#dock:not([hidden])');
 });
 
@@ -526,10 +524,10 @@ step('on hover, a file preview\'s long bar shows only from its top right corner,
 step('the dock moves to another edge from its menu, and stays shown with hiding off', async () => {
   await app.eval(() => globalThis.document.getElementById('dock').dispatchEvent(new globalThis.MouseEvent('contextmenu', { clientX: 600, clientY: 60, bubbles: true })));
   await app.waitFor('.context-menu .menu-row');
-  await app.eval(t => [...t.$$('.context-menu .menu-row')].find(r => r.textContent.trim().startsWith('Right')).click());
+  await pickPlace(app, 'Right');
   await app.eval(() => globalThis.document.getElementById('dock').dispatchEvent(new globalThis.MouseEvent('contextmenu', { clientX: 600, clientY: 60, bubbles: true })));
   await app.waitFor('.context-menu .menu-row');
-  await app.eval(t => [...t.$$('.context-menu .menu-row')].find(r => r.textContent.includes('Hide when not in use')).click());
+  await pickPlace(app, 'Hide when not in use');
   await pause(400);
   const dock = await app.eval(() => ({ side: globalThis.document.getElementById('dock').dataset.side, tucked: globalThis.document.getElementById('dock').classList.contains('tucked') }));
   assert.deepEqual(dock, { side: 'right', tucked: false });

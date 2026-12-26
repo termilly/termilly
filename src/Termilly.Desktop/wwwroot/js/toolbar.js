@@ -2,17 +2,18 @@
 // The title bar's buttons dock on any edge of the window, in two groups that move on their own: New terminal with the
 // two splits, and Notification center to Settings. Dragged by any of its buttons (past a few pixels, so a click stays
 // a click) a group follows the pointer to the nearest edge and slides along the free room there; a button's
-// right-click pins it to the Quick bar, or unpins it (in Minimal the same, with where its buttons are). On the top edge they stay in the title bar, either side of the search box: on its right sliding between it and
+// right-click opens the toolbar's menu (js/toolbarmenu.js). On the top edge they stay in the title bar, either side of the search box: on its right sliding between it and
 // the window's buttons, on its left between the app's name and it, and the search box moves over to make room for them
 // (app.css). On another edge they get a strip of their own beside the sidebar and the terminals. Groups on the same
 // edge share its room and keep out of each other's way (js/barplace.js). What opens from one of them opens away from
 // its edge (data-side, read by js/popups.js and js/tooltips.js).
 
 import { state, persist } from './store.js';
-import { showMenu, closeAll } from './popups.js';
+import { closeAll } from './popups.js';
+import { openToolbarMenu } from './toolbarmenu.js';
 import { scheduleFit } from './terminals.js';
 import { holdTitleBar, TITLEBAR_HOLD } from './titlebarhold.js';
-import { find, targetOf, isAcross, nearestEdge, swallowNextClick, DOCK_SIDE, BRAND, FITTED_BAR } from './dom.js';
+import { find, targetOf, isAcross, nearestEdge, swallowNextClick, DOCK_SIDE, BRAND, FITTED_BAR, TITLEBAR_ID } from './dom.js';
 import { BESIDE, fraction, placeOf, seeded, formerPlace, sameSpot, inOrder, passing, sequenceOf,
   besideIn, lastIn, pastAt, isApart, TERMINAL_GROUP } from './barplace.js';
 
@@ -33,7 +34,7 @@ let buttonDrop = null;
 export const setButtonDrop = drop => { buttonDrop = drop; };
 
 /**
- * What a button's right-click offers (js/quickbar.js: pinning it to the Quick bar), or null for nothing. Handed in, as
+ * What a button's right-click offers first (js/quickbar.js: pinning it to the Quick bar), or null for nothing. Handed in, as
  * the Quick bar's modules already lead here.
  * @typedef {(button: HTMLElement) => import('./popups.js').MenuEntry | null} ButtonMenu
  */
@@ -116,15 +117,13 @@ const bars = Object.freeze([
   new Bar(find(document, '#main-tools'), null),
 ]);
 /**
- * A place that holds them: where, on which edge, and what a button's right-click shows there, given its pin entry (none
- * for a button the Quick bar can't hold).
- * @typedef {{ el: HTMLElement, side: string,
- *   menu: (pin?: import('./popups.js').MenuEntry) => import('./popups.js').MenuEntry[] }} ToolbarHost
+ * A place that holds them: where, and on which edge.
+ * @typedef {{ el: HTMLElement, side: string }} ToolbarHost
  */
 /**
  * Where they live instead of their edges, and the edge that place is on: Minimal's floating dock (js/dock.js) or its
  * strip (js/stripbuttons.js), or null for their own places. The host then moves them; their drags here stand
- * aside, and their right-click shows the host's menu. The dock, while shown, comes before the strip.
+ * aside. The dock, while shown, comes before the strip.
  * @type {ToolbarHost | null}
  */
 let host = null;
@@ -352,19 +351,19 @@ function holdFor(bar, start, held, over) {
 }
 
 /**
- * A button's right-click: pin or unpin, and in Minimal the host's rows too. On the group's empty space it shows nothing
- * of its own; in Minimal that's left to what holds the buttons (the dock, the strip). Handled here, preventDefault
- * tells those not to open a second menu.
+ * A right-click on a group: the toolbar's menu, with pinning first when it's on a button.
  * @param {MouseEvent} e
  */
 function buttonContextMenu(e) {
   const button = /** @type {HTMLElement | null} */ (targetOf(e).closest('.tool'));
-  if (host && !button) return;
-  e.preventDefault();
-  const pin = (button ? buttonMenu?.(button) : null) ?? undefined;
-  const items = host ? host.menu(pin) : pin ? [pin] : [];
-  if (items.length) showMenu(items, { x: e.clientX, y: e.clientY });
+  openToolbarMenu(e, button ? buttonMenu?.(button) : null);
 }
+
+/** What in the title bar has a menu or a use of its own. */
+const OWN_MENU = 'button, [role="button"], .searchbox';
+// Beside the groups, the bars they sit in have it too.
+find(document, `#${TITLEBAR_ID}`).addEventListener('contextmenu', e => { if (!targetOf(e).closest(OWN_MENU)) openToolbarMenu(e); });
+for (const strip of Object.values(strips)) strip.addEventListener('contextmenu', e => openToolbarMenu(e));
 
 /**
  * Lets a group be dragged by its buttons, and each button show its right-click menu.

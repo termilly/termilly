@@ -301,6 +301,8 @@ export const EVENTS = Object.freeze({
   dialogClosed: 'dialogClosed',
   /** A chat was drawn, or its view came or went (its tab): js/focuschat.js draws what's beside it. */
   chatDrawn: 'chatDrawn',
+  // Minimal's dock moved to another edge from its menu, or hides or not (js/toolbarmenu.js).
+  dock: 'dock',
   focus: 'focus',
   /** A workspace in Focus shows another terminal, or has another width (the workspace): js/focuschat.js. */
   focusShown: 'focusShown',

@@ -19,13 +19,10 @@ import { AGENT_STATE } from './constants.js';
 import { workspaceSwatch, workspaceHint } from './workspacelist.js';
 import { showsWorkspaceDots } from './workspacelook.js';
 import { runMenuRows, pageInFront, runInFront } from './teamrows.js';
-import { dockRows, placeRows, minimalMenu, PLACE_SETTING } from './minimalmenu.js';
-import { setSetting } from './preferences.js';
+import { dockSide, dockHides, openToolbarMenu } from './toolbarmenu.js';
 import { listActivityOf } from './listactivity.js';
 
 /** @typedef {import('./popups.js').MenuEntry} MenuEntry */
-
-/** @typedef {import('./store.js').DockState} DockState */
 
 /** How near the pointer has to come to the hidden dock's edge to bring it back (px). */
 const WAKE_PX = 20;
@@ -67,15 +64,6 @@ let shown = false;
 let near = false;
 let hideTimer = 0;
 
-/** The edge it floats on: top unless moved. */
-function sideNow() {
-  const side = state.dock.side;
-  return side && /** @type {string[]} */ (Object.values(DOCK_SIDE)).includes(side) ? side : DOCK_SIDE.top;
-}
-
-/** Whether it hides to a line when not in use: on unless turned off. */
-const hides = () => state.dock.hide !== false;
-
 /**
  * Whether a terminal waits for the user: an agent asking (a permission, a question) or wanting attention, or its
  * done card, as the sidebar shows it. Not tab.attention, which only says a hidden workspace printed something new.
@@ -105,15 +93,15 @@ function drawWorkspace() {
 
 /** Shows it, or its line, where it is now. */
 function draw() {
-  const side = sideNow();
+  const side = dockSide();
   dock.dataset.side = side;
   line.dataset.side = side;
-  const tucked = hides() && !near && !anyOpen() && !dock.classList.contains(MOVING);
+  const tucked = dockHides() && !near && !anyOpen() && !dock.classList.contains(MOVING);
   dock.classList.toggle(TUCKED, tucked);
   // Hidden, its buttons are out of reach of Tab and Enter too, not only of the mouse.
   dock.inert = tucked;
   line.hidden = !shown || !tucked;
-  setToolbarHost(shown ? { el: tools, side, menu: dockMenu } : null);
+  setToolbarHost(shown ? { el: tools, side } : null);
 }
 
 /**
@@ -136,7 +124,7 @@ export function showDock(on) {
 function atEdge(e) {
   const box = dock.getBoundingClientRect();
   const along = (/** @type {number} */ at, /** @type {number} */ from, /** @type {number} */ to) => at >= from - WAKE_ALONG_PX && at <= to + WAKE_ALONG_PX;
-  switch (sideNow()) {
+  switch (dockSide()) {
     case DOCK_SIDE.top: return e.clientY <= (near ? byId(TITLEBAR_ID).getBoundingClientRect().bottom : WAKE_PX) && along(e.clientX, box.left, box.right);
     case DOCK_SIDE.bottom: return e.clientY >= innerHeight - WAKE_PX && along(e.clientX, box.left, box.right);
     case DOCK_SIDE.left: return e.clientX <= WAKE_PX && along(e.clientY, box.top, box.bottom);
@@ -146,7 +134,7 @@ function atEdge(e) {
 
 // Hiding: back at the edge it's on, and away again a moment after the pointer leaves it.
 document.addEventListener('pointermove', e => {
-  if (!shown || !hides()) return;
+  if (!shown || !dockHides()) return;
   const over = dock.contains(/** @type {Node} */ (e.target)) || (near && dock.matches(HOVER));
   if (over || atEdge(e)) {
     // Back on it before it hid: the hiding is off, and a later leaving starts it again.
@@ -179,7 +167,7 @@ dock.addEventListener('pointerdown', e => {
       closeAll();
     }
     const side = nearestEdge(ev.clientX, ev.clientY);
-    if (side !== sideNow()) {
+    if (side !== dockSide()) {
       state.dock.side = side;
       draw();
     }
@@ -204,31 +192,8 @@ dock.addEventListener('mousedown', e => {
   if (targetOf(e).closest('button')) e.preventDefault();
 });
 
-/** @param {Partial<DockState>} change */
-function setDock(change) {
-  state.dock = { ...state.dock, ...change };
-  persist();
-  draw();
-}
-
-/**
- * The dock's menu, with a button's pin entry first when it's opened on one.
- * @param {MenuEntry} [pin]
- */
-function dockMenu(pin) {
-  return minimalMenu({
-    pin,
-    place: placeRows(false, value => setSetting(PLACE_SETTING, value)),
-    dock: dockRows({ side: sideNow(), hides: hides(), set: setDock }),
-  });
-}
-
-dock.addEventListener('contextmenu', e => {
-  // One of the buttons' own right-click has opened it already (js/toolbar.js).
-  if (e.defaultPrevented) return;
-  e.preventDefault();
-  showMenu(dockMenu(), { x: e.clientX, y: e.clientY });
-});
+dock.addEventListener('contextmenu', e => openToolbarMenu(e));
+on(EVENTS.dock, draw);
 
 /** What a workspace's row says after its name in a list (js/workspacelist.js workspaceHint). @param {Workspace} ws */
 export const rowHint = ws => workspaceHint(stateOf(ws), tabsOf(ws).length);
@@ -266,7 +231,7 @@ export function showWorkspaceList(anchor, side) {
   showMenu(items, anchor, { side });
 }
 
-wsButton.addEventListener('click', () => showWorkspaceList(wsButton, AWAY[sideNow()]));
+wsButton.addEventListener('click', () => showWorkspaceList(wsButton, AWAY[dockSide()]));
 
 find(dock, '.dock-search').addEventListener('click', () => openPalette());
 

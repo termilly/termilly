@@ -10,6 +10,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startApp } from './harness.mjs';
 import { skipTour, until } from './gitsteps.mjs';
+import { PIN, UNPIN, TOOLBAR_ROWS } from './buttonmenu.mjs';
 
 /** The row, the rail's stack, and a button in them. */
 const ROW = '#quick-bar';
@@ -231,11 +232,11 @@ step('a title bar button\'s right-click pins it to the Quick bar, and unpins it 
     t.contextmenu('#notepad-button');
     return [...t.$$('.context-menu .menu-row')].map(r => r.querySelector('.menu-label')?.textContent);
   });
-  assert.deepEqual(await offered(), ['Pin to the Quick bar']);
-  await pickMenu(['Pin to the Quick bar']);
+  assert.deepEqual(await offered(), [PIN, ...TOOLBAR_ROWS]);
+  await pickMenu([PIN]);
   assert.deepEqual((await buttons()).saved, [...before, 'tool:notepad-button']);
-  assert.deepEqual(await offered(), ['Unpin from the Quick bar']);
-  await pickMenu(['Unpin from the Quick bar']);
+  assert.deepEqual(await offered(), [UNPIN, ...TOOLBAR_ROWS]);
+  await pickMenu([UNPIN]);
   assert.deepEqual((await buttons()).saved, before);
 });
 

@@ -5,6 +5,7 @@
 
 import { state } from './store.js';
 import { APP_LOGO } from './applogo.js';
+import { openToolbarMenu } from './toolbarmenu.js';
 import { find, SIDE_OPEN, SIDE_RAIL } from './dom.js';
 
 /** The logo's class, and while a terminal needs you: it stands for the hidden bar, as the line at the top edge does. */
@@ -25,6 +26,7 @@ function build(form, place) {
   icon.innerHTML = APP_LOGO;
   // The keyboard stays in the terminal.
   icon.addEventListener('mousedown', e => e.preventDefault());
+  icon.addEventListener('contextmenu', e => openToolbarMenu(e));
   find(document, `#sidebar ${form}${place}`).prepend(icon);
   return icon;
 }

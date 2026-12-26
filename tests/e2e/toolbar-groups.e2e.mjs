@@ -1,5 +1,5 @@
 // The title bar's buttons dock in two groups of their own, end to end: New terminal, Split right and Split down always
-// move together, whichever of them is dragged, the rest move without them, a button's right-click only pins it to the
+// move together, whichever of them is dragged, the rest move without them, a button's right-click pins it to the
 // Quick bar, a fresh profile keeps them
 // apart across a restart, groups on one edge sit side by side, and Minimal's dock takes them all and gives them back.
 // Run with: npm run e2e (on Linux, under Xvfb; see tests/e2e/harness.mjs).
@@ -10,6 +10,7 @@ import { stat } from 'node:fs/promises';
 import path from 'node:path';
 import { startApp } from './harness.mjs';
 import { skipTour, until } from './gitsteps.mjs';
+import { PIN, TOOLBAR_ROWS } from './buttonmenu.mjs';
 
 /** The groups by id: New terminal with the splits, then the rest. */
 const TERM = 'terminal-tools';
@@ -158,10 +159,10 @@ step('New terminal and the splits are one group, right beside the rest', async (
   assert.ok(gap >= 0 && gap < 24, `they touch (gap ${gap})`);
 });
 
-step('a right-click on any button offers only to pin it to the Quick bar, no places to dock, and nothing moves', async () => {
+step('a right-click on any button has the toolbar\'s menu, with pinning it first, and nothing moves', async () => {
   const was = spots(await where());
   for (const [group, button] of [[TERM, NEW_BUTTON], [TERM, RIGHT_BUTTON], [TERM, DOWN_BUTTON], [MAIN, 'button']]) {
-    assert.deepEqual(await menuOf(group, button), ['Pin to the Quick bar'], `${group} ${button}`);
+    assert.deepEqual(await menuOf(group, button), [PIN, ...TOOLBAR_ROWS], `${group} ${button}`);
   }
   assert.deepEqual(spots(await where()), was);
 });

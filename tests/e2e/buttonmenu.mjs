@@ -1,10 +1,13 @@
-// The right-click menu on Minimal's buttons, as the e2e tests drive it (minimal.e2e.mjs, minimal-strip.e2e.mjs).
+// The toolbar's right-click menu (js/toolbarmenu.js), as the e2e tests drive it (minimal.e2e.mjs, minimal-strip.e2e.mjs,
+// toolbar-groups.e2e.mjs).
 
 export const PIN = 'Pin to the Quick bar';
 export const UNPIN = 'Unpin from the Quick bar';
 export const IN_STRIP = 'Buttons in the strip';
 export const IN_DOCK = 'Buttons in a floating dock';
-export const PLACES = [IN_STRIP, IN_DOCK];
+/** Its row that opens where Minimal's buttons are, and its rows after Pin or Unpin, the same in every view. */
+export const MINIMAL_BUTTONS = 'Minimal’s buttons';
+export const TOOLBAR_ROWS = ['Normal', 'Minimal', 'Title bar', MINIMAL_BUTTONS, 'Quick bar in Minimal'];
 
 /** Longer than the dock's slide (ms). */
 const SLID_MS = 400;
@@ -83,6 +86,12 @@ export const pick = (app, label) => app.eval((t, label) => {
   if (!row) throw new Error(`no "${label}" in the menu`);
   row.click();
 }, label);
+
+/** Opens Minimal's buttons in the open menu, and clicks its row of that name. */
+export const pickPlace = async (app, label) => {
+  await pick(app, MINIMAL_BUTTONS);
+  await pick(app, label);
+};
 
 /** The names of the buttons on Minimal's Quick bar, none while it's hidden. */
 export const quickNames = app => app.eval(() => {

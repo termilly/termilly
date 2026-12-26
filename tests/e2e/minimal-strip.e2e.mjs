@@ -8,7 +8,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startApp } from './harness.mjs';
 import { until, skipTour } from './gitsteps.mjs';
-import { PIN, UNPIN, IN_STRIP, IN_DOCK, PLACES, rightClick, menuLabels, menuCount, pick, quickNames, wakeDock, keepingSetup } from './buttonmenu.mjs';
+import { PIN, UNPIN, IN_STRIP, IN_DOCK, MINIMAL_BUTTONS, TOOLBAR_ROWS, rightClick, menuLabels, menuCount, pick, pickPlace, quickNames, wakeDock, keepingSetup } from './buttonmenu.mjs';
 
 /** The button these tests pin, and its name. */
 const ACTIONS = '#actions-button';
@@ -109,17 +109,19 @@ step('the strip\'s right-click moves the buttons into the dock and back', async 
     const box = globalThis.document.getElementById('titlebar').getBoundingClientRect();
     return { x: Math.round(box.left + box.width / 2), y: Math.round(box.top + box.height / 2) };
   });
-  const pick = label => app.eval((t, label, at) => {
+  const pickFromBar = (sub, label) => app.eval((t, sub, label, at) => {
     const target = globalThis.document.elementFromPoint(at.x, at.y);
     target.dispatchEvent(new globalThis.MouseEvent('contextmenu', { clientX: at.x, clientY: at.y, bubbles: true, cancelable: true }));
-    const row = [...globalThis.document.querySelectorAll('.context-menu .menu-row')].find(el => el.textContent.trim() === label);
-    if (!row) throw new Error(`no "${label}" in the strip's menu`);
-    row.click();
-  }, label, at);
-  await pick('Buttons in a floating dock');
+    for (const name of [sub, label]) {
+      const row = [...globalThis.document.querySelectorAll('.context-menu .menu-row')].find(el => el.querySelector('.menu-label').textContent === name);
+      if (!row) throw new Error(`no "${name}" in the strip's menu`);
+      row.click();
+    }
+  }, sub, label, at);
+  await pickFromBar(MINIMAL_BUTTONS, IN_DOCK);
   await app.waitFor('#dock:not([hidden])');
   assert.deepEqual((await strip()).groups, [], 'the strip gave them to the dock');
-  await pick('Buttons in the strip');
+  await pickFromBar(MINIMAL_BUTTONS, IN_STRIP);
   await app.waitFor('#dock:not([hidden])', { gone: true });
   assert.ok((await strip()).groups.includes('main-tools'), 'back in the strip');
 });
@@ -132,11 +134,11 @@ keptStep('a right-click on a button in the strip pins it to the Quick bar and un
   const before = await quickNames(app);
   await rightClick(app, ACTIONS);
   assert.equal(await menuCount(app), 1, 'one menu');
-  assert.deepEqual(await menuLabels(app), [PIN, ...PLACES]);
+  assert.deepEqual(await menuLabels(app), [PIN, ...TOOLBAR_ROWS]);
   await pick(app, PIN);
   assert.deepEqual(await quickNames(app), [...before, ACTIONS_NAME]);
   await rightClick(app, ACTIONS);
-  assert.deepEqual(await menuLabels(app), [UNPIN, ...PLACES]);
+  assert.deepEqual(await menuLabels(app), [UNPIN, ...TOOLBAR_ROWS]);
   await pick(app, UNPIN);
   assert.deepEqual(await quickNames(app), before);
 });
@@ -155,23 +157,23 @@ keptStep('pinning with the Quick bar hidden shows it again, and unpinning leaves
 
 keptStep('a button\'s right-click moves the buttons into the dock and back', async () => {
   await rightClick(app, ACTIONS);
-  await pick(app, IN_DOCK);
+  await pickPlace(app, IN_DOCK);
   await app.waitFor('#dock:not([hidden])');
   assert.deepEqual((await strip()).groups, [], 'the strip gave them to the dock');
   await wakeDock(app);
   await rightClick(app, ACTIONS);
-  await pick(app, IN_STRIP);
+  await pickPlace(app, IN_STRIP);
   await app.waitFor('#dock:not([hidden])', { gone: true });
   assert.ok((await strip()).groups.includes('main-tools'), 'back in the strip');
 });
 
-keptStep('More\'s right-click has only the place choice, and a row inside More can be pinned', async () => {
+keptStep('More\'s right-click has nothing to pin, and a row inside More can be pinned', async () => {
   const before = await quickNames(app);
   await narrow(NARROW_PX);
   await until(async () => (await strip()).more, 'More shows');
   await rightClick(app, '#titlebar .mini-more');
   assert.equal(await menuCount(app), 1, 'one menu');
-  assert.deepEqual(await menuLabels(app), PLACES);
+  assert.deepEqual(await menuLabels(app), TOOLBAR_ROWS);
   await app.key('.context-menu', 'Escape');
   const id = (await strip()).inMore[0];
   await app.click('#titlebar .mini-more');

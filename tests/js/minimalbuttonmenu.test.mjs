@@ -1,6 +1,6 @@
-// A right-click on a toolbar button, fired as the page would: Minimal's dock and strip show the joined menu (one only),
-// Normal only pins; and pinning in Minimal brings the Quick bar back.
-import { menuShape, closeMenus, clickMenuRow, made } from './domstub.mjs';
+// A right-click on a toolbar button, fired as the page would: one menu, the same in Normal, Minimal's strip and its dock
+// (js/toolbarmenu.js); and pinning in Minimal brings the Quick bar back.
+import { menuShape, closeMenus, clickMenuRow, made, rightClick } from './domstub.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -12,9 +12,9 @@ const { state } = await import(`${JS}/store.js`);
 
 const PIN = 'Pin to the Quick bar';
 const UNPIN = 'Unpin from the Quick bar';
-const STRIP_PLACES = ['*Buttons in the strip', 'Buttons in a floating dock'];
-const DOCK_PLACES = ['Buttons in the strip', '*Buttons in a floating dock'];
-const DOCK_ROWS = ['*Top', 'Bottom', 'Left', 'Right', '-', '*Hide when not in use'];
+const REST = ['Title bar', 'Minimal’s buttons'];
+const IN_NORMAL = ['*Normal', 'Minimal', '-', ...REST, 'Quick bar in Minimal'];
+const IN_MINIMAL = ['Normal', '*Minimal', '-', ...REST, '*Quick bar in Minimal'];
 
 const tool = { id: 'notepad-button', dataset: {}, title: 'Notepad (Ctrl+Shift+M)', querySelector: () => null, click: () => {}, classList: { add: () => {}, remove: () => {} } };
 const moreButton = { id: '', dataset: {}, title: 'More', querySelector: () => null };
@@ -50,41 +50,39 @@ function setUp({ layout = 'minimal', place = 'strip', quickBar } = {}) {
   showStripButtons(layout === 'minimal' && place === 'strip');
 }
 
-test('Normal: a button offers only to pin it, and the Quick bar\'s setting is left alone', () => {
+test('Normal: pinning leaves the setting for Minimal\'s Quick bar alone', () => {
   setUp({ layout: 'normal', quickBar: false });
   rightClickOn(tool);
-  assert.deepEqual(menuShape(), [PIN]);
+  assert.deepEqual(menuShape(), [PIN, '-', ...IN_NORMAL]);
   clickMenuRow(PIN);
   assert.equal(state.quickBar.length, 1);
   assert.equal(state.settings.interface.minimalQuickBar, false);
 });
 
-test('a button in the strip: pin, then the places', () => {
+test('a button in the strip', () => {
   setUp();
   rightClickOn(tool);
-  assert.deepEqual(menuShape(), [PIN, '-', ...STRIP_PLACES]);
+  assert.deepEqual(menuShape(), [PIN, '-', ...IN_MINIMAL]);
 });
 
-test('a button in the dock: one menu, with pin, the places and the dock\'s rows', () => {
+test('a button in the dock: one menu', () => {
   setUp({ place: 'dock' });
   rightClickOn(tool, dock);
   assert.equal(menus().length, 1);
-  assert.deepEqual(menuShape(), [PIN, '-', ...DOCK_PLACES, '-', ...DOCK_ROWS]);
+  assert.deepEqual(menuShape(), [PIN, '-', ...IN_MINIMAL]);
 });
 
-test('the dock off its buttons: the places above its rows, and a pick moves the buttons', () => {
+test('the dock off its buttons: the same, with nothing to pin', () => {
   setUp({ place: 'dock' });
   closeMenus();
-  dock.dispatch('contextmenu', { clientX: 1, clientY: 1 });
-  assert.deepEqual(menuShape(), [...DOCK_PLACES, '-', ...DOCK_ROWS]);
-  clickMenuRow('Buttons in the strip');
-  assert.equal(state.settings.interface.minimalButtons, 'strip');
+  dock.dispatch('contextmenu', rightClick({}));
+  assert.deepEqual(menuShape(), IN_MINIMAL);
 });
 
-test('More has the places only', () => {
+test('More has nothing to pin', () => {
   setUp();
   rightClickOn(moreButton);
-  assert.deepEqual(menuShape(), STRIP_PLACES);
+  assert.deepEqual(menuShape(), IN_MINIMAL);
 });
 
 test('a row in More can be pinned by a right-click on it', () => {

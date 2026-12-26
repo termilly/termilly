@@ -526,7 +526,8 @@ function menuRow(menu, item, ticksAtEnd) {
   const { submenu, panel } = item;
   if (submenu || panel) {
     const openSub = () => {
-      if (button.classList.contains('open')) return;
+      // Greyed out, it still hears the mouse come over it.
+      if (button.disabled || button.classList.contains('open')) return;
       closeSubmenus();
       // A menu opened leftwards (from a dock on the window's right edge) goes on that way, not back over itself.
       const side = stack.find(entry => entry.el === menu)?.side === SIDE.left ? SIDE.left : SIDE.right;
