@@ -49,6 +49,15 @@ internal static partial class FromPage
         public static string Type => "pc:input";
     }
 
+    /// <summary>
+    /// The Chat view of a terminal here that shows another computer's: follow this session of its agent there, the lines
+    /// coming as this PC's own do (compact:lines); no session stops following.
+    /// </summary>
+    internal sealed record PcChat(string Tab = "", string? Session = null, string? Agent = null) : IPageMessage
+    {
+        public static string Type => "pc:chat";
+    }
+
     /// <summary>A terminal here that shows another computer's is drawn at another size now: what it shows, again.</summary>
     internal sealed record PcRefresh(string Tab = "") : IPageMessage
     {

@@ -141,6 +141,7 @@ export const PAGE = Object.freeze({
   pageError: 'page:error',
   parsed: 'parsed',
   pcAdd: 'pc:add',
+  pcChat: 'pc:chat',
   pcInput: 'pc:input',
   pcList: 'pc:list',
   pcManage: 'pc:manage',
@@ -617,6 +618,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ message?: string|null, where?: string|null }} Page_pageError */
 /** @typedef {{ id?: string, sequence?: number }} Page_parsed */
 /** @typedef {{ requestId?: string|null, address?: string, code?: string }} Page_pcAdd */
+/** @typedef {{ tab?: string, session?: string|null, agent?: string|null }} Page_pcChat */
 /** @typedef {{ tab?: string, data?: string }} Page_pcInput */
 /** @typedef {{  }} Page_pcList */
 /** @typedef {{ requestId?: string|null, id?: string, args?: any }} Page_pcManage */
@@ -1091,6 +1093,7 @@ export const HOST = Object.freeze({
  *   'page:error': Page_pageError,
  *   'parsed': Page_parsed,
  *   'pc:add': Page_pcAdd,
+ *   'pc:chat': Page_pcChat,
  *   'pc:input': Page_pcInput,
  *   'pc:list': Page_pcList,
  *   'pc:manage': Page_pcManage,

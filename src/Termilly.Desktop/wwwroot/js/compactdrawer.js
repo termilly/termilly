@@ -6,7 +6,7 @@
 
 import { readMenu, isRule } from './compactcard.js';
 import { AGENT_STATE } from './constants.js';
-import { runningAgent } from './store.js';
+import { chatAgent, chatKind } from './chatagent.js';
 import { agentKind } from './agentkinds.js';
 import { onlyPictures, picturesOf } from './pictureline.js';
 import { bottomFrame } from './framedpanel.js';
@@ -73,7 +73,7 @@ export const NO_DRAWER = Object.freeze({ row: -1, menu: false });
  */
 export function liveRow(tab, starting = false) {
   const term = tab.view?.term;
-  const state = tab.agent?.state;
+  const state = chatAgent(tab)?.state;
   if (!term || state === AGENT_STATE.working || state === AGENT_STATE.needsInput) return NO_DRAWER;
   // A list of its own (/model, /resume): from the line above its start.
   const menu = readMenu(screenRows(term));
@@ -81,7 +81,7 @@ export function liveRow(tab, starting = false) {
   if (menu) return { row: Math.max(0, (menu.start ?? 0) - 1), menu: true };
   // A panel of its own without numbers (/config, /mcp, /resume): from its rule. Only an agent that draws them so: Codex
   // draws rules from the left edge between its turns ("─ Worked for 12s ───").
-  const panel = agentKind(runningAgent(tab)).panelsUnderRule ? panelOnScreen(term) : -1;
+  const panel = agentKind(chatKind(tab)).panelsUnderRule ? panelOnScreen(term) : -1;
   if (panel >= 0) return { row: panel, menu: true };
   // A panel with no rule above it (Codex's /status, Copilot's /mcp): from the blank row above its title.
   const keyed = keyedPanelRow(screenRows(term));

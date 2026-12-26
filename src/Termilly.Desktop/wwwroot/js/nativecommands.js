@@ -6,6 +6,7 @@
 // command sent from the prompt box shows the terminal too: its session's events never hold what it prints.
 
 import { AGENT_STATE } from './constants.js';
+import { chatAgent } from './chatreport.js';
 
 /** How long the agent has to draw its list once "/" is typed, before its empty prompt can mean the user is done (ms). */
 const DRAW_MS = 500;
@@ -63,7 +64,7 @@ export function showCommands(tab, term, now, ran = false) {
 export function commandsShown(tab, atEmptyPrompt, now) {
   const s = shown.get(tab);
   if (!s) return false;
-  const done = tab.exited || tab.agent?.state === AGENT_STATE.working
+  const done = tab.exited || chatAgent(tab)?.state === AGENT_STATE.working
     || (atEmptyPrompt && now() - s.since > DRAW_MS && (!s.entered || s.keyed > s.entered));
   if (!done) return true;
   s.keys.dispose();

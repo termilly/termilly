@@ -82,6 +82,7 @@ internal static class Composition
         .AddSingleton<RemotePcFiles>()
         .AddSingleton<PcFilesApi>()
         .AddSingleton<PcPromptsApi>()
+        .AddSingleton<PcChats>()
         .AddStartable<ProfileCatalog>()
         .AddStartable<ActivityWatcher>()
         .AddStartable<HistoryWatch>()

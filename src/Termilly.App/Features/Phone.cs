@@ -68,12 +68,13 @@ internal sealed class PhoneHandler : IMessageHandler, IStartable, IDisposable
         _computers.List().FirstOrDefault(pc => PcConnection.FingerprintOf(Convert.FromBase64String(pc.Authority)) == fingerprint)?.Name;
 
     public PhoneHandler(PageChannel page, ISettingsStore settings, PhoneStore store, PhoneLive live, PageApi api, TerminalSessions sessions, PhoneClips clips,
-        PcFilesApi files, RemotePcStore computers, PcPromptsApi prompts)
+        PcFilesApi files, RemotePcStore computers, PcPromptsApi prompts, PcChats chats)
     {
         (_page, _settings, _store, _live, _api, _sessions, _clips, _files, _computers, _prompts) = (page, settings, store, live, api, sessions, clips, files, computers, prompts);
         settings.Saved += _ => Update();
         live.Received = ReceivedAsync;
         live.Screen = ScreenAsync;
+        live.Chat = chats.OpenAsync;
         live.Sized = (pane, phone) => _page.Post(SizeOf(pane, phone, phone is null ? null : store.List().FirstOrDefault(d => d.Id == phone.Device)?.Name));
         live.Opened = pane => _page.Post(new ToPage.PhoneSeen(pane));
         live.Watchers = (pane, names) => _page.Post(new ToPage.PhoneViewers(pane, names));

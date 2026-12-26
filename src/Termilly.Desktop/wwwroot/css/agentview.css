@@ -39,6 +39,8 @@
 /* A footer's changed files: a link to them (the list of the files the agent changed, or the Git window). */
 .cv-changes { padding: 0; color: inherit; font: inherit; text-align: left; }
 .cv-changes:hover { color: var(--text); text-decoration: underline; }
+/* On a paired computer's terminal it isn't one: the files aren't on this computer. */
+.compact-view.elsewhere .cv-changes { pointer-events: none; }
 .cv-took { color: var(--faint); }
 .cv-step:has(> .cv-under) { margin-bottom: 8px; }
 .cv-under { color: var(--muted); }

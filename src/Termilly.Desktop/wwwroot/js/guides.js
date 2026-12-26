@@ -84,10 +84,10 @@ export async function agentGuides(kinds, folder, wt) {
 /**
  * Whether a terminal's guides are typed after its agent's first prompt: only where Termilly can't give them as it starts
  * (js/guidesatstart.js), on a server or with the agents' hooks off as its shell
- * started (a change of the setting reaches the terminals started after it).
+ * started (a change of the setting reaches the terminals started after it). A paired computer's agent has that one's.
  * @param {Tab} tab
  */
-export const typesGuides = tab => isRemote(tab) || !!tab.agent?.remote || !(tab.hooksOn ?? state.settings.agents.integration);
+export const typesGuides = tab => !tab.virtual && (isRemote(tab) || !!tab.agent?.remote || !(tab.hooksOn ?? state.settings.agents.integration));
 
 /**
  * The guides of an agent in its own terminal: every agent's, and in a worktree that one's.

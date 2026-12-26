@@ -29,6 +29,7 @@ import { schedulesForPhone } from './phoneschedules.js';
 import { terminalList, workspaceList } from './todo.js';
 import { hasFiles, shellFolderOf, placeOf } from './filepaths.js';
 import { hasPrompts } from './myprompts.js';
+import { chatForComputers } from './phonechat.js';
 import { platform } from './host.js';
 import { agentKind } from './agentkinds.js';
 import { resumingText } from './resuming.js';
@@ -94,6 +95,8 @@ function terminalOf(tab) {
     mark: badgeMarkHtml(icon, BADGE_SIZE.large) || null,
     // Another Termilly computer showing it may open its Prompt history (Settings › Remote › Prompt history).
     prompts: !!state.settings.phone?.sharePrompts && hasPrompts(tab),
+    // And its agent's Chat view.
+    chat: chatForComputers(tab),
     agent: tab.agent?.state ?? null,
     activity: activity?.kind ?? (tab.exited ? 'exited' : null),
     percent: activity?.percent ?? null,

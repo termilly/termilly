@@ -287,6 +287,8 @@ export const newId = prefix => `${prefix}${Date.now().toString(36)}${(counter++)
 /** The page's events (on, emit): what changed, or what a module asks another to do. */
 export const EVENTS = Object.freeze({
   agent: 'agent',
+  /** A paired computer said what the agent in its terminal shown here does (its tab): js/chatagent.js. Only the Chat view follows it. */
+  chatAgent: 'chatAgent',
   /** "Allow all from now on" pressed on a terminal's prompt (its tab): js/alloweverything.js turns the flag on. */
   allowAll: 'allowAll',
   /** A terminal's agent was allowed something without asking (its tab): js/allowedlist.js has it. */

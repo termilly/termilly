@@ -2,7 +2,7 @@
 // The wait before an Enter typed after text into a terminal (js/api.js, the compact view, hibernation): typed together,
 // an agent takes them for a paste. Its own module, with few imports, so anything that types can use it.
 
-import { runningAgent } from './store.js';
+import { chatKind } from './chatagent.js';
 import { agentKind } from './agentkinds.js';
 
 /**
@@ -28,7 +28,7 @@ const ENTER_MAX_MS = 3000;
  */
 export function beforeEnter(tab, typed = true, settle = false) {
   const term = tab.view?.term;
-  const agent = runningAgent(tab);
+  const agent = chatKind(tab);
   if (!typed || !term || !agent || !(settle || agentKind(agent).enterAfterQuiet)) return new Promise(resolve => setTimeout(resolve, ENTER_DELAY_MS));
   return new Promise(resolve => {
     let quiet = 0;

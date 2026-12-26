@@ -4,6 +4,7 @@
 
 import { AGENT_STATE } from './constants.js';
 import { escapeHtml } from './ui.js';
+import { chatAgent } from './chatreport.js';
 import { OPEN_TERMINAL } from './compactlines.js';
 
 /**
@@ -12,7 +13,7 @@ import { OPEN_TERMINAL } from './compactlines.js';
  * @param {string} name the agent's short name, escaped
  */
 export function stoppedHtml(tab, name) {
-  const agent = tab.agent;
+  const agent = chatAgent(/** @type {Tab} */ (tab));
   if (agent?.state !== AGENT_STATE.error) return '';
   const reason = (agent.reason || agent.message || '').trim();
   const why = reason ? `: ${escapeHtml(reason)}` : ' with an error';

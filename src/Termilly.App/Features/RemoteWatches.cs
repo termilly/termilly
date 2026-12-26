@@ -36,14 +36,22 @@ internal sealed class RemoteWatches(PageChannel page, RemotePcStore store, Remot
     private readonly ConcurrentDictionary<string, Watch> _watches = new();
     /// <summary>Connections being made, by terminal here; with <see cref="_watches"/> changed only under <see cref="_lock"/>.</summary>
     private readonly Dictionary<string, Connecting> _connecting = [];
+    /// <summary>Their Chat views; made in <see cref="Register"/>, as they send on the connections here.</summary>
+    private RemoteChats? _chats;
     private readonly Lock _lock = new();
     private readonly CancellationTokenSource _stop = new();
     private int _disposed;
 
     public void Register(MessageRouter router)
     {
+        var chats = _chats = new RemoteChats(SendTo);
         router.On<FromPage.PcWatch>(WatchAsync);
-        router.On<FromPage.PcUnwatch>(m => Unwatch(m.Tab));
+        router.On<FromPage.PcUnwatch>(m =>
+        {
+            chats.Closed(m.Tab);
+            Unwatch(m.Tab);
+        });
+        router.On<FromPage.PcChat>(chats.Show);
         router.On<FromPage.PcInput>(InputAsync);
         router.On<FromPage.PcPrompts>(PromptsAsync);
         router.On<FromPage.PcRefresh>(m => SendTo(m.Tab, new JsonObject { [Fields.Op] = Kinds.Refresh }));
@@ -142,6 +150,7 @@ internal sealed class RemoteWatches(PageChannel page, RemotePcStore store, Remot
             End(watch);
             return;
         }
+        _chats?.Connected(tab);
         _ = Task.Run(() => ReadWatchAsync(tab, pc, watch));
     }
 
@@ -238,6 +247,13 @@ internal sealed class RemoteWatches(PageChannel page, RemotePcStore store, Remot
         else if (type == Phone.PhoneLive.Kinds.Released && mine)
         {
             page.Post(new ToPage.PcPaused(tab, message[Phone.PhoneLive.ByField].AsText()));
+        }
+        else if (type == Phone.PcChat.Op && mine)
+        {
+            if (Phone.PcChat.Read(tab, message) is { } lines)
+            {
+                page.Post(lines);
+            }
         }
         else if (type == Kinds.Answered && message[Fields.Ok].AsBool() == false)
         {

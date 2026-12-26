@@ -51,8 +51,9 @@ export function spacedNames(value, start, end, names) {
 }
 
 /**
- * Puts dropped files' names in the Chat view's box; false when the view doesn't show, so the terminal types them.
+ * Puts dropped files' names in the Chat view's box; false when the view doesn't show, so the terminal types them,
+ * and on a paired computer's terminal, whose agent can't read this one's files.
  * @param {Tab} tab
  * @param {string[]} paths
  */
-export const dropInChat = (tab, paths) => putNames(tab, droppedText(paths, agentFolder(tab)));
+export const dropInChat = (tab, paths) => !tab.virtual && putNames(tab, droppedText(paths, agentFolder(tab)));

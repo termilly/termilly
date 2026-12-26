@@ -35,16 +35,17 @@ const PICTURE_LETTER = 'v';
 /** The 8px cross on a glyph, on whole and half pixels at its size. */
 const CROSS = '<svg class="x" viewBox="0 0 8 8"><path d="M1.5 1.5l5 5M6.5 1.5l-5 5"/></svg>';
 const NONE_CAME = 'No picture came in. Copy one, then paste it again';
+const ELSEWHERE = 'Pictures can’t be pasted to an agent on another computer';
 const NOT_REMOVED = 'The picture is still there. Open the terminal to remove it';
 
 /**
  * @typedef {{ el: HTMLElement, input: HTMLTextAreaElement, term: () => any, line: () => string | null,
  *   row: () => string | null, lineShown: () => boolean, canSend: () => boolean, type: (data: string) => void,
- *   renumbers: () => boolean }} PictureHooks
+ *   renumbers: () => boolean, elsewhere: () => boolean }} PictureHooks
  *   el: the view; line: the agent's input line as the screen shows it; row: the same when it fits on one row, the
  *   only time its steps are known for a removal; lineShown: whether the agent shows its input line, empty or not (line
  *   is null for an empty one too); canSend: whether the agent takes keys for its
- *   line now; type: sends keys to the agent; renumbers: whether it numbers its pictures again after a removal
+ *   line now; type: sends keys to the agent; renumbers: whether it numbers its pictures again after a removal; elsewhere: whether it runs on a paired computer
  */
 
 /** The views a removal is under way in: one at a time. @type {WeakSet<HTMLElement>} */
@@ -131,6 +132,8 @@ function onKey(h, e) {
  */
 async function pastePicture(h) {
   if (!h.canSend()) return;
+  // Its agent would read that computer's clipboard, not the one the picture is on.
+  if (h.elsewhere()) return note(h, ELSEWHERE);
   const before = picturesOf(h.line() ?? '').length;
   h.type(PICTURE_KEY);
   const came = await shows(h, () => picturesOf(h.line() ?? '').length > before, PASTE_WITHIN_MS);

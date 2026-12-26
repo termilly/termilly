@@ -88,6 +88,8 @@ internal sealed partial class PhoneLive : IDisposable
         public volatile GridSize? Size;
         /// <summary>The app is on the phone's screen (connected means open, until it says it went to the background).</summary>
         public volatile bool Shown = true;
+        /// <summary>The Chat view of the terminal it watches, while it shows one.</summary>
+        public IDisposable? Chat;
     }
 
     private const string TypeField = "type";
@@ -195,6 +197,7 @@ internal sealed partial class PhoneLive : IDisposable
         }
         finally
         {
+            EndChat(me);
             Leave(me);
             _phones.TryRemove(socket, out var gone);
             Tell(me.Watching);
@@ -226,6 +229,10 @@ internal sealed partial class PhoneLive : IDisposable
         {
             await SendScreenAsync(socket, me, watched).ConfigureAwait(false);
         }
+        else if (op == PcChat.Op)
+        {
+            await ChatAsync(socket, me, message!).ConfigureAwait(false);
+        }
         else if (Received is { } received && message is not null)
         {
             var answer = await received(me.Device, message).ConfigureAwait(false);
@@ -255,6 +262,7 @@ internal sealed partial class PhoneLive : IDisposable
         var was = phone.Watching;
         if (was != pane)
         {
+            EndChat(phone);
             Leave(phone);
         }
         phone.Ready = false;

@@ -2,6 +2,8 @@ using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json.Nodes;
 using System.Threading.Channels;
+using Termilly.Desktop.Features;
+using Termilly.Desktop.Messaging;
 using Termilly.Desktop.Phone;
 
 namespace Termilly.Desktop.Tests;
@@ -166,6 +168,81 @@ public sealed class PhoneLiveStreamingTests
     }
 
     /// <summary>A phone's end of the connection, in memory: it can stop taking what it's sent, as a stalled network does.</summary>
+    /// <summary>What a followed session's end looks like to the test.</summary>
+    private sealed class Followed : IDisposable
+    {
+        public bool Ended { get; private set; }
+
+        public void Dispose() => Ended = true;
+    }
+
+    private const string AskChat = """{"op":"chat","pane":"t1","session":"s1","agent":"claude"}""";
+
+    private static ToPage.CompactLines ChatLine(string pane, string session, string text) =>
+        new(pane, session, [new CompactLine("k1", CompactKinds.Reply, text)], true);
+
+    [Fact]
+    public async Task A_computer_gets_the_chat_of_the_terminal_it_watches_until_it_asks_for_none()
+    {
+        using var live = Live(Roomy);
+        var followed = new Followed();
+        live.Chat = async (pane, session, agent, send) =>
+        {
+            await send(ChatLine(pane, session, agent));
+            return followed;
+        };
+        var phone = new SlowPhone();
+        var run = await Watching(live, phone);
+
+        phone.Says(AskChat);
+        var got = PcChat.Read("here", await phone.NextJson())!;
+        Assert.Equal(("here", "s1", true, "claude"), (got.Id, got.Session, got.Reset, got.Lines.Single().Text));
+        Assert.False(followed.Ended);
+
+        phone.Says("""{"op":"chat","pane":"t1"}""");
+        phone.Says("""{"op":"refresh","pane":"t1"}"""); // answered after it
+        await phone.NextJson();
+        Assert.True(followed.Ended);
+        await End(phone, run);
+    }
+
+    [Fact]
+    public async Task A_chat_ends_with_the_connection()
+    {
+        using var live = Live(Roomy);
+        var followed = new Followed();
+        live.Chat = async (pane, session, agent, send) =>
+        {
+            await send(ChatLine(pane, session, agent));
+            return followed;
+        };
+        var phone = new SlowPhone();
+        var run = await Watching(live, phone);
+        phone.Says(AskChat);
+        await phone.NextJson();
+        await End(phone, run);
+        Assert.True(followed.Ended);
+    }
+
+    [Fact]
+    public async Task A_chat_of_a_terminal_it_doesnt_watch_isnt_followed()
+    {
+        using var live = Live(Roomy);
+        var asked = false;
+        live.Chat = (_, _, _, _) =>
+        {
+            asked = true;
+            return Task.FromResult<IDisposable?>(null);
+        };
+        var phone = new SlowPhone();
+        var run = await Watching(live, phone);
+        phone.Says("""{"op":"chat","pane":"t2","session":"s1","agent":"claude"}""");
+        phone.Says("""{"op":"refresh","pane":"t1"}""");
+        await phone.NextJson();
+        Assert.False(asked);
+        await End(phone, run);
+    }
+
     private sealed class SlowPhone : WebSocket
     {
         private readonly Channel<string> _said = Channel.CreateUnbounded<string>();

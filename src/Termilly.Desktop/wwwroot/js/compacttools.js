@@ -10,7 +10,8 @@ import { showMenu, placeAgain, SIDE, SEPARATOR } from './popups.js';
 import { WINDOW_EDGE } from './menutab.js';
 import { BOX_KEY, typedKey, roomAbove, mention, withMentions } from './compactkeyrules.js';
 import { pickFiles } from './dialogs.js';
-import { isRemote, runningAgent } from './store.js';
+import { isRemote } from './store.js';
+import { chatKind } from './chatagent.js';
 import { agentKind } from './agentkinds.js';
 import { showToast } from './toasts.js';
 import { copyOut } from './textmenu.js';
@@ -78,12 +79,12 @@ export function wireTools(tab, el, openCommands) {
     button.addEventListener('click', async () => {
       if (input.readOnly) return;
       const key = button.dataset.key ?? '';
-      if (key === BOX_KEY.command && !input.value.trim() && agentKind(runningAgent(tab)).listsCommands) {
+      if (key === BOX_KEY.command && !input.value.trim() && agentKind(chatKind(tab)).listsCommands) {
         openCommands();
         return;
       }
       const caret = () => input.selectionStart ?? input.value.length;
-      const typed = key === BOX_KEY.file && !isRemote(tab) ? await pickedFiles(tab, el, input, caret) : typedKey(input.value, caret(), key);
+      const typed = key === BOX_KEY.file && !isRemote(tab) && !tab.virtual ? await pickedFiles(tab, el, input, caret) : typedKey(input.value, caret(), key);
       if (!typed) return;
       input.value = typed.text;
       input.focus();

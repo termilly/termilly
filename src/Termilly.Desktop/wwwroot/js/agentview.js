@@ -4,7 +4,8 @@
 // terminal's, picked in its title bar; the style the Chat view is drawn in (css/agentview.css), the view new terminals
 // open in and Custom's picks are Settings › Appearance › Agents.
 
-import { state, isRemote, runningAgent } from './store.js';
+import { state, isRemote } from './store.js';
+import { chatKind } from './chatagent.js';
 import { SETTING_VALUES } from './constants.js';
 import { ICONS } from './ui.js';
 import { picksFor, pickOfStep, STEP_PICKS, DEFAULT_PICKS } from './customview.js';
@@ -47,7 +48,7 @@ export const savedView = view => (view === agentView.full || !isView(view) ? und
  * The picks a terminal's Custom view shows: its agent's own when that agent is set apart, else the ones for all agents.
  * @param {Tab} tab
  */
-export const picksOf = tab => picksFor(state.settings.agents.customView, runningAgent(tab));
+export const picksOf = tab => picksFor(state.settings.agents.customView, chatKind(tab));
 
 /**
  * Whether a view shows the agent's steps: Full, and Custom with a kind of step picked.

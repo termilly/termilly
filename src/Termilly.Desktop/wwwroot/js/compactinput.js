@@ -217,9 +217,10 @@ function findWord(s, hooks) {
   const command = COMMAND_WORD.exec(before);
   const file = FILE_WORD.exec(before);
   const snippet = SNIPPET_WORD.exec(before);
-  const taskWord = TODO_WORD.exec(before);
+  // This computer's tasks mean nothing to a paired computer's agent.
+  const taskWord = s.tab.virtual ? null : TODO_WORD.exec(before);
   const issueWord = ISSUE_WORD.exec(before);
-  const todo = taskPicks(s.input.value);
+  const todo = s.tab.virtual ? [] : taskPicks(s.input.value);
   if (!todo.length) s.leftTodo = false;
   const tasks = s.leftTodo ? [] : todo;
   clearTimeout(s.timer);
@@ -234,7 +235,7 @@ function findWord(s, hooks) {
   } else if (issueWord) {
     close(s);
     // gh runs on this computer: a remote terminal's folder is on its server.
-    s.issues.offer(isRemote(s.tab) ? null : hooks.folder(), wordStart(before, issueWord), issueWord[2]);
+    s.issues.offer(isRemote(s.tab) || s.tab.virtual ? null : hooks.folder(), wordStart(before, issueWord), issueWord[2]);
   } else if (command) {
     s.word = { kind: WORD.command, start: 0 };
     const typed = `/${command[1]}`.toLowerCase();
@@ -259,6 +260,7 @@ function findWord(s, hooks) {
  */
 async function findFiles(s, dir, text) {
   const asked = ++s.asked;
+  if (s.tab.virtual) return show(s, []); // a paired computer's files aren't here to list
   const m = await request(PAGE.compactFiles, { id: s.tab.id, dir, text });
   if (asked !== s.asked || s.word?.kind !== WORD.file) return;
   show(s, (m.paths ?? []).map((/** @type {string} */ path) => ({ value: `@${path}`, label: path, detail: '' })));

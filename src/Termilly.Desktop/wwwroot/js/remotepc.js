@@ -18,6 +18,7 @@ import { byId, targetOf, WORKSPACE_LIST_ID } from './dom.js';
 import { showToast, TOAST } from './toasts.js';
 import { FOLDER_PATH, SETTING_VALUES, AGENT_STATE } from './constants.js';
 import { showAtSize } from './phone.js';
+import { takeChatAgent } from './chatagent.js';
 import { setDockWorkspaces } from './dock.js';
 import { computerRows, offlineRow, stateOfTerminals, workspaceHint } from './workspacelist.js';
 import { kindOf, kindMenu, machineIcon } from './machines.js';
@@ -32,7 +33,7 @@ import { reconnects, REACH } from './remotelost.js';
 /** @typedef {{ ssh: boolean, place: string | null, cwd: string }} PcFiles */
 /** A shell, agent or host a computer offers to open a terminal on (js/phonemanage.js placesForPhone there). */
 /** @typedef {{ id: string, name: string, source?: string | null, icon?: string | null }} PcPlace */
-/** @typedef {{ opening?: boolean, closing?: boolean, places?: PcPlace[], os?: string, device?: string, workspaces: { id: string, name: string, color: string, cwd?: string | null }[], terminals: { id: string, ws: string, title: string, badge?: string, icon?: string, prompts?: boolean, sizedBy?: { label: string, computer: boolean } | null, cols?: number | null, rows?: number | null, activity?: string | null, hint?: string | null, files?: PcFiles | null }[] }} PcState */
+/** @typedef {{ opening?: boolean, closing?: boolean, places?: PcPlace[], os?: string, device?: string, workspaces: { id: string, name: string, color: string, cwd?: string | null }[], terminals: { id: string, ws: string, title: string, badge?: string, icon?: string, prompts?: boolean, chat?: import('./phonechat.js').ChatAgent | null, sizedBy?: { label: string, computer: boolean } | null, cols?: number | null, rows?: number | null, activity?: string | null, hint?: string | null, files?: PcFiles | null }[] }} PcState */
 
 /** A virtual terminal's kind (tab.virtual): another computer's. */
 export const PC_KIND = 'pc';
@@ -340,9 +341,12 @@ function followTerminals() {
     const v = tab.virtual;
     const pc = v?.kind === PC_KIND ? pcs.find(p => p.id === v.client) : null;
     const t = pc ? stateOf(pc).terminals.find(x => x.id === v?.pane) : null;
+    // Closed there: its Chat view ends too. While that computer is away it stays as it was.
+    if (pc?.online && saidBy(pc).terminals && !t) takeChatAgent(tab, null);
     if (!v || !t) continue;
     // Drawn at the size it has there: that size changed there.
     if (tab.phoneSize && (keepsTheirs(tab) || paused.has(tab.id))) drawAtTheirSize(tab);
+    takeChatAgent(tab, t.chat);
     const icon = t.icon || v.icon, prompts = !!t.prompts;
     if (icon === v.icon && prompts === !!v.prompts) continue;
     Object.assign(v, { icon, prompts });
@@ -530,6 +534,7 @@ function lost(tab, error) {
   body.insertAdjacentHTML('beforeend', `<div class="${LOST_CLASS}"><p></p><button class="btn small primary">Close terminal</button></div>`);
   body.querySelector(`:scope > .${LOST_CLASS} button`)?.addEventListener('click', () => closeTab(tab));
   lostWhy.set(tab.id, error);
+  if (tab.virtual) tab.virtual.lost = true;
   lostOnes.add(tab.id);
   sayLost(tab);
 }
@@ -560,6 +565,7 @@ function followLost() {
 
 /** A lost terminal is connected again: its message goes, and one that was paused still is. @param {Tab} tab */
 function backAgain(tab) {
+  if (tab.virtual) tab.virtual.lost = false;
   lostWhy.delete(tab.id);
   tab.view?.body.querySelector(`:scope > .${LOST_CLASS}`)?.remove();
   if (paused.has(tab.id)) pause(tab, paused.get(tab.id));
@@ -588,6 +594,7 @@ on(EVENTS.terminalOpened, (/** @type {Tab} */ tab) => {
   seen.observe(tab.view.body);
   term.onResize(() => settleSize(tab));
   settleSize(tab);
+  followTerminals(); // its agent, for the Chat view
 });
 /**
  * Its terminals closed here since: the other computer stops showing them at this one's size, and a computer whose

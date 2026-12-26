@@ -25,6 +25,7 @@ public sealed class RemoteWatchTests : IDisposable
 
     private readonly string _dir = Directory.CreateTempSubdirectory("termilly-remote-watch-").FullName;
     private readonly HeldConnector _connector = new();
+    private readonly Sink _sink = new();
     private readonly RemoteWatches _handler;
     private readonly MessageRouter _router = new(PageChannel.Json);
 
@@ -32,7 +33,7 @@ public sealed class RemoteWatchTests : IDisposable
     {
         var store = new RemotePcStore(Vault.Open(_dir));
         store.Add(new RemotePc(Pc, "Laptop", "127.0.0.1", "token", ""));
-        _handler = new RemoteWatches(new PageChannel(new Sink()), store, null!, _connector);
+        _handler = new RemoteWatches(new PageChannel(_sink), store, null!, _connector);
         _handler.Register(_router);
     }
 
@@ -100,6 +101,28 @@ public sealed class RemoteWatchTests : IDisposable
         Assert.Equal((100, 40), sizes.LastOrDefault());
     }
 
+    [Fact]
+    public async Task A_chat_view_opened_while_connecting_is_asked_for_there_and_its_lines_come_here()
+    {
+        Page(new { type = "pc:watch", id = Pc, tab = Tab, pane = "p1", cols = 0, rows = 0 });
+        await _connector.Asked.WaitAsync(Wait);
+        Page(new { type = "pc:chat", tab = Tab, session = "s1", agent = "claude" });
+        var other = await _connector.LetThroughAsync();
+
+        JsonObject? asked;
+        do
+        {
+            asked = await ReceiveOrEndAsync(other);
+        }
+        while (asked is not null && (string?)asked["op"] != "chat");
+        Assert.Equal(("p1", "s1", "claude"), ((string?)asked?["pane"], (string?)asked?["session"], (string?)asked?["agent"]));
+
+        var lines = """{"type":"chat","pane":"p1","session":"s1","reset":true,"lines":[{"key":"k1","kind":"reply","text":"Hello"}]}""";
+        await other.SendAsync(System.Text.Encoding.UTF8.GetBytes(lines), WebSocketMessageType.Text, true, CancellationToken.None);
+        var got = await _sink.NextAsync("compact:lines");
+        Assert.Equal((Tab, "s1", "Hello"), ((string?)got["id"], (string?)got["session"], (string?)got["lines"]![0]!["text"]));
+    }
+
     private void Page(object message)
     {
         using var json = JsonDocument.Parse(JsonSerializer.Serialize(message));
@@ -164,8 +187,22 @@ public sealed class RemoteWatchTests : IDisposable
 
     private sealed class Sink : IPageSink
     {
-        public void Send(string json)
+        private readonly System.Threading.Channels.Channel<string> _sent = System.Threading.Channels.Channel.CreateUnbounded<string>();
+
+        public void Send(string json) => _sent.Writer.TryWrite(json);
+
+        /// <summary>The next message of a type the page gets.</summary>
+        public async Task<JsonObject> NextAsync(string type)
         {
+            using var wait = new CancellationTokenSource(Wait);
+            while (true)
+            {
+                var message = JsonNode.Parse(await _sent.Reader.ReadAsync(wait.Token))!.AsObject();
+                if ((string?)message["type"] == type)
+                {
+                    return message;
+                }
+            }
         }
     }
 }
