@@ -142,6 +142,8 @@ internal sealed record InterfaceSettings
     public bool HideTitleBar { get; init; }
     /// <summary>How it shows then (<see cref="SettingValues.ToolbarStyle"/>).</summary>
     public string ToolbarStyle { get; init; } = SettingValues.ToolbarStyle.Default;
+    /// <summary>What the logo opens it as, with <see cref="SettingValues.ToolbarStyle.Icon"/> (<see cref="SettingValues.ToolbarForm"/>).</summary>
+    public string ToolbarForm { get; init; } = SettingValues.ToolbarForm.Default;
     /// <summary>How wide a chat is in Focus (<see cref="SettingValues.FocusChatWidth"/>).</summary>
     public string FocusChatWidth { get; init; } = SettingValues.FocusChatWidth.Default;
     /// <summary>Each workspace's colour dot: in the sidebar (Normal) and on the dock's workspace button (Minimal).</summary>
@@ -223,6 +225,7 @@ internal sealed record InterfaceSettings
             SettingValues.MinimalButtons.For(SettingChecks.OneOf(Layout, SettingValues.Layout.All, SettingValues.Layout.Default))),
         PaneNames = SettingChecks.OneOf(PaneNames, SettingValues.PaneNames.All, SettingValues.PaneNames.Default),
         ToolbarStyle = SettingChecks.OneOf(ToolbarStyle, SettingValues.ToolbarStyle.All, SettingValues.ToolbarStyle.Default),
+        ToolbarForm = SettingChecks.OneOf(ToolbarForm, SettingValues.ToolbarForm.All, SettingValues.ToolbarForm.Default),
         FocusChatWidth = SettingChecks.OneOf(FocusChatWidth, SettingValues.FocusChatWidth.All, SettingValues.FocusChatWidth.Default),
         TabMark = SettingChecks.OneOf(TabMark, SettingValues.TabMark.All, SettingValues.TabMark.Default),
         FileIcons = SettingChecks.OneOf(FileIcons, SettingValues.FileIcons.All, SettingValues.FileIcons.Default),

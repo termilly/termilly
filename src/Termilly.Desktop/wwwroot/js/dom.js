@@ -240,8 +240,17 @@ export const TOOLBAR = '.toolbar';
 export const HOVER = ':hover';
 /** The title bar's id (index.html): the strip, in Minimal. */
 export const TITLEBAR_ID = 'titlebar';
+/** The title bar's search box (index.html). */
+export const SEARCH_BOX_ID = 'search-button';
 /** The body's attribute while the title bar is a bar over the terminals, only as wide as what's in it (js/titlebarhover.js). */
 export const FITTED_BAR = 'data-fitted-bar';
+/**
+ * How close to the window's edge a dragged title bar button docks its group there (px), whatever else is under it: the
+ * Quick bar's row in the bottom-left corner (js/quickbardrag.js), or an open form of the toolbar (js/toolbardrag.js).
+ */
+export const DOCK_BAND_PX = 16;
+/** What the title bar's buttons stand in while its logo opens them as tiles or a list (js/toolbarform.js). */
+export const TOOLS_LIST = '.titlebar-tools-list';
 /** The workspace on screen in the title bar (index.html): js/sidebar.js fills it in, Minimal makes it open the list. */
 export const CRUMB_ID = 'crumb';
 
@@ -263,16 +272,24 @@ export const SCHEDULES_BUTTON_ID = 'schedules-button';
  */
 export const barSideOf = el => /** @type {HTMLElement | null} */ (el.closest(TOOLBAR))?.dataset.side ?? DOCK_SIDE.top;
 
+/** A box on the page (page pixels). @typedef {{ left: number, right: number, top: number, bottom: number }} Box */
+
+/** Whether a point is on a box. @param {Box} box @param {number} x @param {number} y */
+export const isInside = (box, x, y) => x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
+
+/** Whether two boxes have some of the page in common. @param {Box} a @param {Box} b */
+export const overlaps = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+
 /**
  * The edge of `area` a point is nearest, if it's within `band` of it; null in the middle or outside.
- * @param {{ left: number, right: number, top: number, bottom: number }} area
+ * @param {Box} area
  * @param {number} x
  * @param {number} y
  * @param {number} band
  * @returns {string | null}
  */
 export function edgeAt(area, x, y, band) {
-  if (x < area.left || x > area.right || y < area.top || y > area.bottom) return null;
+  if (!isInside(area, x, y)) return null;
   const [side, distance] = /** @type {[string, number][]} */ ([
     [DOCK_SIDE.right, area.right - x], [DOCK_SIDE.left, x - area.left], [DOCK_SIDE.top, y - area.top], [DOCK_SIDE.bottom, area.bottom - y],
   ]).reduce((near, edge) => (edge[1] < near[1] ? edge : near));

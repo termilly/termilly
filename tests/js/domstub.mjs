@@ -6,6 +6,9 @@ import { mock } from 'node:test';
 
 // Timers the panels start must not keep the test running.
 mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+// A page's timer with no delay is due at once; the test clock's never would be, and would hold up those after it.
+const { setTimeout: mocked } = globalThis;
+globalThis.setTimeout = /** @type {any} */ ((/** @type {() => void} */ fn, ms = 0, /** @type {any[]} */ ...args) => mocked(fn, ms, ...args));
 
 /** The module a call came from, by its file name (the elements a module makes carry it). */
 const originOf = () => /** @type {string} */ (new Error().stack?.split('\n').slice(2).map(l => /\/js\/([\w-]+\.js)/.exec(l)?.[1]).find(Boolean) ?? '');
@@ -13,6 +16,12 @@ const nothing = () => {};
 /** Whether one of a menu's children is a line between its groups. @param {any} el */
 const isLine = el => el.className === 'menu-separator';
 const rect = { x: 0, y: 0, width: 0, height: 0, left: 0, top: 0, right: 0, bottom: 0 };
+
+/** An element put somewhere else is no longer where it was. @param {any} el */
+const leave = el => {
+  const among = el.parentElement?.children;
+  if (among?.includes(el)) among.splice(among.indexOf(el), 1);
+};
 
 /** Every element made, so a test can find the one a module wired. @type {any[]} */
 export const made = [];
@@ -31,7 +40,8 @@ function element(tag, origin, key = '') {
     get ownerDocument() { return globalThis.document; }, get nextElementSibling() { return null; }, get firstElementChild() { return el.children[0] ?? el.querySelector(':first-child'); }, get content() { return el.querySelector(':content'); }, get lastElementChild() { return el.querySelector(':last-child'); },
     addEventListener: (/** @type {string} */ type, /** @type {Function} */ fn) => { (listeners[type] ??= []).push(fn); },
     removeEventListener: nothing, setAttribute: (/** @type {string} */ k, /** @type {string} */ v) => { el.attrs[k] = v; }, getAttribute: (/** @type {string} */ k) => el.attrs[k] ?? null,
-    append: (/** @type {any[]} */ ...nodes) => { for (const n of nodes) if (typeof n === 'object') { n.parentElement = el; n.isConnected = el.isConnected; el.children.push(n); } },
+    append: (/** @type {any[]} */ ...nodes) => { for (const n of nodes) if (typeof n === 'object') { leave(n); n.parentElement = lenient; n.isConnected = el.isConnected; el.children.push(n); } },
+    insertBefore: (/** @type {any} */ node) => el.append(node),
     insertAdjacentHTML: nothing, focus: nothing, blur: nothing, scrollIntoView: nothing, getBoundingClientRect: () => rect, contains: () => false, closest: () => null, matches: () => false,
     querySelectorAll: () => [], getContext: () => null, remove: () => { const among = el.parentElement?.children; if (among?.includes(lenient)) among.splice(among.indexOf(lenient), 1); el.isConnected = false; el.parentElement = null; },
     querySelector: (/** @type {string} */ sel) => { if (!queried.has(sel)) { const c = element('div', origin, sel); c.parentElement = lenient; queried.set(sel, c); } return queried.get(sel); },

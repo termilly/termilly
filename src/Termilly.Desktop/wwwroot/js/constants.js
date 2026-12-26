@@ -1211,6 +1211,14 @@ export const SETTING_VALUES = Object.freeze({
     default: 'floating',
     all: Object.freeze(['floating', 'full', 'icon']),
   }),
+  toolbarForm: Object.freeze({
+    bar: 'bar',
+    tiles: 'tiles',
+    drawer: 'drawer',
+    panel: 'panel',
+    default: 'bar',
+    all: Object.freeze(['bar', 'tiles', 'drawer', 'panel']),
+  }),
   focusChatWidth: Object.freeze({
     narrow: 'narrow',
     normal: 'normal',

@@ -123,6 +123,8 @@ interface InterfaceSettings {
   hideTitleBar: boolean;
   /** How it shows then (). */
   toolbarStyle: string;
+  /** What the logo opens it as, with  (). */
+  toolbarForm: string;
   /** How wide a chat is in Focus (). */
   focusChatWidth: string;
   /** Each workspace's colour dot: in the sidebar (Normal) and on the dock's workspace button (Minimal). */

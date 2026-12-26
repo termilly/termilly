@@ -23,8 +23,15 @@ const NEEDS_ALL = ',';
 /** Within one need: any of these will do ('!terminal.gpuRendering|terminal.lowMemory'). */
 const NEEDS_ANY = '|';
 
+/** Between a setting that isn't a switch and the value it must have ('interface.toolbarStyle=icon'). */
+const NEEDS_VALUE = '=';
+
 /** @param {string} need @param {(key: string) => unknown} setting */
-const needMet = (need, setting) => (need.startsWith(NEEDS_OFF) ? !setting(need.slice(NEEDS_OFF.length)) : !!setting(need));
+function needMet(need, setting) {
+  if (need.startsWith(NEEDS_OFF)) return !setting(need.slice(NEEDS_OFF.length));
+  const [key, value] = need.split(NEEDS_VALUE);
+  return value === undefined ? !!setting(key) : setting(key) === value;
+}
 
 /**
  * Whether a row's `needs` (see row) aren't met: a switch it needs is off, or one that takes its place is on.
@@ -48,7 +55,7 @@ export function greyOut(row, off) {
  * A labelled row: title and description on the left, the control on the right (or below with `stack`).
  * `keywords` are other words the search finds it by. `needs` is a switch it depends on ("group.key", or several
  * with commas): while one is off, the row is greyed out and can't be changed. "!group.key" is a switch that takes the
- * row's place: while that one is on, the row is greyed out.
+ * row's place: while that one is on, the row is greyed out. "group.key=value" is a choice that has to be picked.
  * @param {string} label
  * @param {string} description
  * @param {string} control

@@ -33,6 +33,8 @@ test('Layout hides the title bar, and picks how it shows then', () => {
   assert.match(html, /data-setting="interface.hideTitleBar"/);
   assert.match(html, /data-needs="interface.hideTitleBar"[^>]*>\s*<span class="thp-opt-name">Toolbar style/);
   for (const style of ['floating', 'full', 'icon']) assert.match(html, new RegExp(`data-setting="interface.toolbarStyle"[^]*data-value="${style}"`));
+  assert.match(html, /data-needs="interface.hideTitleBar,interface.toolbarStyle=icon"[^>]*>\s*<span class="thp-opt-name">Toolbar shape/);
+  for (const form of ['bar', 'tiles', 'drawer', 'panel']) assert.match(html, new RegExp(`data-setting="interface.toolbarForm"[^]*data-value="${form}"`));
 });
 
 test('a slider sets a font\'s brightness in tenths, within the steps', () => {

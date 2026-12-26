@@ -3,7 +3,7 @@
 // opens right under the bar; in Minimal, which has no search box, and over another window (it would be under that
 // window's shade), it is in the search window's own top row.
 
-import { byId, find } from './dom.js';
+import { byId, find, SEARCH_BOX_ID } from './dom.js';
 import { SETTING_VALUES } from './constants.js';
 import { holdTitleBar, TITLEBAR_HOLD } from './titlebarhold.js';
 
@@ -18,7 +18,7 @@ const OTHER_WINDOW = '.modal-layer:not([hidden]):not(#palette-layer)';
 /** The search window's layer over the page. */
 export const searchLayer = byId('palette-layer');
 const layer = searchLayer;
-export const searchBox = byId('search-button');
+export const searchBox = byId(SEARCH_BOX_ID);
 export const searchField = /** @type {HTMLInputElement} */ (byId('pal-input'));
 const row = find(layer, '.pal-input');
 /** The line running along the field's bottom edge while a search waits for a pause in typing, or runs. */

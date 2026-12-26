@@ -9,7 +9,7 @@
 import { SETTING_VALUES } from '../constants.js';
 import { pictureSeg } from './controls.js';
 
-const { layout, paneNames, menuPick, tabMark, minimalButtons, toolbarStyle, focusChatWidth, fileIcons, sidebarMark, workspaceMark, cursorStyle } = SETTING_VALUES;
+const { layout, paneNames, menuPick, tabMark, minimalButtons, toolbarStyle, toolbarForm, focusChatWidth, fileIcons, sidebarMark, workspaceMark, cursorStyle } = SETTING_VALUES;
 
 /** The terminal's output, beside the sidebar and on its own. */
 const OUTPUT_BESIDE = '<path d="M30 14h34v2h-34zM30 20h24v2h-24zM30 26h30v2h-30zM30 32h18v2h-18z"/>';
@@ -32,6 +32,16 @@ const TOOLBAR_STYLE = {
   [toolbarStyle.floating]: `${SIDE_AND_OUTPUT}<path class="panel" d="M24 3h48v9h-48z"/><path class="line" d="M24.5 3.5h47v8h-47z"/><path d="M28 7h18v2h-18zM50 7h3v2h-3zM56 7h3v2h-3zM64 7h3v2h-3z"/>`,
   [toolbarStyle.icon]: `${SIDE_AND_OUTPUT}<path class="live" d="M4 4h6v6h-6z"/><path class="panel" d="M4 13h54v9h-54z"/><path class="line" d="M4.5 13.5h53v8h-53z"/><path d="M8 17h18v2h-18zM30 17h3v2h-3zM36 17h3v2h-3zM42 17h3v2h-3zM50 17h3v2h-3z"/>`,
   [toolbarStyle.full]: `${SIDE_AND_OUTPUT}<path class="panel" d="M0 0h96v10h-96z"/><path class="line" d="M0.5 10.5h95"/><path d="M36 4h24v2h-24zM74 4h3v2h-3zM80 4h3v2h-3zM88 4h3v2h-3z"/>`,
+};
+
+/** What the logo opens the toolbar as, its buttons as squares: a bar under it, tiles, a drawer in the sidebar, or the window's left edge. */
+const LOGO = '<path class="live" d="M4 4h6v6h-6z"/>';
+const TILE_ROWS = '<path d="M8 18h4v4h-4zM16 18h4v4h-4zM24 18h4v4h-4zM32 18h4v4h-4zM8 26h4v4h-4zM16 26h4v4h-4zM24 26h4v4h-4zM32 26h4v4h-4z"/>';
+const TOOLBAR_FORM = {
+  [toolbarForm.bar]: TOOLBAR_STYLE[toolbarStyle.icon],
+  [toolbarForm.tiles]: `${SIDE_AND_OUTPUT}${LOGO}<path class="panel" d="M4 13h36v22h-36z"/><path class="line" d="M4.5 13.5h35v21h-35z"/>${TILE_ROWS}`,
+  [toolbarForm.drawer]: `${SIDE_AND_OUTPUT}${LOGO}<path class="panel" d="M0 13h22v22h-22z"/><path class="line" d="M0.5 13.5h21v21h-21z"/><path d="M3 18h4v4h-4zM9 18h4v4h-4zM15 18h4v4h-4zM3 26h4v4h-4zM9 26h4v4h-4zM15 26h4v4h-4z"/>`,
+  [toolbarForm.panel]: `${SIDE_AND_OUTPUT}<path class="panel" d="M0 0h34v48h-34z"/><path class="line" d="M34.5 0.5v47"/>${LOGO}<path d="M4 16h3v3h-3zM10 16h16v2h-16zM4 23h3v3h-3zM10 23h12v2h-12zM4 30h3v3h-3zM10 30h18v2h-18zM4 37h3v3h-3zM10 37h14v2h-14z"/>`,
 };
 
 /** Two terminals side by side, and their names: a line over each, or over the one the mouse is on. */
@@ -114,6 +124,7 @@ export const PICTURES = Object.freeze({
   'interface.layout': WINDOW,
   'interface.minimalButtons': MINIMAL_BUTTONS,
   'interface.toolbarStyle': TOOLBAR_STYLE,
+  'interface.toolbarForm': TOOLBAR_FORM,
   'interface.paneNames': PANE_NAMES,
   'interface.tabMark': TAB_MARK,
   'interface.sidebarMark': SIDEBAR_MARK,
@@ -139,6 +150,13 @@ export const TOOLBAR_STYLE_PICK = Object.freeze({
   key: 'interface.toolbarStyle', label: 'Toolbar style', needs: 'interface.hideTitleBar',
   description: 'Floating and Full width show at the top edge. Workspace icon opens from the logo in the Workspaces bar.',
   options: /** @type {Array<[string, string]>} */ ([[toolbarStyle.floating, 'Floating'], [toolbarStyle.full, 'Full width'], [toolbarStyle.icon, 'Workspace icon']]),
+});
+
+/** What the logo opens the toolbar as: its name, what it does, and its choices. */
+export const TOOLBAR_FORM_PICK = Object.freeze({
+  key: 'interface.toolbarForm', label: 'Toolbar shape', needs: `${TOOLBAR_STYLE_PICK.needs},${TOOLBAR_STYLE_PICK.key}=${toolbarStyle.icon}`,
+  description: 'What a click on the logo opens, with Workspace icon.',
+  options: /** @type {Array<[string, string]>} */ ([[toolbarForm.bar, 'Bar'], [toolbarForm.tiles, 'Tiles'], [toolbarForm.drawer, 'Drawer'], [toolbarForm.panel, 'Panel']]),
 });
 
 /** How wide a chat is in Focus: its name, what it does, and its choices. */

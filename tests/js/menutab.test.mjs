@@ -82,7 +82,7 @@ function fakeElement(box, doc, { tool = false, bar = null, holds = [] } = {}) {
     getBoundingClientRect: () => box,
     offsetWidth: Math.round(box.width), offsetHeight: Math.round(box.height),
     matches: selector => tool && selector === '.tool',
-    closest: selector => (!tool ? null : selector === '.toolbar' ? {} : bar),
+    closest: selector => (!tool || selector === '.titlebar-tools-list' ? null : selector === '.toolbar' ? {} : bar),
     querySelector: selector => (holds.some(c => selector.includes(c)) ? {} : null),
     siblings: [], removed: false,
     after(node) { this.siblings.push(node); },
@@ -125,6 +125,12 @@ test("a title bar button's menu follows when the window resizes or its bar slide
   const { doc, listeners } = fakeWindow();
   let follows = 0;
   onBarMoved(doc, () => { follows += 1; });
+  // Tiles or a list of buttons scrolled under the menu; any other scroll moves no button.
+  listeners['doc:scroll']({ target: { matches: () => false } });
+  assert.equal(follows, 0);
+  listeners['doc:scroll']({ target: { matches: selector => selector === '.titlebar-tools-list' } });
+  assert.equal(follows, 1);
+  follows = 0;
   // The bar holds the open menu's button: a tab, or a card where there was no room for one.
   const dock = fakeElement(rect(0, 0, 400, 40), doc, { holds: ['.open'] });
   const other = fakeElement(rect(0, 0, 400, 40), doc);

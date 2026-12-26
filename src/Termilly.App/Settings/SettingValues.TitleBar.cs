@@ -15,4 +15,18 @@ internal static partial class SettingValues
         public const string Default = Floating;
         public static readonly IReadOnlyList<string> All = [Floating, Full, Icon];
     }
+
+    /// <summary>
+    /// What the logo opens it as (js/toolbarform.js): a bar under it, small tiles, a drawer under the Workspaces bar as
+    /// wide as the sidebar, or a panel from the window's left edge.
+    /// </summary>
+    public static class ToolbarForm
+    {
+        public const string Bar = "bar";
+        public const string Tiles = "tiles";
+        public const string Drawer = "drawer";
+        public const string Panel = "panel";
+        public const string Default = Bar;
+        public static readonly IReadOnlyList<string> All = [Bar, Tiles, Drawer, Panel];
+    }
 }

@@ -22,7 +22,8 @@ export function holdTitleBar(by, on) {
   listener(by, on);
 }
 
-export const titleBarHeld = () => holds.size > 0;
+/** Whether anything keeps it on screen, or this. @param {string} [by] one of TITLEBAR_HOLD */
+export const titleBarHeld = by => (by ? holds.has(by) : holds.size > 0);
 
 /** Calls `fn` when a hold starts or ends. @param {(by: string, on: boolean) => void} fn */
 export function onTitleBarHold(fn) {

@@ -4,7 +4,7 @@
 // for the moment opens in the window it's for: its anchor's, else the one the user is in (js/windows.js).
 
 import { hereDoc, inEachDocument } from './windows.js';
-import { barSideOf, DOCK_SIDE, SIDE } from './dom.js';
+import { barSideOf, DOCK_SIDE, SIDE, TOOLS_LIST } from './dom.js';
 import { SETTING_VALUES } from './constants.js';
 import { followsBar, hangAsTab, onBarMoved, unhangTab, watchMenuSize, WINDOW_EDGE } from './menutab.js';
 
@@ -273,10 +273,17 @@ const viewOf = el => /** @type {Window} */ (el.ownerDocument.defaultView ?? wind
 
 /**
  * A title bar button's menu follows the bar when it moves under it (js/menutab.js), a card too: it turns back into a
- * tab where there's room again.
+ * tab where there's room again. From a form's list, which scrolls under it, its submenus go with it.
  * @param {Document} doc the window the bar moved in
  */
-const followBar = doc => { for (const { el, anchorEl } of stack) if (el.ownerDocument === doc && followsBar(anchorEl)) placeAgain(el); };
+function followBar(doc) {
+  let inList = false;
+  for (const { el, anchorEl } of stack) {
+    if (el.ownerDocument !== doc) continue;
+    if (inList || followsBar(anchorEl)) placeAgain(el);
+    inList ||= !!anchorEl?.closest(TOOLS_LIST);
+  }
+}
 
 inEachDocument(doc => {
   onBarMoved(doc, () => followBar(doc));
