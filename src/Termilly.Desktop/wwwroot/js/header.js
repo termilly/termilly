@@ -88,7 +88,7 @@ function wireHeader(tab, header) {
   });
   // The same menu as a right-click on the header.
   if (!tab.team) wireTitleMenu(header, TITLE, title => openTabMenu(tab, title));
-  wirePins(find(header, PINS), () => (tab.team ? viewEntries(tab) : tabMenuEntries(tab)));
+  wirePins(find(header, PINS), tab.team ? null : PIN_PLACE.terminal, () => (tab.team ? viewEntries(tab) : tabMenuEntries(tab)));
   click('.close-btn', () => closeByHand(tab));
   click(BROADCAST_TOGGLE, () => toggleReceiver(tab));
   click(TASKS_CHIP, () => openTaskViewer(tab));

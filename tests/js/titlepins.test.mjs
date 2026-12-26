@@ -4,7 +4,7 @@
 // Run with: node --test tests/js/titlepins.test.mjs
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { menuLabels, closeMenus } from './domstub.mjs';
+import { menuLabels, clickMenuRow, closeMenus } from './domstub.mjs';
 
 const js = '../../src/Termilly.Desktop/wwwroot/js';
 const { state } = await import(`${js}/store.js`);
@@ -12,9 +12,10 @@ const { ICONS } = await import(`${js}/ui.js`);
 const { closeAll, SEPARATOR } = await import(`${js}/popups.js`);
 const { openTabMenu, tabMenuEntries } = await import(`${js}/tabmenu.js`);
 const { buildHeader } = await import(`${js}/header.js`);
-const { withPins, drawPins, PIN_PLACE, PINS } = await import(`${js}/titlepins.js`);
+const { withPins, drawPins, wirePins, PIN_PLACE, PINS } = await import(`${js}/titlepins.js`);
 
 const TITLE = '.pane-title';
+const UNPIN = 'Unpin from the title bar';
 let tabs = 0;
 
 function terminal(over = {}) {
@@ -46,6 +47,20 @@ function clickPin(tab, id) {
   const button = { dataset: { pin: id }, classList: { contains: c => classes.has(c), add: c => classes.add(c), remove: c => classes.delete(c) }, contains: () => false, matches: () => false, nodeType: 1, ownerDocument: globalThis.document, closest: () => null, getBoundingClientRect: () => ({ x: 0, y: 0, width: 0, height: 0, left: 0, top: 0, right: 0, bottom: 0 }), isConnected: true };
   tab.view.header.querySelector(PINS).dispatch('click', { target: { closest: () => button } });
   return button;
+}
+
+/** Right-clicks a pinned button; the click goes on to the title bar unless it's stopped. Says whether the browser's menu is kept away. */
+function rightClickPin(pins, id, bar) {
+  let stopped = false;
+  let prevented = false;
+  const button = { dataset: { pin: id } };
+  const e = {
+    target: { closest: sel => (sel === '[data-pin]' ? button : null) }, clientX: 5, clientY: 5,
+    stopPropagation: () => { stopped = true; }, preventDefault: () => { prevented = true; },
+  };
+  pins.dispatch('contextmenu', e);
+  if (!stopped) bar?.dispatch('contextmenu', e);
+  return prevented;
 }
 
 beforeEach(() => {
@@ -84,7 +99,7 @@ test('an entry pinned shows on every terminal, in the order pinned, and goes whe
   pinOf('hide').toggle();
   pinOf('rename').toggle();
   assert.deepEqual([pinned(one), pinned(two)], [['hide', 'rename'], ['hide', 'rename']]);
-  assert.equal(pinOf('hide').label(), 'Unpin from the title bar');
+  assert.equal(pinOf('hide').label(), UNPIN);
   pinOf('hide').toggle();
   assert.deepEqual([pinned(one), pinned(two)], [['rename'], ['rename']]);
   assert.equal(pinOf('hide').label(), 'Pin to the title bar');
@@ -140,4 +155,42 @@ test('a team member\'s bar has its view, whatever is pinned', () => {
   pinOf('hide').toggle();
   const agent = { kind: 'claude', state: 'working', source: 'hooks', at: Date.now() };
   assert.deepEqual(pinned(terminal({ team: { run: 'r1' }, agent, interactive: 'claude' })), ['view']);
+});
+
+test('a right-click on a pinned button offers only Unpin, which takes that pin off every terminal', () => {
+  const [one, two] = [terminal(), terminal()];
+  pinOf('hide').toggle();
+  pinOf('rename').toggle();
+  const { header } = one.view;
+  assert.equal(rightClickPin(header.querySelector(PINS), 'hide', header), true);
+  assert.deepEqual(menuLabels(), [UNPIN]);
+  clickMenuRow(UNPIN);
+  assert.deepEqual([pinned(one), pinned(two)], [['rename'], ['rename']]);
+  assert.deepEqual(menuLabels(), []);
+});
+
+test('a right-click elsewhere on the title bar, between the pinned buttons too, still opens the terminal\'s menu', () => {
+  const { header } = terminal().view;
+  const beside = { target: { closest: () => null }, clientX: 5, clientY: 5 };
+  header.querySelector(PINS).dispatch('contextmenu', beside);
+  assert.deepEqual(menuLabels(), []);
+  header.dispatch('contextmenu', beside);
+  assert.ok(menuLabels().includes('Rename'));
+});
+
+test('a right-click on a button of To do\'s title bar unpins it there, not from the terminals', () => {
+  for (const place of Object.values(PIN_PLACE)) withPins(place, [{ id: 'detach', label: 'Detach' }])[0].pin.toggle();
+  const pins = globalThis.document.createElement('span');
+  wirePins(pins, PIN_PLACE.todo, () => []);
+  rightClickPin(pins, 'detach');
+  clickMenuRow(UNPIN);
+  assert.deepEqual(state.paneBar.pins, { terminal: ['detach'], todo: [] });
+});
+
+test('a right-click on a team member\'s view button opens no menu, also with the view pinned elsewhere', () => {
+  pinOf('view').toggle();
+  const agent = { kind: 'claude', state: 'working', source: 'hooks', at: Date.now() };
+  const { header } = terminal({ team: { run: 'r1' }, agent, interactive: 'claude' }).view;
+  assert.equal(rightClickPin(header.querySelector(PINS), 'view', header), true);
+  assert.deepEqual(menuLabels(), []);
 });
