@@ -32,7 +32,7 @@
 .sb-zoom .sb-item { padding: 0 4px; }
 .sb-zoom .zoom-value { justify-content: center; min-width: 38px; }
 .sb-item { display: inline-flex; flex: none; align-items: center; gap: 5px; height: 18px; padding: 0 6px; border-radius: 4px; color: var(--muted); }
-button.sb-item:hover, button.sb-item.open { background: var(--hover); color: var(--text); }
+button.sb-item:is(:hover, .open, [aria-expanded="true"]) { background: var(--hover); color: var(--text); }
 /* The model, as the terminal's title (.pane-title): bright only in the terminal in use. */
 .sb-item b { font-weight: var(--weight-strong); }
 .pane.focused .sb-model b { color: var(--text); }

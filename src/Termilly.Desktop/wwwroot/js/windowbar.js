@@ -1,11 +1,11 @@
 // @ts-check
 // The window's status bar, under everything (Settings › Terminal › Status bar): what every terminal's bar used to
-// repeat, said once. Termilly's logo (a menu: Settings, the website's pages, the update check), its version, how many
+// repeat, said once. Termilly's logo (its menu, js/appmenu.js, or the toolbar with Toolbar style: Workspace icon), its version, how many
 // agents work and wait for you, each agent's plan limits (the account signed in on this PC), and on the right the
 // clones under way (js/clonebar.js), the repository and branch of the workspace on screen, which opens the branch picker, then the app's zoom between - and +.
 // A terminal's own bar (statusbar.js) keeps what is its own.
 
-import { state, on, emit, runningAgent, isRemote, EVENTS } from './store.js';
+import { state, on, runningAgent, isRemote, EVENTS } from './store.js';
 import { planItemsHtml, sessionShown, openUsage } from './claudeusage.js';
 import { planLimits } from './plan.js';
 import { shownWindowRepo } from './worktreeplace.js';
@@ -14,56 +14,22 @@ import { repoHtml, branchHtml, aheadBehindHtml, folderName, BRANCH_ITEM } from '
 import { windowCounts } from './windowcounts.js';
 import { watchNotes } from './inbox.js';
 import { agentKind } from './agentkinds.js';
-import { onUpdateStatus, updateStatus, checkForUpdatesAloud, placeUpdateNotice } from './update.js';
-import { APP_LOGO } from './applogo.js';
-import { APP_MENU, APP_COMMAND } from './appmenurules.js';
-import { showMenu } from './popups.js';
-import { giftStar } from './giftstar.js';
-import { send } from './host.js';
-import { PAGE } from './protocol.js';
-import { escapeHtml, badgeHtml, ICONS } from './ui.js';
-import { byId, setHtmlIfChanged, targetOf, SIDE } from './dom.js';
+import { onUpdateStatus, updateStatus, placeUpdateNotice } from './update.js';
+import { statusBarLogo } from './titlebaricon.js';
+import { openAppMenu } from './appmenu.js';
+import { opensFromStatusBar } from './toolbarstyle.js';
+import { escapeHtml, badgeHtml } from './ui.js';
+import { byId, setHtmlIfChanged, targetOf, SIDE, WINDOW_BAR_ID } from './dom.js';
 import { AGENT_KIND } from './constants.js';
 import { windowBarShown } from './statusbarrules.js';
 import { zoomStepsHtml, zoomOf } from './zoomrules.js';
 import { ZOOM_CONTROLS } from './zoomsteps.js';
 import { windowClonesHtml, openCloneList, CLONES_ITEM } from './clonebar.js';
 
-const bar = byId('window-statusbar');
+const bar = byId(WINDOW_BAR_ID);
 
-/** The bar's items the new version's notice follows: the running version, else the logo's button. */
+/** The item the new version's notice follows: the running version, else the logo. */
 const VERSION_ITEM = '.sb-version';
-const APP_BUTTON_ITEM = '.sb-app';
-
-/** What the logo's button is called (data-sb), for the click that opens Termilly's menu. */
-const APP_ITEM = 'app';
-
-const APP_BUTTON = `<button class="sb-item sb-app" data-sb="${APP_ITEM}" title="Termilly">${APP_LOGO}</button>`;
-
-/** What a row of the menu does in the app. @type {Record<string, () => void>} */
-const APP_RUNS = {
-  [APP_COMMAND.settings]: () => emit(EVENTS.openSettings),
-  [APP_COMMAND.star]: giftStar,
-  [APP_COMMAND.update]: checkForUpdatesAloud,
-};
-
-/**
- * A row of the menu as showMenu takes it: a submenu, what it does in the app, or the page it opens.
- * @param {import('./appmenurules.js').AppMenuRow} row
- * @returns {import('./popups.js').MenuItem}
- */
-const appMenuItem = row => ({
-  label: row.label,
-  icon: /** @type {Record<string, string>} */ (ICONS)[row.icon],
-  ...(row.rows
-    ? { submenu: () => (row.rows ?? []).map(appMenuItem) }
-    : { action: row.command ? APP_RUNS[row.command] : () => send(PAGE.openUrl, { url: row.url }) }),
-});
-
-/** @param {HTMLElement} anchor the logo's button */
-function openAppMenu(anchor) {
-  showMenu(APP_MENU.map(appMenuItem), anchor, { side: SIDE.above });
-}
 
 /** The agents whose plan limits the bar shows, in this order. */
 const LIMIT_AGENTS = [AGENT_KIND.claude, AGENT_KIND.codex];
@@ -114,19 +80,23 @@ function update() {
   if (bar.hidden) return void placeUpdateNotice(null);
   const version = updateStatus.current;
   const { repo, base } = shownWindowRepo();
-  setHtmlIfChanged(bar, APP_BUTTON + (version ? `<span class="sb-item sb-version" title="${escapeHtml(`Termilly ${version}`)}">${escapeHtml(version)}</span>` : '')
+  setHtmlIfChanged(bar, (version ? `<span class="sb-item sb-version" title="${escapeHtml(`Termilly ${version}`)}">${escapeHtml(version)}</span>` : '')
     + countsHtml() + LIMIT_AGENTS.map(limitsHtml).join('')
     + `<span class="sb-fill"></span>${windowClonesHtml()}${repo ? (base ? worktreeHtml(repo, base) : repoHtml(repo)) : ''}${zoomHtml()}`);
+  // The same logo all along: it knows whether the toolbar it opens is open.
+  if (bar.firstElementChild !== statusBarLogo) bar.prepend(statusBarLogo);
   // The keyboard stays on the zoom button it was on, drawn anew with the new percentage: Enter goes on stepping.
   if (inUse && !zoomControlInUse()) /** @type {HTMLElement | null} */ (bar.querySelector(inUse))?.focus();
   // The new version's notice follows the running version (or the logo, until the version is known).
-  placeUpdateNotice(bar.querySelector(VERSION_ITEM) ?? bar.querySelector(APP_BUTTON_ITEM));
+  placeUpdateNotice(bar.querySelector(VERSION_ITEM) ?? statusBarLogo);
 }
+
+// In Toolbar style: Workspace icon it opens the toolbar instead (js/titlebarhover.js), which has the menu in it.
+statusBarLogo.addEventListener('click', () => { if (!opensFromStatusBar()) openAppMenu(statusBarLogo, SIDE.above); });
 
 bar.addEventListener('click', e => {
   const item = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-sb]'));
   if (!item) return;
-  if (item.dataset.sb === APP_ITEM) return void openAppMenu(item);
   if (item.dataset.sb === BRANCH_ITEM) return void openBranchPicker(null, item, shownRepo());
   if (item.dataset.sb === CLONES_ITEM) return void openCloneList(item);
   const kind = /** @type {HTMLElement | null} */ (item.closest('[data-kind]'))?.dataset.kind;

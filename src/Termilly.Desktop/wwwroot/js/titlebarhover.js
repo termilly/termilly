@@ -2,14 +2,13 @@
 // Settings › Appearance › Layout › Hide the title bar (Normal only): the title bar takes no room, and is a bar in the
 // middle, or the whole title bar (Toolbar style), over the terminals, while the mouse is at the window's top edge. Hidden,
 // it is a short line there, amber while a terminal needs you, as Minimal's dock is (js/dock.js). In the third style the
-// logo in the sidebar stands for it, and a click on that opens it (js/titlebaricon.js). It also stays while something in it is in use (js/titlebarhold.js, an open menu).
+// logo on the status bar or in the sidebar stands for it, and a click on that opens it (js/titlebaricon.js). It also stays while something in it is in use (js/titlebarhold.js, an open menu).
 
 import { state, on, EVENTS } from './store.js';
 import { anyOpen, onAnchoring } from './popups.js';
 import { needsYou } from './dock.js';
-import { isMinimal } from './panebar.js';
 import { canFocus } from './panelplaces.js';
-import { byId, targetOf, refreshDockedPanels, TITLEBAR_ID, SIDEBAR_ID, isWidthReached, FITTED_BAR, DOCK_SIDE, HOVER } from './dom.js';
+import { byId, targetOf, refreshDockedPanels, TITLEBAR_ID, SIDEBAR_ID, WINDOW_BAR_ID, isWidthReached, FITTED_BAR, DOCK_SIDE, HOVER } from './dom.js';
 import { edgeLine, markNeeds } from './edgeline.js';
 import { scheduleFit } from './terminals.js';
 import { titleBarHeld, onTitleBarHold, TITLEBAR_HOLD } from './titlebarhold.js';
@@ -17,6 +16,9 @@ import { mac, send } from './host.js';
 import { MAC_LIGHTS } from './macwindow.js';
 import { onTitleBarIcon, inTitleBarIcon, focusTitleBarIcon, markTitleBarIcon, openUnderIcon, leaveIcon } from './titlebaricon.js';
 import { formNow, standAs, readyForm } from './toolbarform.js';
+import { styleNow, titleBarHides as hides, opensFromLogo as underIcon, opensFromStatusBar } from './toolbarstyle.js';
+import { setLastGroup } from './toolbar.js';
+import { appTools } from './appmenu.js';
 import { onDragEnded } from './toolbardrag.js';
 import { PAGE } from './protocol.js';
 import { SETTING_VALUES, WINDOW_ACTION } from './constants.js';
@@ -52,12 +54,6 @@ let hideTimer = 0;
 /** What macOS was last told of its traffic lights, which are the system's and not on the page. */
 let lightsTold = '';
 
-/** How it shows while it hides itself: SETTING_VALUES.toolbarStyle. */
-const styleNow = () => state.settings.interface.toolbarStyle ?? toolbarStyle.default;
-const underIcon = () => hides() && styleNow() === toolbarStyle.icon;
-
-const hides = () => !isMinimal() && !!state.settings.interface.hideTitleBar;
-
 function draw() {
   if (!underIcon()) opened = false;
   const now = !hides() ? undefined : near || titleBarHeld() ? TITLEBAR.down : TITLEBAR.up;
@@ -73,6 +69,7 @@ function draw() {
   body.toggleAttribute(FITTED_BAR, !!now && styleNow() !== toolbarStyle.full);
   // Another form while it's off the screen (a broadcast's bar): that comes from its own place, not from the last one's.
   const changed = standAs(form);
+  setLastGroup(opensFromStatusBar() ? appTools : null);
   if (changed && now === TITLEBAR.down) body.classList.add(AT_ONCE);
   if (opening || changed) readyForm(form);
   if (underIcon()) openUnderIcon(now === TITLEBAR.down, form);
@@ -184,10 +181,10 @@ function used() {
   hideSoon();
 }
 titlebar.addEventListener('click', e => { if (targetOf(e).closest(BUTTON)) used(); });
-// A drag's click never comes. A form goes at once when it's over the group just docked; the bar stays, as small as it is.
+// A drag's click never comes. It goes at once when it's over the group just docked; else the bar stays, as small as it is.
 onDragEnded(isCovered => {
-  if (!body.dataset.toolbarForm) return;
   if (isCovered) close();
+  else if (!body.dataset.toolbarForm) return;
   else used();
 });
 // Before the terminal hears it, where Esc would stop an agent. A menu or the search over the bar has its own Esc.
@@ -215,6 +212,10 @@ if (mac) {
   new ResizeObserver(placeLights).observe(titlebar);
   window.addEventListener('resize', placeLights);
 }
+
+// The status bar came or went, or the window's height changed: what opens from its logo is placed against it.
+new ResizeObserver(() => { if (underIcon()) draw(); }).observe(byId(WINDOW_BAR_ID));
+window.addEventListener('resize', () => { if (opensFromStatusBar() && body.dataset.titlebar === TITLEBAR.down) draw(); });
 
 /** Applies the saved setting (main.js, after the layout). */
 export function initTitleBarHover() {

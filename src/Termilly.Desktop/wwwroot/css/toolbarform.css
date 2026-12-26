@@ -1,5 +1,5 @@
-/* Toolbar shape (js/toolbarform.js): the hidden title bar opened from Termilly's logo as tiles under it, a drawer under
-   the Workspaces bar or a panel from the window's left edge (research/mockups/workspace-icon-menu, B, D and E). Each is
+/* Toolbar shape (js/toolbarform.js): the hidden title bar opened from Termilly's logo as tiles by it, a drawer in
+   the sidebar or a panel from the window's left edge (research/mockups/workspace-icon-menu, B, D and E). Each is
    the title bar itself, its parts in one column: the search box, the buttons' list and a foot row with the window's
    buttons. As a bar it is css/titlebarhover.css's alone. */
 
@@ -47,6 +47,17 @@ body[data-toolbar-form="drawer"]:not([data-sidebar="open"]) #titlebar { border-w
 
 body[data-toolbar-form="panel"] { --form-away: translateX(-100%); }
 body[data-toolbar-form="panel"] #titlebar { bottom: 0; max-height: none; border-width: 0 1px 0 0; border-radius: 0; }
+
+/* From the status bar's logo each comes up: the tiles out of the logo's middle, 11px in and 9px down its 18px, over the
+   8px between them; the drawer from the sidebar's foot, round as that is; the panel ends at the status bar. */
+body[data-toolbar-from="statusbar"][data-toolbar-form] #titlebar { max-height: calc(100vh - var(--bar-bottom, 0px) - 8px); }
+body[data-toolbar-from="statusbar"][data-toolbar-form="tiles"] #titlebar { transform-origin: 15px calc(100% + 17px); }
+body[data-toolbar-from="statusbar"][data-toolbar-form="drawer"] { --form-away: translateY(100%); }
+body[data-toolbar-from="statusbar"][data-toolbar-form="drawer"] #titlebar { border-width: 1px 0 0; }
+body[data-toolbar-from="statusbar"][data-toolbar-form="drawer"]:not([data-panels="joined"]) #titlebar { border-radius: 0 0 calc(var(--radius) - 1px) calc(var(--radius) - 1px); }
+body[data-toolbar-from="statusbar"][data-toolbar-form="drawer"][data-titlebar="up"] #titlebar { clip-path: inset(0 0 100%); }
+body[data-toolbar-from="statusbar"][data-toolbar-form="drawer"]:not([data-sidebar="open"]) #titlebar { border-width: 1px; border-radius: 12px; }
+body[data-toolbar-from="statusbar"][data-toolbar-form="panel"] #titlebar { top: 0; bottom: var(--bar-bottom, 0px); max-height: none; }
 
 body.titlebar-now[data-toolbar-form] #titlebar { transition: none; }
 @media (prefers-reduced-motion: reduce) { body[data-toolbar-form] #titlebar, body[data-toolbar-form][data-titlebar="up"] #titlebar { transition: none; } }
@@ -108,14 +119,17 @@ body:is([data-toolbar-form="tiles"], [data-toolbar-form="drawer"]) .titlebar-too
 body[data-toolbar-form="panel"] .titlebar-tools-list .tool { gap: 10px; justify-content: flex-start; padding: 0 8px; }
 body[data-toolbar-form="panel"] .titlebar-tools-list .tool::before { font-size: var(--title-size); }
 body[data-toolbar-form="panel"] .titlebar-tools-list .tool::after { content: attr(data-keys); order: 3; margin-left: auto; color: var(--faint); font-size: var(--detail-size); white-space: nowrap; }
+/* An arrow at the end of the one that opens a menu. */
+body[data-toolbar-form="panel"] .app-tools .tool::after { display: none; }
+body[data-toolbar-form="panel"] .app-tools .sb-logo + svg { display: block; order: 3; width: 12px; height: 12px; margin-left: auto; }
 body[data-toolbar-form="panel"] .titlebar-tools-list .tool-count { position: static; order: 2; }
 
 /* ---- The panel's logo ---- */
 
-/* Over the one in the sidebar, in the same place; the search box starts 10px under it. */
-body[data-toolbar-style="icon"] #titlebar > .titlebar-icon { display: none; }
-body[data-toolbar-form="panel"] #titlebar > .titlebar-icon { position: absolute; top: var(--logo-top, 8px); left: var(--logo-left, 14px); display: grid; }
-body[data-toolbar-form="panel"] #titlebar { grid-template-rows: [head] calc(var(--logo-top, 8px) + 34px) [search] auto [notice] auto [tools] minmax(0, 1fr) [foot] auto; padding-top: 0; }
+/* Over the one in the sidebar, in the same place; the search box starts 10px under it. The status bar's isn't covered. */
+body[data-toolbar-from="sidebar"] #titlebar > .titlebar-icon { display: none; }
+body[data-toolbar-from="sidebar"][data-toolbar-form="panel"] #titlebar > .titlebar-icon { position: absolute; top: var(--logo-top, 8px); left: var(--logo-left, 14px); display: grid; }
+body[data-toolbar-from="sidebar"][data-toolbar-form="panel"] #titlebar { grid-template-rows: [head] calc(var(--logo-top, 8px) + 34px) [search] auto [notice] auto [tools] minmax(0, 1fr) [foot] auto; padding-top: 0; }
 
 /* ---- macOS ---- */
 
@@ -129,20 +143,24 @@ body[data-toolbar-form="panel"] #titlebar { grid-template-rows: [head] calc(var(
 :root[data-os="mac"] body[data-toolbar-form] #titlebar::after,
 :root[data-os="mac"] body[data-toolbar-form]:not([data-sidebar="open"]) #titlebar .crumb { margin-bottom: 8px; }
 /* On the logo's line in the panel, after it. */
-:root[data-os="mac"] body[data-toolbar-form="panel"] #titlebar :is(.mac-lights, .titlebar-grip, .crumb),
-:root[data-os="mac"] body[data-toolbar-form="panel"] #titlebar::after { align-self: start; height: 24px; line-height: 24px; }
-:root[data-os="mac"] body[data-toolbar-form="panel"] #titlebar { --form-end-top: var(--logo-top, 8px); }
-:root[data-os="mac"] body[data-toolbar-form="panel"] #titlebar .mac-lights { margin: var(--form-end-top) 10px 0 calc(var(--logo-left, 14px) + 24px); }
+:root[data-os="mac"] body[data-toolbar-from="sidebar"][data-toolbar-form="panel"] #titlebar :is(.mac-lights, .titlebar-grip, .crumb),
+:root[data-os="mac"] body[data-toolbar-from="sidebar"][data-toolbar-form="panel"] #titlebar::after { align-self: start; height: 24px; line-height: 24px; }
+:root[data-os="mac"] body[data-toolbar-from="sidebar"][data-toolbar-form="panel"] #titlebar { --form-end-top: var(--logo-top, 8px); }
+:root[data-os="mac"] body[data-toolbar-from="sidebar"][data-toolbar-form="panel"] #titlebar .mac-lights { margin: var(--form-end-top) 10px 0 calc(var(--logo-left, 14px) + 24px); }
 
 /* ---- The search from a form ---- */
 
-/* What it finds is beside the form, level with it; with no room for that, under the search box. */
+/* What it finds is beside the form, level with it (from the status bar, with its foot); with no room for that, under the search box. */
 body[data-toolbar-form] .palette-layer.under-bar { --beside: calc(var(--bar-left, 0px) + var(--bar-width) + 8px); place-items: start; padding: max(var(--bar-top, 0px), 8px) 0 0 var(--beside); }
 body[data-toolbar-form] .under-bar .palette { width: min(1240px, calc(100vw - var(--beside) - 8px)); max-height: calc(100vh - max(var(--bar-top, 0px), 8px) - 8px); }
+@media (min-width: 1001px) {
+  body[data-toolbar-from="statusbar"]:is([data-toolbar-form="tiles"], [data-toolbar-form="drawer"]) .palette-layer.under-bar { place-items: end start; padding: 0 0 var(--bar-bottom, 0px) var(--beside); }
+  body[data-toolbar-from="statusbar"]:is([data-toolbar-form="tiles"], [data-toolbar-form="drawer"]) .under-bar .palette { max-height: calc(100vh - var(--bar-bottom, 0px) - 8px); }
+}
 @media (max-width: 1000px) {
   body[data-toolbar-form] { --form-head: 0px; }
-  body[data-toolbar-form="panel"] { --form-head: calc(var(--logo-top, 8px) + 34px - var(--form-pad)); }
-  :root[data-os="mac"] body:is([data-toolbar-form="tiles"], [data-toolbar-form="drawer"]) { --form-head: 32px; }
+  body[data-toolbar-from="sidebar"][data-toolbar-form="panel"] { --form-head: calc(var(--logo-top, 8px) + 34px - var(--form-pad)); }
+  :root[data-os="mac"] body:is([data-toolbar-form="tiles"], [data-toolbar-form="drawer"], [data-toolbar-from="statusbar"]) { --form-head: 32px; }
   body[data-toolbar-form] .palette-layer.under-bar { --beside: 8px; --under-box: calc(var(--bar-top, 0px) + var(--form-head) + var(--form-pad) + 34px); padding-top: var(--under-box); }
   body[data-toolbar-form] .under-bar .palette { max-height: calc(100vh - var(--under-box) - 8px); }
 }

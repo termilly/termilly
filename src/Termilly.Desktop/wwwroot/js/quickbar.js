@@ -9,7 +9,7 @@
 import { state, persist, on, EVENTS, wsById, QUICK_KIND } from './store.js';
 import { showMenu, openFrom, SEPARATOR, SIDE, HINT_CHECK } from './popups.js';
 import { escapeHtml, badgeHtml, ICONS } from './ui.js';
-import { byId, targetOf } from './dom.js';
+import { byId, targetOf, APP_TOOLS, TOOLBAR } from './dom.js';
 import { newTab } from './panes.js';
 import { openPalette, PALETTE_VIEW } from './palette.js';
 import { workspaceSwatch } from './workspacelist.js';
@@ -55,8 +55,8 @@ let slot = null;
 
 // ---- The title bar's buttons ----
 
-/** The title bar's buttons, wherever their groups are docked. */
-export const titleBarButtons = () => [.../** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('.toolbar > .tool'))];
+/** The title bar's buttons, wherever their groups are docked. Not Termilly's own menu, which isn't always there to pin. */
+export const titleBarButtons = () => [.../** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(`${TOOLBAR}:not(.${APP_TOOLS}) > .tool`))];
 
 /** A title bar button's key: its id, or its command (the splits have no id). @param {HTMLElement} el */
 export const toolKey = el => el.id || (el.dataset.command ? COMMAND_KEY + el.dataset.command : '');

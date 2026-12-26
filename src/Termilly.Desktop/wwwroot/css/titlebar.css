@@ -84,7 +84,11 @@ body:not([data-sidebar="open"]) .crumb { opacity: 1; transform: none; }
   background: var(--border-strong);
 }
 /* The groups (js/toolbar.js) side by side: a divider between New terminal with the splits and the rest. */
-:is(.tool-group + .toolbar:not(.tool-group), .toolbar:not(.tool-group) + .tool-group)::before { content: ""; flex: none; align-self: center; width: var(--hairline); height: 18px; margin: 0 6px 0 8px; background: var(--border-strong); }
+:is(.tool-group + .toolbar:not(.tool-group), .toolbar:not(.tool-group) + .tool-group, .toolbar + .app-tools)::before { content: ""; flex: none; align-self: center; width: var(--hairline); height: 18px; margin: 0 6px 0 8px; background: var(--border-strong); }
+
+/* Termilly's own menu, last (js/appmenu.js). Its arrow shows only in the panel (toolbarform.css). */
+.app-tools .sb-logo { stroke: none; }
+.app-tools .sb-logo + svg { display: none; }
 
 /* The title bar's buttons docked on another edge of the window (js/toolbar.js): a strip of their own there, beside the
    sidebar and the terminals or under them. They slide along it (a transform, so the layout doesn't move). */

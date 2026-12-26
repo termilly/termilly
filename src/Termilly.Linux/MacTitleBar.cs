@@ -273,13 +273,15 @@ internal static class MacTitleBar
 
     private static void SetFrames(IntPtr window, IntPtr container, double titleBarHeight)
     {
-        // The lights stand in the middle of their bar, so for a floating one it's twice as tall as their middle is low.
+        // The lights stand in the middle of their bar, which for a floating one goes down to them: near the window's
+        // bottom (opened from the status bar) a bar from the top would lie over the whole window.
         var floats = Floating.TryGetValue(window, out var place);
-        var height = Math.Round((floats ? place.Middle * 2 : titleBarHeight) * _zoom());
+        var height = Math.Round((floats ? Math.Min(place.Middle * 2, titleBarHeight) : titleBarHeight) * _zoom());
+        var top = floats ? Math.Round(place.Middle * _zoom() - height / 2) : 0;
         var left = floats ? Math.Round(place.Left * _zoom()) : LightsLeft;
         var windowFrame = SendRect(window, Cocoa.Frame);
         var bar = SendRect(container, Cocoa.Frame);
-        SetViewFrame(container, bar with { Y = windowFrame.Height - height, Height = height });
+        SetViewFrame(container, bar with { Y = windowFrame.Height - top - height, Height = height });
         foreach (var kind in Lights)
         {
             var light = Send(window, Cocoa.StandardWindowButton, (IntPtr)kind);

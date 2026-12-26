@@ -4,7 +4,7 @@
 import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { made } from './domstub.mjs';
-import { boxOf, formOrder, groups, hold, inForm, isOpen, kept, openFromLogo, screen, setUp, state, WINDOW } from './dragpage.mjs';
+import { boxOf, formOrder, groups, hold, inForm, isOpen, kept, openFromLogo, openFromStatusBar, screen, setUp, state, WINDOW } from './dragpage.mjs';
 
 const PANEL = { toolbarForm: 'panel' }, TILES = { toolbarForm: 'tiles' }, DRAWER = { toolbarForm: 'drawer' };
 const panelBox = boxOf(0, 0, 280, WINDOW.height);
@@ -196,4 +196,22 @@ test('a form has the groups left of the search box first, then by place, then in
   assert.deepEqual(formOrder().map((/** @type {any} */ g) => g === terminal), [true, false]);
   setUp(TILES, { terminal: { side: 'top', beside: 'right', at: 0.5 }, main: { side: 'top', beside: 'right', at: 0.5 }, order });
   assert.deepEqual(formOrder().map((/** @type {any} */ g) => g === main), [true, false]);
+});
+
+test('in the bar the status bar’s logo opens, a small drag stays in the bar; at the window’s edge it docks', () => {
+  for (const [to, side] of /** @type {[number[], string][]} */ ([[[900, 745], 'top'], [[900, 796], 'bottom'], [RIGHT, 'right']])) {
+    setUp({ windowStatusBar: true });
+    screen.form = () => boxOf(10, 734, 800, 38);
+    hold(groups.main, 0, { press: [700, 750] }).along([to[0] === 900 ? 780 : to[0], to[1]]);
+    assert.equal(kept().main.side, side, to.join());
+  }
+});
+
+test('a group docked under the bar the status bar’s logo opens closes that bar', () => {
+  setUp({ windowStatusBar: true });
+  screen.form = () => boxOf(10, 734, 1100, 60);
+  openFromStatusBar();
+  assert.equal(isOpen(), true);
+  hold(groups.main, 0).along([780, 796]);
+  assert.deepEqual([kept().main.side, isOpen()], ['bottom', false]);
 });

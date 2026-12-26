@@ -112,28 +112,43 @@ let host = null;
 const hosts = { dock: /** @type {ToolbarHost | null} */ (null), strip: /** @type {ToolbarHost | null} */ (null) };
 
 /**
- * What the groups of the top edge stand in instead of the title bar's two ends, and the edge their menus open away from:
- * the list of a form the logo opens (js/toolbarform.js). A group docked on another edge stays there.
- * @type {ToolbarHost | null}
+ * What the groups of the top edge stand in instead of the title bar's two ends (null: those), and the edge their menus
+ * open away from: the list of a form the logo opens (js/toolbarform.js), or the title bar at the window's bottom. A group
+ * docked on another edge stays there.
+ * @typedef {{ el: HTMLElement | null, side: string }} TopHome
  */
+/** @type {TopHome | null} */
 let topHome = null;
+
+/** The group after all others in the title bar or its form, which never docks elsewhere (js/appmenu.js), or null. @type {HTMLElement | null} */
+let lastGroup = null;
 
 /** Whether they have a place of their own, which moves them itself. */
 export const isHosted = () => !!host;
 
 /** Whether a form the logo opens has the groups of the top edge. */
-export const hasForm = () => !!topHome;
+export const hasForm = () => !!topHome?.el;
 
-/** Whether a group is in that form's list. @param {Bar} b */
-export const isInForm = b => !!topHome && b.el.parentElement === topHome.el;
+/** Whether a group is in that form's list, or in the bar at the window's bottom. @param {Bar} b */
+export const isInForm = b => !!topHome && (topHome.el ? [topHome.el] : [home, leftHome]).some(el => b.el.parentElement === el);
 
-/** The form's box on the screen now, or null without one. */
+/** The box on the screen now of that form, or of the bar at the window's bottom; null without them. */
 export const formBox = () => (topHome ? /** @type {HTMLElement} */ (leftHome.parentElement).getBoundingClientRect() : null);
 
-/** @param {ToolbarHost | null} to null: the title bar's ends again */
+/** @param {TopHome | null} to null: the title bar's ends again, at the window's top */
 export function setTopHome(to) {
   if (topHome?.el === to?.el && topHome?.side === to?.side) return;
   topHome = to;
+  if (host) return;
+  put();
+  slide();
+}
+
+/** @param {HTMLElement | null} el null: none any more */
+export function setLastGroup(el) {
+  if (lastGroup === el) return;
+  lastGroup?.remove();
+  lastGroup = el;
   if (host) return;
   put();
   slide();
@@ -151,7 +166,7 @@ const placedInForm = group => [BESIDE.left, BESIDE.right].flatMap(beside => plac
  */
 function parentFor(p) {
   if (p.side !== DOCK_SIDE.top) return strips[p.side];
-  if (topHome) return topHome.el;
+  if (topHome?.el) return topHome.el;
   return p.beside === BESIDE.left ? leftHome : home;
 }
 
@@ -168,6 +183,17 @@ export const sequence = () => sequenceOf(state.toolOrder, bars.map(b => b.name))
 /** The groups in their saved order, which settles who's first among those kept at the same place. */
 const inSequence = () => sequence().flatMap(name => bars.filter(b => b.name === name));
 
+/** What a place's groups go before, or null for its end. @param {HTMLElement} parent */
+const endOf = parent => (lastGroup?.parentElement === parent ? lastGroup : parent === home ? homeNext : null);
+
+/** The last group in the title bar or its form, its menu opening the way the others' there do. */
+function putLast() {
+  if (!lastGroup) return;
+  const parent = topHome?.el ?? home;
+  lastGroup.dataset.side = topHome?.side ?? DOCK_SIDE.top;
+  if (lastGroup.parentElement !== parent) parent.insertBefore(lastGroup, parent === home ? homeNext : null);
+}
+
 /**
  * Puts the groups for one spot in it, in their order there; nothing moves that's already right.
  * @param {HTMLElement} parent
@@ -177,9 +203,8 @@ function fill(parent, group) {
   const now = barsIn(parent);
   if (now.length === group.length && now.every((b, i) => b === group[i])) return;
   for (const b of group) b.moveBy(0);
-  if (parent === home) for (const b of group) home.insertBefore(b.el, homeNext);
-  else if (parent === leftHome) brand.after(...group.map(b => b.el));
-  else parent.append(...group.map(b => b.el));
+  if (parent === leftHome) brand.after(...group.map(b => b.el));
+  else for (const b of group) parent.insertBefore(b.el, endOf(parent));
   scheduleFit();
 }
 
@@ -203,6 +228,7 @@ export function put() {
     markApart();
     return;
   }
+  putLast();
   for (const b of bars) b.el.dataset.side = b.place.side === DOCK_SIDE.top && topHome ? topHome.side : b.place.side;
   for (const parent of new Set(bars.map(b => parentFor(b.place)))) {
     const group = inSequence().filter(b => parentFor(b.place) === parent);

@@ -79,7 +79,8 @@ function offsetFor(bar, ev, { button, grab }) {
 }
 
 /**
- * The edge a dragged group goes to: the nearest. Over the form it was dragged out of that's the top one, the form's, but
+ * The edge a dragged group goes to: the nearest. Over the form it was dragged out of (or the bar at the window's bottom)
+ * that's the top one, the form's, but
  * right at the window's edge, which the form may cover, it docks there, once off its button's own place.
  * @param {PointerEvent} ev
  * @param {Drag} drag

@@ -77,9 +77,9 @@ test('it stays while something in it is in use', () => {
   assert.equal(shows(), 'up');
 });
 
-test('as the workspace icon, only a click on the logo opens it, and it stays till a press elsewhere or Esc', () => {
+test('as the workspace icon, with no status bar, only a click on the logo opens it, and it stays till a press elsewhere or Esc', () => {
   setUp(true);
-  state.settings.interface = { ...state.settings.interface, toolbarStyle: 'icon' };
+  state.settings.interface = { ...state.settings.interface, toolbarStyle: 'icon', windowStatusBar: false };
   initTitleBarHover();
   const logo = made.find((/** @type {any} */ el) => el.className === 'titlebar-icon');
   const bar = /** @type {any} */ (globalThis.document).getElementById('titlebar');
@@ -105,4 +105,5 @@ test('as the workspace icon, only a click on the logo opens it, and it stays til
   hear('keydown', { key: 'Escape' });
   assert.equal(shows(), 'up');
   delete state.settings.interface.toolbarStyle;
+  delete state.settings.interface.windowStatusBar;
 });
