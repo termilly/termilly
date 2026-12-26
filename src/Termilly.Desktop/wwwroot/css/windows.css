@@ -59,7 +59,7 @@ body.detached-window .files-head .np-sep { display: none; }
   margin: 0;
   color: var(--muted);
   font-size: var(--title-size);
-  font-weight: 600;
+  font-weight: var(--weight-strong);
   text-overflow: ellipsis;
   white-space: nowrap;
   transition: color 0.15s;

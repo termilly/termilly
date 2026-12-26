@@ -39,6 +39,28 @@ test('back where its button was it’s in the form again, though tiles and a dra
   }
 });
 
+test('let go in the form after a last move just outside it, a group is back in it; the other way round it docks', () => {
+  setUp(TILES);
+  screen.form = () => boxOf(10, 38, 316, inForm(groups.main) ? 360 : 110);
+  const before = kept();
+  let held = hold(groups.main, 0);
+  held.move(RIGHT[0], RIGHT[1]);
+  held.move(100, 404);
+  assert.equal(inForm(groups.main), false);
+  held.up(100, 390);
+  assert.deepEqual([kept(), inForm(groups.main)], [before, true]);
+  held = hold(groups.main, 0);
+  held.move(300, 200);
+  held.up(RIGHT[0], RIGHT[1]);
+  assert.deepEqual([kept().main.side, held.off(RIGHT[0], RIGHT[1])[1]], ['right', 0]);
+  // The system ending a drag says nothing of where it was.
+  setUp(TILES);
+  held = hold(groups.main, 0);
+  held.move(RIGHT[0], RIGHT[1]);
+  held.cancel(0, 0);
+  assert.equal(kept().main.side, 'right');
+});
+
 test('a button at the window’s edge can be moved a little without docking', () => {
   setUp(PANEL);
   screen.form = () => panelBox;

@@ -39,14 +39,14 @@ const BOLD = [
 const REGULAR = [['sidebar.css', '.mc-row.offline'], ['todo.css', '.td-tree-row.on > .td-tree-name']];
 
 test('titles, computers and news are 600, an offline computer and the one in use 400', async () => {
-  for (const [file, selector] of BOLD) assert.ok((await rule(file, selector)).includes('font-weight: 600;'), selector);
-  for (const [file, selector] of REGULAR) assert.ok((await rule(file, selector)).includes('font-weight: 400;'), selector);
+  for (const [file, selector] of BOLD) assert.ok((await rule(file, selector)).includes('font-weight: var(--weight-strong);'), selector);
+  for (const [file, selector] of REGULAR) assert.ok((await rule(file, selector)).includes('font-weight: var(--weight-text);'), selector);
 });
 
 /** The places a third weight is drawn: a workspace, between its computer (600) and its terminals (400), and the
     notification center's groups, over their rows (400, 600 with news). */
-const WORKSPACE = '.ws-row:not(.mc-row) { color: var(--text); font-weight: 500; }';
-const INBOX_GROUP = 'color: var(--text); font-size: var(--title-size); font-weight: 500;';
+const WORKSPACE = '.ws-row:not(.mc-row) { color: var(--text); font-weight: var(--weight-medium); }';
+const INBOX_GROUP = 'color: var(--text); font-size: var(--title-size); font-weight: var(--weight-medium);';
 /** @type {Record<string, string>} */
 const MEDIUM = { 'sidebar.css': WORKSPACE, 'inbox.css': INBOX_GROUP };
 
@@ -58,14 +58,14 @@ test('a notification group is 500, as a workspace is', async () => {
   assert.ok((await rule('inbox.css', '.inbox-group-fold')).includes(INBOX_GROUP));
 });
 
-test('no weight but 400 and 600 is drawn anywhere else', async () => {
+test('no other weight is drawn, and none is written as a number: the Weight sliders move them all', async () => {
   const { readdir, readFile } = await import('node:fs/promises');
   const dir = new URL('../../src/Termilly.Desktop/wwwroot/css/', import.meta.url);
   for (const file of (await readdir(dir)).filter(f => f.endsWith('.css'))) {
     // Written as font-weight, or as the font shorthand's leading number (font: 600 12px ...).
     const text = await readFile(new URL(file, dir), 'utf8');
     const odd = (file in MEDIUM ? text.replace(MEDIUM[file], '') : text)
-      .match(/font-weight:\s*(?!\s|400\b|600\b|inherit\b|normal\b)[^;}]+|font:\s*(?:bold\b|(?!400\b|600\b)\d00\b)/g);
+      .match(/font-weight:\s*(?!\s|var\(--weight-(?:text|strong)\)|inherit\b)[^;}]+|[;{ ]font:\s*(?!\s|inherit\b|var\(--weight-(?:text|strong)\) )[^;}]+/g);
     assert.equal(odd, null, file);
   }
 });
@@ -77,7 +77,7 @@ test('what’s said about a name is one smaller size', async () => {
 test('headings over a list are drawn alike, not in capitals', async () => {
   for (const [file, selector] of HEADINGS) {
     const heading = await rule(file, selector);
-    for (const part of ['color: var(--muted);', 'font-size: var(--detail-size);', 'font-weight: 400;']) assert.ok(heading.includes(part), `${selector} ${part}`);
+    for (const part of ['color: var(--muted);', 'font-size: var(--detail-size);', 'font-weight: var(--weight-text);']) assert.ok(heading.includes(part), `${selector} ${part}`);
     assert.ok(!heading.includes('uppercase') && !heading.includes('letter-spacing'), selector);
   }
 });
@@ -85,11 +85,11 @@ test('headings over a list are drawn alike, not in capitals', async () => {
 test('the status bar’s model is as the terminal’s title: 600, and bright only in the terminal in use', async () => {
   assert.ok((await rule('statusbar.css', '.pane-statusbar')).includes('font-size: var(--detail-size);'));
   const model = await rule('statusbar.css', '.sb-item b');
-  assert.ok(model.includes('font-weight: 600;') && !model.includes('color:'));
+  assert.ok(model.includes('font-weight: var(--weight-strong);') && !model.includes('color:'));
   assert.ok((await rule('statusbar.css', '.pane.focused .sb-model b')).includes('color: var(--text);'));
 });
 
 test('the status bar’s state is 400, and bright in every terminal', async () => {
   const state = await rule('statusbar.css', '.sb-state');
-  assert.ok(state.includes('color: var(--text);') && state.includes('font-weight: 400;'));
+  assert.ok(state.includes('color: var(--text);') && state.includes('font-weight: var(--weight-text);'));
 });

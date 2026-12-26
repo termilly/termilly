@@ -11,7 +11,7 @@
 /* Clone into: the folder the clone makes in it, or that it is there already (js/newworkspacesource.js). */
 .nw-into { color: var(--faint); font-size: var(--body-size); letter-spacing: 0; text-transform: none; overflow-wrap: anywhere; }
 .nw-into:empty { display: none; }
-.nw-into b { color: var(--text); font-weight: 600; }
+.nw-into b { color: var(--text); font-weight: var(--weight-strong); }
 .nw-into.taken { color: var(--danger); }
 /* Depth: the switch, what it does, and how many commits once it's on. */
 .nw-depth { align-items: center; gap: 10px; }

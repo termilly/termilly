@@ -25,6 +25,7 @@ import { escapeHtml } from './ui.js';
 import { pasteNeedsConfirm, confirmProduction } from './environments.js';
 import { currentTheme, themeId, themeById, THEME_BASE } from './themes.js';
 import { brighterTerminal, TEXT_VAR, MAC_TEXT_STEP } from './textbrightness.js';
+import { terminalWeights } from './textweight.js';
 import { scrollbarVars } from './scrollvars.js';
 import { clearTerminals } from './backgrounds.js';
 import { updateSettings } from './preferences.js';
@@ -99,13 +100,13 @@ function pluginTerminalTheme(chosen) {
 
 /**
  * Monospace fonts with a real bold face (from the host; null until it has looked). In a font without one,
- * bold would be faked by smearing the regular glyphs, which looks blurry, so bold text keeps normal weight and
+ * bold would be faked by smearing the regular glyphs, which looks blurry, so bold text keeps the regular weight and
  * stands out by xterm's brighter bold colours instead (as Windows Terminal's "bright" intense text does).
  */
 /** @type {Set<string> | null} */
 let realBoldFonts = null;
 /** @param {string} family */
-const boldWeight = family => (!realBoldFonts || realBoldFonts.has(family) ? 'bold' : 'normal');
+const hasBold = family => !realBoldFonts || realBoldFonts.has(family);
 
 onHost(HOST.fonts, m => {
   realBoldFonts = new Set(m.boldFonts ?? []);
@@ -169,7 +170,7 @@ export const terminalSampleColours = level => {
 /** Terminal options that come from Settings. */
 const settingsOptions = () => ({
   fontFamily: fontStack(state.settings.terminal.fontFamily),
-  fontWeightBold: boldWeight(state.settings.terminal.fontFamily),
+  ...terminalWeights(state.settings.terminal.textWeight ?? 0, hasBold(state.settings.terminal.fontFamily)),
   fontSize: state.settings.terminal.fontSize,
   lineHeight: state.settings.terminal.lineHeight,
   cursorBlink: state.settings.terminal.cursorBlink,

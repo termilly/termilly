@@ -22,12 +22,12 @@
 @media (prefers-reduced-motion: reduce) { .cv-prompt.cv-reached { animation-duration: .01s; } }
 /* A prompt's time and arrows: laid out as if loose in the prompt, except where a style moves them (Small terminals). */
 .cv-meta { display: contents; }
-.cv-time { margin-left: 1ch; color: var(--faint); font-weight: 400; font-variant-numeric: tabular-nums; white-space: nowrap; -webkit-user-select: none; user-select: none; }
+.cv-time { margin-left: 1ch; color: var(--faint); font-weight: var(--weight-text); font-variant-numeric: tabular-nums; white-space: nowrap; -webkit-user-select: none; user-select: none; }
 .cv-time::before { font-size: .85em; content: attr(data-time); }
 /* A prompt's buttons to the prompts before and after it, while it's hovered or one has the keyboard; its words keep
    clear of them. Hidden by opacity, so Tab still reaches them. */
 .cv-feed .cv-prompt { padding-right: 3.6em; }
-.cv-gotos { position: absolute; top: 0; right: 0; display: flex; gap: 2px; opacity: 0; pointer-events: none; border-radius: 4px; background: var(--surface); font-weight: 400; -webkit-user-select: none; user-select: none; }
+.cv-gotos { position: absolute; top: 0; right: 0; display: flex; gap: 2px; opacity: 0; pointer-events: none; border-radius: 4px; background: var(--surface); font-weight: var(--weight-text); -webkit-user-select: none; user-select: none; }
 .cv-prompt:is(:hover, :focus-within) .cv-gotos { opacity: 1; pointer-events: auto; }
 .cv-goto { display: grid; place-items: center; width: 1.5em; height: 1.5em; padding: 0; border-radius: 4px; color: var(--muted); }
 .cv-goto svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
@@ -50,7 +50,7 @@
 .cv-short { color: var(--faint); font-style: italic; }
 .cv-diff > div { display: grid; grid-template-columns: minmax(3ch, max-content) 2ch minmax(0, 1fr); white-space: pre-wrap; overflow-wrap: anywhere; }
 .cv-diff i { padding-right: 1ch; color: var(--faint); font-style: normal; text-align: right; -webkit-user-select: none; user-select: none; }
-.cv-diff b { font-weight: 400; }
+.cv-diff b { font-weight: var(--weight-text); }
 .cv-diff .add { color: var(--ok); }
 .cv-diff .del { color: var(--danger); }
 
@@ -67,9 +67,9 @@
 [data-style="margin"] .cv-feed > .cv-card { margin-left: calc(var(--cv-verb) + var(--cv-gap)); }
 /* Its text is .92 of the lines': their margin, in its own ch. */
 [data-style="margin"] .cv-working { margin-left: calc(var(--cv-verb) / .92 + var(--cv-gap)); }
-[data-style="margin"] .cv-prompt { position: relative; margin-top: 18px; font-weight: 600; }
+[data-style="margin"] .cv-prompt { position: relative; margin-top: 18px; font-weight: var(--weight-strong); }
 [data-style="margin"] .cv-prompt:first-child { margin-top: 2px; }
-[data-style="margin"] .cv-prompt::before { position: absolute; left: calc(-1 * (var(--cv-verb) + var(--cv-gap))); width: var(--cv-verb); color: var(--accent); font-weight: 400; text-align: right; content: "You"; }
+[data-style="margin"] .cv-prompt::before { position: absolute; left: calc(-1 * (var(--cv-verb) + var(--cv-gap))); width: var(--cv-verb); color: var(--accent); font-weight: var(--weight-text); text-align: right; content: "You"; }
 /* Under "You" for a prompt (which grows a line to hold it), beside a reply. */
 [data-style="margin"] .cv-time { position: absolute; left: calc(-1 * (var(--cv-verb) + var(--cv-gap))); width: var(--cv-verb); margin: 0; text-align: right; }
 [data-style="margin"] .cv-prompt .cv-time { top: 1.5em; }
@@ -85,7 +85,7 @@
 [data-style="thread"] .cv-lines { padding-left: 22px; }
 [data-style="thread"] .cv-lines:not(:empty)::before { position: absolute; top: 10px; bottom: 6px; left: 5px; width: var(--hairline); background: var(--border-strong); content: ""; }
 [data-style="thread"] .cv-feed > :is(.cv-card, .cv-working) { margin-left: 22px; }
-[data-style="thread"] .cv-prompt { position: relative; margin-top: 18px; font-weight: 600; }
+[data-style="thread"] .cv-prompt { position: relative; margin-top: 18px; font-weight: var(--weight-strong); }
 [data-style="thread"] .cv-prompt:first-child { margin-top: 2px; }
 [data-style="thread"] .cv-prompt::before { position: absolute; top: calc(0.75em - 5px); left: -22px; width: 11px; height: 11px; background: var(--text-strong); box-shadow: 0 0 0 3px var(--surface); content: ""; }
 [data-style="thread"] .cv-tool { position: relative; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 10px; }
@@ -96,7 +96,7 @@
 [data-style="chapters"] .cv-prompt:first-child { margin-top: 2px; }
 .cv-chapter { margin-bottom: 8px; }
 .cv-chapter-head { display: flex; flex-wrap: wrap; gap: 14px; align-items: baseline; }
-.cv-chapter-head > .cv-reply { flex: 1; min-width: 0; margin: 0; color: var(--text-strong); font-weight: 600; }
+.cv-chapter-head > .cv-reply { flex: 1; min-width: 0; margin: 0; color: var(--text-strong); font-weight: var(--weight-strong); }
 .cv-marks { display: inline-flex; flex: none; gap: 3px; align-items: center; margin-left: auto; padding: 0; color: var(--faint); font: inherit; }
 .cv-marks span { margin-left: 7px; }
 .cv-chapter-head:hover .cv-marks { color: var(--text); }
@@ -116,7 +116,7 @@
 /* The box holds only your words, padded evenly. Its time sits under its right end, the arrows before the time on
    hover; the meta's top padding bridges the gap, so the pointer keeps the arrows on its way down to them. */
 [data-style="terminals"] .cv-prompt { margin-bottom: calc(10px + 1.5em); padding-right: 11px; }
-[data-style="terminals"] .cv-meta { position: absolute; top: calc(100% + 1px); right: 2px; display: flex; flex-direction: row-reverse; gap: 4px; align-items: center; padding-top: 2px; font-weight: 400; white-space: nowrap; }
+[data-style="terminals"] .cv-meta { position: absolute; top: calc(100% + 1px); right: 2px; display: flex; flex-direction: row-reverse; gap: 4px; align-items: center; padding-top: 2px; font-weight: var(--weight-text); white-space: nowrap; }
 [data-style="terminals"] .cv-meta .cv-time { margin: 0; }
 [data-style="terminals"] .cv-gotos { position: static; background: none; }
 [data-style="terminals"] .cv-goto { width: 1.4em; height: 1.4em; }
@@ -130,7 +130,7 @@
 .cv-reply .md-table { margin: 6px 0; overflow-x: auto; white-space: normal; overflow-wrap: normal; }
 .cv-reply table { border-collapse: collapse; }
 .cv-reply :is(th, td) { padding: 4px 10px; border: 1px solid var(--border); text-align: left; vertical-align: top; }
-.cv-reply th { background: var(--surface); color: var(--text-strong); font-weight: 600; }
+.cv-reply th { background: var(--surface); color: var(--text-strong); font-weight: var(--weight-strong); }
 
 /* The newest reply's copy button, under it: the prompt box's copy button (.cv-tool-btn, css/statusbar.css). */
 .cv-reply-tools { display: flex; margin: -2px 0 6px; }

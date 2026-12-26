@@ -18,7 +18,7 @@ body[data-toolbar-form="panel"] { --form-pad: 12px; --form-space: 2px; --form-to
 
 body[data-toolbar-form] #titlebar {
   display: grid;
-  grid-template-rows: [head] auto [search] auto [view] auto [notice] auto [tools] minmax(0, 1fr) [foot] auto;
+  grid-template-rows: [head] auto [search] auto [notice] auto [tools] minmax(0, 1fr) [foot] auto;
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 0;
   box-sizing: border-box;
@@ -55,8 +55,7 @@ body.titlebar-now[data-toolbar-form] #titlebar { transition: none; }
 
 body[data-toolbar-form] #titlebar .tb-side { display: contents; }
 body[data-toolbar-form] #titlebar .searchbox { grid-area: search / 1 / auto / -1; width: auto; }
-/* The Tiles / Focus switch, when it's in the title bar, and the new version's notice each have a line of their own. */
-body[data-toolbar-form] #titlebar .view-switch.title { grid-area: view / 1 / auto / -1; margin: 8px 0 0; }
+/* The new version's notice has a line of its own. */
 body[data-toolbar-form] #titlebar .brand { grid-area: notice / 1 / auto / -1; justify-self: start; margin: 8px 0 0; }
 
 /* The foot: a line, then the dots that move the window, the app's name (the workspace's while the sidebar, which shows
@@ -78,11 +77,11 @@ body[data-toolbar-form] #titlebar .crumb-name { max-width: none; }
 /* Its scrollbar is in the form's padding, off the buttons. */
 .titlebar-tools > .overlay-thumb { right: calc(1px - var(--form-pad)); }
 .titlebar-tools-list { display: grid; flex: 0 1 auto; gap: var(--form-space); align-content: start; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; }
-.titlebar-tools-list :is(.tool-group, .toolbar, .view-switch.toolbar) { display: contents; }
+.titlebar-tools-list :is(.tool-group, .toolbar) { display: contents; }
 .titlebar-tools-list > .toolbar::before { content: none !important; }
-.titlebar-tools-list :is(.tool, .view-switch button) { position: relative; display: flex; align-items: center; width: auto; min-width: 0; height: var(--form-tool); }
-.titlebar-tools-list :is(.tool, .view-switch button)::before { content: attr(data-name); order: 1; overflow: hidden; font-size: var(--detail-size); line-height: 14px; text-overflow: ellipsis; white-space: nowrap; }
-.titlebar-tools-list :is(.tool, .view-switch button) svg { flex: none; }
+.titlebar-tools-list .tool { position: relative; display: flex; align-items: center; width: auto; min-width: 0; height: var(--form-tool); }
+.titlebar-tools-list .tool::before { content: attr(data-name); order: 1; overflow: hidden; font-size: var(--detail-size); line-height: 14px; text-overflow: ellipsis; white-space: nowrap; }
+.titlebar-tools-list .tool svg { flex: none; }
 /* The group being dragged has no box here to light up, so its buttons do. */
 body.moving-bar .titlebar-tools-list .toolbar.moving .tool { background: var(--accent-fill); }
 
@@ -101,13 +100,13 @@ body[data-toolbar-form="drawer"][data-sidebar="open"] { --form-edges: 0px; }
 @supports not (left: round(1px, 1px)) {
   body:is([data-toolbar-form="tiles"], [data-toolbar-form="drawer"]) .titlebar-tools-list { grid-template-columns: repeat(var(--form-cols), minmax(0, 1fr)); padding-left: 0; }
 }
-body:is([data-toolbar-form="tiles"], [data-toolbar-form="drawer"]) .titlebar-tools-list :is(.tool, .view-switch button) { flex-direction: column; gap: 6px; justify-content: center; padding: 0; }
-body:is([data-toolbar-form="tiles"], [data-toolbar-form="drawer"]) .titlebar-tools-list :is(.tool, .view-switch button)::before { max-width: 100%; }
+body:is([data-toolbar-form="tiles"], [data-toolbar-form="drawer"]) .titlebar-tools-list .tool { flex-direction: column; gap: 6px; justify-content: center; padding: 0; }
+body:is([data-toolbar-form="tiles"], [data-toolbar-form="drawer"]) .titlebar-tools-list .tool::before { max-width: 100%; }
 /* At the icon's corner, as on the bar. */
 body:is([data-toolbar-form="tiles"], [data-toolbar-form="drawer"]) .titlebar-tools-list .tool-count { top: 3px; right: calc(50% - 20px); }
 
-body[data-toolbar-form="panel"] .titlebar-tools-list :is(.tool, .view-switch button) { gap: 10px; justify-content: flex-start; padding: 0 8px; }
-body[data-toolbar-form="panel"] .titlebar-tools-list :is(.tool, .view-switch button)::before { font-size: var(--title-size); }
+body[data-toolbar-form="panel"] .titlebar-tools-list .tool { gap: 10px; justify-content: flex-start; padding: 0 8px; }
+body[data-toolbar-form="panel"] .titlebar-tools-list .tool::before { font-size: var(--title-size); }
 body[data-toolbar-form="panel"] .titlebar-tools-list .tool::after { content: attr(data-keys); order: 3; margin-left: auto; color: var(--faint); font-size: var(--detail-size); white-space: nowrap; }
 body[data-toolbar-form="panel"] .titlebar-tools-list .tool-count { position: static; order: 2; }
 
@@ -116,7 +115,7 @@ body[data-toolbar-form="panel"] .titlebar-tools-list .tool-count { position: sta
 /* Over the one in the sidebar, in the same place; the search box starts 10px under it. */
 body[data-toolbar-style="icon"] #titlebar > .titlebar-icon { display: none; }
 body[data-toolbar-form="panel"] #titlebar > .titlebar-icon { position: absolute; top: var(--logo-top, 8px); left: var(--logo-left, 14px); display: grid; }
-body[data-toolbar-form="panel"] #titlebar { grid-template-rows: [head] calc(var(--logo-top, 8px) + 34px) [search] auto [view] auto [notice] auto [tools] minmax(0, 1fr) [foot] auto; padding-top: 0; }
+body[data-toolbar-form="panel"] #titlebar { grid-template-rows: [head] calc(var(--logo-top, 8px) + 34px) [search] auto [notice] auto [tools] minmax(0, 1fr) [foot] auto; padding-top: 0; }
 
 /* ---- macOS ---- */
 

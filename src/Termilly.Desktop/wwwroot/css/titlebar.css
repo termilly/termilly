@@ -25,7 +25,7 @@
   /* Lines the notice up with the sidebar's left border below it (the gap to the window's edge, less 8px of titlebar padding). */
   margin-left: calc(var(--gap) - 8px);
   color: var(--muted);
-  font-weight: 600;
+  font-weight: var(--weight-strong);
   letter-spacing: 0.2px;
   pointer-events: none;
 }

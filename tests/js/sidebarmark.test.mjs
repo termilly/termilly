@@ -69,7 +69,7 @@ test('the selected workspace’s name has the selected terminal’s size and col
   const colours = css.split('}').filter(rule => rule.includes('.tab-row.focused') && /[{;] *color:/.test(rule));
   assert.equal(colours.length, 1, 'its colour');
   assert.ok(colours[0].includes('.ws-row.active'), colours[0]);
-  assert.ok(css.includes('\n.tab-row.focused .name { font-weight: 400; }'));
+  assert.ok(css.includes('\n.tab-row.focused .name { font-weight: var(--weight-text); }'));
   // Nothing sets the selected workspace's own weight: it stays a workspace's 500.
   for (const sheet of [css, sidebar]) assert.ok(!sheet.split('}').some(rule => rule.includes('.ws-row.active') && rule.includes('font-weight')));
 });
@@ -77,8 +77,8 @@ test('the selected workspace’s name has the selected terminal’s size and col
 test('a workspace’s name is in the text shade over grey terminals, bright while it’s open or has news, and bolder with news', async () => {
   const sidebar = await readFile(new URL(`${root}css/sidebar.css`, import.meta.url), 'utf8');
   assert.match(sidebar.split('\n.tab-row {')[1].split('}')[0], /[^-]color: var\(--text-name\);/);
-  assert.ok(sidebar.includes('.ws-row:not(.mc-row) { color: var(--text); font-weight: 500; }'));
-  assert.ok(sidebar.includes('.ws-row.unread:not(.active) .ws-name { color: var(--text-strong); font-weight: 600; }'));
+  assert.ok(sidebar.includes('.ws-row:not(.mc-row) { color: var(--text); font-weight: var(--weight-medium); }'));
+  assert.ok(sidebar.includes('.ws-row.unread:not(.active) .ws-name { color: var(--text-strong); font-weight: var(--weight-strong); }'));
   assert.ok(css.includes(':is(.ws-row.active, .tab-row.focused) { color: var(--text-strong); }'));
 });
 

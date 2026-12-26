@@ -5,7 +5,7 @@
 import { sys, SYSTEM_NAME } from '../host.js';
 import { ICONS } from '../ui.js';
 import { row, toggle, group, seg } from './controls.js';
-import { pictureChoice, LAYOUT_OPTIONS, TOOLBAR_STYLE_PICK, TOOLBAR_FORM_PICK, VIEW_SWITCH_PICK, FOCUS_WIDTH_PICK } from './appearancepictures.js';
+import { pictureChoice, LAYOUT_OPTIONS, TOOLBAR_STYLE_PICK, TOOLBAR_FORM_PICK, FOCUS_WIDTH_PICK } from './appearancepictures.js';
 import { LOOK_SWITCH, LOOK_PICK, lookToggle } from './sidebarlook.js';
 import { SECTION } from './page.js';
 import { SETTING_VALUES } from '../constants.js';
@@ -38,15 +38,16 @@ const LAYOUT = {
       { stack: true, needs: TOOLBAR_STYLE_PICK.needs, keywords: 'title bar toolbar floating full width workspace icon logo hide hover dock' })
     + row(TOOLBAR_FORM_PICK.label, TOOLBAR_FORM_PICK.description, pictureChoice(TOOLBAR_FORM_PICK.key, TOOLBAR_FORM_PICK.options),
       { stack: true, needs: TOOLBAR_FORM_PICK.needs, keywords: 'title bar toolbar workspace icon logo bar tiles grid drawer panel list names shortcuts menu' })
-    + row(VIEW_SWITCH_PICK.label, VIEW_SWITCH_PICK.description, seg(VIEW_SWITCH_PICK.key, VIEW_SWITCH_PICK.options),
-      { stack: true, keywords: 'tiles focus view switch one terminal maximize toolbar title bar sidebar workspace status bar place position' })
     + row(FOCUS_WIDTH_PICK.label, FOCUS_WIDTH_PICK.description, seg(FOCUS_WIDTH_PICK.key, FOCUS_WIDTH_PICK.options),
       { keywords: 'focus chat width narrow normal wide column text line length middle center agent' })
     + row('Tabbed terminals', 'How terminals in tabs mark the one on screen.',
       pictureChoice('interface.tabMark', [[tabMark.line, 'Line'], [tabMark.outline, 'Outline'], [tabMark.joined, 'Joined'], [tabMark.soft, 'Soft']]), { stack: true, keywords: 'tab tabs shown active selected accent line outline border joined soft' }))
     + group('Animations',
       row('Panel animations', 'Terminals slide into their new size when one closes or opens, or a panel docks.', toggle('interface.layoutAnimation'), { keywords: 'animation animate resize resizing slide motion transition close split panel dock' })
-      + row(LOOK_SWITCH.animation[1], 'The new workspace grows into place while the one you left fades.', lookToggle('animation'), { keywords: 'workspace switch change animation transition motion effect zoom' }))
+      + row(LOOK_SWITCH.animation[1], 'The new workspace grows into place while the one you left fades.', lookToggle('animation'), { keywords: 'workspace switch change animation transition motion effect zoom' })
+      + row('Flash on sidebar click', 'The terminal you pick in the sidebar flashes once.', toggle('interface.sidebarFlash'), { keywords: 'flash blink highlight focus find click select terminal sidebar' })
+      + row(LOOK_PICK.workspaceMark.label, 'How the sidebar marks the open workspace.',
+        LOOK_PICK.workspaceMark.control(), { stack: true, keywords: 'workspace active selected current open highlight accent soft name color colour normal plain bold sidebar' }))
     + group('Workspaces',
       row(LOOK_SWITCH.dots[1], 'Each workspace’s colour, in the sidebar, menus and dock.', lookToggle('dots'), { keywords: 'workspace color colour dot square sidebar dock minimal' })
       + row(LOOK_SWITCH.names[1], 'Each workspace’s name in its colour, in the sidebar.', lookToggle('names'), { keywords: 'workspace color colour name text sidebar' })
@@ -54,9 +55,6 @@ const LAYOUT = {
       + row(LOOK_SWITCH.slider[1], 'The sidebar shows the open workspace, with arrows to the next one and to other computers.', lookToggle('slider'), { keywords: 'workspace slider sliders arrows one at a time computer sidebar carousel' })
       + row(LOOK_PICK.sidebarMark.label, 'How the sidebar marks the terminal you’re in.',
         LOOK_PICK.sidebarMark.control(), { stack: true, keywords: 'workspace terminal active selected current focused highlight accent background sidebar bar block row' })
-      + row('Flash on sidebar click', 'The terminal you pick in the sidebar flashes once.', toggle('interface.sidebarFlash'), { keywords: 'flash blink highlight focus find click select terminal sidebar' })
-      + row(LOOK_PICK.workspaceMark.label, 'How the sidebar marks the open workspace.',
-        LOOK_PICK.workspaceMark.control(), { stack: true, keywords: 'workspace active selected current open highlight accent soft name color colour normal plain bold sidebar' })
       + row(LOOK_PICK.pulls.label, 'Where the sidebar shows a branch’s pull request, with its checks and review.',
         LOOK_PICK.pulls.control(), { keywords: 'pull request pr github checks ci review status merge branch sidebar number line' })
       + row(LOOK_PICK.closed.label, 'How many the sidebar lists. Show all opens the rest in search.',

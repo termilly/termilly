@@ -46,7 +46,6 @@ import { THIS_PC, thisKind, machineIcon, kindMenu } from './machines.js';
 import { families } from './workerrules.js';
 import { startedFamilies } from './focusviewrules.js';
 import { isFocusView, WORKSPACE_VIEW } from './workspaceview.js';
-import { viewSwitchHtml, onViewSwitchClick } from './viewswitch.js';
 import { familyHtml, workerLineHtml, onWorkerFoldClick } from './workerrows.js';
 import { openTaskViewer } from './taskviewer.js';
 import { countCircleHtml, COUNT_KIND } from './countcircles.js';
@@ -296,7 +295,7 @@ function workspaceHtml(ws, i) {
         <button class="ws-chev" data-collapse="${escapeHtml(ws.id)}" title="${open ? 'Hide tabs' : 'Show tabs'}" tabindex="-1">${CHEVRON}</button>
         <span class="ws-dot" style="background:${cssColor(ws.color)}"></span>
         <span class="ws-name">${escapeHtml(ws.name)}</span>${workspaceWorktreeMarkHtml(ws)}${isMarked(workspaceList(ws)) ? markHtml('data-note-ws', ws.id, workspaceHover(ws), ws.tasks) : ''}
-        <span class="ws-end">${viewSwitchHtml(SETTING_VALUES.viewSwitchPlace.workspace, ws)}${costMode() === costDisplay.cost && workspaceCost(ws) >= 0.005 ? `<span class="ws-cost" title="What this workspace’s agents have cost so far">${dollars(workspaceCost(ws))}</span>` : ''}
+        <span class="ws-end">${costMode() === costDisplay.cost && workspaceCost(ws) >= 0.005 ? `<span class="ws-cost" title="What this workspace’s agents have cost so far">${dollars(workspaceCost(ws))}</span>` : ''}
         ${workspacePullChip(ws, open)}${!open && hasAttention(ws) ? '<span class="attn"></span>' : ''}${!open ? wsActivityHtml(ws) : ''}${waiting ? countCircleHtml(COUNT_KIND.needs, waiting, `${waiting} in its team runs need${waiting === 1 ? 's' : ''} you`) : ''}
         <button class="ws-new" data-new-in="${escapeHtml(ws.id)}" title="New terminal, agent or team run here" tabindex="-1">${ICONS.rowPlus}</button></span>
       </div>
@@ -523,7 +522,7 @@ list.addEventListener('click', e => {
   }
   const newIn = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-new-in]'));
   if (newIn) return openNewMenu(newIn, newIn.dataset.newIn);
-  if (onViewSwitchClick(e) || onBackgroundMarkClick(e, render) || onWorkerFoldClick(e, render) || onGroupClick(e) || onRunClick(e) || onNoteClick(e) || onMoreTagsClick(e) || onTabClick(e)) return;
+  if (onBackgroundMarkClick(e, render) || onWorkerFoldClick(e, render) || onGroupClick(e) || onRunClick(e) || onNoteClick(e) || onMoreTagsClick(e) || onTabClick(e)) return;
   const row = /** @type {HTMLElement | null} */ (targetOf(e).closest(WS_ROW));
   if (row && !targetOf(e).closest('input')) switchWorkspace(/** @type {string} */ (row.dataset.ws));
 });

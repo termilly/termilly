@@ -6,16 +6,16 @@
 .tm-plan .ic svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; }
 .tm-plan-back { margin-bottom: 12px; }
 .tm-panswered { margin-bottom: 8px; color: var(--text); font-size: var(--title-size); }
-.tm-panswered b { color: var(--text-strong); font-weight: 600; }
-.tm-plab-n { margin-left: 4px; color: var(--muted); font-weight: 400; letter-spacing: 0; text-transform: none; }
+.tm-panswered b { color: var(--text-strong); font-weight: var(--weight-strong); }
+.tm-plab-n { margin-left: 4px; color: var(--muted); font-weight: var(--weight-text); letter-spacing: 0; text-transform: none; }
 .tm-pfrom { display: flex; align-items: center; gap: 6px; margin-top: 6px; color: var(--muted); font-size: var(--body-size); }
-.tm-pfrom b { color: var(--text); font-weight: 600; }
+.tm-pfrom b { color: var(--text); font-weight: var(--weight-strong); }
 .tm-pfrom-link { padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }
 .tm-pfrom-link:hover { color: var(--text); }
 /* A plan of one task that is the goal: one line, not the goal again (research/mockups/team-plan-tidy A). */
 .tm-pone { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); }
 .tm-pone > .ic { margin-top: 2px; color: var(--ok); }
-.tm-pone b { color: var(--text-strong); font-size: 13px; font-weight: 600; }
+.tm-pone b { color: var(--text-strong); font-size: 13px; font-weight: var(--weight-strong); }
 .tm-pone-who { margin-top: 2px; color: var(--muted); font-size: var(--title-size); }
 .tm-pone :is(.tm-pdone, .tm-pfiles) { margin-left: 0; }
 .tm-pfacts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin-top: 14px; }
@@ -26,11 +26,11 @@
 .tm-pfacts .tm-stat span.tm-check-ok { color: var(--ok); }
 .tm-pfacts .tm-stat span.tm-check-bad { color: var(--danger-text); }
 .tm-check-out { display: flex; flex: 1 0 100%; gap: 12px; align-items: flex-end; min-width: 0; }
-.tm-check-out pre { flex: 1; min-width: 0; max-height: 220px; margin: 0; padding: 8px 10px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); font: 11.5px/1.5 var(--mono); }
+.tm-check-out pre { flex: 1; min-width: 0; max-height: 220px; margin: 0; padding: 8px 10px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); font: var(--weight-text) 11.5px/1.5 var(--mono); }
 .tm-ask .tm-check-out { flex: none; margin: 8px 0; }
 .tm-ptask { padding: 9px 0; border-bottom: 1px solid var(--border); }
 .tm-ptask-head { display: flex; align-items: center; gap: 8px; color: var(--text-strong); font-size: 13px; }
-.tm-ptask-head b { font-weight: 600; }
+.tm-ptask-head b { font-weight: var(--weight-strong); }
 .tm-pafter { padding: 0 7px; border-radius: 9px; background: var(--raised-2, var(--raised)); color: var(--muted); font-size: 11px; white-space: nowrap; }
 .tm-pafter.first { color: var(--ok); }
 .tm-prole { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; color: var(--muted); font-size: 11.5px; }
@@ -38,7 +38,7 @@
 .tm-pdid { color: var(--text); font-size: var(--title-size); line-height: 1.45; }
 .tm-pdone, .tm-pfiles { display: flex; align-items: flex-start; gap: 6px; color: var(--muted); font-size: var(--body-size); }
 .tm-pdone .ic { flex: none; color: var(--ok); }
-.tm-pdone b { color: var(--text); font-weight: 600; }
+.tm-pdone b { color: var(--text); font-weight: var(--weight-strong); }
 .tm-pfiles { font-family: var(--mono); font-size: 11.5px; overflow-wrap: anywhere; }
 .tm-pfiles .ic { flex: none; }
 .tm-pout { display: flex; flex-direction: column; gap: 4px; color: var(--text); font-size: var(--title-size); }
@@ -62,7 +62,7 @@
 .tm-plan .tm-shared .ic { color: var(--attention); }
 .tm-plan .tm-shared-chosen .ic.ok { color: var(--ok); }
 .tm-shared-says { display: flex; flex: 1 1 300px; flex-direction: column; gap: 2px; min-width: 0; color: var(--muted); font-size: var(--body-size); line-height: 1.45; }
-.tm-shared-says b { color: var(--text-strong); font-size: 13px; font-weight: 600; }
+.tm-shared-says b { color: var(--text-strong); font-size: 13px; font-weight: var(--weight-strong); }
 :is(.tm-shared, .tm-shared-chosen) code { font-family: var(--mono); font-size: .94em; overflow-wrap: anywhere; }
 .tm-shared-btns { display: flex; flex: 1 0 100%; flex-wrap: wrap; gap: 6px; padding-left: 24px; }
 .tm-shared-chosen { display: flex; gap: 8px; align-items: center; padding: 6px 0; color: var(--text); font-size: var(--title-size); }

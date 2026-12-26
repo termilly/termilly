@@ -49,7 +49,7 @@ button.tm-node:hover .tm-card-does { display: block; }
 /* The Line: a column per stage. */
 .tm-line { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; padding: 10px; flex: 1; min-height: 0; overflow-y: auto; }
 .tm-col { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.tm-col-head { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: var(--detail-size); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
+.tm-col-head { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: var(--detail-size); font-weight: var(--weight-strong); text-transform: uppercase; letter-spacing: 0.06em; }
 .tm-count { color: var(--faint); }
 .tm-task { border: 1px solid var(--border-strong); border-radius: 9px; background: var(--raised); padding: 7px 9px; display: flex; flex-direction: column; gap: 4px; }
 .tm-task.s-review, .tm-task.s-approved { border-color: var(--ask-border); }

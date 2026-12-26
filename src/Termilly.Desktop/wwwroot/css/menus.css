@@ -32,7 +32,7 @@
   margin-bottom: 8px;
   color: var(--muted);
   font-size: 11px;
-  font-weight: 600;
+  font-weight: var(--weight-strong);
   letter-spacing: 0.4px;
   text-transform: uppercase;
 }
@@ -208,7 +208,7 @@
   text-align: left;
 }
 .tp-row:hover { background: var(--hover); }
-.tp-count { margin-left: auto; color: var(--faint); font-size: var(--detail-size); font-weight: 400; }
+.tp-count { margin-left: auto; color: var(--faint); font-size: var(--detail-size); font-weight: var(--weight-text); }
 .tp-create { color: var(--text); }
 .tp-sep { height: var(--hairline); margin: 5px 4px; background: var(--border); }
 .tp-empty { padding: 8px; color: var(--faint); }
@@ -264,8 +264,8 @@
 .dialog.phone-devices { width: 520px; }
 /* Add a Termilly computer (js/addcomputer.js). */
 .dialog.pc-add { width: 440px; }
-.pc-add h3 { font-size: 15px; font-weight: 600; }
-.pc-add .dialog-field { font-size: var(--detail-size); font-weight: 400; letter-spacing: 0; text-transform: none; }
+.pc-add h3 { font-size: 15px; font-weight: var(--weight-strong); }
+.pc-add .dialog-field { font-size: var(--detail-size); font-weight: var(--weight-text); letter-spacing: 0; text-transform: none; }
 .pc-address-row { display: grid; grid-template-columns: minmax(0, 1fr) 84px; gap: 0 10px; }
 .pc-address-row .field { width: 100%; min-width: 0; }
 .phone-list { max-height: 60vh; margin-bottom: 14px; overflow-y: auto; }
@@ -279,11 +279,11 @@
   margin-top: 12px;
   color: var(--muted);
   font-size: 11px;
-  font-weight: 400;
+  font-weight: var(--weight-text);
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
-.dialog-field .field, .dialog-field .seg { text-transform: none; letter-spacing: 0; font-size: var(--title-size); font-weight: 400; }
+.dialog-field .field, .dialog-field .seg { text-transform: none; letter-spacing: 0; font-size: var(--title-size); font-weight: var(--weight-text); }
 /* New workspace's own rows: css/newworkspace.css. */
 .field-row { display: flex; gap: 8px; }
 .field-row .field { flex: 1; min-width: 0; }
@@ -301,10 +301,10 @@
 /* A row per topic between thin lines: its name in the accent colour, what it is beside it. */
 .wn-rows { margin: 0; padding: 0; border-top: 1px solid var(--border); list-style: none; }
 .wn-row { display: flex; align-items: baseline; gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: var(--title-size); line-height: 1.45; }
-.wn-row b { flex: none; width: 128px; color: var(--accent); font-weight: 600; }
+.wn-row b { flex: none; width: 128px; color: var(--accent); font-weight: var(--weight-strong); }
 .wn-row span { flex: 1; min-width: 0; color: var(--muted); }
 .wn-fixes, .wn-older { padding-top: 9px; color: var(--muted); font-size: var(--title-size); }
-.wn-fixes summary, .wn-older summary { display: flex; align-items: center; gap: 6px; color: var(--text); font-weight: 600; list-style: none; cursor: pointer; }
+.wn-fixes summary, .wn-older summary { display: flex; align-items: center; gap: 6px; color: var(--text); font-weight: var(--weight-strong); list-style: none; cursor: pointer; }
 .wn-fixes summary::-webkit-details-marker, .wn-older summary::-webkit-details-marker { display: none; }
 .wn-caret { display: inline-flex; color: var(--muted); transition: transform 0.12s; }
 .wn-caret svg { width: 12px; height: 12px; fill: none; stroke: currentColor; }
@@ -320,7 +320,7 @@ details[open] > summary .wn-caret { transform: rotate(90deg); }
 
 /* The recovery code: big, monospace and selectable. */
 .code-box { display: flex; align-items: center; gap: 10px; padding: 12px 12px 12px 16px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); }
-.recovery-code { flex: 1; color: var(--text-strong); font: 600 15px/1.4 var(--mono); letter-spacing: 0.04em; -webkit-user-select: all; user-select: all; }
+.recovery-code { flex: 1; color: var(--text-strong); font: var(--weight-strong) 15px/1.4 var(--mono); letter-spacing: 0.04em; -webkit-user-select: all; user-select: all; }
 .btn svg { width: 13px; height: 13px; stroke-width: 1.5; }
 .field.mono { font-family: var(--mono); letter-spacing: 0.03em; }
 .btn.danger-outline { border-color: color-mix(in srgb, var(--danger) 55%, transparent); color: var(--danger-text); }

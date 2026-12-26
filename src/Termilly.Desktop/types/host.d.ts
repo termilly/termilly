@@ -50,6 +50,8 @@ interface TerminalSettings {
   textSmoothing: string;
   /** How bright its text is: steps dimmer or brighter than the theme's own colour, 0 for that colour. */
   textBrightness: number;
+  /** How heavy its text is: font weights lighter or bolder than normal, 0 for normal. */
+  textWeight: number;
   /** Terminals drawn on the GPU (xterm's WebGL add-on, js/gpu.js): smoother scrolling; text is greyscale-smoothed then. */
   gpuRendering: boolean;
   /** No graphics card for the window or its terminals (Windows: WebView2's --disable-gpu, Linux: WebKit's compositing off; macOS can only draw terminals on the CPU): least memory and no VRAM, more CPU for fast output. Applies at the next start. */
@@ -123,8 +125,6 @@ interface InterfaceSettings {
   toolbarStyle: string;
   /** What the logo opens it as, with  (). */
   toolbarForm: string;
-  /** Where the Tiles / Focus switch is (). */
-  viewSwitchPlace: string;
   /** How wide a chat is in Focus (). */
   focusChatWidth: string;
   /** Each workspace's colour dot: in the sidebar (Normal) and on the dock's workspace button (Minimal). */
@@ -172,6 +172,8 @@ interface InterfaceSettings {
   zoom: number;
   /** How bright its text is: steps dimmer or brighter than the theme's own colour, 0 for that colour. */
   textBrightness: number;
+  /** How heavy its text is: font weights lighter or bolder than normal, 0 for normal. */
+  textWeight: number;
   /** Termilly's shortcuts with keys of the user's own (js/keymap.js, Settings › Keyboard): a shortcut's id to its keys ("Ctrl+Shift+T"), "" for none. One not here has its default. */
   shortcuts: Record<string, string> | null;
 }
@@ -370,6 +372,8 @@ interface AgentSettings {
   fontSize: number | null;
   /** How bright its text is: steps dimmer or brighter than the theme's own colour, 0 for that colour. */
   textBrightness: number;
+  /** How heavy its text is: font weights lighter or bolder than normal, 0 for normal. */
+  textWeight: number;
 }
 
 /** The change preview (Changes/, js/preview.js): where it opens, what it compares, and how it shows a change. */

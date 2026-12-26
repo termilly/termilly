@@ -211,6 +211,8 @@ function dragGroup(bar, e) {
     const dropped = ev.type === 'pointerup' && (buttonDrop?.over(grabbed, ev.clientX, ev.clientY, drag.from?.form) ?? false);
     dropping = holdFor(bar, drag, dropping, dropped);
     if (dropped) buttonDrop?.drop(grabbed, ev.clientX, ev.clientY, drag.from?.form);
+    // In the form or out of it is by where it's let go too.
+    else if (drag.from && ev.type === 'pointerup') follow(bar, ev, drag);
     body.classList.remove(MOVING);
     holdTitleBar(TITLEBAR_HOLD.drag, false);
     bar.el.classList.remove(DRAGGED);

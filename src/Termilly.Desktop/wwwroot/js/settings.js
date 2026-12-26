@@ -7,6 +7,7 @@ import { closeAll, dropdown } from './popups.js';
 import { applyTerminalSettings, isLight, onSystemThemeChange } from './terminals.js';
 import { THEME_VARIABLES, currentTheme, TERM_FONT_VAR } from './themes.js';
 import { applyTextBrightness, MAC_TEXT_STEP } from './textbrightness.js';
+import { applyTextWeight } from './textweight.js';
 import { cssString, escapeHtml } from './ui.js';
 import { compileTriggers } from './triggers.js';
 import { applyBackdrop } from './backgrounds.js';
@@ -61,6 +62,7 @@ export function applySettings() {
     else root.style.removeProperty(name);
   }
   applyTextBrightness(root, { app: (state.settings.interface.textBrightness ?? 0) + (mac ? MAC_TEXT_STEP : 0), agents: state.settings.agents.textBrightness ?? 0, light: current.base === theme.light });
+  applyTextWeight(root, { app: state.settings.interface.textWeight ?? 0, agents: state.settings.agents.textWeight ?? 0 });
   // The host colours its window and start-up loader with these before the page draws (saved with the settings).
   const windowColors = { ...current.window, light: current.base === theme.light, id: current.id };
   if (JSON.stringify(state.settings.uiState.windowColors) !== JSON.stringify(windowColors)) {

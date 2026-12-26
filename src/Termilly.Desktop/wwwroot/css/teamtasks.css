@@ -3,7 +3,7 @@
 .tm-tasks-head:hover { background: var(--hover); }
 /* Full width in a part that clips: the ring goes inside, else only its lower edge shows. */
 .tm-tasks-head:focus-visible { outline-offset: -2px; }
-.tm-tasks-head b { color: var(--text-strong); font-weight: 600; }
+.tm-tasks-head b { color: var(--text-strong); font-weight: var(--weight-strong); }
 .tm-tasks-head .ic svg { width: 16px; height: 16px; fill: none; stroke: currentColor; }
 .tm-tasks-count { flex: none; }
 .tm-tasks-now { min-width: 0; margin-left: 6px; overflow: hidden; text-overflow: ellipsis; }

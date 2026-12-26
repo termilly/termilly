@@ -22,7 +22,7 @@ body[data-layout="minimal"] #titlebar .mini-aside { order: 2; }
 /* The workspace on screen, always (Normal shows it only while the sidebar is closed). */
 /* It opens the list of all workspaces, as the dock's does (js/minimal.js); Normal's has no arrow and takes no clicks. */
 body[data-layout="minimal"] .crumb { gap: 6px; height: 22px; margin-left: 4px; padding: 0 6px; border: 0; border-radius: 6px; opacity: 1; transform: none; pointer-events: auto; }
-body[data-layout="minimal"] .crumb-name { font-weight: 600; }
+body[data-layout="minimal"] .crumb-name { font-weight: var(--weight-strong); }
 .crumb .dock-chev { display: none; }
 body[data-layout="minimal"] .crumb:hover { background: var(--hover); }
 body[data-layout="minimal"] .crumb:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
@@ -242,7 +242,7 @@ body[data-layout="minimal"] :is(.notepad-panel, .clips-panel, .files-panel, .inb
 /* The File Explorer over the right edge: a 1px line against the terminals, not a floating card. */
 body:is([data-layout="minimal"], [data-panels="joined"]) .preview-panel { border-radius: 0; box-shadow: calc(-1 * var(--hairline)) 0 0 var(--border); }
 /* Its name as a terminal's on its line, not bold. */
-body[data-layout="minimal"] .preview-pane .pv-name { font-weight: 600; }
+body[data-layout="minimal"] .preview-pane .pv-name { font-weight: var(--weight-strong); }
 /* On hover, the preview's long bar shows only from this square in its top right corner (js/minimal.js), where its
    Close is. The file tabs end before it and a tab scrolled into view stops short of it: no tab's Close is under the bar,
    and one scrolled there by hand doesn't bring the bar up either. */

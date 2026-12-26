@@ -5,7 +5,7 @@
 // clones under way (js/clonebar.js), the repository and branch of the workspace on screen, which opens the branch picker, then the app's zoom between - and +.
 // A terminal's own bar (statusbar.js) keeps what is its own.
 
-import { state, on, emit, activeWs, runningAgent, isRemote, EVENTS } from './store.js';
+import { state, on, emit, runningAgent, isRemote, EVENTS } from './store.js';
 import { planItemsHtml, sessionShown, openUsage } from './claudeusage.js';
 import { planLimits } from './plan.js';
 import { shownWindowRepo } from './worktreeplace.js';
@@ -23,11 +23,10 @@ import { send } from './host.js';
 import { PAGE } from './protocol.js';
 import { escapeHtml, badgeHtml, ICONS } from './ui.js';
 import { byId, setHtmlIfChanged, targetOf, SIDE } from './dom.js';
-import { AGENT_KIND, SETTING_VALUES } from './constants.js';
+import { AGENT_KIND } from './constants.js';
 import { windowBarShown } from './statusbarrules.js';
 import { zoomStepsHtml, zoomOf } from './zoomrules.js';
 import { ZOOM_CONTROLS } from './zoomsteps.js';
-import { viewSwitchHtml, onViewSwitchClick } from './viewswitch.js';
 import { windowClonesHtml, openCloneList, CLONES_ITEM } from './clonebar.js';
 
 const bar = byId('window-statusbar');
@@ -105,12 +104,6 @@ const worktreeHtml = (repo, base) => `${aheadBehindHtml(repo)}<span class="sb-se
 /** The app's zoom at the bar's end: - and + around the percentage, which goes back to 100%. */
 const zoomHtml = () => `<span class="sb-sep"></span><span class="sb-zoom">${zoomStepsHtml(zoomOf(state.settings), 'sb-item')}</span>`;
 
-/** The Tiles / Focus switch, when it's placed here. */
-function switchHtml() {
-  const html = viewSwitchHtml(SETTING_VALUES.viewSwitchPlace.status, activeWs());
-  return html && `<span class="sb-sep"></span>${html}`;
-}
-
 /** Which of the zoom's controls the keyboard is on (its selector), if one of the bar's. */
 const zoomControlInUse = () => ZOOM_CONTROLS.find(control => bar.contains(document.activeElement) && document.activeElement?.matches(control));
 
@@ -123,7 +116,7 @@ function update() {
   const { repo, base } = shownWindowRepo();
   setHtmlIfChanged(bar, APP_BUTTON + (version ? `<span class="sb-item sb-version" title="${escapeHtml(`Termilly ${version}`)}">${escapeHtml(version)}</span>` : '')
     + countsHtml() + LIMIT_AGENTS.map(limitsHtml).join('')
-    + `<span class="sb-fill"></span>${windowClonesHtml()}${repo ? (base ? worktreeHtml(repo, base) : repoHtml(repo)) : ''}${switchHtml()}${zoomHtml()}`);
+    + `<span class="sb-fill"></span>${windowClonesHtml()}${repo ? (base ? worktreeHtml(repo, base) : repoHtml(repo)) : ''}${zoomHtml()}`);
   // The keyboard stays on the zoom button it was on, drawn anew with the new percentage: Enter goes on stepping.
   if (inUse && !zoomControlInUse()) /** @type {HTMLElement | null} */ (bar.querySelector(inUse))?.focus();
   // The new version's notice follows the running version (or the logo, until the version is known).
@@ -131,7 +124,6 @@ function update() {
 }
 
 bar.addEventListener('click', e => {
-  if (onViewSwitchClick(e)) return;
   const item = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-sb]'));
   if (!item) return;
   if (item.dataset.sb === APP_ITEM) return void openAppMenu(item);

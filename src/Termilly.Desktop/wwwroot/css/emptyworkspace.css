@@ -4,13 +4,13 @@
    top with nothing cut off (justify-content: center would cut it). */
 .ew-page { display: flex; flex: 1; min-width: 0; overflow: auto; }
 .ew-body { width: 100%; max-width: 640px; margin: auto; padding: 48px 24px; }
-.ew-title { margin: 0; color: var(--text); font-size: 16px; font-weight: 600; }
+.ew-title { margin: 0; color: var(--text); font-size: 16px; font-weight: var(--weight-strong); }
 .ew-sub { margin: 2px 0 0; color: var(--muted); font-size: var(--title-size); overflow-wrap: anywhere; }
 .ew-cap {
   margin: 18px 0 6px;
   color: var(--muted);
   font-size: 11px;
-  font-weight: 400;
+  font-weight: var(--weight-text);
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
