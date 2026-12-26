@@ -93,3 +93,39 @@ test('This PC’s row has no +, another computer’s offers a new workspace ther
   assert.doesNotMatch(computerBarHtml(computers[0], 0, computers), /sl-new/);
   assert.match(computerBarHtml(computers[1], 1, computers), /data-slide-new="pc"[^>]*title="New workspace on Desk"/);
 });
+
+test('a workspace being set up is a place of its own after this PC’s, not a row under the open one’s terminals', () => {
+  state.activeId = 'b';
+  state.newWorkspace = { front: true };
+  const html = slidersHtml(look);
+  assert.match(html, /class="sl-picker"[^>]*>\s*<span class="ws-name">New workspace<\/span>/);
+  assert.match(html, /4 \/ 4/);
+  assert.doesNotMatch(html, /rows of|sl-pane|sl-new|data-ws=/, 'no terminals, no + and no workspace’s menu');
+  state.newWorkspace = { front: false };
+  const left = slidersHtml(look);
+  assert.match(left, /ws b/);
+  assert.match(left, /2 \/ 4/);
+  assert.doesNotMatch(left, /New workspace/, 'the arrows and the list go back to it');
+  state.newWorkspace = null;
+  assert.match(slidersHtml(look), /2 \/ 3/);
+});
+
+test('from the workspace being set up the arrows go on round this PC’s, and the pane slides in', () => {
+  state.activeId = 'c';
+  slidersHtml(look);
+  state.newWorkspace = { front: true };
+  slidersHtml(look);
+  onSliderClick(clickOn('data-slide-ws', '-1'));
+  state.newWorkspace = { front: false };
+  assert.equal(state.activeId, 'c');
+  assert.match(slidersHtml(look), /sl-pane from-left/);
+  state.newWorkspace = { front: true };
+  onSliderClick(clickOn('data-slide-ws', '1'));
+  assert.equal(state.activeId, 'a');
+  state.newWorkspace = null;
+});
+
+test('the sidebar’s list adds no row of its own for it while the sliders are on', async () => {
+  const js = await readFile(new URL(`${root}js/sidebar.js`, import.meta.url), 'utf8');
+  assert.doesNotMatch(js, /slidersHtml\(SLIDER_LOOK\) \+ newWorkspaceDraftHtml/);
+});

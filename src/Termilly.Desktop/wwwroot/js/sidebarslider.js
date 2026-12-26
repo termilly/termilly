@@ -4,7 +4,7 @@
 // the sidebar lists every workspace (js/sidebar.js). What is open is always the workspace in front, so the arrows and
 // the lists switch workspaces; each computer goes back to the workspace last open there.
 
-import { state, wsById, tabsOf } from './store.js';
+import { state, wsById, tabsOf, newWorkspaceInFront } from './store.js';
 import { showMenu, SEPARATOR } from './popups.js';
 import { escapeHtml, cssColor, ICONS } from './ui.js';
 import { switchWorkspace } from './panes.js';
@@ -14,6 +14,8 @@ import { workspaceSwatch } from './workspacelist.js';
 import { showsWorkspaceDots } from './workspacelook.js';
 import { addComputer } from './addcomputer.js';
 import { newWorkspaceRow } from './newworkspace.js';
+import { showNewWorkspacePage } from './newworkspacepage.js';
+import { NEW_WORKSPACE } from './newworkspacerules.js';
 import { openNewMenu } from './newmenu.js';
 import { sliderComputers, offlineRows, remoteRowsHtml, showThere, openComputerMenu, openWorkspaceMenuThere, openNewTerminalThere, openNewWorkspaceThere } from './remotepc.js';
 import { targetOf } from './dom.js';
@@ -29,6 +31,8 @@ import { targetOf } from './dom.js';
 const BACK = -1, FORTH = 1;
 /** What the sliders' buttons say they do (data-*). */
 const ATTR = Object.freeze({ computer: 'data-slide-pc', workspace: 'data-slide-ws', menu: 'data-slide-menu', add: 'data-slide-new' });
+/** What the workspaces' arrows go to, in their titles. */
+const WORKSPACE_NOUN = 'workspace';
 /** The lists the two names open. */
 const MENU = Object.freeze({ computer: 'pc', workspace: 'ws' });
 /** The pane slides in from the side it came from (css/sidebar.css). @param {number} dir */
@@ -44,10 +48,16 @@ let moving = 0;
 /** The workspace the sliders last drew. */
 let drawnId = '';
 
+/** The workspace being set up on New workspace's page (js/newworkspacepage.js): a place after this PC's workspaces. @type {SliderWorkspace} */
+const DRAFT = Object.freeze({ id: 'new-workspace', name: NEW_WORKSPACE, color: '', needs: false, hint: '', mark: '' });
+
 /** This PC as the sliders show it. @returns {SliderComputer} */
 const thisPc = () => ({
   id: THIS_PC, name: 'This PC', icon: machineIcon(thisKind()), online: true,
-  workspaces: state.workspaces.map(ws => ({ id: ws.id, name: ws.name, color: ws.color, needs: tabsOf(ws).some(needsYou), hint: rowHint(ws), mark: '' })),
+  workspaces: [
+    ...state.workspaces.map(ws => ({ id: ws.id, name: ws.name, color: ws.color, needs: tabsOf(ws).some(needsYou), hint: rowHint(ws), mark: '' })),
+    ...(state.newWorkspace ? [DRAFT] : []),
+  ],
 });
 
 /** The computers the arrows go through: this PC, then the paired ones that can be reached. */
@@ -58,6 +68,8 @@ const reachable = () => [thisPc(), ...sliderComputers().filter(c => c.online)];
  * @param {SliderComputer[]} computers
  */
 function whereNow(computers) {
+  // Its page covers whichever workspace is open, another computer's too, and it's made on this PC.
+  if (newWorkspaceInFront()) return { pc: 0, ws: computers[0].workspaces.indexOf(DRAFT) };
   const remote = state.remoteSpaces.find(w => w.id === state.activeId);
   const pc = Math.max(0, remote ? computers.findIndex(c => c.id === remote.remote) : 0);
   const id = remote ? remote.remoteWs : state.activeId;
@@ -99,11 +111,17 @@ export const computerBarHtml = (c, at, computers) => barHtml({
 
 /** @param {SliderComputer} c @param {SliderWorkspace} w @param {number} at */
 const workspaceBarHtml = (c, w, at) => barHtml({
-  attr: ATTR.workspace, noun: 'workspace', menu: MENU.workspace, at, list: c.workspaces,
+  attr: ATTR.workspace, noun: WORKSPACE_NOUN, menu: MENU.workspace, at, list: c.workspaces,
   name: `<span class="ws-dot" style="background:${cssColor(w.color)}"></span><span class="ws-name">${escapeHtml(w.name)}</span>${w.mark}`,
   data: c.id === THIS_PC ? `data-ws="${escapeHtml(w.id)}"` : `data-slide-computer="${escapeHtml(c.id)}" data-slide-there="${escapeHtml(w.id)}"`,
   title: c.id === THIS_PC ? 'All workspaces' : `All workspaces on ${c.name}`,
   adds: c.id === THIS_PC ? NEW_HERE : 'New terminal',
+});
+
+/** The workspace being set up: it has no colour, menu or terminals yet. @param {SliderComputer} c @param {number} at */
+const draftBarHtml = (c, at) => barHtml({
+  attr: ATTR.workspace, noun: WORKSPACE_NOUN, menu: MENU.workspace, at, list: c.workspaces,
+  name: `<span class="ws-name">${DRAFT.name}</span>`, data: '', title: 'All workspaces', adds: '',
 });
 
 /** What the workspace's + offers, as its row in the tree says. */
@@ -133,10 +151,15 @@ export function slidersHtml(look) {
   const at = whereNow(computers);
   const c = computers[at.pc];
   const w = c.workspaces[at.ws];
+  const top = sliderComputers().length ? computerBarHtml(c, at.pc, computers) : '';
+  if (w === DRAFT) {
+    // The workspace gone to from here slides in, the one behind the page too.
+    drawnId = '';
+    return `<div class="sl-sliders">${top}${draftBarHtml(c, at.ws)}</div>`;
+  }
   if (w) lastOpen.set(c.id, w.id);
   // The mark after this PC's workspace's name is drawn as the list draws it.
   const shown = w && c.id === THIS_PC ? { ...w, mark: look.mark(/** @type {Workspace} */ (wsById(w.id))) } : w;
-  const top = sliderComputers().length ? computerBarHtml(c, at.pc, computers) : '';
   const pane = shown ? paneHtml(c, look) : '';
   return `<div class="sl-sliders">${top}${shown ? workspaceBarHtml(c, shown, at.ws) : ''}</div>${pane}`;
 }
@@ -146,6 +169,7 @@ export function slidersHtml(look) {
  * @param {SliderComputer} c @param {string} id @param {number} dir which way the pane slides in
  */
 function openWorkspace(c, id, dir) {
+  if (id === DRAFT.id) return showNewWorkspacePage();
   moving = dir;
   if (c.id === THIS_PC) switchWorkspace(id);
   else showThere(c.id, id);
@@ -182,7 +206,7 @@ function showComputers(anchor) {
   const now = computers[whereNow(computers).pc];
   showMenu([
     ...computers.map((c, i) => ({
-      label: c.name, icon: c.icon, hint: `${c.workspaces.length}`, picked: c === now, disabled: !c.workspaces.length,
+      label: c.name, icon: c.icon, hint: `${c.workspaces.filter(w => w !== DRAFT).length}`, picked: c === now, disabled: !c.workspaces.length,
       action: () => openComputer(c, Math.sign(i - computers.indexOf(now))),
     })),
     ...offlineRows(),
@@ -196,11 +220,14 @@ function showWorkspaces(anchor) {
   const at = whereNow(computers);
   const c = computers[at.pc];
   /** @type {import('./popups.js').MenuEntry[]} */
-  const items = c.workspaces.map((w, i) => ({
+  const items = c.workspaces.filter(w => w !== DRAFT).map((w, i) => ({
     label: w.name, icon: showsWorkspaceDots() ? workspaceSwatch(w.color) : undefined, hint: w.hint, picked: i === at.ws,
     action: () => openWorkspace(c, w.id, Math.sign(i - at.ws)),
   }));
-  if (c.id === THIS_PC) items.push(SEPARATOR, newWorkspaceRow());
+  if (c.id === THIS_PC) {
+    if (items.length) items.push(SEPARATOR);
+    items.push({ ...newWorkspaceRow(), picked: newWorkspaceInFront() });
+  }
   showMenu(items, anchor);
 }
 

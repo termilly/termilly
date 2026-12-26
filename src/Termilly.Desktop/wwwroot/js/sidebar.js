@@ -271,7 +271,7 @@ export function render() {
  * workspaces under it: js/remotepc.js).
  */
 function listHtml() {
-  if (slidersOn()) return slidersHtml(SLIDER_LOOK) + newWorkspaceDraftHtml() + groupsHtml();
+  if (slidersOn()) return slidersHtml(SLIDER_LOOK) + groupsHtml();
   const workspaces = state.workspaces.map(workspaceHtml).join('') + newWorkspaceDraftHtml();
   if (!pairedCount()) return workspaces + groupsHtml();
   const open = !state.sidebar.localFolded;
