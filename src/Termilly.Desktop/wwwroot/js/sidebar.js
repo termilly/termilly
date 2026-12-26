@@ -56,6 +56,7 @@ import { workspaceLetters } from './workspaceletters.js';
 import { lockOnRow } from './allowmark.js';
 import { listActivityOf } from './listactivity.js';
 import { groupsHtml, onGroupClick, onGroupMenu } from './sidebargroups.js';
+import { GO } from './sidebargrouprows.js';
 import { wireGroupDrag } from './sidebargroupdrag.js';
 import { wireWorkspaceDrag } from './workspacedrag.js';
 import './sidebarbar.js';
@@ -500,7 +501,7 @@ function onTabClick(e) {
   return true;
 }
 
-for (const rows of [list, flyout]) fullNamesInRows(rows, '.tab-row:is([data-tab], [data-pc-terminal])', ROW_NAME);
+for (const rows of [list, flyout]) fullNamesInRows(rows, `.tab-row:is([data-tab], [${GO.tab}], [data-pc-terminal])`, ROW_NAME);
 
 list.addEventListener('click', e => {
   if (onPullClick(e) || onSliderClick(e) || onNewWorkspaceDraftClick(e)) return;

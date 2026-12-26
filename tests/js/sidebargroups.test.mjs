@@ -55,7 +55,10 @@ test('Working, Done, Agents and Shells each list this PC\'s terminals and the pa
   assert.match(groupsHtml(), /data-group-tab="shell"[^]*data-pc-terminal="pc1" data-pane="p1"/, 'a click goes to the terminal');
 });
 
-test('Agents and Shells list every terminal, however many', () => {
+test('Waiting for you, Agents and Shells list every terminal, however many', () => {
+  laptop(Array.from({ length: 9 }, (_, i) => ({ id: `n${i}`, ws: 'l1', title: `ask ${i}`, activity: 'needs' })));
+  state.sidebar.groups = { shown: [GROUP.waiting], folded: [], hideEmpty: true, order: [] };
+  assert.equal((groupsHtml().match(/sg-row/g) ?? []).length, 10);
   laptop(Array.from({ length: 9 }, (_, i) => ({ id: `p${i}`, ws: 'l1', title: `sh ${i}`, icon: 'bash' })));
   state.sidebar.groups = { shown: [GROUP.shells], folded: [], hideEmpty: true, order: [] };
   assert.equal((groupsHtml().match(/sg-row/g) ?? []).length, 10);
@@ -135,4 +138,10 @@ test('a Coming up row\'s menu runs its schedule now', () => {
   const on = (/** @type {string | null} */ id) => ({ clientX: 0, clientY: 0, target: { closest: (/** @type {string} */ sel) => (id && sel === '[data-group-schedule]' ? { getAttribute: () => id } : null) } });
   assert.equal(onGroupMenu(/** @type {any} */ (on('s1'))), true);
   assert.equal(onGroupMenu(/** @type {any} */ (on(null))), false, 'a right-click elsewhere is not a Coming up row\'s');
+});
+
+test('a filter saved by an older version is not kept', async () => {
+  const { restore } = await import(`${js}/store.js`);
+  restore({ sidebar: { open: true, filter: { show: 'needs', kind: 'any' } } });
+  assert.equal('filter' in state.sidebar, false);
 });

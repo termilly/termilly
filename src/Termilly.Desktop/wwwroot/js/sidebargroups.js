@@ -23,8 +23,8 @@ import { GROUP, GROUP_TITLE, cleanedGroups, withShown, withFolded, withMoved, wi
 
 /** A group lists this many rows; its heading counts them all. Recently closed Agents lists as many as Settings says. */
 const MAX_ROWS = 5;
-/** The groups of the terminals in a state or of a kind: every one, as nothing else lists the rest. @type {readonly string[]} */
-const WHOLE = [GROUP.working, GROUP.done, GROUP.agents, GROUP.shells];
+/** The groups of the terminals in a state or of a kind list every one, as nothing else gathers the rest. @type {readonly string[]} */
+const WHOLE = [GROUP.waiting, GROUP.working, GROUP.done, GROUP.agents, GROUP.shells];
 /** Pull requests wait for days, so there are more of them at once. */
 const PULL_ROWS = 15;
 const CLOSED_ROWS_SETTING = 'interface.recentlyClosedRows';
