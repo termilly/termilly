@@ -7,7 +7,7 @@
 import { state, on, emit, EVENTS } from './store.js';
 import { byId, targetOf, WORKSPACE_ID } from './dom.js';
 import { patchHtml } from './patchdom.js';
-import { setFront, restoreFocus } from './panes.js';
+import { setFront, takeAway, restoreFocus } from './panes.js';
 import { addPanel } from './panelplaces.js';
 import { detach, closeWindow, focusWindow, isDetached, setWindowTitle } from './windows.js';
 import { loadTeams, runById, workspaceOfRun } from './teamstate.js';
@@ -78,10 +78,13 @@ function render(changed = false) {
   setWindowTitle(WINDOW_KEY, START_TITLE);
 }
 
+/** The page as what's in front of the active workspace: the same each time, so it isn't taken for another page. */
+const IN_FRONT = { focus: () => main.focus(), leave: () => leave() };
+
 /** The page in front of the active workspace, with the keys. */
 function putInFront() {
   page.hidden = false;
-  setFront({ focus: () => main.focus(), leave });
+  setFront(IN_FRONT);
 }
 
 /**
@@ -144,7 +147,8 @@ function toOwnWindow() {
   detach(WINDOW_KEY, {
     el: page, title: run.name, header: bar, remember: true, onClosed: backHere, close: closeOwnWindow, askClose: closeOwnWindow,
     onMoved: () => {
-      setFront(null);
+      // New workspace may have opened here while the window did.
+      takeAway(IN_FRONT);
       render();
       emit(EVENTS.teamPage);
       main.focus();

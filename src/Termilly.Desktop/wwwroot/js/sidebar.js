@@ -3,7 +3,7 @@
 
 import {
   state, on, emit, persist, wsById, tabsOf, tagColor, WORKSPACE_COLORS, mostUrgentActivity,
-  isUnread, EVENTS, ACTIVITY,
+  isUnread, newWorkspaceInFront, EVENTS, ACTIVITY,
 } from './store.js';
 import { showMenu, SEPARATOR } from './popups.js';
 import { tabBadgeHtml, tagChipHtml, escapeHtml, cssColor, ICONS, activityHtml, MINI_ACTIVITY } from './ui.js';
@@ -29,6 +29,8 @@ import { worktreeMarkHtml } from './worktreeplace.js';
 import { workspaceWorktreeMarkHtml, worktreeMenuItems } from './workspaceworktrees.js';
 import { asideMenuItems } from './worktreeaside.js';
 import { openNewWorkspace } from './newworkspace.js';
+import { newWorkspaceDraftHtml, onNewWorkspaceDraftClick } from './newworkspacepage.js';
+import { NEW_WORKSPACE } from './newworkspacerules.js';
 import { overlayScrollbar } from './overlayscroll.js';
 import { SETTING_VALUES } from './constants.js';
 import { TEAM_ICON } from './teamviews.js';
@@ -273,8 +275,8 @@ export function render() {
  * workspaces under it: js/remotepc.js).
  */
 function listHtml() {
-  if (slidersOn()) return slidersHtml(SLIDER_LOOK) + groupsHtml();
-  const workspaces = state.workspaces.map(workspaceHtml).join('');
+  if (slidersOn()) return slidersHtml(SLIDER_LOOK) + newWorkspaceDraftHtml() + groupsHtml();
+  const workspaces = state.workspaces.map(workspaceHtml).join('') + newWorkspaceDraftHtml();
   if (!pairedCount()) return workspaces + groupsHtml();
   const open = !state.sidebar.localFolded;
   return `<div class="mc-item"><button class="ws-row mc-row${open ? ' open' : ''}" data-machine="${THIS_PC}" aria-expanded="${open}">
@@ -288,7 +290,7 @@ function listHtml() {
  * @param {number} i its place in the list (the first nine have keys)
  */
 function workspaceHtml(ws, i) {
-  const active = ws.id === state.activeId;
+  const active = ws.id === state.activeId && !newWorkspaceInFront();
   // Each workspace stays open or closed as the user left it, active or not (saved with the workspace).
   const open = !ws.collapsed;
   const filtering = isFiltering(sidebarFilter());
@@ -332,10 +334,10 @@ const SLIDER_LOOK = {
 function renderRail() {
   const letters = workspaceLetters(state.workspaces.map(ws => ws.name));
   const html = state.workspaces.map((ws, i) => `
-    <button class="rail-tile${ws.id === state.activeId ? ' active' : ''}${unreadCount(ws) ? ' unread' : ''}" data-ws="${escapeHtml(ws.id)}" draggable="true" style="--c:${cssColor(ws.color)}" aria-label="${escapeHtml(ws.name)}${unreadCount(ws) ? `, ${unreadCount(ws)} unread` : ''}">
+    <button class="rail-tile${ws.id === state.activeId && !newWorkspaceInFront() ? ' active' : ''}${unreadCount(ws) ? ' unread' : ''}" data-ws="${escapeHtml(ws.id)}" draggable="true" style="--c:${cssColor(ws.color)}" aria-label="${escapeHtml(ws.name)}${unreadCount(ws) ? `, ${unreadCount(ws)} unread` : ''}">
       ${escapeHtml(letters[i])}
       ${wsActivityHtml(ws, 'rail-activity')}${hasAttention(ws) ? '<span class="attn"></span>' : ''}
-    </button>`).join('') + `<button class="rail-add" title="New workspace (Ctrl+Shift+N)">${RAIL_PLUS}</button>`;
+    </button>`).join('') + `<button class="rail-add${newWorkspaceInFront() ? ' active' : ''}" title="New workspace (Ctrl+Shift+N)">${RAIL_PLUS}</button>`;
   keepingFocus(rail, () => patchHtml(rail, html));
 }
 
@@ -345,9 +347,9 @@ function renderCrumb() {
   if (ws) {
     find(crumb, '.crumb-dot').style.background = ws.color;
     const run = runInFront();
-    find(crumb, '.crumb-name').textContent = run?.name ?? ws.name;
+    find(crumb, '.crumb-name').textContent = run?.name ?? (newWorkspaceInFront() ? NEW_WORKSPACE : ws.name);
     const n = tabsOf(ws).length;
-    find(crumb, '.crumb-count').textContent = run ? 'Team run' : `${n} tab${n === 1 ? '' : 's'}`;
+    find(crumb, '.crumb-count').textContent = run ? 'Team run' : newWorkspaceInFront() ? '' : `${n} tab${n === 1 ? '' : 's'}`;
   }
 }
 
@@ -365,7 +367,7 @@ const renderSoon = () => {
   frame = requestAnimationFrame(render);
 };
 // The sidebar's own event: its filter or its groups changed. The schedules: the Coming up group names the next ones.
-for (const event of [EVENTS.workspaces, EVENTS.tab, EVENTS.tags, EVENTS.focus, EVENTS.teams, EVENTS.teamPage, EVENTS.machines, EVENTS.computers, EVENTS.sidebar, EVENTS.schedules, EVENTS.scheduleClock]) on(event, renderSoon);
+for (const event of [EVENTS.workspaces, EVENTS.tab, EVENTS.tags, EVENTS.focus, EVENTS.teams, EVENTS.teamPage, EVENTS.newWorkspacePage, EVENTS.machines, EVENTS.computers, EVENTS.sidebar, EVENTS.schedules, EVENTS.scheduleClock]) on(event, renderSoon);
 
 /**
  * The settings the rows show, as one value to compare: agent cost, the activity line, background tasks, the spinner,
@@ -523,7 +525,7 @@ function onTabClick(e) {
 for (const rows of [list, flyout]) fullNamesInRows(rows, '.tab-row:is([data-tab], [data-pc-terminal])', ROW_NAME);
 
 list.addEventListener('click', e => {
-  if (onPullClick(e) || onSliderClick(e)) return;
+  if (onPullClick(e) || onSliderClick(e) || onNewWorkspaceDraftClick(e)) return;
   if (targetOf(e).closest('[data-machine]')) {
     state.sidebar.localFolded = !state.sidebar.localFolded || undefined;
     render();
@@ -564,7 +566,8 @@ list.addEventListener('dblclick', e => {
   onTabDoubleClick(e);
   // Not a slider's name: a click there opens its list.
   const row = /** @type {HTMLElement | null} */ (targetOf(e).closest('.ws-name')?.closest(WS_ROW));
-  if (row) beginWorkspaceRename(/** @type {Workspace} */ (wsById(row.dataset.ws)));
+  // Nor New workspace's row, which has no name to change yet.
+  if (row?.dataset.ws) beginWorkspaceRename(/** @type {Workspace} */ (wsById(row.dataset.ws)));
 });
 list.addEventListener('contextmenu', e => {
   // A name being edited in its row gets the text menu (js/browsermenu.js), not the row's.

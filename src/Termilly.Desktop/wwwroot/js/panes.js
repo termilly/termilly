@@ -912,12 +912,21 @@ export function switchWorkspace(id) {
 let front = null;
 
 /**
- * Puts a page in front of the active workspace, or takes it away (null).
+ * Puts a page in front of the active workspace, or takes it away (null). Another page there leaves first.
  * @param {{ focus: () => void, leave: () => void } | null} page
  */
 export function setFront(page) {
+  if (page && page !== front) front?.leave();
   front = page;
   byId(WORKSPACE_ID).classList.toggle(PAGE_IN_FRONT, !!page);
+}
+
+/**
+ * Takes a page away from in front of the active workspace, unless another one has taken its place.
+ * @param {NonNullable<typeof front>} page
+ */
+export function takeAway(page) {
+  if (front === page) setFront(null);
 }
 
 /** Gives keyboard focus back to where it belongs: the page in front, the focused terminal, or an empty workspace's page. */

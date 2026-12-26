@@ -5,11 +5,12 @@
 // (on one of the buttons, pinning it to the Quick bar too). Hidden, it's a short line on its edge (amber while a
 // terminal needs you) and comes back when the pointer reaches it there.
 
-import { state, persist, on, wsById, tabsOf, EVENTS, ACTIVITY } from './store.js';
+import { state, persist, on, wsById, tabsOf, newWorkspaceInFront, EVENTS, ACTIVITY } from './store.js';
 import { showMenu, anyOpen, closeAll, SEPARATOR, SIDE } from './popups.js';
 import { setToolbarHost } from './toolbar.js';
 import { switchWorkspace } from './panes.js';
 import { newWorkspaceRow } from './newworkspace.js';
+import { NEW_WORKSPACE } from './newworkspacerules.js';
 import { openPalette } from './palette.js';
 import { cssColor, ICONS } from './ui.js';
 import { askCloseWorkspace, CLOSE_WORKSPACE_LABEL } from './workspaceclose.js';
@@ -82,7 +83,7 @@ function stateOf(ws) {
 function drawWorkspace() {
   const ws = wsById(state.activeId);
   find(wsButton, '.dock-ws-dot').style.background = ws ? cssColor(ws.color) : '';
-  find(wsButton, '.dock-ws-name').textContent = runInFront()?.name ?? ws?.name ?? '';
+  find(wsButton, '.dock-ws-name').textContent = runInFront()?.name ?? (newWorkspaceInFront() ? NEW_WORKSPACE : ws?.name ?? '');
   const others = state.workspaces.filter(w => w.id !== state.activeId).map(stateOf);
   const badge = find(wsButton, '.dock-badge');
   const worst = others.includes(AGENT_STATE.needsInput) ? AGENT_STATE.needsInput : others.includes(AGENT_STATE.working) ? AGENT_STATE.working : '';
@@ -237,6 +238,7 @@ find(dock, '.dock-search').addEventListener('click', () => openPalette());
 
 on(EVENTS.workspaces, drawWorkspace);
 on(EVENTS.teamPage, drawWorkspace);
+on(EVENTS.newWorkspacePage, drawWorkspace);
 on(EVENTS.teams, drawWorkspace);
 on(EVENTS.tab, drawWorkspace);
 on(EVENTS.agent, drawWorkspace);

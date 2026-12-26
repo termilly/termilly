@@ -67,7 +67,7 @@ export function modal(className, html, build, { dismissable = true } = {}) {
     dialog.querySelector('[data-cancel]')?.addEventListener('click', () => close(null));
     dialog.querySelector('[data-ok]')?.addEventListener('click', () => ok());
     // Selects open the app's own menu (popups.js), which handles its keys while it's open.
-    for (const select of /** @type {NodeListOf<HTMLSelectElement>} */ (dialog.querySelectorAll(SELECT_FIELD))) dropdown(select);
+    dropdowns(dialog);
     /** @param {KeyboardEvent} e */
     const onKey = e => {
       if (anyOpen()) return;
@@ -91,6 +91,11 @@ export function modal(className, html, build, { dismissable = true } = {}) {
     });
     /** @type {HTMLElement | null} */ (dialog.querySelector('[autofocus]'))?.focus();
   });
+}
+
+/** The app's own menus on a form's selects. @param {HTMLElement} form */
+export function dropdowns(form) {
+  for (const select of /** @type {NodeListOf<HTMLSelectElement>} */ (form.querySelectorAll(SELECT_FIELD))) dropdown(select);
 }
 
 /**

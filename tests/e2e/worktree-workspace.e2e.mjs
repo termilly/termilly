@@ -5,7 +5,7 @@
 // its worktree before it starts, the first prompt names the branch, and closing the terminal removes a worktree with
 // nothing in it and asks about one that holds work.
 // Run with: npm run e2e (on Linux, under Xvfb; see tests/e2e/harness.mjs).
-// Covers: js/newworkspace.js js/newworkspacesource.js js/newworkspacerules.js js/workspaceworktrees.js js/worktreeopen.js js/worktreeclose.js js/worktreecloserules.js js/worksinrules.js
+// Covers: js/newworkspace.js js/newworkspacepage.js js/newworkspaceform.js css/newworkspace.css js/newworkspacesource.js js/newworkspacerules.js js/workspaceworktrees.js js/worktreeopen.js js/worktreeclose.js js/worktreecloserules.js js/worksinrules.js
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -36,16 +36,16 @@ const shot = async name => {
   await app.screenshot(name);
 };
 
-/** Types into one of the dialog's fields. @param {string} name @param {string} value */
+/** Types into one of the page's fields. @param {string} name @param {string} value */
 const type = (name, value) => app.eval((t, name, value) => {
-  const input = globalThis.document.querySelector(`.dialog [name=${name}]`);
+  const input = globalThis.document.querySelector(`.nw-page [name=${name}]`);
   input.value = value;
   input.dispatchEvent(new globalThis.Event('input', { bubbles: true }));
 }, name, value);
 
-/** What the dialog shows. */
+/** What the New workspace page shows; null when it has no form. */
 const dialog = () => app.eval(() => {
-  const d = globalThis.document.querySelector('.dialog.new-workspace');
+  const d = globalThis.document.querySelector('.nw-page .ew-page');
   if (!d) return null;
   const shown = (/** @type {string} */ sel) => !!d.querySelector(sel) && !d.querySelector(sel).hidden;
   return {
@@ -56,8 +56,8 @@ const dialog = () => app.eval(() => {
   };
 });
 
-/** Clicks a choice of the dialog by its words. @param {string} label */
-const pick = label => app.eval((t, label) => [...globalThis.document.querySelectorAll('.dialog .seg button')].find(b => b.textContent === label).click(), label);
+/** Clicks a choice of the page by its words. @param {string} label */
+const pick = label => app.eval((t, label) => [...globalThis.document.querySelectorAll('.nw-page .seg button')].find(b => b.textContent === label).click(), label);
 
 /** The workspace made from the clone, and the terminals in worktrees there. */
 const workspace = () => app.eval(async (t, folder) => {
@@ -100,7 +100,7 @@ before(async () => {
     (await t.import('preferences.js')).updateSettings(GROUPS.uiState, { tourSeen: true });
     (await t.import('newworkspace.js')).openNewWorkspace();
   });
-  await app.waitFor('.dialog.new-workspace');
+  await app.waitFor('.nw-page .ew-page');
 });
 
 after(async () => {
@@ -125,6 +125,26 @@ step('any folder is asked where agents work; a repository also which branch, and
   await shot('worktree-workspace-no-repo');
 });
 
+step('going to a workspace keeps what was typed, with a row in the sidebar to come back; Escape ends the page', async () => {
+  const page = () => app.eval(() => {
+    const row = globalThis.document.querySelector('.nw-row');
+    return { shown: !globalThis.document.querySelector('.nw-page').hidden, row: row ? row.classList.contains('active') : null };
+  });
+  await type('name', 'billing-service');
+  assert.deepEqual(await page(), { shown: true, row: true });
+  await app.click('.ws-row[data-ws]');
+  await until(async () => (await page()).row === false, 'the row, not marked');
+  assert.equal((await page()).shown, false);
+  await app.click('.nw-row');
+  assert.equal((await page()).shown, true);
+  assert.equal((await dialog()).name, 'billing-service');
+  await app.eval(() => globalThis.document.querySelector('.nw-page [name=name]').dispatchEvent(new globalThis.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })));
+  await until(async () => (await page()).row === null, 'the row gone');
+  assert.equal(await dialog(), null);
+  await app.eval(async t => (await t.import('newworkspace.js')).openNewWorkspace());
+  await app.waitFor('.nw-page .ew-page');
+});
+
 step('Clone from Git names the workspace and the folder after the repository, and lists its branches', async () => {
   await pick('Clone from Git');
   assert.deepEqual({ folderRow: (await dialog()).folderRow, ok: (await dialog()).ok }, { folderRow: false, ok: 'Clone and create' });
@@ -141,7 +161,7 @@ step('Clone from Git names the workspace and the folder after the repository, an
 step('an address that cannot be cloned says why, and makes nothing', async () => {
   await type('url', path.join(repo.root, 'nothing-here'));
   await type('into', cloned);
-  await app.click('.dialog [data-ok]');
+  await app.click('.nw-page [data-ok]');
   await until(async () => !!(await dialog()).error, 'the reason');
   assert.match((await dialog()).error, /^It could not be cloned: /);
   assert.equal(fs.existsSync(cloned), false);
@@ -153,11 +173,11 @@ step('the repository is cloned, and the workspace keeps the choices', async () =
   await until(branchesIn, 'the branches again');
   await pick('Their own worktree');
   await app.eval(() => {
-    const select = globalThis.document.querySelector('.dialog [name=from]');
+    const select = globalThis.document.querySelector('.nw-page [name=from]');
     select.value = 'develop';
     select.dispatchEvent(new globalThis.Event('change', { bubbles: true }));
   });
-  await app.click('.dialog [data-ok]');
+  await app.click('.nw-page [data-ok]');
   await until(async () => !!(await workspace()), 'the workspace');
   assert.equal(fs.existsSync(path.join(cloned, 'a.txt')), true);
   const ws = await workspace();

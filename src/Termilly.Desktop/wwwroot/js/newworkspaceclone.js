@@ -41,7 +41,7 @@ export const lastDepth = () => depthOf(kept(DEPTH_KEY) ?? '');
 /** The folder a clone goes into: the repository's own, in the one "Clone into" names. @param {HTMLElement} dialog */
 export const cloneTarget = dialog => cloneInto(field(dialog, '[name=into]').value.trim(), field(dialog, '[name=url]').value);
 
-/** The progress, Escape's note and the question before stopping, all hidden until a clone runs. */
+/** The progress, Escape's note, the question before stopping and why a clone failed, all hidden until there is one. */
 export const cloneHtml = () => `
     <div class="nw-progress" data-cloning role="status" hidden>
       <div class="nw-progress-top"><b data-step></b><span data-figures></span></div>
@@ -56,7 +56,8 @@ export const cloneHtml = () => `
         <button class="btn" data-keep data-no-enter>Keep cloning</button>
         <button class="btn primary" data-stop-now data-no-enter>Stop</button>
       </div>
-    </div>`;
+    </div>
+    <p class="dialog-error" data-source-error hidden></p>`;
 
 /** The dialogs a clone runs in: each clone's progress is drawn in its own. @type {Set<{ dialog: HTMLElement, form: SourceForm }>} */
 const shown = new Set();
@@ -133,8 +134,8 @@ export async function folderOf(dialog, form) {
   if (!dialog.isConnected && !form.background && !cloned.ok) return null;
   showCloning(dialog, form, null);
   if (!cloned.ok) {
-    // The dialog says why; a clone in the background says it in the status bar.
-    if (!form.background) dismissClone(clone);
+    // The dialog says why; a clone in the background, or whose page isn't on screen, says it in the status bar.
+    if (!form.background && !dialog.closest('[hidden]')) dismissClone(clone);
     return showError(error, `It could not be cloned: ${cloned.message}`), null;
   }
   keep(PARENT_KEY, into.value.trim());

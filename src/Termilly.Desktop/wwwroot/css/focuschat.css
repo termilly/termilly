@@ -3,8 +3,10 @@
 
 /* The page is what an empty workspace shows behind its own: the lines' colour with panels joined (minimal.css), else the
    window's. The strip's height is what the chat takes over while the lists show in its place. */
-.focus-view { --page: var(--bg); --page-box: var(--surface); --focus-strip: calc(26px + var(--gap)); --focus-side: max(14px, calc((100% - var(--focus-col, 820px)) / 2)); }
-body:is([data-panels="joined"], [data-layout="minimal"]) .focus-view { --page: var(--border); --focus-strip: 34px; }
+:is(.focus-view, .nw-page) { --page: var(--bg); --page-box: var(--surface); }
+.focus-view { --focus-strip: calc(26px + var(--gap)); --focus-side: max(14px, calc((100% - var(--focus-col, 820px)) / 2)); }
+body:is([data-panels="joined"], [data-layout="minimal"]) :is(.focus-view, .nw-page) { --page: var(--border); }
+body:is([data-panels="joined"], [data-layout="minimal"]) .focus-view { --focus-strip: 34px; }
 
 /* ---- The page ---- */
 
