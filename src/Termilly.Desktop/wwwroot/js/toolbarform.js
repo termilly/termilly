@@ -5,7 +5,7 @@
 // Workspaces bar, or a panel from the window's left edge. This says which one is due, stands the buttons in it, and
 // works out where it goes.
 
-import { state } from './store.js';
+import { state, on, EVENTS } from './store.js';
 import { setTopHome } from './toolbar.js';
 import { titleBarHeld, TITLEBAR_HOLD } from './titlebarhold.js';
 import { toolName, shortToolName, toolKeys } from './toolnames.js';
@@ -32,14 +32,25 @@ overlayScrollbar(list);
 export const formNow = () => (titleBarHeld(TITLEBAR_HOLD.broadcast) || titleBarHeld(TITLEBAR_HOLD.tour) ? toolbarForm.bar
   : state.settings.interface.toolbarForm ?? toolbarForm.default);
 
-/** As it opens, or becomes another form while it's open: from its first button again, each with its name and shortcut for the stylesheet to show. @param {string} form */
-export function readyForm(form) {
-  if (form === toolbarForm.bar) return;
-  list.scrollTop = 0;
+/** Gives each button its name and shortcut for the stylesheet to show. @param {string} form */
+function labelTools(form) {
   const nameOf = form === toolbarForm.panel ? toolName : shortToolName;
   // Also those docked on another edge, which can be dragged in while it's open.
   for (const tool of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(`${TOOLBAR} > .tool`))) Object.assign(tool.dataset, { name: nameOf(tool), keys: toolKeys(tool) });
 }
+
+/** As it opens, or becomes another form while it's open: from its first button again, each with its name and shortcut. @param {string} form */
+export function readyForm(form) {
+  if (form === toolbarForm.bar) return;
+  list.scrollTop = 0;
+  labelTools(form);
+}
+
+// A shortcut changed in Settings › Keyboard while it's open.
+on(EVENTS.settings, () => {
+  const form = document.body.dataset.toolbarForm;
+  if (form) labelTools(form);
+});
 
 /**
  * The title bar as a form, its buttons in the list, or as it is without one. Returns whether that's another one than before.

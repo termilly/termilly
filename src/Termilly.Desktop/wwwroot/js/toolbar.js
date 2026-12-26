@@ -20,6 +20,11 @@ import { BESIDE, fraction, placeOf, seeded, formerPlace, sameSpot, inOrder, pass
 /** @typedef {import('./barplace.js').BarPlace} BarPlace */
 /** @typedef {import('./store.js').ToolbarState} ToolbarState */
 /** @typedef {{ across: boolean, start: number, room: number, natural: number, length: number }} Track */
+/**
+ * A group's drag: the button it's held by, where in the group that is (a fraction of its length; null from a form,
+ * where the group has no box of its own), and the group's place and the groups' order as it began.
+ * @typedef {{ button: HTMLElement, grab: number | null, saved: ToolbarState, order: string[] }} Drag
+ */
 
 /** How far the pointer goes with a button held before it drags the group instead of clicking the button (px). */
 const DRAG_START_PX = 5;
@@ -278,15 +283,27 @@ function slide() {
 }
 
 /**
- * How far from the start of its room the pointer puts a group, the grabbed point under it (page pixels). Not held to
- * the room, so past its ends it can pass a group kept at an end, also where there's no room at all.
+ * How far into a group on an edge its button's middle is (px).
+ * @param {Bar} bar
+ * @param {Track} t
+ * @param {HTMLElement} button
+ */
+function middleOf(bar, t, button) {
+  const box = button.getBoundingClientRect();
+  return (t.across ? box.left + box.width / 2 : box.top + box.height / 2) - (t.natural + bar.shift);
+}
+
+/**
+ * How far from the start of its room the pointer puts a group, the grabbed point under it (page pixels), or the
+ * grabbed button's middle out of a form. Not held to the room, so past its ends it can pass a group kept at an end,
+ * also where there's no room at all.
  * @param {Bar} bar
  * @param {PointerEvent} ev
- * @param {number} grab
+ * @param {Drag} drag
  */
-function offsetFor(bar, ev, grab) {
+function offsetFor(bar, ev, { button, grab }) {
   const t = track(bar);
-  return (t.across ? ev.clientX : ev.clientY) - grab * t.length - t.start;
+  return (t.across ? ev.clientX : ev.clientY) - (grab === null ? middleOf(bar, t, button) : grab * t.length) - t.start;
 }
 
 /** Whether a point is on the form the logo opened, which covers what's under it. @param {number} x @param {number} y */
@@ -313,16 +330,17 @@ export function edgeUnder({ clientX, clientY }) {
  * and where along is worked out again from there.
  * @param {Bar} bar
  * @param {PointerEvent} ev
- * @param {number} grab
+ * @param {Drag} drag
  */
-function follow(bar, ev, grab) {
+function follow(bar, ev, drag) {
   const side = edgeUnder(ev);
   const box = search.getBoundingClientRect();
   const beside = ev.clientX < box.left + box.width / 2 ? BESIDE.left : BESIDE.right;
   const was = bar.place;
   if (topHome && side === DOCK_SIDE.top) {
-    // Nowhere to slide in a form's list; back from another edge, it's where it was in it.
+    // Nowhere to slide in a form's list. Back in the one it was dragged out of, nothing changed.
     if (was.side === side) return;
+    if (placeOf(drag.saved).side === side) return backToStart(bar, drag);
     bar.saved = { ...was, side };
     put();
     slide();
@@ -333,7 +351,7 @@ function follow(bar, ev, grab) {
     bar.saved = { side, beside: side === DOCK_SIDE.top ? beside : was.beside };
     put();
   }
-  settle(bar, offsetFor(bar, ev, grab));
+  settle(bar, offsetFor(bar, ev, drag));
   slide();
 }
 
@@ -376,22 +394,24 @@ function settle(bar, offset) {
  */
 const atOf = (bar, px, room) => (room ? fraction(px / room) : bar.place.at);
 
+/** A dragged group where it was when the drag began, and the groups in the order they had. @param {Bar} bar @param {Drag} drag */
+function backToStart(bar, drag) {
+  bar.saved = drag.saved;
+  state.toolOrder = drag.order;
+  put();
+  slide();
+}
 
 /**
  * A group dragged onto somewhere a button can be dropped (over): back where it was when the drag began, and kept
  * there while the pointer stays; moving off, it follows the pointer again. Returns whether it's held now.
  * @param {Bar} bar
- * @param {{ saved: ToolbarState, order: string[] }} start
+ * @param {Drag} drag
  * @param {boolean} held
  * @param {boolean} over
  */
-function holdFor(bar, start, held, over) {
-  if (over && !held) {
-    bar.saved = start.saved;
-    state.toolOrder = start.order;
-    put();
-    slide();
-  }
+function holdFor(bar, drag, held, over) {
+  if (over && !held) backToStart(bar, drag);
   if (!over && held) buttonDrop?.leave();
   return over;
 }
@@ -437,10 +457,11 @@ function wire(bar) {
 function dragGroup(bar, e) {
   const from = { x: e.clientX, y: e.clientY };
   const grabbed = /** @type {HTMLElement} */ (targetOf(e).closest('button'));
-  const start = { saved: { ...bar.saved }, order: [...state.toolOrder] };
   let dropping = false;
   const t = track(bar);
-  const grab = t.length ? ((t.across ? e.clientX : e.clientY) - (t.natural + bar.shift)) / t.length : 0;
+  const grab = t.length ? ((t.across ? e.clientX : e.clientY) - (t.natural + bar.shift)) / t.length : null;
+  /** @type {Drag} */
+  const drag = { button: grabbed, grab, saved: { ...bar.saved }, order: [...state.toolOrder] };
   const body = document.body;
   /** @param {PointerEvent} ev */
   const move = ev => {
@@ -453,8 +474,8 @@ function dragGroup(bar, e) {
       bar.el.classList.add(DRAGGED);
       closeAll();
     }
-    dropping = holdFor(bar, start, dropping, buttonDrop?.over(grabbed, ev.clientX, ev.clientY) ?? false);
-    if (!dropping) follow(bar, ev, grab);
+    dropping = holdFor(bar, drag, dropping, buttonDrop?.over(grabbed, ev.clientX, ev.clientY) ?? false);
+    if (!dropping) follow(bar, ev, drag);
   };
   /** @param {PointerEvent} ev */
   const up = ev => {
@@ -464,7 +485,7 @@ function dragGroup(bar, e) {
     if (!body.classList.contains(MOVING)) return;
     // Dropped where it was let go: the last move may have been on the row and the release off it, or the other way round.
     const dropped = ev.type === 'pointerup' && (buttonDrop?.over(grabbed, ev.clientX, ev.clientY) ?? false);
-    dropping = holdFor(bar, start, dropping, dropped);
+    dropping = holdFor(bar, drag, dropping, dropped);
     if (dropped) buttonDrop?.drop(grabbed, ev.clientX, ev.clientY);
     body.classList.remove(MOVING);
     holdTitleBar(TITLEBAR_HOLD.drag, false);
