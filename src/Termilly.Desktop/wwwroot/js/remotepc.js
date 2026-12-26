@@ -9,7 +9,7 @@ import { PAGE, HOST } from './protocol.js';
 import { send, request, onHost } from './host.js';
 import { state, on, emit, EVENTS, ACTIVITY, WORKSPACE_COLORS, tabsOf, wsById, activityChanged } from './store.js';
 import { newTab, focusTab, closeTab, switchWorkspace, renderWorkspace, renderAll } from './panes.js';
-import { flashFromSidebar } from './arrived.js';
+import { flashPickedTab } from './arrived.js';
 import { setVirtualInput } from './terminals.js';
 import { escapeHtml, cssColor, ICONS, activityHtml, MINI_ACTIVITY, badgeHtml } from './ui.js';
 import { modal, FORM_DIALOG, confirmDialog } from './dialogs.js';
@@ -842,7 +842,7 @@ function onTreeClick(e) {
     redraw();
   } else if (pcTerminal && pane) {
     const pc = pcs.find(p => p.id === pcTerminal);
-    if (pc) flashFromSidebar(openTerminal(pc, pane));
+    if (pc) flashPickedTab(openTerminal(pc, pane));
   }
 }
 
