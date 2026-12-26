@@ -732,7 +732,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ requestId?: string|null, id?: string, pid?: number, started?: number }} Page_usageEndProcess */
 /** @typedef {{ requestId?: string|null }} Page_usageMeasure */
 /** @typedef {{ requestId?: string|null, id?: string }} Page_usageServer */
-/** @typedef {{ action?: string|null, edge?: string|null, name?: string|null, by?: number|null }} Page_window */
+/** @typedef {{ action?: string|null, edge?: string|null, name?: string|null, by?: number|null, x?: number|null, y?: number|null }} Page_window */
 /** @typedef {{ requestId?: string|null }} Page_windowCapture */
 /** @typedef {{ image?: string|null, x?: number, y?: number, width?: number, height?: number }} Page_windowDragPicture */
 /** @typedef {{ requestId?: string|null, repo?: string|null, branch?: string|null, into?: string|null }} Page_worktreeCommits */
