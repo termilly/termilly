@@ -1,11 +1,12 @@
 // @ts-check
 // The groups under the workspace list, after the last workspace and "Add a computer": each under a line, with a
 // heading that folds it and says how many it has. Which show is picked in the menu of the groups button in the
-// Workspaces bar, and saved with the sidebar. Rules: js/sidebargrouprules.js; rows: js/sidebargrouprows.js.
+// Workspaces bar, which a right-click on a heading opens too, and saved with the sidebar. Rules: js/sidebargrouprules.js;
+// rows: js/sidebargrouprows.js.
 
 import { state, persist, emit, getSetting, EVENTS } from './store.js';
 import { escapeHtml, ICONS } from './ui.js';
-import { SEPARATOR, showMenu } from './popups.js';
+import { SEPARATOR, showMenu, showStayingMenu } from './popups.js';
 import { targetOf } from './dom.js';
 import { focusTab } from './panes.js';
 import { flashPickedTab } from './arrived.js';
@@ -78,7 +79,7 @@ export function groupsHtml() {
 }
 
 /**
- * The groups button's menu: a tick per group with how many it has, then Fold all and Hide when empty.
+ * The groups button's menu, and a heading's: a tick per group with how many it has, then Fold all and Hide when empty.
  * @returns {import('./popups.js').MenuEntry[]}
  */
 export function groupsMenuItems() {
@@ -133,12 +134,14 @@ export function onGroupClick(e) {
 export const scheduleMenuItems = id => [{ label: 'Run now', icon: ICONS.play, action: () => runNow(id) }];
 
 /**
- * A right-click in a group: a Coming up row's menu; true when it was one.
+ * A right-click in a group: on its heading the groups button's menu, on a Coming up row its own; true when it was one.
  * @param {MouseEvent} e
  */
 export function onGroupMenu(e) {
-  const schedule = valueOf(targetOf(e), GO.schedule);
-  if (!schedule) return false;
-  showMenu(scheduleMenuItems(schedule), { x: e.clientX, y: e.clientY });
+  const target = targetOf(e), at = { x: e.clientX, y: e.clientY };
+  const schedule = valueOf(target, GO.schedule);
+  if (valueOf(target, FOLD)) showStayingMenu(groupsMenuItems, at);
+  else if (schedule) showMenu(scheduleMenuItems(schedule), at);
+  else return false;
   return true;
 }
