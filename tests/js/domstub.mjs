@@ -37,7 +37,7 @@ function element(tag, origin, key = '') {
     get ownerDocument() { return globalThis.document; }, get nextElementSibling() { return null; }, get firstElementChild() { return el.children[0] ?? el.querySelector(':first-child'); }, get content() { return el.querySelector(':content'); }, get lastElementChild() { return el.querySelector(':last-child'); },
     addEventListener: (/** @type {string} */ type, /** @type {Function} */ fn) => { (listeners[type] ??= []).push(fn); },
     removeEventListener: nothing, setAttribute: (/** @type {string} */ k, /** @type {string} */ v) => { el.attrs[k] = v; }, getAttribute: (/** @type {string} */ k) => el.attrs[k] ?? null,
-    append: (/** @type {any[]} */ ...nodes) => { for (const n of nodes) if (typeof n === 'object') { leave(n); n.parentElement = el; n.isConnected = el.isConnected; el.children.push(n); } },
+    append: (/** @type {any[]} */ ...nodes) => { for (const n of nodes) if (typeof n === 'object') { leave(n); n.parentElement = lenient; n.isConnected = el.isConnected; el.children.push(n); } },
     insertBefore: (/** @type {any} */ node) => el.append(node),
     insertAdjacentHTML: nothing, focus: nothing, blur: nothing, scrollIntoView: nothing, getBoundingClientRect: () => rect, contains: () => false, closest: () => null, matches: () => false,
     querySelectorAll: () => [], getContext: () => null, remove: () => { const among = el.parentElement?.children; if (among?.includes(lenient)) among.splice(among.indexOf(lenient), 1); el.isConnected = false; el.parentElement = null; },

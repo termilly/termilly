@@ -1,12 +1,13 @@
 // @ts-check
 // Dragging onto and along the Quick bar (js/quickbar.js). A title bar button dragged down onto the row is
-// added there: js/toolbar.js hands the drag over while the pointer is on the row, its group staying where it was, and a
+// added there: js/toolbardrag.js hands the drag over while the pointer is on the row, its group staying where it was, and a
 // copy of the button follows the pointer. A button dragged along the row (the rail's stack, Minimal's strip) goes with the
 // pointer, the others sliding aside as it passes them, and stays there when let go; dragged off it and let go, it goes.
 
 import { state } from './store.js';
-import { targetOf, swallowNextClick, DOCK_BAND_PX } from './dom.js';
-import { setButtonDrop, setButtonMenu, inToolbarForm } from './toolbar.js';
+import { targetOf, isInside, swallowNextClick, DOCK_BAND_PX } from './dom.js';
+import { setButtonMenu, formBox } from './toolbar.js';
+import { setButtonDrop } from './toolbardrag.js';
 import { placeFor, within } from './quickbarslots.js';
 import { strip, railStrip, titleStrip, toolIcon, showSlot, renderQuickBar, addToQuickBar, moveInQuickBar, removeFromQuickBar, toolKey, inQuickBar, quickBarItemFor, QUICK_KIND } from './quickbar.js';
 import { toolName } from './toolnames.js';
@@ -30,20 +31,51 @@ let ghost = null;
 /** The row on screen: the sidebar's, or the rail's while it's closed. */
 const shownRow = () => (state.sidebar.open ? strip : railStrip);
 
+/** @typedef {import('./dom.js').Box} Box */
+
+/** Whether the pointer is on a box, or near it. @param {Box} r @param {number} x @param {number} y */
+const isNear = (r, x, y) => isInside({ left: r.left - REACH_PX, top: r.top - REACH_PX, right: r.right + REACH_PX, bottom: r.bottom + REACH_PX }, x, y);
+
 /** Whether the pointer is on a row, or near it. @param {HTMLElement} row @param {number} x @param {number} y */
 function onRow(row, x, y) {
   const r = row.getBoundingClientRect();
-  return r.width > 0 && x >= r.left - REACH_PX && x <= r.right + REACH_PX && y >= r.top - REACH_PX && y <= r.bottom + REACH_PX;
+  return r.width > 0 && isNear(r, x, y);
 }
 
 /**
- * Whether a title bar button dragged there goes into the row: on it, not so near the window's edge that it docks, and not
- * over a form of the toolbar that covers the row.
+ * What another box leaves in sight of one: the parts left of it, right of it, above and below, those of a pixel or more.
+ * @param {Box} box @param {Box} over @returns {Box[]}
+ */
+function uncovered({ left, top, right, bottom }, over) {
+  return [
+    { left, top, bottom, right: Math.min(right, over.left) },
+    { right, top, bottom, left: Math.max(left, over.right) },
+    { left, right, top, bottom: Math.min(bottom, over.top) },
+    { left, right, bottom, top: Math.max(top, over.bottom) },
+  ].filter(part => part.right - part.left >= 1 && part.bottom - part.top >= 1);
+}
+
+/**
+ * Whether the pointer is on or near what an open form of the toolbar leaves in sight of the row, and not on the form: as
+ * it is now, and as it was with the dragged group in it, which is back in it while its button is over the row.
+ * @param {HTMLElement} row @param {number} x @param {number} y @param {Box | null} [form]
+ */
+function isOnShown(row, x, y, form) {
+  const over = [formBox(), form ?? null].filter(box => !!box);
+  if (over.some(box => isInside(box, x, y))) return false;
+  const shown = over.reduce((parts, box) => parts.flatMap(part => uncovered(part, box)), [/** @type {Box} */ (row.getBoundingClientRect())]);
+  return shown.some(part => isNear(part, x, y));
+}
+
+/**
+ * Whether a title bar button dragged there goes into the row: on it where it's in sight, and not so near the window's edge
+ * that it docks.
  * @param {HTMLElement} row
  * @param {number} x
  * @param {number} y
+ * @param {Box | null} [form] the form it was dragged out of, as it was then
  */
-export const dropsIn = (row, x, y) => onRow(row, x, y) && x > DOCK_BAND_PX && y < globalThis.innerHeight - DOCK_BAND_PX && !inToolbarForm(x, y);
+const dropsIn = (row, x, y, form) => onRow(row, x, y) && x > DOCK_BAND_PX && y < globalThis.innerHeight - DOCK_BAND_PX && isOnShown(row, x, y, form);
 
 /**
  * The place in the row under the pointer: before the first button whose middle is past it, or at the end.
@@ -84,10 +116,10 @@ function endDrop() {
 setButtonMenu(quickBarItemFor);
 
 setButtonDrop({
-  over(button, x, y) {
+  over(button, x, y, form) {
     const row = shownRow();
     const key = toolKey(button);
-    if (!key || !dropsIn(row, x, y)) {
+    if (!key || !dropsIn(row, x, y, form)) {
       endDrop();
       return false;
     }
@@ -96,9 +128,9 @@ setButtonDrop({
     showSlot(row === strip ? { at: placeAt(row, x, y), label: `${inQuickBar({ kind: QUICK_KIND.tool, id: key }) ? 'Move' : 'Add'} ${name} here` } : null);
     return true;
   },
-  drop(button, x, y) {
+  drop(button, x, y, form) {
     const row = shownRow();
-    if (!dropsIn(row, x, y)) return endDrop();
+    if (!dropsIn(row, x, y, form)) return endDrop();
     const at = placeAt(row, x, y);
     endDrop();
     addToQuickBar({ kind: QUICK_KIND.tool, id: toolKey(button) }, at);

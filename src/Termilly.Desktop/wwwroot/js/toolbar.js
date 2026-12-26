@@ -1,42 +1,22 @@
 // @ts-check
 // The title bar's buttons dock on any edge of the window, in two groups that move on their own: New terminal with the
-// two splits, and Notification center to Settings. Dragged by any of its buttons (past a few pixels, so a click stays
-// a click) a group follows the pointer to the nearest edge and slides along the free room there; a button's
-// right-click opens the toolbar's menu (js/toolbarmenu.js). On the top edge they stay in the title bar, either side of the search box: on its right sliding between it and
-// the window's buttons, on its left between the app's name and it, and the search box moves over to make room for them
+// two splits, and Notification center to Settings. Dragged by any of its buttons (js/toolbardrag.js) a group follows the
+// pointer to the nearest edge and slides along the free room there; a button's right-click opens the toolbar's menu
+// (js/toolbarmenu.js). On the top edge they stay in the title bar, either side of the search box: on its right sliding
+// between it and the window's buttons, on its left between the app's name and it, and the search box moves over to make room for them
 // (app.css). On another edge they get a strip of their own beside the sidebar and the terminals. Groups on the same
 // edge share its room and keep out of each other's way (js/barplace.js). What opens from one of them opens away from
 // its edge (data-side, read by js/popups.js and js/tooltips.js).
 
 import { state, persist } from './store.js';
-import { closeAll } from './popups.js';
 import { openToolbarMenu } from './toolbarmenu.js';
 import { scheduleFit } from './terminals.js';
-import { holdTitleBar, TITLEBAR_HOLD } from './titlebarhold.js';
-import { find, targetOf, isAcross, nearestEdge, edgeAt, swallowNextClick, DOCK_BAND_PX, DOCK_SIDE, BRAND, FITTED_BAR, TITLEBAR_ID } from './dom.js';
-import { BESIDE, fraction, placeOf, seeded, formerPlace, sameSpot, inOrder, passing, sequenceOf,
-  besideIn, lastIn, pastAt, isApart, TERMINAL_GROUP } from './barplace.js';
+import { find, targetOf, isAcross, DOCK_SIDE, BRAND, FITTED_BAR, TITLEBAR_ID } from './dom.js';
+import { BESIDE, placeOf, seeded, formerPlace, inOrder, sequenceOf, isApart, TERMINAL_GROUP } from './barplace.js';
 
 /** @typedef {import('./barplace.js').BarPlace} BarPlace */
 /** @typedef {import('./store.js').ToolbarState} ToolbarState */
 /** @typedef {{ across: boolean, start: number, room: number, natural: number, length: number }} Track */
-/**
- * A group's drag: the button it's held by, where in the group that is (a fraction of its length; null from a form,
- * where the group has no box of its own), and the group's place and the groups' order as it began.
- * @typedef {{ button: HTMLElement, grab: number | null, saved: ToolbarState, order: string[] }} Drag
- */
-
-/** How far the pointer goes with a button held before it drags the group instead of clicking the button (px). */
-const DRAG_START_PX = 5;
-/**
- * Somewhere else a dragged button can be dropped, apart from its group (js/quickbardrag.js: the Quick bar).
- * over says whether the pointer is on it now, and shows where it would go; while it is, the group stays where it was.
- * @typedef {{ over: (button: HTMLElement, x: number, y: number) => boolean, drop: (button: HTMLElement, x: number, y: number) => void, leave: () => void }} ButtonDrop
- */
-/** @type {ButtonDrop | null} */
-let buttonDrop = null;
-/** Lets a dragged button be dropped somewhere of its own. @param {ButtonDrop} drop */
-export const setButtonDrop = drop => { buttonDrop = drop; };
 
 /**
  * What a button's right-click offers first (js/quickbar.js: pinning it to the Quick bar), or null for nothing. Handed in, as
@@ -48,9 +28,6 @@ let buttonMenu = null;
 /** Says what a button's right-click offers. @param {ButtonMenu} menu */
 export const setButtonMenu = menu => { buttonMenu = menu; };
 
-/** The body's class while a group is dragged, and the dragged group's (app.css). */
-const MOVING = 'moving-bar';
-const DRAGGED = 'moving';
 /** A group's class while there's room between it and the one before it: no divider then (titlebar.css). */
 const APART = 'apart';
 /** The title bar's class when it has no room for the app's name beside a group (app.css). */
@@ -72,7 +49,7 @@ const FORMER_NAMES = Object.freeze({ [TERMINAL]: Object.freeze(['newTerminal', '
 const REST = 'rest';
 
 /** A group of the title bar's buttons, and where it's kept. */
-class Bar {
+export class Bar {
   /**
    * @param {HTMLElement} el
    * @param {string | null} tool the group's name in the saved places of groups besides the rest, null for the rest
@@ -112,12 +89,11 @@ const homeNext = find(home, ':scope > .separator');
 /** ...and left of it, after the app's name (before the workspace's name, shown while the sidebar is closed). */
 const leftHome = find(document, '#titlebar .tb-left');
 const brand = find(leftHome, BRAND);
-const search = find(document, '#search-button');
 /** The strips they dock in on the other edges (index.html), by edge. */
 const strips = /** @type {Record<string, HTMLElement>} */ (Object.fromEntries(
   [.../** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('.bar-dock'))].map(el => [el.dataset.side, el])));
 /** The groups, in the order they sit in when kept in the same spot at the same place. */
-const bars = Object.freeze([
+export const bars = Object.freeze([
   ...TOOLS.map(([tool, id]) => new Bar(find(document, id), tool)),
   new Bar(find(document, '#main-tools'), null),
 ]);
@@ -142,6 +118,18 @@ const hosts = { dock: /** @type {ToolbarHost | null} */ (null), strip: /** @type
  */
 let topHome = null;
 
+/** Whether they have a place of their own, which moves them itself. */
+export const isHosted = () => !!host;
+
+/** Whether a form the logo opens has the groups of the top edge. */
+export const hasForm = () => !!topHome;
+
+/** Whether a group is in that form's list. @param {Bar} b */
+export const isInForm = b => !!topHome && b.el.parentElement === topHome.el;
+
+/** The form's box on the screen now, or null without one. */
+export const formBox = () => (topHome ? /** @type {HTMLElement} */ (leftHome.parentElement).getBoundingClientRect() : null);
+
 /** @param {ToolbarHost | null} to null: the title bar's ends again */
 export function setTopHome(to) {
   if (topHome?.el === to?.el && topHome?.side === to?.side) return;
@@ -151,8 +139,11 @@ export function setTopHome(to) {
   slide();
 }
 
-/** Where along its edge a group comes; in a form's list, those left of the search box first. @param {Bar} b */
-const orderOf = b => (topHome && b.place.side === DOCK_SIDE.top && b.place.beside === BESIDE.left ? b.place.at - 1 : b.place.at);
+/** Groups sharing a spot, in their order there. @param {Bar[]} group in their saved order */
+const placed = group => inOrder(group, b => b.place.at);
+
+/** The groups in a form's list: those left of the search box first. @param {Bar[]} group in their saved order */
+const placedInForm = group => [BESIDE.left, BESIDE.right].flatMap(beside => placed(group.filter(b => b.place.beside === beside)));
 
 /**
  * Where a group goes in the page for a place: the title bar, either side of the search box, or a strip.
@@ -169,10 +160,10 @@ function parentFor(p) {
  * @param {Element} parent
  * @returns {Bar[]}
  */
-const barsIn = parent => [...parent.children].flatMap(el => bars.filter(b => b.el === el));
+export const barsIn = parent => [...parent.children].flatMap(el => bars.filter(b => b.el === el));
 
 /** The saved order of the groups, made whole. */
-const sequence = () => sequenceOf(state.toolOrder, bars.map(b => b.name));
+export const sequence = () => sequenceOf(state.toolOrder, bars.map(b => b.name));
 
 /** The groups in their saved order, which settles who's first among those kept at the same place. */
 const inSequence = () => sequence().flatMap(name => bars.filter(b => b.name === name));
@@ -202,7 +193,7 @@ function markApart() {
 }
 
 /** Into their strips on their edges, or back into the title bar (or into the dock that hosts them). */
-function put() {
+export function put() {
   if (host) {
     for (const b of bars) {
       b.el.dataset.side = host.side;
@@ -214,7 +205,8 @@ function put() {
   }
   for (const b of bars) b.el.dataset.side = b.place.side === DOCK_SIDE.top && topHome ? topHome.side : b.place.side;
   for (const parent of new Set(bars.map(b => parentFor(b.place)))) {
-    fill(parent, inOrder(inSequence().filter(b => parentFor(b.place) === parent), orderOf));
+    const group = inSequence().filter(b => parentFor(b.place) === parent);
+    fill(parent, parent === topHome?.el ? placedInForm(group) : placed(group));
   }
 }
 
@@ -231,7 +223,7 @@ const naturalOf = (b, across) => {
  * @param {Bar} bar
  * @returns {Track}
  */
-function track(bar) {
+export function track(bar) {
   const across = isAcross(bar.place.side);
   const box = bar.el.getBoundingClientRect();
   const natural = naturalOf(bar, across);
@@ -277,143 +269,9 @@ function place() {
 }
 
 /** Room for the app's name or not, then where along their edges. */
-function slide() {
+export function slide() {
   fitTitle();
   place();
-}
-
-/**
- * How far into a group on an edge its button's middle is (px).
- * @param {Bar} bar
- * @param {Track} t
- * @param {HTMLElement} button
- */
-function middleOf(bar, t, button) {
-  const box = button.getBoundingClientRect();
-  return (t.across ? box.left + box.width / 2 : box.top + box.height / 2) - (t.natural + bar.shift);
-}
-
-/**
- * How far from the start of its room the pointer puts a group, the grabbed point under it (page pixels), or the
- * grabbed button's middle out of a form. Not held to the room, so past its ends it can pass a group kept at an end,
- * also where there's no room at all.
- * @param {Bar} bar
- * @param {PointerEvent} ev
- * @param {Drag} drag
- */
-function offsetFor(bar, ev, { button, grab }) {
-  const t = track(bar);
-  return (t.across ? ev.clientX : ev.clientY) - (grab === null ? middleOf(bar, t, button) : grab * t.length) - t.start;
-}
-
-/** Whether a point is on the form the logo opened, which covers what's under it. @param {number} x @param {number} y */
-export function inToolbarForm(x, y) {
-  if (!topHome) return false;
-  const form = /** @type {HTMLElement} */ (leftHome.parentElement).getBoundingClientRect();
-  return x >= form.left && x <= form.right && y >= form.top && y <= form.bottom;
-}
-
-/**
- * The edge a dragged group goes to: the nearest. Over the form it's in it stays there, but right at the window's edge,
- * which the panel covers, it docks.
- * @param {Pick<PointerEvent, 'clientX' | 'clientY'>} ev
- */
-export function edgeUnder({ clientX, clientY }) {
-  const view = { left: 0, top: 0, right: globalThis.innerWidth, bottom: globalThis.innerHeight };
-  const stays = inToolbarForm(clientX, clientY) && !edgeAt(view, clientX, clientY, DOCK_BAND_PX);
-  return stays ? DOCK_SIDE.top : nearestEdge(clientX, clientY);
-}
-
-/**
- * Follows the pointer while a group is dragged: onto the nearest edge, the grabbed point (a fraction of its length,
- * the same button either way round) under the pointer. Passing another group there puts it on the other side of it,
- * and where along is worked out again from there.
- * @param {Bar} bar
- * @param {PointerEvent} ev
- * @param {Drag} drag
- */
-function follow(bar, ev, drag) {
-  const side = edgeUnder(ev);
-  const box = search.getBoundingClientRect();
-  const beside = ev.clientX < box.left + box.width / 2 ? BESIDE.left : BESIDE.right;
-  const was = bar.place;
-  if (topHome && side === DOCK_SIDE.top) {
-    // Nowhere to slide in a form's list. Back in the one it was dragged out of, nothing changed.
-    if (was.side === side) return;
-    if (placeOf(drag.saved).side === side) return backToStart(bar, drag);
-    bar.saved = { ...was, side };
-    put();
-    slide();
-    return;
-  }
-  if (!sameSpot(was, { side, beside, at: was.at })) {
-    state.toolOrder = lastIn(sequence(), bar.name);
-    bar.saved = { side, beside: side === DOCK_SIDE.top ? beside : was.beside };
-    put();
-  }
-  settle(bar, offsetFor(bar, ev, drag));
-  slide();
-}
-
-/**
- * A dragged group meeting others on its edge, the pointer putting it `offset` pixels from the start of its room:
- * past one by its length, it goes to its other side and on to the next, and the saved order says so, kept at the same
- * place or not; partway, it stays on its own side pressed against it, so it neither covers it nor jumps back and forth.
- * @param {Bar} bar
- * @param {number} offset
- */
-function settle(bar, offset) {
-  let px = offset;
-  for (;;) {
-    const group = barsIn(/** @type {HTMLElement} */ (bar.el.parentElement));
-    const i = group.indexOf(bar);
-    const room = track(bar).room;
-    const ahead = group[i - 1], behind = group[i + 1];
-    const other = ahead && px < ahead.place.at * room ? ahead : behind && px > behind.place.at * room ? behind : null;
-    if (!other) break;
-    const box = other.el.getBoundingClientRect();
-    const toEnd = other === behind;
-    const otherPx = other.place.at * room;
-    px = passing(px, otherPx, isAcross(other.place.side) ? box.width : box.height, toEnd);
-    const pressed = px === otherPx;
-    // Kept level with it, or past it: either way the saved order says which side of it it's on.
-    state.toolOrder = besideIn(sequence(), bar.name, other.name, toEnd !== pressed);
-    bar.saved = { ...bar.saved, at: pressed ? other.place.at : pastAt(atOf(bar, px, room), other.place.at, toEnd) };
-    put();
-    if (pressed) return;
-  }
-  bar.saved = { ...bar.saved, at: atOf(bar, px, track(bar).room) };
-  put();
-}
-
-/**
- * Where along its edge a group is kept, from where in its room it is (px); with no room, where it was.
- * @param {Bar} bar
- * @param {number} px
- * @param {number} room
- */
-const atOf = (bar, px, room) => (room ? fraction(px / room) : bar.place.at);
-
-/** A dragged group where it was when the drag began, and the groups in the order they had. @param {Bar} bar @param {Drag} drag */
-function backToStart(bar, drag) {
-  bar.saved = drag.saved;
-  state.toolOrder = drag.order;
-  put();
-  slide();
-}
-
-/**
- * A group dragged onto somewhere a button can be dropped (over): back where it was when the drag began, and kept
- * there while the pointer stays; moving off, it follows the pointer again. Returns whether it's held now.
- * @param {Bar} bar
- * @param {Drag} drag
- * @param {boolean} held
- * @param {boolean} over
- */
-function holdFor(bar, drag, held, over) {
-  if (over && !held) backToStart(bar, drag);
-  if (!over && held) buttonDrop?.leave();
-  return over;
 }
 
 /**
@@ -432,70 +290,16 @@ find(document, `#${TITLEBAR_ID}`).addEventListener('contextmenu', e => { if (!ta
 for (const strip of Object.values(strips)) strip.addEventListener('contextmenu', e => openToolbarMenu(e));
 
 /**
- * Lets a group be dragged by its buttons, and each button show its right-click menu.
+ * Lets a group's buttons show their right-click menu, and keeps the keyboard where it is as they're pressed.
  * @param {Bar} bar
  */
 function wire(bar) {
-  bar.el.addEventListener('pointerdown', e => {
-    if (!host && e.button === 0 && targetOf(e).closest('button')) dragGroup(bar, e);
-  });
-
   // Out of the title bar its buttons still mustn't take the keyboard focus from the terminal.
   bar.el.addEventListener('mousedown', e => {
     if (targetOf(e).closest('button')) e.preventDefault();
   });
 
   bar.el.addEventListener('contextmenu', buttonContextMenu);
-}
-
-/**
- * A group held by one of its buttons: past a few pixels it follows the pointer from edge to edge, or the button is
- * dropped somewhere of its own (buttonDrop) while the group waits where it was.
- * @param {Bar} bar
- * @param {PointerEvent} e
- */
-function dragGroup(bar, e) {
-  const from = { x: e.clientX, y: e.clientY };
-  const grabbed = /** @type {HTMLElement} */ (targetOf(e).closest('button'));
-  let dropping = false;
-  const t = track(bar);
-  const grab = t.length ? ((t.across ? e.clientX : e.clientY) - (t.natural + bar.shift)) / t.length : null;
-  /** @type {Drag} */
-  const drag = { button: grabbed, grab, saved: { ...bar.saved }, order: [...state.toolOrder] };
-  const body = document.body;
-  /** @param {PointerEvent} ev */
-  const move = ev => {
-    if (!body.classList.contains(MOVING)) {
-      if (Math.hypot(ev.clientX - from.x, ev.clientY - from.y) < DRAG_START_PX) return;
-      // Captured by the page, not the group: the group leaves its place in the page as it changes edge.
-      body.setPointerCapture(e.pointerId);
-      body.classList.add(MOVING);
-      holdTitleBar(TITLEBAR_HOLD.drag, true);
-      bar.el.classList.add(DRAGGED);
-      closeAll();
-    }
-    dropping = holdFor(bar, drag, dropping, buttonDrop?.over(grabbed, ev.clientX, ev.clientY) ?? false);
-    if (!dropping) follow(bar, ev, drag);
-  };
-  /** @param {PointerEvent} ev */
-  const up = ev => {
-    window.removeEventListener('pointermove', move);
-    window.removeEventListener('pointerup', up);
-    window.removeEventListener('pointercancel', up);
-    if (!body.classList.contains(MOVING)) return;
-    // Dropped where it was let go: the last move may have been on the row and the release off it, or the other way round.
-    const dropped = ev.type === 'pointerup' && (buttonDrop?.over(grabbed, ev.clientX, ev.clientY) ?? false);
-    dropping = holdFor(bar, drag, dropping, dropped);
-    if (dropped) buttonDrop?.drop(grabbed, ev.clientX, ev.clientY);
-    body.classList.remove(MOVING);
-    holdTitleBar(TITLEBAR_HOLD.drag, false);
-    bar.el.classList.remove(DRAGGED);
-    swallowNextClick();
-    persist();
-  };
-  window.addEventListener('pointermove', move);
-  window.addEventListener('pointerup', up);
-  window.addEventListener('pointercancel', up);
 }
 
 for (const b of bars) wire(b);
