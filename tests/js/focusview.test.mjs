@@ -144,13 +144,13 @@ test('what a terminal started is under it in the sidebar, in Tiles and in Focus:
   for (const view of [WORKSPACE_VIEW.tiles, WORKSPACE_VIEW.focus]) {
     setWorkspaceView(ws, view);
     assert.deepEqual(rows(), ['lead', '> worker', '> opened', 'other'], view);
-    assert.match(listed(), /<span>2 agents<\/span>/, view);
+    assert.match(listed(), /aria-expanded="true" title="Hide its agents"/, view);
   }
 });
 
 test('a shell among them makes them terminals, not agents', () => {
   inLayout('server', { openedBy: 'lead' });
-  assert.match(listed(), /title="Hide its terminals">.*<span>2 terminals<\/span>/);
+  assert.match(listed(), /title="Hide its terminals"/);
 });
 
 test('a terminal whose opener is gone, or isn\'t a terminal, has a row of its own', () => {
@@ -167,17 +167,24 @@ test('folded in Focus, a row stands for what it started: it\'s the focused one w
   assert.deepEqual(focusedRows(), ['lead']);
 });
 
+test('only folded does the arrow say how many they are', () => {
+  const count = /class="worker-fold"[^>]*><span>1<\/span>/;
+  assert.doesNotMatch(listed(), count);
+  lead.workersFolded = true;
+  assert.match(listed(), count);
+});
+
 test('the fold says so while one of them needs the user', () => {
   inLayout('opened', { openedBy: 'lead', agent: { kind: AGENT_KIND.claude, state: AGENT_STATE.needsInput, line: '' } });
   lead.workersFolded = true;
   setWorkspaceView(ws, WORKSPACE_VIEW.focus);
-  assert.match(listed(), /class="worker-fold-need" title="An agent needs you"/);
+  assert.match(listed(), /class="worker-fold needs"[^>]*title="An agent needs you\nShow its agents"/);
 });
 
 test('the fold also says so for an agent that only asks for attention', () => {
   inLayout('opened', { openedBy: 'lead', agent: { kind: AGENT_KIND.claude, state: AGENT_STATE.attention, line: '' } });
   lead.workersFolded = true;
-  assert.match(listed(), /class="worker-fold-need"/);
+  assert.match(listed(), /class="worker-fold needs"/);
 });
 
 test('in Focus, what a terminal in a window of its own started has rows of its own, folded or not', () => {

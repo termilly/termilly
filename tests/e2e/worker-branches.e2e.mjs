@@ -53,10 +53,10 @@ async function prompts() {
   } catch { return []; }
 }
 
-/** The shown workspace's list: rows (">" before a worker's), fold rows and worker lines, in order. */
-const list = () => app.eval(() => [...globalThis.document.querySelectorAll('.ws-item .tab-tree :is(.tab-row, .worker-fold, .worker-line)')].map(el =>
-  el.classList.contains('tab-row') ? `${el.classList.contains('worker-row') ? '> ' : ''}${el.querySelector('.name').textContent}`
-    : el.classList.contains('worker-fold') ? `[${el.textContent.trim()}${el.querySelector('.worker-fold-need') ? ' !' : ''}]` : `  ${el.textContent.trim()}`));
+/** The shown workspace's list: rows (">" before a worker's) ("[n]" after one that folds n away) and worker lines, in order. */
+const list = () => app.eval(() => [...globalThis.document.querySelectorAll('.ws-item .tab-tree :is(.tab-row, .worker-line)')].map(el =>
+  el.classList.contains('tab-row') ? `${el.classList.contains('worker-row') ? '> ' : ''}${el.querySelector('.name').textContent}${el.querySelector('.worker-fold[aria-expanded="false"]') ? ` [${el.querySelector('.worker-fold').textContent.trim()}]` : ''}`
+    : `  ${el.textContent.trim()}`));
 
 /** A worker's card in the starter's chat: its heading, ways, the way picked and the merge's target; null when none. */
 const doneCard = id => app.eval((t, id) => {
@@ -134,12 +134,12 @@ step('a worker\'s branch comes back as the done card in its starter\'s chat; the
 });
 
 step('workers fold under their starter, each with a line saying where it stands', async () => {
-  const under = async () => { const rows = await list(); return rows.slice(rows.indexOf('Starter'), rows.indexOf('Starter') + 3); };
-  assert.deepEqual(await under(), ['Starter', '[1 worker]', '> Claude · Plain branch']);
+  const under = async () => { const rows = await list(); return rows.slice(rows.indexOf('Starter'), rows.indexOf('Starter') + 2); };
+  assert.deepEqual(await under(), ['Starter', '> Claude · Plain branch']);
   assert.ok((await list()).includes('  Reported'), (await list()).join(' / '));
   await app.click('.worker-fold');
   await until(async () => !(await list()).includes('> Claude · Plain branch'), 'folded');
-  assert.deepEqual((await under()).slice(0, 2), ['Starter', '[1 worker]']);
+  assert.ok((await list()).includes('Starter [1]'), 'its row says how many');
   await app.click('.worker-fold');
   await until(async () => (await list()).includes('> Claude · Plain branch'), 'shown again');
 });
