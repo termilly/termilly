@@ -174,6 +174,19 @@ test('the fold says so while one of them needs the user', () => {
   assert.match(listed(), /class="worker-fold-need" title="An agent needs you"/);
 });
 
+test('the fold also says so for an agent that only asks for attention', () => {
+  inLayout('opened', { openedBy: 'lead', agent: { kind: AGENT_KIND.claude, state: AGENT_STATE.attention, line: '' } });
+  lead.workersFolded = true;
+  assert.match(listed(), /class="worker-fold-need"/);
+});
+
+test('in Focus, what a terminal in a window of its own started has rows of its own, folded or not', () => {
+  lead.detached = true;
+  lead.workersFolded = true;
+  setWorkspaceView(ws, WORKSPACE_VIEW.focus);
+  assert.deepEqual(rows(), ['lead', 'worker', 'other']);
+});
+
 test('going through a tab group\'s terminals in Focus leaves its shown tab for Tiles', () => {
   ws.root = split({ kind: 'tabs', items: [leaf('lead'), leaf('worker')], active: 'lead' }, leaf('other'));
   worker.setAside = undefined;

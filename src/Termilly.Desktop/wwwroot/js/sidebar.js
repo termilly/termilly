@@ -44,7 +44,7 @@ import { pairedCount, computersHtml } from './remotepc.js';
 import { addComputer } from './addcomputer.js';
 import { THIS_PC, thisKind, machineIcon, kindMenu } from './machines.js';
 import { families } from './workerrules.js';
-import { starterOf } from './focusviewrules.js';
+import { starterOf, startedFamilies } from './focusviewrules.js';
 import { isFocusView, WORKSPACE_VIEW } from './workspaceview.js';
 import { familyHtml, workerLineHtml, onWorkerFoldClick } from './workerrows.js';
 import { openTaskViewer } from './taskviewer.js';
@@ -189,7 +189,9 @@ function treeHtml(ws) {
   const tabs = tabsOf(ws);
   if (!tabs.length) return '<div class="tab-empty">No terminals</div>';
   const inFocus = isFocusView(ws);
-  return families(tabs, starterOf).map(f => familyHtml(f, (tab, child, folded) => tabRowHtml(tab, ws, child, inFocus ? folded : []))).join('');
+  // In Focus as in the strip over the terminal: what one in a window of its own started stands on its own.
+  const listed = inFocus ? startedFamilies(tabs).map(f => ({ tab: f.tab, workers: f.children })) : families(tabs, starterOf);
+  return listed.map(f => familyHtml(f, (tab, child, folded) => tabRowHtml(tab, ws, child, inFocus ? folded : []))).join('');
 }
 
 /** A tab name keeps at least this much room before its tags collapse to the first one and "+N". */

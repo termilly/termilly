@@ -3,7 +3,8 @@
 // joined to it by a line, each worker with a line saying where it stands once its own agent is quiet. "N workers" folds
 // them away; folded, it keeps a dot while one of them needs the user.
 
-import { state } from './store.js';
+import { state, ACTIVITY } from './store.js';
+import { listActivityOf } from './listactivity.js';
 import { escapeHtml } from './ui.js';
 import { targetOf } from './dom.js';
 import { CHEVRON_DOWN } from './popups.js';
@@ -30,12 +31,14 @@ function wordsFor(started) {
  */
 export function familyHtml({ tab, workers }, rowHtml) {
   if (!workers.length) return rowHtml(tab, false, []);
-  const { count, needsYou } = foldOf(workers);
+  const { count, needsYou: asks } = foldOf(workers);
   const tree = `<div class="worker-tree">${workers.map(w => rowHtml(w, true, [])).join('')}</div>`;
   // Only a reviewer for its done card (Review first): no workers to fold, but the reviewer stays under it.
   if (!count) return `${rowHtml(tab, false, [])}${tree}`;
   const folded = !!tab.workersFolded;
   const { word, its, needs } = wordsFor(workers);
+  // Or its row's mark says it waits: for a look, or for where its worktree's work goes.
+  const needsYou = asks || workers.some(w => listActivityOf(w)?.kind === ACTIVITY.needs);
   const fold = `<button class="worker-fold${folded ? ' folded' : ''}" ${FOLD}="${escapeHtml(tab.id)}" aria-expanded="${!folded}" title="${folded ? 'Show' : 'Hide'} ${its}">`
     + `${CHEVRON_DOWN}<span>${count} ${word}${count === 1 ? '' : 's'}</span>${folded && needsYou ? `<span class="worker-fold-need" title="${needs}"></span>` : ''}</button>`;
   return `${rowHtml(tab, false, folded ? workers : [])}${fold}${folded ? '' : tree}`;
