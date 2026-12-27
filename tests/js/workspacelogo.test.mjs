@@ -15,14 +15,14 @@ const { LAYOUT_TAB } = await import(`${www}/js/themepickerlayout.js`);
 await import(`${www}/js/titlebaricon.js`);
 const { appTools } = await import(`${www}/js/appmenu.js`);
 const css = file => readFileSync(new URL(`${www}/css/${file}`, import.meta.url), 'utf8');
-const logos = () => made.filter((/** @type {any} */ el) => el.className === 'titlebar-icon');
+const logos = () => made.filter((/** @type {any} */ el) => el.className.startsWith('titlebar-icon'));
 /** @param {string | undefined} workspaceLogo */
 function pick(workspaceLogo) {
   state.settings.interface = { ...state.settings.interface, workspaceLogo };
   emit(EVENTS.settings);
 }
 
-test('the sidebar\'s logo, the rail\'s and the panel\'s have the colours picked, as drawn to begin with', () => {
+test('the sidebar\'s logo, the rail\'s and the one over a form have the colours picked, as drawn to begin with', () => {
   assert.equal(logos().length, 3);
   for (const colours of [undefined, ...Object.values(SETTING_VALUES.workspaceLogo).filter(v => typeof v === 'string')]) {
     pick(colours);

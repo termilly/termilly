@@ -14,7 +14,7 @@ import { scheduleFit } from './terminals.js';
 import { titleBarHeld, onTitleBarHold, TITLEBAR_HOLD } from './titlebarhold.js';
 import { mac, send } from './host.js';
 import { MAC_LIGHTS } from './macwindow.js';
-import { onTitleBarIcon, inTitleBarIcon, focusTitleBarIcon, markTitleBarIcon, openUnderIcon, leaveIcon } from './titlebaricon.js';
+import { onTitleBarIcon, inTitleBarIcon, formIcon, focusTitleBarIcon, markTitleBarIcon, openUnderIcon, leaveIcon } from './titlebaricon.js';
 import { formNow, standAs, readyForm } from './toolbarform.js';
 import { styleNow, titleBarHides as hides, opensFromLogo as underIcon } from './toolbarstyle.js';
 import { setLastGroup } from './toolbar.js';
@@ -110,12 +110,15 @@ function show() {
   draw();
 }
 
+/** Whether something is in the title bar, or on the logo over its form. @param {Element | null} el */
+const inBar = el => titlebar.contains(el) || formIcon.contains(el);
+
 /** Hides it a moment from now, unless it's still in use then: that is looked at again a moment later. */
 function hideSoon() {
   if (!near || opened || hideTimer) return;
   hideTimer = window.setTimeout(() => {
     hideTimer = 0;
-    if (anyOpen() || titleBarHeld() || titlebar.matches(HOVER) || titlebar.contains(document.activeElement)) return hideSoon();
+    if (anyOpen() || titleBarHeld() || titlebar.matches(HOVER) || formIcon.matches(HOVER) || inBar(document.activeElement)) return hideSoon();
     near = false;
     draw();
   }, HIDE_AFTER_MS);
@@ -131,7 +134,7 @@ function atEdge(e) {
 document.addEventListener('pointermove', e => {
   if (!body.dataset.titlebar) return;
   // A button held is a drag (text being selected up to the edge, a terminal moved), not a way to the title bar.
-  if (titlebar.contains(targetOf(e)) || (!e.buttons && atEdge(e))) show();
+  if (inBar(targetOf(e)) || (!e.buttons && atEdge(e))) show();
   else hideSoon();
 }, { passive: true });
 document.documentElement.addEventListener('pointerleave', hideSoon);
@@ -155,7 +158,7 @@ onTitleBarHold((by, held) => {
 /** Whether the mouse button went down in the title bar just now. */
 let pressedHere = false;
 window.addEventListener('mousedown', e => {
-  pressedHere = titlebar.contains(targetOf(e));
+  pressedHere = inBar(targetOf(e));
   if (isMenuLike() && !pressedHere && !inTitleBarIcon(targetOf(e))) close();
 }, true);
 window.addEventListener('mouseup', () => { pressedHere = false; }, true);
@@ -164,6 +167,8 @@ window.addEventListener('mouseup', () => { pressedHere = false; }, true);
 const isMenuLike = () => underIcon() && near && !anyOpen();
 
 function close() {
+  // Neither the form's buttons nor the logo over it can keep the focus once they're hidden.
+  if (formIcon.contains(document.activeElement)) focusTitleBarIcon();
   near = opened = false;
   draw();
 }

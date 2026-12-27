@@ -1,8 +1,9 @@
 // @ts-check
 // Toolbar style: Workspace icon (Settings › Appearance › Layout, while the title bar hides itself). Termilly's logo, the
 // status bar's own (js/applogo.js), is first in the Workspaces bar, or on top of the icon rail while the sidebar is
-// closed; the title bar opens from it (js/titlebarhover.js), as a bar under it or in another form (js/toolbarform.js), and
-// the panel, which covers it, has one of its own in the same place. It shows only in that style (css/titlebarhover.css).
+// closed; the title bar opens from it (js/titlebarhover.js), as a bar under it or in another form (js/toolbarform.js). Over
+// an open form there is one more in the same place, which stays put while the form moves and is the tab the tiles and the
+// drawer hang from (css/toolbarform.css). It shows only in that style (css/titlebarhover.css).
 // Its colours are the user's pick (interface.workspaceLogo), which the app's other logos don't follow.
 
 import { state, on, EVENTS } from './store.js';
@@ -14,12 +15,13 @@ import { byId, find, SIDE_OPEN, SIDE_RAIL, TITLEBAR_ID } from './dom.js';
 
 /** The logo's class, and while a terminal needs you: it stands for the hidden bar, as the line at the top edge does. */
 const ICON_CLASS = 'titlebar-icon';
+const FORM_LOGO = 'form-logo';
 const NEEDS = 'needs';
 /** Where the bar is, its width when it's given one, and where the logo is, for css/titlebarhover.css and toolbarform.css. */
 const PLACE_VARS = Object.freeze({ left: '--bar-left', top: '--bar-top', width: '--bar-width', logoLeft: '--logo-left', logoTop: '--logo-top' });
 
-/** @param {HTMLElement} place what it's first in @param {string} title */
-function build(place, title) {
+/** @param {string} title */
+function build(title) {
   const icon = document.createElement('button');
   icon.className = ICON_CLASS;
   icon.title = title;
@@ -27,16 +29,27 @@ function build(place, title) {
   // The keyboard stays in the terminal.
   icon.addEventListener('mousedown', e => e.preventDefault());
   icon.addEventListener('contextmenu', e => openToolbarMenu(e));
+  return icon;
+}
+
+/** @param {HTMLElement} place */
+function buildFirstIn(place) {
+  const icon = build('Show the toolbar');
   place.prepend(icon);
+  return icon;
+}
+
+/** Right after the title bar, so it lies on it with the same z-index. */
+function buildOverForm() {
+  const icon = build('Hide the toolbar');
+  icon.className = `${ICON_CLASS} ${FORM_LOGO}`;
+  byId(TITLEBAR_ID).after(icon);
   return icon;
 }
 
 /** The Workspaces bar, which the drawer comes from under. */
 const head = find(document, `#sidebar ${SIDE_OPEN} > .side-head`);
-const SHOW = 'Show the toolbar';
-const icons = Object.freeze({
-  open: build(head, SHOW), rail: build(find(document, `#sidebar ${SIDE_RAIL}`), SHOW), panel: build(byId(TITLEBAR_ID), 'Hide the toolbar'),
-});
+const icons = Object.freeze({ open: buildFirstIn(head), rail: buildFirstIn(find(document, `#sidebar ${SIDE_RAIL}`)), form: buildOverForm() });
 const all = Object.freeze(Object.values(icons));
 
 /** Says on each, not on the page, which colours it has (css/titlebarhover.css). */
@@ -57,6 +70,9 @@ export function onTitleBarIcon(fn) {
 /** @param {Element} el */
 export const inTitleBarIcon = el => all.some(icon => icon.contains(el));
 
+/** The one over an open form: the pointer or the focus on it is as good as in the form. */
+export const formIcon = icons.form;
+
 export const focusTitleBarIcon = () => shown().focus();
 
 /** @param {boolean} needed whether any terminal waits for the user */
@@ -73,9 +89,15 @@ function setPlace(place) {
   }
 }
 
+/** Takes the sidebar's logos out of Tab's way while the one over a form hides them, or puts them back. They can still be given the focus. @param {boolean} hidden */
+function skipByTab(hidden) {
+  for (const icon of [icons.open, icons.rail]) icon.tabIndex = hidden ? -1 : 0;
+}
+
 /** Says whether the bar is open, and puts it where its form goes from the logo in sight. @param {boolean} open @param {string} form */
 export function openUnderIcon(open, form) {
   for (const icon of all) icon.setAttribute('aria-expanded', String(open));
+  skipByTab(open && form !== SETTING_VALUES.toolbarForm.bar);
   if (!open) return;
   const box = shown().getBoundingClientRect();
   setPlace({ ...placeOf(form, box, head.getBoundingClientRect(), state.sidebar.open), logoLeft: Math.round(box.left), logoTop: Math.round(box.top) });
@@ -83,5 +105,6 @@ export function openUnderIcon(open, form) {
 
 /** Leaves the bar its place in the other styles. */
 export function leaveIcon() {
+  skipByTab(false);
   for (const name of Object.values(PLACE_VARS)) document.body.style.removeProperty(name);
 }

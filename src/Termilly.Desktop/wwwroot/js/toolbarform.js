@@ -15,10 +15,12 @@ import { SETTING_VALUES } from './constants.js';
 
 const { toolbarForm } = SETTING_VALUES;
 
-/** How far under the logo each form starts, and how far left of the logo's button (px): its first button is under the logo. */
+/** How far under the logo the bar and the other forms start, and how far left of the logo's button the bar does (px): its first button is under the logo. */
 const BAR_UNDER_PX = 5;
 const UNDER_PX = 6;
 const BESIDE_PX = 4;
+/** The tiles' outline, which lies over the Workspaces bar's last line (px). */
+const OUTLINE_PX = 1;
 
 /** The buttons' list, which scrolls in a window too short for it, in a frame that holds its scrollbar. */
 const list = document.createElement('div');
@@ -73,7 +75,8 @@ export function standAs(form) {
 }
 
 /**
- * Where a form goes (px), and the drawer's width: the sidebar's, inside its border, also while that is closed.
+ * Where a form goes (px), and the drawer's width: the sidebar's, inside its border, also while that is closed. The tiles
+ * and the drawer hang from the logo as a menu from its button (css/toolbarform.css): the tiles start level with it.
  * @param {string} form
  * @param {{ left: number, bottom: number }} logo
  * @param {{ left: number, bottom: number, width: number }} head the Workspaces bar
@@ -82,11 +85,11 @@ export function standAs(form) {
  */
 export function placeOf(form, logo, head, sidebarOpen) {
   const under = Math.round(logo.bottom) + UNDER_PX;
-  const left = Math.round(logo.left) - BESIDE_PX;
+  const left = Math.round(logo.left);
   switch (form) {
-    case toolbarForm.tiles: return { left, top: under };
+    case toolbarForm.tiles: return { left, top: sidebarOpen ? Math.round(head.bottom) - OUTLINE_PX : under };
     case toolbarForm.drawer: return { left: Math.round(head.left), top: sidebarOpen ? Math.round(head.bottom) : under, width: Math.round(head.width) };
     case toolbarForm.panel: return { left: 0, top: 0 };
-    default: return { left, top: Math.round(logo.bottom) + BAR_UNDER_PX };
+    default: return { left: Math.max(0, left - BESIDE_PX), top: Math.round(logo.bottom) + BAR_UNDER_PX };
   }
 }

@@ -20,6 +20,7 @@ import { probeFolder, offerLayout, applyLayout } from './layouts.js';
 import { notesFor } from './notes.js';
 import { byId, targetOf, TITLEBAR_ID } from './dom.js';
 import { searchLayer, searchShade, searchField, searchingLine, searchBox, openSearchField, restSearchField, searchesInBar } from './searchfield.js';
+import { formIcon } from './titlebaricon.js';
 import { toggleWrap } from './preview.js';
 import { fileMatches, fileRowHtml, filePreviewHtml, openFile, stillLooking } from './palettefiles.js';
 import { systemClipboard } from './sysclipboard.js';
@@ -1326,7 +1327,7 @@ searchBox.addEventListener('click', () => {
   if (layer.hidden) openPalette();
 });
 // Under the title bar, a press elsewhere in the bar closes it too, and does what it does there.
-byId(TITLEBAR_ID).addEventListener('mousedown', e => {
+for (const place of [byId(TITLEBAR_ID), formIcon]) place.addEventListener('mousedown', e => {
   if (searchesInBar() && !searchBox.contains(targetOf(e))) closePalette();
 }, true);
 

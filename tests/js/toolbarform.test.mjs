@@ -120,10 +120,77 @@ test('a form that comes back while the toolbar stays open has its names and shor
 test('where each form goes: under the logo, under the Workspaces bar as wide as it, or the window’s edge', () => {
   const logoBox = { left: 14, top: 8, bottom: 32 }, head = { left: 7, bottom: 37, width: 234 };
   assert.deepEqual(placeOf('bar', logoBox, head, true), { left: 10, top: 37 });
-  assert.deepEqual(placeOf('tiles', logoBox, head, true), { left: 10, top: 38 });
+  assert.deepEqual(placeOf('tiles', logoBox, head, true), { left: 14, top: 36 }, 'level with the logo, its top line over the Workspaces bar’s');
+  assert.deepEqual(placeOf('tiles', logoBox, head, false), { left: 14, top: 38 }, 'under the rail’s logo');
   assert.deepEqual(placeOf('drawer', logoBox, head, true), { left: 7, top: 37, width: 234 });
   assert.deepEqual(placeOf('drawer', logoBox, head, false), { left: 7, top: 38, width: 234 }, 'with the sidebar closed, under the rail’s logo');
   assert.deepEqual(placeOf('panel', logoBox, head, true), { left: 0, top: 0 });
+});
+
+test('no form starts past the window’s left edge, where its line would be cut off', () => {
+  // One workspace at a time with joined panels: the logo is 3px in.
+  const logoBox = { left: 3, bottom: 26 }, head = { left: 0, bottom: 30, width: 236 };
+  for (const name of ['bar', ...FORMS]) assert.ok(placeOf(name, logoBox, head, true).left >= 0, name);
+});
+
+const formLogo = () => made.find((/** @type {any} */ el) => el.className === 'titlebar-icon form-logo');
+
+test('an open form has the logo over it, not in it, so it stays put while the form moves', () => {
+  setUp({ toolbarForm: 'panel' });
+  assert.ok(formLogo());
+  assert.equal(page.getElementById('titlebar').children.includes(formLogo()), false);
+  logo().dispatch('click', { detail: 1 });
+  assert.deepEqual([shows(), formLogo().attrs['aria-expanded']], ['down', 'true']);
+  formLogo().dispatch('click', { detail: 1 });
+  assert.equal(shows(), 'up', 'a click on it closes the form');
+});
+
+test('the pointer on the logo over a form counts as on the form', () => {
+  setUp({ toolbarForm: 'tiles' });
+  logo().dispatch('click', { detail: 1 });
+  page.getElementById('titlebar').dispatch('click', { target: { closest: () => ({}) } });
+  formLogo().matches = () => true;
+  mock.timers.tick(HIDE_AFTER_MS * 2);
+  assert.equal(shows(), 'down');
+  formLogo().matches = () => false;
+  mock.timers.tick(HIDE_AFTER_MS * 2);
+  assert.equal(shows(), 'up');
+});
+
+test('a press on the logo ends a search in the form, and its click then closes the form', () => {
+  setUp({ toolbarForm: 'panel' });
+  logo().dispatch('click', { detail: 1 });
+  holdTitleBar(TITLEBAR_HOLD.search, true);
+  formLogo().contains = (/** @type {any} */ el) => el === formLogo();
+  hear('mousedown', { target: formLogo() });
+  holdTitleBar(TITLEBAR_HOLD.search, false);
+  assert.equal(shows(), 'down', 'the press alone leaves it: hidden by then, the click would open it again');
+  formLogo().dispatch('click', { detail: 1 });
+  assert.equal(shows(), 'up');
+  const palette = readFileSync(new URL('../../src/Termilly.Desktop/wwwroot/js/palette.js', import.meta.url), 'utf8');
+  assert.match(palette, /for \(const place of \[byId\(TITLEBAR_ID\), formIcon\]\) place\.addEventListener\('mousedown'/);
+});
+
+test('while a form is open, Tab skips the sidebar’s logo hidden under the form’s', () => {
+  for (const toolbarForm of FORMS) {
+    setUp({ toolbarForm });
+    assert.equal(logo().tabIndex, 0);
+    logo().dispatch('click', { detail: 1 });
+    assert.equal(logo().tabIndex, -1);
+    formLogo().dispatch('click', { detail: 1 });
+    assert.equal(logo().tabIndex, 0);
+  }
+  setUp({});
+  logo().dispatch('click', { detail: 1 });
+  assert.equal(logo().tabIndex, 0, 'a bar covers no logo');
+  logo().dispatch('click', { detail: 1 });
+});
+
+test('the drawer opens and closes by its clip alone: a slide against it flickers where the two part', () => {
+  const css = readFileSync(new URL('../../src/Termilly.Desktop/wwwroot/css/toolbarform.css', import.meta.url), 'utf8');
+  const rules = css.split('\n').filter(line => line.includes('data-toolbar-form="drawer"'));
+  assert.equal(rules.some(line => line.includes('translate')), false);
+  assert.ok(rules.some(line => line.includes('data-titlebar="up"') && line.includes('clip-path: inset(0 0 100%)')));
 });
 
 test('with the status bar on or off, the sidebar’s logo opens every form, whose last group is Termilly’s own menu', () => {

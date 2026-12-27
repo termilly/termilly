@@ -34,22 +34,56 @@ body[data-toolbar-form][data-titlebar="up"] #titlebar {
 
 /* ---- Where each comes from ---- */
 
-/* Out of the logo's middle: 12px in and down its 24px, over the 6px between them (toolbarform.js). */
-body[data-toolbar-form="tiles"] { --form-away: scale(0.6); }
-body[data-toolbar-form="tiles"] #titlebar { transform-origin: 16px -18px; }
+/* Out of the corner under the logo, so its top and left edges stay against the logo's tab as it grows. Its shadow keeps
+   off the Workspaces bar, as a title bar menu's does (menus.css .tab-menu). */
+body[data-toolbar-form="tiles"] { --form-away: scale(0.6); --shadow-room: 96px; }
+body[data-toolbar-form="tiles"] #titlebar { transform-origin: 0 0; border-top-left-radius: 0; clip-path: inset(0 calc(-1 * var(--shadow-room)) calc(-1 * var(--shadow-room))); }
 
-/* Its clip moves against it, so its cut edge stays at the Workspaces bar it slides out from under. */
-body[data-toolbar-form="drawer"] { --form-away: translateY(-100%); }
+/* Unrolled from the Workspaces bar by its clip alone: moving it as well, against the clip, flickers where the two part. */
 body[data-toolbar-form="drawer"] #titlebar { border-width: 0 0 1px; border-radius: 0; box-shadow: none; clip-path: inset(0); }
-body[data-toolbar-form="drawer"][data-titlebar="up"] #titlebar { opacity: 1; clip-path: inset(100% 0 0); }
+body[data-toolbar-form="drawer"][data-titlebar="up"] #titlebar { opacity: 1; clip-path: inset(0 0 100%); }
 /* Over the terminals, with the sidebar closed, it needs edges of its own. */
 body[data-toolbar-form="drawer"]:not([data-sidebar="open"]) #titlebar { border-width: 1px; border-radius: 0 0 12px 12px; }
 
 body[data-toolbar-form="panel"] { --form-away: translateX(-100%); }
 body[data-toolbar-form="panel"] #titlebar { bottom: 0; max-height: none; border-width: 0 1px 0 0; border-radius: 0; }
 
-body.titlebar-now[data-toolbar-form] #titlebar { transition: none; }
-@media (prefers-reduced-motion: reduce) { body[data-toolbar-form] #titlebar, body[data-toolbar-form][data-titlebar="up"] #titlebar { transition: none; } }
+/* ---- The logo over it (js/titlebaricon.js) ---- */
+
+/* In the sidebar logo's place, which it stands for until the form is gone: over the form, it doesn't move with it. */
+.titlebar-icon.form-logo { position: fixed; z-index: 900; top: var(--logo-top, 8px); left: var(--logo-left, 14px); }
+body:not([data-toolbar-form]) .form-logo { display: none; }
+body[data-toolbar-form][data-titlebar="up"] .form-logo { visibility: hidden; pointer-events: none; transition: visibility 0s var(--form-ms); }
+body[data-toolbar-form] #sidebar .titlebar-icon { transition: opacity 0s var(--form-ms); }
+body[data-toolbar-form][data-titlebar="down"] #sidebar .titlebar-icon { opacity: 0; transition: none; }
+body.searching-in-bar .form-logo { z-index: 2499; }
+
+/* The tiles and the drawer hang from it as a title bar button's menu does (menus.css .menu-tab): it has their colour and
+   outline, down to where they start and over their top line. The open drawer's top line is the Workspaces bar's own. */
+body:is([data-toolbar-form="tiles"], [data-toolbar-form="drawer"]) { --tab-over: 1px; }
+body[data-toolbar-form="drawer"][data-sidebar="open"] { --tab-over: 0px; }
+body:is([data-toolbar-form="tiles"], [data-toolbar-form="drawer"]) .form-logo { background: none; }
+body:is([data-toolbar-form="tiles"], [data-toolbar-form="drawer"]) .form-logo::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: calc(var(--bar-top, 0px) - var(--logo-top, 8px) + var(--tab-over));
+  border-radius: 7px 7px 0 0;
+  background: var(--raised);
+  box-shadow: inset 0 var(--hairline) 0 var(--border-strong), inset var(--hairline) 0 0 var(--border-strong), inset calc(-1 * var(--hairline)) 0 0 var(--border-strong);
+}
+/* It comes and goes with the tiles; the drawer's stays until that is rolled up. */
+body[data-toolbar-form="tiles"] .form-logo::before { transition: opacity var(--form-ms) var(--ease); }
+body[data-toolbar-form="tiles"][data-titlebar="up"] .form-logo::before { opacity: 0; }
+
+body.titlebar-now[data-toolbar-form] :is(#titlebar, .form-logo) { transition: none; }
+body.titlebar-now[data-toolbar-form] .form-logo::before { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  body[data-toolbar-form] #titlebar, body[data-toolbar-form][data-titlebar] :is(#titlebar, .form-logo, #sidebar .titlebar-icon), body[data-toolbar-form][data-titlebar] .form-logo::before { transition: none; }
+}
 
 /* ---- Its parts ---- */
 
@@ -113,11 +147,9 @@ body[data-toolbar-form="panel"] .app-tools .tool::after { display: none; }
 body[data-toolbar-form="panel"] .app-tools .app-mark + svg { display: block; order: 3; width: 12px; height: 12px; margin-left: auto; }
 body[data-toolbar-form="panel"] .titlebar-tools-list .tool-count { position: static; order: 2; }
 
-/* ---- The panel's logo ---- */
+/* ---- The panel's room for the logo ---- */
 
-/* Over the one in the sidebar, in the same place; the search box starts 10px under it. */
-body[data-toolbar-style="icon"] #titlebar > .titlebar-icon { display: none; }
-body[data-toolbar-form="panel"] #titlebar > .titlebar-icon { position: absolute; top: var(--logo-top, 8px); left: var(--logo-left, 14px); display: grid; }
+/* The search box starts 10px under it. */
 body[data-toolbar-form="panel"] #titlebar { grid-template-rows: [head] calc(var(--logo-top, 8px) + 34px) [search] auto [notice] auto [tools] minmax(0, 1fr) [foot] auto; padding-top: 0; }
 
 /* ---- macOS ---- */
