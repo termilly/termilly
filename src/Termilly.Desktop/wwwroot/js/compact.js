@@ -53,7 +53,7 @@ import { showToast } from './toasts.js';
 import { copyTable } from './tablecopy.js';
 import { asksPermission } from './inboxanswered.js';
 import { wireWorksIn, showWorksIn, startsInWorktree, sendToWorktree, isMoving } from './worksin.js';
-import { goesAway, picksAway, takesAlong, backHere, wentAway, couldntGo, wireGoes } from './nextprompt.js';
+import { goesAway, picksAway, takesAlong, backHere, wentAway, couldntGo, placeholderAway } from './nextprompt.js';
 import { sendToNewAgent, isSendingAway, mergesToTell, toldMerges, sentScreen } from './sentprompts.js';
 import { withSentPrompts, wireSentPrompts } from './sentlines.js';
 import { withMergedNote, withoutMergedNote, ownChat } from './nextpromptrules.js';
@@ -714,8 +714,7 @@ function build(tab) {
   wireFeedClicks(tab, el);
   wireTools(tab, el, () => openCommands(tab));
   wireMode(tab, el, data => passKey(tab, data));
-  wireWorksIn(tab, el, () => { showWorksIn(tab, el, hasPrompt(tab)); updateSendButton(tab, el); }, () => hasPrompt(tab));
-  wireGoes(tab, el);
+  wireWorksIn(tab, el, () => updateComposer(tab, el), () => hasPrompt(tab));
   wireSentPrompts(tab, el, SENT_ASKS);
   wireCards(tab, el);
   wireTypedAnswer(el, (key, text, menu) => answerTyped(tab, key, text, menu));
@@ -2145,9 +2144,11 @@ function updateComposer(tab, el) {
   const input = /** @type {HTMLTextAreaElement} */ (find(el, INPUT));
   const waiting = waitsForAnswer(tab);
   const starting = !atPrompt(tab);
-  const suggestion = waiting || starting || tab.exited ? null : suggestionOf(tab);
+  const away = goesAway(tab, hasPrompt(tab));
+  // What it suggests is for the agent here, not for a new one.
+  const suggestion = waiting || starting || tab.exited || away ? null : suggestionOf(tab);
   compactOf(tab).suggestion = suggestion;
-  input.placeholder = waiting ? `${name} is waiting for your answer above` : starting ? `${name} is starting` : suggestion ?? (asksFirst(tab) ? `What should ${name} do?` : `Message ${name}`);
+  input.placeholder = waiting ? `${name} is waiting for your answer above` : starting ? `${name} is starting` : away ? placeholderAway(tab) : suggestion ?? (asksFirst(tab) ? `What should ${name} do?` : `Message ${name}`);
   // Read-only, not disabled: its keys still go to the agent (Esc, Up and Down, Enter on a question's choices).
   input.readOnly = waiting || starting || !!tab.exited;
   showPictures(el, isCompact(tab) ? picturesOf(pictureLine(tab) ?? '') : []);

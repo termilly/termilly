@@ -1,9 +1,10 @@
 // @ts-check
 // Where a chat's next prompt goes (rules: js/nextpromptrules.js; research/mockups/focus-worktree-prompt): the button
-// beside the box, once the agent had its first prompt, and its menu. With New worktree on, a line over the text says what
-// will open, and offers to take the uncommitted files along. js/sentprompts.js sends the prompt.
+// beside the box, once the agent had its first prompt, and its menu, which also offers to take the uncommitted files along
+// (research/mockups/worktree-prompt-quiet, A). A line over the text only says why a prompt couldn't go.
+// js/sentprompts.js sends the prompt.
 
-import { state, runningAgent, isRemote, emit, EVENTS, GROUPS } from './store.js';
+import { state, runningAgent, isRemote, GROUPS } from './store.js';
 import { ICONS, escapeHtml } from './ui.js';
 import { find } from './dom.js';
 import { showMenu, SIDE, HINT_CHECK, SEPARATOR } from './popups.js';
@@ -11,18 +12,14 @@ import { agentKind } from './agentkinds.js';
 import { agentSessionOf } from './agentsession.js';
 import { updateSettings } from './preferences.js';
 import { repoOf, tabFolder, refreshGit } from './gitstatus.js';
-import { GIT_TAB } from './gitwindowstate.js';
 import { worktreesFull } from './worktreemake.js';
 import { WORKS_IN, WORKS_IN_LABEL } from './worksinrules.js';
-import { AFTER, AFTER_ROWS, KNOWS, NEW_WORKTREE, nextOffered as offered, knowsOf, goesText, copyText, kindsText, fromBranch } from './nextpromptrules.js';
+import { AFTER, AFTER_ROWS, KNOWS, NEW_WORKTREE, nextOffered as offered, knowsOf, awayPlaceholder, copyText, kindsText, fromBranch } from './nextpromptrules.js';
 
-/** The line over the box's text (js/compactcomposer.js), and its choice to copy the uncommitted files. */
+/** The line over the box's text (js/compactcomposer.js). */
 const GOES = '.cv-goes';
-/** The button's class while the next prompt goes to a new agent. */
-export const AWAY_CLASS = 'away';
-const COPY = '.cv-goes input';
-/** The files by kind, which opens them in the Git window. */
-const FILES = '.cv-goes-files';
+/** The button's words. */
+const WHERE_TEXT = '.cv-where-text';
 
 /**
  * What a chat's box picked: whether the next prompt goes to a new agent, what that knows, whether the uncommitted files
@@ -41,8 +38,11 @@ function pickOf(tab) {
 /** The button's icon and words. @param {HTMLElement} button @param {string} icon @param {string} text */
 export function fillPlace(button, icon, text) {
   button.innerHTML = `${icon}<span class="cv-where-text"></span>`;
-  find(button, '.cv-where-text').textContent = text;
+  find(button, WHERE_TEXT).textContent = text;
 }
+
+/** After New worktree on the button: the files that go along; the word goes in a narrow box. @param {number} count */
+const filesHtml = count => ` + ${count}<span class="cv-where-files"> file${count === 1 ? '' : 's'}</span>`;
 
 /** @param {Tab} tab */
 const repoHere = tab => (isRemote(tab) ? null : repoOf(tabFolder(tab)));
@@ -72,6 +72,9 @@ export const goesAway = (tab, prompted) => picksAway(tab) && nextOffered(tab, pr
  */
 export const takesAlong = tab => ({ knows: knowsOf(pickOf(tab).knows, canCopy(tab)), copyFiles: !pickOf(tab).leaveFiles && !!repoHere(tab)?.changed });
 
+/** What the empty box says while its prompt goes to a new agent. @param {Tab} tab */
+export const placeholderAway = tab => awayPlaceholder(takesAlong(tab).knows);
+
 /**
  * The next prompt goes to the agent here again (Esc in an empty box); false when it did already.
  * @param {Tab} tab
@@ -93,74 +96,55 @@ export function wentAway(tab) {
 export const couldntGo = (tab, problem) => { pickOf(tab).problem = problem; };
 
 /**
- * Shows the button, while the choice is offered, and the line over the text.
+ * Shows the button, while the choice is offered, and why the last prompt couldn't go.
  * @param {Tab} tab
  * @param {HTMLElement} el the view
  * @param {HTMLButtonElement} button
  * @param {boolean} prompted
  */
 export function showNext(tab, el, button, prompted) {
-  showGoes(tab, el, goesAway(tab, prompted));
+  showProblem(tab, el, goesAway(tab, prompted));
   if (!nextOffered(tab, prompted)) return;
   const away = pickOf(tab).away;
   const repo = repoHere(tab);
   // In a worktree of its own the agent's place is that branch, said by its name.
   const branch = tab.worktree?.branch ?? (repo?.worktree ? repo.branch : null);
   const text = away ? NEW_WORKTREE : branch ?? WORKS_IN_LABEL[WORKS_IN.folder];
-  const shown = `next:${away}:${text}`;
+  const files = away && takesAlong(tab).copyFiles ? repo?.changed ?? 0 : 0;
+  const shown = `next:${away}:${text}:${files}`;
   button.hidden = false;
   if (button.dataset.shown === shown) return;
   button.dataset.shown = shown;
   button.dataset.place = away || branch ? WORKS_IN.worktree : WORKS_IN.folder;
-  button.classList.toggle(AWAY_CLASS, away);
   button.disabled = false;
   button.title = `Next prompt goes to: ${text}`;
   fillPlace(button, away || branch ? ICONS.git : ICONS.folder, text);
+  if (!files) return;
+  find(button, WHERE_TEXT).insertAdjacentHTML('beforeend', filesHtml(files));
+  button.title += `, with ${files} uncommitted file${files === 1 ? '' : 's'}`;
 }
 
 /**
- * The line over the text: what will open, or why it couldn't, and the uncommitted files.
+ * The line over the text: why the last prompt couldn't go to a new agent.
  * @param {Tab} tab
  * @param {HTMLElement} el the view
  * @param {boolean} away
  */
-function showGoes(tab, el, away) {
+function showProblem(tab, el, away) {
   const line = /** @type {HTMLElement | null} */ (el.querySelector(GOES));
-  if (!line || (!away && line.hidden)) return;
-  const { problem, leaveFiles } = pickOf(tab);
-  const repo = repoHere(tab);
-  const count = repo?.changed ?? 0;
-  const kinds = kindsText(repo ?? {});
-  const shown = away ? JSON.stringify([problem, takesAlong(tab).knows, count, kinds, leaveFiles]) : '';
-  line.hidden = !away;
-  if (!away || line.dataset.shown === shown) return;
-  line.dataset.shown = shown;
-  line.classList.toggle('problem', !!problem);
-  line.innerHTML = `${ICONS.git}<span class="cv-goes-text">${escapeHtml(problem ?? goesText(takesAlong(tab).knows))}</span>`
-    + `${count ? `<label><input type="checkbox"${leaveFiles ? '' : ' checked'}>${copyText(count)}</label><button class="link-btn cv-goes-files" title="Open in the Git window">${kinds}</button>` : ''}`;
-}
-
-/**
- * Wires the line's choice and link in a view.
- * @param {Tab} tab
- * @param {HTMLElement} el the view
- */
-export function wireGoes(tab, el) {
-  el.addEventListener('change', e => {
-    const box = /** @type {HTMLInputElement} */ (e.target);
-    if (box.matches?.(COPY)) pickOf(tab).leaveFiles = !box.checked;
-  });
-  el.addEventListener('click', e => {
-    const files = /** @type {Element} */ (e.target).closest?.(FILES);
-    if (files) emit(EVENTS.openGit, { folder: tabFolder(tab), show: GIT_TAB.changes, agent: tab });
-  });
+  if (!line) return;
+  const problem = away ? pickOf(tab).problem : null;
+  line.hidden = !problem;
+  if (!problem || line.dataset.shown === problem) return;
+  line.dataset.shown = problem;
+  line.innerHTML = `${ICONS.git}<span class="cv-goes-text">${escapeHtml(problem)}</span>`;
 }
 
 /**
  * The button's menu.
  * @param {Tab} tab
  * @param {HTMLElement} button
- * @param {() => void} changed draws the button and the line again
+ * @param {() => void} changed draws the box again
  */
 export function openNextMenu(tab, button, changed) {
   // The branch and the count of uncommitted files, as they are now.
@@ -178,7 +162,8 @@ function nextMenu(tab, changed) {
   const agent = agentKind(runningAgent(tab)).short;
   const copies = canCopy(tab);
   const knows = knowsOf(pick.knows, copies);
-  const branch = repoHere(tab)?.branch;
+  const repo = repoHere(tab);
+  const branch = repo?.branch;
   const full = worktreesFull();
   const after = AFTER_ROWS.find(row => row.value === state.settings.agents.afterSending) ?? AFTER_ROWS[0];
   /** @param {Partial<NextPick>} now */
@@ -194,7 +179,8 @@ function nextMenu(tab, changed) {
     known(KNOWS.conversation, 'This conversation', copies ? 'All of it so far' : `${agent} can’t copy it to a new agent`, !copies),
     known(KNOWS.prompt, 'Only the prompt', 'Starts fresh'),
     SEPARATOR,
-    { label: `Starts from ${fromBranch(branch)}`, detail: 'The branch checked out here', icon: ICONS.git, disabled: true },
+    { label: `Starts from ${fromBranch(branch)}`, heading: true },
+    ...(repo?.changed ? [{ label: copyText(repo.changed), detail: kindsText(repo), picked: !pick.leaveFiles, pickHint: HINT_CHECK, action: () => set({ leaveFiles: !pick.leaveFiles }) }] : []),
     { label: 'After sending', detail: after.label, submenu: () => AFTER_ROWS.map(row => ({
       label: row.label, detail: row.detail, picked: row.value === after.value, pickHint: HINT_CHECK, action: () => updateSettings(GROUPS.agents, { afterSending: row.value }),
     })) },
