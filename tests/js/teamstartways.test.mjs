@@ -1239,6 +1239,14 @@ test('a redraw leaves the keyboard and the caret where you type', () => {
   assert.deepEqual(calls, [['focus', { preventScroll: true }], ['caret', 2, 5]]);
 });
 
+test('a redraw keeps the page scrolled where it was and the goal as tall as you made it', () => {
+  freshForm();
+  typed('check', 'npm test'); // a typed check is not asked of the host
+  let parts = { '.tm-start': { scrollTop: 90 }, '.tm-goal-box': { style: { height: '200px' } } };
+  drawStart({ set innerHTML(html) { parts = { '.tm-start': { scrollTop: 0 }, '.tm-goal-box': { style: { height: '' } } }; }, querySelector: s => parts[s] ?? null }, ws);
+  assert.deepEqual([parts['.tm-start'].scrollTop, parts['.tm-goal-box'].style.height], [90, '200px']);
+});
+
 // Allow everything on the start page: members run every command without asking.
 const ALLOW = target({ '[data-tm-field="allowEverything"]': {} });
 const drawnStart = () => { const html = []; drawStart({ querySelector: () => element(), set innerHTML(v) { html.push(v); } }, ws); return html[0]; };

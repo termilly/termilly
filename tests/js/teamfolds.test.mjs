@@ -65,6 +65,12 @@ test('saved folds come back; damaged ones are as usual', () => {
   assert.deepEqual(state.teamFolds, {});
 });
 
+test('Tasks an earlier version folded for a terminal open again once the last is hidden', () => {
+  restore({ version: 1, workspaces: [], teamFolds: { a: { tasks: false, activity: false, shown: true, auto: true } } });
+  noteTerminals('a', false);
+  assert.deepEqual(open('a'), [true, false]);
+});
+
 test('folds of runs that are gone are dropped once the runs are known', () => {
   setOpen('a', 'tasks', false);
   setOpen('b', 'tasks', false);

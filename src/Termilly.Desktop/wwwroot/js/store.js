@@ -1232,7 +1232,8 @@ function savedHeights(saved) {
 }
 
 /**
- * Team runs' folds as saved, by run: what isn't a yes or no is as usual.
+ * Team runs' folds as saved, by run: what isn't a yes or no is as usual. Earlier versions folded only Tasks by
+ * themselves and saved that as `auto`.
  * @param {unknown} saved
  * @returns {Record<string, TeamFold>}
  */
@@ -1240,7 +1241,8 @@ function savedFolds(saved) {
   if (!saved || typeof saved !== 'object') return {};
   const fold = (/** @type {any} */ f) => /** @type {TeamFold} */ (Object.fromEntries(Object.entries(TEAM_FOLD_USUAL)
     .map(([key, usual]) => [key, typeof f[key] === 'boolean' ? f[key] : usual])));
-  return Object.fromEntries(Object.entries(saved).filter(([, f]) => f && typeof f === 'object').map(([run, f]) => [run, fold(f)]));
+  const renamed = (/** @type {any} */ f) => ({ autoTasks: f.auto, ...f });
+  return Object.fromEntries(Object.entries(saved).filter(([, f]) => f && typeof f === 'object').map(([run, f]) => [run, fold(renamed(f))]));
 }
 
 /** The saved sidebar without its list's filter, which versions before its choices became groups saved. @param {any} saved @returns {Partial<SidebarState>} */

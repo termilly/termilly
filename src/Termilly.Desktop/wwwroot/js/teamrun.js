@@ -45,8 +45,8 @@ const ON_THE_PAGE = Object.freeze([TEAM_INBOX.land, TEAM_INBOX.check]);
 const PLAN_SCROLLS = '.tm-plan-main';
 /** The views the plan can be read from, as its way back names them. */
 const BACK_LABEL = /** @type {Readonly<Record<string, string>>} */ (Object.freeze({ [RUN_VIEW.map]: 'Map', [RUN_VIEW.line]: 'Line' }));
-/** The parts of the Summary that scroll: the summary, and Activity at its end. */
-const SUMMARY_SCROLLS = '.tm-sum-main';
+/** The parts of the Summary that scroll, beside Activity at its end: the summary, and its side column. */
+const SUMMARY_SCROLLS = Object.freeze(['.tm-sum-main', '.tm-sum-side']);
 const SUMMARY_ACTIVITY = '.tm-sum-act .tm-acts';
 
 /** What's picked in each run's summary before Finish the run. @type {Map<string, import('./teamstate.js').FinishChoice>} */
@@ -196,23 +196,30 @@ function drawReadPlan(el, run) {
  */
 function drawSummary(el, run) {
   const activity = summaryActivityOf(run.id);
-  const scrolled = el.querySelector(SUMMARY_SCROLLS)?.scrollTop ?? 0;
+  const scrolled = SUMMARY_SCROLLS.map(s => el.querySelector(s)?.scrollTop ?? 0);
   const acts = /** @type {HTMLElement | null} */ (el.querySelector(SUMMARY_ACTIVITY));
   // Activity keeps its place, or goes to its end (the newest in view): when it was there, just opened, or filtered anew.
   const sameList = acts?.dataset.filter === activity.filter;
   const actsAt = acts && sameList && !atEnd(acts) ? acts.scrollTop : null;
-  const focused = /** @type {HTMLElement | null} */ (el.querySelector('[data-tm]:focus'));
+  const focused = /** @type {HTMLInputElement | null} */ (el.querySelector(':is([data-tm], [data-tm-fin]):focus'));
   el.innerHTML = summaryHtml(run, choiceOf(run), activity);
-  const again = el.querySelector(SUMMARY_SCROLLS);
-  if (again) again.scrollTop = scrolled;
+  SUMMARY_SCROLLS.forEach((s, i) => {
+    const again = el.querySelector(s);
+    if (again) again.scrollTop = scrolled[i];
+  });
   const actsAgain = /** @type {HTMLElement | null} */ (el.querySelector(SUMMARY_ACTIVITY));
   if (actsAgain) {
     actsAgain.dataset.filter = activity.filter;
     actsAgain.scrollTop = actsAt ?? actsAgain.scrollHeight;
   }
-  // The button you were on (Enter on Activity, a filter) keeps the keyboard.
-  const filter = focused?.dataset.filter ? `[data-filter="${focused.dataset.filter}"]` : '';
-  if (focused) /** @type {HTMLElement | null} */ (el.querySelector(`[data-tm="${focused.dataset.tm}"]${filter}`))?.focus();
+  // What you were on (Enter on Activity, a filter, a switch) keeps the keyboard.
+  if (focused) /** @type {HTMLElement | null} */ (el.querySelector(sameInSummary(focused)))?.focus({ preventScroll: true });
+}
+
+/** Finds a button, a switch or a place for the changes again in the summary drawn anew. @param {HTMLInputElement} el */
+function sameInSummary({ dataset, type, value }) {
+  if (dataset.tmFin) return `[data-tm-fin="${dataset.tmFin}"]${type === 'radio' ? `[value="${value}"]` : ''}`;
+  return `[data-tm="${dataset.tm}"]${dataset.filter ? `[data-filter="${dataset.filter}"]` : ''}`;
 }
 
 /**

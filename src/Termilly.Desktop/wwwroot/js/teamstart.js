@@ -98,6 +98,9 @@ export function drawStart(main, ws) {
   offerCheck(() => showCheck(main));
 }
 
+/** The page itself, which scrolls. */
+const PAGE = '.tm-start';
+
 /**
  * How to find what has the keyboard again once the page is drawn anew; empty for anything else.
  * @param {HTMLElement} el
@@ -110,8 +113,8 @@ function placeOf(el) {
 }
 
 /**
- * Draws the page without taking the keyboard from what has it, nor the caret from where you type (an answer from GitHub
- * can come in meanwhile).
+ * Draws the page where it was scrolled to, with the goal's box as tall as you made it, without taking the keyboard from
+ * what has it nor the caret from where you type (an answer from GitHub can come in meanwhile).
  * @param {HTMLElement} main
  * @param {() => void} draw
  */
@@ -119,7 +122,12 @@ function keepingPlace(main, draw) {
   const at = /** @type {HTMLInputElement | null} */ (main.ownerDocument?.activeElement);
   const place = at && main.contains(at) ? placeOf(at) : '';
   const [start, end] = [at?.selectionStart ?? null, at?.selectionEnd ?? null];
+  const scrolled = main.querySelector(PAGE)?.scrollTop ?? 0;
+  const height = /** @type {HTMLElement | null} */ (main.querySelector(`.${GOAL_BOX}`))?.style?.height ?? '';
   draw();
+  const [page, box] = [main.querySelector(PAGE), /** @type {HTMLElement | null} */ (main.querySelector(`.${GOAL_BOX}`))];
+  if (page) page.scrollTop = scrolled;
+  if (box?.style && height) box.style.height = height;
   const again = place ? /** @type {HTMLInputElement | null} */ (main.querySelector(place)) : null;
   again?.focus({ preventScroll: true });
   if (again && start !== null) again.setSelectionRange(start, end);

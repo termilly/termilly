@@ -91,6 +91,22 @@ test('Activity under the Summary opens with its filters and prints each message 
   assert.match(p.view(), /tm-sum-act folded/);
 });
 
+test('a redraw of the Summary keeps the keyboard on a switch or a place for the changes, and both columns where they were', () => {
+  const run = runOf('sumkeep', { state: 'done', summary: { met: true, text: '', noticed: [], tasks: [], at: '2026-12-07T12:00:00Z' } });
+  const p = page();
+  showSummary(run.id);
+  drawRun(p.main, run, { all: false });
+  const view = p.main.querySelector('.tm-view');
+  for (const [focused, again] of [[{ dataset: { tmFin: 'saveSummary' }, type: 'checkbox', value: 'on' }, '[data-tm-fin="saveSummary"]'], [{ dataset: { tmFin: 'changes' }, type: 'radio', value: 'keep' }, '[data-tm-fin="changes"][value="keep"]']]) {
+    const columns = /** @type {Record<string, any>} */ ({ '.tm-sum-main': { scrollTop: 40 }, '.tm-sum-side': { scrollTop: 70 } });
+    let got = 0;
+    view.querySelector = (/** @type {string} */ s) => (s.endsWith(':focus') ? focused : s === again ? { focus: () => { got++; } } : columns[s] ? { get scrollTop() { return columns[s].scrollTop; }, set scrollTop(v) { columns[s].set = v; } } : null);
+    drawRun(p.main, run, { all: false });
+    assert.equal(got, 1, again);
+    assert.deepEqual([columns['.tm-sum-main'].set, columns['.tm-sum-side'].set], [40, 70]);
+  }
+});
+
 const WAITING = [item('q1', 'question', { choices: ['Yes', 'No'], recommended: 'Yes' }), item('l1', 'land', { task: 1 }), item('g1', 'goal'), item('f1', 'failed', { task: 2 })];
 const asking = (/** @type {string} */ id) => runOf(id, { inbox: WAITING, tasks: [task(1, 'approved'), task(2, 'failed')] });
 
