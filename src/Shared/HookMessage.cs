@@ -190,6 +190,8 @@ internal static class TerminalEnvironment
     public const string TeamMember = "TERMILLY_TEAM";
     /// <summary>Set in a worker's terminal to the terminal that started it: its MCP server offers report_back and ask_parent (Termilly.Agent/Mcp.Workers.cs).</summary>
     public const string Worker = "TERMILLY_WORKER";
+    /// <summary>Set in the terminal of an agent that took over another's work: its MCP server offers read_handover (Termilly.Agent/Mcp.HandOver.cs).</summary>
+    public const string Handed = "TERMILLY_HANDED";
     /// <summary>The run out of sight an MCP server serves: it offers only ask_permission, for that run (Termilly.Agent/Mcp.cs).</summary>
     public const string Run = "TERMILLY_RUN";
     /// <summary>Claude Code settings file holding Termilly's hooks; the shim passes it with --settings.</summary>

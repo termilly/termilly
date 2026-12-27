@@ -68,41 +68,73 @@ export async function sendToNewAgent(tab, prompt, along, type) {
  * @returns {Promise<SentAway>}
  */
 async function send(tab, prompt, along, type) {
-  const full = worktreesFull();
-  if (full) return { sent: false, problem: full };
   const agent = runningAgent(tab);
   // This conversation, whatever the agent here goes on to while the worktree is made.
   const session = along.knows === KNOWS.conversation ? agentSessionOf(tab)?.agentSession ?? null : null;
+  const { place, problem } = await worktreeBeside(tab, prompt, along.copyFiles, along.copied);
+  if (!place) return { sent: false, problem };
+  if (place.end === SETUP_END.closed) return { sent: true, problem: null };
+  const next = openNew(tab, place, { agent, session });
+  noteSent(tab, next, { prompt, agent });
+  void deliver(tab, next, prompt, type, along.copied ?? prompt);
+  return { sent: true, problem: null };
+}
+
+/** A worktree made beside a chat: the branch it started from, and how its set-up ended. @typedef {{ made: { repo: string, path: string, branch: string }, base: string | null, end: string }} Beside */
+
+/**
+ * Makes a worktree for an agent started from a chat, and sets it up.
+ * @param {Tab} tab the chat
+ * @param {string} prompt names its branch
+ * @param {boolean} copyFiles whether the uncommitted files here come along
+ * @param {string} [copied] what's copied for the user when the chat is closed meanwhile
+ * @returns {Promise<{ place: Beside | null, problem: string | null }>} no place and no problem: the user took the worktree back
+ */
+export async function worktreeBeside(tab, prompt, copyFiles, copied) {
+  const full = worktreesFull();
+  if (full) return { place: null, problem: full };
   const here = tabFolder(tab);
   const base = repoOf(here)?.branch ?? null;
   // Beside the repository's own folder, not beside this chat's worktree, which may go before the new one does.
-  const made = await makeWorktree(base && tab.worktree ? tab.worktree.repo : here, prompt, base, along.copyFiles ? here : null);
-  if (!made.ok) return { sent: false, problem: `The worktree couldn’t be made: ${made.message}` };
-  const end = await setUpWorktree(tab, made, prompt, along.copied);
-  if (end === SETUP_END.remove) return { sent: false, problem: null };
-  if (end === SETUP_END.closed) return { sent: true, problem: null };
-  const next = openNew(tab, made, { agent, session, base });
-  note(tab, next, prompt, agent);
-  void deliver(tab, next, prompt, type, along.copied ?? prompt);
-  return { sent: true, problem: null };
+  const made = await makeWorktree(base && tab.worktree ? tab.worktree.repo : here, prompt, base, copyFiles ? here : null);
+  if (!made.ok) return { place: null, problem: `The worktree couldn’t be made: ${made.message}` };
+  const end = await setUpWorktree(tab, made, prompt, copied);
+  return { place: end === SETUP_END.remove ? null : { made, base, end }, problem: null };
 }
 
 /**
  * Opens the new agent's terminal in its worktree; the keyboard stays where it was, unless After sending goes there.
  * @param {Tab} tab the chat it's sent from
- * @param {{ repo: string, path: string, branch: string }} made
- * @param {{ agent: string | null, session: string | null, base: string | null }} how session: the conversation it's given; null for none
+ * @param {Beside} place
+ * @param {{ agent: string | null, session: string | null }} how session: the conversation it's given; null for none
  * @returns {Tab}
  */
-function openNew(tab, made, { agent, session, base }) {
+function openNew(tab, place, { agent, session }) {
   const copy = session ? agentKind(agent).fork?.(session) : null;
+  return openStarted(tab, { profile: tab.profile, cwd: place.made.path, command: copy ?? startsWith(tab.profile, agent), place, goes: goesAlong(tab) },
+    { branch: fromBranch(place.base), knows: copy ? KNOWS.conversation : KNOWS.prompt });
+}
+
+/** Whether the user goes to an agent started from this chat: After sending says so, and they are in it. @param {Tab} tab */
+const goesAlong = tab => state.settings.agents.afterSending === AFTER.go && focusedTab() === tab;
+
+/**
+ * Opens the terminal of an agent started from a chat.
+ * @param {Tab} tab the chat
+ * @param {{ profile: string, cwd: string | null, command: string | null, name?: string | null, env?: Record<string, string> | null, place?: Beside | null, goes: boolean }} start
+ *   place: the worktree made for it; goes: the user goes there, else what they use stays in front
+ * @param {Omit<NonNullable<Tab['startedFrom']>, 'parent' | 'name' | 'at'>} from
+ * @returns {Tab}
+ */
+export function openStarted(tab, { profile, cwd, command, name = null, env = null, place = null, goes }, from) {
   const inUse = focusedTab();
   const ws = wsById(tab.wsId);
   const shownThere = ws?.focusId ?? null;
-  const next = markWorktree(newTab({ wsId: tab.wsId, profile: tab.profile, cwd: made.path, command: copy ?? startsWith(tab.profile, agent) }), made);
-  if (base && next.worktree) next.worktree.base = base;
-  next.startedFrom = { parent: tab.id, name: tabTitle(tab), branch: fromBranch(base), at: Date.now(), knows: copy ? KNOWS.conversation : KNOWS.prompt };
-  if (state.settings.agents.afterSending !== AFTER.go || inUse !== tab) leaveInFront(ws, shownThere, inUse);
+  const opened = newTab({ wsId: tab.wsId, profile, cwd, command, name, env });
+  const next = place ? markWorktree(opened, place.made) : opened;
+  if (place?.base && next.worktree) next.worktree.base = place.base;
+  next.startedFrom = { parent: tab.id, name: tabTitle(tab), at: Date.now(), ...from };
+  if (!goes) leaveInFront(ws, shownThere, inUse);
   return next;
 }
 
@@ -120,18 +152,29 @@ function leaveInFront(ws, shownThere, inUse) {
 }
 
 /**
- * Keeps a prompt as sent, in its chat.
+ * Keeps a prompt as sent, in its chat; a copy made from it, or its hand-over, stands there the same way.
  * @param {Tab} tab
  * @param {Tab} next
- * @param {string} prompt
- * @param {string | null} agent
+ * @param {{ prompt: string, agent: string | null, how?: string, at?: number, branch?: string }} what how: one of HOW
+ *   (js/handoverrules.js), none for a prompt; at: where it stands in the chat, when that isn't its end
  */
-function note(tab, next, prompt, agent) {
+export function noteSent(tab, next, { prompt, agent, how, at = Date.now(), branch = '' }) {
   starting.add(next.id);
-  const sent = { id: next.id, prompt: prompt.slice(0, PROMPT_LENGTH), at: Date.now(), agent: agent ?? '', name: tabTitle(next), branch: next.worktree?.branch ?? '' };
-  tab.sentPrompts = [...(tab.sentPrompts ?? []), sent].slice(-MOST_KEPT);
+  const kept = tab.sentPrompts ?? [];
+  // Two from the same place in the chat: each needs a time of its own, which its line is known by.
+  while (kept.some(s => s.at === at)) at -= 1;
+  /** @type {SentPrompt} */
+  const sent = { id: next.id, prompt: prompt.slice(0, PROMPT_LENGTH), at, agent: agent ?? '', name: tabTitle(next), branch: next.worktree?.branch ?? branch, ...(how ? { how } : {}) };
+  tab.sentPrompts = [...kept, sent].slice(-MOST_KEPT).sort((a, b) => a.at - b.at);
   persist();
   emit(EVENTS.workspaces);
+  emit(EVENTS.sentPrompts, tab);
+}
+
+/** A new agent is there: its line says how it stands. @param {Tab} tab the chat it was started from @param {Tab} next */
+export function hasStarted(tab, next) {
+  starting.delete(next.id);
+  persist();
   emit(EVENTS.sentPrompts, tab);
 }
 
@@ -144,7 +187,7 @@ const ASKS_AGAIN_MS = 1000;
  * @param {number} until
  * @returns {Promise<boolean>}
  */
-async function readyForPrompt(next, until) {
+export async function readyForPrompt(next, until) {
   while (await terminalReady(next, until)) {
     if (!state.tabs.has(next.id) || !runningAgent(next)) return false;
     if (next.agent?.state !== AGENT_STATE.needsInput) return true;
@@ -178,9 +221,7 @@ async function deliver(tab, next, prompt, type, copied) {
     if (sent) sent.failed = true;
     keepPrompt(copied, NOT_THERE, next.view?.el.ownerDocument);
   }
-  starting.delete(next.id);
-  persist();
-  emit(EVENTS.sentPrompts, tab);
+  hasStarted(tab, next);
 }
 
 // ---- What becomes of them ----
@@ -215,7 +256,7 @@ function sentTo(tab) {
  */
 function adopt(parent, sent, tab) {
   sent.id = tab.id;
-  tab.startedFrom = { parent: parent.id, name: tabTitle(parent), branch: sent.base ?? '', at: sent.at, knows: sent.knows ?? KNOWS.prompt };
+  tab.startedFrom = { parent: parent.id, name: tabTitle(parent), branch: sent.base ?? '', at: sent.at, knows: sent.knows ?? KNOWS.prompt, ...(sent.how ? { how: sent.how } : {}) };
   emit(EVENTS.workspaces);
   return { parent, sent };
 }

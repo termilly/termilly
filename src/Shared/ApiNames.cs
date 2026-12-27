@@ -89,6 +89,8 @@ internal static class ApiMethods
     public const string Guides = "guides";
     public const string WorkerReport = "worker_report";
     public const string WorkerAsk = "worker_ask";
+    /// <summary>The conversation an agent took over from another (js/handover.js), in parts: its own terminal's only.</summary>
+    public const string HandOverRead = "handover_read";
 
     /// <summary>The methods that type into a terminal: they need Settings › Agents, and may wait on the user.</summary>
     public static readonly IReadOnlyList<string> Typing = [Send, Snippet, Ask];

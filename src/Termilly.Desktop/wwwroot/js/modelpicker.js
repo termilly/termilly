@@ -6,7 +6,7 @@
 
 import { emit, EVENTS, runningAgent } from './store.js';
 import { showMenu, SIDE, CHEVRON } from './popups.js';
-import { usageOf } from './claudeusage.js';
+import { usageOf, modelName } from './claudeusage.js';
 import { freshCodexModels, codexStartModel, codexModels, codexStartEffort, keepCodexPick } from './codexmodels.js';
 import { isRemoteAgent } from './planchoice.js';
 import { freshCopilotModels } from './copilotmodels.js';
@@ -68,6 +68,17 @@ export function pickedModel(tab) {
   const pick = picked.get(tab.id);
   if (pick && currentModel(tab) !== pick.from) picked.delete(tab.id);
   return picked.get(tab.id)?.name ?? null;
+}
+
+/**
+ * What the model in a terminal is called: the one just picked, else the session's (on a server or in WSL there's no
+ * transcript: the one its status line reported), else, before its first reply, the one it starts with or the agent's name.
+ * @param {Tab} tab
+ * @param {string} kind
+ */
+export function shownModelName(tab, kind) {
+  const model = usageOf(tab)?.model ?? tab.claude?.model ?? startModelOf(kind);
+  return pickedModel(tab) ?? (model ? modelName(model) : agentKind(kind).short);
 }
 
 /**
@@ -355,22 +366,19 @@ const copilotPicker = (tab, state, models) =>
  * What the picker shows for an agent: its models, and its effort slider under them.
  * @typedef {{ items: import('./popups.js').MenuEntry[], footer?: HTMLElement }} PickerParts
  * @typedef {{ disabled: boolean, title: string }} PickState
- * @typedef {{ tab: Tab, anchor: HTMLElement, older: boolean }} PickerAt
+ * @typedef {{ tab: Tab, reopen: () => void }} PickerAt reopen: draws the picker again with the older models unfolded
  */
 
 /**
  * Claude Code's picker: its models, and its effort under them.
  * @param {PickerAt} at
  * @param {PickState} state
+ * @param {boolean} older whether its older models are unfolded
  * @returns {PickerParts}
  */
-function claudePicker({ tab, anchor, older }, state) {
+function claudePicker({ tab, reopen }, state, older) {
   const model = tickedModel(tab, AGENT_KIND.claude);
-  // The status bar may have drawn its item again meanwhile: the picker opens over the one there now.
-  const unfold = () => setTimeout(() => {
-    const now = anchor.isConnected ? anchor : /** @type {HTMLElement | null} */ (tab.view?.status?.querySelector(MODEL_ITEM) ?? null);
-    if (now) void openModelPicker(tab, now, AGENT_KIND.claude, { older: true });
-  });
+  const unfold = () => setTimeout(reopen);
   const effort = { levels: claudeEffortsOf(model), current: () => shownEffort(tab), pick: (/** @type {string} */ level) => void typeEffort(tab, level) };
   // A model that takes no effort (Claude Code lists none for it) has no slider.
   return { items: claudeModelItems(model, state, older, (alias, label) => typeModel(tab, alias, label), unfold), footer: effort.levels.length ? effortFooter(tab, AGENT_KIND.claude, effort) : undefined };
@@ -379,10 +387,10 @@ function claudePicker({ tab, anchor, older }, state) {
 /**
  * Each agent's picker. Codex's list is read fresh each time (it may have fetched new models), and waited for: before a
  * session's first prompt nothing else has asked for it yet.
- * @type {Readonly<Record<string, (at: PickerAt) => Promise<(state: PickState) => PickerParts>>>}
+ * @type {Readonly<Record<string, (at: PickerAt) => Promise<(state: PickState, older: boolean) => PickerParts>>>}
  */
 const MODELS_OF = Object.freeze({
-  [AGENT_KIND.claude]: async at => state => claudePicker(at, state),
+  [AGENT_KIND.claude]: async at => (state, older) => claudePicker(at, state, older),
   [AGENT_KIND.codex]: async ({ tab }) => {
     const models = await freshCodexModels();
     return state => codexPicker(tab, state, models);
@@ -397,6 +405,23 @@ const MODELS_OF = Object.freeze({
 export const picksModel = kind => !!MODELS_OF[kind];
 
 /**
+ * The rows and the slider that change the model and effort of the agent in a terminal, for a picker; null for an agent
+ * whose model can't be changed while it runs.
+ * @param {Tab} tab
+ * @param {string} kind
+ * @param {(older: boolean) => void} redraw draws that picker again, with Claude Code's older models unfolded
+ * @returns {Promise<((older: boolean) => PickerParts) | null>}
+ */
+export async function modelPartsOf(tab, kind, redraw) {
+  const parts = await MODELS_OF[kind]?.({ tab, reopen: () => redraw(true) });
+  if (!parts) return null;
+  return older => {
+    const busy = isAgentWorking(tab);
+    return parts({ disabled: busy, title: busy ? busyTitle(kind) : '' }, older);
+  };
+}
+
+/**
  * Opens the picker over the model in a terminal's status bar.
  * @param {Tab} tab
  * @param {HTMLElement} anchor
@@ -404,10 +429,13 @@ export const picksModel = kind => !!MODELS_OF[kind];
  * @param {{ older?: boolean }} [options] older: Claude Code's older models unfolded
  */
 export async function openModelPicker(tab, anchor, kind, { older = false } = {}) {
-  const parts = await MODELS_OF[kind]?.({ tab, anchor, older });
+  // The status bar may have drawn its item again meanwhile: the picker opens over the one there now.
+  const parts = await modelPartsOf(tab, kind, () => {
+    const now = anchor.isConnected ? anchor : /** @type {HTMLElement | null} */ (tab.view?.status?.querySelector(MODEL_ITEM) ?? null);
+    if (now) void openModelPicker(tab, now, kind, { older: true });
+  });
   if (!parts || !anchor.isConnected) return;
-  const busy = isAgentWorking(tab);
-  const { items, footer } = parts({ disabled: busy, title: busy ? busyTitle(kind) : '' });
+  const { items, footer } = parts(older);
   const menu = showMenu(items, anchor, { side: SIDE.above, className: PICKER_CLASS, footer });
   // Unfolded, the keys start at the first older model.
   if (older) /** @type {HTMLElement | null} */ (Array.from(menu.querySelectorAll('.menu-group')).at(-1)?.nextElementSibling ?? null)?.focus();

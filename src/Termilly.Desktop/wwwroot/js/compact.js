@@ -754,8 +754,7 @@ function wireBox(tab, el, input, sendNow) {
     cardKey: e => cardKey(el, e, (key, menu) => pick(tab, key, menu), key => focusTyped(el, key), menu => goOn(tab, menu)) || questionKey(el, e),
     suggestion: () => compactOf(tab).suggestion ?? null,
     hasPictures: () => shownPictures(el).length > 0,
-    // The user's own: not the lines Termilly typed into the agent (a worker's report, a team member's note).
-    prompts: () => ownPrompts(compactOf(tab).lines, text => typedByTermilly(tab, text)).map(prompt => withoutMergedNote(prompt.line.text)),
+    prompts: () => chatPrompts(tab).map(prompt => withoutMergedNote(prompt.line.text)),
     ownScreen: () => !!compactOf(tab).drawer,
     listsCommands: () => agentKind(chatKind(tab)).listsCommands,
     openCommands: () => openCommands(tab),
@@ -996,8 +995,11 @@ const canSend = tab => !tab.exited && reachesAgent(tab) && !!chatKind(tab) && at
 const canEnter = (tab, text) => (text.includes('\n')
   ? !tab.exited && !!chatKind(tab) && !waitsForAnswer(tab) && (chatReports(tab) || !startMenu(tab)) : canSend(tab));
 
-/** Whether the terminal's session has a prompt already: anything in its feed. @param {Tab} tab */
-const hasPrompt = tab => compactOf(tab).lines.length > 0;
+/** Whether the terminal's session has a prompt already: anything in its feed, or before it, in a copy or a chat handed over. @param {Tab} tab */
+const hasPrompt = tab => compactOf(tab).lines.length > 0 || !!tab.startedFrom?.how;
+
+/** The user's own prompts in a chat: not the lines Termilly typed into the agent (a worker's report, a team member's note). @param {Tab} tab */
+export const chatPrompts = tab => ownPrompts(compactOf(tab).lines, text => typedByTermilly(tab, text));
 
 /**
  * Sends the prompt box's text to the agent. One prompt at a time per terminal: a second one sent while the first
@@ -1338,7 +1340,7 @@ function draw(tab) {
   if (tab.view) applyChatPalette(tab.view.el, style, state.settings.agents.chatColors);
   const feed = find(c.el, FEED);
   const following = isFollowing(feed);
-  const parts = c.lines.length || waitsForAnswer(tab)
+  const parts = hasPrompt(tab) || waitsForAnswer(tab)
     ? withSentPrompts(tab, c.lines, linesParts(c.lines, lineLinks(tab, c.lines, () => render(tab)), howDrawn(tab), c.made), SENT_ASKS, howDrawn(tab)) : null;
   const rest = parts
     ? `${workersHtml(tab)}${setupHtml(tab)}${doneHtml(tab)}${workingHtml(tab)}${askedHtml(tab)}${stoppedNote(tab)}`

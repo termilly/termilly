@@ -31,6 +31,7 @@ import { lineInfoMenuItems } from './lineinfo.js';
 import { allowEverythingItems } from './allowmark.js';
 import { taskNameItems } from './taskname.js';
 import { viewEntries } from './compact.js';
+import { chatMenuItems } from './chatcopymenu.js';
 import { openPrompts, hasPrompts, PROMPTS_TITLE } from './myprompts.js';
 import { withPins, PIN_PLACE, DETACH_ENTRY } from './titlepins.js';
 /** How many of the last commands "Open output in viewer" lists, and how much of each it shows. */
@@ -85,6 +86,7 @@ export function tabMenuEntries(tab, from = RENAME_IN.header) {
     ...nameItems(tab, from),
     ...viewEntries(tab),
     ...promptItems(tab),
+    ...chatMenuItems(tab),
     moveItem(tab),
     tab.detached
       ? { id: 'attach', label: ATTACH_LABEL, icon: ICONS.attach, action: () => attachTab(tab) }

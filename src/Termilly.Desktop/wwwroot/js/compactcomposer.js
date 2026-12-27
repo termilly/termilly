@@ -1,6 +1,6 @@
 // @ts-check
 // The compact view's message line (js/compact.js): the box, and a row under it: four small buttons at the left
-// (/ for commands, @ for files, saved prompts, copy the text); at the right where the agent works, its permission mode
+// (/ for commands, @ for files, saved prompts, copy the text); at the right the agent with its model and effort, where it works, its permission mode
 // and one round button that sends, or stops the agent while it works and nothing is typed. Claude Code and Codex queue a message sent while
 // they work, so one typed meanwhile says it waits.
 
@@ -19,6 +19,9 @@ export const KEY_BUTTONS = '.cv-key';
 export const MODE_BUTTON = '[data-cv-tool="mode"]';
 export const PROMPTS_BUTTON = '[data-cv-tool="prompts"]';
 export const COPY_BUTTON = '[data-cv-tool="copy"]';
+/** What runs here, and its picker (js/chatpicker.js). */
+export const AGENT_BUTTON = '[data-cv-tool="agent"]';
+const AGENT_TITLE = 'Agent, model and effort';
 const COMMANDS_TITLE = 'Commands';
 const FILES_TITLE = 'Files';
 const PROMPTS_TITLE = 'Saved prompts';
@@ -40,6 +43,7 @@ export const COMPOSER_HTML = `
       </span>
       <span class="cv-gap"></span>
       <span class="cv-agent-state">
+        <button class="cv-tool-btn cv-where hb-pick" data-cv-tool="agent" title="${AGENT_TITLE}" hidden></button>
         <button class="cv-tool-btn cv-where" data-cv-tool="where" hidden></button>
         <button class="cv-tool-btn cv-mode" data-cv-tool="mode" hidden></button>
       </span>
