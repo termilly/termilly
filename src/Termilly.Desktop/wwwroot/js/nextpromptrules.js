@@ -36,8 +36,8 @@ export const nextOffered = at => !!at.agent && at.prompted && at.inRepo && !at.r
  */
 export const knowsOf = (picked, canCopy) => (canCopy && picked !== KNOWS.prompt ? KNOWS.conversation : KNOWS.prompt);
 
-/** What the box says over the text while its prompt goes to a new agent. @param {string} knows */
-export const goesText = knows => (knows === KNOWS.conversation ? 'Opens a new agent that knows this conversation' : 'Opens a new agent that starts fresh');
+/** What the empty box says while its prompt goes to a new agent. @param {string} knows */
+export const awayPlaceholder = knows => (knows === KNOWS.conversation ? 'Message a new agent that knows this chat' : 'Message a new agent');
 
 /** @param {number} count */
 export const copyText = count => `Copy ${count} uncommitted file${count === 1 ? '' : 's'}`;

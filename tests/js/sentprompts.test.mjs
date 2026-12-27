@@ -12,9 +12,9 @@ const anything = () => new Proxy(function () {}, { get: (_, key) => (key === Sym
 for (const name of ['Terminal', 'FitAddon', 'ImageAddon', 'SearchAddon', 'SerializeAddon', 'Unicode11Addon', 'UnicodeGraphemesAddon', 'WebLinksAddon', 'WebglAddon', 'ClipboardAddon']) /** @type {any} */ (globalThis)[name] ??= anything();
 
 const js = '../../src/Termilly.Desktop/wwwroot/js/';
-const { state, on, emit, EVENTS } = await import(`${js}store.js`);
+const { state, emit, EVENTS } = await import(`${js}store.js`);
 const { receiveFromHost } = await import(`${js}host.js`);
-const { nextOffered, goesAway, picksAway, takesAlong, openNextMenu, backHere, wentAway, couldntGo, wireGoes } = await import(`${js}nextprompt.js`);
+const { nextOffered, goesAway, picksAway, takesAlong, openNextMenu, backHere, wentAway, couldntGo, placeholderAway, showNext } = await import(`${js}nextprompt.js`);
 const { sendToNewAgent, mergesToTell, toldMerges, isStartingOn } = await import(`${js}sentprompts.js`);
 const { withSentPrompts, wireSentPrompts } = await import(`${js}sentlines.js`);
 const { KNOWS } = await import(`${js}nextpromptrules.js`);
@@ -65,7 +65,7 @@ test('the menu says where the next prompt goes, what the new agent knows and wha
   assert.equal(nextOffered(lead, true), true);
   assert.equal(nextOffered(lead, false), false, 'the first prompt places the agent itself, as before');
   openNextMenu(lead, button, () => {});
-  assert.deepEqual(menuShape(), ['*This folder', 'New worktree', '-', '*This conversation', 'Only the prompt', '-', 'Starts from main', 'After sending']);
+  assert.deepEqual(menuShape(), ['*This folder', 'New worktree', '-', '*This conversation', 'Only the prompt', '-', '*Copy 3 uncommitted files', 'After sending']);
   clickMenuRow('New worktree');
   assert.equal(goesAway(lead, true), true);
   assert.deepEqual(takesAlong(lead), { knows: KNOWS.conversation, copyFiles: true });
@@ -253,13 +253,20 @@ test('a prompt with pictures the new agent didn’t get is copied with their fil
   assert.ok(!copied.includes('Like [Image #1]'));
 });
 
-test('the uncommitted files by kind open the Git window on the chat’s folder', () => {
-  /** @type {any} */ let click;
-  /** @type {any} */ let opened;
-  on(EVENTS.openGit, (/** @type {any} */ at) => { opened = at; });
-  wireGoes(lead, /** @type {any} */ ({ addEventListener: (/** @type {string} */ type, /** @type {any} */ fn) => { if (type === 'click') click = fn; } }));
-  click({ target: { closest: () => null } });
-  assert.equal(opened, undefined);
-  click({ target: { closest: (/** @type {string} */ what) => what === '.cv-goes-files' } });
-  assert.deepEqual([opened.folder, opened.show, opened.agent], ['/app', 'changes', lead]);
+test('the button counts the files that go along, and the menu leaves them out', () => {
+  const el = globalThis.document.createElement('div');
+  const where = /** @type {any} */ (globalThis.document.createElement('button'));
+  const shown = () => { showNext(lead, el, where, true); return where.title; };
+  assert.equal(shown(), 'Next prompt goes to: This folder');
+  openNextMenu(lead, button, () => {});
+  clickMenuRow('Only the prompt');
+  assert.equal(shown(), 'Next prompt goes to: New worktree, with 3 uncommitted files');
+  assert.equal(placeholderAway(lead), 'Message a new agent');
+  openNextMenu(lead, button, () => {});
+  clickMenuRow('Copy 3 uncommitted files');
+  assert.equal(shown(), 'Next prompt goes to: New worktree');
+  assert.deepEqual(takesAlong(lead), { knows: KNOWS.prompt, copyFiles: false });
+  receiveFromHost({ type: 'git:status', states: [{ folder: '/app', state: { root: '/app', branch: 'main', changed: 0 } }] });
+  openNextMenu(lead, button, () => {});
+  assert.ok(!menuShape().some((/** @type {string} */ row) => row.includes('uncommitted')), 'nothing to copy');
 });

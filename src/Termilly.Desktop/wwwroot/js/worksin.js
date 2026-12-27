@@ -21,7 +21,7 @@ import { typedWithGuides } from './guiderules.js';
 import { terminalReady } from './together.js';
 import { setupCommand, editSetupCommand, SETUP_END } from './worktreesetup.js';
 import { makeWorktree, setUpWorktree, worktreesFull, keepPrompt, startsWith, START_WAIT_MS, NOT_THERE } from './worktreemake.js';
-import { nextOffered, showNext, openNextMenu, fillPlace, AWAY_CLASS } from './nextprompt.js';
+import { nextOffered, showNext, openNextMenu, fillPlace } from './nextprompt.js';
 import { folderName } from './statusgit.js';
 import { WORKS_IN, WORKS_IN_LABEL, WORKS_IN_DETAIL, offered, worksIn } from './worksinrules.js';
 
@@ -83,7 +83,6 @@ export function showWorksIn(tab, el, prompted) {
   if (button.dataset.shown === shown) return;
   button.dataset.shown = shown;
   button.dataset.place = place;
-  button.classList.remove(AWAY_CLASS);
   button.disabled = !choice;
   button.title = branch ? `Works in ${tab.worktree?.path ?? tabFolder(tab)}` : `Works in: ${text}`;
   fillPlace(button, iconOf(place), text);

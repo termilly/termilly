@@ -1,14 +1,11 @@
-/* Prompts that go to new agents (js/nextprompt.js, js/sentlines.js): the line over the box's text, a sent prompt's line in
+/* Prompts that go to new agents (js/nextprompt.js, js/sentlines.js): why one couldn't go, over the box's text, a sent prompt's line in
    its chat, and where a chat was started from. */
 .cv-goes { display: flex; flex: 0 0 100%; flex-wrap: wrap; gap: 4px 8px; align-items: center; order: -2; color: var(--muted); font-family: var(--ui-font); font-size: var(--body-size); }
 .cv-goes[hidden] { display: none; }
 .cv-goes svg { flex: none; width: 16px; height: 16px; fill: none; stroke: var(--accent); stroke-width: 1; }
-.cv-goes-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.cv-goes.problem .cv-goes-text { color: var(--danger); }
-.cv-goes label { display: inline-flex; gap: 6px; align-items: center; color: var(--text); }
-.cv-goes-files { font-family: inherit; }
-.cv-goes input { margin: 0; accent-color: var(--accent); }
-.cv-where.away { color: var(--accent); }
+.cv-goes-text { flex: 1; min-width: 0; color: var(--danger); overflow-wrap: anywhere; }
+/* A narrow box: the number of files alone, so New worktree isn't cut. */
+@container (max-width: 380px) { .cv-where-files { display: none; } }
 .cv-sent { margin: 12px 0; border: 1px solid var(--border); border-radius: 8px; font-family: var(--ui-font); font-size: var(--body-size); }
 .cv-sent.needs { border-color: var(--attention); }
 .cv-sent-prompt { position: relative; padding: 8px 10px; border-bottom: 1px solid var(--border); color: var(--text-strong); white-space: pre-wrap; overflow-wrap: anywhere; }
