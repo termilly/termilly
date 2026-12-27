@@ -1,5 +1,5 @@
 /* A chat in Focus (js/focuschat.js): in a column in the middle of the empty workspace's page, its prompt box a card on it,
-   and in the free room beside it the user's prompts, and the terminals and files its agent has. */
+   and in the free room beside it what Settings say (js/focussides.js): lists, or a mark per prompt and what still goes on. */
 
 /* The page is what an empty workspace shows behind its own: the lines' colour with panels joined (minimal.css), else the
    window's. The strip's height is what the chat takes over while the lists show in its place. */
@@ -65,16 +65,37 @@ body .focus-view.on-page > .focus-body > .pane.compact-on:not([data-activity="ne
 /* ---- The lists ---- */
 
 .focus-beside { display: none; }
-.focus-view.with-lists .pane.compact-on .compact-view:not(.drawer) ~ .focus-beside { position: absolute; top: 14px; bottom: 16px; z-index: 5; display: block; width: 200px; overflow: hidden auto; }
+.focus-view.with-lists .pane.compact-on .compact-view:not(.drawer) ~ .focus-beside,
+.focus-view.with-marks .pane.compact-on .compact-view:not(.drawer) ~ .focus-beside.left { position: absolute; top: 14px; bottom: 16px; z-index: 5; display: block; width: 200px; overflow: hidden auto; }
 .focus-beside.left { right: calc(50% + var(--focus-col, 820px) / 2 + 28px); }
 .focus-beside.right { left: calc(50% + var(--focus-col, 820px) / 2 + 28px); }
 .focus-beside .ew-cap { margin-top: 0; }
-.focus-beside .beside-row + .ew-cap { margin-top: 20px; }
+.focus-beside :is(.beside-row, .beside-step) + .ew-cap { margin-top: 20px; }
 .beside-row { display: flex; gap: 7px; align-items: center; width: 100%; min-height: 26px; padding: 3px 8px; border-radius: 6px; color: var(--muted); font-size: var(--body-size); text-align: left; }
 .beside-row:is(:hover, .reading) { background: var(--chip); color: var(--text); }
 .beside-row.needs { box-shadow: inset 0 0 0 var(--hairline) var(--attention); }
 .beside-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .beside-row small { flex: none; font-size: var(--detail-size); font-variant-numeric: tabular-nums; }
+.beside-row > svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+.beside-row small.beside-pull { color: var(--pull); }
+/* The parts of the prompt being read. */
+.beside-parts { margin: 2px 0 6px 12px; padding-left: 4px; border-left: 1px solid var(--border-strong); }
+/* A step of the agent's plan: a ring until it's done. */
+.beside-step { display: flex; gap: 7px; align-items: flex-start; padding: 4px 8px; color: var(--text); font-size: var(--body-size); }
+.beside-step.done { color: var(--muted); }
+.beside-step > span { min-width: 0; overflow-wrap: anywhere; }
+.beside-step svg { flex: none; width: 14px; height: 14px; color: var(--ok); fill: none; stroke: currentColor; stroke-width: 1; }
+.beside-step i { flex: none; box-sizing: border-box; width: 10px; height: 10px; margin: 2px; border: 1px solid var(--accent); border-radius: 50%; }
+
+/* Quiet edges: a mark per prompt at the window's edge. The list opens over the room beside the chat, under the mouse or
+   with the keyboard on it. */
+.focus-view.with-marks .pane.compact-on .compact-view:not(.drawer) ~ .focus-beside.left.edges { right: auto; bottom: auto; left: 14px; width: auto; overflow: visible; }
+.beside-marks { display: grid; gap: 7px; padding: 8px; }
+.beside-marks i { width: 14px; height: 2px; background: var(--faint); }
+.beside-marks i.reading { width: 22px; background: var(--text); }
+.beside-marklist { position: absolute; top: 0; left: 0; display: none; box-sizing: border-box; width: 270px; max-height: 60vh; padding: 10px 6px 6px; overflow: hidden auto; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--page-box); box-shadow: var(--shadow-pop); }
+.beside-marklist .ew-cap { margin: 0 8px 6px; }
+.focus-beside.edges:is(:hover, :focus-within) .beside-marklist { display: block; }
 
 /* The strip gives its place to the chat while the lists show. Its terminal keeps its size (the pane's body starts as much
    lower as the pane starts higher), so going from an agent to a shell, which has the strip, resizes neither. */

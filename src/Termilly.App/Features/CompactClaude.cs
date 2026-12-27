@@ -162,7 +162,7 @@ internal sealed class CompactClaude : ICompactReader
                         {
                             _asking = (id, _plan);
                         }
-                        log.Put(new CompactLine(id, CompactKinds.Tool, call.Subject, call.Verb, Done: false, Questions: call.Questions, Step: new CompactStep(StartedAt: call.At?.ToUnixTimeMilliseconds())));
+                        log.Put(new CompactLine(id, CompactKinds.Tool, call.Subject, call.Verb, Done: false, Questions: call.Questions, Plan: call.Plan, Step: new CompactStep(StartedAt: call.At?.ToUnixTimeMilliseconds())));
                         ForgetLost(log);
                     }
                     break;

@@ -45,6 +45,24 @@ public class CompactStepsTests
     }
 
     [Fact]
+    public void A_claude_to_do_list_has_its_steps_and_which_are_done()
+    {
+        const string Todos = """{"todos":[{"content":"Find it\nin the menu","status":"completed"},{"content":"Fix it","status":"in_progress"}]}""";
+        var running = Last(new CompactClaude(), Call("TodoWrite", Todos));
+        var line = Last(new CompactClaude(), Call("TodoWrite", Todos), Result("{}"));
+
+        Assert.Equal([new CompactPlanStep("Find it", Done: true), new CompactPlanStep("Fix it", Done: false)], line.Plan!);
+        Assert.Equal(line.Plan!, running.Plan!);
+        Assert.Equal((CompactVerbs.Plan, "1 of 2"), (line.Verb, line.Detail));
+    }
+
+    [Fact]
+    public void A_claude_to_do_list_it_cleared_has_no_steps()
+    {
+        Assert.Empty(Last(new CompactClaude(), Call("TodoWrite", """{"todos":[]}"""), Result("{}")).Plan!);
+    }
+
+    [Fact]
     public void A_running_claude_command_says_since_when()
     {
         var line = Last(new CompactClaude(), Call("Bash", """{"command":"make"}"""));

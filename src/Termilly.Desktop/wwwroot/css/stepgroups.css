@@ -1,0 +1,63 @@
+/* The Chat view's steps in groups (js/compactgroups.js): a step with an icon for its verb, the row a group folds into,
+   the row of counts, and where each chat style (agentview.css, chattemplates.css) keeps its own mark. */
+
+/* ---- A step ---- */
+.cv-act-row { position: relative; display: flex; gap: 8px; align-items: center; min-height: 26px; color: var(--muted); }
+.cv-act-row[data-toggle] { cursor: pointer; }
+.cv-act-row[data-toggle]:hover :is(.cv-act-what, .cv-detail) { color: var(--text); }
+.cv-act-icon { display: grid; flex: none; color: var(--faint); place-items: center; }
+:is(.cv-act-icon, .cv-group-kind, .cv-chip) > svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+/* The verb is out of sight, not gone: copying a step and a screen reader still have it. */
+.cv-act-verb { position: absolute; width: 2px; height: 2px; overflow: hidden; opacity: 0; white-space: nowrap; }
+.cv-act-what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(.cv-act-row, .cv-group-row) > .cv-detail { flex: none; }
+/* A view that shows everything under a step shows a long command whole, as without groups. */
+[data-under="all"] .cv-act-what { white-space: pre-wrap; overflow-wrap: anywhere; }
+.cv-act.failed :is(.cv-act-icon, .cv-act-row > .cv-detail) { color: var(--danger); }
+.cv-act.running .cv-act-row { color: var(--text); }
+.cv-act.running :is(.cv-act-icon, .cv-act-row > .cv-detail) { color: var(--accent); }
+.cv-act > .cv-under { margin: 0 0 8px 24px; }
+
+/* ---- A group ---- */
+.cv-group-row { display: flex; gap: 8px; align-items: center; width: 100%; min-height: 26px; padding: 0; color: var(--muted); font: inherit; text-align: left; }
+.cv-group-row:hover { color: var(--text); }
+.cv-group-row > svg { flex: none; width: 12px; height: 12px; margin: 0 2px; fill: none; stroke: currentColor; stroke-width: 1; }
+.cv-group-row[aria-expanded="true"] > svg { transform: rotate(90deg); }
+.cv-group-says { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cv-failed { color: var(--danger); }
+.cv-now { color: var(--accent); }
+.cv-in { padding-left: 24px; }
+/* By kind: what it did, then the names. */
+.cv-group-kind { display: inline-flex; flex: none; gap: 8px; align-items: center; min-width: 150px; margin-right: 4px; color: var(--text); }
+.cv-group-kind > svg { color: var(--faint); }
+/* The counts. */
+.cv-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.cv-chip { display: inline-flex; gap: 6px; align-items: center; height: 26px; padding: 0 9px 0 7px; border: 1px solid var(--border-strong); border-radius: 6px; color: var(--muted); font: inherit; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cv-chip:is(:hover, [aria-expanded="true"]) { background: var(--chip); color: var(--text); }
+.cv-chips ~ .cv-in { padding-left: 8px; }
+
+/* The groups set a turn's steps apart, so its footer has no line over it, but where a style draws a box or a line of its own. */
+.compact-view.grouped:not([data-style="sticky-notes"], [data-style="team-thread"]) .cv-end { margin: 6px 0 14px; padding-top: 0; border-top: 0; }
+
+/* ---- Each style's own mark ---- */
+/* Thread: every row hangs on its line, by a square in its state's colour. */
+[data-style="thread"] .cv-lines > :is(.cv-act, .cv-group) { position: relative; }
+[data-style="thread"] .cv-lines > :is(.cv-act, .cv-group)::before { position: absolute; top: 10px; left: -20px; width: 7px; height: 7px; background: var(--faint); box-shadow: 0 0 0 3px var(--surface); content: ""; }
+[data-style="thread"] .cv-lines > .cv-act.worked::before { background: var(--ok); }
+[data-style="thread"] .cv-lines > .cv-act.failed::before { background: var(--danger); }
+[data-style="thread"] .cv-lines > .cv-act.running::before { background: var(--accent); }
+/* Small terminals and Inline review: what a step printed or changed is in a box, under its title. */
+.compact-view:is([data-style="terminals"], [data-style="inline-review"]) .cv-act:has(> .cv-under) { margin: 6px 0; overflow: hidden; border: 1px solid var(--border-strong); border-radius: 7px; }
+.compact-view:is([data-style="terminals"], [data-style="inline-review"]) .cv-act:has(> .cv-under) > .cv-act-row { padding: 0 10px 0 8px; background: var(--header); }
+.compact-view:is([data-style="terminals"], [data-style="inline-review"]) .cv-act > .cv-under { margin: 0; padding: 6px 10px; border-top: 1px solid var(--border); }
+[data-style="timeline"] .cv-lines > :is(.cv-act, .cv-group, .cv-in) { margin-left: 7px; padding-left: 12px; border-left: 1px solid var(--border-strong); }
+[data-style="timeline"] .cv-lines > .cv-in { padding-left: 36px; }
+[data-style="team-thread"] .cv-lines > :is(.cv-act, .cv-group, .cv-in) { margin-left: 3.2em; }
+[data-style="ledger"] .cv-lines > :is(.cv-act, .cv-group:not(.cv-chips), .cv-in) { border-bottom: 1px solid var(--border); font-family: var(--cv-font); }
+/* Workflow: a step's number is in its icon's place. */
+[data-style="workflow"] .cv-act-icon { width: 1.8em; height: 1.8em; border-radius: 50%; background: var(--accent); color: var(--on-accent); }
+[data-style="workflow"] .cv-act-icon > svg { display: none; }
+[data-style="workflow"] .cv-act-icon::before { content: attr(data-order); font-size: .85em; }
+[data-style="workflow"] .cv-act.running .cv-act-icon { color: var(--on-accent); }
+[data-style="workflow"] .cv-act.failed .cv-act-icon { background: var(--danger); color: var(--on-danger); }
+[data-style="workflow"] .cv-act-row { min-height: 2.2em; }

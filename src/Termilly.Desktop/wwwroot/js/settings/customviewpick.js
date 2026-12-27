@@ -10,7 +10,8 @@ import { updateSettings } from '../preferences.js';
 import { SETTING_VALUES } from '../constants.js';
 import { find, targetOf, setHtmlIfChanged } from '../dom.js';
 import { linesHtml } from '../compactlines.js';
-import { styleNow } from '../agentview.js';
+import { styleNow, groupsNow } from '../agentview.js';
+import { isGrouped, GROUPED_CLASS } from '../compactgroups.js';
 import { applyChatPalette } from './agentstyles.js';
 import { PICK, UNDER, PRESETS, ALL_AGENTS, picksFor, isApart, setApart, withPick, withPicks } from '../customview.js';
 import { SAMPLE_TURN } from './customviewsample.js';
@@ -89,7 +90,10 @@ function show(root) {
   const preview = find(root, PART.view);
   Object.assign(preview.dataset, { style: styleNow(), under: picks.under });
   applyChatPalette(preview, styleNow(), state.settings.agents.chatColors);
-  setHtmlIfChanged(find(root, PART.feed), `<div class="cv-lines">${linesHtml([...SAMPLE_TURN], undefined, { amount: agentView.custom, picks, style: styleNow() })}</div>`);
+  // Its groups are open: the preview shows each step picked, and what's under it.
+  const how = { amount: agentView.custom, picks, style: styleNow(), groups: groupsNow(), openAll: true };
+  preview.classList.toggle(GROUPED_CLASS, isGrouped(how));
+  setHtmlIfChanged(find(root, PART.feed), `<div class="cv-lines">${linesHtml([...SAMPLE_TURN], undefined, how)}</div>`);
 }
 
 /**

@@ -127,6 +127,8 @@ interface InterfaceSettings {
   toolbarForm: string;
   /** How wide a chat is in Focus (). */
   focusChatWidth: string;
+  /** What stands left and right of a chat in Focus (). */
+  focusChatSides: string;
   /** Each workspace's colour dot: in the sidebar (Normal) and on the dock's workspace button (Minimal). */
   workspaceDots: boolean;
   /** Workspaces' names in the sidebar are in their own colours. */
@@ -366,6 +368,8 @@ interface AgentSettings {
   customView: CustomView;
   /** How the Chat view draws an agent's steps. */
   viewStyle: string;
+  /** How it groups them (). */
+  stepGroups: string;
   /** Use a chat template's own palette or the active theme. */
   chatColors: string;
   /** The Chat view's font (js/agentfont.js); null: the terminals'. */

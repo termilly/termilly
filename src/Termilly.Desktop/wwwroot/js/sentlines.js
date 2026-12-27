@@ -11,6 +11,7 @@ import { agentKind } from './agentkinds.js';
 import { clockOf, timeHtml } from './compactlines.js';
 import { menuKey } from './compactcard.js';
 import { chapterKey } from './compactchapters.js';
+import { groupKey } from './compactgroups.js';
 import { isStartingOn } from './sentprompts.js';
 import { AGENT_STATE } from './constants.js';
 import { SENT, sentState, sentText, placesOf } from './nextpromptrules.js';
@@ -93,7 +94,7 @@ export function withSentPrompts(tab, lines, parts, asks, how) {
   if (!tab.sentPrompts?.length && !tab.startedFrom) return parts;
   const sentPart = (/** @type {SentPrompt} */ sent) => ({ key: `sent:${sent.at}`, html: sentHtml(sent, asks, how) });
   const drawn = new Set(parts.map(part => part.key));
-  const { before, end } = placesOf(lines, tab.sentPrompts ?? [], key => [key, chapterKey(key)].find(part => drawn.has(part)));
+  const { before, end } = placesOf(lines, tab.sentPrompts ?? [], key => [key, chapterKey(key), groupKey(key)].find(part => drawn.has(part)));
   const top = tab.startedFrom ? [{ key: 'started-from', html: fromHtml(tab.startedFrom) }] : [];
   return [...top, ...parts.flatMap(part => [...(before.get(part.key) ?? []).map(sentPart), part]), ...end.map(sentPart)];
 }

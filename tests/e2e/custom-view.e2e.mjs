@@ -35,7 +35,7 @@ test('the Custom view shows the lines ticked in Settings, for all agents or one 
       return (await t.import('store.js')).installedAgents().filter(kind => AGENTS[kind].compact).map(kind => AGENTS[kind].name);
     });
     assert.deepEqual(await app.eval((t, sel) => t.$$(`${sel} [data-vd-tab]`).map(b => b.textContent.trim()), DESIGNER), ['All agents', ...installed]);
-    assert.ok(await count(app, `${PREVIEW} .cv-step`) > 0, 'as it starts, the preview has the steps');
+    assert.ok(await count(app, `${PREVIEW} .cv-act`) > 0, 'as it starts, the preview has the steps');
     assert.equal(await count(app, `${PREVIEW} .cv-thinking`), 2);
 
     // A tick off: saved for all agents, and the preview drops that kind of line.
@@ -59,7 +59,7 @@ test('the Custom view shows the lines ticked in Settings, for all agents or one 
 
     // Start from fills the ticks in: Minimal has no steps.
     await app.click(`${DESIGNER} [data-vd-from="minimal"]`);
-    await until(async () => (await count(app, `${PREVIEW} .cv-step`)) === 0, 'the preview has no steps');
+    await until(async () => (await count(app, `${PREVIEW} .cv-act`)) === 0, 'the preview has no steps');
     assert.equal(await count(app, `${PREVIEW} .cv-reply`), 1, 'only the final answer is said');
 
     // Back with the others: its own picks are gone.
@@ -89,7 +89,7 @@ test('the Custom view shows the lines ticked in Settings, for all agents or one 
       await pick('Custom');
       await t.waitFor('.pane .cv-prompt');
     });
-    assert.deepEqual([await count(app, '.pane .cv-step'), await count(app, '.pane .cv-thinking')], [1, 0], 'steps show, thinking is off');
+    assert.deepEqual([await count(app, '.pane .cv-act'), await count(app, '.pane .cv-thinking')], [1, 0], 'steps show, thinking is off');
     await app.eval(async t => {
       const { state } = await t.import('store.js');
       const { withPick, ALL_AGENTS, PICK } = await t.import('customview.js');

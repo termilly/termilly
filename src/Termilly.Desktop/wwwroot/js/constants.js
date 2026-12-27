@@ -1112,6 +1112,13 @@ export const SETTING_VALUES = Object.freeze({
     default: 'margin',
     all: Object.freeze(['margin', 'thread', 'chapters', 'terminals', 'bubbles', 'terminal', 'timeline', 'team-thread', 'inline-review', 'ledger', 'newsprint', 'sticky-notes', 'workflow', 'correspondence']),
   }),
+  stepGroups: Object.freeze({
+    between: 'between',
+    kinds: 'kinds',
+    counts: 'counts',
+    default: 'between',
+    all: Object.freeze(['between', 'kinds', 'counts']),
+  }),
   chatColors: Object.freeze({
     original: 'original',
     theme: 'theme',
@@ -1232,6 +1239,13 @@ export const SETTING_VALUES = Object.freeze({
     wide: 'wide',
     default: 'normal',
     all: Object.freeze(['narrow', 'normal', 'wide']),
+  }),
+  focusChatSides: Object.freeze({
+    none: 'none',
+    contents: 'contents',
+    edges: 'edges',
+    default: 'contents',
+    all: Object.freeze(['none', 'contents', 'edges']),
   }),
   textBrightness: Object.freeze({
     default: 0,

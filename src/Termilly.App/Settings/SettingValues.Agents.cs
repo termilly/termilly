@@ -52,6 +52,19 @@ internal static partial class SettingValues
             Timeline, TeamThread, InlineReview, Ledger, Newsprint, StickyNotes, Workflow, Correspondence];
     }
 
+    /// <summary>How the Chat view draws the steps it shows (js/compactgroups.js).</summary>
+    public static class StepGroups
+    {
+        /// <summary>The steps between the agent's words fold into a sentence.</summary>
+        public const string Between = "between";
+        /// <summary>A row per kind of step for each prompt.</summary>
+        public const string Kinds = "kinds";
+        /// <summary>One row for each prompt, with a count per kind of step.</summary>
+        public const string Counts = "counts";
+        public const string Default = Between;
+        public static readonly IReadOnlyList<string> All = [Between, Kinds, Counts];
+    }
+
     public static class ChatColors
     {
         public const string Original = "original";

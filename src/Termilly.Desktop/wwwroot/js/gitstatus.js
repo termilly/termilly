@@ -211,6 +211,16 @@ export function tabProjectHtml(tab) {
 export const repoOf = folder => gitOf(folder);
 
 /**
+ * What EVENTS.openGit needs for a terminal's repository: on the server, as its integration reported it, or here. Null when it's in none.
+ * @param {Tab} tab
+ */
+export function gitPlaceOf(tab) {
+  const remote = remoteGit(tab);
+  if (remote) return { folder: remote.root, remote: tab.id, agent: tab };
+  return repoOf(tab.cwd) ? { folder: tab.cwd, agent: tab } : null;
+}
+
+/**
  * A terminal's listening ports (for its menu).
  * @param {Tab} tab
  */

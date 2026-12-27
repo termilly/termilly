@@ -4,7 +4,7 @@
 import { SETTING_VALUES } from '../constants.js';
 import { pictureSeg, seg } from './controls.js';
 
-const { agentStyle } = SETTING_VALUES;
+const { agentStyle, stepGroups } = SETTING_VALUES;
 
 /* The pictures' classes (css/settings.css .seg.pictures): your prompt is strong, steps are ok, bad or live, and a line is an outline. */
 const MARGIN = '<path class="live" d="M8 8h10v2h-10z"/><path class="strong" d="M24 8h44v2h-44z"/><path class="bad" d="M10 28h8v2h-8zM82 28h8v2h-8z"/>'
@@ -60,6 +60,14 @@ export const STYLE_SETTING = 'agents.viewStyle';
 export const CHAT_COLORS = Object.freeze({ label: 'Chat template colors', short: 'Template colors', description: 'The first four styles always use the active theme.' });
 /** The choice of the templates' colors, bound to its setting. */
 export const chatColorChoice = () => seg('agents.chatColors', [[SETTING_VALUES.chatColors.original, 'Original'], [SETTING_VALUES.chatColors.theme, 'Theme']]);
+
+/** How the steps are grouped: its name, what it does, and its choices. */
+export const STEP_GROUPS_PICK = Object.freeze({
+  key: 'agents.stepGroups', label: 'Agent steps', description: 'How the Chat view groups the steps it shows. Click a group to see them.',
+  options: /** @type {Array<[string, string]>} */ ([[stepGroups.between, 'Between the words'], [stepGroups.kinds, 'By kind'], [stepGroups.counts, 'Counts']]),
+});
+/** That choice, bound to its setting. */
+export const stepGroupsChoice = () => seg(STEP_GROUPS_PICK.key, STEP_GROUPS_PICK.options);
 
 /** The choice of a style, bound to its setting. */
 export const styleChoice = () => pictureSeg(STYLE_SETTING, STYLES.map(s => [s.style, s.label, s.picture]));

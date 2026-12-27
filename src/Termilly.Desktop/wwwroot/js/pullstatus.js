@@ -173,6 +173,14 @@ export function pullOfTab(tab) {
   return ws && pullOfWorkspace(ws)?.key === pull.key ? null : pull;
 }
 
+/** The pull request of the branch a terminal works on, in its own worktree or in its workspace's folder; none while nothing in the sidebar asks for them. @param {Tab} tab */
+export function pullBeside(tab) {
+  if (!wanted()) return null;
+  const own = pullAt(tabPlace(tab));
+  const ws = own ? null : wsById(tab.wsId);
+  return own ?? (ws && sameFolder(placeOf(tab).repo?.root, workspacePlace(ws)?.root) ? pullOfWorkspace(ws) : null);
+}
+
 /** Everything a workspace has, the most urgent first. @param {Workspace} ws @returns {SidebarPull[]} */
 export const pullsIn = ws => byUrgency([pullOfWorkspace(ws), ...tabsOf(ws).map(pullOfTab)].filter(p => p !== null));
 

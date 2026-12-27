@@ -5,7 +5,7 @@
 import { sys, SYSTEM_NAME } from '../host.js';
 import { ICONS } from '../ui.js';
 import { row, toggle, group, seg } from './controls.js';
-import { pictureChoice, LAYOUT_OPTIONS, TOOLBAR_STYLE_PICK, TOOLBAR_FORM_PICK, FOCUS_WIDTH_PICK } from './appearancepictures.js';
+import { pictureChoice, LAYOUT_OPTIONS, TOOLBAR_STYLE_PICK, TOOLBAR_FORM_PICK, FOCUS_WIDTH_PICK, FOCUS_SIDES_PICK } from './appearancepictures.js';
 import { LOOK_SWITCH, LOOK_PICK, lookToggle } from './sidebarlook.js';
 import { SECTION } from './page.js';
 import { SETTING_VALUES } from '../constants.js';
@@ -40,6 +40,8 @@ const LAYOUT = {
       { stack: true, needs: TOOLBAR_FORM_PICK.needs, keywords: 'title bar toolbar workspace icon logo bar tiles grid drawer panel list names shortcuts menu' })
     + row(FOCUS_WIDTH_PICK.label, FOCUS_WIDTH_PICK.description, seg(FOCUS_WIDTH_PICK.key, FOCUS_WIDTH_PICK.options),
       { keywords: 'focus chat width narrow normal wide column text line length middle center agent' })
+    + row(FOCUS_SIDES_PICK.label, FOCUS_SIDES_PICK.description, seg(FOCUS_SIDES_PICK.key, FOCUS_SIDES_PICK.options),
+      { keywords: 'focus chat sides left right beside prompts contents parts plan progress branch pull request changes terminals marks quiet edges none' })
     + row('Tabbed terminals', 'How terminals in tabs mark the one on screen.',
       pictureChoice('interface.tabMark', [[tabMark.line, 'Line'], [tabMark.outline, 'Outline'], [tabMark.joined, 'Joined'], [tabMark.soft, 'Soft']]), { stack: true, keywords: 'tab tabs shown active selected accent line outline border joined soft' }))
     + group('Animations',

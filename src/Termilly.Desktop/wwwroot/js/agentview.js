@@ -10,7 +10,7 @@ import { SETTING_VALUES } from './constants.js';
 import { ICONS } from './ui.js';
 import { picksFor, pickOfStep, STEP_PICKS, DEFAULT_PICKS } from './customview.js';
 
-const { agentView, agentStyle } = SETTING_VALUES;
+const { agentView, agentStyle, stepGroups } = SETTING_VALUES;
 
 /** The Chat view, as the view menu names it beside Native. */
 export const CHAT_VIEW = Object.freeze({ label: 'Chat', icon: ICONS.viewCompact, title: 'Your prompts and its answers, as a chat' });
@@ -102,3 +102,5 @@ export function amountFor(tab) {
 
 /** The style the Chat view is drawn in. */
 export const styleNow = () => (agentStyle.all.includes(state.settings.agents.viewStyle) ? state.settings.agents.viewStyle : agentStyle.default);
+/** How it groups the steps it shows (js/compactgroups.js). */
+export const groupsNow = () => (stepGroups.all.includes(state.settings.agents.stepGroups) ? state.settings.agents.stepGroups : stepGroups.default);

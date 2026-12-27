@@ -388,7 +388,7 @@ test('the title bar button names the view and picks views and styles, in Chat an
   await until(async () => await viewTitle() === 'View: Full', 'the button says Full');
 }));
 
-test('Detailed shows what a command printed and an edit changed, in each style, and a click folds it', () => scenario('compact-detailed', approval, async app => {
+test('Full shows what a command printed and an edit changed in an open group, in each style, and a click folds it', () => scenario('compact-detailed', approval, async app => {
   await pickView(app, 'Full');
   await app.eval(async t => {
     const { state } = await t.import('store.js');
@@ -401,13 +401,16 @@ test('Detailed shows what a command printed and an edit changed, in each style, 
   });
   for (const style of ['margin', 'thread', 'chapters', 'terminals']) {
     await app.eval(async (t, viewStyle) => (await t.import('preferences.js')).updateSettings('agents', { viewStyle }), style);
+    await app.waitFor(`.compact-view[data-style="${style}"] .cv-reply`);
+    // The steps are in a group, folded till it's clicked; the chapters are open.
+    await app.eval(t => t.$('.cv-group-row[aria-expanded="false"]')?.click());
     await app.waitFor(`.compact-view[data-style="${style}"] .cv-diff .add`);
     assert.equal(await app.eval(t => t.$('.cv-out').textContent), 'c\nd\ne\nf');
     await app.screenshot(`detailed-${style}`);
   }
   await app.click('.cv-more');
   await until(async () => (await app.eval(t => t.$('.cv-out').textContent)).startsWith('a\nb'), 'the whole output');
-  await app.click('.cv-tool[data-toggle="step:1"] .cv-verb, .cv-tool[data-toggle="step:1"] .cv-detail');
+  await app.click('.cv-act-row[data-toggle="step:1"] .cv-detail');
   await app.waitFor('.cv-out', { gone: true });
 }, { waiting: true }));
 
