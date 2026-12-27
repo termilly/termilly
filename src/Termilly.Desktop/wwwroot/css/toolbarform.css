@@ -110,7 +110,7 @@ body[data-toolbar-form="panel"] .titlebar-tools-list .tool::before { font-size: 
 body[data-toolbar-form="panel"] .titlebar-tools-list .tool::after { content: attr(data-keys); order: 3; margin-left: auto; color: var(--faint); font-size: var(--detail-size); white-space: nowrap; }
 /* An arrow at the end of the one that opens a menu. */
 body[data-toolbar-form="panel"] .app-tools .tool::after { display: none; }
-body[data-toolbar-form="panel"] .app-tools .sb-logo + svg { display: block; order: 3; width: 12px; height: 12px; margin-left: auto; }
+body[data-toolbar-form="panel"] .app-tools .app-mark + svg { display: block; order: 3; width: 12px; height: 12px; margin-left: auto; }
 body[data-toolbar-form="panel"] .titlebar-tools-list .tool-count { position: static; order: 2; }
 
 /* ---- The panel's logo ---- */

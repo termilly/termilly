@@ -13,6 +13,7 @@ const { needsUnmet } = await import(`${www}/js/settings/controls.js`);
 const { WORKSPACE_LOGO_PICK } = await import(`${www}/js/settings/appearancepictures.js`);
 const { LAYOUT_TAB } = await import(`${www}/js/themepickerlayout.js`);
 await import(`${www}/js/titlebaricon.js`);
+const { appTools } = await import(`${www}/js/appmenu.js`);
 const css = file => readFileSync(new URL(`${www}/css/${file}`, import.meta.url), 'utf8');
 const logos = () => made.filter((/** @type {any} */ el) => el.className === 'titlebar-icon');
 /** @param {string | undefined} workspaceLogo */
@@ -37,6 +38,13 @@ test('no other logo follows it: every colour rule needs the mark, which the page
   assert.ok(rules.length > 0);
   for (const rule of rules) assert.match(rule, /^(:is\()?\[data-workspace-logo=/);
   assert.match(css('statusbar.css'), /^\.logo-square \{ fill: #111111; \}$/m);
+});
+
+test('the toolbar\'s Termilly button has the letters alone, in the colour of the icons beside it', () => {
+  const { innerHTML } = appTools.children[0];
+  assert.ok(innerHTML.startsWith('<svg class="app-mark"'));
+  assert.match(innerHTML, /<g fill="currentColor"/);
+  assert.doesNotMatch(innerHTML, /<rect|logo-square/);
 });
 
 test('Settings and the Appearance picker offer each look, usable while the toolbar opens from the logo', () => {

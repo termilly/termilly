@@ -3,7 +3,7 @@
 // status bar opens it (js/windowbar.js); while the logo is in the sidebar and opens the toolbar, a button of the toolbar's own does, last in it.
 
 import { emit, EVENTS } from './store.js';
-import { APP_LOGO, APP_NAME } from './applogo.js';
+import { APP_MARK, APP_NAME } from './applogo.js';
 import { APP_MENU, APP_COMMAND } from './appmenurules.js';
 import { showMenu } from './popups.js';
 import { openToolbarMenu } from './toolbarmenu.js';
@@ -45,7 +45,7 @@ appTools.className = `${TOOLBAR.slice(1)} ${APP_TOOLS}`;
 const button = document.createElement('button');
 button.className = 'tool';
 button.title = APP_NAME;
-button.innerHTML = APP_LOGO + ICONS.rowChevron;
+button.innerHTML = APP_MARK + ICONS.rowChevron;
 // The keyboard stays in the terminal, as with the other buttons.
 button.addEventListener('mousedown', e => e.preventDefault());
 button.addEventListener('click', () => openAppMenu(button));
