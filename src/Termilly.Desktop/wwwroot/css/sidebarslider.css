@@ -35,7 +35,47 @@ body[data-toolbar-style="icon"] .side-head:has(+ .side-list .sl-bar.pc) { paddin
 body[data-panels="joined"]:not([data-layout="minimal"]) .side-list > .sl-pane { width: calc(var(--sidebar-width) - 6px - var(--side-right)); }
 /* The terminals sit right under the rows and end at the list's end, with no gap above or below. */
 .side-list:has(> .sl-sliders) { padding-bottom: 0; }
-.sl-pane > .tab-tree { margin: 0 0 0 4px; }
+/* Its rows (research/mockups/sidebar-one-padding): from the sidebar's edge to the icons there is room for one arrow, on
+   a terminal or team run with something under it. A row starts at the list's edge and pads itself, so these set it all:
+   --icon-at and --child-in where a row's and a child's drawing starts, in an 18px box it stands 1px into. */
+.sl-pane { --edge: 6px; --icon-at: 20px; --arrow-gap: 5px; --child-in: 25px; --name-gap: 3px;
+  --icon-in: calc(var(--icon-at) - var(--edge)); --name-in: calc(var(--icon-in) + 17px + var(--name-gap));
+  --child-icon-in: calc(var(--icon-in) + var(--child-in)); --child-name-in: calc(var(--child-icon-in) + 12px + var(--name-gap)); }
+.sl-pane :is(.tab-tree, .run-members) { margin: 0; padding: 0; border: 0; }
+.sl-pane .tab-tree .tab-row { position: relative; padding-left: calc(var(--icon-in) - 1px); }
+.sl-pane .tab-tree .run-members .tab-row { padding-left: calc(var(--child-icon-in) - 1px); }
+/* A worker's icon is 12px, with no box around it. */
+.sl-pane .tab-tree .tab-row.worker-row { padding-left: var(--child-icon-in); }
+/* Closer to the name than the row's other parts are to each other (its 7px gap). */
+.sl-pane .tab-tree .tab-row > :is(.badge, .run-ic):first-child, .sl-pane .run-chev + .run-ic { margin: 0 calc(var(--name-gap) - 7px) 0 0; }
+/* The team's icon in a terminal's box, at the 16px it is drawn for. */
+.sl-pane .run-ic { display: grid; place-items: center; width: 18px; height: 18px; }
+.sl-pane .run-ic svg { width: 16px; height: 16px; }
+/* The arrow, one for both: always there, its tip (8px into its 12px) --arrow-gap before the icon. Folded, a terminal's
+   count stays at the row's end. */
+.sl-pane .tab-row :is(.run-chev, .worker-fold[aria-expanded="true"], .worker-fold svg) { position: absolute; top: 0; bottom: 0; left: calc(var(--icon-in) - var(--arrow-gap) - 8px); width: 12px; height: auto; margin: 0; padding: 0; }
+.sl-pane .tab-row .worker-fold[aria-expanded="true"] { display: grid; place-items: center; }
+.sl-pane .tab-row .worker-fold[aria-expanded="true"] svg { position: static; }
+.sl-pane .tab-row .worker-fold[aria-expanded="false"] svg { height: 100%; }
+.sl-pane .tab-row :is(.worker-fold, .run-chev) svg { width: 12px; fill: none; stroke: currentColor; stroke-width: 1.2; }
+.sl-pane .tab-row :is(.worker-fold, .run-chev):hover { background: none; }
+.sl-pane .tab-row.run-row .run-chev { color: var(--muted); transform: none; }
+.sl-pane .tab-row.run-row .run-chev:hover { color: var(--text); }
+.sl-pane .run-chev svg { height: 12px; transition: transform 0.15s; }
+.sl-pane .run-row.open .run-chev svg { transform: rotate(90deg); }
+/* What stands under a row keeps under its name. */
+.sl-pane .agent-line { margin-left: var(--name-in); }
+.sl-pane .worker-tree > .agent-line { margin-left: var(--child-name-in); }
+.sl-pane .sub-rows { margin-left: calc(var(--name-in) - 9px); }
+.sl-pane .worker-tree > .sub-rows { margin-left: calc(var(--child-icon-in) - 1px); }
+.sl-pane .pull-line { width: calc(100% - var(--name-in) + 4px); margin-left: calc(var(--name-in) - 4px); }
+.sl-pane .worker-tree > .pull-line { width: calc(100% - var(--child-name-in) + 4px); margin-left: calc(var(--child-name-in) - 4px); }
+.sl-pane .rename-error { padding-left: var(--name-in); }
+.sl-pane .tab-empty { padding-left: var(--icon-in); }
+.sl-pane .run-members > .tab-empty { padding-left: var(--child-icon-in); }
+/* An environment's line (css/notes.css) clear of the arrow. */
+.sl-pane .tab-tree > .tab-row.env::before { left: -4px; }
+.sl-pane .worker-tree > .tab-row.env::before { left: calc(var(--child-icon-in) - 17px); }
 /* What is open slides in from the side it came from. */
 .sl-pane.from-right { animation: sl-in-right 0.18s ease-out; }
 .sl-pane.from-left { animation: sl-in-left 0.18s ease-out; }

@@ -157,3 +157,12 @@ test('a terminal’s row has 4px above and below its name', async () => {
   const sidebar = (await readFile(new URL(`${root}css/sidebar.css`, import.meta.url), 'utf8')).replace(/\r/g, '');
   assert.match(sidebar, /\n\.tab-tree \.tab-row \{ padding-block: 4px; \}/);
 });
+
+test('with one workspace shown its rows leave room for one arrow, a terminal’s and a team run’s alike', async () => {
+  const css = async (/** @type {string} */ file) => (await readFile(new URL(`${root}css/${file}`, import.meta.url), 'utf8')).replace(/\r/g, '');
+  const [slider, mark] = await Promise.all(['sidebarslider.css', 'sidebarmark.css'].map(css));
+  assert.match(slider, /\n\.sl-pane \{ --edge: 6px; --icon-at: 20px; --arrow-gap: 5px; --child-in: 25px; --name-gap: 3px;/);
+  assert.match(slider, /\.sl-pane \.tab-row :is\(\.worker-fold, \.run-chev\) svg \{ width: 12px;[^}]*stroke-width: 1\.2;/);
+  assert.match(slider, /\n\.sl-pane \.tab-row\.run-row \.run-chev \{[^}]*transform: none;/, 'only the drawing turns, over css/teams.css');
+  assert.match(mark, /\.side-list \.sl-pane \.tab-tree \.tab-row \{ --in: 6px; \}/, 'the full row mark starts at the sidebar’s edge');
+});

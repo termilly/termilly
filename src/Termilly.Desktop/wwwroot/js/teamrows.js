@@ -30,7 +30,6 @@ const DRAFT_ROW = '[data-run-draft]';
 const DRAFT_CLOSE = '[data-run-draft-close]';
 /** A draft's name in the list before it has a caption or a goal. */
 const NEW_RUN = 'New team run';
-const CHEVRON = '<svg viewBox="0 0 12 12"><path d="M4.5 3L7.5 6 4.5 9"/></svg>';
 
 /** Whether the team page covers the terminals now (not while it's out in a window of its own). */
 const teamPageInFront = () => !!state.teamPage && !state.teamPage.away;
@@ -111,7 +110,7 @@ function runRowHtml(run) {
   const asks = asksOf(run).length > 0;
   const members = open ? runMembersHtml(run, started.map(m => memberRowHtml(run, m)).join('')) : '';
   return `<div class="tab-row run-row${shown ? ' focused' : ''}${open ? ' open' : ''}${asks ? ' asks' : ''}" data-run="${id}" role="button" tabindex="-1" title="${escapeHtml(`${run.name}: ${run.team.name}, in ${run.folder}`)}">
-      <button class="ws-chev run-chev" data-run-fold="${id}" title="${open ? 'Hide its members' : 'Show its members'}" tabindex="-1">${CHEVRON}</button>
+      <button class="ws-chev run-chev" data-run-fold="${id}" title="${open ? 'Hide its members' : 'Show its members'}" tabindex="-1">${ICONS.rowChevron}</button>
       ${runIconHtml(run, asks)}<span class="name">${escapeHtml(run.name)}</span>${runLockHtml(run)}<span class="chips">${runProgressHtml(run)}${runDoneHtml(run)}</span></div>
     ${members ? `<div class="run-members">${members}</div>` : ''}`;
 }
