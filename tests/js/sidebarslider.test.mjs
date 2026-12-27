@@ -129,3 +129,17 @@ test('the sidebar’s list adds no row of its own for it while the sliders are o
   const js = await readFile(new URL(`${root}js/sidebar.js`, import.meta.url), 'utf8');
   assert.doesNotMatch(js, /slidersHtml\(SLIDER_LOOK\) \+ newWorkspaceDraftHtml/);
 });
+
+test('the Workspaces bar’s first icon, the logo or the switch, starts where the computer’s icon under it does', async () => {
+  const css = async (/** @type {string} */ file) => (await readFile(new URL(`${root}css/${file}`, import.meta.url), 'utf8')).replace(/\r/g, '');
+  const [slider, hover, focus] = await Promise.all(['sidebarslider.css', 'titlebarhover.css', 'focusview.css'].map(css));
+  const px = (/** @type {string} */ text, /** @type {RegExp} */ pattern) => Number(pattern.exec(text)?.[1]);
+  // The browser's own padding of a button, which neither button changes; a computer's drawing starts 1px into its box.
+  const buttonPadding = 6, computerInset = 1;
+  const computer = px(slider, /\n\.sl-bar \{[^}]*padding: 0 calc\([^;]*\) 0 (\d+)px;/) + px(slider, /\n\.sl-picker \{[^}]*padding: 0 (\d+)px;/) + computerInset;
+  const logo = px(slider, /\nbody\[data-toolbar-style="icon"\] \.side-head:has\(\+ \.side-list \.sl-bar\.pc\) \{ padding-left: (\d+)px; \}/)
+    + px(hover, /\.side-head > \.titlebar-icon \{[^}]*margin: 2px 3px 0 (-\d+)px;/) + buttonPadding;
+  const view = px(slider, /\n\.side-head:has\(\+ \.side-list \.sl-bar\.pc\) \{ padding-left: (\d+)px; \}/)
+    + px(focus, /\n\.view-switch \{[^}]*margin: 0 auto 0 (-\d+)px;/) + buttonPadding;
+  assert.deepEqual({ logo, view }, { logo: computer, view: computer });
+});

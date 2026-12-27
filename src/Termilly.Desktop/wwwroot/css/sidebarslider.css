@@ -6,6 +6,10 @@
 body[data-panels="joined"]:not([data-layout="minimal"]) .sl-sliders { width: var(--sidebar-width); }
 .sl-bar { display: flex; align-items: center; gap: 2px; height: 30px; padding: 0 calc(var(--row-end) - 1px) 0 4px; border-bottom: 1px solid var(--border); } /* the next arrow under the header's + */
 .sl-bar.pc { background: var(--header); }
+/* With a computer in the first row, the first icon over it, the Tiles / Focus switch or the logo, starts where the
+   computer's does, 9px in. Each is drawn 6px into its button. */
+.side-head:has(+ .side-list .sl-bar.pc) { padding-left: 7px; }
+body[data-toolbar-style="icon"] .side-head:has(+ .side-list .sl-bar.pc) { padding-left: 8px; }
 .sl-arrow { position: relative; flex: none; width: 18px; padding: 0; }
 .sl-arrow:disabled { opacity: 0.35; pointer-events: none; }
 /* Drawn at the chevron's own 12px, so its lines stay on whole pixels; the back one turned round. */
