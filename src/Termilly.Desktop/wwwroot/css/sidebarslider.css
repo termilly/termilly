@@ -4,7 +4,7 @@
 .sl-sliders { position: sticky; top: 0; z-index: 2; margin: 0 0 0 -6px; width: calc(var(--sidebar-width) - 2px); background: var(--surface); }
 /* Joined panels have no border, so the rows take its 2px too. */
 body[data-panels="joined"]:not([data-layout="minimal"]) .sl-sliders { width: var(--sidebar-width); }
-.sl-bar { display: flex; align-items: center; gap: 2px; height: 30px; padding: 0 calc(var(--row-end) - 1px) 0 4px; border-bottom: 1px solid transparent; } /* the next arrow under the header's +; no line, its space stays */
+.sl-bar { display: flex; align-items: center; gap: 2px; height: 30px; padding: 0 calc(var(--row-end) - 1px) 0 4px; border-bottom: 1px solid var(--border); } /* the next arrow under the header's + */
 .sl-bar.pc { background: var(--header); }
 /* With a computer in the first row, the first icon over it, the Tiles / Focus switch or the logo, starts where the
    computer's does, 9px in. Each is drawn 6px into its button. */
