@@ -47,6 +47,7 @@ import { askedSince, askedCommand } from './inboxanswered.js';
 import './inboxalert.js';
 import './alloweverything.js';
 import './screenapprovals.js';
+import './startasks.js';
 import { HAD_TURN, startsUnused } from './agentsession.js';
 import { applySnapshot, resumeAfterHost } from './snapshot.js';
 import { keepEarlierOfOpen } from './earlier.js';

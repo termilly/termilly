@@ -933,8 +933,15 @@ const isStarting = tab => !tab.exited && !chatAgent(tab) && !agentKind(chatKind(
  * (/model) is one they asked for, the drawer's.
  * @param {Tab} tab
  */
-function startMenu(tab) {
-  if (tab.exited || chatAgent(tab) || !chatKind(tab) || agentKind(chatKind(tab)).hookAtStart || enteredSinceStart(tab)) return null;
+const startMenu = tab => (chatAgent(tab) || agentKind(chatKind(tab)).hookAtStart ? null : startQuestion(tab));
+
+/**
+ * What an agent asks as it starts, before its first report: that menu, or one of Claude Code's (the folder to trust),
+ * which the drawer shows. Not one after the user's Enter. A bell isn't a report.
+ * @param {Tab} tab
+ */
+export function startQuestion(tab) {
+  if (tab.exited || chatReports(tab) || !chatKind(tab) || enteredSinceStart(tab)) return null;
   const menu = screenMenu(tab);
   return menu && menuKey(menu) ? menu : null;
 }

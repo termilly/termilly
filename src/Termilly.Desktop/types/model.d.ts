@@ -413,6 +413,8 @@ interface Tab {
   /** How many reports its agent has made, and its last answer with the turn it ended (js/agentturns.js). */
   agentReports?: number;
   agentReply?: { turn: number; text: string | null };
+  /** Its agent asks something as it starts, before its first report (js/startasks.js). Never saved. */
+  startAsks?: boolean;
   /** An agent has run in it. */
   agentSeen?: boolean;
   /** How much of its agent the Chat view shows instead of the terminal, true being Tools from before Custom took its place (js/agentview.js); kept across restarts. */

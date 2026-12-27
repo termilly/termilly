@@ -659,6 +659,8 @@ function activityIn(tab, spins) {
   if (tab.hibernated) return { kind: ACTIVITY.hibernated, title: `Asleep to save memory. ${tab.setAside ? 'Show' : 'Open'} it to continue the conversation.` };
   const agent = agentActivity(tab, spins);
   if (agent) return agent;
+  // It asks something before it can report (js/startasks.js).
+  if (tab.startAsks && !runsClaude(tab) && runningAgent(tab)) return { kind: ACTIVITY.needs, title: `${agentKind(runningAgent(tab)).short} needs your input` };
   // Claude Code reporting in (hooks, poll) says when it works. Idle, it waits for the user: the command it runs in
   // isn't busy, though over ssh nothing else says so (the host sees only ssh, see commandRunning).
   if (runsClaude(tab) || !spins) return null;
