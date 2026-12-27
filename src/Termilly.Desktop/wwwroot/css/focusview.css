@@ -29,9 +29,6 @@ body:is([data-panels="joined"], [data-layout="minimal"]) .focus-strip { padding:
 .focus-tab:first-child { margin-right: 6px; }
 .focus-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* How many terminals an agent started, on its row in the sidebar. */
-.child-count { display: grid; flex: none; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--chip); color: var(--muted); font-size: var(--detail-size); line-height: 1; font-variant-numeric: tabular-nums; place-items: center; }
-
 /* The switch. In the Workspaces bar there isn't room for the heading too, so it takes the heading's place. */
 .view-switch { display: inline-flex; flex: none; gap: 2px; align-self: center; margin: 0 auto 0 -4px; }
 .view-switch button { display: grid; width: 20px; height: 18px; border-radius: 5px; color: var(--muted); place-items: center; }
