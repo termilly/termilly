@@ -77,15 +77,22 @@ export const isGrouped = how => !!how.groups && !(how.style === agentStyle.chapt
 const isFailed = step => step.failed;
 
 /**
- * How many steps of a kind there are, or the files they read or changed: one that only failed did neither, and counts
- * when none worked.
+ * The steps a kind's count and names are of: a file that only failed wasn't read or changed, and is there when none was.
+ * @param {string} kind
+ * @param {CompactLine[]} steps of that kind
+ */
+function countedOf(kind, steps) {
+  const worked = KINDS[kind].does ? steps.filter(step => !step.failed) : steps;
+  return worked.length ? worked : steps;
+}
+
+/**
+ * How many steps of a kind there are, or the files they read or changed.
  * @param {string} kind
  * @param {CompactLine[]} steps of that kind
  */
 function countOf(kind, steps) {
-  if (!KINDS[kind].does) return steps.length;
-  const worked = steps.filter(step => !step.failed);
-  return new Set((worked.length ? worked : steps).map(step => step.text)).size;
+  return KINDS[kind].does ? new Set(countedOf(kind, steps).map(step => step.text)).size : steps.length;
 }
 
 /** @param {string} kind @param {CompactLine[]} steps of that kind */
@@ -125,7 +132,7 @@ function endHtml(steps) {
 
 /** What steps of a kind worked on, each once: a file by its name. @param {string} kind @param {CompactLine[]} steps */
 function namesOf(kind, steps) {
-  const names = [...new Set(steps.map(s => (KINDS[kind].does ? s.text.split(/[\\/]/).at(-1) ?? '' : s.text)))];
+  const names = [...new Set(countedOf(kind, steps).map(s => (KINDS[kind].does ? s.text.split(/[\\/]/).at(-1) ?? '' : s.text)))];
   return names.slice(0, MAX_NAMES).join(', ');
 }
 

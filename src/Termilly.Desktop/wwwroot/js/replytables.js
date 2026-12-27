@@ -7,6 +7,17 @@ import { tableText } from './tabletext.js';
 
 /** A code fence's line: three or more backticks or tildes. */
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
+/**
+ * The marks of the code block that's open after a line of a reply, or none. A block is closed by its own marks, as many
+ * or more: a shorter run inside it is its text.
+ * @param {string} line
+ * @param {string} fence the marks of the one open before it, or none
+ */
+export function fenceAfter(line, fence) {
+  const marks = FENCE.exec(line)?.[1] ?? '';
+  if (!fence) return marks;
+  return marks.startsWith(fence) ? '' : fence;
+}
 /** Between a table's cells and rows, so its text reads as words apart (a search's jump to a row, a copy). */
 const CELL_GAP = ' ';
 /** The buttons under a table that copy it; their line keeps the table's Markdown (js/tablecopy.js copies it). */
@@ -98,11 +109,9 @@ function tablesIn(lines, starts) {
   const found = [];
   let fence = '';
   for (let i = 0; i < lines.length; i++) {
-    const marks = FENCE.exec(lines[i])?.[1] ?? '';
-    // A fence is closed by its own marks, as many or more: a shorter run inside it is its text.
-    if (fence) fence = marks.startsWith(fence) ? '' : fence;
-    else if (marks) fence = marks;
-    else if (isReplyTable(lines, i)) {
+    const inCode = !!fence;
+    fence = fenceAfter(lines[i], fence);
+    if (!inCode && !fence && isReplyTable(lines, i)) {
       const table = tableAt(lines, i);
       found.push({ table, line: i, from: starts[i], to: starts[table.next] - 1 });
       i = table.next - 1;

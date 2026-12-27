@@ -116,6 +116,15 @@ test('a file that only failed is not one that was read or changed, and the failu
   for (const [groups, key] of [[GROUPS.between, 'group:e'], [GROUPS.kinds, 'group:p:edit'], [GROUPS.counts, 'group:p']]) assert.match(htmlOf(drawn(groups, lines), key), /Tried to change 1 file.*1 failed/, groups);
 });
 
+test('by kind: a file that only failed is not among the names, unless none worked', () => {
+  const failed = step('e', V.edit, 'src/failed.cs', { failed: true });
+  const row = (/** @type {any[]} */ ...steps) => htmlOf(drawn(GROUPS.kinds, [prompt, ...steps]), 'group:p:edit');
+  const mixed = row(failed, step('e2', V.edit, 'src/ok.cs'));
+  assert.match(mixed, /Changed 1 file: ok\.cs/);
+  assert.doesNotMatch(mixed, /failed\.cs/);
+  assert.match(row(failed), /Tried to change 1 file: failed\.cs/);
+});
+
 test('what\'s under a step is there once its group is open', () => {
   const lines = [prompt, step('x1', V.run, 'make', { step: { output: 'built' } }), step('x2', V.run, 'make it')];
   for (const [groups, group] of [[GROUPS.between, 'group:x1'], [GROUPS.kinds, 'group:p:run'], [GROUPS.counts, 'group:p:count:run']]) {

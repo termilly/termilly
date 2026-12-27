@@ -12,6 +12,10 @@ const answer = (...texts) => partsOf(texts.map((text, i) => ({ key: String(i), k
 /** @param {string[]} texts */
 const parts = (...texts) => answer(...texts).map((/** @type {any} */ part) => part.name);
 
+/** As long as a reply may be, and far less than it took when each space was read again and again. */
+const LONG_RUN = 100_000;
+const SOON_MS = 1000;
+
 test('an answer\'s parts are its headings and its lines all in bold, over all its replies', () => {
   assert.deepEqual(parts('## What was wrong\nThe **menu** was drawn twice.\n**The fix**\nOne check.', '### Tests ##\n## What was wrong'), ['What was wrong', 'The fix', 'Tests', 'What was wrong']);
 });
@@ -40,6 +44,20 @@ test('each heading is found where it is: alike ones, ones that start with code, 
   const drawn = '## Fix a.js\nThe fix.\n## Fix b.js\n```\n# Tests\n```\nTests\n## npm runs\n# Tests\nTests\n## Fix a.js';
   const lines = headingsIn(reply).map((/** @type {any} */ heading) => drawn.slice(0, headingAt(drawn, heading)).split('\n').length);
   assert.deepEqual(lines, [1, 3, 8, 9, 10, 11]);
+});
+
+test('a heading keeps the # of its last word, and loses closing ones', () => {
+  assert.deepEqual(parts('# C#\n## F# ##\n# Closed #'), ['C#', 'F#', 'Closed']);
+});
+
+test('a code block ends at its own marks, not at others inside it', () => {
+  assert.deepEqual(parts('# One\n~~~~\n~~~\n# comment\n~~~~\n# Two\n```\n~~~\n# comment\n```\n# Three'), ['One', 'Two', 'Three']);
+});
+
+test('a long run of spaces or # in a heading takes no time', () => {
+  const start = performance.now();
+  for (const run of [' ', '#', ' #']) headingsIn(`# a${run.repeat(LONG_RUN)}b`);
+  assert.ok(performance.now() - start < SOON_MS);
 });
 
 test('a part knows its reply', () => assert.deepEqual(answer('Looking.', '# One', '# One').map((/** @type {any} */ part) => part.reply), [1, 2]));

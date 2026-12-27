@@ -3,16 +3,17 @@
 // in its replies, and where each is in the feed. An answer with fewer than two has none, as one heading says no more
 // than the prompt does.
 
+import { fenceAfter } from './replytables.js';
+
 /** @typedef {import('./compactlines.js').CompactLine} CompactLine */
 /** A heading: its name, its line as the feed draws it, and how many lines of its reply that read the same come before it. */
 /** @typedef {{ name: string, line: string, before: number }} Heading */
 /** A heading and which of the answer's replies it's in. @typedef {Heading & { reply: number }} ChatPart */
 
-/** A heading as Markdown has it, and a line that is all bold, which agents write for one. */
-const HEADING = /^ {0,3}#{1,6}\s+(.+?)[\s#]*$/;
+/** How a heading starts in Markdown, and a line that is all bold, which agents write for one. */
+const HEADING_START = /^ {0,3}#{1,6}\s/;
+const HASH = '#';
 const BOLD_LINE = /^\*\*([^*]+)\*\*:?$/;
-/** Where code starts or ends: a # in it is no heading. */
-const FENCE = /^\s*(?:```|~~~)/;
 /** What a reply draws as looks, not as written (js/compactlines.js): code, then bold. */
 const CODE = /`([^`\n]+)`/g;
 const BOLD = /\*\*([^*\n]+)\*\*/g;
@@ -30,18 +31,33 @@ const inside = (_marked, words) => words;
 /** A line of a reply as its text reads in the feed. @param {string} line */
 const drawnLine = line => line.replace(CODE, inside).replace(BOLD, inside).trim();
 
+/**
+ * What a line says as a heading in Markdown, if it is one. It may end in more #, after a space: the one in "C#" is its
+ * own. Read from the end by hand: a pattern for it goes over a long run of spaces again and again.
+ * @param {string} line
+ */
+function headingText(line) {
+  const start = HEADING_START.exec(line);
+  if (!start) return null;
+  const text = line.slice(start[0].length).trim();
+  let end = text.length;
+  while (text[end - 1] === HASH) end--;
+  const closed = end === 0 || /\s/.test(text[end - 1]);
+  return closed ? text.slice(0, end).trimEnd() : text;
+}
+
 /** The headings in a reply. @param {string} text @returns {Heading[]} */
 export function headingsIn(text) {
   /** @type {Heading[]} */
   const found = [];
   /** @type {Map<string, number>} */
   const seen = new Map();
-  let code = false;
+  let fence = '';
   for (const written of text.split('\n')) {
-    if (FENCE.test(written)) code = !code;
+    fence = fenceAfter(written, fence);
     const line = drawnLine(written), before = seen.get(line) ?? 0;
     seen.set(line, before + 1);
-    const heading = code ? null : (HEADING.exec(written) ?? BOLD_LINE.exec(written.trim()))?.[1];
+    const heading = fence ? null : headingText(written) ?? BOLD_LINE.exec(written.trim())?.[1];
     const name = heading && drawnLine(heading);
     if (name && WORDS.test(name)) found.push({ name, line, before });
   }
