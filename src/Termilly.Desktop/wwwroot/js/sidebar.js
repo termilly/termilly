@@ -43,8 +43,8 @@ import { patchHtml } from './patchdom.js';
 import { pairedCount, computersHtml } from './remotepc.js';
 import { addComputer } from './addcomputer.js';
 import { THIS_PC, thisKind, machineIcon, kindMenu } from './machines.js';
-import { families, childOf } from './workerrules.js';
-import { startedFamilies } from './focusviewrules.js';
+import { families } from './workerrules.js';
+import { starterOf, startedFamilies } from './focusviewrules.js';
 import { isFocusView, WORKSPACE_VIEW } from './workspaceview.js';
 import { familyHtml, workerLineHtml, onWorkerFoldClick } from './workerrows.js';
 import { openTaskViewer } from './taskviewer.js';
@@ -156,11 +156,11 @@ const markHtml = (attr, id, hover, tasks) => `<span class="note-mark" ${attr}="$
 /**
  * @param {Tab} tab
  * @param {Workspace} ws
- * @param {boolean} [child] a worker, under the agent that started it
- * @param {Tab[]} [started] in Focus, all it started, which its row stands for: their count, and its mark while the user is in one
+ * @param {boolean} [child] under the terminal that started it
+ * @param {Tab[]} [folded] in Focus, what it started while that's folded away: its row stands for them, with its mark while the user is in one
  */
-function tabRowHtml(tab, ws, child = false, started = []) {
-  const focused = ws.id === state.activeId && (ws.focusId === tab.id || started.some(t => t.id === ws.focusId)) && !pageInFront();
+function tabRowHtml(tab, ws, child = false, folded = []) {
+  const focused = ws.id === state.activeId && (ws.focusId === tab.id || folded.some(t => t.id === ws.focusId)) && !pageInFront();
   const env = environmentOf(tab);
   // Only what the row doesn't show: its name is there already (cut short, fullNamesInRows has it whole).
   const tip = [tab.setAside && HIDDEN_TITLE, env?.label].filter(Boolean).join(' · ');
@@ -174,31 +174,24 @@ function tabRowHtml(tab, ws, child = false, started = []) {
   return `<button class="tab-row${focused ? ' focused' : ''}${isUnread(tab) ? ' unread' : ''}${env ? ' env' : ''}${tab.setAside ? ' hidden-tab' : ''}${child ? ' worker-row' : ''}" data-tab="${escapeHtml(tab.id)}"${tip ? ` title="${escapeHtml(tip)}"` : ''}${env ? ` style="--env:${cssColor(env.color)}"` : ''}>
     ${tabBadgeHtml(tab)}<span class="name">${escapeHtml(shownName(tab))}</span>${lock.afterName}${markedList(tab) ? markHtml('data-note-tab', tab.id, tabHover(tab), tab.tasks) : ''}
     <span class="chips">${tabProjectHtml(tab)}${tab.tags.map(t => tagChipHtml(t, { mini: true })).join('')}${tab.tags.length > 1
-      ? `<span class="tag mini more-tags" data-more-tags title="Show all tags">+${tab.tags.length - 1}</span>` : ''}${costText(costOf(tab)) ? `<span class="cost-chip" title="${escapeHtml(costTitle(costOf(tab), tab))}">${escapeHtml(costText(costOf(tab)))}</span>` : ''}${[tab, ...started].some(t => t.attention) ? '<span class="attn"></span>' : ''}${startedCountHtml(started)}${backgroundMarkHtml(tab)}${tabPullChip(tab) || worktreeMarkHtml(tab)}${activity}${stop}${lock.atEnd}</span>
+      ? `<span class="tag mini more-tags" data-more-tags title="Show all tags">+${tab.tags.length - 1}</span>` : ''}${costText(costOf(tab)) ? `<span class="cost-chip" title="${escapeHtml(costTitle(costOf(tab), tab))}">${escapeHtml(costText(costOf(tab)))}</span>` : ''}${[tab, ...folded].some(t => t.attention) ? '<span class="attn"></span>' : ''}${backgroundMarkHtml(tab)}${tabPullChip(tab) || worktreeMarkHtml(tab)}${activity}${stop}${lock.atEnd}</span>
     ${tab.setAside ? `<span class="tab-eye">${ICONS.setAside}</span>` : ''}
   </button>${tabPullLine(tab)}${ownLine || !showsLine(tab) ? ownLine : `<div class="agent-line ${escapeHtml(/** @type {AgentInfo} */ (tab.agent).state)}" data-tab="${escapeHtml(tab.id)}" title="${escapeHtml(/** @type {AgentInfo} */ (tab.agent).line)}">${escapeHtml(/** @type {AgentInfo} */ (tab.agent).line)}</div>`}${backgroundRowsHtml(tab)}`;
 }
 
-/** How many terminals an agent started, yellow while one of them needs the user. @param {Tab[]} started */
-function startedCountHtml(started) {
-  if (!started.length) return '';
-  const title = `Started ${started.length} terminal${started.length === 1 ? '' : 's'}`;
-  return started.some(t => listActivityOf(t)?.kind === ACTIVITY.needs) ? countCircleHtml(COUNT_KIND.needs, started.length, `${title}, one needs you`)
-    : `<span class="child-count" title="${title}">${started.length}</span>`;
-}
-
 /**
  * A workspace's terminals in the list, in their order: a hidden one (panes.js setAsideTab) stays in its place, dimmed,
- * with Hide's dotted screen; a click on it shows it again (research/mockups/hide-terminal A). In Focus, what an agent
- * started is a count on its row (js/focuslayer.js lists them over the terminal).
+ * with Hide's dotted screen; a click on it shows it again (research/mockups/hide-terminal A). What a
+ * terminal started comes right under it (js/workerrows.js): workers, terminals it opened, an agent its chat's prompt opened.
  * @param {Workspace} ws
  */
 function treeHtml(ws) {
   const tabs = tabsOf(ws);
   if (!tabs.length) return '<div class="tab-empty">No terminals</div>';
-  if (isFocusView(ws)) return startedFamilies(tabs).map(f => tabRowHtml(f.tab, ws, false, f.children)).join('');
-  // A worker comes right under the agent that started it (js/workerrows.js), as does an agent a chat's prompt opened.
-  return families(tabs, childOf).map(f => familyHtml(f, (tab, child) => tabRowHtml(tab, ws, child))).join('');
+  const inFocus = isFocusView(ws);
+  // In Focus as in the strip over the terminal: what one in a window of its own started stands on its own.
+  const listed = inFocus ? startedFamilies(tabs).map(f => ({ tab: f.tab, workers: f.children })) : families(tabs, starterOf);
+  return listed.map(f => familyHtml(f, (tab, child, folded) => tabRowHtml(tab, ws, child, inFocus ? folded : []))).join('');
 }
 
 /** A tab name keeps at least this much room before its tags collapse to the first one and "+N". */

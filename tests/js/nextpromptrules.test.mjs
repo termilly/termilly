@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 
 const js = '../../src/Termilly.Desktop/wwwroot/js/';
 const { nextOffered, knowsOf, KNOWS, AFTER, AFTER_ROWS, copyText, kindsText, fromBranch, sentState, sentText, SENT, placesOf, ownLines, ownChat, withMergedNote, withoutMergedNote } = await import(`${js}nextpromptrules.js`);
-const { childOf, families, foldOf } = await import(`${js}workerrules.js`);
+const { families, foldOf } = await import(`${js}workerrules.js`);
 const { starterOf } = await import(`${js}focusviewrules.js`);
 const { agentKind } = await import(`${js}agentkinds.js`);
 
@@ -98,8 +98,8 @@ test('the agent here is told of a merge, and the chat leaves that out', () => {
 test('a new agent comes under the chat that started it, in the list and in Focus', () => {
   const lead = { id: 'lead' };
   const child = { id: 'child', startedFrom: { parent: 'lead' }, agent: { state: 'needs-input' } };
-  assert.deepEqual(families([lead, child], childOf).map((/** @type {any} */ f) => [f.tab.id, f.workers.length]), [['lead', 1]]);
-  assert.deepEqual(families([child], childOf).map((/** @type {any} */ f) => f.tab.id), ['child'], 'its chat closed: a row of its own');
+  assert.deepEqual(families([lead, child], starterOf).map((/** @type {any} */ f) => [f.tab.id, f.workers.length]), [['lead', 1]]);
+  assert.deepEqual(families([child], starterOf).map((/** @type {any} */ f) => f.tab.id), ['child'], 'its chat closed: a row of its own');
   assert.equal(starterOf(child), 'lead');
   assert.deepEqual(foldOf([child]), { count: 1, needsYou: true });
 });

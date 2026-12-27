@@ -1,6 +1,6 @@
 // @ts-check
 // Tests for Focus (js/focuslayer.js, js/focusviewrules.js, js/panes.js setWorkspaceView): one terminal at a time, what it
-// started as a count on its row in the sidebar, rows of their own while a filter is on, and Tiles as it was after it.
+// started under its row in the sidebar, and Tiles as it was after it.
 // Run with: node --test tests/js/focusview.test.mjs
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -24,6 +24,10 @@ function listed() {
   return made.findLast(el => el.tag === 'template' && el.innerHTML.includes('ws-item'))?.innerHTML ?? '';
 }
 
+/** The rows drawn now, those under another with a mark. */
+const rows = () => [...listed().matchAll(/<button class="tab-row([^"]*)" data-tab="([^"]+)"/g)].map(([, looks, id]) => (looks.includes('worker-row') ? `> ${id}` : id));
+const focusedRows = () => [...listed().matchAll(/<button class="tab-row[^"]* focused[^"]*" data-tab="([^"]+)"/g)].map(([, id]) => id);
+
 /** A stand-in pane, its terminal open. */
 const view = () => ({
   el: globalThis.document.createElement('div'), body: globalThis.document.createElement('div'),
@@ -37,6 +41,12 @@ function terminal(id, more = {}) {
 }
 const leaf = (/** @type {string} */ tabId) => ({ kind: 'leaf', tabId });
 const split = (/** @type {any} */ a, /** @type {any} */ b) => ({ kind: 'split', dir: 'row', ratio: 0.5, a, b });
+
+/** A terminal opened in the workspace, after those there. @param {string} id @param {object} more */
+function inLayout(id, more) {
+  terminal(id, more);
+  ws.root = split(ws.root, leaf(id));
+}
 
 /** @type {any} */ let ws;
 /** @type {any} */ let lead;
@@ -129,18 +139,52 @@ test('hiding the one shown goes back to the terminal that started it', () => {
   assert.equal(ws.focusId, 'lead');
 });
 
-test('in Focus a worker is a count on its starter\'s row; in Tiles it has its own', () => {
-  assert.match(listed(), /data-tab="worker"/);
-  assert.doesNotMatch(listed(), /child-count/);
-  setWorkspaceView(ws, WORKSPACE_VIEW.focus);
-  assert.doesNotMatch(listed(), /data-tab="worker"/);
-  assert.match(listed(), /class="child-count" title="Started 1 terminal">1</);
+test('what a terminal started is under it in the sidebar, in Tiles and in Focus: workers and terminals it opened', () => {
+  inLayout('opened', { openedBy: 'worker', agent: { kind: AGENT_KIND.claude, state: AGENT_STATE.working, line: '' } });
+  for (const view of [WORKSPACE_VIEW.tiles, WORKSPACE_VIEW.focus]) {
+    setWorkspaceView(ws, view);
+    assert.deepEqual(rows(), ['lead', '> worker', '> opened', 'other'], view);
+    assert.match(listed(), /<span>2 agents<\/span>/, view);
+  }
 });
 
-test('the count is yellow while one of them needs the user', () => {
-  worker.agent = { kind: AGENT_KIND.claude, state: AGENT_STATE.needsInput, line: '' };
+test('a shell among them makes them terminals, not agents', () => {
+  inLayout('server', { openedBy: 'lead' });
+  assert.match(listed(), /title="Hide its terminals">.*<span>2 terminals<\/span>/);
+});
+
+test('a terminal whose opener is gone, or isn\'t a terminal, has a row of its own', () => {
+  inLayout('phone', { openedBy: 'My phone' });
+  assert.deepEqual(rows(), ['lead', '> worker', 'other', 'phone']);
+});
+
+test('folded in Focus, a row stands for what it started: it\'s the focused one while the user is in one of them', () => {
   setWorkspaceView(ws, WORKSPACE_VIEW.focus);
-  assert.match(listed(), /class="tm-need"[^>]*title="Started 1 terminal, one needs you"/);
+  focusTab(worker);
+  assert.deepEqual(focusedRows(), ['worker']);
+  lead.workersFolded = true;
+  assert.deepEqual(rows(), ['lead', 'other']);
+  assert.deepEqual(focusedRows(), ['lead']);
+});
+
+test('the fold says so while one of them needs the user', () => {
+  inLayout('opened', { openedBy: 'lead', agent: { kind: AGENT_KIND.claude, state: AGENT_STATE.needsInput, line: '' } });
+  lead.workersFolded = true;
+  setWorkspaceView(ws, WORKSPACE_VIEW.focus);
+  assert.match(listed(), /class="worker-fold-need" title="An agent needs you"/);
+});
+
+test('the fold also says so for an agent that only asks for attention', () => {
+  inLayout('opened', { openedBy: 'lead', agent: { kind: AGENT_KIND.claude, state: AGENT_STATE.attention, line: '' } });
+  lead.workersFolded = true;
+  assert.match(listed(), /class="worker-fold-need"/);
+});
+
+test('in Focus, what a terminal in a window of its own started has rows of its own, folded or not', () => {
+  lead.detached = true;
+  lead.workersFolded = true;
+  setWorkspaceView(ws, WORKSPACE_VIEW.focus);
+  assert.deepEqual(rows(), ['lead', 'worker', 'other']);
 });
 
 test('going through a tab group\'s terminals in Focus leaves its shown tab for Tiles', () => {
