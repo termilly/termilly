@@ -14,26 +14,36 @@ const CHANGES = /^(?:\+(\d+))?\s*(?:-(\d+))?$/;
 export const isUnfinished = line => line.done === false;
 
 /**
- * What steps changed, from the edits among them that worked: how many files and the lines added and removed.
+ * The files steps changed, each once, from the edits among them that worked, with the lines added to and removed from it.
+ * @param {CompactLine[]} lines
+ * @returns {{ path: string, added: number, removed: number }[]}
+ */
+export function changedFiles(lines) {
+  /** @type {Map<string, { path: string, added: number, removed: number }>} */
+  const files = new Map();
+  for (const line of lines) {
+    if (line.kind !== COMPACT_KIND.tool || line.failed || isUnfinished(line) || (line.verb !== COMPACT_VERB.edit && line.verb !== COMPACT_VERB.write)) continue;
+    const file = files.get(line.text) ?? { path: line.text, added: 0, removed: 0 };
+    files.set(line.text, file);
+    const counts = CHANGES.exec(line.detail ?? '');
+    if (counts) {
+      file.added += Number(counts[1] ?? 0);
+      file.removed += Number(counts[2] ?? 0);
+    }
+    const created = /(\d+) lines?$/.exec(line.detail ?? '');
+    if (line.verb === COMPACT_VERB.write && created) file.added += Number(created[1]);
+  }
+  return [...files.values()];
+}
+
+/**
+ * What steps changed: how many files and the lines added and removed.
  * @param {CompactLine[]} lines
  * @returns {{ files: number, added: number, removed: number }}
  */
 export function turnChanges(lines) {
-  const files = new Set();
-  let added = 0;
-  let removed = 0;
-  for (const line of lines) {
-    if (line.kind !== COMPACT_KIND.tool || line.failed || isUnfinished(line) || (line.verb !== COMPACT_VERB.edit && line.verb !== COMPACT_VERB.write)) continue;
-    files.add(line.text);
-    const counts = CHANGES.exec(line.detail ?? '');
-    if (counts) {
-      added += Number(counts[1] ?? 0);
-      removed += Number(counts[2] ?? 0);
-    }
-    const created = /(\d+) lines?$/.exec(line.detail ?? '');
-    if (line.verb === COMPACT_VERB.write && created) added += Number(created[1]);
-  }
-  return { files: files.size, added, removed };
+  const files = changedFiles(lines);
+  return { files: files.length, added: files.reduce((sum, f) => sum + f.added, 0), removed: files.reduce((sum, f) => sum + f.removed, 0) };
 }
 
 /**

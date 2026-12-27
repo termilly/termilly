@@ -24,7 +24,7 @@ import { taskStartItems, workspaceOfOwner } from './teamstartentry.js';
 import { LOCKED_WHY, holdsKey } from './todolock.js';
 import { splitSteps, stepCount, withoutStep, withStep, STEPS_HEADING } from './todosteps.js';
 import { menuTargets, TaskSelection } from './todoselect.js';
-import { clearsSelected, clearLabel, doneMenuEntries, DONE_WHY } from './tododone.js';
+import { clearsSelected, clearLabel, doneMenuEntries, DONE_WHY, sayDone } from './tododone.js';
 import { revealSteps, RevealFocus } from './todoreveal.js';
 import { tasksWord } from './todobulk.js';
 import { agentKind } from './agentkinds.js';
@@ -1473,11 +1473,8 @@ function acceptTask(task) {
   const ref = current;
   if (!ref || locked(task)) return;
   setStatus(ref, task.id, TASK_STATUS.done, { review: task.review });
-  showToast({
-    // Undo comes later: a team run may have taken the task by then.
-    text: `“${task.text}” moved to Done`, state: TOAST.done,
-    action: { label: UNDO, run: () => void (listOf(ref) && !locked(task) && setStatus(ref, task.id, TASK_STATUS.review, { review: task.review, terminal: task.terminal, workedIn: task.workedIn })) },
-  });
+  // Undo comes later: a team run may have taken the task by then.
+  sayDone(task, () => void (listOf(ref) && !locked(task) && setStatus(ref, task.id, TASK_STATUS.review, { review: task.review, terminal: task.terminal, workedIn: task.workedIn })));
 }
 
 /**

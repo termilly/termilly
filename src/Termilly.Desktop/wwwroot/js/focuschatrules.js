@@ -3,8 +3,9 @@
 // the feed is at, and what the lists hold.
 
 import { SETTING_VALUES, COMPACT_VERB } from './constants.js';
+import { marksAtLeft } from './focussiderules.js';
 
-const { focusChatWidth, focusChatSides } = SETTING_VALUES;
+const { focusChatWidth } = SETTING_VALUES;
 
 /** The chat's width in pixels, by the setting. Narrow is the empty workspace's page's own (css/emptyworkspace.css). */
 const WIDTHS = /** @type {Readonly<Record<string, number>>} */ (Object.freeze({ [focusChatWidth.narrow]: 640, [focusChatWidth.normal]: 820, [focusChatWidth.wide]: 1080 }));
@@ -30,16 +31,16 @@ export const chatWidth = setting => WIDTHS[setting ?? ''] ?? WIDTHS[focusChatWid
 export const listsFit = (room, setting) => room >= chatWidth(setting) + 2 * LIST_ROOM_PX;
 
 /**
- * What stands at each side of the chat: nothing, both lists where they fit, or the marks, which fit in less room than
- * the list at the right.
+ * What there's room for beside the chat: its two sides, or only the prompts' marks at the window's edge, which fit in
+ * less room.
  * @param {number} room the workspace's width
- * @param {{ focusChatWidth?: string, focusChatSides?: string }} setting
- * @returns {{ left: boolean, right: boolean }}
+ * @param {string | undefined} width the chat's, by the setting
+ * @param {ChatSides} sides
+ * @returns {{ lists: boolean, marks: boolean }}
  */
-export function sidesShown(room, { focusChatWidth: width, focusChatSides: sides }) {
-  if (sides === focusChatSides.none) return { left: false, right: false };
-  const right = listsFit(room, width);
-  return { left: right || (sides === focusChatSides.edges && room >= chatWidth(width) + 2 * MARKS_ROOM_PX), right };
+export function sidesShown(room, width, sides) {
+  const lists = listsFit(room, width);
+  return { lists, marks: !lists && marksAtLeft(sides) && room >= chatWidth(width) + 2 * MARKS_ROOM_PX };
 }
 
 /**

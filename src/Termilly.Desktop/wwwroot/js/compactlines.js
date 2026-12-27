@@ -92,7 +92,7 @@ function sumCounts(a, b) {
 /**
  * A link in a line's text, by character offset: a web address, a To do task (task: its id), or a path that leads
  * somewhere (js/compactlinks.js finds those), with its tooltip.
- * @typedef {{ start: number, end: number, text: string, title?: string, web?: boolean, task?: string }} TextLink
+ * @typedef {{ start: number, end: number, text: string, title?: string, folder?: boolean, web?: boolean, task?: string }} TextLink
  */
 /**
  * What the lines' links are: the paths found in a line so far, and how a web address is opened.
