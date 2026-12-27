@@ -313,6 +313,8 @@ interface SentPrompt {
   knows?: string;
   /** It never got the prompt. */
   failed?: boolean;
+  /** Not a prompt: a copy of the chat, or its work handed over (HOW, js/handoverrules.js); prompt then says so. */
+  how?: string;
   /** Its work was merged from its done card, and whether the agent here was told. */
   merged?: { commit: string, base: string, commits: number };
   told?: boolean;
@@ -367,7 +369,11 @@ interface Tab {
   /** The terminal whose agent or script opened this one (the API's open): it may read it and type into it (js/together.js). */
   openedBy?: string;
   /** The chat whose prompt opened this terminal (js/sentprompts.js): its terminal, name and branch then, when this one's own chat starts, and what it was given to know. Its agent has no say over this one. */
-  startedFrom?: { parent: string, name: string, branch: string, at: number, knows: string, session?: string };
+  startedFrom?: { parent: string, name: string, branch: string, at: number, knows: string, session?: string,
+    /** A copy of that chat, or one its work was handed to (HOW, js/handoverrules.js); none: started on a prompt. */
+    how?: string;
+    /** The conversation handed over, as far as it went then: read_handover reads it. */
+    talk?: import('../wwwroot/js/chatsummary.js').Talk & { turns: number } };
   /** The prompts of its chat that went to new agents, oldest first (js/sentprompts.js). */
   sentPrompts?: SentPrompt[];
   /** Whether agents may type into it (js/together.js). */

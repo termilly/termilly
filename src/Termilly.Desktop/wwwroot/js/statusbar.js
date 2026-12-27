@@ -8,7 +8,7 @@
 
 import { state, on, emit, runningAgent, wsById, isRemote, GROUPS, EVENTS } from './store.js';
 import { setStatusBuilder } from './panes.js';
-import { statusUsageHtml, usageOf, modelName, openUsage, sessionKind, sessionShown } from './claudeusage.js';
+import { statusUsageHtml, usageOf, openUsage, sessionKind, sessionShown } from './claudeusage.js';
 import { tabRepo, tabFolder } from './gitstatus.js';
 import { windowRepo } from './worktreeplace.js';
 import { repoHtml, branchHtml, aheadBehindHtml, folderName, CHEVRON_UP, BRANCH_ITEM } from './statusgit.js';
@@ -20,7 +20,7 @@ import { send } from './host.js';
 import { PAGE } from './protocol.js';
 import { cdLine } from './util.js';
 import { openBranchPicker } from './branchpicker.js';
-import { openModelPicker, pickedModel, picksModel, startModelOf, shownEffortOf } from './modelpicker.js';
+import { openModelPicker, picksModel, shownModelName, shownEffortOf } from './modelpicker.js';
 import { effortLabel } from './agentmodels.js';
 import { agentKind } from './agentkinds.js';
 import { escapeHtml, ICONS } from './ui.js';
@@ -48,15 +48,6 @@ function barState(tab) {
 }
 
 /**
- * The model's name before the session's first reply says it: Codex's start model, else the agent's name.
- * @param {string} kind
- */
-function startName(kind) {
-  const start = startModelOf(kind);
-  return start ? modelName(start) : agentKind(kind).short;
-}
-
-/**
  * Whether a terminal's bar carries the plan's limits itself: with no window bar for it (statusbarrules.js), or when
  * they aren't the ones the window's bar shows (an agent on another computer, another account).
  * @param {Tab} tab
@@ -75,7 +66,7 @@ function agentHtml(tab) {
   const usage = usageOf(tab);
   // On a server or in WSL there's no transcript: the model its status line reported.
   const model = usage?.model ?? tab.claude?.model;
-  const name = pickedModel(tab) ?? (model ? modelName(model) : startName(kind));
+  const name = shownModelName(tab, kind);
   const effort = effortLabel(shownEffortOf(tab, kind));
   const named = `<b>${escapeHtml(name)}</b>${effort ? `<span class="sb-effort">· ${escapeHtml(effort)}</span>` : ''}`;
   const word = barState(tab);

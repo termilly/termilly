@@ -22,7 +22,7 @@ import { effortSliderHtml, wireEffortSlider, effortFooterBox, EFFORT_SLIDER } fr
 /** The efforts Copilot takes at its start (--reasoning-effort): its models that think take these. */
 const COPILOT_EFFORTS = Object.freeze(['low', 'medium', 'high']);
 /** The picker's class (css/modelpicker.css), and its top's. */
-const PICKER_CLASS = 'agent-picker';
+export const PICKER_CLASS = 'agent-picker';
 const HEADER_CLASS = 'agent-pick-top';
 /** The top's role: not one of the menu's rows, as its tabs and button say what they are. */
 const NOT_A_ROW = 'presentation';
@@ -73,7 +73,7 @@ const NAME_OF = Object.freeze({
  * @param {PickerView['slider']} slider
  * @param {(level: string) => void} onPick
  */
-function effortFooter(slider, onPick) {
+export function effortFooter(slider, onPick) {
   if (!slider) return null;
   const footer = effortFooterBox();
   footer.innerHTML = effortSliderHtml({ levels: slider.levels, current: slider.current || null, disabled: false, of: slider.of });
@@ -87,7 +87,7 @@ function effortFooter(slider, onPick) {
  * @param {string} title
  * @param {{ reset: () => void, show: (agent: string) => void }} does
  */
-function pickerHeader(view, title, does) {
+export function pickerHeader(view, title, does) {
   const header = document.createElement('div');
   header.className = HEADER_CLASS;
   header.setAttribute('role', NOT_A_ROW);

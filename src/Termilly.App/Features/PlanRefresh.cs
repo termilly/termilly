@@ -128,10 +128,13 @@ internal static class PlanLimitReaders
     private const string ClaudeLimitEvent = "rate_limit_event";
     private const int AnswerId = 2;
 
-    /// <summary>The app server's JSON-RPC, a message a line: introduce, then ask for the limits (id 2).</summary>
-    public static readonly string CodexRequest =
+    /// <summary>How the app server's JSON-RPC, a message a line, is introduced to; what's asked follows.</summary>
+    public const string CodexHello =
         """{"id":1,"method":"initialize","params":{"clientInfo":{"name":"termilly","version":"1"}}}""" + "\n"
-        + """{"method":"initialized"}""" + "\n"
+        + """{"method":"initialized"}""" + "\n";
+
+    /// <summary>Introduces, then asks for the limits (id 2).</summary>
+    public static readonly string CodexRequest = CodexHello
         + $$"""{"id":{{AnswerId}},"method":"account/rateLimits/read"}""" + "\n";
 
     private static readonly byte[] AnswerMark = Encoding.UTF8.GetBytes($"\"id\":{AnswerId},");

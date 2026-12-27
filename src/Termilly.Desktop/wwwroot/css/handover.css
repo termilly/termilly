@@ -1,0 +1,29 @@
+/* Handing a chat to another agent: its agent, model and effort in the prompt box and their picker (js/chatpicker.js), how
+   far a hand-over is (js/handoverballoon.js), and what the new agent was given, in its chat (js/sentlines.js). */
+.hb-pick { max-width: 240px; }
+.hb-pick .badge { flex: none; }
+.hb-pick.open { background: var(--hover); color: var(--text); }
+.hb-effort { color: var(--faint); }
+/* A narrow box: the agent's icon alone, so Send stays on the row (the button's title says the rest). */
+@container (max-width: 320px) { .hb-pick .cv-where-text { display: none; } }
+.hb-hand { padding-bottom: 10px; }
+.hb-hand p { margin: 0 0 8px; color: var(--muted); line-height: 1.45; }
+.hb-hand .btn { justify-content: center; width: 100%; }
+/* Two feet of one menu: the slider's, and this one under it. */
+.menu-footer + .hb-hand { margin-top: 5px; }
+/* Over the box, or the terminal's foot, so nothing in the chat moves as it comes and goes. */
+.hb-balloon { position: absolute; bottom: 10px; left: 50%; z-index: 6; box-sizing: border-box; width: calc(100% - 32px); max-width: 400px; padding: 8px 12px; border: 1px solid var(--border-strong); border-radius: 10px;
+  background: var(--surface); box-shadow: 0 4px 14px rgb(0 0 0 / 18%); font-family: var(--ui-font); font-size: var(--body-size); transform: translateX(-50%); }
+.cv-composer > .hb-balloon { bottom: calc(100% + 10px); }
+.cv-composer > .hb-balloon::after { position: absolute; bottom: -6px; left: 50%; width: 10px; height: 10px; border: solid var(--border-strong); border-width: 0 1px 1px 0; background: var(--surface); transform: translateX(-50%) rotate(45deg); content: ""; }
+.hb-balloon.failed, .hb-balloon.failed::after { border-color: var(--danger); }
+.hb-top { display: flex; gap: 10px; align-items: center; }
+.hb-top .badge { flex: none; }
+.hb-says { display: grid; flex: 1; gap: 2px; min-width: 0; color: var(--muted); overflow-wrap: anywhere; }
+.hb-says b { color: var(--text-strong); font-weight: var(--weight-strong); }
+.hb-count { flex: none; color: var(--faint); font-variant-numeric: tabular-nums; }
+.hb-line { height: 3px; margin-top: 8px; overflow: hidden; border-radius: 2px; background: var(--border-strong); }
+.hb-line i { display: block; height: 100%; background: var(--accent); transition: width .3s; }
+.cv-stays { margin: -4px 0 12px; color: var(--muted); font-family: var(--ui-font); font-size: var(--body-size); }
+.cv-given[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .hb-line i { transition: none; } }

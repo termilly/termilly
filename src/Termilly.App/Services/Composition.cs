@@ -148,6 +148,7 @@ internal static class Composition
         .AddHandler<EarlierHandler>()
         .AddConversations()
         .AddHandler<ConversationsHandler>()
+        .AddHandler<HandOverHandler>()
         .AddHandler<HistoryManageHandler>()
         .AddHandler<SecurityHandler>()
         .AddHandler<RemoteHandler>()

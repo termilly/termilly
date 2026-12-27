@@ -16,6 +16,7 @@ import { focusedTab } from './panes.js';
 import { portsOf } from './gitstatus.js';
 import { sendToAgent } from './together.js';
 import { setMenuExtras } from './termclipboard.js';
+import { promptMenuItems } from './chatcopymenu.js';
 import { copyToNotepadItem } from './notepad.js';
 import { addToTodoItem, outputItems } from './todomenu.js';
 import { saveAsSnippet } from './snippets.js';
@@ -167,8 +168,8 @@ function openableOf(selection, folder) {
 }
 
 /**
- * The right-click menu's part after Copy and Paste: opening a selected link or path, the actions that can run here,
- * and asking an agent about the selection.
+ * The right-click menu's part after Copy and Paste: opening a selected link or path, copying the chat from the prompt it's
+ * on, the actions that can run here, and asking an agent about the selection.
  * @param {HTMLElement} body the terminal's element
  * @param {import('./termclipboard.js').MenuAt} at what's selected in the view the menu opened over (the terminal, or the
  *   Compact or Minimal view), and the link under the mouse
@@ -186,6 +187,7 @@ function menuExtras(body, at) {
   /** @type {import('./popups.js').MenuItem[]} */
   const items = [
     ...(openable ? [openable] : []),
+    ...promptMenuItems(tab, at.prompt ?? null),
     ...actions.map(a => ({ label: a.name, icon: ICONS.action, hint: a.shortcut ? a.shortcut : undefined, action: () => runAction(a, tab, context) })),
     ...(context.selection?.trim() ? [{
       label: 'Ask an agent about this', icon: ICONS.ask,

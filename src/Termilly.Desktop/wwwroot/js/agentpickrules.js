@@ -72,14 +72,14 @@ export function pickerView({ models, pick, shown, own = null, here = null, hereO
 /**
  * The picker's top: who is picked, the way back, and the agents' tabs.
  * @param {PickerView} view
- * @param {string} title what is picked ("Reviewer")
+ * @param {string} title what is picked ("Reviewer"); '' to say only who
  */
 export function pickerHeaderHtml(view, title) {
   const back = view.reset
     ? `<button type="button" class="link-btn agent-pick-back" ${PICKER.reset}>${RESET_LABEL}</button>`
     : view.resets ? `<span class="agent-pick-back">${OWN_PICK_LABEL}</span>` : '';
   const tabs = view.tabs.map(tab => `<button type="button" role="tab" aria-selected="${tab.on}"${tab.on ? ' class="on"' : ''} ${PICKER.agent}="${escapeHtml(tab.kind)}">${escapeHtml(tab.label)}</button>`).join('');
-  return `<div class="agent-pick-who"><span class="agent-pick-title">${escapeHtml(title)}</span><b>${escapeHtml(view.who.name)}</b>`
+  return `<div class="agent-pick-who">${title ? `<span class="agent-pick-title">${escapeHtml(title)}</span>` : ''}<b>${escapeHtml(view.who.name)}</b>`
     + `<span class="agent-pick-parts">${escapeHtml(view.who.parts)}</span>${back}</div>`
     + `<div class="seg wide" role="tablist">${tabs}</div>`;
 }

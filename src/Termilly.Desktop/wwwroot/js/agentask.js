@@ -74,16 +74,18 @@ function askAgent({ agent, question, from }) {
 /**
  * Runs an agent once out of sight in a folder, read-only and with no session, and gives its answer (the Git
  * window's Ask an agent asks this way too).
- * @param {{ kind: string, folder: string, profile: SessionProfile, prompt: string, limitSeconds?: number }} ask limitSeconds: how long it may take
+ * @param {{ kind: string, folder: string, profile: SessionProfile, prompt: string, limitSeconds?: number, fork?: string | null, onStart?: (stop: () => void) => void }} ask
+ *   limitSeconds: how long it may take; fork: a session of its it is asked in a copy of; onStart: gets what stops it
  * @returns {Promise<{ agent: string, answer: string, seconds: number }>}
  */
-export function askOutOfSight({ kind, folder, profile, prompt, limitSeconds = LIMIT_SECONDS }) {
+export function askOutOfSight({ kind, folder, profile, prompt, limitSeconds = LIMIT_SECONDS, fork = null, onStart }) {
   const id = newId('q');
   const shell = profile.shellIcon ?? profile.icon;
-  const command = agentCommand(prompt, { kind, shell, json: true });
+  const command = agentCommand(prompt, { kind, shell, json: true, fork });
   return new Promise((resolve, reject) => {
     asking.set(id, { kind, at: Date.now(), limitSeconds, resolve, reject });
     send(PAGE.scheduleRun, { runId: id, profile: profile.id, cwd: folder, command, limitSeconds, ask: false, input: agentInput(prompt, shell) });
+    onStart?.(() => send(PAGE.scheduleStop, { runId: id }));
   });
 }
 
