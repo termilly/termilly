@@ -12,6 +12,7 @@ import { agentKind } from './agentkinds.js';
 import { workersOf } from './workers.js';
 import { workerDoneHtml, WORKER_CARD } from './worktreedone.js';
 import { WORKER_STATE, isLive, workerLine } from './workerrules.js';
+import { STATE_WORD } from './statewords.js';
 
 const CARD = '[data-worker]';
 const OPEN_TITLE = 'Open its terminal';
@@ -27,7 +28,7 @@ function stateText(worker, parent) {
   if (worker.state === WORKER_STATE.needsYou) return 'Needs you';
   const starter = parent && runningAgent(parent);
   if (worker.state === WORKER_STATE.asked) return `Asked ${starter ? agentKind(starter).short : parent ? tabTitle(parent) : 'its agent'}`;
-  return workerLine(worker, agentKind(worker.review ?? '').short) ?? 'Working';
+  return workerLine(worker, agentKind(worker.review ?? '').short) ?? STATE_WORD.working;
 }
 
 /** @param {Worker} t */

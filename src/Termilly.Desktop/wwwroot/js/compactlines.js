@@ -10,6 +10,7 @@ import { withoutSettingTurns } from './settingturns.js';
 import { escapeHtml, ICONS } from './ui.js';
 import { findWebLinks } from './webaddress.js';
 import { mentionsIn, withoutTasksNote } from './todomention.js';
+import { withoutMergedNote } from './nextpromptrules.js';
 import { COMPACT_KIND, COMPACT_VERB, SETTING_VALUES } from './constants.js';
 import { showsSteps } from './agentview.js';
 import { shownLines } from './compactshown.js';
@@ -292,10 +293,10 @@ export const clockOf = at => timeFormats(zoneOf(new Date(at))).short.format(at);
  * When a prompt or a reply was written, as its hour and minute, with the whole date on hover; nothing when the file
  * didn't say, or the Custom view leaves times out. The time is drawn from its attribute (css/agentview.css), so finding,
  * copying and jumping to a line see only its words.
- * @param {CompactLine} line
+ * @param {{ at?: number | null }} line
  * @param {How} how
  */
-function timeHtml(line, how) {
+export function timeHtml(line, how) {
   if (line.at == null || (how.amount === agentView.custom && how.picks?.time === false)) return '';
   const when = new Date(line.at);
   const { short, long } = timeFormats(zoneOf(when));
@@ -313,12 +314,13 @@ const gotoHtml = place => `<span class="cv-gotos">`
   + `<button class="cv-goto" data-goto="${GOTO.after}" title="Next prompt"${place.last ? ' disabled' : ''}>${ICONS.chevronDown}</button></span>`;
 
 /**
- * A prompt as the user wrote it: without the note sent after the To do tasks it names (js/todomention.js).
+ * A prompt as the user wrote it: without the notes sent after it, on the To do tasks it names (js/todomention.js) and
+ * on what was merged (js/nextpromptrules.js).
  * @param {CompactLine} line
  * @param {LineLinks} links
  */
 function promptHtml(line, links) {
-  const text = withoutTasksNote(line.text);
+  const text = withoutMergedNote(withoutTasksNote(line.text));
   return linkedHtml(text, links.paths(line).filter(p => p.end <= text.length), { plainClick: links.plainClick });
 }
 

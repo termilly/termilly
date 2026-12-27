@@ -1,0 +1,24 @@
+/* Prompts that go to new agents (js/nextprompt.js, js/sentlines.js): the line over the box's text, a sent prompt's line in
+   its chat, and where a chat was started from. */
+.cv-goes { display: flex; flex: 0 0 100%; flex-wrap: wrap; gap: 4px 8px; align-items: center; order: -2; color: var(--muted); font-family: var(--ui-font); font-size: var(--body-size); }
+.cv-goes[hidden] { display: none; }
+.cv-goes svg { flex: none; width: 16px; height: 16px; fill: none; stroke: var(--accent); stroke-width: 1; }
+.cv-goes-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.cv-goes.problem .cv-goes-text { color: var(--danger); }
+.cv-goes label { display: inline-flex; gap: 6px; align-items: center; color: var(--text); }
+.cv-goes input { margin: 0; accent-color: var(--accent); }
+.cv-where.away { color: var(--accent); }
+.cv-sent { margin: 12px 0; border: 1px solid var(--border); border-radius: 8px; font-family: var(--ui-font); font-size: var(--body-size); }
+.cv-sent.needs { border-color: var(--attention); }
+.cv-sent-prompt { position: relative; padding: 8px 10px; border-bottom: 1px solid var(--border); color: var(--text-strong); white-space: pre-wrap; overflow-wrap: anywhere; }
+.cv-sent-top { display: flex; gap: 8px; align-items: center; padding: 8px 10px; }
+.cv-sent-name { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--text); text-overflow: ellipsis; white-space: nowrap; }
+.cv-sent-branch { flex: 1; min-width: 0; overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+.cv-sent-state { flex: none; color: var(--muted); font-variant-numeric: tabular-nums; }
+.cv-sent.needs .cv-sent-state { color: var(--attention); }
+.cv-sent.done .cv-sent-state { color: var(--ok); }
+.cv-sent.failed .cv-sent-state { color: var(--danger); }
+.cv-sent-ask { padding: 0 10px 10px; color: var(--text-strong); overflow-wrap: anywhere; }
+.cv-sent-ask pre { max-height: 180px; margin: 6px 0 0; overflow: auto; color: var(--text); font-family: var(--cv-font); white-space: pre-wrap; }
+.cv-sent-choices { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.cv-from { margin-bottom: 12px; color: var(--muted); font-family: var(--ui-font); font-size: var(--body-size); }

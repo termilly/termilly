@@ -1,0 +1,244 @@
+// @ts-check
+// Tests for sending a chat's prompt to a new agent (js/nextprompt.js, js/sentprompts.js, js/sentlines.js), with the host's
+// answers about git made up: the menu, what opens, what the keyboard and both chats show, a merge, and closing it.
+// Run with: node --test tests/js/sentprompts.test.mjs
+import { test, beforeEach, mock } from 'node:test';
+import assert from 'node:assert/strict';
+import { hostAnswers, sentToHost, menuShape, menuLabels, clickMenuRow, closeMenus, copied } from './domstub.mjs';
+
+// xterm and its add-ons as stand-ins that take any call: a new terminal opens one.
+/** @returns {any} */
+const anything = () => new Proxy(function () {}, { get: (_, key) => (key === Symbol.toPrimitive ? () => 0 : key === Symbol.iterator ? [][Symbol.iterator] : key === 'then' ? undefined : anything()), apply: () => anything(), construct: () => anything(), set: () => true });
+for (const name of ['Terminal', 'FitAddon', 'ImageAddon', 'SearchAddon', 'SerializeAddon', 'Unicode11Addon', 'UnicodeGraphemesAddon', 'WebLinksAddon', 'WebglAddon', 'ClipboardAddon']) /** @type {any} */ (globalThis)[name] ??= anything();
+
+const js = '../../src/Termilly.Desktop/wwwroot/js/';
+const { state, emit, EVENTS } = await import(`${js}store.js`);
+const { receiveFromHost } = await import(`${js}host.js`);
+const { nextOffered, goesAway, picksAway, takesAlong, openNextMenu, backHere, wentAway, couldntGo } = await import(`${js}nextprompt.js`);
+const { sendToNewAgent, mergesToTell, toldMerges, isStartingOn } = await import(`${js}sentprompts.js`);
+const { withSentPrompts, wireSentPrompts } = await import(`${js}sentlines.js`);
+const { KNOWS } = await import(`${js}nextpromptrules.js`);
+
+const SESSION = '11112222-aaaa-bbbb-cccc-333344445555';
+const settled = () => new Promise(resolve => setImmediate(() => setImmediate(resolve)));
+const button = globalThis.document.createElement('button');
+
+Object.assign(globalThis.window, { setInterval, clearInterval });
+
+/** @type {any} */ let ws;
+/** @type {any} */ let lead;
+/** What git answers to a new worktree. @type {(m: any) => any} */
+let makes = () => ({});
+const created = () => sentToHost.filter(m => m.type === 'worktree:create');
+/** @type {any} */
+const NO_ASKS = { menuOf: () => null, pick() {} };
+
+const view = () => ({
+  el: globalThis.document.createElement('div'), body: globalThis.document.createElement('div'), header: globalThis.document.createElement('div'),
+  term: { focus() {}, scrollToBottom() {}, onWriteParsed: () => ({ dispose() {} }), buffer: { active: { viewportY: 0, baseY: 0, cursorY: 0 } } },
+});
+
+beforeEach(() => {
+  closeMenus();
+  sentToHost.length = 0;
+  copied.length = 0;
+  state.tabs.clear();
+  lead = { id: 'lead', wsId: 'w1', name: 'Discounts', tags: [], profile: 'claude', startCwd: '/app', cwd: '/app', view: view(), interactive: 'claude', agent: { state: 'done', kind: 'claude', session: SESSION, at: 1, hadTurn: true } };
+  state.tabs.set('lead', lead);
+  ws = { id: 'w1', name: 'one', color: '#58a6ff', cwd: '/app', focusId: 'lead', root: { kind: 'leaf', tabId: 'lead' } };
+  state.workspaces = [ws];
+  state.activeId = 'w1';
+  state.profiles = [{ id: 'claude', name: 'Claude Code', startCommand: 'claude', icon: 'claude' }];
+  state.settings.agents.afterSending = 'stay';
+  state.settings.agents.worktreeLimit = 6;
+  receiveFromHost({ type: 'git:status', states: [{ folder: '/app', state: { root: '/app', branch: 'main', changed: 3 } }] });
+  makes = m => ({ ok: true, repo: '/app', path: `/app.worktrees/${m.branch}`, branch: m.branch, copied: 0 });
+  hostAnswers({ 'worktree:create': m => ({ type: 'answer', ...makes(m) }) });
+});
+
+/** Sends as the box does. */
+const sendAway = async (prompt = 'Add gift cards', type = async () => true) => { const r = await sendToNewAgent(lead, prompt, takesAlong(lead), type); await settled(); return r; };
+const child = () => [...state.tabs.values()].find((/** @type {any} */ t) => t.id !== 'lead');
+const htmlOf = (/** @type {any} */ tab, /** @type {any[]} */ lines = [], asks = NO_ASKS) => withSentPrompts(tab, lines, lines.map(l => ({ key: l.key, html: l.key })), asks, {});
+
+test('the menu says where the next prompt goes, what the new agent knows and what happens after', () => {
+  assert.equal(nextOffered(lead, true), true);
+  assert.equal(nextOffered(lead, false), false, 'the first prompt places the agent itself, as before');
+  openNextMenu(lead, button, () => {});
+  assert.deepEqual(menuShape(), ['*This folder', 'New worktree', '-', '*This conversation', 'Only the prompt', '-', 'Starts from main', 'After sending']);
+  clickMenuRow('New worktree');
+  assert.equal(goesAway(lead, true), true);
+  assert.deepEqual(takesAlong(lead), { knows: KNOWS.conversation, copyFiles: true });
+  assert.equal(backHere(lead), true, 'Esc');
+  assert.equal(goesAway(lead, true), false);
+  assert.equal(backHere(lead), false, 'a second Esc is the agent’s');
+});
+
+test('Only the prompt turns New worktree on, and After sending is remembered', () => {
+  openNextMenu(lead, button, () => {});
+  clickMenuRow('Only the prompt');
+  assert.deepEqual([goesAway(lead, true), takesAlong(lead).knows], [true, KNOWS.prompt]);
+  openNextMenu(lead, button, () => {});
+  clickMenuRow('After sending');
+  assert.deepEqual(menuLabels(), ['Stay here', 'Stay here, keep New worktree on', 'Go to the new agent']);
+  clickMenuRow('Stay here, keep New worktree on');
+  assert.equal(state.settings.agents.afterSending, 'keep');
+  wentAway(lead);
+  assert.equal(goesAway(lead, true), true);
+  state.settings.agents.afterSending = 'stay';
+  wentAway(lead);
+  assert.equal(goesAway(lead, true), false);
+});
+
+test('a prompt opens a new agent that knows the conversation, from the branch here, and the keyboard stays', async () => {
+  assert.deepEqual(await sendAway(), { sent: true, problem: null });
+  const [asked] = created();
+  assert.deepEqual([asked.folder, asked.branch, asked.base, asked.changesFrom], ['/app', 'agent/add-gift-cards', 'main', '/app']);
+  const next = child();
+  assert.equal(next.startCwd, '/app.worktrees/agent/add-gift-cards');
+  assert.equal(next.start.command, `claude --resume ${SESSION} --fork-session`);
+  assert.equal(next.worktree.base, 'main');
+  assert.equal(next.openedBy, undefined, 'the agent here gets no say over it');
+  assert.deepEqual([next.startedFrom.parent, next.startedFrom.branch, next.startedFrom.knows], ['lead', 'main', KNOWS.conversation]);
+  assert.equal(ws.focusId, 'lead');
+  assert.equal(lead.sentPrompts.length, 1);
+  assert.equal(isStartingOn(lead.sentPrompts[0]), true);
+});
+
+test('with only the prompt it starts as its profile does, and Go to the new agent leaves it in front', async () => {
+  state.settings.agents.afterSending = 'go';
+  await sendToNewAgent(lead, 'Add gift cards', { knows: KNOWS.prompt, copyFiles: false }, async () => true);
+  assert.equal(created()[0].changesFrom, null);
+  assert.equal(child().start.command, 'claude');
+  assert.equal(ws.focusId, child().id);
+});
+
+test('a chat in a worktree of its own starts the next one from its branch, beside the repository', async () => {
+  lead.worktree = { repo: '/repo', path: '/app', branch: 'agent/one' };
+  receiveFromHost({ type: 'git:status', states: [{ folder: '/app', state: { root: '/app', branch: 'agent/one', changed: 0, worktree: true } }] });
+  await sendAway();
+  assert.deepEqual([created()[0].folder, created()[0].base, created()[0].changesFrom], ['/repo', 'agent/one', null]);
+  assert.equal(child().worktree.base, 'agent/one');
+});
+
+test('when the worktree can’t be made nothing opens, and git’s words are kept for the box', async () => {
+  makes = () => ({ ok: false, message: 'no space left' });
+  assert.deepEqual(await sendAway(), { sent: false, problem: 'The worktree couldn’t be made: no space left' });
+  assert.equal(state.tabs.size, 1);
+  assert.equal(lead.sentPrompts, undefined);
+  couldntGo(lead, 'x');
+  state.settings.agents.worktreeLimit = 2;
+  for (const id of ['a', 'b']) state.tabs.set(id, { id, wsId: 'w1', tags: [], worktree: { path: `/${id}` } });
+  assert.match((await sendAway()).problem, /2 worktrees are in use/);
+});
+
+test('the prompt is typed once the agent is ready, and its chat begins there', async () => {
+  /** @type {string[]} */
+  const typed = [];
+  await sendAway('Add gift cards', /** @type {any} */ (async (/** @type {any} */ t, /** @type {string} */ text) => { typed.push(`${t.id}:${text}`); return true; }));
+  const next = child();
+  Object.assign(next, { interactive: 'claude', start: null, agent: { state: 'idle', kind: 'claude', session: 'child-session-1', at: 2 } });
+  mock.timers.tick(5_000);
+  await settled();
+  assert.deepEqual(typed, [`${next.id}:Add gift cards`]);
+  assert.equal(isStartingOn(lead.sentPrompts[0]), false);
+});
+
+test('an agent that never starts leaves the prompt on the clipboard, and its line says so', async () => {
+  await sendAway();
+  child().exited = true;
+  mock.timers.tick(5_000);
+  await settled();
+  assert.deepEqual(copied, ['Add gift cards']);
+  assert.match(htmlOf(lead)[0].html, /Prompt not sent/);
+});
+
+test('the prompt’s line stands where it was sent, asks for the new agent, and leads to it', async () => {
+  await sendAway('Add <gift> cards');
+  const next = child();
+  const { at } = lead.sentPrompts[0];
+  const lines = [{ key: 'before', at: at - 5 }, { key: 'after', at: at + 5 }];
+  assert.deepEqual(htmlOf(lead, lines).map((/** @type {any} */ p) => p.key), ['before', `sent:${at}`, 'after']);
+  next.interactive = 'claude';
+  next.agent = { state: 'needs-input', kind: 'claude', session: 'child-session-1', at: 2 };
+  /** @type {any[]} */
+  const picked = [];
+  const asks = { menuOf: () => ({ title: 'Run npm test?', context: [], choices: [{ key: '1', label: 'Yes', detail: '', picked: true }, { key: '2', label: 'No', detail: '', picked: false }] }), pick: (/** @type {any[]} */ ...a) => picked.push(a) };
+  const { html } = htmlOf(lead, [], asks)[0];
+  assert.match(html, /Add &lt;gift&gt; cards/);
+  assert.match(html, /Needs you/);
+  assert.match(html, /Run npm test\?.*data-sent-choice="1"/s);
+
+  const el = globalThis.document.createElement('div');
+  wireSentPrompts(lead, el, /** @type {any} */ (asks));
+  const within = (/** @type {Record<string, any>} */ has) => ({ closest: (/** @type {string} */ sel) => has[sel] ?? null });
+  const attr = (/** @type {string} */ value, dataset = {}) => ({ getAttribute: () => value, dataset });
+  /** @type {any} */ (el).dispatch('click', { target: within({ '[data-sent]': attr(next.id), '[data-sent-choice]': attr('1'), '[data-menu]': attr('', { menu: 'm' }) }) });
+  assert.deepEqual(picked.map(([t, key, menu]) => [t.id, key, menu]), [[next.id, '1', 'm']]);
+  /** @type {any} */ (el).dispatch('click', { target: within({ '[data-sent]': attr(next.id), '[data-sent-open]': attr('') }) });
+  assert.equal(ws.focusId, next.id);
+  assert.match(htmlOf(next)[0].html, /Started from <button[^>]*>Discounts<\/button> on main/);
+});
+
+test('a question the new agent asks first is waited out, and a prompt it then didn’t take is copied', async () => {
+  let typed = 0;
+  await sendAway('Add gift cards', /** @type {any} */ (async () => { typed++; return false; }));
+  const next = child();
+  Object.assign(next, { interactive: 'claude', start: null, agent: { state: 'needs-input', kind: 'claude', session: 'child-session-1', at: 2 } });
+  for (let i = 0; i < 3; i++) { mock.timers.tick(5_000); await settled(); }
+  assert.equal(typed, 0);
+  Object.assign(next, { start: null });
+  next.agent.state = 'idle';
+  for (let i = 0; i < 3; i++) { mock.timers.tick(5_000); await settled(); }
+  assert.equal(typed, 1);
+  assert.ok(copied.includes('Add gift cards'));
+});
+
+test('the conversation given is the one it was sent from, whatever the agent here goes on to meanwhile', async () => {
+  makes = m => { lead.agent.session = 'another-session-9'; return { ok: true, repo: '/app', path: '/x', branch: m.branch, copied: 0 }; };
+  await sendAway();
+  assert.equal(child().start.command, `claude --resume ${SESSION} --fork-session`);
+});
+
+test('a merge that is undone is no longer told', async () => {
+  await sendAway();
+  const next = child();
+  next.worktree.merged = { commit: 'c1', base: 'main', commits: 2 };
+  emit(EVENTS.tab, next);
+  assert.equal(mergesToTell(lead).length, 1);
+  next.worktree.merged = null;
+  emit(EVENTS.tab, next);
+  assert.equal(mergesToTell(lead).length, 0);
+});
+
+test('New worktree stays picked while its repository isn’t seen, so the box can show it isn’t offered', () => {
+  openNextMenu(lead, button, () => {});
+  clickMenuRow('New worktree');
+  receiveFromHost({ type: 'git:status', states: [{ folder: '/app', state: null }] });
+  assert.deepEqual([picksAway(lead), goesAway(lead, true)], [true, false]);
+});
+
+test('merged and closed: its line stays, the agent here is told once, and Open brings the conversation back', async () => {
+  await sendAway();
+  const next = child();
+  Object.assign(next, { interactive: 'claude', agent: { state: 'done', kind: 'claude', session: 'child-session-1', at: 2, hadTurn: true } });
+  next.worktree.merged = { commit: 'c1', base: 'main', commits: 2 };
+  emit(EVENTS.tab, next);
+  state.tabs.delete(next.id);
+  emit(EVENTS.tabClosed, next);
+  assert.match(htmlOf(lead)[0].html, /Merged into main/);
+  const merges = mergesToTell(lead);
+  assert.deepEqual(merges.map((/** @type {any} */ m) => [m.branch, m.base, m.commits]), [['agent/add-gift-cards', 'main', 2]]);
+  assert.equal(mergesToTell(lead).length, 1, 'still to tell until a prompt went');
+  toldMerges([{ ...merges[0], commit: 'c0' }]);
+  assert.equal(mergesToTell(lead).length, 1, 'another merge than the prompt told of');
+  toldMerges(merges);
+  assert.deepEqual(mergesToTell(lead), []);
+  assert.equal(lead.sentPrompts[0].session, 'child-session-1');
+
+  const back = { id: 'back', wsId: 'w1', name: 'Gift cards', tags: [], view: view(), interactive: 'claude', agent: { state: 'idle', kind: 'claude', session: 'child-session-1', at: 3 } };
+  state.tabs.set('back', back);
+  emit(EVENTS.agent, back);
+  assert.equal(lead.sentPrompts[0].id, 'back');
+  assert.equal(/** @type {any} */ (back).startedFrom.parent, 'lead');
+});

@@ -3,6 +3,7 @@
 // Where the command is kept, and what its card says and offers as it runs, fails or is stopped. Rules only: no page.
 
 import { WINDOWS_PATH, plain } from './statusplace.js';
+import { STATE_WORD } from './statewords.js';
 
 /** How a set-up stands: running, done (the agent starts), failed (its code says how) or stopped by the user. */
 export const SETUP = Object.freeze({ running: 'running', done: 'done', failed: 'failed', stopped: 'stopped' });
@@ -72,7 +73,7 @@ export const actionsOf = state => (state === SETUP.running ? WHILE_RUNNING : sta
  */
 export function stateText({ state, elapsed, exitCode }) {
   if (state === SETUP.running) return elapsed ?? '';
-  if (state === SETUP.stopped) return 'Stopped';
+  if (state === SETUP.stopped) return STATE_WORD.stopped;
   return exitCode === undefined ? 'didn’t start' : `exit ${exitCode}`;
 }
 

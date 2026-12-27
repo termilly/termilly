@@ -20,6 +20,14 @@ public class WorktreeSettingsTests
     }
 
     [Fact]
+    public void AfterSendingToANewAgentIsOneOfTheOffered()
+    {
+        Assert.Equal(SettingValues.AfterSending.Stay, new AgentSettings().Normalize().AfterSending);
+        Assert.Equal(SettingValues.AfterSending.Keep, new AgentSettings { AfterSending = SettingValues.AfterSending.Keep }.Normalize().AfterSending);
+        Assert.Equal(SettingValues.AfterSending.Stay, new AgentSettings { AfterSending = "leave" }.Normalize().AfterSending);
+    }
+
+    [Fact]
     public void AMergeLeavesTheWorktreeUntilSettingsSayOtherwise()
     {
         var settings = new AgentSettings().Normalize();

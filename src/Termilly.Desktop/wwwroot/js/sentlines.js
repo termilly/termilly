@@ -1,0 +1,133 @@
+// @ts-check
+// A chat's prompts that went to new agents, as its lines (js/sentprompts.js sends them): each where it was sent, with the
+// new agent's name, branch and state, its question while it asks one, and a button to its chat. In the new agent's own
+// chat, the first line says where it was started from and leads back.
+
+import { state, emit, runningAgent, EVENTS } from './store.js';
+import { escapeHtml, badgeHtml } from './ui.js';
+import { targetOf } from './dom.js';
+import { focusTab } from './panes.js';
+import { agentKind } from './agentkinds.js';
+import { clockOf, timeHtml } from './compactlines.js';
+import { menuKey } from './compactcard.js';
+import { chapterKey } from './compactchapters.js';
+import { isStartingOn } from './sentprompts.js';
+import { AGENT_STATE } from './constants.js';
+import { SENT, sentState, sentText, placesOf } from './nextpromptrules.js';
+
+/** @typedef {import('./feedparts.js').Part} Part */
+/** @typedef {import('./compactlines.js').CompactLine} CompactLine */
+/** @typedef {import('./compactcard.js').Menu} Menu */
+/** The question on a terminal's screen, and picking one of its choices (js/compact.js). @typedef {{ menuOf: (tab: Tab) => Menu | null, pick: (tab: Tab, key: string, menu: string) => void }} Asks */
+
+const SENT_ID = 'data-sent';
+const OPEN = 'data-sent-open';
+const CHOICE = 'data-sent-choice';
+const PARENT = 'data-started-from';
+
+/**
+ * The question a card can answer: one pick of a few. One with boxes to tick, or words to type, is answered in its chat.
+ * @param {Menu | null} menu
+ */
+const answerable = menu => (menu && !menu.multi && !menu.form && !menu.blocked && menu.choices.length ? menu : null);
+
+/**
+ * How a sent prompt's agent stands, and its question while it asks.
+ * @param {SentPrompt} sent
+ * @param {Asks} asks
+ */
+function standing(sent, asks) {
+  const tab = state.tabs.get(sent.id);
+  const agentState = tab && runningAgent(tab) ? tab.agent?.state ?? null : null;
+  const starting = isStartingOn(sent);
+  const may = !!tab && (starting || agentState === AGENT_STATE.needsInput);
+  const menu = may ? asks.menuOf(tab) : null;
+  const now = sentState({ open: !!tab, starting, failed: !!sent.failed && !tab?.agent?.hadTurn, asks: !!menu, state: agentState, merged: !!sent.merged });
+  return { now, menu: now === SENT.needs ? menu : null };
+}
+
+/**
+ * @param {SentPrompt} sent
+ * @param {Menu} menu
+ */
+function questionHtml(sent, menu) {
+  const buttons = answerable(menu)?.choices.map(c => `<button class="btn small" ${CHOICE}="${escapeHtml(c.key)}" title="${escapeHtml(c.detail || c.label)}">${escapeHtml(c.label)}</button>`) ?? [];
+  return `<div class="cv-sent-ask" data-menu="${escapeHtml(menuKey(menu))}"><div>${escapeHtml(menu.title)}</div>`
+    + `${menu.context?.length ? `<pre>${escapeHtml(menu.context.join('\n'))}</pre>` : ''}<div class="cv-sent-choices">${buttons.join('')}</div></div>`;
+}
+
+/**
+ * @param {SentPrompt} sent
+ * @param {Asks} asks
+ * @param {import('./compactlines.js').How} how
+ */
+function sentHtml(sent, asks, how) {
+  const { now, menu } = standing(sent, asks);
+  const working = now === SENT.working ? ` · <span data-since="${state.tabs.get(sent.id)?.startedFrom?.at ?? sent.at}"></span>` : '';
+  // Closed before its agent had a conversation: there is nothing to open.
+  const reachable = state.tabs.has(sent.id) || !!sent.session;
+  const time = timeHtml({ at: sent.at }, how);
+  return `<div class="cv-sent ${now}" ${SENT_ID}="${escapeHtml(sent.id)}"><div class="cv-sent-prompt">${escapeHtml(sent.prompt)}${time}</div>`
+    + `<div class="cv-sent-top">${badgeHtml({ icon: agentKind(sent.agent).icon })}<span class="cv-sent-name">${escapeHtml(sent.name)}</span><span class="cv-sent-branch">${escapeHtml(sent.branch)}</span>`
+    + `<span class="cv-sent-state">${escapeHtml(sentText(now, sent.merged?.base))}${working}</span>${reachable ? `<button class="btn small" ${OPEN}>${now === SENT.done ? 'See the work' : 'Open'}</button>` : ''}</div>`
+    + `${menu ? questionHtml(sent, menu) : ''}</div>`;
+}
+
+/** @param {NonNullable<Tab['startedFrom']>} from */
+function fromHtml(from) {
+  const parent = state.tabs.get(from.parent);
+  const name = escapeHtml(from.name);
+  return `<div class="cv-from">Started from ${parent ? `<button class="link-btn" ${PARENT}>${name}</button>` : name} on ${escapeHtml(from.branch)}, at ${clockOf(from.at)}</div>`;
+}
+
+/**
+ * A chat's lines with its sent prompts among them, each where it was sent, and where the chat was started from on top.
+ * @param {Tab} tab
+ * @param {CompactLine[]} lines
+ * @param {Part[]} parts the lines as drawn
+ * @param {Asks} asks
+ * @param {import('./compactlines.js').How} how
+ * @returns {Part[]}
+ */
+export function withSentPrompts(tab, lines, parts, asks, how) {
+  if (!tab.sentPrompts?.length && !tab.startedFrom) return parts;
+  const sentPart = (/** @type {SentPrompt} */ sent) => ({ key: `sent:${sent.at}`, html: sentHtml(sent, asks, how) });
+  const drawn = new Set(parts.map(part => part.key));
+  const { before, end } = placesOf(lines, tab.sentPrompts ?? [], key => [key, chapterKey(key)].find(part => drawn.has(part)));
+  const top = tab.startedFrom ? [{ key: 'started-from', html: fromHtml(tab.startedFrom) }] : [];
+  return [...top, ...parts.flatMap(part => [...(before.get(part.key) ?? []).map(sentPart), part]), ...end.map(sentPart)];
+}
+
+/**
+ * Wires the lines of a chat: Open, a question's choices, and the way back.
+ * @param {Tab} tab
+ * @param {HTMLElement} el the view
+ * @param {Asks} asks
+ */
+export function wireSentPrompts(tab, el, asks) {
+  el.addEventListener('click', e => {
+    const target = targetOf(e);
+    if (target.closest(`[${PARENT}]`)) {
+      const parent = tab.startedFrom && state.tabs.get(tab.startedFrom.parent);
+      if (parent) focusTab(parent);
+      return;
+    }
+    const sent = tab.sentPrompts?.find(s => s.id === target.closest(`[${SENT_ID}]`)?.getAttribute(SENT_ID));
+    if (!sent) return;
+    const child = state.tabs.get(sent.id);
+    const choice = target.closest(`[${CHOICE}]`)?.getAttribute(CHOICE);
+    if (choice && child) asks.pick(child, choice, /** @type {HTMLElement} */ (target.closest('[data-menu]')).dataset.menu ?? '');
+    else if (target.closest(`[${OPEN}]`)) open(tab, sent, child);
+  });
+}
+
+/**
+ * Goes to a sent prompt's agent; closed, its conversation comes back (js/inboxpanel.js, as a notification's Open chat).
+ * @param {Tab} tab
+ * @param {SentPrompt} sent
+ * @param {Tab | undefined} child
+ */
+function open(tab, sent, child) {
+  if (child) focusTab(child);
+  else if (sent.session) emit(EVENTS.openChat, { key: sent.id, tabId: sent.id, wsId: tab.wsId, name: sent.name, profile: tab.profile, chat: { agentSession: sent.session, agentKind: sent.agent, agentFolder: sent.folder ?? null } });
+}

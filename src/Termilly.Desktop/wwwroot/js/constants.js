@@ -1134,6 +1134,13 @@ export const SETTING_VALUES = Object.freeze({
     default: 'folder',
     all: Object.freeze(['folder', 'worktree']),
   }),
+  afterSending: Object.freeze({
+    stay: 'stay',
+    keep: 'keep',
+    go: 'go',
+    default: 'stay',
+    all: Object.freeze(['stay', 'keep', 'go']),
+  }),
   finishRoute: Object.freeze({
     merge: 'merge',
     keep: 'keep',

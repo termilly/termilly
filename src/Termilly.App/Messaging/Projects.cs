@@ -218,7 +218,8 @@ internal static partial class FromPage
         public static string Type => "gitview:mergeAbort";
     }
 
-    internal sealed record WorktreeCreate(string? RequestId = null, string? Folder = null, string? Branch = null, string? Base = null) : IPageMessage
+    /// <summary>ChangesFrom: the folder whose uncommitted files come along; none when they stay.</summary>
+    internal sealed record WorktreeCreate(string? RequestId = null, string? Folder = null, string? Branch = null, string? Base = null, string? ChangesFrom = null) : IPageMessage
     {
         public static string Type => "worktree:create";
     }

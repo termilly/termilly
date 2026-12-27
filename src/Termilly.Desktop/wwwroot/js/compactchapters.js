@@ -55,6 +55,9 @@ function chapterHtml({ words, steps }, how, newest) {
     + `<div class="cv-chapter-steps"${open ? '' : ' hidden'}>${steps.map(s => s.html).join('')}</div></div>`;
 }
 
+/** A chapter's key as a part of the feed, by its first line's. @param {string} line */
+export const chapterKey = line => `${TOGGLE.chapter}:${line}`;
+
 /**
  * A turn as chapters, each apart with its key.
  * @param {Drawn[]} turn
@@ -66,7 +69,7 @@ export function chapterParts(turn, how, newest) {
   const chapters = chaptersOf(turn);
   const last = newest ? chapters.findLast(hasTools) : null;
   return chapters.map(c => ({
-    key: `${TOGGLE.chapter}:${(c.words ?? c.steps[0]).line.key}`,
+    key: chapterKey((c.words ?? c.steps[0]).line.key),
     html: hasTools(c) ? chapterHtml(c, how, c === last) : [c.words, ...c.steps].map(d => d?.html ?? '').join(''),
   }));
 }

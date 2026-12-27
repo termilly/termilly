@@ -43,7 +43,7 @@ import { patchHtml } from './patchdom.js';
 import { pairedCount, computersHtml } from './remotepc.js';
 import { addComputer } from './addcomputer.js';
 import { THIS_PC, thisKind, machineIcon, kindMenu } from './machines.js';
-import { families } from './workerrules.js';
+import { families, childOf } from './workerrules.js';
 import { startedFamilies } from './focusviewrules.js';
 import { isFocusView, WORKSPACE_VIEW } from './workspaceview.js';
 import { familyHtml, workerLineHtml, onWorkerFoldClick } from './workerrows.js';
@@ -197,8 +197,8 @@ function treeHtml(ws) {
   const tabs = tabsOf(ws);
   if (!tabs.length) return '<div class="tab-empty">No terminals</div>';
   if (isFocusView(ws)) return startedFamilies(tabs).map(f => tabRowHtml(f.tab, ws, false, f.children)).join('');
-  // A worker comes right under the agent that started it (js/workerrows.js).
-  return families(tabs).map(f => familyHtml(f, (tab, child) => tabRowHtml(tab, ws, child))).join('');
+  // A worker comes right under the agent that started it (js/workerrows.js), as does an agent a chat's prompt opened.
+  return families(tabs, childOf).map(f => familyHtml(f, (tab, child) => tabRowHtml(tab, ws, child))).join('');
 }
 
 /** A tab name keeps at least this much room before its tags collapse to the first one and "+N". */

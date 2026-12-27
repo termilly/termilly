@@ -95,6 +95,19 @@ internal static partial class SettingValues
     }
 
     /// <summary>
+    /// What happens once a prompt went to a new agent in a worktree (js/nextprompt.js): the next one goes to the agent
+    /// here again, to another new agent, or the new agent's chat opens.
+    /// </summary>
+    public static class AfterSending
+    {
+        public const string Stay = "stay";
+        public const string Keep = "keep";
+        public const string Go = "go";
+        public const string Default = Stay;
+        public static readonly IReadOnlyList<string> All = [Stay, Keep, Go];
+    }
+
+    /// <summary>
     /// Where the work of an agent in a worktree goes, the done card's ways (js/worktreedonerules.js): merged here, kept
     /// on for another round, a pull request, the branch pushed, a review first, or set aside for later.
     /// </summary>

@@ -274,7 +274,7 @@ internal sealed class WorktreeHandler(PageChannel page, Worktrees worktrees, Wor
             {
                 throw new IOException("Pick a folder inside a git repository.");
             }
-            var created = worktrees.Create(m.Folder, m.Branch ?? "", m.Base);
+            var created = worktrees.Create(m.Folder, m.Branch ?? "", m.Base, m.ChangesFrom);
             page.Post(new ToPage.WorktreeCreated(m.RequestId, created.Repo, created.Path, created.Branch, created.Copied));
         }));
         router.On<FromPage.WorktreeStatus>(m => Answer(m.RequestId, () =>

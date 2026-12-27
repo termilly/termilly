@@ -50,6 +50,10 @@ import { showToast } from './toasts.js';
 import { copyTable } from './tablecopy.js';
 import { asksPermission } from './inboxanswered.js';
 import { wireWorksIn, showWorksIn, startsInWorktree, sendToWorktree, isMoving } from './worksin.js';
+import { goesAway, picksAway, takesAlong, backHere, wentAway, couldntGo, wireGoes } from './nextprompt.js';
+import { sendToNewAgent, isSendingAway, mergesToTell, toldMerges, sentScreen } from './sentprompts.js';
+import { withSentPrompts, wireSentPrompts } from './sentlines.js';
+import { withMergedNote, withoutMergedNote, ownChat } from './nextpromptrules.js';
 import { firstGuides, typesGuides } from './guides.js';
 import { typedWithGuides, isAgentCommand } from './guiderules.js';
 import { linkTasks } from './worktreetasks.js';
@@ -135,6 +139,8 @@ const EMPTY_NOTE = '.cv-empty';
 const NEW_CHAT_CLASS = 'new-chat';
 /** The user's prompts in the feed. */
 const PROMPT = '.cv-prompt';
+/** What a sent prompt's line needs of the question its agent asks (js/sentlines.js). */
+const SENT_ASKS = Object.freeze({ menuOf: (/** @type {Tab} */ tab) => menuOf(tab), pick: (/** @type {Tab} */ tab, /** @type {string} */ key, /** @type {string} */ menu) => pick(tab, key, menu) });
 /** A card's button that shows all its question says. */
 const PREVIEW = '.cv-preview-btn';
 /** A permission card's Allow and Deny, when its prompt wasn't read off the screen (the hook answers them). */
@@ -431,6 +437,7 @@ function apply(tab) {
 function onScreen(tab) {
   // Noted in the Native view too, so a list the agent shows later isn't taken for one as it starts.
   noteStarted(tab);
+  if (tab.startedFrom) sentScreen(tab);
   if (!isCompact(tab)) return;
   const c = compactOf(tab);
   const waiting = waitsForAnswer(tab);
@@ -704,7 +711,9 @@ function build(tab) {
   wireFeedClicks(tab, el);
   wireTools(tab, el, () => openCommands(tab));
   wireMode(tab, el, data => passKey(tab, data));
-  wireWorksIn(tab, el, () => showWorksIn(tab, el, hasPrompt(tab)));
+  wireWorksIn(tab, el, () => { showWorksIn(tab, el, hasPrompt(tab)); updateSendButton(tab, el); }, () => hasPrompt(tab));
+  wireGoes(tab, el);
+  wireSentPrompts(tab, el, SENT_ASKS);
   wireCards(tab, el);
   wireTypedAnswer(el, (key, text, menu) => answerTyped(tab, key, text, menu));
   wireCtrl(el);
@@ -735,11 +744,16 @@ function wireBox(tab, el, input, sendNow) {
     passKey: data => passKey(tab, data),
     agent: () => chatKind(tab),
     folder: () => agentFolder(tab),
+    backHere: () => {
+      const back = backHere(tab);
+      if (back) updateComposer(tab, el);
+      return back;
+    },
     cardKey: e => cardKey(el, e, (key, menu) => pick(tab, key, menu), key => focusTyped(el, key), menu => goOn(tab, menu)) || questionKey(el, e),
     suggestion: () => compactOf(tab).suggestion ?? null,
     hasPictures: () => shownPictures(el).length > 0,
     // The user's own: not the lines Termilly typed into the agent (a worker's report, a team member's note).
-    prompts: () => ownPrompts(compactOf(tab).lines, text => typedByTermilly(tab, text)).map(prompt => prompt.line.text),
+    prompts: () => ownPrompts(compactOf(tab).lines, text => typedByTermilly(tab, text)).map(prompt => withoutMergedNote(prompt.line.text)),
     ownScreen: () => !!compactOf(tab).drawer,
     listsCommands: () => agentKind(chatKind(tab)).listsCommands,
     openCommands: () => openCommands(tab),
@@ -980,13 +994,19 @@ function submit(tab, input) {
   // The agent's own command (/model opus) is no first prompt: it stays here, as typed, and the next prompt is the first.
   const command = isAgentCommand(text);
   if (!command && startsInWorktree(tab, hasPrompt(tab))) return void submitToWorktree(tab, input, text);
+  if (!command && goesAway(tab, hasPrompt(tab))) return void submitToNewAgent(tab, input, text);
   input.value = '';
   if (c.el) fitInput(input, find(c.el, FEED));
   // An agent whose commands are screens of its own (Copilot) shows them, and what they print, in its terminal.
   if (command && tab.view?.term && agentKind(chatKind(tab)).listsCommands) showCommands(tab, tab.view.term, Date.now, true);
   // Where the agent can't get its guides as it starts, the first prompt takes them after it (Settings › Agents › Guides).
   const first = !command && !hasPrompt(tab) && typesGuides(tab);
-  c.sending = c.sending.then(async () => typePrompt(tab, first ? typedWithGuides(text, await firstGuides(tab)) : text));
+  c.sending = c.sending.then(async () => {
+    // Asked for as it's typed, and told only once it went: another prompt may be ahead of this one, or it may not go.
+    const merges = command ? [] : mergesToTell(tab);
+    const told = withMergedNote(text, merges);
+    if (await typePrompt(tab, first ? typedWithGuides(told, await firstGuides(tab)) : told)) toldMerges(merges);
+  });
 }
 
 /**
@@ -1009,15 +1029,42 @@ function wireCards(tab, el) {
  * @param {HTMLTextAreaElement} input
  * @param {string} text
  */
-async function submitToWorktree(tab, input, text) {
+const submitToWorktree = (tab, input, text) => submitAway(tab, input, text, 'Pictures can’t go with the first prompt into a new worktree. Send the words first, then the pictures.',
+  () => sendToWorktree(tab, text, typePrompt));
+
+/**
+ * A later prompt for a new agent in a worktree (js/sentprompts.js); when it can't go, the line over the box says why.
+ * @param {Tab} tab
+ * @param {HTMLTextAreaElement} input
+ * @param {string} text
+ */
+async function submitToNewAgent(tab, input, text) {
+  if (isSendingAway(tab)) return;
+  await submitAway(tab, input, text, 'Pictures can’t go to a new agent. Take them out, or send them to the agent here.', async () => {
+    const { sent, problem } = await sendToNewAgent(tab, text, takesAlong(tab), typePrompt);
+    if (sent) wentAway(tab); else couldntGo(tab, problem);
+    return sent;
+  });
+  render(tab);
+}
+
+/**
+ * Sends the box's words to an agent elsewhere; they are back in the box when that fails.
+ * @param {Tab} tab
+ * @param {HTMLTextAreaElement} input
+ * @param {string} text
+ * @param {string} noPictures why pictures can't go
+ * @param {() => Promise<boolean>} send
+ */
+async function submitAway(tab, input, text, noPictures, send) {
   const c = compactOf(tab);
   if (!text || (c.el && shownPictures(c.el).length)) {
-    showToast({ text: 'Pictures can’t go with the first prompt into a new worktree. Send the words first, then the pictures.' }, input.ownerDocument);
+    showToast({ text: noPictures }, input.ownerDocument);
     return;
   }
   input.value = '';
   if (c.el) fitInput(input, find(c.el, FEED));
-  const sent = await sendToWorktree(tab, text, typePrompt);
+  const sent = await send();
   // Back in the box, before anything typed meanwhile.
   if (!sent) input.value = input.value ? `${text}\n${input.value}` : text;
 }
@@ -1027,13 +1074,14 @@ async function submitToWorktree(tab, input, text) {
  * they work, and queue it). Checked again before each part: the agent may have left, or asked something, meanwhile.
  * @param {Tab} tab
  * @param {string} typed
+ * @returns {Promise<boolean>} whether it went
  */
 async function typePrompt(tab, typed) {
   // The To do tasks it names get the note on how to read and finish them; the view shows the prompt without it.
   // Not on a paired computer: they are this one's tasks, which its agent can't read.
   const text = tab.virtual ? typed : withTasksNote(typed);
   // Pictures alone gone meanwhile (a Send pressed twice): no bare Enter.
-  if (!canSend(tab) || (!text && !pictureLine(tab))) return;
+  if (!canSend(tab) || (!text && !pictureLine(tab))) return false;
   // The prompt sits in the agent's input line until the agent takes it: words there, which the drawer opens for when
   // the user types them in the terminal. Not these: the drawer stays shut meanwhile (counted: prompts may overlap).
   const c = compactOf(tab);
@@ -1042,7 +1090,7 @@ async function typePrompt(tab, typed) {
   await beforeEnter(tab, true, true);
   if (!canEnter(tab, text)) {
     doneSending(tab);
-    return;
+    return false;
   }
   typeInChat(tab, '\r');
   c.sentAt = Date.now();
@@ -1051,6 +1099,7 @@ async function typePrompt(tab, typed) {
   linkTasks(tab, text);
   if (!tab.virtual) startPromptTasks(tab, text);
   doneWhenTaken(tab);
+  return true;
 }
 
 /**
@@ -1201,7 +1250,8 @@ function draw(tab) {
   if (tab.view) applyChatPalette(tab.view.el, style, state.settings.agents.chatColors);
   const feed = find(c.el, FEED);
   const following = isFollowing(feed);
-  const parts = c.lines.length || waitsForAnswer(tab) ? linesParts(c.lines, lineLinks(tab, c.lines, () => render(tab)), howDrawn(tab), c.made) : null;
+  const parts = c.lines.length || waitsForAnswer(tab)
+    ? withSentPrompts(tab, c.lines, linesParts(c.lines, lineLinks(tab, c.lines, () => render(tab)), howDrawn(tab), c.made), SENT_ASKS, howDrawn(tab)) : null;
   const rest = parts
     ? `${workersHtml(tab)}${setupHtml(tab)}${doneHtml(tab)}${workingHtml(tab)}${askedHtml(tab)}${stoppedNote(tab)}`
     : `${setupHtml(tab) || emptyHtml(tab)}${workersHtml(tab)}${doneHtml(tab)}${askedHtml(tab)}${stoppedNote(tab)}`;
@@ -2004,7 +2054,7 @@ function showSendOrStopFollowing(tab, el) {
  */
 function updateSendButton(tab, el) {
   const inTurn = chatAgent(tab)?.state === AGENT_STATE.working && !el.querySelector(CARD);
-  showSendOrStop(el, agentKind(chatKind(tab)).short, inTurn, shownPictures(el).length);
+  showSendOrStop(el, agentKind(chatKind(tab)).short, inTurn, shownPictures(el).length, goesAway(tab, hasPrompt(tab)));
 }
 
 /**
@@ -2076,6 +2126,7 @@ onHost(HOST.compactLines, m => {
   // Asked before the lines are taken in: they join the ones known.
   const stop = !m.reset && stoppedNow(c.lines, m.lines);
   takeLines(c, m);
+  if (tab.startedFrom) c.lines = ownChat(tab.startedFrom, c.session, c.lines);
   c.answered = true;
   if (c.lines.length) c.known = c.session;
   if (stop) stopped(tab);
@@ -2102,6 +2153,8 @@ on(EVENTS.chatAgent, apply);
 on(EVENTS.terminalOpened, apply);
 // Its workers changed (js/workers.js): their cards follow.
 on(EVENTS.workers, tab => { if (tab.compact?.el) render(tab); });
+// A prompt it sent to a new agent, or that agent, changed (js/sentprompts.js).
+on(EVENTS.sentPrompts, tab => { if (tab.compact?.el) render(tab); });
 on(EVENTS.settings, () => {
   for (const tab of state.tabs.values()) {
     const c = tab.compact;
@@ -2115,7 +2168,15 @@ on(EVENTS.settings, () => {
 // Their workspace shows, or they moved to one that does: the views that waited are drawn, before the next frame shows.
 on(EVENTS.layerShown, () => { for (const tab of state.tabs.values()) if (tab.compact?.waits) render(tab); });
 // Tiles or Focus: a new chat's prompt box asks in other words.
-on(EVENTS.workspaces, () => { for (const tab of state.tabs.values()) if (tab.compact?.fresh && tab.compact.el) updateComposer(tab, tab.compact.el); });
+// Where the next prompt goes follows the repository's branch and changes.
+on(EVENTS.workspaces, () => {
+  for (const tab of state.tabs.values()) {
+    const { el, fresh } = tab.compact ?? {};
+    if (!el) continue;
+    if (fresh || picksAway(tab)) updateComposer(tab, el);
+    else if (!el.hidden) showWorksIn(tab, el, hasPrompt(tab));
+  }
+});
 // A question asked, answered or put away: the Chats show it.
 watchQuestions(() => { for (const tab of state.tabs.values()) if (tab.compact?.el) render(tab); });
 // Termilly saw the agent's program start or stop (a session restored at start: Codex reports nothing before its first

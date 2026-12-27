@@ -5,15 +5,16 @@
 import { families } from './workerrules.js';
 
 /**
- * The terminal that started this one: a worker's starter, or the one whose agent opened it.
- * @param {{ worker?: { parent: string } | null, openedBy?: string | null }} t
+ * The terminal that started this one: a worker's starter, the one whose agent opened it, or the one whose chat sent it
+ * its prompt (js/sentprompts.js).
+ * @param {{ worker?: { parent: string } | null, openedBy?: string | null, startedFrom?: { parent: string } | null }} t
  */
-export const starterOf = t => t.worker?.parent ?? t.openedBy ?? null;
+export const starterOf = t => t.worker?.parent ?? t.openedBy ?? t.startedFrom?.parent ?? null;
 
 /**
  * The terminals nobody here started, each with all it started, and those started, under it. One in a window of its own
  * stands for none: going to it goes to that window, so what it started stands on its own.
- * @template {{ id: string, detached?: unknown, worker?: { parent: string } | null, openedBy?: string | null }} T
+ * @template {{ id: string, detached?: unknown, worker?: { parent: string } | null, openedBy?: string | null, startedFrom?: { parent: string } | null }} T
  * @param {T[]} tabs
  */
 export function startedFamilies(tabs) {
@@ -23,7 +24,7 @@ export function startedFamilies(tabs) {
 
 /**
  * The family a terminal is in, with the one it all started from first; none when it started nothing and nobody started it.
- * @template {{ id: string, detached?: unknown, worker?: { parent: string } | null, openedBy?: string | null }} T
+ * @template {{ id: string, detached?: unknown, worker?: { parent: string } | null, openedBy?: string | null, startedFrom?: { parent: string } | null }} T
  * @param {T[]} tabs
  * @param {string | null | undefined} id
  * @returns {T[]}
@@ -47,7 +48,7 @@ export function shownInFocus(tabs, focusId) {
 
 /**
  * Where the focus goes from a terminal that closes or hides in Focus: to the one that started it, while that's there.
- * @template {{ id: string, detached?: unknown, worker?: { parent: string } | null, openedBy?: string | null }} T
+ * @template {{ id: string, detached?: unknown, worker?: { parent: string } | null, openedBy?: string | null, startedFrom?: { parent: string } | null }} T
  * @param {T[]} tabs
  * @param {T} from
  * @returns {string | null}

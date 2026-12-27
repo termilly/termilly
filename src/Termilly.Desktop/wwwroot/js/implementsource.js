@@ -14,6 +14,7 @@ import { GETS } from './todoplan.js';
 import { listFor } from './issueimplement.js';
 import { folderName } from './statusgit.js';
 import { isOpen } from './teamstartentry.js';
+import { STATE_WORD } from './statewords.js';
 
 /** @typedef {import('./todo.js').ListRef} ListRef */
 /** @typedef {import('./github.js').Issue} Issue */
@@ -114,7 +115,7 @@ export function sourceOfIssues(issues, ctx) {
   const linked = (/** @type {{ number: number }} */ issue) => findIssueTask(ctx.repo, issue.number)?.task;
   const why = (/** @type {IssueRow | Issue} */ issue) => {
     const task = linked(issue);
-    return isOpen(issue) ? (task ? cantStart(task) : '') : 'Closed';
+    return isOpen(issue) ? (task ? cantStart(task) : '') : STATE_WORD.closed;
   };
   const open = many ? issues.filter(issue => !why(issue)) : issues;
   const comments = open.reduce((n, issue) => n + (Array.isArray(issue.comments) ? issue.comments.length : issue.comments), 0);

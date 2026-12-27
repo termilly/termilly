@@ -340,6 +340,8 @@ interface AgentSettings {
   branchNames: string | null;
   /** How many worktrees agents may work in at once; 0: no limit. */
   worktreeLimit: number;
+  /** What happens once a prompt went to a new agent (SettingValues.AfterSending): as last picked in the prompt box's menu. */
+  afterSending: string;
   mergeRemovesWorktree: boolean | null;
   mergeDeletesBranch: boolean | null;
   /** What Merge and close on the done card leaves, Keep removing the worktree too (Merge keeps it all), and a merge picked in the pull request dialog (SettingValues.AfterMerge); null in a file from before it. */

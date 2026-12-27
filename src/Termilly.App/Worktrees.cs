@@ -102,8 +102,30 @@ internal sealed partial class Worktrees(LocalGit git)
         return System.IO.Path.Combine(System.IO.Path.GetDirectoryName(root) ?? root, System.IO.Path.GetFileName(root) + WorktreesSuffix, branch.Replace('/', '-'));
     }
 
-    /// <summary>Creates the branch (from what the repository has checked out) and its worktree, and copies the included files.</summary>
-    public WorktreeInfo Create(string folder, string typedBranch, string? start = null)
+    /// <summary>
+    /// Creates the branch (from what the repository has checked out) and its worktree, and copies the included files, and
+    /// those not committed in <paramref name="changesFrom"/> when one is given. When these can't be copied, the worktree goes again.
+    /// </summary>
+    public WorktreeInfo Create(string folder, string typedBranch, string? start = null, string? changesFrom = null)
+    {
+        var made = CreateFrom(folder, typedBranch, start);
+        if (string.IsNullOrEmpty(changesFrom))
+        {
+            return made;
+        }
+        try
+        {
+            UncommittedFiles.Copy(git, changesFrom, made.Path);
+            return made;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Remove(made.Repo, made.Path, made.Branch, deleteBranch: true, force: true);
+            throw new IOException($"The uncommitted files couldn't be copied: {e.Message}", e);
+        }
+    }
+
+    private WorktreeInfo CreateFrom(string folder, string typedBranch, string? start)
     {
         var repo = git.Text(folder, GitCommands.RevParse, GitCommands.Options.ShowTopLevel).Replace('/', Separator);
         var branch = BranchName(typedBranch);

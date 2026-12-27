@@ -28,6 +28,7 @@ const STOPS = 'stops';
 
 export const COMPOSER_HTML = `
   <div class="cv-composer">
+    <div class="cv-goes" hidden></div>
     <div class="cv-pics" hidden></div>
     <textarea class="cv-input" rows="1" spellcheck="false"></textarea>
     <div class="cv-row">
@@ -61,8 +62,9 @@ export const stopsNow = (text, working, pictures = 0) => working && !text.trim()
  * @param {string} name the agent's short name
  * @param {boolean} working
  * @param {number} [pictures] how many pictures wait to go with the text
+ * @param {boolean} [away] whether the text goes to a new agent (js/nextprompt.js), which doesn't wait for this one
  */
-export function showSendOrStop(el, name, working, pictures = 0) {
+export function showSendOrStop(el, name, working, pictures = 0, away = false) {
   const input = /** @type {HTMLTextAreaElement} */ (find(el, INPUT));
   const button = find(el, SEND_BUTTON);
   const stops = stopsNow(input.value, working, pictures);
@@ -71,7 +73,7 @@ export function showSendOrStop(el, name, working, pictures = 0) {
   const queued = find(el, '.cv-queued');
   const text = `Sends when ${name} finishes`;
   if (queued.textContent !== text) queued.textContent = text; // written again, the page would be laid out again
-  queued.hidden = !working || stops;
+  queued.hidden = !working || stops || away;
 }
 
 /**

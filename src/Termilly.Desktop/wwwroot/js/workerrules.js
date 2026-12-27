@@ -277,9 +277,13 @@ export function families(tabs, starterOf = t => t.worker?.parent) {
  */
 export const nested = tabs => families(tabs).flatMap(f => [{ tab: f.tab, child: false }, ...f.workers.map(w => ({ tab: w, child: true }))]);
 
+/** The agent a terminal comes under in the list: the one that started it as a worker, or whose chat sent it its prompt.
+ * @param {{ worker?: { parent: string } | null, startedFrom?: { parent: string } | null }} t */
+export const childOf = t => t.worker?.parent ?? t.startedFrom?.parent;
+
 /**
  * What a folded agent's row says of its workers: how many (a worker's reviewer isn't one), and whether one waits on
  * the user.
- * @param {{ worker?: { state: string, toCard?: boolean } | null }[]} workers
+ * @param {{ worker?: { state: string, toCard?: boolean } | null, agent?: { state: string } | null }[]} workers
  */
-export const foldOf = workers => ({ count: workers.filter(w => !w.worker?.toCard).length, needsYou: workers.some(w => w.worker?.state === WORKER_STATE.needsYou) });
+export const foldOf = workers => ({ count: workers.filter(w => !w.worker?.toCard).length, needsYou: workers.some(w => (w.worker ? w.worker.state === WORKER_STATE.needsYou : w.agent?.state === AGENT_STATE.needsInput)) });

@@ -574,6 +574,8 @@ internal sealed record AgentSettings
     public string? BranchNames { get; init; }
     /// <summary>How many worktrees agents may work in at once; 0: no limit.</summary>
     public int WorktreeLimit { get; init; } = SettingValues.AgentWorktreeLimit.Default;
+    /// <summary>What happens once a prompt went to a new agent (SettingValues.AfterSending): as last picked in the prompt box's menu.</summary>
+    public string AfterSending { get; init; } = SettingValues.AfterSending.Default;
     /// <summary>The switches there were before <see cref="AfterMerge"/>: read once into it, then not written again.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public bool? MergeRemovesWorktree { get; init; }
@@ -643,6 +645,7 @@ internal sealed record AgentSettings
         TaskView = SettingChecks.OneOf(TaskView, SettingValues.TaskView.All, SettingValues.TaskView.Default),
         BranchNames = SettingChecks.Trimmed(BranchNames) is { Length: > 0 and <= MaxBranchNames } names && names.Contains(SettingValues.AgentBranchNames.Task, StringComparison.Ordinal) ? names : null,
         WorktreeLimit = SettingChecks.OneOf(WorktreeLimit, SettingValues.AgentWorktreeLimit.All, SettingValues.AgentWorktreeLimit.Default),
+        AfterSending = SettingChecks.OneOf(AfterSending, SettingValues.AfterSending.All, SettingValues.AfterSending.Default),
         AfterMerge = SettingChecks.OneOf(AfterMerge ?? OldAfterMerge, SettingValues.AfterMerge.All, SettingValues.AfterMerge.Default),
         MergeRemovesWorktree = null,
         MergeDeletesBranch = null,

@@ -10,6 +10,9 @@ import { CHEVRON_DOWN } from './popups.js';
 import { agentKind } from './agentkinds.js';
 import { foldOf, workerLine } from './workerrules.js';
 
+/** What a fold row calls what it folds: an agent's workers, or, with an agent a chat's prompt opened among them, its agents. */
+const WORKER_WORDS = Object.freeze({ word: 'worker', its: 'its workers', needs: 'A worker needs you' });
+const STARTED_WORDS = Object.freeze({ word: 'agent', its: 'its agents', needs: 'An agent needs you' });
 /** What a fold row says it folds: the agent's terminal. */
 const FOLD = 'data-worker-fold';
 
@@ -25,9 +28,9 @@ export function familyHtml({ tab, workers }, rowHtml) {
   // Only a reviewer for its done card (Review first): no workers to fold, but the reviewer stays under it.
   if (!count) return `${rowHtml(tab, false)}${tree}`;
   const folded = !!tab.workersFolded;
-  const word = `${count} worker${count === 1 ? '' : 's'}`;
-  const fold = `<button class="worker-fold${folded ? ' folded' : ''}" ${FOLD}="${escapeHtml(tab.id)}" aria-expanded="${!folded}" title="${folded ? 'Show' : 'Hide'} its workers">`
-    + `${CHEVRON_DOWN}<span>${word}</span>${folded && needsYou ? '<span class="worker-fold-need" title="A worker needs you"></span>' : ''}</button>`;
+  const { word, its, needs } = workers.some(w => !w.worker) ? STARTED_WORDS : WORKER_WORDS;
+  const fold = `<button class="worker-fold${folded ? ' folded' : ''}" ${FOLD}="${escapeHtml(tab.id)}" aria-expanded="${!folded}" title="${folded ? 'Show' : 'Hide'} ${its}">`
+    + `${CHEVRON_DOWN}<span>${count} ${word}${count === 1 ? '' : 's'}</span>${folded && needsYou ? `<span class="worker-fold-need" title="${needs}"></span>` : ''}</button>`;
   return `${rowHtml(tab, false)}${fold}${folded ? '' : tree}`;
 }
 

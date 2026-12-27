@@ -88,6 +88,61 @@ public sealed class WorktreeTests : IDisposable
     }
 
     [Fact]
+    public void Uncommitted_files_come_along_when_asked_and_stay_where_they_are()
+    {
+        File.WriteAllText(Path.Combine(Repo, "old name.md"), "same words in it");
+        File.WriteAllText(Path.Combine(Repo, "gone.md"), "bye");
+        TestServices.Git.Text(Repo, "add", ".");
+        TestServices.Git.Text(Repo, "commit", "-q", "-m", "second");
+        File.WriteAllText(Path.Combine(Repo, "readme.md"), "changed");
+        File.Delete(Path.Combine(Repo, "gone.md"));
+        TestServices.Git.Text(Repo, "mv", "old name.md", "new name.md");
+        Directory.CreateDirectory(Path.Combine(Repo, "src", "deep"));
+        File.WriteAllText(Path.Combine(Repo, "src", "deep", "žuto.cs"), "new");
+        var before = TestServices.Git.Text(Repo, "status", "--porcelain");
+
+        var without = TestServices.Worktrees.Create(Repo, "without", "main");
+        Assert.Equal("", TestServices.Git.Text(without.Path, "status", "--porcelain"));
+
+        // Asked from a folder inside it: the whole repository's come.
+        var with = TestServices.Worktrees.Create(Repo, "with", "main", Path.Combine(Repo, "config"));
+        Assert.Equal("changed", File.ReadAllText(Path.Combine(with.Path, "readme.md")));
+        Assert.Equal("new", File.ReadAllText(Path.Combine(with.Path, "src", "deep", "žuto.cs")));
+        Assert.Equal("same words in it", File.ReadAllText(Path.Combine(with.Path, "new name.md")));
+        Assert.False(File.Exists(Path.Combine(with.Path, "old name.md")));
+        Assert.False(File.Exists(Path.Combine(with.Path, "gone.md")));
+        Assert.Equal(before, TestServices.Git.Text(Repo, "status", "--porcelain"));
+    }
+
+    [Fact]
+    public void Uncommitted_files_come_along_when_a_folder_took_a_files_place_or_a_file_a_folders()
+    {
+        File.WriteAllText(Path.Combine(Repo, "tools"), "a file");
+        Directory.CreateDirectory(Path.Combine(Repo, "lib"));
+        File.WriteAllText(Path.Combine(Repo, "lib", "a.cs"), "a");
+        TestServices.Git.Text(Repo, "add", ".");
+        TestServices.Git.Text(Repo, "commit", "-q", "-m", "second");
+        File.Delete(Path.Combine(Repo, "tools"));
+        Directory.CreateDirectory(Path.Combine(Repo, "tools"));
+        File.WriteAllText(Path.Combine(Repo, "tools", "b.cs"), "b");
+        Directory.Delete(Path.Combine(Repo, "lib"), recursive: true);
+        File.WriteAllText(Path.Combine(Repo, "lib"), "a file now");
+
+        var made = TestServices.Worktrees.Create(Repo, "swapped", "main", Repo);
+
+        Assert.Equal("b", File.ReadAllText(Path.Combine(made.Path, "tools", "b.cs")));
+        Assert.Equal("a file now", File.ReadAllText(Path.Combine(made.Path, "lib")));
+    }
+
+    [Fact]
+    public void A_worktree_goes_again_when_the_uncommitted_files_cant_come()
+    {
+        Assert.Throws<IOException>(() => TestServices.Worktrees.Create(Repo, "half", "main", _root));
+        Assert.False(Directory.Exists(Path.Combine(_root, "app.worktrees")));
+        Assert.DoesNotContain("half", TestServices.Git.Text(Repo, "branch", "--format=%(refname:short)"));
+    }
+
+    [Fact]
     public void A_folder_outside_a_repository_says_so() =>
         Assert.Throws<IOException>(() => TestServices.Worktrees.Create(_root, "x"));
 }

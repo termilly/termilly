@@ -36,6 +36,7 @@ import { MINUTE_MS } from './util.js';
  * @property {string} icon its badge (PROFILE_ICON; ui.js draws its mark)
  * @property {string} program the command that starts it, which is its program's name too
  * @property {((session: string) => string) | null} resume what resumes one of its sessions; null when it can't
+ * @property {((session: string) => string) | null} fork what starts a new session, in any folder, that knows all of one so far; null when it can't
  * @property {string | null} exit what ends its session, typed at its prompt
  * @property {boolean} hookAtStart whether its hooks report in as it starts (Claude Code's SessionStart), so a resumed
  *   session is back when they do; Codex's first hook waits for a prompt, so its input line says it instead
@@ -91,7 +92,7 @@ const INTERRUPT = Object.freeze({
 
 /** What an agent has when nothing more is written for it: its badge and its name. */
 const BASICS = Object.freeze({
-  resume: null, exit: null, hookAtStart: false, inputMark: null, promptBox: null, enterAfterQuiet: false, interrupt: INTERRUPT.esc, status: null,
+  resume: null, fork: null, exit: null, hookAtStart: false, inputMark: null, promptBox: null, enterAfterQuiet: false, interrupt: INTERRUPT.esc, status: null,
   usage: null, limits: null, compact: false, suggestsPrompts: false, reprintsOnResize: false, setsColors: false, fills: [], unattended: false, allowsAll: false, drawsOnResume: false, restartsAfterUpdate: false, permissionModes: false, asksUnattended: false, takesPrompt: false, renumbersPictures: false, spacesPictures: false,
   panelsUnderRule: false, listsCommands: false, asksOnScreen: false, asksInDialog: false, asksToSwitchModel: false,
 });
@@ -100,7 +101,7 @@ const BASICS = Object.freeze({
 export const AGENTS = Object.freeze({
   [AGENT_KIND.claude]: {
     name: AGENT_KIND.claudeName, short: 'Claude', icon: PROFILE_ICON.claude, program: AGENT_KIND.claude,
-    resume: session => `claude --resume ${session}`, exit: '/exit', hookAtStart: true, inputMark: null, promptBox: { marks: CLAUDE_PROMPT_BOX.marks, drawn: new RegExp(CLAUDE_PROMPT_BOX.drawn) }, enterAfterQuiet: false,
+    resume: session => `claude --resume ${session}`, fork: session => `claude --resume ${session} --fork-session`, exit: '/exit', hookAtStart: true, inputMark: null, promptBox: { marks: CLAUDE_PROMPT_BOX.marks, drawn: new RegExp(CLAUDE_PROMPT_BOX.drawn) }, enterAfterQuiet: false,
     interrupt: INTERRUPT.esc, status: null,
     usage: { setting: 'claudeUsage', statusLine: true, cacheWritten: true, turns: 'Replies' },
     // A refresh takes a tiny Haiku prompt, so not often.
@@ -113,7 +114,8 @@ export const AGENTS = Object.freeze({
   [AGENT_KIND.codex]: {
     readyAtInput: true,
     name: AGENT_KIND.codexName, short: AGENT_KIND.codexName, icon: PROFILE_ICON.codex, program: AGENT_KIND.codex,
-    resume: session => `codex resume ${session}`, exit: '/exit', hookAtStart: false, inputMark: '\u203a', promptBox: null, enterAfterQuiet: true,
+    // Its folder said, or it asks whether to work in the first one's.
+    resume: session => `codex resume ${session}`, fork: session => `codex fork -C . ${session}`, exit: '/exit', hookAtStart: false, inputMark: '\u203a', promptBox: null, enterAfterQuiet: true,
     interrupt: INTERRUPT.esc, status: null,
     usage: { setting: 'codexUsage', statusLine: false, cacheWritten: false, turns: 'Requests' },
     limits: { command: '/status', maxAgeMs: 5 * MINUTE_MS, byAccount: false, plans: '' },

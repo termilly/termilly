@@ -291,6 +291,29 @@ interface WorkerInfo {
   gone?: boolean;
 }
 
+/** A prompt of a chat's that opened a new agent in a worktree (js/sentprompts.js). */
+interface SentPrompt {
+  /** The new agent's terminal, and what is kept of it for once that's closed: its name, branch and conversation. */
+  id: string;
+  prompt: string;
+  at: number;
+  /** One of AGENT_KIND. */
+  agent: string;
+  name: string;
+  branch: string;
+  session?: string;
+  /** Its worktree's folder, where that conversation goes on. */
+  folder?: string;
+  /** The branch it started from, and what it was given to know. */
+  base?: string;
+  knows?: string;
+  /** It never got the prompt. */
+  failed?: boolean;
+  /** Its work was merged from its done card, and whether the agent here was told. */
+  merged?: { commit: string, base: string, commits: number };
+  told?: boolean;
+}
+
 interface Tab {
   id: string;
   /** The workspace it's in. */
@@ -339,6 +362,10 @@ interface Tab {
   agentRead?: boolean;
   /** The terminal whose agent or script opened this one (the API's open): it may read it and type into it (js/together.js). */
   openedBy?: string;
+  /** The chat whose prompt opened this terminal (js/sentprompts.js): its terminal, name and branch then, when this one's own chat starts, and what it was given to know. Its agent has no say over this one. */
+  startedFrom?: { parent: string, name: string, branch: string, at: number, knows: string, session?: string };
+  /** The prompts of its chat that went to new agents, oldest first (js/sentprompts.js). */
+  sentPrompts?: SentPrompt[];
   /** Whether agents may type into it (js/together.js). */
   agentType?: boolean;
   /** The paired device that opened or closed it, for the trace here (js/phonemanage.js). */

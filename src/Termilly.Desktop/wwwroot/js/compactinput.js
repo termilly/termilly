@@ -66,8 +66,9 @@ const COMMANDS = Object.freeze({
  *   word: { kind: string, start: number } | null, timer: number, asked: number, leftTodo: boolean,
  *   history: ReturnType<typeof promptHistory>, recalling: boolean }} InputState
  * @typedef {{ submit: () => void, passKey: (data: string) => void, agent: () => string | null, folder: () => string | null,
- *   cardKey: (e: KeyboardEvent) => boolean, suggestion: () => string | null, hasPictures: () => boolean,
+ *   backHere?: () => boolean, cardKey: (e: KeyboardEvent) => boolean, suggestion: () => string | null, hasPictures: () => boolean,
  *   prompts: () => string[], ownScreen: () => boolean, listsCommands: () => boolean, openCommands: () => void }} InputHooks
+ *   backHere: the next prompt goes to the agent here again (js/nextprompt.js), false when it did already;
  *   prompts: the prompts sent so far, oldest first; ownScreen: whether the agent's own screen shows (a menu, a panel);
  *   listsCommands: whether the agent's "/" commands are screens of its own (agentkinds.js); openCommands: shows them
  */
@@ -115,6 +116,11 @@ function onKey(s, e, hooks) {
   const empty = !s.input.value && !hooks.hasPictures();
   // A question waiting on its card takes the keys of an empty box: its choices, by arrows, Enter or number.
   if (empty && hooks.cardKey(e)) {
+    e.preventDefault();
+    return;
+  }
+  // The next prompt was to go to a new agent: Esc brings it back here, and the agent at work isn't stopped.
+  if (empty && e.key === 'Escape' && hooks.backHere?.()) {
     e.preventDefault();
     return;
   }

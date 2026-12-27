@@ -97,6 +97,7 @@ const openChat = chatOpener({
   resume: resumeChat,
   arrive: arriveAt,
 });
+on(EVENTS.openChat, openChat);
 const replies = inboxReplies({
   note: key => allNotes().notes.find(n => n.key === key), copy: text => systemClipboard().writeText(text), openChat, changed: () => draw(),
   askFirst: n => !getSetting(RESTORE_ON_CLICK_SETTING) && !chatTabOf(n, state.tabs.values()),

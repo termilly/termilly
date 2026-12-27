@@ -10,6 +10,7 @@ import { confirmDialog } from './dialogs.js';
 import { updateSettings } from './preferences.js';
 import { AGENT_STATE, HOOK_EVENT, SETTING_VALUES } from './constants.js';
 import { agentKind } from './agentkinds.js';
+import { STATE_WORD } from './statewords.js';
 
 /**
  * The parts of an agent event (Host_agent) the activity line reads.
@@ -80,7 +81,7 @@ export const toolName = tool => tool.replace(/^mcp__([^_]+)__/, '$1: ');
 export function activityLine(m) {
   if (m.state === AGENT_STATE.needsInput) return firstLine(m.message) || (m.tool ? `Allow ${m.tool}?` : 'Needs you');
   if (m.state === AGENT_STATE.error) return `Stopped: ${firstLine(m.reason ?? m.message) || 'an error'}`;
-  if (m.state === AGENT_STATE.done) return firstLine(m.message) ? `Done: ${firstLine(m.message)}` : 'Done';
+  if (m.state === AGENT_STATE.done) return firstLine(m.message) ? `Done: ${firstLine(m.message)}` : STATE_WORD.done;
   if (m.event === HOOK_EVENT.userPromptSubmit) return 'Thinking…';
   if (m.event === HOOK_EVENT.preToolUse && m.tool) return (TOOLS[m.tool] ?? (() => `Using ${toolName(/** @type {string} */ (m.tool))}`))(m.target);
   if (m.event === HOOK_EVENT.preCompact) return 'Compacting the conversation';

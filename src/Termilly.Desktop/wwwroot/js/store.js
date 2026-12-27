@@ -373,6 +373,10 @@ export const EVENTS = Object.freeze({
   teams: 'teams',
   /** An agent's workers changed (js/workers.js): the terminal of the agent that started them. */
   workers: 'workers',
+  /** A chat's prompts sent to new agents changed (js/sentprompts.js): the chat's terminal. */
+  sentPrompts: 'sentPrompts',
+  /** An agent's chat is asked for, open or closed (a js/inbox.js Note's fields): js/inboxpanel.js goes there or brings it back. */
+  openChat: 'openChat',
   /** The saved goals came or changed (js/savedgoals.js). */
   savedGoals: 'savedGoals',
   /** A team member's terminal was gone to (a notification, the palette, a click): its run's page shows it (js/teampage.js). */
@@ -1118,10 +1122,10 @@ function serialize() {
     workspaces: state.workspaces.filter(w => !w.tmux).map(({ id, name, color, cwd, agentsWorkIn, worktreesFrom, reviewWorkers, setAside, focusId, root, note, tasks, tasksRev, snippets, collapsed, view, copyTo, background }) => ({ id, name, color, cwd, agentsWorkIn, worktreesFrom: worktreesFrom || undefined, reviewWorkers: reviewWorkers || undefined, setAside: setAside?.length ? setAside : undefined, focusId, tasks, tasksRev, root: withoutPreview(root), note, snippets, collapsed: collapsed || undefined, view, copyTo, background })),
     // A team member's terminal isn't saved: its run opens it again, resuming its session (Teams/TeamEngine.cs).
     tabs: [...state.tabs.values()].filter(t => !t.virtual && !t.team).map(t => {
-      const { id, wsId, profile, name, tags, noHistory, startCwd, env, startCommand, worktree, note, tasks, tasksRev, agentRead, agentType, openedBy, agentSessions, promptsClearedAt, stepsClearedAt, compactView, setAside, lineTimes, lineNumbers, alwaysNotify, allowEverything, taskNames, taskNameOff } = t;
+      const { id, wsId, profile, name, tags, noHistory, startCwd, env, startCommand, worktree, note, tasks, tasksRev, agentRead, agentType, openedBy, startedFrom, sentPrompts, agentSessions, promptsClearedAt, stepsClearedAt, compactView, setAside, lineTimes, lineNumbers, alwaysNotify, allowEverything, taskNames, taskNameOff } = t;
       // In a window of its own: it opens in one again after a restart, where it was (windowPlaces).
       const windowed = t.detached || t.windowed || undefined;
-      return { id, wsId, profile, name, tags, noHistory, startCwd, env, startCommand, worktree, note, tasks, tasksRev, agentRead, agentType, openedBy, agentSessions, promptsClearedAt: promptsClearedAt || undefined, stepsClearedAt: stepsClearedAt && Object.keys(stepsClearedAt).length ? stepsClearedAt : undefined, lastCwd: lastFolderOf(t) ?? undefined, windowed, compactView, setAside: setAside ?? (t.peeked ? Date.now() : undefined), lineTimes, lineNumbers, alwaysNotify, allowEverything, taskNames: taskNames?.length ? taskNames.map(t => ({ session: t.session, name: t.name })) : undefined, taskNameOff };
+      return { id, wsId, profile, name, tags, noHistory, startCwd, env, startCommand, worktree, note, tasks, tasksRev, agentRead, agentType, openedBy, startedFrom, sentPrompts, agentSessions, promptsClearedAt: promptsClearedAt || undefined, stepsClearedAt: stepsClearedAt && Object.keys(stepsClearedAt).length ? stepsClearedAt : undefined, lastCwd: lastFolderOf(t) ?? undefined, windowed, compactView, setAside: setAside ?? (t.peeked ? Date.now() : undefined), lineTimes, lineNumbers, alwaysNotify, allowEverything, taskNames: taskNames?.length ? taskNames.map(t => ({ session: t.session, name: t.name })) : undefined, taskNameOff };
     }),
   };
 }

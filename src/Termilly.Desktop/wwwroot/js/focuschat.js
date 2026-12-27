@@ -13,6 +13,7 @@ import { ownPrompts } from './chatprompts.js';
 import { clockOf } from './compactlines.js';
 import { typedByTermilly } from './typedbytermilly.js';
 import { withoutTasksNote } from './todomention.js';
+import { withoutMergedNote } from './nextpromptrules.js';
 import { changeWhat, LIST_LIMIT } from './changes.js';
 import { showChange } from './preview.js';
 import { subHtml } from './emptyworkspace.js';
@@ -56,7 +57,7 @@ const nameHtml = name => `<span class="beside-name">${escapeHtml(name)}</span>`;
 /** @param {Beside} beside */
 function promptsHtml(beside) {
   return listHtml('Your prompts', beside.prompts.map(({ line, at }, i) => {
-    const text = withoutTasksNote(line.text);
+    const text = withoutMergedNote(withoutTasksNote(line.text));
     return `<button class="beside-row${i === beside.at ? ` ${READING}` : ''}" ${PROMPT}="${at}" title="${escapeHtml(text.slice(0, TITLE_CHARS))}">${nameHtml(text.replace(/\s+/g, ' ').trim())}`
       + `${line.at == null ? '' : `<small>${escapeHtml(clockOf(line.at))}</small>`}</button>`;
   }));
