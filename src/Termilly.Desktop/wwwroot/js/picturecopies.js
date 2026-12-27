@@ -6,13 +6,14 @@
 /** A picture's bytes, or null when they couldn't be read. @typedef {Blob | null | Promise<Blob | null>} Copy */
 /**
  * A picture asked for that hasn't shown in the line yet: before: the numbers there when it was; waiting: whether the
- * box still waits for it.
- * @typedef {{ copy: Copy, before: ReadonlySet<number>, at: number, waiting: boolean }} Expected
+ * box still waits for it; batch: shared by those asked for while another was awaited, as the agent doesn't say which
+ * of them a mark is.
+ * @typedef {{ copy: Copy, before: ReadonlySet<number>, at: number, waiting: boolean, batch: object }} Expected
  */
 
 export class PictureCopies {
   #now;
-  /** @type {Map<number, { copy: Copy, at: number }>} */
+  /** @type {Map<number, { copy: Copy, at: number, batch?: object }>} */
   #kept = new Map();
   /** @type {Expected[]} */
   #coming = [];
@@ -32,7 +33,7 @@ export class PictureCopies {
     for (const n of this.#kept.keys()) if (!shown.includes(n)) this.#kept.delete(n);
     // An empty line starts anew: what never came is of no more use.
     if (!shown.length) this.#coming = this.#coming.filter(c => c.waiting);
-    const expected = { copy, before: new Set(shown), at: this.#now(), waiting: true };
+    const expected = { copy, before: new Set(shown), at: this.#now(), waiting: true, batch: this.#coming.find(c => c.waiting)?.batch ?? {} };
     this.#coming.push(expected);
     return expected;
   }
@@ -46,9 +47,25 @@ export class PictureCopies {
     }
   }
 
-  /** A picture asked for didn't come. @param {Expected} expected */
+  /** Whether a picture asked for has its number. @param {Expected} expected */
+  came(expected) {
+    return !this.#coming.includes(expected);
+  }
+
+  /**
+   * A picture asked for didn't come. Which one of its batch that was isn't known, so none of their copies is trusted.
+   * @param {Expected} expected
+   */
   missed(expected) {
     this.#coming = this.#coming.filter(c => c !== expected);
+    for (const c of this.#coming) if (c.batch === expected.batch) c.copy = null;
+    for (const [n, kept] of this.#kept) if (kept.batch === expected.batch) this.#kept.delete(n);
+  }
+
+  /** The numbers may change unseen: no copy is trusted any more. */
+  doubt() {
+    this.#kept.clear();
+    for (const c of this.#coming) c.copy = null;
   }
 
   /** Whether a picture asked for may still show in the line. */
@@ -67,8 +84,9 @@ export class PictureCopies {
    * @param {boolean} renumbers whether the agent numbers the later ones again (Codex)
    */
   removed(number, renumbers) {
-    const left = [...this.#kept].filter(([n]) => n !== number);
-    this.#kept = new Map(left.map(([n, kept]) => [renumbers && n > number ? n - 1 : n, kept]));
+    const now = (/** @type {number} */ n) => (renumbers && n > number ? n - 1 : n);
+    this.#kept = new Map([...this.#kept].filter(([n]) => n !== number).map(([n, kept]) => [now(n), kept]));
+    for (const c of this.#coming) c.before = new Set([...c.before].filter(n => n !== number).map(now));
   }
 
   /** The pictures went with a prompt. */

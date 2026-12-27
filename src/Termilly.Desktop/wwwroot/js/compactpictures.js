@@ -171,9 +171,12 @@ async function pastePicture(h, copy) {
   const copies = pictureCopies(h.el);
   const expected = copies.expect(copy, before);
   h.type(PICTURE_KEY);
-  const came = await lineShows(h, () => picturesOf(h.line() ?? '').length > before.length, PASTE_WITHIN_MS);
+  const came = await lineShows(h, () => {
+    copies.settle(picturesOf(h.line() ?? ''));
+    return copies.came(expected);
+  }, PASTE_WITHIN_MS);
   expected.waiting = false;
-  if (came) return copies.settle(picturesOf(h.line() ?? ''));
+  if (came) return;
   copies.missed(expected);
   note(h, NONE_CAME);
 }
@@ -206,6 +209,8 @@ async function removePicture(h, picture) {
   showPictures(h.el, picturesOf(h.line() ?? ''));
   if (h.el.ownerDocument.activeElement?.closest(GLYPH) || h.el.ownerDocument.activeElement === h.el.ownerDocument.body) h.input.focus();
   if (!gone) {
+    // It may still go, and the agent then numbers the others again.
+    pictureCopies(h.el).doubt();
     note(h, NOT_REMOVED);
     return;
   }

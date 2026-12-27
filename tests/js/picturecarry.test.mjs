@@ -76,7 +76,7 @@ test('one that never came leaves no doubt about the others: they are missing, ne
   copies.settle([1]);
   assert.deepEqual((await copies.of([1], 0)).missing, [1]);
   copies.missed(first);
-  first.waiting = false;
+  assert.deepEqual((await copies.of([1], 0)).missing, [1]);
 });
 
 test('a removed picture’s copy goes, and Codex’s later ones move down a number', async () => {
@@ -177,4 +177,30 @@ test('pictures that leave the line too late are named by their files in the text
   const taken = await taking;
   assert.match(taken.problem ?? '', /in time/);
   assert.equal(await taken.putBack(''), '"C:\\Temp\\a.png"');
+});
+
+test('of two pasted at once each is awaited, and when only one comes neither copy is trusted', async () => {
+  const copies = new PictureCopies(() => 5);
+  const a = copies.expect(picture('a'), []);
+  const b = copies.expect(picture('b'), []);
+  copies.settle([1]);
+  assert.deepEqual([copies.came(a), copies.came(b), copies.arriving], [true, false, true]);
+  copies.missed(b);
+  assert.deepEqual((await copies.of([1], 0)).missing, [1]);
+});
+
+test('a picture that comes while an earlier one is removed gets its number', async () => {
+  const copies = copiesOf([[1, picture('a')]]);
+  const b = picture('b');
+  const asked = copies.expect(b, [1]);
+  copies.removed(1, true);
+  copies.settle([1]);
+  assert.equal(copies.came(asked), true);
+  assert.equal((await copies.of([1], 0)).pictures.get(1), b);
+});
+
+test('after a removal that may still happen no copy is trusted', async () => {
+  const copies = copiesOf([[1, picture('a')], [2, picture('b')]]);
+  copies.doubt();
+  assert.deepEqual((await copies.of([1], 0)).missing, [1]);
 });

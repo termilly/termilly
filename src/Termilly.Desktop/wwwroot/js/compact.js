@@ -1072,7 +1072,8 @@ async function submitToNewAgent(tab, input, text) {
  */
 async function submitAway(tab, input, text, remove, send) {
   const c = compactOf(tab);
-  const numbers = c.el ? shownPictures(c.el) : [];
+  // As the agent's line has them now: the glyphs are drawn a moment later.
+  const numbers = picturesOf(pictureLine(tab) ?? '');
   input.value = '';
   if (c.el) fitInput(input, find(c.el, FEED));
   // Back in the box, before anything typed meanwhile.
