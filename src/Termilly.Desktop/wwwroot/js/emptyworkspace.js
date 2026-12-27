@@ -13,6 +13,7 @@ import { repoOf, DETACHED_LABEL } from './gitstatus.js';
 import { computerOffer, openThere } from './remotepc.js';
 import { openWorkspaceMenu } from './sidebar.js';
 import { TEAM_ICON } from './teamviews.js';
+import { USER_FOLDER } from './newworkspacerules.js';
 import { byId, targetOf, WORKSPACE_ID } from './dom.js';
 import { worktreesOn, worktreeSwitchOffered, startBranchOffered, startBranchName, setWorktreesOn, openStartBranchList, FROM_LABEL } from './workspaceworktrees.js';
 
@@ -77,14 +78,18 @@ function computerRows(pcId, wsId) {
 /** The parts of the line under the name that are known, one after another. @param {(string | null | undefined)[]} parts */
 const subLine = parts => parts.filter(Boolean).map(s => escapeHtml(/** @type {string} */ (s))).join(' · ');
 
-/** The line under the name: the folder and the branch it's on, or its folder on the computer. @param {Workspace} ws */
+/**
+ * The line under the name: the folder its terminals open in (the user's own when it has none) and the branch it's on, or
+ * its folder on the computer.
+ * @param {Workspace} ws
+ */
 export function subHtml(ws) {
   if (ws.remote) {
     const offer = computerOffer(ws.remote, ws.remoteWs);
-    return subLine([offer.folder, `On ${offer.name}`]);
+    return subLine([offer.folder ?? (offer.why ? null : USER_FOLDER), `On ${offer.name}`]);
   }
   const repo = repoOf(ws.cwd);
-  return subLine([ws.cwd, repo ? (repo.detached ? DETACHED_LABEL : repo.branch) : null]);
+  return subLine([ws.cwd ?? USER_FOLDER, repo ? (repo.detached ? DETACHED_LABEL : repo.branch) : null]);
 }
 
 /**
