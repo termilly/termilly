@@ -128,11 +128,11 @@ const quickButtons = kinds => kinds.map(kind => ({ kind }));
  */
 /**
  * To do's panel: open or closed, the list it shows, where it docks, and the SSH hosts' tasks by profile (js/todo.js).
- * Its settings: alwaysNotify, a task's news always reaches the user; allowAll, Silent runs get what they ask for;
+ * Its settings: followSources, it shows the list of the terminal or workspace selected; alwaysNotify, a task's news always reaches the user; allowAll, Silent runs get what they ask for;
  * implementWith (IMPLEMENT_WITH), whether Implement and a task dropped on an agent open Implement's window; when not said, they do.
  * @typedef {{ open: boolean, list?: { kind: string, id: string } | null, width?: number, height?: number, side?: string,
  *   detached?: boolean, hosts?: Record<string, TodoTask[]>, onlyWithTasks?: boolean, tags?: string[], tagColors?: Record<string, string>, showDone?: boolean,
- *   hideActive?: boolean, searchAll?: boolean, alwaysNotify?: boolean, allowAll?: boolean, implementWith?: string,
+ *   hideActive?: boolean, searchAll?: boolean, followSources?: boolean, alwaysNotify?: boolean, allowAll?: boolean, implementWith?: string,
  *   plan?: Partial<NonNullable<TodoTask['plan']>>, plans?: Record<string, NonNullable<TodoTask['plan']> & { setup?: import('./implementsetup.js').Setup }>,
  *   presets?: import('./implementsetup.js').Preset[], jobs?: import('./implementqueue.js').Job[] }} TodoState presets: Implement's window's
  *   own; jobs: what it started or will start; plan: what

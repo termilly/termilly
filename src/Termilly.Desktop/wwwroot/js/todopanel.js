@@ -40,6 +40,7 @@ import { filesWord, pastedFiles, pastedName, titleOfFile } from './todofilenames
 import { openTaskLink, pathsIn } from './todolinks.js';
 import { linkedHtml, LINK, LINK_SELECTOR } from './todotext.js';
 import { wireDrops } from './tododrop.js';
+import { sourceFollower } from './todofollow.js';
 import { escapeHtml, cssColor, tabBadgeHtml, badgeHtml, ICONS } from './ui.js';
 import { byId, find, targetOf, WORKSPACE_ID, DOCK_GRIP, PANEL_HEAD, DOCK_AWAY, TASK_DRAG, MOVE_EFFECT } from './dom.js';
 import { DETACH_ENTRY, PIN_PLACE, PINS, PINS_HTML, menuButtonHtml, drawPins, wirePins, wireTitleMenu, withPins } from './titlepins.js';
@@ -58,7 +59,7 @@ import {
   detailLines, statusOf, tickSub, taskMatches, inPlace, taskButtons, TASK_BUTTON, TASK_STATUS, STATUS_NAME, IMPLEMENT_LABEL,
 } from './todolist.js';
 import {
-  LIST_KIND, listOf, noteTarget, sameList, listInFront, openInFront, terminalList, workspaceList, addTasks, updateTask,
+  LIST_KIND, listOf, noteTarget, sameList, listInFront, sourceInFront, openInFront, terminalList, workspaceList, addTasks, updateTask,
   removeTask, moveTasks, reorderTasks, todoTags, tagColor, setTagColor, nextTagColor, moveHostTasks, setStatus, findTask,
 } from './todo.js';
 
@@ -852,6 +853,16 @@ const page = new TaskPage(pageEl, {
  * @param {ListRef} ref
  */
 function openList(ref) {
+  switchList(ref);
+  if (panel.hidden) show();
+  else {
+    render();
+    if (dock.isDetached()) dock.toggle();
+  }
+}
+
+/** Makes a list the one shown, without drawing it. @param {ListRef} ref */
+function switchList(ref) {
   saveNoteNow();
   if (!current || !sameList(current, ref)) {
     picked = [];
@@ -866,12 +877,19 @@ function openList(ref) {
   current = ref;
   state.todo.list = ref;
   persist();
-  if (panel.hidden) show();
-  else {
-    render();
-    if (dock.isDetached()) dock.toggle();
-  }
 }
+
+/** "Follow selected sources": drawn in place, so the terminal just selected keeps the keys. */
+const follower = sourceFollower({
+  enabled: () => !!state.todo.followSources && !panel.hidden,
+  source: sourceInFront,
+  front: listInFront,
+  show: ref => {
+    if (current && sameList(current, ref)) return;
+    switchList(ref);
+    render();
+  },
+});
 
 /**
  * Picks out a task of the list shown, as the only one selected, and scrolls to it: the issue form, the search, the tag
@@ -1514,6 +1532,16 @@ function menuEntries() {
   const list = shown();
   return [
     ...(list?.note ? [{ id: 'note', label: 'Show note', icon: ICONS.note, checked: !noteBox.hidden, action: toggleNote }] : []),
+    {
+      id: 'followSources', label: 'Follow selected sources', checked: !!state.todo.followSources,
+      title: 'To do switches to the list of the terminal or workspace you select',
+      action: () => {
+        state.todo.followSources = !state.todo.followSources;
+        persist();
+        follower.now();
+        showPins();
+      },
+    },
     {
       id: 'alwaysNotify', label: 'Always notify', checked: !!state.todo.alwaysNotify,
       title: 'When a task waits for review, needs you or its Silent run fails: a desktop notification, and the phones, even while you’re at the PC',
@@ -2369,6 +2397,7 @@ on(EVENTS.profiles, () => {
 });
 for (const event of [EVENTS.focus, EVENTS.workspaces, EVENTS.tab]) {
   on(event, () => {
+    follower.changed();
     showCount();
     if (!panel.hidden && !shown()) render();
     else if (!panel.hidden) showPick(/** @type {TodoList} */ (shown()));

@@ -146,6 +146,9 @@ export function listInFront() {
   return ws ? workspaceList(ws) : null;
 }
 
+/** Which terminal of which workspace is selected: what listInFront goes by. */
+export const sourceInFront = () => `${state.activeId}/${frontTab()?.id ?? ''}`;
+
 /** Open tasks where you're working: the terminal in front's and its workspace's, for the title bar's button. */
 export function openInFront() {
   const tab = frontTab();
