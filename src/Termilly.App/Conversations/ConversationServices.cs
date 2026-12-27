@@ -11,8 +11,15 @@ internal static class ConversationServices
         .AddSingleton<IConversationCache>(p => new SealedConversationCache(p.GetRequiredService<Vault>()))
         .AddSingleton<IOwnConversations>(_ => new OwnConversationsFile(OwnConversationsFile.DefaultPath))
         .AddSingleton(p => new ConversationIndex(
-            Sources(p.GetRequiredService<IProcessRunner>(), p.GetRequiredService<IInstalledAgents>(), p.GetRequiredService<TimeProvider>()),
-            p.GetRequiredService<IConversationCache>(), p.GetRequiredService<IOwnConversations>(), p.GetRequiredService<TimeProvider>()));
+            Sources(p), p.GetRequiredService<IConversationCache>(), p.GetRequiredService<IOwnConversations>(), p.GetRequiredService<TimeProvider>()))
+        // A chat copied, or handed to another agent.
+        .AddSingleton<ICurrentConversations>(p => new CurrentConversations(() => Sources(p)))
+        .AddSingleton<IConversationCopier>(_ => new ClaudeCopier(UsageTracker.ProjectsDirectory()))
+        .AddSingleton<IConversationCopier>(p => new CodexCopier(CodexFiles.SessionsDirectory(), p.GetRequiredService<IProcessRunner>(), p.GetRequiredService<IInstalledAgents>()))
+        .AddSingleton<IConversationCopier>(p => new OpenCodeCopier(p.GetRequiredService<IProcessRunner>(), p.GetRequiredService<IInstalledAgents>()));
+
+    private static IConversationSource[] Sources(IServiceProvider p) =>
+        Sources(p.GetRequiredService<IProcessRunner>(), p.GetRequiredService<IInstalledAgents>(), p.GetRequiredService<TimeProvider>());
 
     private static IConversationSource[] Sources(IProcessRunner runner, IInstalledAgents installed, TimeProvider clock) =>
     [

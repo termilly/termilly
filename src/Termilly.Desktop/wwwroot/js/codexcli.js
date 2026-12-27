@@ -12,6 +12,8 @@ const CODEX_ANYWHERE = '--skip-git-repo-check';
 const CODEX_JSON = '--json';
 /** Codex going on with a session it kept. That command has no --sandbox: its sandbox is set as a setting instead. */
 const CODEX_RESUME = 'resume';
+/** Codex asked in a copy of a session, which itself stays as it is; like CODEX_RESUME it takes no --sandbox. */
+const CODEX_FORK = 'fork';
 const CODEX_RESUME_CHANGES = Object.freeze(['-c', 'sandbox_mode=workspace-write']);
 /** Going on with a session that only reads (a schedule's answer, corrected after a review). */
 const CODEX_RESUME_READ_ONLY = Object.freeze(['-c', 'sandbox_mode=read-only']);
@@ -41,9 +43,11 @@ const codexPrompt = prompt => prompt.trim().replace(/\s*\r?\n\s*/g, ' ').replace
  * Codex's words for a prompt. Without a conversation it asks nobody: its sandbox is what it may do.
  * @param {import('./agentrun.js').AgentRun} run
  */
-function codexWords({ prompt: asked, fed, changes, all, json, review, keep, session, model, effort }) {
+function codexWords({ prompt: asked, fed, changes, all, json, review, keep, session, fork, model, effort }) {
   const prompt = fed ? CODEX_FROM_INPUT : codexPrompt(asked);
   const flags = [CODEX_ANYWHERE, ...(json ? [CODEX_JSON] : []), ...modelWords(AGENT_KIND.codex, { model, effort })];
+  // Only ever to be asked something: the copy reads, and isn't kept.
+  if (fork) return [...CODEX_RUN, CODEX_FORK, ...flags, CODEX_NO_SESSION, ...CODEX_RESUME_READ_ONLY, fork, prompt];
   if (session) {
     const sandbox = review || !changes ? CODEX_RESUME_READ_ONLY : all ? CODEX_EVERYTHING : CODEX_RESUME_CHANGES;
     return [...CODEX_RUN, CODEX_RESUME, ...flags, ...sandbox, session, prompt];
@@ -79,4 +83,4 @@ function readCodex(output) {
 }
 
 /** Codex reads everywhere, so a folder needs no words. @type {import('./agentrun.js').UnattendedAgent} */
-export const codexCli = Object.freeze({ words: codexWords, readsToo: () => [], read: readCodex });
+export const codexCli = Object.freeze({ words: codexWords, readsToo: () => [], read: readCodex, forks: true });

@@ -74,6 +74,7 @@ import './scheduleagent.js';
 import './notepadagent.js';
 import './agentask.js';
 import './workers.js';
+import './handoverballoon.js';
 import './guidesatstart.js';
 import './codexrestart.js';
 import { askClaudeModels } from './claudemodels.js';

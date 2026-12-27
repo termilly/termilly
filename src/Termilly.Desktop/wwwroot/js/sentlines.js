@@ -1,7 +1,8 @@
 // @ts-check
 // A chat's prompts that went to new agents, as its lines (js/sentprompts.js sends them): each where it was sent, with the
 // new agent's name, branch and state, its question while it asks one, and a button to its chat. In the new agent's own
-// chat, the first line says where it was started from and leads back.
+// chat, the first line says where it was started from and leads back. Copies of the chat, and its work handed to another
+// agent (js/chatcopy.js, js/handover.js), stand there the same way.
 
 import { state, emit, runningAgent, EVENTS } from './store.js';
 import { escapeHtml, badgeHtml } from './ui.js';
@@ -13,7 +14,9 @@ import { menuKey } from './compactcard.js';
 import { chapterKey } from './compactchapters.js';
 import { groupKey } from './compactgroups.js';
 import { isStartingOn } from './sentprompts.js';
-import { AGENT_STATE } from './constants.js';
+import { agentSessionOf } from './agentsession.js';
+import { AGENT_STATE, COMPACT_KIND } from './constants.js';
+import { HOW, WORDS, staysOpen, isBrief } from './handoverrules.js';
 import { SENT, sentState, sentText, placesOf } from './nextpromptrules.js';
 
 /** @typedef {import('./feedparts.js').Part} Part */
@@ -25,6 +28,7 @@ const SENT_ID = 'data-sent';
 const OPEN = 'data-sent-open';
 const CHOICE = 'data-sent-choice';
 const PARENT = 'data-started-from';
+const GIVEN = 'data-given';
 
 /**
  * The question a card can answer: one pick of a few. One with boxes to tick, or words to type, is answered in its chat.
@@ -44,7 +48,9 @@ function standing(sent, asks) {
   const may = !!tab && (starting || agentState === AGENT_STATE.needsInput);
   const menu = may ? asks.menuOf(tab) : null;
   const now = sentState({ open: !!tab, starting, failed: !!sent.failed && !tab?.agent?.hadTurn, asks: !!menu, state: agentState, merged: !!sent.merged });
-  return { now, menu: now === SENT.needs ? menu : null };
+  // A copy nothing was asked in yet has done nothing: no state to say.
+  const unasked = !!sent.how && sent.how !== HOW.hand && now === SENT.done && !tab?.agent?.hadTurn;
+  return { now: unasked ? null : now, menu: now === SENT.needs ? menu : null };
 }
 
 /**
@@ -59,26 +65,40 @@ function questionHtml(sent, menu) {
 
 /**
  * @param {SentPrompt} sent
+ * @param {string} here the agent of the chat it's in
  * @param {Asks} asks
  * @param {import('./compactlines.js').How} how
  */
-function sentHtml(sent, asks, how) {
+function sentHtml(sent, here, asks, how) {
   const { now, menu } = standing(sent, asks);
   const working = now === SENT.working ? ` · <span data-since="${state.tabs.get(sent.id)?.startedFrom?.at ?? sent.at}"></span>` : '';
   // Closed before its agent had a conversation: there is nothing to open.
   const reachable = state.tabs.has(sent.id) || !!sent.session;
   const time = timeHtml({ at: sent.at }, how);
-  return `<div class="cv-sent ${now}" ${SENT_ID}="${escapeHtml(sent.id)}"><div class="cv-sent-prompt">${escapeHtml(sent.prompt)}${time}</div>`
+  const stays = sent.how === HOW.hand ? `<div class="cv-stays">${escapeHtml(staysOpen(here))}</div>` : '';
+  return `<div class="cv-sent ${now ?? ''}" ${SENT_ID}="${escapeHtml(sent.id)}"><div class="cv-sent-prompt">${escapeHtml(sent.prompt)}${time}</div>`
     + `<div class="cv-sent-top">${badgeHtml({ icon: agentKind(sent.agent).icon })}<span class="cv-sent-name">${escapeHtml(sent.name)}</span><span class="cv-sent-branch">${escapeHtml(sent.branch)}</span>`
-    + `<span class="cv-sent-state">${escapeHtml(sentText(now, sent.merged?.base))}${working}</span>${reachable ? `<button class="btn small" ${OPEN}>${now === SENT.done ? 'See the work' : 'Open'}</button>` : ''}</div>`
-    + `${menu ? questionHtml(sent, menu) : ''}</div>`;
+    + `<span class="cv-sent-state">${now ? escapeHtml(sentText(now, sent.merged?.base)) : ''}${working}</span>${reachable ? `<button class="btn small" ${OPEN}>${now === SENT.done ? 'See the work' : 'Open'}</button>` : ''}</div>`
+    + `${menu ? questionHtml(sent, menu) : ''}</div>${stays}`;
 }
 
-/** @param {NonNullable<Tab['startedFrom']>} from */
-function fromHtml(from) {
-  const parent = state.tabs.get(from.parent);
-  const name = escapeHtml(from.name);
-  return `<div class="cv-from">Started from ${parent ? `<button class="link-btn" ${PARENT}>${name}</button>` : name} on ${escapeHtml(from.branch)}, at ${clockOf(from.at)}</div>`;
+/** The chats that show what they were given when their work was handed over. @type {WeakSet<Tab>} */
+const givenShown = new WeakSet();
+
+/**
+ * Where a chat came from: started on a prompt, a copy, or handed over, with what it was given in place of that long prompt.
+ * @param {Tab} tab
+ * @param {NonNullable<Tab['startedFrom']>} from
+ * @param {Part | undefined} brief that prompt as drawn, once the chat has it
+ */
+function fromHtml(tab, from, brief) {
+  const name = state.tabs.has(from.parent) ? `<button class="link-btn" ${PARENT}>${escapeHtml(from.name)}</button>` : escapeHtml(from.name);
+  if (!from.how) return `<div class="cv-from">Started from ${name} on ${escapeHtml(from.branch)}, at ${clockOf(from.at)}</div>`;
+  if (from.how !== HOW.hand) return `<div class="cv-from">${WORDS.from} ${name}, at ${clockOf(from.at)}</div>`;
+  const open = givenShown.has(tab);
+  const show = brief ? `<button class="btn small" ${GIVEN} aria-expanded="${open}">${WORDS.show}</button>` : '';
+  return `<div class="cv-sent"><div class="cv-sent-top">${badgeHtml({ icon: agentKind(from.talk?.agent).icon })}<span class="cv-sent-name">${WORDS.got} ${name}</span><span class="cv-sent-branch">at ${clockOf(from.at)}</span>${show}</div></div>`
+    + (brief ? `<div class="cv-given"${open ? '' : ' hidden'}>${brief.html}</div>` : '');
 }
 
 /**
@@ -92,10 +112,14 @@ function fromHtml(from) {
  */
 export function withSentPrompts(tab, lines, parts, asks, how) {
   if (!tab.sentPrompts?.length && !tab.startedFrom) return parts;
-  const sentPart = (/** @type {SentPrompt} */ sent) => ({ key: `sent:${sent.at}`, html: sentHtml(sent, asks, how) });
+  const here = agentKind(runningAgent(tab) ?? agentSessionOf(tab)?.agentKind).short;
+  const sentPart = (/** @type {SentPrompt} */ sent) => ({ key: `sent:${sent.at}`, html: sentHtml(sent, here, asks, how) });
+  const given = tab.startedFrom?.how === HOW.hand ? lines.find(line => line.kind === COMPACT_KIND.prompt && isBrief(line.text))?.key : undefined;
+  const brief = parts.find(part => part.key === given);
+  parts = brief ? parts.filter(part => part !== brief) : parts;
   const drawn = new Set(parts.map(part => part.key));
   const { before, end } = placesOf(lines, tab.sentPrompts ?? [], key => [key, chapterKey(key), groupKey(key)].find(part => drawn.has(part)));
-  const top = tab.startedFrom ? [{ key: 'started-from', html: fromHtml(tab.startedFrom) }] : [];
+  const top = tab.startedFrom ? [{ key: 'started-from', html: fromHtml(tab, tab.startedFrom, brief) }] : [];
   return [...top, ...parts.flatMap(part => [...(before.get(part.key) ?? []).map(sentPart), part]), ...end.map(sentPart)];
 }
 
@@ -112,6 +136,10 @@ export function wireSentPrompts(tab, el, asks) {
       const parent = tab.startedFrom && state.tabs.get(tab.startedFrom.parent);
       if (parent) focusTab(parent);
       return;
+    }
+    if (target.closest(`[${GIVEN}]`)) {
+      if (!givenShown.delete(tab)) givenShown.add(tab);
+      return void emit(EVENTS.sentPrompts, tab);
     }
     const sent = tab.sentPrompts?.find(s => s.id === target.closest(`[${SENT_ID}]`)?.getAttribute(SENT_ID));
     if (!sent) return;

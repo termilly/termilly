@@ -17,6 +17,8 @@ const NO_SERVERS = '--strict-mcp-config';
 /** A run that nothing goes on from keeps no session. One whose agent is asked again later (a review's findings) keeps it. */
 const NO_SESSION = '--no-session-persistence';
 const RESUME = '--resume';
+/** With RESUME: in a copy of that session, which itself stays as it is. */
+const FORK = '--fork-session';
 const MAX_TURNS = '--max-turns';
 /** A run nobody is asked in: what would ask is refused. One that asks gets its way of asking from the host (AskingRun.cs). */
 const NOBODY_ASKS = Object.freeze(['--permission-prompts', 'none']);
@@ -68,9 +70,9 @@ export function promptFor(prompt, shell, typed) {
  * Claude Code's words for a prompt.
  * @param {import('./agentrun.js').AgentRun} run
  */
-function claudeWords({ prompt, fed, shell, changes, all, json, ask, review, keep, session, reads, model, effort, turns }) {
+function claudeWords({ prompt, fed, shell, changes, all, json, ask, review, keep, session, fork, reads, model, effort, turns }) {
   const allowed = review ? REVIEW : !changes ? READ_ONLY : all ? EVERYTHING : ask ? CHANGES : CHANGES_UNASKED;
-  const kept = session ? [RESUME, session] : keep ? [] : [NO_SESSION];
+  const kept = fork ? [RESUME, fork, FORK, NO_SESSION] : session ? [RESUME, session] : keep ? [] : [NO_SESSION];
   return [AGENT_KIND.claude, '--print', ...(fed ? [] : [promptFor(prompt, shell, !json)]), ...(reads ? readsToo(reads) : []),
     ...(json ? ['--output-format', 'json'] : []), ...modelWords(AGENT_KIND.claude, { model, effort }), ...(turns ? [MAX_TURNS, String(turns)] : []), ...allowed, NO_SERVERS, ...kept, ...(ask ? [] : NOBODY_ASKS)];
 }
@@ -114,4 +116,4 @@ function readClaude(output) {
 }
 
 /** @type {import('./agentrun.js').UnattendedAgent} */
-export const claudeCli = Object.freeze({ words: claudeWords, readsToo, read: readClaude });
+export const claudeCli = Object.freeze({ words: claudeWords, readsToo, read: readClaude, forks: true });

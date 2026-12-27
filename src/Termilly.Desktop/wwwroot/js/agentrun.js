@@ -10,11 +10,12 @@
 
 /**
  * @typedef {{ prompt: string, fed: boolean, shell?: string, changes: boolean, all: boolean, json: boolean, ask: boolean, review: boolean,
- *   keep: boolean, session: string | null, reads: string | null, model: string, effort: string, turns: number | null }} AgentRun a run as agentCommand's options say it. fed: the
- *   prompt comes as the run's input, not in the command; session: the one it goes on from, checked (sessionId); model and effort: empty for its own; turns: the most it may take, for
- *   an agent that can be told
- * @typedef {{ words: (run: AgentRun) => string[], readsToo: (folder: string) => string[], read: (output: string) => AgentResult | null }} UnattendedAgent
- *   words: the command for a run; readsToo: the words that let it read a folder besides its own; read: what its output says
+ *   keep: boolean, session: string | null, fork?: string | null, reads: string | null, model: string, effort: string, turns: number | null }} AgentRun a run as agentCommand's options say it. fed: the
+ *   prompt comes as the run's input, not in the command; session: the one it goes on from, checked (sessionId); fork: the one it is asked in a copy of, which isn't kept (an agent that
+ *   forks); model and effort: empty for its own; turns: the most it may take, for an agent that can be told
+ * @typedef {{ words: (run: AgentRun) => string[], readsToo: (folder: string) => string[], read: (output: string) => AgentResult | null, forks?: boolean }} UnattendedAgent
+ *   words: the command for a run; readsToo: the words that let it read a folder besides its own; read: what its output says;
+ *   forks: it can be asked in a copy of a session
  */
 
 /**

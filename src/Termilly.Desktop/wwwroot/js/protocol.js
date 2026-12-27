@@ -110,6 +110,9 @@ export const PAGE = Object.freeze({
   gitviewUndoCommit: 'gitview:undoCommit',
   gitviewWorktreeRemove: 'gitview:worktreeRemove',
   gitviewWorktrees: 'gitview:worktrees',
+  handoverCopy: 'handover:copy',
+  handoverPart: 'handover:part',
+  handoverRecent: 'handover:recent',
   historyAdd: 'history:add',
   historyClear: 'history:clear',
   historyCommand: 'history:command',
@@ -339,6 +342,9 @@ export const HOST = Object.freeze({
   gitStatus: 'git:status',
   githubResult: 'github:result',
   gitviewResult: 'gitview:result',
+  handoverCopied: 'handover:copied',
+  handoverParttext: 'handover:parttext',
+  handoverRecentturns: 'handover:recentturns',
   history: 'history',
   historyCommands: 'history:commands',
   historyExported: 'history:exported',
@@ -590,6 +596,9 @@ export const HOST = Object.freeze({
 /** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null }} Page_gitviewUndoCommit */
 /** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null, path?: string|null, force?: boolean }} Page_gitviewWorktreeRemove */
 /** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null }} Page_gitviewWorktrees */
+/** @typedef {{ requestId?: string|null, agent?: string, session?: string, folder?: string|null, before?: string|null }} Page_handoverCopy */
+/** @typedef {{ requestId?: string|null, agent?: string, session?: string, folder?: string|null, turns?: number, part?: number }} Page_handoverPart */
+/** @typedef {{ requestId?: string|null, agent?: string, session?: string, folder?: string|null, prompts?: number }} Page_handoverRecent */
 /** @typedef {{ entry?: any }} Page_historyAdd */
 /** @typedef {{  }} Page_historyClear */
 /** @typedef {{ entry?: any }} Page_historyCommand */
@@ -825,6 +834,9 @@ export const HOST = Object.freeze({
 /** @typedef {{ states: Array<any> }} Host_gitStatus */
 /** @typedef {{ requestId: string|null, data: any|null, error: string|null }} Host_githubResult */
 /** @typedef {{ requestId: string|null, data: any|null, error: string|null }} Host_gitviewResult */
+/** @typedef {{ requestId: string|null, session: string|null, problem: string|null }} Host_handoverCopied */
+/** @typedef {{ requestId: string|null, text: string, parts: number, problem: string|null }} Host_handoverParttext */
+/** @typedef {{ requestId: string|null, turns: Array<any>, total: number, problem: string|null }} Host_handoverRecentturns */
 /** @typedef {{ entries: any }} Host_history */
 /** @typedef {{ entries: any }} Host_historyCommands */
 /** @typedef {{ requestId: string|null, path: string|null, error: string|null }} Host_historyExported */
@@ -1067,6 +1079,9 @@ export const HOST = Object.freeze({
  *   'gitview:undoCommit': Page_gitviewUndoCommit,
  *   'gitview:worktreeRemove': Page_gitviewWorktreeRemove,
  *   'gitview:worktrees': Page_gitviewWorktrees,
+ *   'handover:copy': Page_handoverCopy,
+ *   'handover:part': Page_handoverPart,
+ *   'handover:recent': Page_handoverRecent,
  *   'history:add': Page_historyAdd,
  *   'history:clear': Page_historyClear,
  *   'history:command': Page_historyCommand,
@@ -1296,6 +1311,9 @@ export const HOST = Object.freeze({
  *   'git:status': Host_gitStatus,
  *   'github:result': Host_githubResult,
  *   'gitview:result': Host_gitviewResult,
+ *   'handover:copied': Host_handoverCopied,
+ *   'handover:parttext': Host_handoverParttext,
+ *   'handover:recentturns': Host_handoverRecentturns,
  *   'history': Host_history,
  *   'history:commands': Host_historyCommands,
  *   'history:exported': Host_historyExported,

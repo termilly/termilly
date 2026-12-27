@@ -20,6 +20,8 @@ export const COPY_LABEL = 'Copy';
 /** A terminal's pane, and where it names its terminal (js/panes.js createView). */
 const PANE = '.pane';
 const PANE_TAB = 'data-tab';
+/** A prompt of the user's in the Chat view (js/compactlines.js). */
+const PROMPT = '.cv-prompt';
 export const MENU_KEYS = Object.freeze({ copy: 'Ctrl+C', paste: 'Ctrl+V' });
 
 /** xterm's mouse mode while no program asks for the mouse; otherwise a right-click is the program's. */
@@ -32,8 +34,9 @@ const NO_MOUSE_TRACKING = 'none';
 let menuExtras = () => [];
 
 /**
- * Where a right-click menu opened: the text selected in the view it opened over, and the link under the mouse.
- * @typedef {{ selection: string | null, link: string | null }} MenuAt
+ * Where a right-click menu opened: the text selected in the view it opened over, the link under the mouse, and
+ * the prompt of the user's it was on (the Chat view).
+ * @typedef {{ selection: string | null, link: string | null, prompt?: Element | null }} MenuAt
  */
 
 /**
@@ -152,10 +155,10 @@ export function wireClipboard(term, body, paste, agentHere = () => false) {
  * the mouse (as Ctrl+C does over it), Paste, Select all, what Clipboard adds, then what features add (setMenuExtras).
  * @param {MouseEvent} e
  * @param {HTMLElement} body the terminal's element
- * @param {{ selection: string, link: string | null, paste: (text: string) => void, selectAll: () => unknown }} at what's
- *   selected, the link under the mouse, how this view pastes, and how it selects all its text
+ * @param {{ selection: string, link: string | null, prompt?: Element | null, paste: (text: string) => void, selectAll: () => unknown }} at what's
+ *   selected, the link and the prompt under the mouse, how this view pastes, and how it selects all its text
  */
-function showTerminalMenu(e, body, { selection, link, paste, selectAll }) {
+function showTerminalMenu(e, body, { selection, link, prompt = null, paste, selectAll }) {
   /** @param {string} text @param {boolean} isLink */
   const copy = (text, isLink) => {
     systemClipboard().writeText(text).catch(() => {});
@@ -176,7 +179,7 @@ function showTerminalMenu(e, body, { selection, link, paste, selectAll }) {
     { label: PASTE_LABEL, icon: ICONS.paste, hint: MENU_KEYS.paste, action: () => readClipboardText().then(text => { if (text) paste(text); }).catch(() => {}) },
     selectAllEntry,
     ...clipEntries(body, paste),
-    ...menuExtras(body, { selection: selection || null, link }),
+    ...menuExtras(body, { selection: selection || null, link, prompt }),
   ], { x: e.clientX, y: e.clientY });
 }
 
@@ -196,7 +199,7 @@ export function wireViewMenu(el, body, input, selectAll) {
     const target = /** @type {Element} */ (e.target);
     const selection = target === input ? input.value.slice(input.selectionStart, input.selectionEnd) : selectedIn(el);
     const link = selection ? null : target.closest?.('[data-link]')?.getAttribute('data-link') ?? null;
-    showTerminalMenu(e, body, { selection, link, paste: text => typeInto(input, text), selectAll });
+    showTerminalMenu(e, body, { selection, link, prompt: target.closest?.(PROMPT) ?? null, paste: text => typeInto(input, text), selectAll });
   });
 }
 

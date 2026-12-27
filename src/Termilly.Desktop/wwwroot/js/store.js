@@ -382,6 +382,8 @@ export const EVENTS = Object.freeze({
   workers: 'workers',
   /** A chat's prompts sent to new agents changed (js/sentprompts.js): the chat's terminal. */
   sentPrompts: 'sentPrompts',
+  /** A chat's hand-over to another agent began, went on or ended (js/handover.js): the chat's terminal. */
+  handOver: 'handOver',
   /** An agent's chat is asked for, open or closed (a js/inbox.js Note's fields): js/inboxpanel.js goes there or brings it back. */
   openChat: 'openChat',
   /** The saved goals came or changed (js/savedgoals.js). */
