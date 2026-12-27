@@ -143,3 +143,17 @@ test('the Workspaces bar’s first icon, the logo or the switch, starts where th
     + px(focus, /\n\.view-switch \{[^}]*margin: 0 auto 0 (-\d+)px;/) + buttonPadding;
   assert.deepEqual({ logo, view }, { logo: computer, view: computer });
 });
+
+test('no line under the computer, the workspace or above Coming up; the other groups keep theirs, also while one is dragged', async () => {
+  const css = async (/** @type {string} */ file) => (await readFile(new URL(`${root}css/${file}`, import.meta.url), 'utf8')).replace(/\r/g, '');
+  const [slider, groups] = await Promise.all(['sidebarslider.css', 'sidebargroups.css'].map(css));
+  assert.match(slider, /\n\.sl-bar \{[^}]*height: 30px;[^}]*border-bottom: 1px solid transparent;/);
+  assert.match(groups, /\n\.side-list > \.sg-group \{[^}]*border-top: 1px solid var\(--border\);/);
+  const without = groups.indexOf('\n.side-list > .sg-group:where([data-group="coming"]) { border-top-color: transparent; }');
+  assert.ok(without > 0 && without < groups.indexOf('.sg-group.drop-before {'), 'the line where a dragged group lands still shows');
+});
+
+test('a terminal’s row has 4px above and below its name', async () => {
+  const sidebar = (await readFile(new URL(`${root}css/sidebar.css`, import.meta.url), 'utf8')).replace(/\r/g, '');
+  assert.match(sidebar, /\n\.tab-tree \.tab-row \{ padding-block: 4px; \}/);
+});

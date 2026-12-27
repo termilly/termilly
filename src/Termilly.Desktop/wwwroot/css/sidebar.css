@@ -138,7 +138,7 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 3px var(--row-end) 3px 4px; /* 24px with the 18px chevron, as a terminal's row */
+  padding: 3px var(--row-end) 3px 4px; /* 24px with the 18px chevron */
   border-radius: 8px;
   color: var(--text-name);
   font-size: var(--title-size);
@@ -207,6 +207,8 @@ button:is(.mc-row, .mc-ws, .nw-row) { width: 100%; text-align: left; }
   white-space: nowrap;
   transition: background 0.12s, color 0.12s;
 }
+/* In a workspace a row has more air than in a group under the list. */
+.tab-tree .tab-row { padding-block: 4px; }
 /* A terminal's icon reads 1px too far left under its workspace's name: it moves right, its name stays. */
 .tab-tree > .tab-row > .badge:first-child { margin: 0 -1px 0 1px; }
 .tab-row:hover { background: var(--hover); color: var(--text); }
