@@ -46,10 +46,10 @@ function layerWith(/** @type {Record<string, ReturnType<typeof rect>>} */ places
     getBoundingClientRect: () => places[id],
     contains(/** @type {any} */ el) { return el === this; },
     closest: () => layer,
-    animate(/** @type {any[]} */ frames) {
+    animate(/** @type {any[]} */ frames, /** @type {any} */ timing) {
       const listeners = /** @type {Record<string, Function[]>} */ ({});
       // As the browser's: its events come a moment later, never while finishMoves runs.
-      const animation = { box: id, frames, addEventListener: (/** @type {string} */ type, /** @type {Function} */ f) => (listeners[type] ??= []).push(f), cancel() {}, fireLate: () => listeners.cancel?.forEach(f => f()) };
+      const animation = { box: id, frames, timing, addEventListener: (/** @type {string} */ type, /** @type {Function} */ f) => (listeners[type] ??= []).push(f), cancel() {}, fireLate: () => listeners.cancel?.forEach(f => f()) };
       animations.push(animation);
       return animation;
     },
@@ -155,4 +155,15 @@ test('a redraw asked for while boxes move waits until they get there, once; with
   assert.equal(drawn, 1, 'once, when they got there');
   afterMoves(draw);
   assert.equal(drawn, 2);
+});
+
+test('the others wait at their old places for a closed terminal on its way out, and not otherwise', () => {
+  state.settings.interface.layoutAnimation = true;
+  for (const wait of [undefined, 140]) {
+    const { layer, animations, shown, places } = layerWith({ a: rect(0, 0, 500, 500), b: rect(500, 0, 500, 500) });
+    moveLayout(layer, () => { shown.delete('b'); places.a = rect(0, 0, 1000, 500); }, wait);
+    assert.equal(animations[0].timing.delay, wait ?? 0);
+    assert.equal(animations[0].timing.fill, 'backwards');
+    finishMoves();
+  }
 });

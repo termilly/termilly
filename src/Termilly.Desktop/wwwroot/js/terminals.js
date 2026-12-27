@@ -1279,8 +1279,21 @@ export function endShell(tab) {
 
 /** @param {Tab} tab */
 export function disposeTerminal(tab) {
+  endTerminal(tab);
+  disposeView(tab);
+}
+
+/**
+ * Ends a closing terminal's shell and leaves what it shows, for its way out (js/terminalleaving.js).
+ * @param {Tab} tab
+ */
+export function endTerminal(tab) {
   held.delete(tab);
   send(PAGE.kill, { id: tab.id });
+}
+
+/** Lets go of what draws a closed terminal. @param {Tab} tab */
+export function disposeView(tab) {
   dropGpu(tab);
   invalidateLines(tab.view?.term);
   tab.view?.term?.dispose();

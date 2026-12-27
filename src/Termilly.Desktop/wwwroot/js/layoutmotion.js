@@ -26,8 +26,8 @@ const EASE_VAR = '--ease';
 const FALLBACK_EASE = 'ease-out';
 /** An animation's events: got to its end, or called off. */
 const ANIMATION_DONE = /** @type {const} */ (['finish', 'cancel']);
-/** Where a panel sliding in ends: in its place. */
-const IN_PLACE = 'none';
+/** Where a panel sliding in ends, and a closed terminal starts: in its place. */
+export const IN_PLACE = 'none';
 
 /** A box on the page. @typedef {{ left: number, top: number, width: number, height: number }} Rect */
 
@@ -150,7 +150,7 @@ function placesAfter(layer, before) {
  * the middle of coming in (its zoom would bend every measurement), and the setting on.
  * @param {HTMLElement | undefined} layer
  */
-const movesIn = layer => !!layer && layer.classList.contains(ACTIVE_LAYER) && !layer.parentElement?.classList.contains(PAGE_IN_FRONT)
+export const movesIn = layer => !!layer && layer.classList.contains(ACTIVE_LAYER) && !layer.parentElement?.classList.contains(PAGE_IN_FRONT)
   && !layer.getAnimations().length && animatesLayout();
 
 /**
@@ -158,8 +158,9 @@ const movesIn = layer => !!layer && layer.classList.contains(ACTIVE_LAYER) && !l
  * one in front and the setting is on.
  * @param {HTMLElement | undefined} layer the workspace's layer
  * @param {() => void} change
+ * @param {number} [wait] how long the boxes stay where they were first (a closed terminal's way out, js/terminalleaving.js)
  */
-export function moveLayout(layer, change) {
+export function moveLayout(layer, change, wait = 0) {
   // Only the workspace in front has boxes moving: a change behind it leaves them be.
   if (layer?.classList.contains(ACTIVE_LAYER)) finishMoves();
   if (!movesIn(layer)) {
@@ -176,8 +177,8 @@ export function moveLayout(layer, change) {
   // Every box is lifted over its cell before any is measured there, so the page is laid out once, not once a box.
   for (const { box } of slides) box.style.position = 'absolute';
   const origins = slides.map(({ box }) => originOf(box));
-  slides.forEach(({ box, from, to }, i) => slide(box, slideFrames(from, to, origins[i]), easing));
-  for (const box of fresh) track(box.animate([{ opacity: 0 }, { opacity: 1 }], { duration: MOVE_MS, easing }), null);
+  slides.forEach(({ box, from, to }, i) => slide(box, slideFrames(from, to, origins[i]), { easing, delay: wait }));
+  for (const box of fresh) track(box.animate([{ opacity: 0 }, { opacity: 1 }], { duration: MOVE_MS, easing }));
 }
 
 /** Where the element a lifted box is positioned in starts, inside its border. @param {HTMLElement} box */
@@ -189,33 +190,40 @@ function originOf(box) {
 
 /**
  * Moves a lifted box, and puts it back in its cell when it gets there.
- * @param {HTMLElement} box @param {Keyframe[]} frames @param {string} easing
+ * @param {HTMLElement} box @param {Keyframe[]} frames
+ * @param {{ easing: string, delay: number }} timing
  */
-function slide(box, frames, easing) {
+function slide(box, frames, timing) {
   Object.assign(box.style, frames[1]);
   moving.add(box);
-  track(box.animate(frames, { duration: MOVE_MS, easing }), box);
+  // Backwards: it stays at its old place until its delay is over.
+  track(box.animate(frames, { ...timing, duration: MOVE_MS, fill: 'backwards' }), () => putBack(box));
+}
+
+/** A lifted box goes back into its cell; the last one to get there has the terminals fitted. @param {HTMLElement} box */
+function putBack(box) {
+  for (const name of MOVING_STYLE) box.style.removeProperty(name);
+  moving.delete(box);
+  if (moving.size) return;
+  settled();
+  const draws = [...waiting];
+  waiting.clear();
+  for (const draw of draws) draw();
 }
 
 /**
+ * Follows an animation of the layout: a new change ends it at once (finishMoves).
  * @param {Animation} animation
- * @param {HTMLElement | null} box the lifted box it moves, which goes back into its cell at the end
+ * @param {() => void} [over] what to do when it's over
  */
-function track(animation, box) {
+export function track(animation, over) {
   // Once only: called off by finishMoves, its own cancel event comes after, when the box may be moving again.
   let ended = false;
   const end = () => {
     if (ended) return;
     ended = true;
     running.delete(animation);
-    if (!box) return;
-    for (const name of MOVING_STYLE) box.style.removeProperty(name);
-    moving.delete(box);
-    if (moving.size) return;
-    settled();
-    const draws = [...waiting];
-    waiting.clear();
-    for (const draw of draws) draw();
+    over?.();
   };
   running.set(animation, end);
   for (const event of ANIMATION_DONE) animation.addEventListener(event, end);
@@ -229,7 +237,7 @@ function track(animation, box) {
 function slidePanelIn(panel, { across, fromStart }) {
   const away = `translate${across ? 'Y' : 'X'}(${fromStart ? '-' : ''}100%)`;
   const easing = getComputedStyle(document.documentElement).getPropertyValue(EASE_VAR).trim() || FALLBACK_EASE;
-  track(panel.animate([{ transform: away }, { transform: IN_PLACE }], { duration: MOVE_MS, easing }), null);
+  track(panel.animate([{ transform: away }, { transform: IN_PLACE }], { duration: MOVE_MS, easing }));
 }
 
 /** The layer of the workspace in front. */

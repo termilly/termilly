@@ -153,6 +153,8 @@ interface InterfaceSettings {
   sidebarFlash: boolean;
   /** Terminals slide into their new size when one closes or opens, or a panel docks (js/layoutmotion.js); off, they're there at once. */
   layoutAnimation: boolean;
+  /** How a closed terminal goes, with  on (). */
+  terminalClose: string;
   /** How menus that pick one of several mark the chosen one (). */
   menuPick: string;
   /** The app's font; null: the system's. */

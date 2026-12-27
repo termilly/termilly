@@ -12,7 +12,7 @@ import { SETTING_VALUES } from '../constants.js';
 import { LAYOUT_SETTING } from '../panebar.js';
 
 /** The choices of the settings used here (C#'s SettingValues). */
-const { paneNames, menuPick, tabMark, minimalButtons, fileIcons } = SETTING_VALUES;
+const { terminalClose, paneNames, menuPick, tabMark, minimalButtons, fileIcons } = SETTING_VALUES;
 
 /** Linux, not macOS (the same build, and the same page's 'linux'). */
 const onLinux = sys.name === SYSTEM_NAME.linux && !/Mac/.test(navigator.platform);
@@ -48,6 +48,9 @@ const LAYOUT = {
       pictureChoice('interface.tabMark', [[tabMark.line, 'Line'], [tabMark.outline, 'Outline'], [tabMark.joined, 'Joined'], [tabMark.soft, 'Soft']]), { stack: true, keywords: 'tab tabs shown active selected accent line outline border joined soft' }))
     + group('Animations',
       row('Panel animations', 'Terminals slide into their new size when one closes or opens, or a panel docks.', toggle('interface.layoutAnimation'), { keywords: 'animation animate resize resizing slide motion transition close split panel dock' })
+      + row('Closing a terminal', 'How it goes before the others take its room.',
+        seg('interface.terminalClose', [[terminalClose.none, 'Gone at once'], [terminalClose.switchOff, 'Switched off'], [terminalClose.dissolve, 'Dissolve']]),
+        { needs: 'interface.layoutAnimation', keywords: 'animation animate close closing exit effect crt old screen tv switch off dissolve blocks pixels motion' })
       + row(LOOK_SWITCH.animation[1], 'The new workspace grows into place while the one you left fades.', lookToggle('animation'), { keywords: 'workspace switch change animation transition motion effect zoom' })
       + row('Flash on sidebar click', 'The terminal you pick in the sidebar flashes once.', toggle('interface.sidebarFlash'), { keywords: 'flash blink highlight focus find click select terminal sidebar' })
       + row(LOOK_PICK.workspaceMark.label, 'How the sidebar marks the open workspace.',

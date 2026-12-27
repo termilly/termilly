@@ -14,7 +14,7 @@ import {
 } from './store.js';
 import { ICONS, tabBadgeHtml, activityHtml } from './ui.js';
 import { closingLines } from './scrollback.js';
-import { openTerminal, disposeTerminal, scheduleFit, fitSoon, prepareStart, holdBack, isHeld } from './terminals.js';
+import { openTerminal, disposeTerminal, endTerminal, disposeView, scheduleFit, fitSoon, prepareStart, holdBack, isHeld } from './terminals.js';
 import { isQuiet } from './outputquiet.js';
 import { savedWhenClosed } from './agentoutput.js';
 import { wake, restAside } from './hibernate.js';
@@ -29,6 +29,7 @@ import { savedWorktreeOf } from './worksinrules.js';
 import { WS_LAYER, ACTIVE_LAYER, PAGE_IN_FRONT, TAB_HIDDEN, TAB_LIST, bringToFront, stopLeaving } from './workspacelayer.js';
 import { animatesSwitch } from './workspaceswitch.js';
 import { moveLayout, finishMoves } from './layoutmotion.js';
+import { leavingOf } from './terminalleaving.js';
 import { isFocusView, WORKSPACE_VIEW } from './workspaceview.js';
 import { focusLayer, showInFocus } from './focuslayer.js';
 import { backFrom } from './focusviewrules.js';
@@ -384,9 +385,13 @@ export function closeTab(tab, wholeWorkspace = false) {
   }
   // A team member's terminal is its run's: it leaves no entry in closed terminals' history.
   if (!tab.team) recordHistory(tab, !wholeWorkspace);
+  const leaving = wholeWorkspace ? null : leavingOf(layerOf(ws), tab);
+  // Off the page and back on it, what it shows would be at its top.
+  const scrolled = leaving && tab.view ? scrolledIn(tab.view.el) : [];
   const sibling = detachLeaf(ws, tab.id);
   dropLonePreview(ws);
-  disposeTerminal(tab);
+  if (leaving) endTerminal(tab);
+  else disposeTerminal(tab);
   tab.view?.el.remove();
   state.tabs.delete(tab.id);
   // After it's gone from the list, so what listens (its notifications, questions, schedule runs, Compact view) doesn't
@@ -395,7 +400,9 @@ export function closeTab(tab, wholeWorkspace = false) {
   if (ws.focusId === tab.id) ws.focusId = startedIt(ws, tab) ?? (sibling ? shownIn(sibling) ?? firstShown(ws)?.id ?? null : null);
   // Closing the entire workspace drops its layer and chooses the next focus once.
   if (wholeWorkspace) return;
-  moveLayout(layerOf(ws), () => renderWorkspace(ws));
+  moveLayout(layerOf(ws), () => renderWorkspace(ws), leaving?.wait);
+  leaving?.play(() => disposeView(tab));
+  rescroll(scrolled);
   if (ws.id === state.activeId) {
     const next = state.tabs.get(/** @type {string} */ (ws.focusId));
     if (next) focusTab(next); else restoreFocus();

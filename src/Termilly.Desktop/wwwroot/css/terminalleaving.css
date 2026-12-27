@@ -1,0 +1,20 @@
+/* A closed terminal on its way out (js/terminalleaving.js): over the ones taking its room, out of the mouse's reach. */
+
+.pane.leaving {
+  position: absolute;
+  z-index: 3;
+  margin: 0;
+  pointer-events: none;
+  transition: none;
+  will-change: transform, clip-path;
+}
+/* Switched off, it brightens as it collapses into a line. */
+.pane-glow {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  background: var(--text-strong);
+  opacity: 0;
+}
+/* The strong text of a light theme is dark: the line is the accent there. */
+:root[data-theme="light"] .pane-glow { background: var(--accent); }

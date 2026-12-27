@@ -172,6 +172,8 @@ internal sealed record InterfaceSettings
     public bool SidebarFlash { get; init; }
     /// <summary>Terminals slide into their new size when one closes or opens, or a panel docks (js/layoutmotion.js); off, they're there at once.</summary>
     public bool LayoutAnimation { get; init; } = true;
+    /// <summary>How a closed terminal goes, with <see cref="LayoutAnimation"/> on (<see cref="SettingValues.TerminalClose"/>).</summary>
+    public string TerminalClose { get; init; } = SettingValues.TerminalClose.Default;
     /// <summary>How menus that pick one of several mark the chosen one (<see cref="SettingValues.MenuPick"/>).</summary>
     public string MenuPick { get; init; } = SettingValues.MenuPick.Default;
     /// <summary>The app's font; null: the system's.</summary>
@@ -233,6 +235,7 @@ internal sealed record InterfaceSettings
         WorkspaceLogo = SettingChecks.OneOf(WorkspaceLogo, SettingValues.WorkspaceLogo.All, SettingValues.WorkspaceLogo.Default),
         FocusChatWidth = SettingChecks.OneOf(FocusChatWidth, SettingValues.FocusChatWidth.All, SettingValues.FocusChatWidth.Default),
         FocusChatSides = SettingChecks.OneOf(FocusChatSides, SettingValues.FocusChatSides.All, SettingValues.FocusChatSides.Default),
+        TerminalClose = SettingChecks.OneOf(TerminalClose, SettingValues.TerminalClose.All, SettingValues.TerminalClose.Default),
         TabMark = SettingChecks.OneOf(TabMark, SettingValues.TabMark.All, SettingValues.TabMark.Default),
         FileIcons = SettingChecks.OneOf(FileIcons, SettingValues.FileIcons.All, SettingValues.FileIcons.Default),
         RecentlyClosedRows = SettingChecks.OneOf(RecentlyClosedRows, SettingValues.RecentlyClosedRows.All, SettingValues.RecentlyClosedRows.Default),
