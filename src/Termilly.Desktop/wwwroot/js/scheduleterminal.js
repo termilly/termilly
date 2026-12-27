@@ -57,7 +57,10 @@ export function runsInWorkspace(schedule, ws) {
   if (schedule.where === WHERE.server) return false;
   if (schedule.where === WHERE.hidden) return !!schedule.cwd && !!ws.cwd && isInside(schedule.cwd, ws.cwd);
   const open = schedule.where === WHERE.terminal ? terminalsFor(schedule) : [];
-  return open.length ? open.some(tab => tab.wsId === ws.id) : workspaceFor(schedule)?.id === ws.id;
+  if (open.length) return open.some(tab => tab.wsId === ws.id);
+  // With its terminal closed it opens a new one, or skips the run.
+  const skips = schedule.where === WHERE.terminal && schedule.closed === CLOSED.skip;
+  return !skips && workspaceFor(schedule)?.id === ws.id;
 }
 
 /**

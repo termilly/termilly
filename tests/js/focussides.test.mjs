@@ -182,7 +182,7 @@ test('the Notepad has the start of the page picked, else of the one it is at', (
 test('schedules are those that run in this workspace', () => {
   const s = (/** @type {string} */ name, /** @type {object} */ more) => ({ id: name, name, on: true, nextAt: Date.now() + 60000, where: 'hidden', cwd: '', wsId: null, ...more });
   state.schedules.list = /** @type {any} */ ([s('In it', { cwd: 'D:\\shop\\api' }), s('Next door', { cwd: 'D:\\shopping' }), s('Opens here', { where: 'new', wsId: 'w' }), s('Off', { on: false, cwd: 'D:\\shop' }), s('Server', { where: 'server', cwd: 'D:\\shop' })]);
-  state.schedules.list.push(.../** @type {any} */ ([s('In Checkout', { where: 'terminal', terminal: 'checkout', cwd: 'D:\\net' }), s('No workspace of its own', { where: 'new' }), s('Elsewhere', { where: 'new', wsId: 'x' }), s('Its terminal is closed', { where: 'terminal', terminal: 'gone', wsId: 'w' })]));
+  state.schedules.list.push(.../** @type {any} */ ([s('In Checkout', { where: 'terminal', terminal: 'checkout', cwd: 'D:\\net' }), s('No workspace of its own', { where: 'new' }), s('Elsewhere', { where: 'new', wsId: 'x' }), s('Its terminal is closed', { where: 'terminal', terminal: 'gone', wsId: 'w' }), s('Skipped while closed', { where: 'terminal', terminal: 'gone', wsId: 'w', closed: 'skip' })]));
   state.workspaces.push(/** @type {any} */ ({ id: 'x', name: 'net', cwd: null, focusId: null, root: null }));
   assert.deepEqual(names(says('schedules')).sort(), ['In Checkout', 'In it', 'Its terminal is closed', 'No workspace of its own', 'Opens here']);
 });
