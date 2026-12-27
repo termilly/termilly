@@ -1,11 +1,9 @@
 // @ts-check
 // How the title bar shows as the settings are now (Settings › Appearance › Layout): whether it hides itself, in which
-// style, and which logo opens it in the style Workspace icon: the one on the window's status bar, or while that is off,
-// one in the sidebar's Workspaces bar.
+// style, and whether Termilly's logo in the sidebar opens it (the style Workspace icon).
 
 import { state } from './store.js';
 import { isMinimal } from './panebar.js';
-import { windowBarShown } from './statusbarrules.js';
 import { SETTING_VALUES } from './constants.js';
 
 const { toolbarStyle } = SETTING_VALUES;
@@ -16,8 +14,5 @@ export const styleNow = () => state.settings.interface.toolbarStyle ?? toolbarSt
 /** Normal only: Minimal's strip stays. */
 export const titleBarHides = () => !isMinimal() && !!state.settings.interface.hideTitleBar;
 
-/** Whether a click on a logo opens it. */
+/** Whether a click on that logo opens it. The status bar has no logo then (js/windowbar.js). */
 export const opensFromLogo = () => titleBarHides() && styleNow() === toolbarStyle.icon;
-
-/** Whether that logo is the status bar's. */
-export const opensFromStatusBar = () => opensFromLogo() && windowBarShown(state.settings);

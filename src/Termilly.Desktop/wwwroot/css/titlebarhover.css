@@ -2,7 +2,7 @@
    title bar's search box (js/searchfield.js). */
 
 /* Over the terminals' tops: as Toolbar style says, the whole title bar, each button where it always is, a floating bar, or one
-   by the logo on the status bar or in the sidebar. */
+   under the logo in the sidebar. */
 body[data-titlebar] #titlebar {
   position: fixed;
   z-index: 900;
@@ -28,11 +28,8 @@ body[data-fitted-bar] #titlebar {
   border-radius: 12px;
 }
 body[data-toolbar-style="icon"] #titlebar { right: auto; left: var(--bar-left, 8px); max-width: calc(100vw - var(--bar-left, 8px) - 8px); margin: 0; }
-/* From the status bar it stands on its bottom edge, whatever its height. */
-body[data-toolbar-from="statusbar"] #titlebar { top: auto; bottom: var(--bar-bottom, 28px); }
 /* Out of reach of Tab too, not only of the mouse. */
 body[data-titlebar="up"] #titlebar { opacity: 0; transform: translateY(-8px); visibility: hidden; pointer-events: none; transition: opacity 0.16s, transform 0.16s var(--ease), visibility 0s 0.16s; }
-body[data-toolbar-from="statusbar"][data-titlebar="up"] #titlebar { transform: translateY(8px); }
 body.titlebar-now #titlebar { transition: none; }
 /* No wider than what's in it: the search box gives way in a narrow window, and the workspace's name, unseen while the
    sidebar is open, takes no room. */
@@ -48,18 +45,17 @@ body[data-fitted-bar] .titlebar-grip { display: grid; flex: none; place-items: c
 .titlebar-grip svg { width: 6px; height: 10px; fill: currentColor; stroke: none; }
 /* macOS: room in the bar for the system's lights alone (three, 20pt apart), which the host puts there. */
 :root[data-os="mac"] body[data-fitted-bar] #titlebar .mac-lights { width: calc(54px * 100 / var(--app-zoom, 100)); margin: 0 10px 0 4px; }
-/* The logo it opens from while the status bar is off (js/titlebaricon.js): 14px as there, first in the Workspaces bar or
-   on the icon rail. */
+/* The logo it opens from (js/titlebaricon.js): 14px as in the status bar, first in the Workspaces bar or on the icon rail. */
 .titlebar-icon { position: relative; display: none; flex: none; width: 24px; height: 24px; border-radius: 6px; place-items: center; }
-body[data-toolbar-from="sidebar"] .titlebar-icon { display: grid; }
+body[data-toolbar-style="icon"] .titlebar-icon { display: grid; }
 .titlebar-icon:is(:hover, [aria-expanded="true"]) { background: var(--hover); }
 .titlebar-icon svg { width: 14px; height: 14px; stroke: none; }
 .titlebar-icon.needs::after { content: ""; position: absolute; top: 2px; right: 2px; width: 6px; height: 6px; border-radius: 50%; background: var(--attention); }
 /* On whole pixels in the 29px bar, its left edge where the heading's was. */
 .side-head > .titlebar-icon { align-self: flex-start; margin: 2px 3px 0 -5px; }
-body[data-toolbar-from="sidebar"] .side-head > span { margin-right: auto; }
+body[data-toolbar-style="icon"] .side-head > span { margin-right: auto; }
 .side-rail > .titlebar-icon { align-self: center; margin-top: 8px; }
-body[data-toolbar-from="sidebar"] .titlebar-icon + .rail-toggle { margin-top: 4px; }
+body[data-toolbar-style="icon"] .titlebar-icon + .rail-toggle { margin-top: 4px; }
 /* Its room goes to the panels, which keep their gap to the window's edge. */
 body[data-titlebar] #app-body { padding-top: var(--gap); }
 body[data-titlebar][data-panels="joined"]:not([data-layout="minimal"]) #app-body { padding-top: 0; }
@@ -83,7 +79,5 @@ body[data-titlebar][data-panels="joined"]:not([data-layout="minimal"]) #app-body
 .under-bar .pal-input { display: none; }
 /* Under a title bar that hides itself the shade covers the whole window, and the bar is over it. */
 body[data-fitted-bar] .palette-layer.under-bar { padding-top: calc(var(--bar-top, 6px) + 43px); }
-/* Over the bar when that is at the window's bottom. */
-body[data-toolbar-from="statusbar"]:not([data-toolbar-form]) .palette-layer.under-bar { place-items: end center; padding: 0 0 calc(var(--bar-bottom, 28px) + 43px); }
 body[data-titlebar] .search-shade { top: 0; }
 body[data-titlebar].searching-in-bar #titlebar { z-index: 2499; }

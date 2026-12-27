@@ -242,8 +242,6 @@ export const APP_TOOLS = 'app-tools';
 export const HOVER = ':hover';
 /** The title bar's id (index.html): the strip, in Minimal. */
 export const TITLEBAR_ID = 'titlebar';
-/** The window's status bar, under everything (index.html). */
-export const WINDOW_BAR_ID = 'window-statusbar';
 /** The title bar's search box (index.html). */
 export const SEARCH_BOX_ID = 'search-button';
 /** The body's attribute while the title bar is a bar over the terminals, only as wide as what's in it (js/titlebarhover.js). */

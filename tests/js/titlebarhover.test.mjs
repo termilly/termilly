@@ -12,6 +12,8 @@ const pageHears = {};
 /** @type {Record<string, Array<(e: any) => void>>} */
 const windowHears = {};
 /** @type {any} */ (globalThis.window).addEventListener = (/** @type {string} */ type, /** @type {any} */ fn) => { (windowHears[type] ??= []).push(fn); };
+const page = /** @type {any} */ (globalThis.document);
+page.querySelector('#titlebar .tb-left').parentElement = page.getElementById('titlebar');
 const { state } = await import(`${js}/store.js`);
 const { holdTitleBar, TITLEBAR_HOLD } = await import(`${js}/titlebarhold.js`);
 const { initTitleBarHover } = await import(`${js}/titlebarhover.js`);
@@ -77,9 +79,9 @@ test('it stays while something in it is in use', () => {
   assert.equal(shows(), 'up');
 });
 
-test('as the workspace icon, with no status bar, only a click on the logo opens it, and it stays till a press elsewhere or Esc', () => {
+test('as the workspace icon, only a click on the logo opens it, and it stays till a press elsewhere or Esc', () => {
   setUp(true);
-  state.settings.interface = { ...state.settings.interface, toolbarStyle: 'icon', windowStatusBar: false };
+  state.settings.interface = { ...state.settings.interface, toolbarStyle: 'icon' };
   initTitleBarHover();
   const logo = made.find((/** @type {any} */ el) => el.className === 'titlebar-icon');
   const bar = /** @type {any} */ (globalThis.document).getElementById('titlebar');
@@ -105,5 +107,4 @@ test('as the workspace icon, with no status bar, only a click on the logo opens 
   hear('keydown', { key: 'Escape' });
   assert.equal(shows(), 'up');
   delete state.settings.interface.toolbarStyle;
-  delete state.settings.interface.windowStatusBar;
 });

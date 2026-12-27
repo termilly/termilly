@@ -112,12 +112,10 @@ let host = null;
 const hosts = { dock: /** @type {ToolbarHost | null} */ (null), strip: /** @type {ToolbarHost | null} */ (null) };
 
 /**
- * What the groups of the top edge stand in instead of the title bar's two ends (null: those), and the edge their menus
- * open away from: the list of a form the logo opens (js/toolbarform.js), or the title bar at the window's bottom. A group
- * docked on another edge stays there.
- * @typedef {{ el: HTMLElement | null, side: string }} TopHome
+ * What the groups of the top edge stand in instead of the title bar's two ends, and the edge their menus open away from:
+ * the list of a form the logo opens (js/toolbarform.js). A group docked on another edge stays there.
+ * @type {ToolbarHost | null}
  */
-/** @type {TopHome | null} */
 let topHome = null;
 
 /** The group after all others in the title bar or its form, which never docks elsewhere (js/appmenu.js), or null. @type {HTMLElement | null} */
@@ -127,15 +125,15 @@ let lastGroup = null;
 export const isHosted = () => !!host;
 
 /** Whether a form the logo opens has the groups of the top edge. */
-export const hasForm = () => !!topHome?.el;
+export const hasForm = () => !!topHome;
 
-/** Whether a group is in that form's list, or in the bar at the window's bottom. @param {Bar} b */
-export const isInForm = b => !!topHome && (topHome.el ? [topHome.el] : [home, leftHome]).some(el => b.el.parentElement === el);
+/** Whether a group is in that form's list. @param {Bar} b */
+export const isInForm = b => !!topHome && b.el.parentElement === topHome.el;
 
-/** The box on the screen now of that form, or of the bar at the window's bottom; null without them. */
+/** The form's box on the screen now, or null without one. */
 export const formBox = () => (topHome ? /** @type {HTMLElement} */ (leftHome.parentElement).getBoundingClientRect() : null);
 
-/** @param {TopHome | null} to null: the title bar's ends again, at the window's top */
+/** @param {ToolbarHost | null} to null: the title bar's ends again */
 export function setTopHome(to) {
   if (topHome?.el === to?.el && topHome?.side === to?.side) return;
   topHome = to;
@@ -166,7 +164,7 @@ const placedInForm = group => [BESIDE.left, BESIDE.right].flatMap(beside => plac
  */
 function parentFor(p) {
   if (p.side !== DOCK_SIDE.top) return strips[p.side];
-  if (topHome?.el) return topHome.el;
+  if (topHome) return topHome.el;
   return p.beside === BESIDE.left ? leftHome : home;
 }
 

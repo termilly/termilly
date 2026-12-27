@@ -1,6 +1,6 @@
 // @ts-check
 // Termilly's own menu (js/appmenurules.js: Settings, the website's pages, the update check). The logo on the window's
-// status bar opens it (js/windowbar.js); while that logo opens the toolbar, a button of the toolbar's own does, last in it.
+// status bar opens it (js/windowbar.js); while the logo is in the sidebar and opens the toolbar, a button of the toolbar's own does, last in it.
 
 import { emit, EVENTS } from './store.js';
 import { APP_LOGO, APP_NAME } from './applogo.js';
@@ -39,7 +39,7 @@ export function openAppMenu(anchor, side) {
   showMenu(APP_MENU.map(appMenuItem), anchor, { side });
 }
 
-/** The toolbar's group with its one button, in the page only while the status bar's logo opens the toolbar. */
+/** The toolbar's group with its one button, in the page only while the sidebar's logo opens the toolbar. */
 export const appTools = document.createElement('div');
 appTools.className = `${TOOLBAR.slice(1)} ${APP_TOOLS}`;
 const button = document.createElement('button');

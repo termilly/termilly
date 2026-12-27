@@ -41,7 +41,7 @@ function element(tag, origin, key = '') {
     addEventListener: (/** @type {string} */ type, /** @type {Function} */ fn) => { (listeners[type] ??= []).push(fn); },
     removeEventListener: nothing, setAttribute: (/** @type {string} */ k, /** @type {string} */ v) => { el.attrs[k] = v; }, getAttribute: (/** @type {string} */ k) => el.attrs[k] ?? null,
     append: (/** @type {any[]} */ ...nodes) => { for (const n of nodes) if (typeof n === 'object') { leave(n); n.parentElement = lenient; n.isConnected = el.isConnected; el.children.push(n); } },
-    insertBefore: (/** @type {any} */ node) => el.append(node),
+    insertBefore: (/** @type {any} */ node, /** @type {any} */ next) => { el.append(node); const at = el.children.indexOf(next); if (at >= 0) el.children.splice(at, 0, ...el.children.splice(el.children.indexOf(node), 1)); },
     insertAdjacentHTML: nothing, focus: nothing, blur: nothing, scrollIntoView: nothing, getBoundingClientRect: () => rect, contains: () => false, closest: () => null, matches: () => false,
     querySelectorAll: () => [], getContext: () => null, remove: () => { const among = el.parentElement?.children; if (among?.includes(lenient)) among.splice(among.indexOf(lenient), 1); el.isConnected = false; el.parentElement = null; },
     querySelector: (/** @type {string} */ sel) => { if (!queried.has(sel)) { const c = element('div', origin, sel); c.parentElement = lenient; queried.set(sel, c); } return queried.get(sel); },

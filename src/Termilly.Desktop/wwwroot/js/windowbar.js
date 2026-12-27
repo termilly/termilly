@@ -1,6 +1,6 @@
 // @ts-check
 // The window's status bar, under everything (Settings › Terminal › Status bar): what every terminal's bar used to
-// repeat, said once. Termilly's logo (its menu, js/appmenu.js, or the toolbar with Toolbar style: Workspace icon), its version, how many
+// repeat, said once. Termilly's logo (its menu, js/appmenu.js; in the sidebar instead with Toolbar style: Workspace icon), its version, how many
 // agents work and wait for you, each agent's plan limits (the account signed in on this PC), and on the right the
 // clones under way (js/clonebar.js), the repository and branch of the workspace on screen, which opens the branch picker, then the app's zoom between - and +.
 // A terminal's own bar (statusbar.js) keeps what is its own.
@@ -15,21 +15,27 @@ import { windowCounts } from './windowcounts.js';
 import { watchNotes } from './inbox.js';
 import { agentKind } from './agentkinds.js';
 import { onUpdateStatus, updateStatus, placeUpdateNotice } from './update.js';
-import { statusBarLogo } from './titlebaricon.js';
+import { APP_LOGO, APP_NAME } from './applogo.js';
 import { openAppMenu } from './appmenu.js';
-import { opensFromStatusBar } from './toolbarstyle.js';
+import { opensFromLogo } from './toolbarstyle.js';
 import { escapeHtml, badgeHtml } from './ui.js';
-import { byId, setHtmlIfChanged, targetOf, SIDE, WINDOW_BAR_ID } from './dom.js';
+import { byId, setHtmlIfChanged, targetOf, SIDE } from './dom.js';
 import { AGENT_KIND } from './constants.js';
 import { windowBarShown } from './statusbarrules.js';
 import { zoomStepsHtml, zoomOf } from './zoomrules.js';
 import { ZOOM_CONTROLS } from './zoomsteps.js';
 import { windowClonesHtml, openCloneList, CLONES_ITEM } from './clonebar.js';
 
-const bar = byId(WINDOW_BAR_ID);
+const bar = byId('window-statusbar');
 
-/** The item the new version's notice follows: the running version, else the logo. */
+/** The bar's items the new version's notice follows: the running version, else the logo's button. */
 const VERSION_ITEM = '.sb-version';
+const APP_BUTTON_ITEM = '.sb-app';
+
+/** What the logo's button is called (data-sb), for the click that opens Termilly's menu. */
+const APP_ITEM = 'app';
+
+const APP_BUTTON = `<button class="sb-item sb-app" data-sb="${APP_ITEM}" title="${APP_NAME}">${APP_LOGO}</button>`;
 
 /** The agents whose plan limits the bar shows, in this order. */
 const LIMIT_AGENTS = [AGENT_KIND.claude, AGENT_KIND.codex];
@@ -80,23 +86,19 @@ function update() {
   if (bar.hidden) return void placeUpdateNotice(null);
   const version = updateStatus.current;
   const { repo, base } = shownWindowRepo();
-  setHtmlIfChanged(bar, (version ? `<span class="sb-item sb-version" title="${escapeHtml(`Termilly ${version}`)}">${escapeHtml(version)}</span>` : '')
+  setHtmlIfChanged(bar, (opensFromLogo() ? '' : APP_BUTTON) + (version ? `<span class="sb-item sb-version" title="${escapeHtml(`Termilly ${version}`)}">${escapeHtml(version)}</span>` : '')
     + countsHtml() + LIMIT_AGENTS.map(limitsHtml).join('')
     + `<span class="sb-fill"></span>${windowClonesHtml()}${repo ? (base ? worktreeHtml(repo, base) : repoHtml(repo)) : ''}${zoomHtml()}`);
-  // The same logo all along: it knows whether the toolbar it opens is open.
-  if (bar.firstElementChild !== statusBarLogo) bar.prepend(statusBarLogo);
   // The keyboard stays on the zoom button it was on, drawn anew with the new percentage: Enter goes on stepping.
   if (inUse && !zoomControlInUse()) /** @type {HTMLElement | null} */ (bar.querySelector(inUse))?.focus();
   // The new version's notice follows the running version (or the logo, until the version is known).
-  placeUpdateNotice(bar.querySelector(VERSION_ITEM) ?? statusBarLogo);
+  placeUpdateNotice(bar.querySelector(VERSION_ITEM) ?? bar.querySelector(APP_BUTTON_ITEM));
 }
-
-// In Toolbar style: Workspace icon it opens the toolbar instead (js/titlebarhover.js), which has the menu in it.
-statusBarLogo.addEventListener('click', () => { if (!opensFromStatusBar()) openAppMenu(statusBarLogo, SIDE.above); });
 
 bar.addEventListener('click', e => {
   const item = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-sb]'));
   if (!item) return;
+  if (item.dataset.sb === APP_ITEM) return void openAppMenu(item, SIDE.above);
   if (item.dataset.sb === BRANCH_ITEM) return void openBranchPicker(null, item, shownRepo());
   if (item.dataset.sb === CLONES_ITEM) return void openCloneList(item);
   const kind = /** @type {HTMLElement | null} */ (item.closest('[data-kind]'))?.dataset.kind;

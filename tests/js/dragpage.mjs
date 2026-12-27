@@ -79,7 +79,7 @@ export function setUp(settings, { main = { side: 'top' }, terminal = { side: 'to
   screen.form = screen.row = () => boxOf(0, 0, 0, 0);
   state.sidebar.open = true;
   Object.assign(state, { toolbar: main, toolPlaces: { terminal }, toolOrder: order, quickBar: [] });
-  state.settings.interface = { ...state.settings.interface, layout: 'normal', hideTitleBar: true, toolbarStyle: 'icon', toolbarForm: 'bar', windowStatusBar: false, ...settings };
+  state.settings.interface = { ...state.settings.interface, layout: 'normal', hideTitleBar: true, toolbarStyle: 'icon', toolbarForm: 'bar', ...settings };
   initTitleBarHover();
   initToolbar();
 }
@@ -92,9 +92,6 @@ export function openFromLogo() {
   if (isOpen()) logo().dispatch('click', { detail: 1 });
   logo().dispatch('click', { detail: 1 });
 }
-
-/** Opens it from the status bar's logo. */
-export const openFromStatusBar = () => made.find((/** @type {any} */ el) => el.className === 'sb-item sb-app').dispatch('click', { detail: 1 });
 
 /** Where the groups are kept, and in which order. */
 export const kept = () => structuredClone({ main: state.toolbar, terminal: state.toolPlaces.terminal, order: state.toolOrder });

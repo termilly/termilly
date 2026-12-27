@@ -20,19 +20,22 @@ const { KEYMAP } = await import(`${js}/keymap.js`);
 const { holdTitleBar, TITLEBAR_HOLD } = await import(`${js}/titlebarhold.js`);
 const { initToolbar } = await import(`${js}/toolbar.js`);
 const { initTitleBarHover } = await import(`${js}/titlebarhover.js`);
-const { placeOf, placeOver } = await import(`${js}/toolbarform.js`);
+const { placeOf } = await import(`${js}/toolbarform.js`);
 const { toolName, toolKeys, shortToolName } = await import(`${js}/toolnames.js`);
 const { needsUnmet } = await import(`${js}/settings/controls.js`);
-
 const { appTools } = await import(`${js}/appmenu.js`);
-const { statusBarLogo } = await import(`${js}/titlebaricon.js`);
+const { anyOpen, closeAll } = await import(`${js}/popups.js`);
+// The status bar redraws once per frame: here at once.
+globalThis.requestAnimationFrame = fn => { fn(0); return 0; };
+await import(`${js}/windowbar.js`);
+
 const FORMS = ['tiles', 'drawer', 'panel'];
 const HIDE_AFTER_MS = 700;
 const shows = () => page.body.dataset.titlebar;
 const form = () => page.body.dataset.toolbarForm;
 /** @param {Record<string, unknown>} values */
 function setUp(values) {
-  state.settings.interface = { ...state.settings.interface, layout: 'normal', hideTitleBar: true, toolbarStyle: 'icon', toolbarForm: 'bar', windowStatusBar: false, ...values };
+  state.settings.interface = { ...state.settings.interface, layout: 'normal', hideTitleBar: true, toolbarStyle: 'icon', toolbarForm: 'bar', ...values };
   initTitleBarHover();
 }
 const logo = () => made.find((/** @type {any} */ el) => el.className === 'titlebar-icon');
@@ -123,46 +126,43 @@ test('where each form goes: under the logo, under the Workspaces bar as wide as 
   assert.deepEqual(placeOf('panel', logoBox, head, true), { left: 0, top: 0 });
 });
 
-test('from the status bar each form stands over the logo, at the sidebar’s foot, or ends at the status bar', () => {
-  const logoBox = { left: 8 }, head = { left: 7, width: 234 }, edges = { sidebar: 770, bar: 777, window: 800 };
-  assert.deepEqual(placeOver('bar', logoBox, head, edges), { left: 4, bottom: 28 });
-  assert.deepEqual(placeOver('tiles', logoBox, head, edges), { left: 4, bottom: 29 });
-  assert.deepEqual(placeOver('drawer', logoBox, head, edges), { left: 7, bottom: 30, width: 234 });
-  assert.deepEqual(placeOver('drawer', logoBox, head, { ...edges, sidebar: null }), { left: 7, bottom: 29, width: 234 });
-  assert.deepEqual(placeOver('panel', logoBox, head, edges), { left: 0, bottom: 23 });
-});
-
-test('with the status bar on, its logo opens every form, whose last group is Termilly’s own menu', () => {
-  const from = () => page.body.dataset.toolbarFrom;
-  for (const toolbarForm of ['bar', ...FORMS]) {
-    setUp({ toolbarForm, windowStatusBar: true });
-    assert.deepEqual([shows(), from(), statusBarLogo.attrs['aria-expanded']], ['up', 'statusbar', 'false']);
-    statusBarLogo.dispatch('click', { detail: 1 });
-    assert.deepEqual([shows(), statusBarLogo.attrs['aria-expanded']], ['down', 'true']);
-    assert.equal(appTools.parentElement, toolbarForm === 'bar' ? page.querySelector('#titlebar .tb-right') : holder());
-    assert.equal(appTools.dataset.side, { bar: 'bottom', panel: 'left' }[toolbarForm] ?? 'top', 'which way its menu opens');
-    assert.equal(hear('keydown', { key: 'Escape' }), true);
-    assert.equal(shows(), 'up');
+test('with the status bar on or off, the sidebar’s logo opens every form, whose last group is Termilly’s own menu', () => {
+  for (const windowStatusBar of [true, false]) {
+    for (const toolbarForm of ['bar', ...FORMS]) {
+      setUp({ toolbarForm, windowStatusBar });
+      assert.equal(shows(), 'up');
+      logo().dispatch('click', { detail: 1 });
+      assert.deepEqual([shows(), logo().attrs['aria-expanded']], ['down', 'true']);
+      assert.equal(appTools.parentElement, toolbarForm === 'bar' ? page.querySelector('#titlebar .tb-right') : holder());
+      const inOrder = appTools.parentElement.children.filter((/** @type {any} */ el) => [groups.terminal, groups.main, appTools].includes(el));
+      assert.equal(inOrder.length, 3);
+      assert.equal(inOrder.at(-1), appTools, 'after the other groups');
+      assert.equal(appTools.dataset.side, toolbarForm === 'panel' ? 'left' : 'top', 'which way its menu opens');
+      hear('keydown', { key: 'Escape' });
+      assert.equal(shows(), 'up');
+    }
   }
+  setUp({ windowStatusBar: true });
 });
 
-test('a broadcast from the status bar’s logo has the bar at the window’s top, off the line being typed', () => {
-  setUp({ toolbarForm: 'tiles', windowStatusBar: true });
-  holdTitleBar(TITLEBAR_HOLD.broadcast, true);
-  assert.deepEqual([shows(), form(), page.body.dataset.toolbarFrom, appTools.dataset.side], ['down', undefined, 'top', 'top']);
-  holdTitleBar(TITLEBAR_HOLD.broadcast, false);
-  assert.deepEqual([shows(), form(), page.body.dataset.toolbarFrom], ['up', 'tiles', 'statusbar']);
-});
-
-test('with the status bar off, in the other styles and with a title bar that stays, the toolbar has no menu of Termilly’s', () => {
-  for (const values of [{ windowStatusBar: false }, { toolbarStyle: 'floating' }, { hideTitleBar: false }, { layout: 'minimal' }]) {
-    setUp({ windowStatusBar: true });
-    assert.ok(appTools.parentElement);
+test('Termilly’s logo is on the status bar in every style but Workspace icon, where the toolbar has its menu', () => {
+  const statusBar = page.getElementById('window-statusbar');
+  /** @param {Record<string, unknown>} values */
+  const hasLogo = values => {
     setUp({ windowStatusBar: true, ...values });
+    emit(EVENTS.settings);
+    return statusBar.innerHTML.includes('sb-app');
+  };
+  assert.equal(hasLogo({}), false);
+  assert.ok(appTools.parentElement);
+  for (const values of [{ toolbarStyle: 'floating' }, { toolbarStyle: 'full' }, { hideTitleBar: false }, { layout: 'minimal' }]) {
+    assert.equal(hasLogo(values), true, JSON.stringify(values));
+    const button = Object.assign(page.createElement('button'), { dataset: { sb: 'app' } });
+    button.closest = () => button;
+    statusBar.dispatch('click', { target: button });
+    assert.equal(anyOpen(), true, 'its menu opens');
+    closeAll();
     assert.equal(appTools.parentElement, null, JSON.stringify(values));
-    const was = shows();
-    statusBarLogo.dispatch('click', { detail: 1 });
-    if (values.windowStatusBar !== false) assert.equal(shows(), was, 'its logo leaves the title bar alone');
   }
   setUp({});
 });
