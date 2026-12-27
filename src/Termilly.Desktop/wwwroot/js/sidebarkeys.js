@@ -1,6 +1,6 @@
 // @ts-check
-// The sidebar's keys while it has the focus: Up and Down go from row to row, Right and Left open and close a workspace
-// or team run, Right again goes to its button (a workspace's +) and Left back, Enter or Space goes to it, Escape goes
+// The sidebar's keys while it has the focus: Up and Down go from row to row, Right and Left open and close a workspace,
+// a team run or what a terminal started, Right again goes to its button (a workspace's +) and Left back, Enter or Space goes to it, Escape goes
 // back to the terminal.
 
 import { SIDE_OPEN, SIDE_RAIL } from './dom.js';
@@ -13,6 +13,9 @@ const FORMS = `${SIDE_OPEN}, ${SIDE_RAIL}`;
 /** The arrow that opens and closes a row (on some the whole row does, and the arrow only shows it), and the class of an open one. */
 const FOLD = '.ws-chev';
 const OPEN = 'open';
+/** The arrow of what a terminal started (js/workerrows.js), which says itself whether they show. */
+const STARTED_FOLD = '.worker-fold';
+const SHOWN = '[aria-expanded="true"]';
 /** The button at a row's end: a workspace's +, a draft run's x. */
 const ROW_BUTTON = 'button.ws-new';
 
@@ -37,8 +40,10 @@ function goToRow(row, step) {
  * @param {boolean} open
  */
 function fold(row, open) {
-  const arrow = /** @type {HTMLElement | null} */ (row.querySelector(FOLD));
-  if (!arrow || row.classList.contains(OPEN) === open) return false;
+  const started = /** @type {HTMLElement | null} */ (row.querySelector(STARTED_FOLD));
+  const arrow = started ?? /** @type {HTMLElement | null} */ (row.querySelector(FOLD));
+  const isOpen = started ? started.matches(SHOWN) : row.classList.contains(OPEN);
+  if (!arrow || isOpen === open) return false;
   arrow.click();
   return true;
 }

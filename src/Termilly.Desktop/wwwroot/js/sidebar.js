@@ -46,7 +46,7 @@ import { THIS_PC, thisKind, machineIcon, kindMenu } from './machines.js';
 import { families } from './workerrules.js';
 import { starterOf, startedFamilies } from './focusviewrules.js';
 import { isFocusView, WORKSPACE_VIEW } from './workspaceview.js';
-import { familyHtml, workerLineHtml, onWorkerFoldClick } from './workerrows.js';
+import { familyHtml, workerLineHtml, onWorkerFoldClick, WORKER_FOLD_ATTR } from './workerrows.js';
 import { openTaskViewer } from './taskviewer.js';
 import { countCircleHtml, COUNT_KIND } from './countcircles.js';
 import { unclear } from './tasklist.js';
@@ -158,8 +158,9 @@ const markHtml = (attr, id, hover, tasks) => `<span class="note-mark" ${attr}="$
  * @param {Workspace} ws
  * @param {boolean} [child] under the terminal that started it
  * @param {Tab[]} [folded] in Focus, what it started while that's folded away: its row stands for them, with its mark while the user is in one
+ * @param {string} [fold] the arrow that folds what it started (js/workerrows.js)
  */
-function tabRowHtml(tab, ws, child = false, folded = []) {
+function tabRowHtml(tab, ws, child = false, folded = [], fold = '') {
   const focused = ws.id === state.activeId && (ws.focusId === tab.id || folded.some(t => t.id === ws.focusId)) && !pageInFront();
   const env = environmentOf(tab);
   // Only what the row doesn't show: its name is there already (cut short, fullNamesInRows has it whole).
@@ -173,7 +174,7 @@ function tabRowHtml(tab, ws, child = false, folded = []) {
   const stop = isAgentWorking(tab) ? `<span class="agent-stop" data-stop="${escapeHtml(tab.id)}" title="${stopTitle(tab)}" role="button"></span>` : '';
   return `<button class="tab-row${focused ? ' focused' : ''}${isUnread(tab) ? ' unread' : ''}${env ? ' env' : ''}${tab.setAside ? ' hidden-tab' : ''}${child ? ' worker-row' : ''}" data-tab="${escapeHtml(tab.id)}"${tip ? ` title="${escapeHtml(tip)}"` : ''}${env ? ` style="--env:${cssColor(env.color)}"` : ''}>
     ${tabBadgeHtml(tab)}<span class="name">${escapeHtml(shownName(tab))}</span>${lock.afterName}${markedList(tab) ? markHtml('data-note-tab', tab.id, tabHover(tab), tab.tasks) : ''}
-    <span class="chips">${tabProjectHtml(tab)}${tab.tags.map(t => tagChipHtml(t, { mini: true })).join('')}${tab.tags.length > 1
+    <span class="chips">${fold}${tabProjectHtml(tab)}${tab.tags.map(t => tagChipHtml(t, { mini: true })).join('')}${tab.tags.length > 1
       ? `<span class="tag mini more-tags" data-more-tags title="Show all tags">+${tab.tags.length - 1}</span>` : ''}${costText(costOf(tab)) ? `<span class="cost-chip" title="${escapeHtml(costTitle(costOf(tab), tab))}">${escapeHtml(costText(costOf(tab)))}</span>` : ''}${[tab, ...folded].some(t => t.attention) ? '<span class="attn"></span>' : ''}${backgroundMarkHtml(tab)}${tabPullChip(tab) || worktreeMarkHtml(tab)}${activity}${stop}${lock.atEnd}</span>
     ${tab.setAside ? `<span class="tab-eye">${ICONS.setAside}</span>` : ''}
   </button>${tabPullLine(tab)}${ownLine || !showsLine(tab) ? ownLine : `<div class="agent-line ${escapeHtml(/** @type {AgentInfo} */ (tab.agent).state)}" data-tab="${escapeHtml(tab.id)}" title="${escapeHtml(/** @type {AgentInfo} */ (tab.agent).line)}">${escapeHtml(/** @type {AgentInfo} */ (tab.agent).line)}</div>`}${backgroundRowsHtml(tab)}`;
@@ -191,7 +192,7 @@ function treeHtml(ws) {
   const inFocus = isFocusView(ws);
   // In Focus as in the strip over the terminal: what one in a window of its own started stands on its own.
   const listed = inFocus ? startedFamilies(tabs).map(f => ({ tab: f.tab, workers: f.children })) : families(tabs, starterOf);
-  return listed.map(f => familyHtml(f, (tab, child, folded) => tabRowHtml(tab, ws, child, inFocus ? folded : []))).join('');
+  return listed.map(f => familyHtml(f, (tab, child, folded, fold) => tabRowHtml(tab, ws, child, inFocus ? folded : [], fold))).join('');
 }
 
 /** A tab name keeps at least this much room before its tags collapse to the first one and "+N". */
@@ -520,7 +521,7 @@ list.addEventListener('click', e => {
   if (row && !targetOf(e).closest('input')) switchWorkspace(/** @type {string} */ (row.dataset.ws));
 });
 /** What a terminal's row has with a click of its own: a double-click there isn't the row's. */
-const ROW_CONTROLS = `[data-port], [data-stop], [data-note-tab], [data-more-tags], [data-pull], [${BACKGROUND_MARK_ATTR}]`;
+const ROW_CONTROLS = `[data-port], [data-stop], [data-note-tab], [data-more-tags], [data-pull], [${BACKGROUND_MARK_ATTR}], [${WORKER_FOLD_ATTR}]`;
 
 /**
  * A double-click on a terminal's row renames it there. Not one in a window of its own: the clicks go to that window,

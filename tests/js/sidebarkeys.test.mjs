@@ -22,7 +22,7 @@ function row(name, tagName, open) {
     classList: { contains: () => !!el.open },
     closest: (/** @type {string} */ s) => (s === 'input' || s === 'button.ws-new' ? null : s.startsWith('.side-open') ? form : el),
     matches: (/** @type {string} */ s) => s !== 'button' || tagName === 'BUTTON',
-    querySelector: (/** @type {string} */ s) => (open === undefined ? null : s === 'button.ws-new' ? buttonIn(el) : { click: () => { el.open = !el.open; done.push(`fold ${name}`); } }),
+    querySelector: (/** @type {string} */ s) => (open === undefined || s === '.worker-fold' ? null : s === 'button.ws-new' ? buttonIn(el) : { click: () => { el.open = !el.open; done.push(`fold ${name}`); } }),
     focus: () => done.push(`focus ${name}`), click: () => done.push(`click ${name}`),
   };
   return el;
@@ -64,6 +64,18 @@ test('Left closes an open row, Right opens it', () => {
   press(ws, 'ArrowRight');
   press(tab, 'ArrowRight');
   assert.deepEqual(done, ['fold ws', 'fold ws']);
+});
+
+test('Left folds away what a terminal started, Right shows it', () => {
+  const lead = row('lead', 'BUTTON');
+  let shown = true;
+  const arrow = { matches: () => shown, click: () => { shown = !shown; done.push(shown ? 'show' : 'fold'); } };
+  lead.querySelector = s => (s === '.worker-fold' ? arrow : null);
+  press(lead, 'ArrowRight');
+  press(lead, 'ArrowLeft');
+  press(lead, 'ArrowLeft');
+  press(lead, 'ArrowRight');
+  assert.deepEqual(done, ['fold', 'show']);
 });
 
 test('Enter and Space go to a workspace; a button does that by itself', () => {

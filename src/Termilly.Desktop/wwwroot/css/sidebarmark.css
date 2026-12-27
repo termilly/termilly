@@ -34,6 +34,7 @@
 :root[data-sidebar-mark="row"] .side-list .tab-tree .tab-row { --in: calc(29px + var(--pc)); }
 :root[data-sidebar-mark="row"] .side-list .run-members .tab-row { --in: calc(49px + var(--pc)); }
 :root[data-sidebar-mark="row"] .side-list .sub-row { --in: calc(58px + var(--pc)); }
+:root[data-sidebar-mark="row"] .side-list .worker-tree .sub-row { --in: calc(71px + var(--pc)); }
 :root[data-sidebar-mark="row"] .side-list .sg-group :is(.sg-head, .sg-row) { --in: 6px; }
 :root[data-sidebar-mark="row"] .side-list :is(.tab-row:is(.focused, :hover), .ws-row:is(.active, :hover), .sub-row:hover, .sg-head:hover) { position: relative; overflow: visible; background: none; }
 :root[data-sidebar-mark="row"] .side-list :is(.tab-row:is(.focused, :hover), .ws-row:hover, .sub-row:hover, .sg-head:hover, .ws-item:not(:has(.tab-row.focused)) > .ws-row.active)::after {
