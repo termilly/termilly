@@ -164,3 +164,14 @@ export function targetOf(onOrigin, { defaultBranch, base, baseOnRemote }) {
   if (defaultBranch && onOrigin.includes(defaultBranch)) return defaultBranch;
   return USUAL_TARGETS.find(b => onOrigin.includes(b)) ?? onOrigin[0] ?? null;
 }
+
+/**
+ * The branches a request can go into: origin's (newest first), without the one it comes from. The target it starts
+ * with is always there, also when origin has no branch yet.
+ * @param {string[]} onOrigin
+ * @param {{ into: string, branch: string }} at
+ */
+export function intoChoices(onOrigin, { into, branch }) {
+  const names = onOrigin.filter(name => name !== branch);
+  return names.includes(into) ? names : [into, ...names];
+}
