@@ -240,6 +240,15 @@ public sealed class SettingsMigrationTests : IDisposable
     }
 
     [Theory]
+    [InlineData("""{ }""", SettingValues.PageColor.Window)]
+    [InlineData("""{ "pageColor": "lines" }""", SettingValues.PageColor.Lines)]
+    [InlineData("""{ "pageColor": "loud" }""", SettingValues.PageColor.Window)]
+    public void A_page_with_no_terminals_has_the_windows_colour_unless_the_lines_is_picked(string saved, string colour)
+    {
+        Assert.Equal(colour, new AppSettings().WithGroup("interface", JsonElement.Parse(saved)).Interface.PageColor);
+    }
+
+    [Theory]
     [InlineData("""{ }""", SettingValues.FileIcons.Line)]
     [InlineData("""{ "fileIcons": "quiet" }""", SettingValues.FileIcons.Quiet)]
     [InlineData("""{ "fileIcons": "loud" }""", SettingValues.FileIcons.Line)]

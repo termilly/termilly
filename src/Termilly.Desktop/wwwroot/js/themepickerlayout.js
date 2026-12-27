@@ -10,7 +10,7 @@ import { syncZoomSteps } from './zoomsteps.js';
 import { brightnessSlider, weightSlider } from './textsliders.js';
 import { syncBound, greyByNeeds, boundClick } from './settings/bound.js';
 import { toggle, seg } from './settings/controls.js';
-import { TOOLBAR_STYLE_PICK, TOOLBAR_FORM_PICK, WORKSPACE_LOGO_PICK, workspaceLogoChoice, FOCUS_WIDTH_PICK, FOCUS_SIDES_PICK } from './settings/appearancepictures.js';
+import { TOOLBAR_STYLE_PICK, TOOLBAR_FORM_PICK, WORKSPACE_LOGO_PICK, workspaceLogoChoice, PAGE_COLOR_PICK, FOCUS_WIDTH_PICK, FOCUS_SIDES_PICK } from './settings/appearancepictures.js';
 import { SECTION } from './settings/page.js';
 import { find } from './dom.js';
 
@@ -41,7 +41,8 @@ const HTML = `<div class="thp-bg">
   ${optionHtml({ label: FOCUS_SIDES_PICK.label, description: FOCUS_SIDES_PICK.description, control: seg(FOCUS_SIDES_PICK.key, FOCUS_SIDES_PICK.options) })}
   <h4 class="thp-group">Panels</h4>
   ${optionHtml({ label: 'Distance between panels', description: 'Space and rounded corners around the sidebar, terminals and panels.', control: toggle('interface.panelGaps') })}
-  ${optionHtml({ label: 'Full outline', description: 'Mark the selected pane on all sides instead of just the left.', control: toggle('interface.fullPaneOutline'), needs: '!interface.panelGaps' })}</div>`;
+  ${optionHtml({ label: 'Full outline', description: 'Mark the selected pane on all sides instead of just the left.', control: toggle('interface.fullPaneOutline'), needs: '!interface.panelGaps' })}
+  ${optionHtml({ label: PAGE_COLOR_PICK.label, description: PAGE_COLOR_PICK.description, control: seg(PAGE_COLOR_PICK.key, PAGE_COLOR_PICK.options), needs: PAGE_COLOR_PICK.needs })}</div>`;
 
 /** Its rows, once the picker is on the page (mount). */
 const tab = { rows: /** @type {HTMLElement | null} */ (null) };

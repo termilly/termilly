@@ -14,6 +14,16 @@ body[data-panels="joined"]:not([data-layout="minimal"]) .side-list > :is(.ws-ite
 body[data-panels="joined"]:not([data-layout="minimal"]) .bar-dock[data-side="bottom"] { margin: 0; }
 body[data-panels="joined"]:not([data-layout="minimal"]) .bar-dock { background: var(--bg); }
 
+/* A page with no terminals on it (an empty workspace, a new one, a chat in Focus) has the window's colour, as with gaps.
+   So the lines are not the workspace showing through, as Minimal's are: what holds the terminals is in their colour,
+   and a docked tool the one beside it, which turns accent while it's in use (minimal.css, whose rules weigh more). */
+body[data-panels="joined"]:not([data-layout="minimal"]) #workspace { background: var(--bg); }
+:where(:root:not([data-see-through], [data-backdrop])) body[data-panels="joined"]:not([data-layout="minimal"]) .split { background: var(--border); }
+:where(:root:not([data-see-through], [data-backdrop])) body[data-panels="joined"]:where(:not([data-layout="minimal"])) main > :is(.notepad-panel, .clips-panel, .files-panel, .inbox-panel) { box-shadow: calc(-1 * var(--hairline)) 0 0 var(--border); }
+:where(:root:not([data-see-through], [data-backdrop])) body[data-panels="joined"]:where(:not([data-layout="minimal"])) main > .notepad-panel[data-side="left"] { box-shadow: var(--hairline) 0 0 var(--border); }
+:where(:root:not([data-see-through], [data-backdrop])) body[data-panels="joined"]:where(:not([data-layout="minimal"])) main > .notepad-panel[data-side="top"] { box-shadow: 0 var(--hairline) 0 var(--border); }
+:where(:root:not([data-see-through], [data-backdrop])) body[data-panels="joined"]:where(:not([data-layout="minimal"])) main > .notepad-panel[data-side="bottom"] { box-shadow: 0 calc(-1 * var(--hairline)) 0 var(--border); }
+
 /* The line beside the sidebar is too thin to grab: its handle reaches 3px either side, and the line itself turns
    accent under the mouse, as a divider's does. */
 body[data-panels="joined"]:not([data-layout="minimal"]) #sidebar-gap { z-index: 6; }

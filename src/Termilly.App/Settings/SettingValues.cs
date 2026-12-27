@@ -61,6 +61,18 @@ internal static partial class SettingValues
         public static readonly IReadOnlyList<string> All = [Line, Quiet];
     }
 
+    /// <summary>
+    /// What a page with no terminals on it (an empty workspace, New workspace, a chat in Focus) has behind it, in Normal
+    /// (js/panelgaps.js): the window's colour, or that of the lines between panels.
+    /// </summary>
+    public static class PageColor
+    {
+        public const string Window = "window";
+        public const string Lines = "lines";
+        public const string Default = Window;
+        public static readonly IReadOnlyList<string> All = [Window, Lines];
+    }
+
     /// <summary>Where Minimal keeps the title bar's buttons: in its strip, or a floating dock (js/stripbuttons.js, js/dock.js).</summary>
     public static class MinimalButtons
     {

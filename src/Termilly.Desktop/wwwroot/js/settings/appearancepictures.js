@@ -10,7 +10,7 @@ import { SETTING_VALUES } from '../constants.js';
 import { APP_LOGO } from '../applogo.js';
 import { pictureSeg } from './controls.js';
 
-const { layout, paneNames, menuPick, tabMark, minimalButtons, toolbarStyle, toolbarForm, workspaceLogo, focusChatWidth, focusChatSides, fileIcons, sidebarMark, workspaceMark, cursorStyle } = SETTING_VALUES;
+const { layout, paneNames, menuPick, tabMark, minimalButtons, toolbarStyle, toolbarForm, workspaceLogo, focusChatWidth, focusChatSides, fileIcons, pageColor, sidebarMark, workspaceMark, cursorStyle } = SETTING_VALUES;
 
 /** The terminal's output, beside the sidebar and on its own. */
 const OUTPUT_BESIDE = '<path d="M30 14h34v2h-34zM30 20h24v2h-24zM30 26h30v2h-30zM30 32h18v2h-18z"/>';
@@ -176,6 +176,13 @@ export const FOCUS_WIDTH_PICK = Object.freeze({
   key: 'interface.focusChatWidth', label: 'Chat width in Focus',
   description: 'The chat stays in the middle of the window.',
   options: /** @type {Array<[string, string]>} */ ([[focusChatWidth.narrow, 'Narrow'], [focusChatWidth.normal, 'Normal'], [focusChatWidth.wide, 'Wide']]),
+});
+
+/** What is behind a page with no terminals on it: its name, what it does, and its choices. Minimal has the lines' colour. */
+export const PAGE_COLOR_PICK = Object.freeze({
+  key: 'interface.pageColor', label: 'Page colour', needs: `interface.layout=${layout.normal}`,
+  description: 'Behind an empty workspace, New workspace and a chat in Focus: the window’s colour, or that of the lines between panels.',
+  options: /** @type {Array<[string, string]>} */ ([[pageColor.window, 'Window'], [pageColor.lines, 'Lines']]),
 });
 
 /** What stands beside a chat in Focus: its name, what it does, and its choices. */

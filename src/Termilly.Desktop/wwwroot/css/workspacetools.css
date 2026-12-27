@@ -15,7 +15,7 @@
 }
 /* Over a see-through window or a picture the panes' tint stays (css/backgrounds.css). */
 :root:not([data-see-through], [data-backdrop]) .tool-pane { background: var(--page); }
-body:is([data-panels="joined"], [data-layout="minimal"]) .tool-pane { --page: var(--border); }
+body:is([data-page-color="lines"], [data-layout="minimal"]) .tool-pane { --page: var(--border); }
 .tool-pane[data-wide="full"] { --tool-side: 14px; }
 /* In Focus nothing is beside it to tell it from: no frame. */
 .tool-over > .tool-pane { border-color: transparent; box-shadow: none; }

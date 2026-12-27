@@ -5,7 +5,7 @@
 import { sys, SYSTEM_NAME } from '../host.js';
 import { ICONS } from '../ui.js';
 import { row, toggle, group, seg } from './controls.js';
-import { pictureChoice, LAYOUT_OPTIONS, TOOLBAR_STYLE_PICK, TOOLBAR_FORM_PICK, WORKSPACE_LOGO_PICK, workspaceLogoChoice, FOCUS_WIDTH_PICK, FOCUS_SIDES_PICK } from './appearancepictures.js';
+import { pictureChoice, LAYOUT_OPTIONS, TOOLBAR_STYLE_PICK, TOOLBAR_FORM_PICK, WORKSPACE_LOGO_PICK, workspaceLogoChoice, PAGE_COLOR_PICK, FOCUS_WIDTH_PICK, FOCUS_SIDES_PICK } from './appearancepictures.js';
 import { LOOK_SWITCH, LOOK_PICK, lookToggle } from './sidebarlook.js';
 import { SECTION } from './page.js';
 import { SETTING_VALUES } from '../constants.js';
@@ -32,6 +32,8 @@ const LAYOUT = {
     + row('Gaps between panels', 'Space and rounded corners around the sidebar, terminals and panels.', toggle('interface.panelGaps'), { keywords: 'gap gaps spacing space rounded corners radius square flat joined panels sidebar terminals minimal' })
     + row('Full pane outline', 'Mark the selected pane on all sides instead of just the left.',
       toggle('interface.fullPaneOutline'), { needs: '!interface.panelGaps', keywords: 'focused active terminal border vertical line frame' })
+    + row(PAGE_COLOR_PICK.label, PAGE_COLOR_PICK.description, seg(PAGE_COLOR_PICK.key, PAGE_COLOR_PICK.options),
+      { needs: PAGE_COLOR_PICK.needs, keywords: 'background color colour empty workspace page new chat focus gaps lines window darker lighter' })
     + row('Window status bar', 'Along the window’s bottom: the version, plan limits and the branch.', toggle('interface.windowStatusBar'), { keywords: 'status bar footer bottom window version limits branch' })
     + row('Hide the title bar', 'Search, the toolbar and the window buttons show when the mouse is at the top edge.', toggle('interface.hideTitleBar'), { keywords: 'title bar toolbar search box window buttons auto hide hover top edge room' })
     + row(TOOLBAR_STYLE_PICK.label, TOOLBAR_STYLE_PICK.description, pictureChoice(TOOLBAR_STYLE_PICK.key, TOOLBAR_STYLE_PICK.options),

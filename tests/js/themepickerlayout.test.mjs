@@ -21,6 +21,8 @@ test('the Quick bar button is Appearance, and Layout is its first tab', () => {
 test('Layout has the zoom, the three brightnesses, Distance between panels and Full outline', () => {
   const { html } = LAYOUT_TAB;
   for (const part of ['zoom-out', 'zoom-in', 'data-setting="interface.panelGaps"', 'data-setting="interface.fullPaneOutline"']) assert.ok(html.includes(part), part);
+  assert.match(html, /data-needs="interface.layout=normal"[^>]*>\s*<span class="thp-opt-name">Page colour<\/span>/);
+  assert.ok(html.includes('data-setting="interface.pageColor"'));
   assert.match(html, /<span class="thp-opt-name">Distance between panels<\/span>/);
   for (const key of ['interface.textBrightness', 'terminal.textBrightness', 'agents.textBrightness']) {
     assert.ok(html.includes(`data-bright-range="${key}"`), key);

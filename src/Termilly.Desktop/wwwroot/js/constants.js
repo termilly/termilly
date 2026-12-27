@@ -838,6 +838,12 @@ export const SETTING_VALUES = Object.freeze({
     default: 'line',
     all: Object.freeze(['line', 'quiet']),
   }),
+  pageColor: Object.freeze({
+    window: 'window',
+    lines: 'lines',
+    default: 'window',
+    all: Object.freeze(['window', 'lines']),
+  }),
   minimalButtons: Object.freeze({
     strip: 'strip',
     dock: 'dock',

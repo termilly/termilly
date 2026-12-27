@@ -115,6 +115,8 @@ interface InterfaceSettings {
   fileIcons: string;
   /** Space and rounded corners between the sidebar, terminals and docked panels (Normal layout); off, they meet on a line. */
   panelGaps: boolean;
+  /** What a page with no terminals on it has behind it (; Normal layout). */
+  pageColor: string;
   /** With gaps off, outline the focused pane on all four sides. */
   fullPaneOutline: boolean;
   /** The bar along the window's bottom: the version, the plan's limits, the branch (js/windowbar.js). The terminals' bars have their own switch. */
