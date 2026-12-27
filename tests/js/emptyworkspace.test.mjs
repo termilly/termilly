@@ -29,6 +29,13 @@ test('no chip shows keys, the default shell\'s neither', () => {
   assert.doesNotMatch(html, /<kbd|ew-keys/);
 });
 
+test('the page always says the folder terminals open in, the user\'s own when the workspace has none', () => {
+  const sub = html => /<div class="ew-sub">(.*?)<\/div>/.exec(html)?.[1];
+  assert.equal(sub(pageHtml(ws(null))), 'Your user folder');
+  assert.equal(sub(pageHtml(ws('D:/plain'))), 'D:/plain');
+  assert.equal(sub(pageHtml(ws(REPO))), 'D:/repo · main');
+});
+
 test('the foot has only Workspace settings outside a repository', () => {
   assert.deepEqual(links(pageHtml(ws('D:/plain'))), ['settings']);
 });

@@ -11,7 +11,7 @@ import { escapeHtml } from './ui.js';
 import { field, find, targetOf } from './dom.js';
 import { debounce } from './util.js';
 import { WORKS_IN, WORKSPACE_WORKS_IN_LABEL } from './worksinrules.js';
-import { SOURCE, SOURCE_LABEL, CREATE_LABEL, REPO_STATE, NOT_A_REPO_YET, DEPTH_LABEL, DEFAULT_DEPTH, MAX_DEPTH, repoName, startChoices, worktreeRows } from './newworkspacerules.js';
+import { USER_FOLDER, SOURCE, SOURCE_LABEL, CREATE_LABEL, REPO_STATE, NOT_A_REPO_YET, DEPTH_LABEL, DEFAULT_DEPTH, MAX_DEPTH, repoName, startChoices, worktreeRows } from './newworkspacerules.js';
 import { cloneTarget, lastParent, lastDepth } from './newworkspaceclone.js';
 
 /** @typedef {import('./newworkspacerules.js').SourceForm} SourceForm */
@@ -52,7 +52,7 @@ export const sourceHtml = (label = '') => `
     <div class="dialog-field nw-source">${label}${segHtml(SOURCE_LABEL, SOURCE.folder, 'data-source')}</div>
     <label class="dialog-field" data-for="${SOURCE.folder}">Start folder
       <span class="field-row">
-        <input class="field" name="cwd" placeholder="Your user folder" spellcheck="false">
+        <input class="field" name="cwd" placeholder="${USER_FOLDER}" spellcheck="false">
         <button class="btn" data-browse data-no-enter>Browse</button>
       </span>
     </label>

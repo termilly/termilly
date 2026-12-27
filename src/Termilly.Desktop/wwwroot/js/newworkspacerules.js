@@ -5,6 +5,8 @@
 
 /** What the page, the dialog, the menus' entry and the page's row in the sidebar are called. */
 export const NEW_WORKSPACE = 'New workspace';
+/** Where terminals open in a workspace with no folder of its own. */
+export const USER_FOLDER = 'Your user folder';
 
 /** Where a new workspace's folder comes from: one on this computer, or a repository cloned for it. */
 export const SOURCE = Object.freeze({ folder: 'folder', clone: 'clone' });
