@@ -119,9 +119,13 @@ test('a file that only failed is not one that was read or changed, and the failu
 test('by kind: a file that only failed is not among the names, unless none worked', () => {
   const failed = step('e', V.edit, 'src/failed.cs', { failed: true });
   const row = (/** @type {any[]} */ ...steps) => htmlOf(drawn(GROUPS.kinds, [prompt, ...steps]), 'group:p:edit');
-  const mixed = row(failed, step('e2', V.edit, 'src/ok.cs'));
-  assert.match(mixed, /Changed 1 file: ok\.cs/);
+  const ok = step('e2', V.edit, 'src/ok.cs');
+  const mixed = row(failed, ok);
+  assert.match(mixed, /title="Changed 1 file: ok\.cs".*cv-group-says">ok\.cs<.*1 failed/);
   assert.doesNotMatch(mixed, /failed\.cs/);
+  const open = drawn(GROUPS.kinds, [prompt, failed, ok], { toggled: new Map([['group:p:edit', true]]) });
+  assert.match(htmlOf(open, 'e'), /data-in="group:p:edit".*failed\.cs/);
+  assert.match(htmlOf(open, 'e2'), /data-in="group:p:edit".*ok\.cs/);
   assert.match(row(failed), /Tried to change 1 file: failed\.cs/);
 });
 
