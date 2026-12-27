@@ -247,8 +247,8 @@ export function workerLine(w, reviewer) {
 }
 
 /**
- * A workspace's terminals as the sidebar lists them: each with the workers it started, in their order, and theirs (a
- * worker's reviewer). A worker whose starter isn't in the list stands on its own. starterOf: who started a terminal.
+ * A workspace's terminals as the sidebar lists them: each with what it started, in their order, and theirs (a
+ * worker's reviewer). One whose starter isn't in the list stands on its own. starterOf: who started a terminal.
  * @template {{ id: string, worker?: { parent: string } | null }} T
  * @param {T[]} tabs
  * @param {(t: T) => string | null | undefined} [starterOf]
@@ -276,10 +276,6 @@ export function families(tabs, starterOf = t => t.worker?.parent) {
  * @returns {{ tab: T, child: boolean }[]}
  */
 export const nested = tabs => families(tabs).flatMap(f => [{ tab: f.tab, child: false }, ...f.workers.map(w => ({ tab: w, child: true }))]);
-
-/** The agent a terminal comes under in the list: the one that started it as a worker, or whose chat sent it its prompt.
- * @param {{ worker?: { parent: string } | null, startedFrom?: { parent: string } | null }} t */
-export const childOf = t => t.worker?.parent ?? t.startedFrom?.parent;
 
 /**
  * What a folded agent's row says of its workers: how many (a worker's reviewer isn't one), and whether one waits on
