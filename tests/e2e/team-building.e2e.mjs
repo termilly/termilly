@@ -47,7 +47,8 @@ const theRun = () => app.eval(async t => (await t.import('teamstate.js')).teams.
 const texts = selector => app.eval((t, s) => t.$$(`.team-page ${s}`).map(el => el.textContent.replace(/\s+/g, ' ').trim()), selector);
 /** Whether a heading's part is open. @param {string} head */
 const isOpen = head => app.eval((t, s) => t.$(`.team-page ${s}`).getAttribute('aria-expanded') === 'true', head);
-const tasksHeight = () => app.eval(t => t.$('.team-page .tm-tasks').offsetHeight);
+/** The height Tasks and Activity share. */
+const listsHeight = () => app.eval(t => t.$('.team-page .tm-under').offsetHeight);
 /** @param {'Normal' | 'Minimal'} layout @param {'light' | 'dark'} theme */
 const look = (layout, theme) => app.eval(async (t, layout, theme) => {
   const { GROUPS } = await t.import('store.js');
@@ -123,7 +124,7 @@ step('two tasks are built side by side: a row each, with who has it, and no term
   assert.deepEqual((await texts('.tm-twords')).sort(), ['Builder 1 · building', 'Builder 2 · building']);
   assert.deepEqual(await texts('.tm-tasks-count'), ['0 of 2 accepted']);
   assert.equal(await app.eval(t => t.$('.team-page .tm-terms').hidden), true);
-  assert.equal(await isOpen('.tm-act-head'), false);
+  assert.equal(await isOpen('.tm-act-head'), true);
   assert.equal((await texts('.tm-goal-text')).length, 1);
   await shots('building');
 });
@@ -141,7 +142,7 @@ step('Tasks folds to one line with what is worked on, and opens again', async ()
 step('the ring of a focused heading is drawn inside it, where nothing clips it', async () => {
   if (!REAL_INPUT) return;
   for (const head of ['.tm-tasks-head', '.tm-act-head']) {
-    await app.eval((t, s) => t.$(s).focus(), `${PAGE} .tm-edge-tasks-top`);
+    await app.eval((t, s) => t.$(s).focus(), `${PAGE} .tm-edge`);
     await app.press('Tab');
     const ring = await app.eval((t, s) => {
       const el = t.$(s);
@@ -152,43 +153,43 @@ step('the ring of a focused heading is drawn inside it, where nothing clips it',
   }
 });
 
-step('Tasks is dragged taller by its top edge, keeps that height, and a double-click gives it the usual one back', async () => {
+step('Tasks and Activity are dragged taller by the edge over them, keep that height, and a double-click gives it the usual one back', async () => {
   if (!REAL_INPUT) return;
-  const usual = await tasksHeight();
-  await drag(`${PAGE} .tm-edge-tasks-top`, -DRAG_PX);
-  await until(async () => Math.abs((await tasksHeight()) - usual - DRAG_PX) <= 4, `Tasks was not dragged from ${usual}`);
-  const dragged = await tasksHeight();
+  const usual = await listsHeight();
+  await drag(`${PAGE} .tm-edge`, -DRAG_PX);
+  await until(async () => Math.abs((await listsHeight()) - usual - DRAG_PX) <= 4, `Tasks was not dragged from ${usual}`);
+  const dragged = await listsHeight();
   await app.click(`${PAGE} .tm-tasks-head`);
   await app.click(`${PAGE} .tm-tasks-head`);
-  assert.equal(await tasksHeight(), dragged);
+  assert.equal(await listsHeight(), dragged);
   await app.screenshot('tasks-resized');
-  await app.eval(t => t.$('.team-page .tm-edge-tasks-top').dispatchEvent(new globalThis.MouseEvent('dblclick', { bubbles: true })));
-  assert.equal(await tasksHeight(), usual);
+  await app.eval(t => t.$('.team-page .tm-edge').dispatchEvent(new globalThis.MouseEvent('dblclick', { bubbles: true })));
+  assert.equal(await listsHeight(), usual);
 });
 
-step('showing a terminal folds Tasks by itself, hiding it opens them again', async () => {
+step('showing a terminal folds Tasks and Activity by itself, hiding it opens them again', async () => {
   await app.click(`${PAGE} .tm-canvas button.tm-node`);
   await app.waitFor(`${PAGE} .tm-terms .pane .xterm`);
   await until(async () => !(await isOpen('.tm-tasks-head')), 'Tasks did not fold');
+  assert.equal((await texts('.tm-act-newest time')).length, 1, 'folded, Activity has its newest event');
   await shots('terminal');
   await app.click(`${PAGE} .tm-canvas button.tm-node`);
   await app.waitFor(`${PAGE} .tm-terms .pane`, { gone: true });
   await until(() => isOpen('.tm-tasks-head'), 'Tasks did not open again');
 });
 
-step('Tasks opened while a terminal shows stays your choice, and its edge is next to the terminal', async () => {
+step('Tasks opened while a terminal shows stays your choice, and it grows out of the terminal', async () => {
   await app.click(`${PAGE} .tm-canvas button.tm-node`);
   await app.waitFor(`${PAGE} .tm-terms .pane .xterm`);
   await app.click(`${PAGE} .tm-tasks-head`);
   await until(() => isOpen('.tm-tasks-head'), 'Tasks did not open');
-  assert.deepEqual(await app.eval(t => ['.tm-edge-tasks-top', '.tm-edge-tasks-low'].map(s => t.$(`.team-page ${s}`).hidden)), [true, false]);
-  const before = await tasksHeight();
+  const before = await listsHeight();
   if (REAL_INPUT) {
-    await drag(`${PAGE} .tm-edge-tasks-low`, DRAG_PX);
-    await until(async () => (await tasksHeight()) > before, `Tasks was not dragged from ${before}`);
+    await drag(`${PAGE} .tm-edge`, -DRAG_PX);
+    await until(async () => (await listsHeight()) > before, `Tasks was not dragged from ${before}`);
   }
   await app.screenshot('tasks-and-terminal');
-  await app.eval(t => t.$('.team-page .tm-edge-tasks-low').dispatchEvent(new globalThis.MouseEvent('dblclick', { bubbles: true })));
+  await app.eval(t => t.$('.team-page .tm-edge').dispatchEvent(new globalThis.MouseEvent('dblclick', { bubbles: true })));
   await app.click(`${PAGE} .tm-tasks-head`);
   await app.click(`${PAGE} .tm-canvas button.tm-node`);
   await app.waitFor(`${PAGE} .tm-terms .pane`, { gone: true });
@@ -196,9 +197,8 @@ step('Tasks opened while a terminal shows stays your choice, and its edge is nex
   await app.click(`${PAGE} .tm-tasks-head`);
 });
 
-step('Activity opens, a long message shows whole in place, and hides again', async () => {
-  assert.equal((await texts('.tm-act-newest time')).length, 1, 'folded, Activity has its newest event');
-  await app.click(`${PAGE} .tm-act-head`);
+step('in Activity a long message shows whole in place, and hides again', async () => {
+  if (!(await isOpen('.tm-act-head'))) await app.click(`${PAGE} .tm-act-head`);
   await app.waitFor(`${PAGE} .tm-acts .tm-act button.link-btn`, { text: 'Show' });
   assert.ok(!(await texts('.tm-acts'))[0].includes(MORE), 'a long message is printed whole');
   await app.eval(t => t.$$('.team-page .tm-acts .tm-act button.link-btn').find(b => b.textContent === 'Show').click());
@@ -207,7 +207,6 @@ step('Activity opens, a long message shows whole in place, and hides again', asy
   await shots('activity');
   await app.eval(t => t.$$('.team-page .tm-acts .tm-act button.link-btn').find(b => b.textContent === 'Hide').click());
   await app.waitFor(`${PAGE} .tm-act-full`, { gone: true });
-  await app.click(`${PAGE} .tm-act-head`);
 });
 
 step('Show the plan reads the plan with nothing to approve, and goes back to the Map', async () => {
@@ -255,14 +254,14 @@ step('reviewed and accepted, a task is quiet with its tick', async () => {
   await app.screenshot('accepted');
 });
 
-step('in a window of its own the page has the Map, the tasks and Activity, and Tasks resizes with the arrows', async () => {
+step('in a window of its own the page has the Map, the tasks and Activity, and they resize with the arrows', async () => {
   const away = () => app.eval(t => t.$('.team-page')?.ownerDocument.body.classList.contains('detached-window') ?? false);
   await app.click(`${PAGE} [data-tm="ownWindow"]`);
   await until(away, 'the page did not go out into its window');
   await app.waitFor(`${PAGE} .tm-trow`);
-  const usual = await tasksHeight();
-  await app.key(`${PAGE} .tm-edge-tasks-top`, 'ArrowUp');
-  await until(async () => (await tasksHeight()) > usual, 'the arrow did not move the edge');
+  const usual = await listsHeight();
+  await app.key(`${PAGE} .tm-edge`, 'ArrowUp');
+  await until(async () => (await listsHeight()) > usual, 'the arrow did not move the edge');
   await app.screenshot('own-window');
   await app.click(`${PAGE} .window-controls button[title="Back to the main window"]`);
   await until(async () => !(await away()), 'the page did not come back');

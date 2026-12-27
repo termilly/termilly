@@ -1,12 +1,11 @@
 // @ts-check
-// Resizing Tasks and Activity on a team run's page: their edges (pointer, arrows, double-click) and fitting the saved
-// heights to the room there is. How much each part can take is js/teamsizes.js; here it's only put on the page.
+// Resizing Tasks and Activity on a team run's page, which share a row: the edge over them (pointer, arrows, double-click)
+// and fitting the saved height to the room there is. How much each part can take is js/teamsizes.js; here it's only put on the page.
 
 import { dragPointer } from './dom.js';
 import { scheduleFit } from './terminals.js';
-import { TEAM_PART, TEAM_LEAST, resizedHeights, fittedHeights, mostAsks, savedSizes, keepResize, usualSize } from './teamsizes.js';
+import { TEAM_LEAST, resizedHeights, fittedHeights, mostAsks, savedSizes, keepResize, usualSize } from './teamsizes.js';
 
-/** @typedef {import('./teamsizes.js').SizedPart} SizedPart */
 /** @typedef {import('./teamsizes.js').PartHeights} PartHeights */
 
 /** Activity's class while it's folded. */
@@ -18,15 +17,8 @@ const STEP_PX = 16;
 /** Which way a key moves an edge: -1 is up. @type {Readonly<Record<string, number>>} */
 const KEYS = Object.freeze({ ArrowUp: -1, ArrowDown: 1 });
 
-/** An edge's markup. @param {string} name @param {string} label */
-const edgeHtml = (name, label) => `<div class="tm-edge ${name}" role="separator" aria-orientation="horizontal" aria-label="${label}" tabindex="0" hidden></div>`;
-
-/** The edges as the page's markup has them: Tasks' above it and, for a shown terminal, below it; Activity's. */
-export const EDGES = Object.freeze({
-  tasksTop: edgeHtml('tm-edge-tasks-top', 'Resize Tasks'),
-  tasksLow: edgeHtml('tm-edge-tasks-low', 'Resize Tasks'),
-  activity: edgeHtml('tm-edge-activity', 'Resize Activity'),
-});
+/** The edge over Tasks and Activity, as the page's markup has it. */
+export const EDGE_HTML = '<div class="tm-edge" role="separator" aria-orientation="horizontal" aria-label="Resize Tasks and Activity" tabindex="0" hidden></div>';
 
 /**
  * What's kept per page between draws: whether its view has parts to size, and a drag going on.
@@ -42,16 +34,15 @@ function sizingOf(p) {
   return known;
 }
 
-/** @param {Record<string, HTMLElement>} p */
-const isOpen = p => ({ tasks: p.tasks.classList.contains('open'), activity: !p.activity.classList.contains(FOLDED_CLASS) });
+/** Whether Tasks or Activity is open: the row they share then has a height of its own. @param {Record<string, HTMLElement>} p */
+const isOpen = p => p.tasks.classList.contains('open') || !p.activity.classList.contains(FOLDED_CLASS);
 
 /** The parts' heights on the page now. @param {Record<string, HTMLElement>} p @returns {PartHeights} */
-const measure = p => ({ map: p.view.offsetHeight, tasks: p.tasks.offsetHeight, activity: p.activity.offsetHeight, terminal: p.terms.hidden ? null : p.terms.offsetHeight, mapLeast: viewLeast(p) });
+const measure = p => ({ map: p.view.offsetHeight, lists: p.under.offsetHeight, terminal: p.terms.hidden ? null : p.terms.offsetHeight, mapLeast: viewLeast(p) });
 
-/** What the Map, the open parts and the terminals share. @param {Record<string, HTMLElement>} p */
+/** What the Map, the terminals and the open lists share. @param {Record<string, HTMLElement>} p */
 function roomOf(p) {
-  const open = isOpen(p);
-  const fixed = [p.asks, p.goal, ...(open.tasks ? [] : [p.tasks]), ...(open.activity ? [] : [p.activity])];
+  const fixed = [p.asks, p.goal, ...(isOpen(p) ? [] : [p.under])];
   // Borders and the terminals' margin: what's around a part isn't its own.
   const around = [p.card, p.goal, ...(p.terms.hidden ? [] : [p.terms])].reduce((sum, el) => sum + outside(el), 0);
   return p.main.clientHeight - around - fixed.reduce((sum, el) => sum + el.offsetHeight, 0);
@@ -80,11 +71,10 @@ function outside(el) {
 }
 
 /**
- * The heights wanted now: the saved ones, or during a drag those it has come to (also of a part still at its usual
- * height, so that room goes where the rules say).
+ * The height wanted now: the saved one, or during a drag what it has come to.
  * @param {Sizing} sizing
  */
-const wanted = ({ drag }) => (drag ? { tasks: drag.after.tasks, activity: drag.after.activity } : savedSizes());
+const wanted = ({ drag }) => (drag ? { lists: drag.after.lists } : savedSizes());
 
 /**
  * @param {HTMLElement} el
@@ -98,17 +88,8 @@ function setHeight(el, height, least) {
   el.classList.toggle('sized', height !== undefined);
 }
 
-/** Which edges there are: none on a folded part; Tasks' is next to the terminal when one is shown. @param {Record<string, HTMLElement>} p @param {boolean} sizing */
-function showEdges(p, sizing) {
-  const open = isOpen(p);
-  const terminal = !p.terms.hidden;
-  p.tasksTop.hidden = !sizing || !open.tasks || terminal;
-  p.tasksLow.hidden = !sizing || !open.tasks || !terminal;
-  p.activityEdge.hidden = !sizing || !open.activity;
-}
-
 /** What shows on the page, beside the room. @param {Record<string, HTMLElement>} p */
-const shownParts = p => ({ terminal: !p.terms.hidden, tasksOpen: isOpen(p).tasks, activityOpen: isOpen(p).activity, mapLeast: viewLeast(p) });
+const shownParts = p => ({ terminal: !p.terms.hidden, listsOpen: isOpen(p), mapLeast: viewLeast(p) });
 
 /**
  * Holds the asks to what the parts under them leave: they scroll, so everything under them stays in reach.
@@ -128,11 +109,12 @@ function fitAsks(p, sizing) {
 /** Puts the heights on the page, fitted to its room. @param {Record<string, HTMLElement>} p */
 function apply(p) {
   const sizing = sizingOf(p);
-  showEdges(p, sizing.sizing);
+  // No edge over folded lists.
+  const open = isOpen(p);
+  p.edge.hidden = !sizing.sizing || !open;
   // A page out of view has no room to fit to; its observer says when it has one.
   if (sizing.sizing && !p.main.clientHeight) return;
   fitAsks(p, sizing.sizing);
-  const open = isOpen(p);
   const fitted = sizing.sizing ? fittedHeights(wanted(sizing), { room: roomOf(p), ...shownParts(p) }) : {};
   // Squeezed, the parts can be taller than the page together: it scrolls to them.
   p.main.classList.toggle(SHORT_CLASS, fitted.map !== undefined);
@@ -140,18 +122,12 @@ function apply(p) {
   // The stylesheet lets parts at their usual height go lower, for a page too short for every least (then fitted has the
   // Map's height too). With room for them, they keep them.
   const fits = sizing.sizing && fitted.map === undefined;
-  setHeight(p.tasks, fitted.tasks, fits && open.tasks ? TEAM_LEAST.tasks : undefined);
+  setHeight(p.under, fitted.lists, fits && open ? TEAM_LEAST.lists : undefined);
   setHeight(p.terms, fitted.terminal, fits && !p.terms.hidden ? TEAM_LEAST.terminal : undefined);
-  setHeight(p.activity, fitted.activity);
-  for (const [edge, part] of edgesOf(p)) {
-    if (edge.hidden) continue;
-    edge.setAttribute('aria-valuemin', String(TEAM_LEAST[part]));
-    edge.setAttribute('aria-valuenow', String(p[part].offsetHeight));
-  }
+  if (p.edge.hidden) return;
+  p.edge.setAttribute('aria-valuemin', String(TEAM_LEAST.lists));
+  p.edge.setAttribute('aria-valuenow', String(p.under.offsetHeight));
 }
-
-/** Each edge, its part, and which way its height grows as the edge moves down. @param {Record<string, HTMLElement>} p @returns {[HTMLElement, SizedPart, number][]} */
-const edgesOf = p => [[p.tasksTop, TEAM_PART.tasks, -1], [p.tasksLow, TEAM_PART.tasks, 1], [p.activityEdge, TEAM_PART.activity, -1]];
 
 /** @param {Record<string, HTMLElement>} p */
 function resized(p) {
@@ -159,11 +135,9 @@ function resized(p) {
   scheduleFit();
 }
 
-/** @param {Record<string, HTMLElement>} p @param {{ before: PartHeights, after: PartHeights }} drag */
-const keep = (p, { before, after }) => keepResize(before, after, isOpen(p).tasks);
-
-/** @param {Record<string, HTMLElement>} p @param {HTMLElement} edge @param {SizedPart} part @param {number} grows */
-function wireEdge(p, edge, part, grows) {
+/** Wires the page's edge, once for its parts: moved up, the lists grow. @param {Record<string, HTMLElement>} p */
+export function wireResize(p) {
+  const { edge } = p;
   edge.addEventListener('pointerdown', down => {
     if (down.button !== 0) return;
     down.preventDefault();
@@ -171,12 +145,11 @@ function wireEdge(p, edge, part, grows) {
     const sizing = sizingOf(p);
     const before = measure(p);
     dragPointer(edge, down, e => {
-      const height = before[part] + grows * (e.clientY - down.clientY);
-      sizing.drag = { before, after: resizedHeights(part, height, before, isOpen(p).tasks) };
+      sizing.drag = { before, after: resizedHeights(before.lists - (e.clientY - down.clientY), before) };
       resized(p);
     }, () => {
       if (!sizing.drag) return;
-      keep(p, sizing.drag);
+      keepResize(sizing.drag.before, sizing.drag.after);
       sizing.drag = null;
       resized(p);
     });
@@ -186,25 +159,20 @@ function wireEdge(p, edge, part, grows) {
     if (!way) return;
     e.preventDefault();
     const before = measure(p);
-    keep(p, { before, after: resizedHeights(part, before[part] + grows * way * STEP_PX, before, isOpen(p).tasks) });
+    keepResize(before, resizedHeights(before.lists - way * STEP_PX, before));
     resized(p);
   });
   edge.addEventListener('dblclick', () => {
-    usualSize(part);
+    usualSize();
     resized(p);
   });
-}
-
-/** Wires the page's edges, once for its parts. @param {Record<string, HTMLElement>} p */
-export function wireResize(p) {
-  for (const [edge, part, grows] of edgesOf(p)) wireEdge(p, edge, part, grows);
 }
 
 /**
  * Fits the page after a draw, and from then on whenever its room changes: watched by the window it's in, which is
  * another one once the run goes out into its own.
  * @param {Record<string, HTMLElement>} p
- * @param {boolean} sizing false on a view without these parts (the plan, Planning, the Summary)
+ * @param {boolean} sizing false on a view without the lists (the plan, Planning, the Summary)
  */
 export function fitSizes(p, sizing) {
   const page = sizingOf(p);

@@ -30,11 +30,11 @@ function run(over = {}) {
 /** @param {string} kind @param {string} st @param {string} text */
 const step = (kind, st, text) => ({ kind, state: st, text, detail: '' });
 
-test('before finishing: the summary, the three places the changes can go, the ticks and Finish the run', () => {
+test('before finishing: the summary, the three places the changes can go, the switches and Finish the run', () => {
   const r = run();
   const html = summaryHtml(r, defaultChoice(r));
   for (const words of ['The goal is met', 'A page is written out.', 'Pictures aren', 'Merge into main', 'Open a pull request', 'Keep the branch',
-    'Remove the run\'s worktrees', 'Mark the To do tasks done', 'Save the summary in the repository', 'Finish the run']) {
+    'Remove the run’s worktrees', 'Mark the To do tasks done', 'Save the summary in the repository', 'Finish the run']) {
     assert.ok(html.includes(words), `missing: ${words}`);
   }
   assert.match(html, new RegExp(`value="${FINISH_CHANGES.merge}" checked`));
@@ -69,7 +69,7 @@ test('a merge that sets your changes aside says so under Merge and on the goal c
 });
 
 test('a goal that isn\'t met says so first', () => {
-  assert.ok(summaryHtml(run({ summary: { ...run().summary, met: false } }), defaultChoice(run())).includes('The goal isn\'t met'));
+  assert.ok(summaryHtml(run({ summary: { ...run().summary, met: false } }), defaultChoice(run())).includes('The goal isn’t met'));
 });
 
 test('a run with no To do task has nothing to mark done', () => {
@@ -100,12 +100,11 @@ test('once finished: what was done, Undo the merge while it can be, and Close th
   assert.ok(!summaryHtml(finished(true), defaultChoice(run())).includes('Undo the merge'));
 });
 
-test('the summary keeps Activity under it, folded until you open it', () => {
+test('the summary ends with Activity, open until you fold it', () => {
   const r = run({ messages: [{ from: 'orchestrator', to: 'you', kind: 'note', text: 'Looks done', at: '2026-12-03T15:10:00Z' }] });
   const html = summaryHtml(r, defaultChoice(r));
-  assert.match(html, /1 message,/);
-  assert.doesNotMatch(html, /Looks done/);
-  assert.match(summaryHtml(r, defaultChoice(r), { folded: false, filter: 'all' }), /Looks done/);
+  assert.match(html, /1 message,[^]*Looks done/);
+  assert.doesNotMatch(summaryHtml(r, defaultChoice(r), { folded: true, filter: 'all' }), /Looks done/);
 });
 
 test('the goal card says what was done in numbers, and where the changes are', () => {
@@ -126,7 +125,7 @@ test('Delete the run\'s branches is ticked by default; it says what stays, and n
   const tickOf = html => html.match(/<input type="checkbox" data-tm-fin="deleteBranches"[^>]*>/)?.[0] ?? '';
   const merged = summaryHtml(r, choice);
   assert.match(tickOf(merged), / checked/);
-  assert.ok(merged.includes('Delete the run\'s branches'));
+  assert.ok(merged.includes('Delete the run’s branches'));
   assert.ok(!merged.includes('The branch is kept'), 'the worktrees tick no longer says the branch is kept');
   // Not merged: the team branch stays, and it says so.
   const kept = summaryHtml(r, { ...choice, changes: FINISH_CHANGES.keep });

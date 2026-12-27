@@ -1,4 +1,4 @@
-// Tests for the start page's Add menu, its file chips and the team line (src/Termilly.Desktop/wwwroot/js/teamstartadd.js).
+// Tests for what the start page adds to a goal: its file chips, the team line and a saved goal (src/Termilly.Desktop/wwwroot/js/teamstartadd.js).
 // Run with: node --test tests/js/teamstartadd.test.mjs
 import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,27 +10,7 @@ globalThis.document = { documentElement: { dataset: {}, classList: { add: nothin
 globalThis.localStorage = { getItem: () => null, setItem: nothing };
 
 const js = '../../src/Termilly.Desktop/wwwroot/js/';
-const { addMenuItems, ADD_KIND, fileChipHtml, relativeTo, teamLineHtml, markdownOnly, linesWord, savedFill } = await import(`${js}teamstartadd.js`);
-
-const asked = [];
-const handlers = Object.fromEntries(Object.values(ADD_KIND).map(kind => [kind, () => asked.push(kind)]));
-const rows = () => addMenuItems(handlers);
-
-test('the Add menu offers a Markdown file, To do task, GitHub issue and Saved goal, and nothing that is not built yet', () => {
-  assert.deepEqual(rows().map(r => r.label), ['A Markdown file', 'To do task', 'GitHub issue', 'Saved goal']);
-  for (const row of rows()) assert.ok(row.icon.startsWith('<svg viewBox="0 0 16 16"'), row.label);
-  for (const row of rows()) assert.ok(!row.disabled && typeof row.action === 'function', row.label);
-});
-
-test('no Add item ends in an ellipsis or has an em dash', () => {
-  for (const row of rows()) assert.doesNotMatch(row.label + (row.hint ?? ''), /…|\.\.\.|—/);
-});
-
-test('each live Add item asks for its own kind', () => {
-  asked.length = 0;
-  for (const row of rows().slice(0, 4)) row.action();
-  assert.deepEqual(asked, [ADD_KIND.file, ADD_KIND.todo, ADD_KIND.issues, ADD_KIND.saved]);
-});
+const { fileChipHtml, relativeTo, teamLineHtml, markdownOnly, linesWord, savedFill } = await import(`${js}teamstartadd.js`);
 
 test('a path is shown from the folder with /, and kept whole when it is elsewhere', () => {
   assert.equal(relativeTo('D:\\repo', 'D:\\repo\\docs\\plan.md'), 'docs/plan.md');
@@ -60,9 +40,8 @@ test('only Markdown files are taken from what is dropped, once each', () => {
 const TEAM = { id: 't', name: 'Full team', members: [
   { role: 'orchestrator', agent: 'claude' }, { role: 'builder', agent: 'claude' }, { role: 'builder', agent: 'claude' }, { role: 'reviewer', agent: 'codex' }] };
 
-test('the team line names the team and its members by role, with an agent that is not Claude', () => {
-  assert.match(teamLineHtml(TEAM), /Full team: Orchestrator, 2 builders, Reviewer \(Codex\)<\/div>$/);
-  assert.match(teamLineHtml(TEAM), /^<div class="tm-team-line"><span class="ic"><svg viewBox="0 0 16 16">/);
+test('the team line names the team\'s members by role, with an agent that is not Claude', () => {
+  assert.match(teamLineHtml(TEAM), /^<div class="tm-team-line">Orchestrator, 2 builders, Reviewer \(Codex\)<\/div>$/);
 });
 
 test('a saved goal fills every field, its issues as numbers', () => {

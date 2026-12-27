@@ -13,7 +13,7 @@ import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { startApp } from './harness.mjs';
-import { manageTeams } from './startmenus.mjs';
+import { manageTeams, pickTeamById } from './startmenus.mjs';
 
 let app;
 let repo;
@@ -150,7 +150,7 @@ step('Start a team run in the + menu opens the start page over the whole termina
     const { state } = await t.import('store.js');
     return state.workspaces.find(w => w.id === state.activeId).name;
   });
-  assert.ok((await app.text(`${PAGE} .tm-start h2`)).includes(name), 'the start page names its workspace');
+  assert.ok((await app.text(`${PAGE} .tm-start .ew-sub`)).includes(name), 'the start page names its workspace');
   assert.equal(await count('#ws-list .run-row.new'), 1, 'the new run shows as a row of its workspace');
   await app.screenshot('start');
 });
@@ -260,20 +260,15 @@ step('Edit teams opens Settings at Teams: the teams as tabs that wrap, and the p
 });
 
 step('the picker lists the workspace\'s To do; two tasks ticked are one goal, and the run starts in that workspace', async () => {
-  // The Add menu's To do task opens the list in a popover under the button.
-  await app.click(`${PAGE} [data-tm-start="add"]`);
-  await app.eval(t => [...t.$$('.popover .menu-item, .popover .menu-row')].find(r => r.textContent.includes('To do task')).click());
+  // To do task opens the list in a popover under it.
+  await app.click(`${PAGE} [data-tm-start="add"][data-kind="todo"]`);
   await app.waitFor('.tm-add-pick .tm-pick', { text: 'Write the first file' });
   for (const title of ['Write the first file', 'Write the second file']) {
     await app.eval((t, title) => [...t.$$('.tm-add-pick .tm-pick')].find(r => r.textContent.includes(title)).click(), title);
   }
   await until(() => count(`${PAGE} .tm-goal-chip`), n => n === 2, 'the picked tasks did not show as chips');
   await app.eval(async t => { (await t.import('popups.js')).closeAll(); });
-  await app.eval(t => {
-    const pick = t.$('.team-page select.tm-team-pick');
-    pick.value = 'build-review';
-    pick.dispatchEvent(new Event('change', { bubbles: true }));
-  });
+  await pickTeamById(app, PAGE, 'build-review');
   await app.type(`${PAGE} .tm-goal-box`, 'Keep them short');
   await app.type(`${PAGE} [data-tm-field="folder"]`, repo);
   await press('Start');
@@ -608,54 +603,50 @@ step('Enter and Space fold and open Tasks and Activity', async () => {
 
 step('shrunk to a height with room for every least, a terminal beside a tall Activity keeps its own', async () => {
   const head = `${PAGE} .tm-act-head`;
-  const wasOpen = await app.eval((t, s) => t.$(s).getAttribute('aria-expanded') === 'true', head);
-  if (!wasOpen) await app.click(head);
   await app.click(`${PAGE} .tm-canvas [data-tm="show"]`);
   await app.waitFor(`${PAGE} .tm-terms .pane`);
+  await app.click(head); // the terminal folded it
   const sizes = () => app.eval(t => ({ terms: t.$('.team-page .tm-terms').offsetHeight, activity: t.$('.team-page .tm-activity').offsetHeight }));
   await app.eval(async t => {
-    (await t.import('store.js')).state.teamSizes.activity = 600;
+    (await t.import('store.js')).state.teamSizes.lists = 600;
     Object.assign(t.$('.team-page .tm-main').style, { flex: 'none', height: '650px' });
   });
   // The page's observer fits it a frame later: until then Activity is at its usual height, not the saved one's fit.
-  const fitted = () => app.eval(t => t.$('.team-page .tm-activity').classList.contains('sized'));
+  const fitted = () => app.eval(t => t.$('.team-page .tm-under').classList.contains('sized'));
   await until(fitted, sized => sized, 'Activity was not fitted');
   assert.ok((await sizes()).terms >= 120, `the terminal is under its least: ${JSON.stringify(await sizes())}`);
   await app.eval(async t => {
-    delete (await t.import('store.js')).state.teamSizes.activity;
+    delete (await t.import('store.js')).state.teamSizes.lists;
     Object.assign(t.$('.team-page .tm-main').style, { flex: '', height: '' });
   });
   await app.click(`${PAGE} .tm-canvas [data-tm="show"]`);
   await app.waitFor(`${PAGE} .tm-terms .pane`, { gone: true });
-  if (!wasOpen) await app.click(head);
 });
 
 step('on the Line near its least height, a tall Activity does not push the page past its room', async () => {
   const head = `${PAGE} .tm-act-head`;
-  const wasOpen = await app.eval((t, s) => t.$(s).getAttribute('aria-expanded') === 'true', head);
-  if (!wasOpen) await app.click(head);
   await app.click(`${PAGE} .tm-canvas [data-tm="show"]`);
   await app.waitFor(`${PAGE} .tm-terms .pane`);
+  await app.click(head); // the terminal folded it
   await app.click(`${PAGE} [data-tm="line"]`);
   await app.eval(async t => {
-    (await t.import('store.js')).state.teamSizes.activity = 600;
+    (await t.import('store.js')).state.teamSizes.lists = 600;
     // Without the goal row the Line's card keeps more than the Map's least.
     t.$('.team-page .tm-goal').replaceChildren();
     Object.assign(t.$('.team-page .tm-main').style, { flex: 'none', height: '480px' });
   });
   const page = () => app.eval(t => {
     const main = t.$('.team-page .tm-main');
-    return { sized: t.$('.team-page .tm-activity').classList.contains('sized'), over: main.scrollHeight - main.clientHeight };
+    return { sized: t.$('.team-page .tm-under').classList.contains('sized'), over: main.scrollHeight - main.clientHeight };
   });
   await until(page, now => now.sized && now.over <= 0, 'the Line page is past its room');
   await app.eval(async t => {
-    delete (await t.import('store.js')).state.teamSizes.activity;
+    delete (await t.import('store.js')).state.teamSizes.lists;
     Object.assign(t.$('.team-page .tm-main').style, { flex: '', height: '' });
   });
   await app.click(`${PAGE} [data-tm="map"]`);
   await app.click(`${PAGE} .tm-canvas [data-tm="show"]`);
   await app.waitFor(`${PAGE} .tm-terms .pane`, { gone: true });
-  if (!wasOpen) await app.click(head);
 });
 
 step('Tasks keeps its scroll and its heading the keyboard as the run is drawn again', async () => {
@@ -766,7 +757,7 @@ step('closing a workspace with a run at work asks first, and the run closes for 
   await app.waitFor('#profile-menu .new-where', { text: 'second' });
   await app.click('#profile-menu [data-new="teamRun"]');
   await writeAGoal();
-  await app.waitFor(`${PAGE} .tm-start h2`, { text: 'second' });
+  await app.waitFor(`${PAGE} .tm-start .ew-sub`, { text: 'second' });
   await app.type(`${PAGE} .tm-goal-box`, 'One more file');
   await app.type(`${PAGE} [data-tm-field="folder"]`, repo);
   await press('Start');

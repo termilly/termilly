@@ -1,11 +1,15 @@
 // @ts-check
-// What's folded on a team run's page, per run: Tasks and Activity. No page here. Showing the first terminal folds Tasks
-// to give it room and hiding the last opens it again, unless you folded or opened Tasks meanwhile.
+// What's folded on a team run's page, per run: Tasks and Activity. No page here. Showing the first terminal folds
+// both to give it room and hiding the last opens them again, each unless you folded or opened it meanwhile.
 
 import { state, on, persist, EVENTS, TEAM_FOLD_USUAL } from './store.js';
 import { teams } from './teamstate.js';
 
 /** @typedef {import('./store.js').TeamFold} TeamFold */
+/** @typedef {'tasks' | 'activity'} FoldPart */
+
+/** What folds. */
+export const FOLD_PART = Object.freeze({ tasks: 'tasks', activity: 'activity' });
 
 /**
  * A run's folds after its terminals were looked at: only the first shown and the last hidden change anything.
@@ -15,18 +19,18 @@ import { teams } from './teamstate.js';
  */
 function afterTerminals(fold, shown) {
   if (shown === fold.shown) return fold;
-  if (shown) return { ...fold, shown, tasks: false, auto: fold.tasks };
-  return { ...fold, shown, tasks: fold.tasks || fold.auto, auto: false };
+  if (shown) return { tasks: false, activity: false, shown, autoTasks: fold.tasks, autoActivity: fold.activity };
+  return { tasks: fold.tasks || fold.autoTasks, activity: fold.activity || fold.autoActivity, shown, autoTasks: false, autoActivity: false };
 }
 
 /**
- * A run's folds after you folded or opened a part: for Tasks, your choice now wins over the terminals'.
+ * A run's folds after you folded or opened a part: your choice now wins over the terminals'.
  * @param {TeamFold} fold
- * @param {import('./teamsizes.js').SizedPart} part
+ * @param {FoldPart} part
  * @param {boolean} open
  * @returns {TeamFold}
  */
-const afterChoice = (fold, part, open) => ({ ...fold, [part]: open, auto: part === 'tasks' ? false : fold.auto });
+const afterChoice = (fold, part, open) => ({ ...fold, [part]: open, [part === FOLD_PART.tasks ? 'autoTasks' : 'autoActivity']: false });
 
 /** A run's folds: tasks and activity say whether each is open. @param {string} run */
 export const foldsOf = run => state.teamFolds[run] ?? TEAM_FOLD_USUAL;
@@ -38,7 +42,7 @@ function keep(run, fold) {
   persist();
 }
 
-/** You folded or opened Tasks or Activity. @param {string} run @param {import('./teamsizes.js').SizedPart} part @param {boolean} open */
+/** You folded or opened Tasks or Activity. @param {string} run @param {FoldPart} part @param {boolean} open */
 export const setOpen = (run, part, open) => keep(run, afterChoice(foldsOf(run), part, open));
 
 /** Called as the run's page is drawn. @param {string} run @param {boolean} shown */

@@ -5,7 +5,7 @@
 import { escapeHtml, ICONS } from './ui.js';
 import { TEAM_TASK_STATE, TEAM_ROLE, RUN_STATE } from './constants.js';
 import { asksOf } from './teamstate.js';
-import { stateWord, iconHtml } from './teamviews.js';
+import { stateWord, iconHtml, agentBadge, linesHtml } from './teamviews.js';
 import { afterText, andList, isReview } from './teamwho.js';
 import { waitsText } from './teamlimits.js';
 
@@ -66,10 +66,15 @@ function reviewersNow(run, t) {
 /** Whether someone is on a task: a specialist's review row only while its specialist is. @param {TeamRun} run @param {RunTask} t */
 const underWay = (run, t) => UNDER_WAY.includes(t.state) && (!isReview(t) || reviewersNow(run, t).length > 0);
 
+/** Who is on a task now: its reviewers, else its builder. @param {TeamRun} run @param {RunTask} t */
+function membersOn(run, t) {
+  const names = t.state === TEAM_TASK_STATE.inReview ? reviewersNow(run, t) : null;
+  return run.members.filter(m => (names ? names.includes(m.name) : m.id === t.member));
+}
+
 /** Until when a task waits for a usage limit: all who are on it do. @param {TeamRun} run @param {RunTask} t */
 function waitsOn(run, t) {
-  const names = t.state === TEAM_TASK_STATE.inReview ? reviewersNow(run, t) : [];
-  const on = run.members.filter(m => (t.state === TEAM_TASK_STATE.inReview ? names.includes(m.name) : m.id === t.member));
+  const on = membersOn(run, t);
   return on.length && on.every(m => waitsText(run, m)) ? waitsText(run, on[0]) : '';
 }
 
@@ -92,9 +97,10 @@ const numberHtml = number => `<span class="tm-tnum">#${number}</span>`;
 /** @param {TeamRun} run @param {RunTask} t @param {boolean} asks it waits on you */
 function rowHtml(run, t, asks) {
   const done = t.state === TEAM_TASK_STATE.landed;
-  const look = `${done ? ' done' : ''}${underWay(run, t) ? ' now' : ''}${asks ? ' asks' : ''}`;
+  const now = underWay(run, t);
+  const look = `${done ? ' done' : ''}${now ? ' now' : ''}${asks ? ' asks' : ''}`;
   const title = escapeHtml(t.title);
-  return `<div class="tm-trow${look}"><span class="tm-tmark">${done ? ICONS.tick : '<i></i>'}</span>${numberHtml(t.number)}<span class="tm-ttitle" title="${title}">${title}</span><span class="tm-twords">${escapeHtml(rowWords(run, t))}</span></div>`;
+  return `<div class="tm-trow${look}"><span class="tm-tmark">${done ? ICONS.tick : '<i></i>'}</span>${numberHtml(t.number)}<span class="tm-ttitle" title="${title}">${title}</span>${done && t.changes ? `<span class="tm-tlines">${linesHtml(t.changes)}</span>` : ''}<span class="tm-twords">${now ? membersOn(run, t).map(m => agentBadge(m.agent)).join('') : ''}${escapeHtml(rowWords(run, t))}</span></div>`;
 }
 
 /** The heading: how many are accepted and, folded, the tasks being worked on. @param {TeamRun} run @param {boolean} folded */
@@ -104,7 +110,7 @@ function headHtml(run, folded) {
   const busy = folded ? run.tasks.filter(t => !isReview(t) && underWay(run, t)) : [];
   const line = busy.map(t => `${numberHtml(t.number)} ${escapeHtml(t.title)}`).join(', ');
   const tip = escapeHtml(busy.map(t => `#${t.number} ${t.title}`).join(', '));
-  return `<button class="tm-tasks-head" data-tm="${TASKS_FOLD}" aria-expanded="${!folded}">${iconHtml(folded ? ICONS.chevronRight : ICONS.chevronDown)}<b>Tasks</b><span class="tm-tasks-count">${accepted} of ${run.tasks.length} accepted</span>${line ? `<span class="tm-tasks-now" title="${tip}">${line}</span>` : ''}</button>`;
+  return `<button class="tm-tasks-head" data-tm="${TASKS_FOLD}" aria-expanded="${!folded}">${iconHtml(folded ? ICONS.chevronRight : ICONS.chevronDown)}<b class="page-cap">Tasks</b><span class="tm-tasks-count">${accepted} of ${run.tasks.length} accepted</span>${line ? `<span class="tm-tasks-now" title="${tip}">${line}</span>` : ''}</button>`;
 }
 
 /** The heading and, unless folded, a row per task. @param {TeamRun} run @param {{ folded: boolean }} view */

@@ -1,31 +1,56 @@
-/* The task rows of a run's page (js/teamtasks.js): the heading, then the list, which scrolls inside its part. */
-.tm-tasks-head { display: flex; flex: none; gap: 8px; align-items: center; width: 100%; height: 36px; padding: 0 16px; color: var(--muted); font-size: var(--title-size); text-align: left; white-space: nowrap; }
-.tm-tasks-head:hover { background: var(--hover); }
+/* What's under a run's Map or Line (js/teamrunparts.js): the task rows (js/teamtasks.js) and Activity side by side, each
+   under its small heading, which folds it. The lists scroll inside their part. */
+.tm-under { display: grid; flex: 0 1 auto; grid-template: minmax(0, 1fr) / minmax(0, 1.4fr) minmax(0, 1fr); column-gap: 40px; box-sizing: border-box; min-height: 0; max-height: 45%; padding: 0 16px 14px; }
+.tm-main:has(> .tm-terms:not([hidden])) > .tm-under:not(.sized) { max-height: 220px; }
+/* A height you gave (js/teamresize.js). */
+.tm-under.sized { max-height: none; }
+/* The Line has no tasks under it: Activity alone. */
+.tm-under:has(> .tm-tasks:empty) { grid-template-columns: minmax(0, 1fr); }
+:is(.tm-tasks, .tm-activity) { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.tm-tasks:empty { display: none; }
+/* Beside a docked tool, or in a narrow window: one under the other. */
+@container run-page (max-width: 720px) {
+  .tm-under { display: flex; flex-direction: column; max-height: 55%; }
+  .tm-main:has(> .tm-terms:not([hidden])) > .tm-under:not(.sized) { max-height: 260px; }
+  .tm-under > :is(.tm-tasks.open, .tm-activity:not(.folded)) { flex: 0 1 auto; }
+}
+
+:is(.tm-tasks-head, .tm-act-head) { display: flex; flex: none; gap: 8px; align-items: center; width: 100%; height: 32px; padding: 0 8px; color: var(--muted); font-size: var(--title-size); text-align: left; white-space: nowrap; }
 /* Full width in a part that clips: the ring goes inside, else only its lower edge shows. */
-.tm-tasks-head:focus-visible { outline-offset: -2px; }
-.tm-tasks-head b { color: var(--text-strong); font-weight: var(--weight-strong); }
-.tm-tasks-head .ic svg { width: 16px; height: 16px; fill: none; stroke: currentColor; }
-.tm-tasks-count { flex: none; }
-.tm-tasks-now { min-width: 0; margin-left: 6px; overflow: hidden; text-overflow: ellipsis; }
-.tm-tlist { min-height: 0; margin: 0 16px 12px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--raised); }
-.tm-trow { display: flex; gap: 10px; align-items: center; min-height: 36px; padding: 4px 14px; color: var(--muted); font-size: var(--title-size); }
-.tm-trow + .tm-trow { border-top: 1px solid var(--border); }
+:is(.tm-tasks-head, .tm-act-head):focus-visible { outline-offset: -2px; }
+:is(.tm-tasks-head, .tm-act-head):hover .page-cap { color: var(--text); }
+/* Its arrow after the words: there while it's folded, under the pointer, or with the keyboard on it. */
+:is(.tm-tasks-head > .ic, .tm-act-chevron) { order: 1; opacity: 0; color: var(--muted); }
+:is(.tm-tasks-head:is(:hover, :focus-visible, [aria-expanded="false"]) > .ic, .tm-act-head:is(:hover, :focus-visible, [aria-expanded="false"]) > .tm-act-chevron) { opacity: 1; }
+:is(.tm-tasks-head, .tm-act-head) .ic svg { display: block; width: 16px; height: 16px; fill: none; stroke: currentColor; }
+.tm-tasks-count { flex: none; font-size: var(--detail-size); }
+:is(.tm-tasks-now, .tm-act-newest) { order: 2; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+.tm-tlist { min-height: 0; overflow-y: auto; }
+.tm-trow { display: flex; gap: 9px; align-items: center; min-height: 28px; padding: 2px 8px; border-radius: 6px; color: var(--muted); font-size: var(--title-size); }
+.tm-trow:hover { background: var(--chip); }
 .tm-trow .tm-tnum { flex: none; }
-.tm-tmark { display: grid; flex: none; place-items: center; width: 12px; height: 12px; }
-.tm-tmark svg { width: 12px; height: 12px; fill: none; stroke: currentColor; }
-.tm-tmark i { width: 8px; height: 8px; border: 1px solid var(--border-strong); border-radius: 50%; }
-.tm-ttitle { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tm-tmark { display: grid; flex: none; place-items: center; width: 14px; height: 14px; }
+.tm-tmark svg { width: 14px; height: 14px; fill: none; stroke: currentColor; }
+.tm-tmark i { box-sizing: border-box; width: 12px; height: 12px; border: 1px solid var(--faint); border-radius: 50%; }
+.tm-ttitle { min-width: 0; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tm-tlines { flex: none; margin-left: auto; font-size: var(--detail-size); font-variant-numeric: tabular-nums; }
 /* A long name, or several reviewers, wraps and the row grows: the words are never cut or pushed off. */
-.tm-twords { flex: none; max-width: 60%; margin-left: auto; overflow-wrap: anywhere; font-size: var(--body-size); text-align: right; }
+.tm-twords { display: inline-flex; flex: none; gap: 6px; align-items: center; max-width: 60%; margin-left: auto; overflow-wrap: anywhere; font-size: var(--body-size); text-align: right; }
+.tm-tlines + .tm-twords { margin-left: 0; }
 .tm-trow.done .tm-tmark { color: var(--ok); }
-.tm-trow.now { color: var(--text-strong); }
-.tm-trow.now .tm-tmark i { border-color: var(--team); background: var(--team); }
+.tm-trow.now .tm-tmark i { border-color: var(--team); box-shadow: inset 0 0 0 2px var(--page), inset 0 0 0 6px var(--team); }
 .tm-trow.asks .tm-twords { color: var(--attention); }
-.tm-trow.asks .tm-tmark i { border-color: var(--attention); background: var(--attention); }
-/* A height you gave (js/teamresize.js): the list fills it, and without a terminal the Map has the rest. */
-.tm-tasks.sized > .tm-tlist { flex: 1; }
-.tm-main:has(> .tm-tasks.sized):has(> .tm-terms[hidden]) > .tm-viewcard { flex: 1 1 0; }
-/* An edge to drag: a line of no height, with a wider grip over it. */
+.tm-trow.asks .tm-tmark i { border-color: var(--attention); box-shadow: inset 0 0 0 2px var(--page), inset 0 0 0 6px var(--attention); }
+
+/* The edge over them, to drag: a line of no height, with a wider grip over it. */
 .tm-edge { position: relative; z-index: 3; flex: none; height: 0; outline: none; }
 .tm-edge::before { content: ''; position: absolute; top: -3px; right: 0; left: 0; height: 6px; cursor: row-resize; }
 .tm-edge:focus-visible::before { top: -1px; height: 2px; background: var(--accent); }
+
+/* Folded, Activity is one line: its heading and the newest event. */
+.tm-activity.folded .tm-acts { display: none; }
+.tm-act-newest time { margin: 0 8px 0 0; color: var(--faint); font-family: var(--mono); font-size: var(--detail-size); }
+.tm-activity > .tm-acts { gap: 0; padding: 0 8px; }
+.tm-activity > .tm-acts > .tm-act { flex: none; min-height: 28px; box-sizing: border-box; padding: 5px 0; line-height: 18px; }
+.tm-activity .link-btn { font-size: inherit; }

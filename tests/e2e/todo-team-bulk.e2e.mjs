@@ -9,6 +9,7 @@ import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { startApp } from './harness.mjs';
+import { pickTeam } from './startmenus.mjs';
 
 let app;
 let repo;
@@ -73,12 +74,7 @@ const addTasks = texts => app.eval(async (t, texts) => {
 
 /** On the start page, opened with the tasks: the team, then Start. */
 async function startTeamOnPage() {
-  await app.waitFor(`${PAGE} select.tm-team-pick`);
-  await app.eval((t, page, name) => {
-    const pick = t.$(`${page} select.tm-team-pick`);
-    pick.value = [...pick.options].find(o => o.textContent === name).value;
-    pick.dispatchEvent(new Event('change', { bubbles: true }));
-  }, PAGE, TEAM);
+  await pickTeam(app, PAGE, TEAM);
   await app.click(`${PAGE} [data-tm-start="start"]`);
 }
 

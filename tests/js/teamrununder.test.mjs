@@ -60,29 +60,29 @@ function pageOf(id, more = {}) {
   return { run, draw, click, terminal, at, shell: () => shell };
 }
 
-test('top to bottom: asks, goal, view, Tasks, terminals, Activity; the headings are buttons', () => {
+test('top to bottom: asks, goal, view, terminals, then Tasks and Activity; the headings are buttons', () => {
   const p = pageOf('order');
-  const places = ['tm-asks', 'tm-goal', 'tm-view', 'tm-tasks', 'tm-terms', 'tm-activity'].map(c => p.shell().indexOf(`class="${c}"`));
+  const places = ['tm-asks', 'tm-goal', 'tm-view', 'tm-terms', 'tm-under', 'tm-tasks', 'tm-activity'].map(c => p.shell().indexOf(`class="${c}"`));
   assert.deepEqual(places, [...places].sort((a, b) => a - b));
   assert.ok(places.every(i => i >= 0));
   assert.match(p.shell(), /<button class="tm-act-head" data-tm="foldActivity">/);
   assert.match(p.at('tasks').html, /^<button class="tm-tasks-head" data-tm="foldTasks" aria-expanded="true">/);
 });
 
-test('Tasks start open and Activity folded; a click folds or opens each, remembered per run', () => {
+test('Tasks and Activity start open; a click folds or opens each, remembered per run', () => {
   const p = pageOf('fold');
   assert.match(p.at('tasks').html, /tm-trow/);
-  assert.ok(p.at('activity').classes.has('folded'));
-  assert.match(p.at('act-newest').html, /<time>/);
+  assert.ok(!p.at('activity').classes.has('folded'));
+  assert.equal(p.at('act-newest').html, '');
   p.click({ tm: 'foldTasks' });
   assert.doesNotMatch(p.at('tasks').html, /tm-trow/);
   assert.match(p.at('tasks').html, /0 of 1 accepted[^]*Export a page/);
   assert.ok(!p.at('tasks').classes.has('open'));
   p.click({ tm: 'foldActivity' });
-  assert.ok(!p.at('activity').classes.has('folded'));
-  assert.equal(p.at('act-newest').html, '');
-  assert.deepEqual([foldsOf('fold').tasks, foldsOf('fold').activity], [false, true]);
-  assert.deepEqual([foldsOf('other').tasks, foldsOf('other').activity], [true, false]);
+  assert.ok(p.at('activity').classes.has('folded'));
+  assert.match(p.at('act-newest').html, /<time>/);
+  assert.deepEqual([foldsOf('fold').tasks, foldsOf('fold').activity], [false, false]);
+  assert.deepEqual([foldsOf('other').tasks, foldsOf('other').activity], [true, true]);
 });
 
 test('the first terminal folds Tasks and the last one hidden, or closed, opens it', () => {
@@ -112,8 +112,9 @@ test('the Line has no Tasks under it, but the terminals and Activity', () => {
   const p = pageOf('line');
   p.click({ tm: 'line' });
   assert.equal(p.at('tasks').html, '');
-  assert.match(p.at('act-newest').html, /<time>/);
+  assert.ok(!p.at('activity').classes.has('folded'));
   p.terminal(true);
+  assert.match(p.at('act-newest').html, /<time>/);
   assert.equal(p.at('terms').hidden, false);
 });
 
@@ -129,7 +130,6 @@ test('Planning, the plan and the Summary have no Tasks', () => {
 
 test('a redraw keeps an opened Show, the keyboard on it, and where Activity is scrolled to', () => {
   const p = pageOf('keep');
-  p.click({ tm: 'foldActivity' });
   const key = /data-key="([^"]+)"/.exec(p.at('acts').html)?.[1] ?? '';
   p.click({ tm: 'activityShow', key });
   const acts = p.at('acts');
@@ -152,7 +152,6 @@ test('a redraw keeps an opened Show, the keyboard on it, and where Activity is s
 
 test('when the message whose Show had the keyboard is gone, the Activity heading takes it, without scrolling', () => {
   const p = pageOf('gone');
-  p.click({ tm: 'foldActivity' });
   p.at('acts').found[':focus'] = { dataset: { tm: 'activityShow', key: 'dropped' } };
   const focused = /** @type {any[]} */ ([]);
   p.at('act-head').focus = (/** @type {FocusOptions} */ how) => focused.push(how);
@@ -164,7 +163,6 @@ test('View changes with the keyboard stays on its task as older messages drop of
   const accepted = (/** @type {number} */ number) => ({ number, title: `Task ${number}`, state: 'landed', after: [], member: 'b1', role: 'builder', details: '', acceptedByItself: true, commit: 'abc1234' });
   const said = (/** @type {number} */ task) => ({ from: 'termilly', to: 'you', kind: 'landed', text: `#${task} accepted by itself`, task, at: '2026-12-07T10:00:00Z' });
   const p = pageOf('rollover', { tasks: [accepted(1), accepted(2)], messages: [said(1), said(2)] });
-  p.click({ tm: 'foldActivity' });
   const acts = p.at('acts');
   const [, tm] = /data-tm="([^"]+)" data-task="2"/.exec(acts.html) ?? [];
   assert.ok(tm, 'the accepted task has its buttons');
@@ -183,7 +181,6 @@ test('View changes with the keyboard stays on its task as older messages drop of
 
 test('Show on the newest message opens it in place, without jumping to the list\'s end', () => {
   const p = pageOf('inplace');
-  p.click({ tm: 'foldActivity' });
   const key = /data-key="([^"]+)"/.exec(p.at('acts').html)?.[1] ?? '';
   const acts = p.at('acts');
   // At its end, and taller once the message is open.

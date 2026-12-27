@@ -167,12 +167,12 @@ const quickButtons = kinds => kinds.map(kind => ({ kind }));
 
 /**
  * How a team run's page is folded (js/teamfolds.js): Tasks and Activity open or not; whether a terminal was shown when
- * last looked, and whether Tasks folded by itself for it.
- * @typedef {{ tasks: boolean, activity: boolean, shown: boolean, auto: boolean }} TeamFold
+ * last looked, and whether each folded by itself for it.
+ * @typedef {{ tasks: boolean, activity: boolean, shown: boolean, autoTasks: boolean, autoActivity: boolean }} TeamFold
  */
 
-/** A run's page nobody has folded: Tasks open, Activity folded. */
-export const TEAM_FOLD_USUAL = Object.freeze(/** @type {TeamFold} */ ({ tasks: true, activity: false, shown: false, auto: false }));
+/** A run's page nobody has folded: Tasks and Activity open, side by side. */
+export const TEAM_FOLD_USUAL = Object.freeze(/** @type {TeamFold} */ ({ tasks: true, activity: true, shown: false, autoTasks: false, autoActivity: false }));
 
 export const state = {
   /** @type {Workspace[]} */

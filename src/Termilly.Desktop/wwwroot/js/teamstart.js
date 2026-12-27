@@ -6,14 +6,15 @@
 
 import { emit, on, EVENTS } from './store.js';
 import { escapeHtml, ICONS } from './ui.js';
-import { dropdown, isOpen } from './popups.js';
+import { isOpen } from './popups.js';
 import { findTask } from './todo.js';
 import { teams } from './teamstate.js';
-import { iconHtml, TEAM_ICON } from './teamviews.js';
+import { iconHtml } from './teamviews.js';
 import { loadPickIssues, forgetPickIssues, pickIssues } from './teampick.js';
 import { SECTION } from './settings/page.js';
 import { savedGoals, loadSavedGoals } from './savedgoals.js';
-import { addMenuItems, ADD_KIND, FILE_CHIP_KIND, fileChipHtml, teamLineHtml } from './teamstartadd.js';
+import { ADD_KIND, FILE_CHIP_KIND } from './teamstartadd.js';
+import { FIELD, ACT, ADD_CHIPS, GOAL_BOX, startPageHtml, startTopHtml, pickedHtml, membersHtml } from './teamstartview.js';
 import { pickMarkdown, readMarkdown, readDropped } from './teamstartfiles.js';
 import { form, issueRoot, beginStart, openStart as openForm, startFormOf, START_SOURCE, draftName, discardDraft } from './teamstartform.js';
 import { todoListHtml, issueListHtml, todoRows, taken } from './teamstartlist.js';
@@ -22,7 +23,7 @@ import { offerCheck, typeCheck } from './teamstartcheck.js';
 import { openSavePopover } from './teamstartsavepop.js';
 import { leaveOutGone, goneNote, uncheckedNote, checkSavedIssues } from './teamstartsave.js';
 
-export { beginStart, startFormOf, START_SOURCE };
+export { beginStart, startFormOf, START_SOURCE, startTopHtml };
 
 /**
  * Opens the form for a workspace (js/teamstartform.js); a prefill's Markdown files are counted by the host, and redraw runs
@@ -42,7 +43,7 @@ export function openStart(wsId, prefill, redraw = () => {}) {
   });
 }
 
-/** What redraws the Add menu's open pick list; set while it's open (js/teamstartpick.js). @type {(() => void) | null} */
+/** What redraws the open pick list; set while it's open (js/teamstartpick.js). @type {(() => void) | null} */
 let listOpen = null;
 /** @param {(() => void) | null} redraw */
 export const onPickListChanged = redraw => { listOpen = redraw; };
@@ -50,65 +51,31 @@ export const onPickListChanged = redraw => { listOpen = redraw; };
 export const pickListClosed = redraw => { if (listOpen === redraw) listOpen = null; };
 
 /**
- * Draws what an answer from the host changed: in place while the pick list is open (drawing the page would replace the Add
- * button it hangs from), else the page.
+ * Draws what an answer from the host changed: in place while the pick list is open, else the page.
  * @param {() => void} redraw
  */
 const drawNow = redraw => (listOpen ? listOpen() : redraw());
 
-/** The start form's fields, by their data-tm-field. */
-const FIELD = Object.freeze({ folder: 'folder', branch: 'branch', check: 'check', show: 'show', allowEverything: 'allowEverything', search: 'search', caption: 'caption' });
-/** Under the Allow everything switch: what it does, and what still waits for you. */
-const ALLOW_EVERYTHING_HINT = 'Members run every command without asking. You still approve the plan and the end.';
-/** The team picker's last row: the teams' page in Settings. */
-const MANAGE_TEAMS = 'Manage teams';
-const manageTeams = () => emit(EVENTS.openSettings, SECTION.teams);
-/** What a click on the start page asks for, by its data-tm-start. */
-const ACT = Object.freeze({ start: 'start', unpick: 'unpick', add: 'add', save: 'save', cancel: 'cancel' });
-/** The Add button in the goal's bar. */
-const ADD_BUTTON = '.tm-add-button';
 /** Said in the Saved goal menu until the host has sent the goals. */
 const LOADING = 'Loading';
-/** Said in the Add menu when nothing is saved yet. */
+/** Said in it when nothing is saved yet. */
 const NO_SAVED_GOALS = 'No saved goals';
 
-/** What's picked, as chips over the goal: a click takes one out. */
-function chipsHtml() {
-  const chip = (/** @type {string} */ kind, /** @type {string} */ id, /** @type {string} */ text) =>
-    `<button class="tm-goal-chip" data-tm-start="${ACT.unpick}" data-kind="${kind}" data-id="${escapeHtml(id)}" title="Take it out">${iconHtml(kind === START_SOURCE.todo ? ICONS.todoSmall : ICONS.git)}<span>${escapeHtml(text)}</span>${iconHtml(ICONS.close)}</button>`;
-  const tasks = [...form.picked].map(id => findTask(id)?.task).filter(t => !!t).map(t => chip(START_SOURCE.todo, /** @type {TodoTask} */ (t).id, /** @type {TodoTask} */ (t).text));
-  const issues = [...form.issues.values()].map(i => chip(START_SOURCE.issues, String(i.number), `#${i.number} ${i.title}`));
-  const files = form.files.map(path => fileChipHtml(path, form.folder, form.lines.get(path)));
-  return `${files.join('')}${tasks.join('')}${issues.join('')}`;
-}
-
-/** A field in the goal's bar: an icon and what it holds. @param {string} field @param {string} icon @param {string} value @param {string} hint @param {string} title */
-const pill = (field, icon, value, hint, title) => `<label class="tm-pill${field === FIELD.folder ? ' wide' : ''}" title="${title}">${iconHtml(icon)}<input data-tm-field="${field}" value="${escapeHtml(value)}" placeholder="${hint}" spellcheck="false" aria-label="${title}"></label>`;
-
-/** The page's bar for a new run: the run's name. The goal's heading under it names the workspace. */
-export const startTopHtml = () => `<div class="tm-bar-row"><span class="title-icon">${TEAM_ICON}</span><input class="files-title tm-caption" data-tm-field="${FIELD.caption}" data-draft="${form.draft}" value="${escapeHtml(form.caption)}" placeholder="New team run" aria-label="Run name" title="What the run is called in the sidebar" spellcheck="false"><span class="files-tools tm-head-tools"><button class="pane-btn" data-tm-start="${ACT.cancel}" title="Cancel" aria-label="Cancel">${ICONS.closeWindow}</button></span></div>`;
-
 /**
- * Draws the page's bar for a new run; for the same draft its caption field stays as it is, so a redraw (a GitHub answer
- * coming in) never takes it from under the caret.
+ * Draws the page's bar for a new run.
  * @param {HTMLElement} top
  */
 export function drawStartTop(top) {
-  const caption = /** @type {HTMLInputElement | null} */ (top.querySelector('.tm-caption'));
-  if (caption?.dataset.draft !== String(form.draft)) {
-    top.innerHTML = startTopHtml();
-    return;
-  }
-  if (caption !== caption.ownerDocument.activeElement) caption.value = form.caption;
+  top.innerHTML = startTopHtml();
 }
 
 /**
- * What the Add menu's To do task and GitHub issue open in its place: the search and the list of the kind added.
+ * What To do task and GitHub issue open: the search and the list of the kind added.
  * @param {Workspace} ws
  */
 export const pickListHtml = ws => (form.source === START_SOURCE.todo ? todoListHtml(ws) : issueListHtml());
 
-/** The Add menu's pick list: the search, then the list. @param {Workspace} ws */
+/** The pick list: the search, then the list. @param {Workspace} ws */
 export const pickPanelHtml = ws => `<div class="tm-picker-head"><label class="tm-pick-search">${iconHtml(ICONS.search)}<input class="field" data-tm-field="${FIELD.search}" value="${escapeHtml(form.search)}" placeholder="${form.source === START_SOURCE.todo ? 'Search To do' : 'Search issues'}" spellcheck="false"></label></div>
   <div class="tm-pick-list">${pickListHtml(ws)}</div>`;
 
@@ -122,23 +89,40 @@ export function drawStart(main, ws) {
   const open = new Set(todoRows(ws).map(row => row.task.id));
   for (const id of [...form.picked].filter(picked => !open.has(picked))) form.picked.delete(id);
   form.team = teams.list.some(t => t.id === form.team) ? form.team : teams.list[0]?.id ?? '';
-  const count = form.picked.size + form.issues.size + form.files.length;
-  // The Add button is kept through a redraw (the teams changing, say): its menu or pick list hangs from it, outside the page.
-  const add = main.querySelector(ADD_BUTTON);
-  main.innerHTML = `<div class="tm-start">
-    <h2>What should the team build in ${escapeHtml(ws.name)}?</h2>
-    <p class="tm-sub">Write the goal, or add a Markdown file, To do tasks, GitHub issues or a saved goal. Nothing changes before you approve the plan.</p>
-    ${form.note ? `<div class="tm-note">${escapeHtml(form.note)}</div>` : ''}
-    <div class="tm-composer"><div class="tm-goal-chips">${chipsHtml()}</div><textarea class="tm-goal-box" rows="3" placeholder="${count ? 'Add anything the team should know' : 'The goal, and how to tell it\'s done'}">${escapeHtml(form.goal)}</textarea>
-      <div class="tm-bar"><button class="btn ${ADD_BUTTON.slice(1)}" data-tm-start="${ACT.add}">${iconHtml(ICONS.plus)}Add</button><select class="field tm-team-pick" aria-label="Team">${teams.list.map(t => `<option value="${escapeHtml(t.id)}"${t.id === form.team ? ' selected' : ''}>${escapeHtml(t.name)}</option>`).join('')}</select>
-        ${pill(FIELD.folder, ICONS.folder, form.folder, 'Folder', 'Folder')}${pill(FIELD.branch, ICONS.git, form.branch, 'Its current branch', 'From branch')}${pill(FIELD.check, ICONS.tick, form.check, 'No check', 'Check before accepting')}
-        <button class="btn tm-cancel-button" data-tm-start="${ACT.cancel}">Cancel</button><button class="btn tm-save-button" data-tm-start="${ACT.save}" title="Save as a goal to start again later">${iconHtml(ICONS.star)}Save goal</button><button class="btn primary tm-start-button" data-tm-start="${ACT.start}">Start</button></div></div>
-    <div class="tm-team-line-slot">${teamLineHtml(teams.list.find(t => t.id === form.team))}</div>
-    <button class="tm-check-line" role="switch" aria-checked="${form.show}" data-tm-field="${FIELD.show}"><span class="switch"><span></span></span>Show the members' terminals from the start</button>
-    <button class="tm-check-line" role="switch" aria-checked="${form.allowEverything}" data-tm-field="${FIELD.allowEverything}"><span class="switch"><span></span></span>Allow everything<span class="tm-check-hint">${ALLOW_EVERYTHING_HINT}</span></button></div>`;
-  if (add) main.querySelector(ADD_BUTTON)?.replaceWith(add);
-  dropdown(/** @type {HTMLSelectElement} */ (main.querySelector('.tm-team-pick')), undefined, [{ label: MANAGE_TEAMS, action: manageTeams }]);
+  keepingPlace(main, () => {
+    // The Add chips are kept through a redraw (the teams changing, say): a menu or a pick list hangs from one, outside the page.
+    const adds = main.querySelector(ADD_CHIPS);
+    main.innerHTML = startPageHtml(ws);
+    if (adds) main.querySelector(ADD_CHIPS)?.replaceWith(adds);
+  });
   offerCheck(() => showCheck(main));
+}
+
+/**
+ * How to find what has the keyboard again once the page is drawn anew; empty for anything else.
+ * @param {HTMLElement} el
+ */
+function placeOf(el) {
+  const { tmField, tmStart, kind, id } = el.dataset;
+  if (tmField) return `[data-tm-field="${tmField}"]`;
+  if (tmStart) return `[data-tm-start="${tmStart}"]${kind ? `[data-kind="${kind}"]` : ''}${id ? `[data-id="${CSS.escape(id)}"]` : ''}`;
+  return el.classList.contains(GOAL_BOX) ? `.${GOAL_BOX}` : '';
+}
+
+/**
+ * Draws the page without taking the keyboard from what has it, nor the caret from where you type (an answer from GitHub
+ * can come in meanwhile).
+ * @param {HTMLElement} main
+ * @param {() => void} draw
+ */
+function keepingPlace(main, draw) {
+  const at = /** @type {HTMLInputElement | null} */ (main.ownerDocument?.activeElement);
+  const place = at && main.contains(at) ? placeOf(at) : '';
+  const [start, end] = [at?.selectionStart ?? null, at?.selectionEnd ?? null];
+  draw();
+  const again = place ? /** @type {HTMLInputElement | null} */ (main.querySelector(place)) : null;
+  again?.focus({ preventScroll: true });
+  if (again && start !== null) again.setSelectionRange(start, end);
 }
 
 /** Puts the form's check in its field, unless it's there already. @param {HTMLElement} main */
@@ -177,11 +161,7 @@ export function inputStart(target, redrawList) {
  * @param {() => void} redrawList
  */
 function inputFields(target, redrawList) {
-  if (target.classList.contains('tm-goal-box')) form.goal = /** @type {HTMLTextAreaElement} */ (target).value;
-  else if (target.classList.contains('tm-team-pick')) {
-    form.team = /** @type {HTMLSelectElement} */ (target).value;
-    redrawList(); // the line under the bar names the team
-  }
+  if (target.classList.contains(GOAL_BOX)) form.goal = /** @type {HTMLTextAreaElement} */ (target).value;
   const field = target.dataset.tmField;
   const was = form.folder;
   if (field === FIELD.folder || field === FIELD.branch) form[field] = /** @type {HTMLInputElement} */ (target).value;
@@ -217,8 +197,8 @@ export function drawPickList(main) {
     const el = main.querySelector(selector);
     if (el) el.innerHTML = html;
   };
-  put('.tm-goal-chips', chipsHtml());
-  put('.tm-team-line-slot', teamLineHtml(teams.list.find(t => t.id === form.team)));
+  put('.tm-goal-chips', pickedHtml());
+  put('.tm-team-line-slot', membersHtml());
   showCheck(main);
 }
 
@@ -237,8 +217,8 @@ function toggle(kind, id) {
 }
 
 /**
- * A click on the start page: a row ticked, the source switched, Add, Edit teams, Cancel or Start. openMenu shows a menu at an
- * element, openPick the To do or issue list in the Add menu's place, leave goes back to the terminals.
+ * A click on the start page: a row ticked, something added, a team, Manage teams, Cancel or Start. openMenu shows a menu at an
+ * element, openPick the To do or issue list there, leave goes back to the terminals.
  * @param {HTMLElement} target
  * @param {{ redraw: () => void, openRun: (id: string) => void, leave: () => void, ws: Workspace,
  *   openMenu: (items: import('./popups.js').MenuEntry[], anchor: HTMLElement) => HTMLElement | void, openPick: (anchor: HTMLElement) => void }} then
@@ -255,12 +235,21 @@ export function clickStart(target, then) {
   } else if (target.closest(`[data-tm-field="${FIELD.show}"]`)) form.show = !form.show;
   else if (target.closest(`[data-tm-field="${FIELD.allowEverything}"]`)) form.allowEverything = !form.allowEverything;
   else if (act?.dataset.tmStart === ACT.unpick) toggleOut(act.dataset.kind ?? '', act.dataset.id ?? '');
-  else if (act?.dataset.tmStart === ACT.add) return openAdd(act, then);
-  else if (act?.dataset.tmStart === ACT.save) return openSavePopover(act);
-  else if (act?.dataset.tmStart === ACT.start) return void start(then.ws, then.openRun);
-  else if (act?.dataset.tmStart === ACT.cancel) return cancel(then);
-  else return;
+  else if (act?.dataset.tmStart === ACT.team) form.team = act.dataset.id ?? '';
+  else return clickAct(act, then);
   then.redraw();
+}
+
+/** A click that changes nothing on the page itself. @param {HTMLElement | null} act @param {Parameters<typeof clickStart>[1]} then */
+function clickAct(act, then) {
+  switch (act?.dataset.tmStart) {
+    case ACT.add: return addHandlers(act, then)[act.dataset.kind ?? '']?.();
+    case ACT.manageTeams: return void emit(EVENTS.openSettings, SECTION.teams);
+    case ACT.save: return openSavePopover(act);
+    case ACT.start: return void start(then.ws, then.openRun);
+    case ACT.cancel: return cancel(then);
+    default:
+  }
 }
 
 /** Cancel: the draft is put away, as its row's cross does in the list, and the page gives way to the terminals. @param {Parameters<typeof clickStart>[1]} then */
@@ -277,18 +266,8 @@ function toggleOut(kind, id) {
 }
 
 /**
- * The Add menu: each entry adds its kind to the goal; the To do and issue lists open in its place.
- * @param {HTMLElement} anchor
- * @param {Parameters<typeof clickStart>[1]} then
- */
-function openAdd(anchor, then) {
-  loadSavedGoals();
-  then.openMenu(addMenuItems(addHandlers(anchor, then)), anchor);
-}
-
-/**
- * What each entry of the Add menu does, by ADD_KIND.
- * @param {HTMLElement} anchor
+ * What each Add chip does, by ADD_KIND.
+ * @param {HTMLElement} anchor the chip, which its menu or list hangs from
  * @param {Parameters<typeof clickStart>[1]} then
  * @returns {Record<string, () => void>}
  */
@@ -303,18 +282,21 @@ function addHandlers(anchor, then) {
     [ADD_KIND.file]: () => void forDraft(pickMarkdown(), then.redraw),
     [ADD_KIND.todo]: pick(START_SOURCE.todo),
     [ADD_KIND.issues]: pick(START_SOURCE.issues),
-    [ADD_KIND.saved]: () => openSaved(anchor, then),
+    [ADD_KIND.saved]: () => {
+      loadSavedGoals();
+      openSaved(anchor, then);
+    },
   };
 }
 
 /**
- * Does what an Add menu entry does without the menu: the + menu's submenu asks for a Markdown file, or the To do or issue list.
+ * Does what an Add chip does, for the + menu's submenu: asks for a Markdown file, or opens the To do or issue list.
  * @param {string} kind an ADD_KIND
- * @param {HTMLElement} main the page, where the Add button is
+ * @param {HTMLElement} main the page, where the chip is
  * @param {Parameters<typeof clickStart>[1]} then
  */
 export function addFrom(kind, main, then) {
-  const anchor = /** @type {HTMLElement | null} */ (main.querySelector(ADD_BUTTON));
+  const anchor = /** @type {HTMLElement | null} */ (main.querySelector(`[data-tm-start="${ACT.add}"][data-kind="${kind}"]`));
   if (anchor) addHandlers(anchor, then)[kind]?.();
 }
 
@@ -327,7 +309,7 @@ on(EVENTS.savedGoals, () => {
 });
 
 /**
- * The Saved goal entry: its menu, or a waiting one that becomes the menu when the host sends the goals (a cold start).
+ * The Saved goal chip: its menu, or a waiting one that becomes the menu when the host sends the goals (a cold start).
  * @param {HTMLElement} anchor
  * @param {Parameters<typeof clickStart>[1]} then
  */
@@ -347,7 +329,7 @@ function savedGoalItems(then) {
 /**
  * Opens the start page filled in from a saved goal, without the tasks that are done or gone. Its issues are asked of
  * GitHub one by one and come in when they are known to be open; Start waits for that.
- * Every way of opening a saved goal comes here (the Add menu, the + menu), so each leaves out the same things.
+ * Every way of opening a saved goal comes here (its chip, the + menu), so each leaves out the same things.
  * @param {import('./savedgoals.js').SavedGoal} goal
  * @param {Workspace} ws
  * @param {() => void} redraw draws the page again, when GitHub has answered

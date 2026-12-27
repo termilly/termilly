@@ -1,32 +1,17 @@
 // @ts-check
-// What the team run's start page (js/teamstart.js) adds to a goal besides words: the Add menu's entries, a Markdown file's
-// chip, and the line that names the team.
+// What the team run's start page (js/teamstart.js) adds to a goal besides words: the kinds there are, a Markdown file's
+// chip, and the line that names a team's members.
 
 import { escapeHtml, ICONS } from './ui.js';
-import { iconHtml, TEAM_AGENT_LOOK, TEAM_ICON } from './teamviews.js';
+import { iconHtml, TEAM_AGENT_LOOK } from './teamviews.js';
 import { TEAM_AGENT } from './constants.js';
 
-/** What the Add menu can add; each has a handler in addMenuItems. */
+/** What can be added; each has a chip on the page (js/teamstartview.js). */
 export const ADD_KIND = Object.freeze({ file: 'file', todo: 'todo', issues: 'issues', saved: 'saved' });
 /** Where a file chip's click goes in the start page's click handler (the data-kind of a chip). */
 export const FILE_CHIP_KIND = 'files';
 /** The extensions of the files a goal can be made from. */
 const MARKDOWN = /\.(md|markdown)$/i;
-
-/**
- * The Add menu's entries, each with what it opens.
- * @param {Record<string, () => void>} handlers by ADD_KIND
- * @returns {import('./popups.js').MenuEntry[]}
- */
-export function addMenuItems(handlers) {
-  const live = (/** @type {string} */ label, /** @type {string} */ icon, /** @type {string} */ kind) => ({ label, icon, action: handlers[kind] });
-  return [
-    live('A Markdown file', ICONS.markdown, ADD_KIND.file),
-    live('To do task', ICONS.todo, ADD_KIND.todo),
-    live('GitHub issue', ICONS.git, ADD_KIND.issues),
-    live('Saved goal', ICONS.star, ADD_KIND.saved),
-  ];
-}
 
 /** @param {string} path */
 const slashes = path => path.split('\\').join('/');
@@ -83,7 +68,7 @@ export const savedFill = goal => ({
 const ROLE_WORD = (/** @type {string} */ role) => role[0].toUpperCase() + role.slice(1);
 
 /**
- * The line under the goal's bar: the team and who is in it, as "Full team: Orchestrator, 2 builders, Reviewer (Codex)".
+ * The line under the teams: who is in the picked one, as "Orchestrator, 2 builders, Reviewer (Codex)".
  * @param {import('./teamstate.js').TeamDefinition | undefined} team
  */
 export function teamLineHtml(team) {
@@ -99,5 +84,5 @@ export function teamLineHtml(team) {
     const other = members.length === 1 && members[0].agent !== TEAM_AGENT.claude ? /** @type {Record<string, { name: string }>} */ (TEAM_AGENT_LOOK)[members[0].agent]?.name : '';
     return other ? `${word} (${other})` : word;
   });
-  return `<div class="tm-team-line">${iconHtml(TEAM_ICON)}${escapeHtml(`${team.name}: ${parts.join(', ')}`)}</div>`;
+  return `<div class="tm-team-line">${escapeHtml(parts.join(', '))}</div>`;
 }

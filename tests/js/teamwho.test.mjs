@@ -98,7 +98,7 @@ test('the summary names the specialist that built and everyone that reviewed', (
 
 test('a plan of one task shows the agent badge of who does it', () => {
   const html = planViewHtml(run({ tasks: [task(1, 'Export', { details: 'Pages export' })] }), { id: 'i1' }, () => '');
-  assert.equal(html.match(/Builder 1/g)?.length, 2, 'in the facts and the sentence');
+  assert.equal(html.match(/Builder 1/g)?.length, 1, 'in the sentence');
   assert.doesNotMatch(html, /tm-prole/);
   assert.match(html, /tm-pone-who">(?:(?!<\/div>)[^])*tm-agent(?:(?!<\/div>)[^])*Builder 1 builds it/);
 });

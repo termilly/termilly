@@ -1,14 +1,14 @@
 // @ts-check
 // The plan before a run starts (research/mockups/team-plan, 2A): while it waits for you, the run's page shows it in
 // place of the Map (js/teamrun.js): the goal and how the Orchestrator would do it, each in short with the whole text in
-// a box (js/teamshort.js), what Termilly knows (team,
-// branch, check, cost limit), each task with Done when and its files, what's left out and its questions for you, then
-// a change to send, Abort and Approve the plan (js/teamplanact.js). The notification center's card (js/teaminbox.js) is the
+// a box (js/teamshort.js), what Termilly knows (branch,
+// check, cost limit), each task with Done when and its files, and what's left out. Its questions for you, a change to
+// send, Abort and Approve the plan (js/teamplanact.js) are in a box that stays at the bottom, however long the plan is. The notification center's card (js/teaminbox.js) is the
 // short form. Once the run is on, the same plan shows read-only (Show the plan, js/teamgoalrow.js).
 
 import { escapeHtml, ICONS } from './ui.js';
 import { TEAM_ACTION, TEAM_ROLE } from './constants.js';
-import { agentBadge, iconHtml, TEAM_ICON } from './teamviews.js';
+import { agentBadge, iconHtml } from './teamviews.js';
 import { foldHtml, goalBesidesTitle, goalInShortHtml, shortApproach, paragraphsOf, FOLD } from './teamshort.js';
 import { afterText, doerOf, teamMember } from './teamwho.js';
 import { sharedFilesHtml, sharedShort, taskFilesHtml } from './teamshared.js';
@@ -58,19 +58,17 @@ function howMany(run) {
 const afterHtml = t => (t.after.length ? `<span class="tm-pafter">${afterText(t)}</span>` : '<span class="tm-pafter first">starts first</span>');
 
 /** @param {string} label @param {string} [extra] */
-const labHtml = (label, extra = '') => `<div class="tm-sum-lab">${label}${extra ? ` <span class="tm-plab-n">${extra}</span>` : ''}</div>`;
+const labHtml = (label, extra = '') => `<div class="tm-sum-lab page-cap">${label}${extra ? ` <span class="tm-plab-n">${extra}</span>` : ''}</div>`;
 
-/** What Termilly knows of the run, as four boxes. @param {import('./teamstate.js').TeamRun} run */
+/** What Termilly knows of the run, in one line; its team is in the page's head. @param {import('./teamstate.js').TeamRun} run */
 function factsHtml(run) {
   const limit = run.team.costLimit > 0;
   const check = checkFact(run);
-  const facts = [
-    [TEAM_ICON, run.team.name, run.members.map(m => m.name).join(', ')],
-    [ICONS.git, run.teamBranch, `from ${run.baseBranch}`],
-    [ICONS.tick, run.check || 'No check', check.text, check.look],
-    [ICONS.info, limit ? `$${run.team.costLimit.toFixed(0)} limit` : 'No cost limit', limit ? 'it pauses there and asks you' : 'it runs until done'],
-  ];
-  return `<div class="tm-pfacts">${facts.map(([icon, big, small, look]) => `<div class="tm-stat">${iconHtml(icon)}<b>${escapeHtml(big)}</b><span${look ? ` class="${look}"` : ''}>${escapeHtml(small)}</span></div>`).join('')}</div>`;
+  const fact = (/** @type {string} */ icon, /** @type {string} */ what, /** @type {string} */ more, look = '') =>
+    `<span>${iconHtml(icon)}<span>${escapeHtml(what)}<span${look ? ` class="${look}"` : ''}>${escapeHtml(more)}</span></span></span>`;
+  return `<div class="tm-pfacts">${fact(ICONS.git, run.teamBranch, ` from ${run.baseBranch}`)}
+    ${fact(ICONS.tick, run.check || 'No check', `${run.check ? ' ' : ', '}${check.text}`, check.look)}
+    ${limit ? fact(ICONS.info, `$${run.team.costLimit.toFixed(0)} limit`, ', it pauses there and asks you') : fact(ICONS.info, 'No cost limit', ', it runs until done')}</div>`;
 }
 
 /** A task's Done when and the files it expects. @param {import('./teamstate.js').TeamRun} run @param {import('./teamstate.js').RunTask} t */
@@ -157,26 +155,23 @@ const fromHtml = link => (link
   : `<div class="tm-pfrom">${iconHtml(ICONS.todoSmall)}From To do</div>`);
 
 /**
- * The plan's parts, between what's above and below them.
+ * The plan's parts, in one column to read, and what's around them.
  * @param {import('./teamstate.js').TeamRun} run
  * @param {{ link: boolean } | null} from
- * @param {{ shared?: string, questions: string, foot: string }} ends shared: what stands above the tasks about files they share
+ * @param {{ top?: string, shared?: string, end?: string, foot?: string }} around top and end: what the column starts and
+ *   ends with; shared: what stands above the tasks about files they share; foot: the box under it, which stays in view
  */
-function sheetHtml(run, from, { shared = '', questions, foot }) {
+function sheetHtml(run, from, { top = '', shared = '', end = '', foot = '' }) {
   const leftOut = run.planLeftOut ?? [];
-  return `<div class="tm-plan"><div class="tm-plan-main">
-    ${labHtml('The goal')}${goalInShortHtml(run)}
+  return `<div class="tm-plan"><div class="tm-plan-main"><div class="tm-doc">${top}
+    ${labHtml('Goal')}${goalInShortHtml(run)}
     ${from ? fromHtml(from.link) : ''}
     ${approachHtml(run)}
     ${factsHtml(run)}
-    ${labHtml('The tasks', howMany(run))}${shared}${wholeGoalTask(run) ? oneTaskHtml(run) : run.tasks.map(t => taskHtml(run, t)).join('')}
+    ${labHtml('Tasks', howMany(run))}${shared}${wholeGoalTask(run) ? oneTaskHtml(run) : run.tasks.map(t => taskHtml(run, t)).join('')}
     ${leftOut.length ? `${labHtml('Not in this plan')}<div class="tm-pout">${leftOut.map(o => `<div>${iconHtml(ICONS.cross)}${escapeHtml(o)}</div>`).join('')}</div>` : ''}
-    ${questions}
-    ${foot}</div></div>`;
+    ${end}</div></div>${foot}</div>`;
 }
-
-/** @param {string} rows */
-const askedHtml = rows => (rows ? `${labHtml('Asks you first')}${rows}` : '');
 
 /**
  * The plan written out, as the run's page shows it while it waits for you.
@@ -186,7 +181,7 @@ const askedHtml = rows => (rows ? `${labHtml('Asks you first')}${rows}` : '');
  * @param {{ link: boolean } | null} [from] it came from a To do task; link: the To do panel is here to open it in
  */
 export function planViewHtml(run, item, draftOf, from = null) {
-  return sheetHtml(run, from, { shared: sharedFilesHtml(run, hasOrchestrator(run)), questions: askedHtml(questionsHtml(run, item, draftOf) + checkQuestionHtml(run, item)), foot: footHtml(escapeHtml(item.id), draftOf(item.id), hasOrchestrator(run)) });
+  return sheetHtml(run, from, { shared: sharedFilesHtml(run, hasOrchestrator(run)), foot: footHtml(run, item, draftOf) });
 }
 
 /** The questions with the answers you gave. @param {import('./teamstate.js').TeamRun} run */
@@ -200,8 +195,11 @@ const answeredHtml = run => [...(run.planQuestions ?? []), ...(run.startCheck?.c
  * @param {boolean} [fromTodo] it came from a To do task: said in words, with nothing to open
  */
 export function planReadHtml(run, back, fromTodo = false) {
-  const way = `<button class="link-btn tm-plan-back" data-tm="${back.view}">Back to the ${back.label}</button>`;
-  return sheetHtml(run, fromTodo ? { link: false } : null, { questions: askedHtml(answeredHtml(run)), foot: '' }).replace('<div class="tm-plan-main">', () => `<div class="tm-plan-main">${way}`);
+  const answered = answeredHtml(run);
+  return sheetHtml(run, fromTodo ? { link: false } : null, {
+    top: `<button class="link-btn tm-plan-back" data-tm="${back.view}">Back to the ${back.label}</button>`,
+    end: answered && `${labHtml('Asks you first')}${answered}`,
+  });
 }
 
 /**
@@ -211,24 +209,34 @@ export function planReadHtml(run, back, fromTodo = false) {
  */
 export const hasOrchestrator = run => run.members.some(m => m.role === TEAM_ROLE.orchestrator);
 
+/** The field for a change to the plan. @param {string} id the plan's item, escaped @param {string} draft escaped @param {string} hint */
+const changeInputHtml = (id, draft, hint) => `<input class="field" data-tm-text="${id}" placeholder="${hint}" value="${draft}">`;
+/** Sends what's typed in it. @param {string} id the plan's item, escaped */
+const sendChangeHtml = id => `<button class="btn" data-tm="${TEAM_ACTION.aboutPlan}" data-item="${id}">Send</button>`;
+
 /**
  * The field for a change to the plan, with its Send.
  * @param {string} id the plan's item, escaped
  * @param {string} draft what's typed in the field, escaped
  * @param {string} hint the field's placeholder
  */
-export const changeFieldHtml = (id, draft, hint) => `<span class="tm-reply"><input class="field" data-tm-text="${id}" placeholder="${hint}" value="${draft}">
-    <button class="btn" data-tm="${TEAM_ACTION.aboutPlan}" data-item="${id}">Send</button></span>`;
+export const changeFieldHtml = (id, draft, hint) => `<span class="tm-reply">${changeInputHtml(id, draft, hint)}
+    ${sendChangeHtml(id)}</span>`;
 
 /**
- * A change to send, Abort and Approve the plan: right below the last part the plan shows, where they're seen, not
- * docked at the page's foot.
- * @param {string} id the plan's item, escaped
- * @param {string} draft what's typed in the change field
- * @param {boolean} change there's an Orchestrator to send a change to
+ * What you answer the plan with, in one box at the page's bottom: its questions, a change to send (only with an
+ * Orchestrator to send it to), Abort and Approve the plan.
+ * @param {import('./teamstate.js').TeamRun} run
+ * @param {{ id: string }} plan the plan's item
+ * @param {(key: string) => string} draftOf
  */
-const footHtml = (id, draft, change) => `<div class="tm-plan-foot">${change ? changeFieldHtml(id, escapeHtml(draft), 'A change, or a question about the plan') : ''}
-    <button class="btn tm-abort" data-tm="${TEAM_ACTION.abort}">Abort</button><button class="btn primary" data-tm="${TEAM_ACTION.approve}">Approve the plan</button></div>`;
+function footHtml(run, plan, draftOf) {
+  const id = escapeHtml(plan.id);
+  const asks = questionsHtml(run, plan, draftOf) + checkQuestionHtml(run, plan);
+  const change = hasOrchestrator(run);
+  return `<div class="tm-plan-foot">${asks ? `<div class="tm-plan-asks" role="group" aria-label="Asks you first">${asks}</div>` : ''}${change ? changeInputHtml(id, escapeHtml(draftOf(plan.id)), 'A change, or a question about the plan') : ''}
+    <div class="tm-plan-acts"><button class="btn tm-abort" data-tm="${TEAM_ACTION.abort}">Abort</button>${change ? sendChangeHtml(id) : ''}<button class="btn primary" data-tm="${TEAM_ACTION.approve}">Approve the plan</button></div></div>`;
+}
 
 /** The plan's tasks as rows, for the card over the run's Map and Line. @param {import('./teamstate.js').TeamRun} run */
 export const planRowsHtml = run => run.tasks.map(t => `<div class="tm-plan-task"><span class="tm-tnum">#${t.number}</span><span class="tm-plan-title">${escapeHtml(t.title)}</span>${t.after.length ? `<span class="tm-task-after">${afterText(t)}</span>` : ''}${doerHtml(run, t)}</div>`).join('');

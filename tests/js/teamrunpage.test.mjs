@@ -81,13 +81,14 @@ test('Activity under the Summary opens with its filters and prints each message 
   const draw = () => drawRun(p.main, run, { all: false });
   showSummary(run.id);
   draw();
-  assert.match(p.view(), /tm-sum-act folded/);
-  clickRun(run, clickOn({ tm: 'summaryActivityFold' }), draw);
+  assert.doesNotMatch(p.view(), /tm-sum-act folded/);
   assert.ok(p.view().includes(LONG));
   for (const filter of ['all', 'you', 'reviews', 'termilly']) assert.ok(p.view().includes(`data-filter="${filter}"`), filter);
   clickRun(run, clickOn({ tm: 'summaryActivityFilter', filter: 'termilly' }), draw);
   assert.ok(p.view().includes('#1 accepted'));
   assert.ok(!p.view().includes(LONG));
+  clickRun(run, clickOn({ tm: 'summaryActivityFold' }), draw);
+  assert.match(p.view(), /tm-sum-act folded/);
 });
 
 const WAITING = [item('q1', 'question', { choices: ['Yes', 'No'], recommended: 'Yes' }), item('l1', 'land', { task: 1 }), item('g1', 'goal'), item('f1', 'failed', { task: 2 })];
@@ -150,7 +151,7 @@ test('the place for terminals is there only while one is shown, and stays the sa
   state.tabs.delete('t1');
 });
 
-test('on the Line, Activity is one line under the terminals, with a terminal shown and without', () => {
+test('on the Line, Activity is under the terminals, with a terminal shown and without: open, then folded by the terminal', () => {
   const run = runOf('line-page', {
     members: [member('b1', 'builder', 'Builder 1')], tasks: [task(1, 'working', { member: 'b1' })],
     messages: [{ from: 'termilly', to: 'you', kind: 'landed', text: '#1 accepted', at: '2026-12-07T11:00:00Z' }],
@@ -165,7 +166,8 @@ test('on the Line, Activity is one line under the terminals, with a terminal sho
     draw();
     assert.match(p.view(), /tm-line/);
     assert.equal(p.terms().hidden, !shown);
-    assert.match(p.newest(), /<time>.*accepted/s);
+    if (shown) assert.match(p.newest(), /<time>.*accepted/s);
+    else assert.equal(p.newest(), '');
   }
   assert.ok(p.shell().indexOf('tm-terms') < p.shell().indexOf('tm-activity'), 'Activity comes after the terminals');
   state.tabs.delete('t2');

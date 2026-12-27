@@ -1,8 +1,10 @@
-/* The plan before a run starts (js/teamplan.js, research/mockups/team-plan 2A): written out in place of the Map, with
-   a change to send, Abort and Approve the plan below the plan's last part, not docked; and its short card in the notification center. */
+/* The plan before a run starts (js/teamplan.js, research/mockups/team-plan 2A): written out in place of the Map, in one
+   column to read, with its questions, a change to send, Abort and Approve the plan in a box that stays at the bottom; and
+   its short card in the notification center. */
 .tm-plan { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.tm-plan-main { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 20px 20px; }
-.tm-plan-main > .tm-sum-lab:first-child { margin-top: 0; }
+.tm-plan-main { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 0 16px; scrollbar-gutter: stable both-edges; }
+.tm-doc { width: min(820px, 100% - 48px); margin: 0 auto; }
+.tm-doc > .tm-sum-lab:first-child { margin-top: 0; }
 .tm-plan .ic svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; }
 .tm-plan-back { margin-bottom: 12px; }
 .tm-panswered { margin-bottom: 8px; color: var(--text); font-size: var(--title-size); }
@@ -13,50 +15,56 @@
 .tm-pfrom-link { padding: 0; border: 0; background: none; font: inherit; cursor: pointer; }
 .tm-pfrom-link:hover { color: var(--text); }
 /* A plan of one task that is the goal: one line, not the goal again (research/mockups/team-plan-tidy A). */
-.tm-pone { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); }
+.tm-pone { display: flex; align-items: flex-start; gap: 10px; }
 .tm-pone > .ic { margin-top: 2px; color: var(--ok); }
 .tm-pone b { color: var(--text-strong); font-size: 13px; font-weight: var(--weight-strong); }
 .tm-pone-who { margin-top: 2px; color: var(--muted); font-size: var(--title-size); }
 .tm-pone :is(.tm-pdone, .tm-pfiles) { margin-left: 0; }
-.tm-pfacts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin-top: 14px; }
-.tm-pfacts .tm-stat { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: center; }
-.tm-pfacts .tm-stat .ic { grid-row: span 2; color: var(--muted); }
-.tm-pfacts .tm-stat b { font-size: 13px; overflow-wrap: anywhere; }
+.tm-pfacts { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 10px; color: var(--muted); font-size: var(--title-size); }
+.tm-pfacts > span { display: inline-flex; gap: 7px; align-items: center; min-width: 0; overflow-wrap: anywhere; }
+.tm-pfacts .ic { flex: none; }
 /* The check on the branch the run starts from: how it went, and the end of its output. */
-.tm-pfacts .tm-stat span.tm-check-ok { color: var(--ok); }
-.tm-pfacts .tm-stat span.tm-check-bad { color: var(--danger-text); }
+.tm-pfacts .tm-check-ok { color: var(--ok); }
+.tm-pfacts .tm-check-bad { color: var(--danger-text); }
 .tm-check-out { display: flex; flex: 1 0 100%; gap: 12px; align-items: flex-end; min-width: 0; }
 .tm-check-out pre { flex: 1; min-width: 0; max-height: 220px; margin: 0; padding: 8px 10px; overflow: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); font: var(--weight-text) 11.5px/1.5 var(--mono); }
 .tm-ask .tm-check-out { flex: none; margin: 8px 0; }
-.tm-ptask { padding: 9px 0; border-bottom: 1px solid var(--border); }
-.tm-ptask-head { display: flex; align-items: center; gap: 8px; color: var(--text-strong); font-size: 13px; }
-.tm-ptask-head b { font-weight: var(--weight-strong); }
-.tm-pafter { padding: 0 7px; border-radius: 9px; background: var(--raised-2, var(--raised)); color: var(--muted); font-size: 11px; white-space: nowrap; }
-.tm-pafter.first { color: var(--ok); }
+.tm-ptask { margin-bottom: 10px; }
+.tm-ptask-head { display: flex; align-items: center; gap: 9px; min-height: 28px; color: var(--text); font-size: var(--title-size); }
+.tm-ptask-head b { min-width: 0; font-weight: var(--weight-text); }
+/* Who does it, then what it waits for. */
+.tm-ptask-head > .tm-prole { order: 1; flex: none; font-size: var(--body-size); }
+.tm-ptask-head > .tm-pafter { order: 2; flex: none; margin-left: -4px; color: var(--muted); font-size: var(--body-size); }
+.tm-ptask-head > .tm-pafter::before { content: '· '; }
 .tm-prole { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; color: var(--muted); font-size: 11.5px; }
-.tm-pdid, .tm-pdone, .tm-pfiles { margin: 3px 0 0 30px; }
-.tm-pdid { color: var(--text); font-size: var(--title-size); line-height: 1.45; }
+.tm-pdid, .tm-pdone, .tm-pfiles { margin: 2px 0 0 27px; }
+.tm-pdid { color: var(--muted); font-size: var(--title-size); line-height: 1.45; }
 .tm-pdone, .tm-pfiles { display: flex; align-items: flex-start; gap: 6px; color: var(--muted); font-size: var(--body-size); }
 .tm-pdone .ic { flex: none; color: var(--ok); }
 .tm-pdone b { color: var(--text); font-weight: var(--weight-strong); }
-.tm-pfiles { font-family: var(--mono); font-size: 11.5px; overflow-wrap: anywhere; }
+.tm-pfiles { color: var(--faint); font-family: var(--mono); font-size: 11.5px; overflow-wrap: anywhere; }
 .tm-pfiles .ic { flex: none; }
 .tm-pout { display: flex; flex-direction: column; gap: 4px; color: var(--text); font-size: var(--title-size); }
 .tm-pout div { display: flex; align-items: center; gap: 6px; }
 .tm-pout .ic { color: var(--muted); }
-.tm-pq { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 8px; padding: 9px 12px; border: 1px solid var(--ask-border); border-radius: 9px; background: linear-gradient(var(--ask-fill), var(--ask-fill)), var(--surface); }
-.tm-pq-text { flex: 1 1 260px; display: flex; flex-direction: column; gap: 2px; color: var(--text-strong); font-size: var(--title-size); }
+.tm-pq { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.tm-pq + .tm-pq { margin-top: 10px; }
+.tm-pq-text { flex: 1 1 260px; display: flex; flex-direction: column; gap: 2px; color: var(--text); font-size: var(--title-size); }
 .tm-psug { color: var(--muted); font-size: 11.5px; }
 .tm-pq-answers { display: flex; flex-wrap: wrap; gap: 6px; }
 .tm-pq-answers .btn.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--text-strong); }
 .tm-pq-answers .field { min-width: 220px; }
-.tm-plan-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
-.tm-plan-foot .tm-reply { flex: 0 1 460px; }
-.tm-plan-foot .tm-abort { margin-left: auto; }
+.tm-plan-foot { display: flex; flex: none; flex-direction: column; box-sizing: border-box; width: min(820px, 100% - 48px); max-height: 60%; margin: 0 auto 16px; padding: 12px 12px 10px 14px; }
+/* Many questions scroll in the box: the plan over it and the buttons under them stay in view. */
+.tm-plan-asks { min-height: 0; overflow-y: auto; margin-bottom: 8px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+.tm-plan-foot > .field { flex: none; width: 100%; height: 28px; padding: 0; border: 0; outline: none; background: none; box-shadow: none; }
+.tm-plan-acts { display: flex; flex: none; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.tm-plan-foot:not(:has(> .tm-plan-asks, > .field)) > .tm-plan-acts { margin-top: 0; }
+.tm-plan-acts > .tm-abort { margin-right: auto; }
 .tm-abort, .inbox-team-tools [data-danger] { color: var(--danger-text); }
 
 /* Tasks that change the same files: a box above the tasks, then a line once you chose (js/teamshared.js). */
-.tm-shared { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; margin-bottom: 8px; padding: 10px 12px; border: 1px solid var(--ask-border); border-radius: 9px; background: linear-gradient(var(--ask-fill), var(--ask-fill)), var(--surface); }
+.tm-shared { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; margin-bottom: 8px; padding: 10px 12px; border-radius: 9px; background: var(--ask-fill); }
 .tm-plan :is(.tm-shared, .tm-shared-chosen) .ic { flex: none; width: 16px; height: 16px; color: var(--muted); }
 .tm-plan :is(.tm-shared, .tm-shared-chosen) .ic svg { display: block; width: 16px; height: 16px; stroke-width: 1; }
 .tm-plan .tm-shared .ic { color: var(--attention); }
@@ -85,11 +93,14 @@
 
 /* The goal and the approach in short, each with its whole text in a box (js/teamshort.js, research/mockups/team-pages 2A). */
 .tm-short { color: var(--text); font-size: 13.5px; line-height: 1.55; overflow-wrap: anywhere; }
-.tm-fold { margin-top: 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--raised); }
-.tm-fold-head { display: flex; align-items: center; gap: 6px; width: 100%; height: 32px; padding: 0 10px; color: var(--text); font-size: var(--title-size); text-align: left; }
+.tm-fold { margin-top: 6px; border-radius: 8px; }
+.tm-fold:has(> .tm-fold-body) { background: var(--page-box, var(--raised)); }
+.tm-fold-head { display: flex; align-items: center; gap: 6px; max-width: 100%; height: 28px; margin-left: -4px; padding: 0 8px 0 4px; border-radius: 6px; color: var(--text); font-size: var(--title-size); text-align: left; }
 :is(.tm-plan, .tm-sum) .tm-fold-head .ic svg { display: block; width: 12px; height: 12px; }
-.tm-fold-n { margin-left: auto; overflow: hidden; color: var(--muted); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
+.tm-fold-head:hover { background: var(--chip); }
+.tm-fold:has(> .tm-fold-body) > .tm-fold-head { margin-left: 0; padding-left: 10px; }
+.tm-fold-n { margin-left: 4px; overflow: hidden; color: var(--muted); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
 /* The goal's own headings are small here: the page has its headings already. */
 :is(.tm-fold-body, .tm-wait-goal).gh-md :is(h1, h2, h3, h4, h5, h6) { margin: 12px 0 4px; padding: 0; border: 0; font-size: 14px; }
 :is(.tm-fold-body, .tm-wait-goal).gh-md > :first-child { margin-top: 0; }
-.tm-fold-body.gh-md { max-height: 240px; overflow-y: auto; padding: 10px 14px; border-top: 1px solid var(--border); line-height: 1.55; }
+.tm-fold-body.gh-md { max-height: 240px; overflow-y: auto; padding: 4px 14px 10px; line-height: 1.55; }

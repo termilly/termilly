@@ -1,7 +1,7 @@
 /* Ready to accept (js/teamaccept.js, research/mockups/team-pages 3A): a task's card over the Map, the Auto accept switch
    in the run's bar and the notification center, and the line a task accepted by itself leaves. */
 .tm-asks:has(> .tm-accept) { max-height: 62%; }
-.tm-accept { flex: none; margin: 2px 12px; padding: 14px 16px; border: 1px solid var(--attention); border-radius: var(--radius); background: var(--raised); }
+.tm-accept { flex: none; margin: 2px 0; padding: 14px 16px; border: 1px solid var(--attention); border-radius: var(--radius); background: var(--raised); }
 .tm-acc-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; color: var(--text-strong); font-size: 14px; }
 .tm-acc-head b { min-width: 0; font-weight: var(--weight-strong); overflow-wrap: anywhere; }
 .tm-acc-k { flex: none; padding: 0 7px; border-radius: 999px; background: var(--attention); color: var(--on-attention); font-size: 11px; font-weight: var(--weight-text); line-height: 1.6; }
@@ -26,7 +26,7 @@
 .tm-acc-means b { color: var(--text); font-weight: var(--weight-strong); overflow-wrap: anywhere; }
 .tm-acc-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); }
 .tm-acc-btns { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-left: auto; }
-.tm-accepted-list { display: flex; flex: none; flex-direction: column; gap: 6px; max-height: 118px; margin: 2px 12px; overflow-y: auto; }
+.tm-accepted-list { display: flex; flex: none; flex-direction: column; gap: 6px; max-height: 118px; margin: 2px 0; overflow-y: auto; }
 /* With a card over them they scroll with it, not in a box of their own inside the asks' one. */
 .tm-asks:has(> :is(.tm-accept, .tm-ask)) > .tm-accepted-list { max-height: none; }
 .tm-accepted { display: flex; flex: none; align-items: center; gap: 10px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--raised); color: var(--muted); font-size: var(--title-size); }
@@ -37,8 +37,5 @@
 .tm-act-links { display: inline-flex; gap: 10px; margin-left: 4px; }
 .tm-act-links .link-btn { font-size: inherit; }
 .tm-bar-auto { margin-right: 4px; white-space: nowrap; }
-/* Beside a docked tool the bar is narrow: the switch alone stays, so Close for now and the own window button fit. */
-.tm-bar-row { container-type: inline-size; }
-@container (max-width: 640px) { .tm-bar-auto .tm-auto-label { display: none; } }
 .inbox-team-sub { display: block; margin-top: 2px; color: var(--muted); font-size: var(--body-size); }
 .inbox-team-auto { flex-basis: 100%; margin-top: 4px; }

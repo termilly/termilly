@@ -7,11 +7,13 @@ import { readFile } from 'node:fs/promises';
 import './domstub.mjs';
 
 const js = '../../src/Termilly.Desktop/wwwroot/js';
-const { goalRowHtml } = await import(`${js}/teamgoalrow.js`);
+const { goalRowHtml: goalRow } = await import(`${js}/teamgoalrow.js`);
 const { planViewHtml, planReadHtml } = await import(`${js}/teamplan.js`);
 const { drawRun, clickRun, runTopHtml } = await import(`${js}/teamrun.js`);
 const { runPlaceHtml } = await import(`${js}/teamviews.js`);
 const { run, item } = await import('./fixtures/teamplan-run.mjs');
+
+const goalRowHtml = (/** @type {any} */ r, covered = false) => goalRow(r, { covered });
 
 /** The run once its plan is approved. */
 const approved = (more = {}) => /** @type {any} */ (run({ state: 'running', inbox: [], folder: 'D:/x', ...more }));
@@ -26,9 +28,16 @@ test('without a goalLine it is the first line the plan page shows: past the name
   assert.match(html, />Pages as files<\/span>/);
 });
 
+test('Map and Line are before the goal; over the plan and the Summary they stand alone', () => {
+  assert.match(goalRowHtml(approved()), /tm-switch[^]*data-tm="map"[^]*data-tm="line"[^]*tm-goal-text/);
+  const covered = goalRowHtml(approved(), true);
+  assert.match(covered, /tm-switch[^]*data-tm="map"/);
+  assert.doesNotMatch(covered, /tm-goal-text|Show the plan/);
+});
+
 test('no Show the plan without an Orchestrator, nor before there are tasks', () => {
   for (const more of [{ members: [{ id: 'b1', role: 'builder', name: 'Builder 1' }] }, { tasks: [] }]) {
-    assert.doesNotMatch(goalRowHtml(approved(more)), /Show the plan|data-tm/);
+    assert.doesNotMatch(goalRowHtml(approved(more)), /Show the plan|readPlan/);
   }
 });
 
@@ -84,7 +93,6 @@ test('Show the plan stays open while the run goes on, back to where it was opene
   draw();
   assert.match(parts['.tm-view'].innerHTML, /Back to the Line/);
   assert.equal(parts['.tm-view'].querySelector('.tm-plan-main').scrollTop, 40);
-  assert.doesNotMatch(runTopHtml(going, { away: false }), /team\/notepad-export/);
   click('line');
   assert.match(parts['.tm-view'].innerHTML, /tm-line/);
   click('readPlan');
@@ -96,9 +104,8 @@ test('Show the plan stays open while the run goes on, back to where it was opene
   assert.match(parts['.tm-view'].innerHTML, /tm-sum/);
 });
 
-test('the bar names the team, folder and branch, except over the plan, which shows them itself', () => {
-  const r = /** @type {any} */ ({ team: { name: 'Simple team' }, folder: 'D:/Development/termilly/', teamBranch: 'team/x-1' });
-  const html = runPlaceHtml(r, false);
-  for (const words of ['Simple team', '<b>termilly</b>', 'team/x-1']) assert.ok(html.includes(words), words);
-  assert.equal(runPlaceHtml(r, true), '');
+test('the bar names the team, with its members on it, the folder and the branch', () => {
+  const r = /** @type {any} */ ({ team: { name: 'Simple team' }, members: [{ name: 'Builder <1>' }], folder: 'D:/Development/termilly/', teamBranch: 'team/x-1' });
+  const html = runPlaceHtml(r);
+  for (const words of ['Simple team', '>termilly<', 'title="Builder &lt;1&gt;"', 'team/x-1']) assert.ok(html.includes(words), words);
 });

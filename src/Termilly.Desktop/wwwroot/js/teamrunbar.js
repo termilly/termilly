@@ -1,14 +1,13 @@
 // @ts-check
-// A run page's bar (js/teampage.js, js/teamrunwindows.js), in two rows: what the run is and what you can do with it
-// (name, state and cost, Pause, Close for now), then where it works and how you look at it (team, folder, branch, and
-// Map, Line, Plan or Summary). One row held all of it, and the folder and branch shrank to a letter.
+// A run page's bar (js/teampage.js, js/teamrunwindows.js): the run's name with where it works under it (team, folder,
+// branch), then its state and cost and what you can do with it (Pause, Close for now). How you look at it, the Map, the
+// Line or the Summary, is on the goal's row under it (js/teamgoalrow.js).
 import { escapeHtml, ICONS } from './ui.js';
 import { TEAM_ACTION, RUN_STATE, START_CHECK } from './constants.js';
 import { asksOf } from './teamstate.js';
-import { iconHtml, runPlaceHtml, TEAM_ICON } from './teamviews.js';
+import { iconHtml, runPlaceHtml } from './teamviews.js';
 import { autoAcceptHtml } from './teamaccept.js';
 import { allowEverythingHtml } from './teamallow.js';
-import { RUN_VIEW, viewOf, viewBeforeStart } from './teamrunview.js';
 import { waitingText } from './teamlimits.js';
 
 /** What the page does itself with a click here (besides TEAM_ACTION, which the host does). */
@@ -22,22 +21,23 @@ const STATE_WORD = Object.freeze({
 const READY_TO_FINISH = 'Ready to finish';
 /** The dot's look while the run only waits: not lit. */
 const WAITS = 'waiting';
-/** Each row's class; the second only when it has something in it. */
-const ROW = 'tm-bar-row';
+/** The dot's look once only finishing the run is left. */
+const READY = 'ready';
 
 /** Whether a run that's on has no task started yet, as the check still runs on its starting branch. @param {import('./teamstate.js').TeamRun} run */
 const checksFirst = run => run.state === RUN_STATE.running && run.startCheck?.state === START_CHECK.running;
 
 /**
- * The state and cost, together: a dot that's lit while the run works, then how much it has spent of its limit.
+ * The state and cost, together: a dot in the colour of the state, then how much it has spent of its limit.
  * @param {import('./teamstate.js').TeamRun} run
  * @param {boolean} live
  */
 function statusHtml(run, live) {
   const limit = run.team.costLimit > 0 ? ` of $${run.team.costLimit.toFixed(0)}` : '';
   const waits = waitingText(run);
-  const word = run.summary && live ? READY_TO_FINISH : waits || (checksFirst(run) ? `Checking ${run.baseBranch} first` : STATE_WORD[run.state] ?? run.state);
-  return `<span class="tm-status" data-state="${waits ? WAITS : escapeHtml(run.state)}"><i class="tm-status-dot"></i>${escapeHtml(word)}<span class="tm-status-cost">$${run.cost.toFixed(2)}${limit}</span></span>`;
+  const ready = !!run.summary && live;
+  const word = ready ? READY_TO_FINISH : waits || (checksFirst(run) ? `Checking ${run.baseBranch} first` : STATE_WORD[run.state] ?? run.state);
+  return `<span class="tm-status" data-state="${ready ? READY : waits ? WAITS : escapeHtml(run.state)}"><i class="tm-status-dot"></i>${escapeHtml(word)}<span class="tm-status-cost">$${run.cost.toFixed(2)}${limit}</span></span>`;
 }
 
 /**
@@ -62,32 +62,14 @@ function actionsHtml(run, away, live) {
 }
 
 /**
- * Map, Line, Plan and Summary. On its Summary only finishing the run is left: no switch to how it ran. Before it
- * starts there's one view: no switch.
- * @param {import('./teamstate.js').TeamRun} run
- * @param {boolean} plan a plan is in front
- */
-function viewsHtml(run, plan) {
-  const mode = viewOf(run.id).mode;
-  if ((run.summary && mode === RUN_VIEW.summary) || viewBeforeStart(run, plan)) return '';
-  const seg = (/** @type {string} */ view, /** @type {string} */ label) => `<button data-tm="${view}" class="${mode === view ? 'on' : ''}">${label}</button>`;
-  return `<span class="seg tm-switch">${plan ? seg(RUN_VIEW.plan, 'Plan') : ''}${seg(RUN_VIEW.map, 'Map')}${seg(RUN_VIEW.line, 'Line')}${run.summary ? seg(RUN_VIEW.summary, 'Summary') : ''}</span>`;
-}
-
-/**
  * The page's bar for a run.
  * @param {import('./teamstate.js').TeamRun} run
- * @param {{ away: boolean, plan: boolean }} where away: the page is in a window of its own; plan: a plan is in front
+ * @param {{ away: boolean }} where away: the page is in a window of its own
  */
-export function runBarHtml(run, { away, plan }) {
+export function runBarHtml(run, { away }) {
   const live = run.state !== RUN_STATE.done && run.state !== RUN_STATE.finished;
-  // Over the plan, the plan shows where it works.
-  const { mode } = viewOf(run.id);
-  const place = runPlaceHtml(run, mode === RUN_VIEW.readPlan || (plan && mode === RUN_VIEW.plan));
-  const views = viewsHtml(run, plan);
-  const second = place || views ? `<div class="${ROW} tm-bar-sub"><span class="tm-meta">${place}</span>${views}</div>` : '';
   // The whole title when there is one: the name is cut short for branches and folders.
   const title = escapeHtml(run.title?.trim() || run.name);
-  return `<div class="${ROW}"><span class="title-icon">${TEAM_ICON}</span><span class="files-title tm-run-name" title="${title}">${title}</span>
-    ${statusHtml(run, live)}${actionsHtml(run, away, live)}</div>${second}`;
+  return `<div class="tm-bar-row"><div class="tm-names"><span class="files-title tm-run-name" title="${title}">${title}</span><span class="tm-meta">${runPlaceHtml(run)}</span></div>
+    ${statusHtml(run, live)}${actionsHtml(run, away, live)}</div>`;
 }

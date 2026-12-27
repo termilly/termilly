@@ -11,7 +11,7 @@ import { PAGE } from './protocol.js';
 import { showToast, TOAST } from './toasts.js';
 import { TEAM_INBOX, TEAM_ACTION, MEMBER_STATE } from './constants.js';
 import { teamAction, asksOf, goalAsk, planAsk, workspaceOfRun } from './teamstate.js';
-import { summaryHtml, defaultChoice, SUMMARY_ACT, FIN_FIELD } from './teamsummary.js';
+import { summaryHtml, defaultChoice, SUMMARY_ACT, FIN_FIELD, ACTIVITY_USUAL } from './teamsummary.js';
 import { ACT_CLICK, ACT_FILTER } from './teamactivity.js';
 import { addTasks, workspaceList, findTask } from './todo.js';
 import { planViewHtml, planReadHtml } from './teamplan.js';
@@ -45,7 +45,7 @@ const ON_THE_PAGE = Object.freeze([TEAM_INBOX.land, TEAM_INBOX.check]);
 const PLAN_SCROLLS = '.tm-plan-main';
 /** The views the plan can be read from, as its way back names them. */
 const BACK_LABEL = /** @type {Readonly<Record<string, string>>} */ (Object.freeze({ [RUN_VIEW.map]: 'Map', [RUN_VIEW.line]: 'Line' }));
-/** The parts of the Summary that scroll: the summary, and Activity under it once opened. */
+/** The parts of the Summary that scroll: the summary, and Activity at its end. */
 const SUMMARY_SCROLLS = '.tm-sum-main';
 const SUMMARY_ACTIVITY = '.tm-sum-act .tm-acts';
 
@@ -58,7 +58,7 @@ const summaryShown = new Set();
 const choiceOf = run => choices.get(run.id) ?? defaultChoice(run);
 
 /**
- * A choice in the summary changed: where the changes go, or one of the ticks.
+ * A choice in the summary changed: where the changes go, or one of the switches.
  * @param {import('./teamstate.js').TeamRun} run
  * @param {HTMLElement} target
  * @param {() => void} redraw
@@ -73,10 +73,10 @@ export function pickFinish(run, target, redraw) {
 }
 
 /** @typedef {{ folded: boolean, filter: string }} SummaryActivity */
-/** Activity under each run's Summary (folded until you open it there), and its filter. @type {Map<string, SummaryActivity>} */
+/** Activity under each run's Summary (open until you fold it there), and its filter. @type {Map<string, SummaryActivity>} */
 const summaryActivities = new Map();
 /** @param {string} run @returns {SummaryActivity} */
-const summaryActivityOf = run => summaryActivities.get(run) ?? { folded: true, filter: ACT_FILTER.all };
+const summaryActivityOf = run => summaryActivities.get(run) ?? ACTIVITY_USUAL;
 
 /**
  * The run view's parts in `main`, made once per run shown (js/teamrunparts.js).
@@ -133,7 +133,7 @@ export function drawRun(main, run, { all }) {
   const covered = summary || planned || reading;
   drawTyped(p.asks, asks.map(item => askHtml(run, item)).join('') + (covered ? '' : acceptedLinesHtml(run)));
   main.classList.toggle(SUMMARY_MODE, covered);
-  patchHtml(p.goal, covered || view.mode === RUN_VIEW.planning ? '' : goalRowHtml(run));
+  patchHtml(p.goal, view.mode === RUN_VIEW.planning ? '' : goalRowHtml(run, { covered }));
   if (view.mode !== RUN_VIEW.planning) leavePlanning(main, run);
   if (view.mode === RUN_VIEW.planning) drawPlanning(main, p.view, run);
   else if (planned && plan) drawPlan(p.view, planViewHtml(run, plan, draftOf, fromTodo(run, all)));
@@ -220,8 +220,7 @@ function drawSummary(el, run) {
  * @param {import('./teamstate.js').TeamRun} run
  * @param {{ away: boolean }} where away: the page is in a window of its own
  */
-export const runTopHtml = (run, { away }) => runBarHtml(run, { away, plan: !!frontView(run) });
-
+export const runTopHtml = (run, { away }) => runBarHtml(run, { away });
 
 /**
  * What a member is at, in a few words: its task and that task's state, or its own state.

@@ -48,14 +48,14 @@ function keeps(run, m, filter) {
 }
 
 /**
- * Activity under the Summary: folded, one line (how many messages, from when to when); open, the filters and the lines.
+ * Activity at the Summary's end: folded, one line (how many messages, from when to when); open, the filters and the lines.
  * @param {import('./teamstate.js').TeamRun} run
  * @param {{ folded: boolean, filter: string }} state
  */
 export function summaryActivityHtml(run, { folded, filter }) {
   const all = run.messages;
   const span = all.length ? `${all.length} message${all.length === 1 ? '' : 's'}, ${timeOf(all[0].at)} to ${timeOf(all[all.length - 1].at)}` : 'Nothing yet';
-  const head = `<button class="tm-sum-act-head" data-tm="${ACT_CLICK.fold}" aria-expanded="${!folded}">${iconHtml(ICONS.chevronDown)}<b>Activity</b><span>${span}</span></button>`;
+  const head = `<button class="tm-sum-act-head" data-tm="${ACT_CLICK.fold}" aria-expanded="${!folded}">${iconHtml(ICONS.chevronDown)}<b class="page-cap">Activity</b><span>${span}</span></button>`;
   if (folded) return `<section class="tm-sum-act folded">${head}</section>`;
   const chips = Object.values(ACT_FILTER).map(f => `<button class="tm-act-fil${f === filter ? ' on' : ''}" data-tm="${ACT_CLICK.filter}" data-filter="${f}">${FILTER_WORD[f]} <i>${all.filter(m => keeps(run, m, f)).length}</i></button>`).join('');
   return `<section class="tm-sum-act"><div class="tm-sum-act-bar">${head}<span class="tm-act-fils">${chips}</span></div>

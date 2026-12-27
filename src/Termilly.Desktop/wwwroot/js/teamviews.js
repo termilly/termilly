@@ -3,7 +3,7 @@
 // routes their messages take (js/teammap.js places them), a new message travelling its route; and Line, tasks as cards moving through their stages, members
 // over the tasks they hold. Both only draw what the host sends (js/teamstate.js); nothing here changes a run.
 
-import { escapeHtml, badgeHtml, BADGE_SIZE, ICONS } from './ui.js';
+import { escapeHtml, badgeHtml, BADGE_SIZE } from './ui.js';
 import { TEAM_ROLE, TEAM_TASK_STATE, MEMBER_STATE, TEAM_MESSAGE, TEAM_PARTY, TEAM_AGENT, AGENT_KIND, PROFILE_ICON, RUN_STATE, TEAM_ACTION } from './constants.js';
 import { places, routes, trip, hubOf, PLACE } from './teammap.js';
 import { afterText, isReview } from './teamwho.js';
@@ -96,6 +96,9 @@ export function agentBadge(agent) {
   return badgeHtml({ icon: look.icon }, `${BADGE_SIZE.small} ${AGENT_BADGE_CLASS}`, look.name);
 }
 
+/** How many lines were added and removed. @param {import('./teamstate.js').ChangeCount} c */
+export const linesHtml = c => `<span class="tm-add">+${c.added}</span> <span class="tm-del">-${c.removed}</span>`;
+
 /** What a click on the card of a member with a terminal does, said on the card under the pointer. */
 const CARD_DOES = Object.freeze({ show: 'Show terminal', hide: 'Hide terminal' });
 /** What a member does now, when its hook hasn't said. @param {import('./teamstate.js').RunMember} m */
@@ -171,15 +174,10 @@ export function drawMap(el, run, { seen, youAsked, hasTerminal = () => false }) 
 const baseName = folder => folder.replace(/[\\/]+$/, '').split(/[\\/]/).pop() ?? folder;
 
 /**
- * Where a run works, for its bar: its team, folder and branch. Over the plan they're left out: the plan shows them.
+ * Where a run works, for its bar: its team, folder and branch, in one line.
  * @param {import('./teamstate.js').TeamRun} run
- * @param {boolean} planned the plan is in front
  */
-export function runPlaceHtml(run, planned) {
-  if (planned) return '';
-  return `<span class="tm-keep">${escapeHtml(run.team.name)}</span><span title="${escapeHtml(run.folder)}">${iconHtml(ICONS.folder)}<b>${escapeHtml(baseName(run.folder))}</b></span>
-    <span title="The team branch: accepted tasks go here; nothing is pushed">${iconHtml(ICONS.git)}<b>${escapeHtml(run.teamBranch)}</b></span>`;
-}
+export const runPlaceHtml = run => `<span title="${escapeHtml(run.members.map(m => m.name).join(', '))}">${escapeHtml(run.team.name)}</span><span title="${escapeHtml(run.folder)}">${escapeHtml(baseName(run.folder))}</span><span title="The team branch: accepted tasks go here; nothing is pushed">${escapeHtml(run.teamBranch)}</span>`;
 
 /**
  * When a chip is at each corner of its trip, from 0 to 1: by how far along the trip the corner is in the Map's own

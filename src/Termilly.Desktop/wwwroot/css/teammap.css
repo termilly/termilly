@@ -47,9 +47,9 @@ button.tm-node:hover .tm-card-does { display: block; }
 .tm-chip { position: absolute; z-index: 3; transform: translate(-50%, -50%); padding: 1px 8px; border: 1px solid currentColor; border-radius: 10px; background: var(--surface); font-size: 11px; white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 
 /* The Line: a column per stage. */
-.tm-line { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; padding: 10px; flex: 1; min-height: 0; overflow-y: auto; }
+.tm-line { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; padding: 6px 24px 10px; flex: 1; min-height: 0; overflow-y: auto; }
 .tm-col { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.tm-col-head { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: var(--detail-size); font-weight: var(--weight-strong); text-transform: uppercase; letter-spacing: 0.06em; }
+.tm-col-head { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: var(--detail-size); font-weight: var(--weight-text); text-transform: uppercase; letter-spacing: 0.04em; }
 .tm-count { color: var(--faint); }
 .tm-task { border: 1px solid var(--border-strong); border-radius: 9px; background: var(--raised); padding: 7px 9px; display: flex; flex-direction: column; gap: 4px; }
 .tm-task.s-review, .tm-task.s-approved { border-color: var(--ask-border); }
@@ -57,5 +57,5 @@ button.tm-node:hover .tm-card-does { display: block; }
 .tm-task.s-sent-back, .tm-task.s-failed { border-color: var(--danger); }
 .tm-task-title { font-size: var(--body-size); color: var(--text); }
 .tm-task-who { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: 11px; flex-wrap: wrap; }
-.tm-now { padding: 6px 12px 8px; border-top: 1px solid var(--border); font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tm-now { padding: 6px 24px 8px; font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tm-now b { color: var(--team); }

@@ -14,8 +14,8 @@ const task = (number, over = {}) => ({ number, title: `Task ${number}`, role: 'b
 const run = (tasks, over = {}) => ({ id: 'r1', state: RUN_STATE.running, team: { buildersAtOnce: 1 }, members: [member('b1', 'builder', 'Builder 1'), member('r', 'reviewer', 'Reviewer')], tasks, inbox: [], ...over });
 
 /** Each row's classes and the words on its right. */
-const rows = r => [...tasksHtml(r, { folded: false }).matchAll(/<div class="tm-trow([^"]*)">.*?<span class="tm-twords">([^<]*)<\/span>/g)]
-  .map(m => ({ look: m[1].trim(), words: m[2] }));
+const rows = r => tasksHtml(r, { folded: false }).split('<div class="tm-trow').slice(1)
+  .map(row => ({ look: (/^([^"]*)"/.exec(row)?.[1] ?? '').trim(), words: (row.split('<span class="tm-twords">')[1] ?? '').replace(/<svg.*?<\/svg>|<[^>]*>/gs, '') }));
 
 const STATES = [
   [S.planned, '', 'Next'],
@@ -38,6 +38,14 @@ test('every task state has its mark and words', () => {
     assert.deepEqual(rows(run([task(1, { state, member: 'b1' }), ...other]))[0], { look, words }, state);
   }
   assert.match(tasksHtml(run([task(1, { state: S.landed })]), { folded: false }), /class="tm-tmark"><svg/);
+});
+
+test('who works on a task has its agent\'s badge, and an accepted task its lines', () => {
+  const html = tasksHtml(run([task(1, { state: S.working, member: 'b1' }), task(2, { state: S.landed, member: 'b1', changes: { files: 2, added: 12, removed: 3 } }), task(3)]), { folded: false });
+  const [, working, accepted, waiting] = html.split('<div class="tm-trow');
+  assert.ok(working.includes('tm-agent') && !working.includes('tm-tlines'));
+  assert.match(accepted, /tm-tlines">[^]*\+12[^]*3</);
+  assert.ok(!accepted.includes('tm-agent') && !waiting.includes('tm-agent') && !waiting.includes('tm-tlines'));
 });
 
 test('in review names who reviews now, not who holds the task', () => {

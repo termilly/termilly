@@ -134,22 +134,25 @@
   "css/teammap.css": {
     "size": 5
   },
+  "css/teampage.css": {
+    "size": 1
+  },
   "css/teamplan.css": {
-    "size": 11,
+    "size": 8,
     "shorthand": 1
   },
   "css/teamplanning.css": {
     "size": 3
   },
   "css/teams.css": {
-    "size": 19,
-    "shorthand": 4
+    "size": 11,
+    "shorthand": 2
   },
   "css/teamsettings.css": {
     "size": 5
   },
   "css/teamsummary.css": {
-    "size": 13,
+    "size": 9,
     "shorthand": 3
   },
   "css/terminals.css": {

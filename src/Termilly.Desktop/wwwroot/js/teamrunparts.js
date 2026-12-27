@@ -1,14 +1,13 @@
 // @ts-check
-// A run's page from top to bottom, made here in one place, and what's under the Map or Line: the tasks (Map only), the
-// terminals you show, and Activity. Tasks and Activity fold (js/teamfolds.js keeps that per run).
+// A run's page from top to bottom, made here in one place, and what's under the Map or Line: the terminals
+// you show, then the tasks (Map only) and Activity side by side. Tasks and Activity fold (js/teamfolds.js keeps that per run).
 
 import { ICONS } from './ui.js';
 import { iconHtml } from './teamviews.js';
 import { tasksHtml, TASKS_FOLD } from './teamtasks.js';
 import { shortActivityHtml, newestActivityHtml, toggleActivityLine, ACTIVITY_LINE_CLICK } from './teamactivitylines.js';
-import { foldsOf, setOpen, noteTerminals } from './teamfolds.js';
-import { TEAM_PART } from './teamsizes.js';
-import { EDGES, FOLDED_CLASS, wireResize, fitSizes } from './teamresize.js';
+import { foldsOf, setOpen, noteTerminals, FOLD_PART } from './teamfolds.js';
+import { EDGE_HTML, FOLDED_CLASS, wireResize, fitSizes } from './teamresize.js';
 import { memberTab, lendTerminals } from './teamterminals.js';
 import { scheduleFit } from './terminals.js';
 import { patchHtml } from './patchdom.js';
@@ -24,8 +23,8 @@ const AT_END_PX = 4;
 export const atEnd = list => list.scrollHeight - list.scrollTop - list.clientHeight < AT_END_PX;
 
 const SHELL = `<div class="tm-asks"></div><div class="tm-viewcard"><div class="tm-goal"></div><div class="tm-view"></div></div>
-  ${EDGES.tasksTop}<div class="tm-tasks"></div>${EDGES.tasksLow}<div class="tm-terms" hidden></div>
-  <section class="tm-activity">${EDGES.activity}<button class="tm-act-head" data-tm="${ACTIVITY_FOLD}"><span class="tm-act-chevron"></span><b>Activity</b><span class="tm-act-newest"></span></button><div class="tm-acts"></div></section>`;
+  <div class="tm-terms" hidden></div>${EDGE_HTML}
+  <div class="tm-under"><div class="tm-tasks"></div><section class="tm-activity"><button class="tm-act-head" data-tm="${ACTIVITY_FOLD}"><span class="tm-act-chevron"></span><b class="page-cap">Activity</b><span class="tm-act-newest"></span></button><div class="tm-acts"></div></section></div>`;
 
 /**
  * Makes the page's parts in `main`; the terminals' place is made once and kept.
@@ -35,7 +34,7 @@ const SHELL = `<div class="tm-asks"></div><div class="tm-viewcard"><div class="t
 export function makeParts(main) {
   main.innerHTML = SHELL;
   const pick = (/** @type {string} */ c) => /** @type {HTMLElement} */ (main.querySelector(`.${c}`));
-  const parts = { main, card: pick('tm-viewcard'), tasksTop: pick('tm-edge-tasks-top'), tasksLow: pick('tm-edge-tasks-low'), activityEdge: pick('tm-edge-activity'), asks: pick('tm-asks'), goal: pick('tm-goal'), view: pick('tm-view'), tasks: pick('tm-tasks'), terms: pick('tm-terms'), activity: pick('tm-activity'), actHead: pick('tm-act-head'), chevron: pick('tm-act-chevron'), newest: pick('tm-act-newest'), acts: pick('tm-acts') };
+  const parts = { main, card: pick('tm-viewcard'), edge: pick('tm-edge'), under: pick('tm-under'), asks: pick('tm-asks'), goal: pick('tm-goal'), view: pick('tm-view'), tasks: pick('tm-tasks'), terms: pick('tm-terms'), activity: pick('tm-activity'), actHead: pick('tm-act-head'), chevron: pick('tm-act-chevron'), newest: pick('tm-act-newest'), acts: pick('tm-acts') };
   wireResize(parts);
   // Folding a part, or a list growing, changes the terminals' room.
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => scheduleFit()).observe(parts.terms);
@@ -43,7 +42,7 @@ export function makeParts(main) {
 }
 
 /**
- * Draws what's under the view. The terminals come first: the first one shown folds Tasks, the last one hidden opens it.
+ * Draws what's under the view. The terminals come first: the first one shown folds the lists under them, the last one hidden opens them.
  * @param {Record<string, HTMLElement>} p
  * @param {TeamRun} run
  * @param {{ onMap: boolean, sizing: boolean }} view onMap: the Map is in front, the only view with the tasks under it.
@@ -116,8 +115,8 @@ function drawActivity(p, run) {
  * @param {() => void} redraw
  */
 export function clickUnder(run, button, what, redraw) {
-  if (what === TASKS_FOLD) setOpen(run.id, TEAM_PART.tasks, !foldsOf(run.id).tasks);
-  else if (what === ACTIVITY_FOLD) setOpen(run.id, TEAM_PART.activity, !foldsOf(run.id).activity);
+  if (what === TASKS_FOLD) setOpen(run.id, FOLD_PART.tasks, !foldsOf(run.id).tasks);
+  else if (what === ACTIVITY_FOLD) setOpen(run.id, FOLD_PART.activity, !foldsOf(run.id).activity);
   else if (what === ACTIVITY_LINE_CLICK) {
     showInPlace(run, button, redraw);
     return true;

@@ -9,7 +9,7 @@ import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { startApp } from './harness.mjs';
-import { manageTeams } from './startmenus.mjs';
+import { manageTeams, pickTeam } from './startmenus.mjs';
 
 let app;
 let repo;
@@ -114,12 +114,7 @@ step('house rules, the Builder\'s instructions and a Docs writer are saved as a 
 });
 
 step('the Builder\'s brief has the house rules, its instructions and Termilly\'s part, in that order', async () => {
-  await until(() => app.eval((t, name) => [...t.$('.team-page select.tm-team-pick').options].some(o => o.textContent === name), TEAM), Boolean, 'the copied team is not in the run picker');
-  await app.eval((t, name) => {
-    const pick = t.$('.team-page select.tm-team-pick');
-    pick.value = [...pick.options].find(o => o.textContent === name).value;
-    pick.dispatchEvent(new Event('change', { bubbles: true }));
-  }, TEAM);
+  await pickTeam(app, PAGE, TEAM);
   await app.type(`${PAGE} .tm-goal-box`, `Two short files. Give task two to the ${WRITER}.`);
   await app.type(`${PAGE} [data-tm-field="folder"]`, repo);
   await press('Start', PAGE);

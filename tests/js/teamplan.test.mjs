@@ -14,7 +14,7 @@ const { toggleFold, FOLD } = await import('../../src/Termilly.Desktop/wwwroot/js
 
 test('the plan written out: goal, approach, facts, each task with Done when and files, left out, questions, and the three buttons', () => {
   const html = planViewHtml(run(), item, () => '');
-  for (const words of ['Pages export as &lt;Markdown&gt;', 'One function both menu items use.', 'Full team', 'team/notepad-export', 'from main', 'npm test', '$15 limit',
+  for (const words of ['Pages export as &lt;Markdown&gt;', 'One function both menu items use.', 'team/notepad-export', 'from main', 'npm test', '$15 limit',
     'Export a page', 'starts first', 'after #1', 'Done when', 'A test passes', 'js/notepadexport.js', 'Designer', 'Not in this plan', 'Copying pictures',
     'Asks you first', 'Remember the last folder?', 'Ask every time', 'Abort', 'Approve the plan', '2 tasks, 2 at a time']) {
     assert.ok(html.includes(words), `missing: ${words}`);
@@ -138,12 +138,13 @@ test('From To do opens the list where it can, and is only words in a window of i
   assert.doesNotMatch(planViewHtml(iconsRun(), item, () => ''), /From To do/);
 });
 
-test('the change field, Send, Abort and Approve the plan come right below the last part the plan shows, not docked', () => {
-  const full = planViewHtml(run(), item, () => '');
-  assert.ok(full.indexOf('tm-plan-foot') > full.indexOf('Remember the last folder?'), 'after the questions');
-  assert.match(full, /tm-plan-foot[\s\S]*<\/div><\/div><\/div>$/, 'inside the plan, which scrolls');
+test('its questions, the change field, Send, Abort and Approve the plan are in a box under the plan, which scrolls without it', () => {
+  const [plan, foot] = planViewHtml(run(), item, () => '').split('</div></div><div class="tm-plan-foot">');
+  for (const words of ['Remember the last folder?', 'data-tm-text', 'Send', 'Abort', 'Approve the plan']) {
+    assert.ok(foot.includes(words) && !plan.includes(words), words);
+  }
   const bare = planViewHtml(run({ planLeftOut: [], planQuestions: [] }), item, () => '');
-  assert.ok(bare.indexOf('tm-plan-foot') > bare.indexOf('js/notepadexport.js'), 'after the tasks when nothing follows them');
+  assert.ok(bare.includes('tm-plan-foot') && !bare.includes('tm-plan-asks'), 'no empty place for questions');
 });
 
 test('a team without an Orchestrator has no one to send a change to: no change field or Send, Abort and Approve stay', () => {

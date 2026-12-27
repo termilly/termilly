@@ -1,74 +1,72 @@
 /* A run's Summary view (js/teamsummary.js, research/mockups/team-finish): the summary beside where the changes go and
    Finish the run, which then shows its steps in the same column. While it shows, it takes the room of the tasks,
    terminals and Activity (they're on Map and Line). */
-.tm-main.tm-summary-mode .tm-viewcard { flex: 1 1 auto; border-bottom: 0; }
-.tm-main.tm-summary-mode :is(.tm-tasks, .tm-terms, .tm-activity) { display: none; }
-.tm-sum { flex: 1; min-height: 0; display: flex; }
-.tm-sum-left { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.tm-sum-main { flex: 1; min-height: 0; min-width: 0; overflow-y: auto; padding: 16px 20px 20px; }
-.tm-sum-side { width: 320px; flex: none; overflow-y: auto; padding: 16px 18px; border-left: 1px solid var(--border); }
-.tm-sum-lab { margin: 18px 0 8px; color: var(--muted); font-size: 11px; font-weight: var(--weight-text); letter-spacing: 0.06em; text-transform: uppercase; }
-.tm-sum-side > .tm-sum-lab:first-child { margin-top: 0; }
+.tm-main.tm-summary-mode .tm-viewcard { flex: 1 1 auto; }
+.tm-main.tm-summary-mode :is(.tm-terms, .tm-under) { display: none; }
+.tm-sum { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) clamp(220px, 34%, 320px); gap: clamp(20px, 4%, 48px); padding: 0 14px 0 24px; }
+.tm-sum-main { min-width: 0; overflow-y: auto; padding: 14px 10px 20px 0; }
+.tm-sum-side { overflow-y: auto; padding: 14px 10px 20px 0; }
+.tm-sum-lab { margin: 18px 0 6px; }
+:is(.tm-sum-main, .tm-sum-side) > .tm-sum-lab:first-child { margin-top: 0; }
+.tm-sum-lab.warn { color: var(--attention); }
 .tm-sum-picked { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .tm-sum .ic svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.5; }
 
-.tm-verdict { display: flex; gap: 11px; align-items: flex-start; padding: 12px 14px; border: 1px solid; border-radius: 10px; }
-.tm-verdict.ok { border-color: color-mix(in srgb, var(--ok) 40%, transparent); background: color-mix(in srgb, var(--ok) 8%, transparent); color: var(--ok); }
-.tm-verdict.warn { border-color: color-mix(in srgb, var(--attention) 45%, transparent); background: color-mix(in srgb, var(--attention) 9%, transparent); color: var(--attention); }
-.tm-verdict > div { display: flex; flex-direction: column; gap: 3px; }
-.tm-verdict b { color: var(--text-strong); font-size: 14px; font-weight: var(--weight-strong); }
-.tm-verdict span { color: var(--text); font-size: var(--title-size); line-height: 1.45; }
+.tm-sum-verdict { color: var(--text); font-size: 14px; line-height: 1.55; }
+.tm-stats { margin-top: 4px; color: var(--muted); font-size: var(--title-size); font-variant-numeric: tabular-nums; }
+.tm-stats > span + span::before { content: '\00a0· '; }
+.tm-stats :is(.tm-add, .tm-del) { font-size: var(--detail-size); }
 
-.tm-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-top: 14px; }
-.tm-stat { display: flex; flex-direction: column; gap: 2px; padding: 9px 12px; border: 1px solid var(--border); border-radius: 9px; background: var(--raised); }
-.tm-stat b { color: var(--text-strong); font-size: 15px; font-weight: var(--weight-strong); }
-.tm-stat span { color: var(--muted); font-size: 11.5px; }
 .tm-add { color: var(--ok); font-family: var(--mono); }
 .tm-del { color: var(--danger-text); font-family: var(--mono); }
 
-.tm-sum-task { display: flex; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--border); color: var(--ok); }
+.tm-sum-task { display: flex; gap: 10px; margin-bottom: 10px; color: var(--ok); }
 .tm-sum-task.not { color: var(--attention); }
 .tm-sum-task > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
-.tm-sum-th { display: flex; gap: 8px; align-items: baseline; color: var(--text-strong); font-size: 13px; }
+.tm-sum-th { display: flex; gap: 8px; align-items: baseline; color: var(--text); font-size: var(--title-size); }
+.tm-sum-th b { font-weight: var(--weight-text); }
 .tm-sum-num { margin-left: auto; color: var(--muted); font-size: 11.5px; white-space: nowrap; }
-.tm-sum-num code { padding: 0 5px; border-radius: 5px; background: var(--raised-2); color: var(--text); font: var(--weight-text) 11px var(--mono); }
-.tm-sum-says { color: var(--text); font-size: var(--title-size); line-height: 1.45; }
+.tm-sum-num code { margin-left: 4px; color: var(--muted); font: var(--weight-text) 11px var(--mono); }
+.tm-sum-says { color: var(--muted); font-size: var(--title-size); line-height: 1.45; }
 .tm-sum-meta { color: var(--faint); font-size: 11.5px; }
 .tm-sum-checks { display: flex; flex-direction: column; gap: 6px; }
 .tm-sum-checks > div { display: flex; gap: 8px; align-items: center; color: var(--ok); font-size: var(--title-size); }
 .tm-sum-checks span { color: var(--text); }
-.tm-sum-checks code, .tm-fin-where code { font: var(--weight-text) 12px var(--mono); color: var(--text-strong); }
+.tm-sum-checks code { font: var(--weight-text) 12px var(--mono); color: var(--text-strong); }
 .tm-sum-noticed { display: flex; gap: 10px; align-items: center; padding: 6px 0; color: var(--text); font-size: var(--title-size); }
 .tm-sum-noticed span { flex: 1; min-width: 0; }
 .tm-sum-cost { display: flex; flex-wrap: wrap; gap: 8px 18px; color: var(--muted); font-size: var(--title-size); }
 .tm-sum-cost > span { display: inline-flex; gap: 7px; align-items: center; }
 .tm-sum-cost b { color: var(--text-strong); font-weight: var(--weight-strong); }
 
-/* Where the changes are: three places as cards, then the ticks and Finish the run. */
-.tm-fin-where { margin: 0 0 10px; color: var(--muted); font-size: var(--title-size); line-height: 1.45; }
-.tm-fin-where b { color: var(--text-strong); font-weight: var(--weight-strong); }
-.tm-fin-opt { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 9px; cursor: pointer; }
-.tm-fin-opt:hover { border-color: var(--hover-border); }
-.tm-fin-opt.on { border-color: color-mix(in srgb, var(--accent) 60%, transparent); background: var(--accent-soft); }
-.tm-fin-opt input { margin: 2px 0 0; accent-color: var(--accent); }
+/* Where the changes go: three places as rows, then the switches and Finish the run. */
+.tm-fin-opt { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border-radius: 7px; cursor: pointer; }
+.tm-fin-opt:is(:hover, .on) { background: var(--chip); }
+.tm-fin-opt input { flex: none; appearance: none; box-sizing: border-box; width: 14px; height: 14px; margin: 2px 0 0; border: 1px solid var(--muted); border-radius: 50%; }
+.tm-fin-opt input:checked { border: 4px solid var(--accent); }
 .tm-fin-opt.off { opacity: .55; cursor: default; }
 /* Resolve conflicts under Merge into your branch (js/teamresolve.js). */
-.tm-resolve { margin: -2px 0 10px; padding: 8px 12px; border: 1px dashed var(--border-strong); border-radius: 9px; font-size: var(--title-size); }
+.tm-resolve { margin: 2px 0 6px; padding: 8px 10px 8px 34px; border-radius: 7px; font-size: var(--title-size); }
 .tm-resolve p { margin: 0 0 6px; }
-.tm-resolve.failed { border-color: color-mix(in srgb, var(--danger) 55%, transparent); }
+.tm-resolve.failed { background: color-mix(in srgb, var(--danger) 8%, transparent); }
 .tm-resolve-out { max-height: 160px; margin: 0 0 6px; padding: 6px 8px; overflow: auto; border-radius: 6px; background: var(--term-surface, var(--term-bg)); color: var(--term-text); font: var(--weight-text) 12px/1.45 var(--mono); white-space: pre-wrap; }
 .tm-resolve .tm-fin-acts { justify-content: flex-start; gap: 6px; }
-.tm-fin-opt > span, .tm-fin-tick > span { display: flex; flex-direction: column; gap: 2px; }
-.tm-fin-opt b { color: var(--text-strong); font-size: var(--title-size); font-weight: var(--weight-strong); }
-.tm-fin-opt i, .tm-fin-tick i { color: var(--muted); font-size: 11.5px; font-style: normal; }
-.tm-fin-tick { align-items: flex-start; margin: 8px 0; }
-.tm-fin-tick.off { opacity: 0.5; }
-.tm-fin-tick input { margin: 2px 0 0; accent-color: var(--accent); }
-.tm-fin-acts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+.tm-fin-opt > span { display: flex; min-width: 0; flex-direction: column; gap: 2px; }
+.tm-fin-opt b { color: var(--text); font-size: var(--title-size); font-weight: var(--weight-text); }
+.tm-fin-opt i { color: var(--muted); font-size: 11.5px; font-style: normal; }
+/* A checkbox drawn as the app's switches are. */
+.tm-fin-also { position: relative; display: flex; gap: 10px; align-items: center; width: fit-content; margin: 0 2px; padding: 5px 0; color: var(--text); font-size: var(--title-size); cursor: pointer; }
+.tm-fin-opt + .tm-fin-also { margin-top: 10px; }
+.tm-fin-also.off { opacity: 0.5; cursor: default; }
+.tm-fin-also input { position: absolute; opacity: 0; }
+.tm-fin-also input:checked + .switch { background: var(--accent); }
+.tm-fin-also input:checked + .switch span { transform: translateX(14px); }
+.tm-fin-also input:focus-visible + .switch { outline: 1px solid var(--accent); outline-offset: 2px; }
+.tm-fin-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .tm-fin-undo { margin: 10px 0 0; color: var(--muted); font-size: var(--body-size); }
 
 /* Finish the run's steps: done ticked, the one running turning, waiting and skipped faint, failed in red. */
-.tm-sdo { display: flex; gap: 10px; align-items: flex-start; padding: 9px 0; border-bottom: 1px solid var(--border); }
+.tm-sdo { display: flex; gap: 10px; align-items: flex-start; padding: 7px 0; }
 .tm-sdo-mark { display: grid; place-items: center; width: 18px; height: 18px; flex: none; margin-top: 1px; border: 1px solid var(--border-strong); border-radius: 50%; }
 .tm-sdo-mark svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.5; }
 .tm-sdo-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -83,24 +81,21 @@
 @keyframes tm-turn { to { transform: rotate(360deg); } }
 .tm-sum-checks .ic, .tm-sum-task > .ic { color: inherit; }
 .tm-sum-checks > div > .ic { color: var(--ok); }
-.tm-stat span.tm-add { color: var(--ok); }
-.tm-stat span.tm-del { color: var(--danger-text); }
 
-/* Activity under the summary (08A): one line until opened, then a third of the column with its filters. */
-.tm-sum-act { flex: none; display: flex; flex-direction: column; border-top: 1px solid var(--border); }
-.tm-sum-act:not(.folded) { height: 34%; min-height: 160px; }
-.tm-sum-act-bar { display: flex; align-items: center; gap: 8px; padding-right: 12px; }
-.tm-sum-act-head { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; color: var(--text-strong); font-size: var(--title-size); text-align: left; }
-.tm-sum-act-head:hover { background: var(--hover); }
+/* Activity at the summary's end: folded, one line; open, with its filters and a height of its own. */
+.tm-sum-act { margin-top: 14px; }
+.tm-sum-act-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; }
+.tm-sum-act-head { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0; color: var(--text); font-size: var(--title-size); text-align: left; }
+.tm-sum-act-head:hover .page-cap { color: var(--text); }
 .tm-sum-act-head span { overflow: hidden; color: var(--muted); font-size: var(--body-size); text-overflow: ellipsis; white-space: nowrap; }
 .tm-sum-act-head .ic svg { width: 12px; height: 12px; transition: transform 0.15s; }
 .tm-sum-act.folded .tm-sum-act-head .ic svg { transform: rotate(-90deg); }
 .tm-act-fils { display: flex; flex: none; gap: 4px; }
-.tm-act-fil { padding: 1px 8px; border: 1px solid var(--border); border-radius: 10px; color: var(--muted); font-size: 11.5px; }
+.tm-act-fil { padding: 2px 8px; border-radius: 6px; color: var(--muted); font-size: 11.5px; }
 .tm-act-fil i { font-style: normal; opacity: 0.8; }
 .tm-act-fil:hover { color: var(--text); }
-.tm-act-fil.on { border-color: color-mix(in srgb, var(--accent) 45%, transparent); background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); }
-.tm-sum-act .tm-acts { padding: 4px 14px 10px; }
+.tm-act-fil.on { background: var(--chip); color: var(--text); }
+.tm-sum-act .tm-acts { max-height: 260px; padding: 4px 0 10px; }
 
 /* The goal card's details (09A), in the notification center and on the run's page. */
 .tm-goal { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; margin-top: 6px; }

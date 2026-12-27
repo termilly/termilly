@@ -18,8 +18,8 @@ const plan = (/** @type {any} */ startCheck, more = {}) => planViewHtml(/** @typ
 
 test('the plan says how the check went on the starting branch; a run from before says what it always did', () => {
   assert.match(plan({ state: 'running', said: '', choice: null }), /running on main now/);
-  assert.match(plan({ state: 'passed', said: '', choice: null }), /tm-check-ok">passes on main now/);
-  assert.match(plan(failed), /tm-check-bad">already fails on main/);
+  assert.match(plan({ state: 'passed', said: '', choice: null }), /tm-check-ok"> passes on main now/);
+  assert.match(plan(failed), /tm-check-bad"> already fails on main/);
   assert.match(plan(null), /after each task is accepted/);
   assert.match(plan(null, { check: '' }), /the Reviewer checks each task/);
 });

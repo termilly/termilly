@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { startApp } from './harness.mjs';
 import { makeRepo } from './repo.mjs';
 import { noTour, clickText, until } from './gitsteps.mjs';
-import { manageTeams, menuSteps, START_FILE, MENU_ROW } from './startmenus.mjs';
+import { manageTeams, pickTeamById, menuSteps, START_FILE, MENU_ROW } from './startmenus.mjs';
 
 const PAGE = '.team-page';
 const PLAN = `${PAGE} button`;
@@ -50,11 +50,7 @@ async function shootBoth(name) {
 
 /** Picks the team and the folder on the start page, and presses Start. */
 async function startRun() {
-  await app.eval((t, team) => {
-    const pick = t.$('.team-page select.tm-team-pick');
-    pick.value = team;
-    pick.dispatchEvent(new Event('change', { bubbles: true }));
-  }, TEAM);
+  await pickTeamById(app, PAGE, TEAM);
   await app.type(`${PAGE} [data-tm-field="folder"]`, repo.path);
   await app.click(`${PAGE} .tm-start-button`);
 }
@@ -112,9 +108,9 @@ step('a Markdown file started from the Notepad menu reaches the plan and, approv
   assert.equal((await startPage()).draft.files.length, 1);
   await app.waitFor(`${PAGE} .tm-goal-chip`);
   await shootBoth('start-file');
-  await app.click(`${PAGE} [data-tm-start="add"]`);
+  await app.click(`${PAGE} [data-tm-start="add"][data-kind="saved"]`);
   await app.waitFor('.popover.menu .menu-item, .popover .menu-row');
-  await shootBoth('add-menu');
+  await shootBoth('saved-goal-menu');
   await app.eval(async t => { (await t.import('popups.js')).closeAll(); });
   await startRun();
   await planShown();

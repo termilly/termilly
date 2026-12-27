@@ -1,0 +1,65 @@
+/* The start page of a team run (js/teamstartview.js), laid out as the empty workspace's page (css/emptyworkspace.css). */
+/* Its head is only the close cross, over the page's corner, so the page is centred in the whole height. */
+.tm-top:has(.tm-start-top) { position: absolute; z-index: 1; top: 0; right: 0; left: 0; }
+.tm-start-top { justify-content: flex-end; }
+/* What it lies over stays in reach; in a window of its own it's the title bar. */
+body:not(.detached-window) .tm-top:has(.tm-start-top) { pointer-events: none; }
+.tm-start-top .pane-btn { pointer-events: auto; }
+.tm-start { min-height: 0; }
+.tm-start > .ew-body { box-sizing: border-box; }
+/* The run's name: the title itself, typed in, "New team run" until it's named. */
+.tm-start .tm-caption { display: block; box-sizing: border-box; width: calc(100% + 12px); margin: 0 -6px; padding: 1px 5px; border: 1px solid transparent; border-radius: 6px; outline: 0; background: none; font-family: inherit; }
+.tm-start .tm-caption:hover { background: var(--chip); }
+.tm-start .tm-caption:focus { border-color: var(--border-strong); }
+.tm-start .tm-caption::placeholder { color: var(--text); }
+.tm-start .tm-caption:focus::placeholder { color: var(--faint); }
+.tm-goal-box { display: block; box-sizing: border-box; width: 100%; min-height: 84px; padding: 12px 14px; border: 0; outline: none; resize: vertical; background: none; color: var(--text); font-family: var(--ui-font); font-size: var(--title-size); font-weight: var(--weight-text); line-height: 1.6; }
+.tm-goal-box::placeholder { color: var(--faint); }
+.tm-goal-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 14px 0; }
+.tm-goal-chips:empty { display: none; }
+.tm-goal-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; height: 26px; padding: 0 6px 0 8px; border: 1px solid transparent; border-radius: 7px; background: var(--chip); color: var(--text-strong); font-size: var(--title-size); }
+.tm-goal-chip > span:not(.ic) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tm-goal-chip .ic { color: var(--muted); }
+.tm-goal-chip .ic svg { width: 12px; height: 12px; }
+.tm-goal-chip:hover { background: var(--chip-hover); }
+.tm-chip-sub { color: var(--muted); font-size: var(--body-size); }
+.tm-quiet-chip { background: none; color: var(--muted); }
+.tm-quiet-chip:hover { color: var(--text); }
+.tm-team-line-slot:empty { display: none; }
+.tm-team-line { margin-top: 8px; color: var(--muted); font-size: var(--body-size); }
+.tm-where { gap: 8px; }
+/* The folder, the branch and the check: typed in, each as wide as what it holds. */
+.tm-from { margin-left: 0; max-width: 100%; cursor: text; }
+.tm-from .ic svg { width: 14px; height: 14px; }
+.tm-from:focus-within { background: var(--chip-hover); }
+.tm-from input { width: 20ch; min-width: 4ch; max-width: 100%; padding: 0; border: 0; outline: none; background: none; color: inherit; font: inherit; }
+@supports (field-sizing: content) { .tm-from input { width: auto; field-sizing: content; } }
+.tm-from input::placeholder { color: var(--muted); }
+.tm-start-switches { display: flex; flex-wrap: wrap; gap: 6px 22px; margin-top: 14px; }
+.tm-start-acts { display: flex; gap: 8px; align-items: center; margin-top: 22px; }
+.tm-note { display: flex; gap: 8px; align-items: center; margin-top: 14px; padding: 8px 12px; border-radius: 9px; background: var(--chip); color: var(--text); font-size: var(--title-size); }
+.tm-note .ic { color: var(--team); }
+
+/* The Save goal popover. */
+.popover.tm-save-pop { width: 300px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.tm-save-head { padding: 0 0 2px; color: var(--muted); font-size: var(--body-size); font-weight: var(--weight-strong); }
+.tm-save-what { margin: 0; color: var(--muted); font-size: var(--body-size); }
+.tm-save-btns { display: flex; gap: 8px; justify-content: flex-end; }
+/* The To do and issue lists the Add chips open. */
+.popover.tm-add-pick { display: flex; flex-direction: column; width: 360px; max-height: min(420px, calc(100vh - 32px)); padding: 0; overflow: hidden; }
+.tm-picker-head { display: flex; flex: none; gap: 10px; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+.tm-pick-search { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; color: var(--faint); }
+.tm-pick-search .ic { position: absolute; left: 8px; pointer-events: none; }
+.tm-pick-search .field { width: 100%; height: 28px; padding-left: 28px; font-size: var(--title-size); }
+.tm-pick-list { flex: 1; min-height: 0; overflow-y: auto; }
+.tm-pick { display: flex; gap: 10px; align-items: flex-start; width: 100%; padding: 8px 12px; border-bottom: 1px solid var(--border); color: var(--text); font-size: var(--title-size); text-align: left; }
+.tm-pick:last-child { border-bottom: 0; }
+.tm-pick:hover { background: var(--hover); }
+.tm-pick.on { background: var(--accent-fill); }
+.tm-pick-box { display: grid; flex: none; place-items: center; width: 16px; height: 16px; margin-top: 1px; border: 1px solid var(--border-strong); border-radius: 4px; }
+.tm-pick.on .tm-pick-box { border-color: var(--accent); background: var(--accent); color: var(--surface); }
+.tm-pick-box svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.5; }
+.tm-pick-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.tm-pick-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tm-pick-sub { overflow: hidden; color: var(--muted); font-size: var(--body-size); text-overflow: ellipsis; white-space: nowrap; }
+.tm-pick-none { padding: 18px 12px; color: var(--faint); font-size: var(--title-size); text-align: center; }

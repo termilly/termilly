@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import { startApp } from './harness.mjs';
 import { makeRepo } from './repo.mjs';
 import { noTour, clickText, until } from './gitsteps.mjs';
+import { pickTeamById } from './startmenus.mjs';
 
 const PAGE = '.team-page';
 const PLAN_WORDS = 'Approve the plan';
@@ -91,11 +92,7 @@ async function startRun(goal, folder, allow) {
     await until(() => app.eval((t, s) => t.$(s)?.getAttribute('aria-checked') === 'true', sw), 'the switch on');
   }
   await app.type(`${PAGE} .tm-goal-box`, goal);
-  await app.eval((t, team) => {
-    const pick = t.$('.team-page select.tm-team-pick');
-    pick.value = team;
-    pick.dispatchEvent(new Event('change', { bubbles: true }));
-  }, TEAM);
+  await pickTeamById(app, PAGE, TEAM);
   await app.type(`${PAGE} [data-tm-field="folder"]`, folder);
   await app.click(`${PAGE} .tm-start-button`);
   await planShown();

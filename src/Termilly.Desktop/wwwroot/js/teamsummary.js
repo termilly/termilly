@@ -6,7 +6,7 @@
 
 import { escapeHtml, ICONS } from './ui.js';
 import { FINISH_CHANGES, FINISH_STEP_STATE, TEAM_ACTION, TEAM_INBOX, TEAM_TASK_STATE, TEAM_ROLE } from './constants.js';
-import { agentBadge, iconHtml, stateWord } from './teamviews.js';
+import { agentBadge, iconHtml, stateWord, linesHtml as lines } from './teamviews.js';
 import { summaryActivityHtml, timeOf, ACT_FILTER } from './teamactivity.js';
 import { resolveHtml, mergeHeld } from './teamresolve.js';
 import { reviewersText } from './teamaccept.js';
@@ -43,28 +43,28 @@ export const defaultChoice = run => ({
 /** @param {import('./teamstate.js').TeamRun} run */
 const hasTodo = run => !!run.todo || run.alsoTodo.length > 0;
 
-/** @param {import('./teamstate.js').ChangeCount} c */
-const lines = c => `<span class="tm-add">+${c.added}</span> <span class="tm-del">-${c.removed}</span>`;
-
 /** @param {number} n @param {string} one @param {string} [many] */
 const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-/** Activity under the summary until you open it (08A). */
-const ACTIVITY_FOLDED = Object.freeze({ folded: true, filter: ACT_FILTER.all });
+/** Activity under the summary until you fold or filter it. */
+export const ACTIVITY_USUAL = Object.freeze({ folded: false, filter: ACT_FILTER.all });
+
+/** A part's small heading. @param {string} text @param {{ cls?: string, title?: string }} [more] title: escaped */
+const labHtml = (text, { cls = '', title = '' } = {}) => `<div class="tm-sum-lab page-cap${cls}"${title ? ` title="${title}"` : ''}>${text}</div>`;
 
 /**
- * The Summary view: the summary with Activity under it, and its side column.
+ * The Summary view: the summary, which ends with Activity, and its side column.
  * @param {import('./teamstate.js').TeamRun} run
  * @param {import('./teamstate.js').FinishChoice} choice
  * @param {{ folded: boolean, filter: string }} [activity] Activity folded or open, and its filter
  */
-export function summaryHtml(run, choice, activity = ACTIVITY_FOLDED) {
+export function summaryHtml(run, choice, activity = ACTIVITY_USUAL) {
   const summary = /** @type {import('./teamstate.js').RunSummary} */ (run.summary);
-  return `<div class="tm-sum"><div class="tm-sum-left"><div class="tm-sum-main">${verdictHtml(summary)}
-      <div class="tm-sum-lab">The goal</div>${goalHtml(run)}${filesHtml(run)}
-      ${statsHtml(run, summary)}
-      <div class="tm-sum-lab">What was done</div>${run.tasks.map(t => taskHtml(run, t, summary)).join('')}
-      ${checksHtml(run)}${noticedHtml(summary)}${costHtml(run)}</div>${summaryActivityHtml(run, activity)}</div>
+  return `<div class="tm-sum"><div class="tm-sum-main">${verdictHtml(summary)}${statsHtml(run, summary)}
+      ${labHtml('What was done')}${run.tasks.map(t => taskHtml(run, t, summary)).join('')}
+      ${checksHtml(run)}${noticedHtml(summary)}
+      ${labHtml('The goal')}${goalHtml(run)}${filesHtml(run)}
+      ${costHtml(run)}${summaryActivityHtml(run, activity)}</div>
     <div class="tm-sum-side">${run.finish ? stepsHtml(run.finish) : choiceHtml(run, choice)}</div></div>`;
 }
 
@@ -75,23 +75,18 @@ export function summaryHtml(run, choice, activity = ACTIVITY_FOLDED) {
 const goalHtml = run => goalInShortHtml(run.asked ? { ...run, goal: run.asked, files: [] } : run, { fold: FOLD.summaryGoal, longest: GOAL_LINE_LENGTH });
 
 /** @param {import('./teamstate.js').RunSummary} summary */
-const verdictHtml = summary => `<div class="tm-verdict ${summary.met ? 'ok' : 'warn'}">${iconHtml(summary.met ? ICONS.tick : ICONS.info)}
-  <div><b>${summary.met ? 'The goal is met' : 'The goal isn\'t met'}</b>${summary.text ? `<span>${escapeHtml(summary.text)}</span>` : ''}</div></div>`;
+const verdictHtml = summary => `${labHtml(summary.met ? 'The goal is met' : 'The goal isn’t met', { cls: summary.met ? '' : ' warn' })}${summary.text ? `<div class="tm-sum-verdict">${escapeHtml(summary.text)}</div>` : ''}`;
 
 /**
- * The numbers in a row: tasks, files and lines, time, cost.
+ * The numbers in one line: tasks, files and lines, time, cost.
  * @param {import('./teamstate.js').TeamRun} run
  * @param {import('./teamstate.js').RunSummary} summary
  */
 function statsHtml(run, summary) {
   const accepted = run.tasks.filter(t => t.state === TEAM_TASK_STATE.landed).length;
-  const stat = (/** @type {string} */ big, /** @type {string} */ small) => `<div class="tm-stat"><b>${big}</b><span>${small}</span></div>`;
   const total = summary.total;
   const limit = run.team.costLimit > 0 ? ` of $${run.team.costLimit.toFixed(0)}` : '';
-  return `<div class="tm-stats">${stat(`${accepted} of ${run.tasks.length}`, 'tasks accepted')}
-    ${total ? stat(String(total.files), `${total.files === 1 ? 'file' : 'files'} ${lines(total)}`) : ''}
-    ${stat(took(run.started, summary.at), `${timeOf(run.started)} to ${timeOf(summary.at)}`)}
-    ${stat(`$${run.cost.toFixed(2)}`, `${limit ? `${limit.trim()}, ` : ''}Claude Code only`)}</div>`;
+  return `<div class="tm-stats"><span>${accepted} of ${run.tasks.length} tasks accepted</span>${total ? `<span>${count(total.files, 'file')} ${lines(total)}</span>` : ''}<span title="${timeOf(run.started)} to ${timeOf(summary.at)}">${took(run.started, summary.at)}</span><span title="Claude Code only">$${run.cost.toFixed(2)}${limit}</span></div>`;
 }
 
 /** How long from one time to another, in hours and minutes. @param {string} from @param {string} to */
@@ -164,22 +159,22 @@ function checksHtml(run) {
     ...run.tasks.filter(row => isReview(row) && row.state === TEAM_TASK_STATE.landed).map(row => escapeHtml(`${row.who} reviewed ${row.after.map(n => `#${n}`).join(', ')} before it was accepted`)),
     answered ? `You answered ${count(answered, 'question')}` : '',
   ].filter(Boolean);
-  return rows.length ? `<div class="tm-sum-lab">How it was checked</div><div class="tm-sum-checks">${rows.map(r => `<div>${iconHtml(ICONS.tick)}<span>${r}</span></div>`).join('')}</div>` : '';
+  return rows.length ? `${labHtml('How it was checked')}<div class="tm-sum-checks">${rows.map(r => `<div>${iconHtml(ICONS.tick)}<span>${r}</span></div>`).join('')}</div>` : '';
 }
 
 /** @param {import('./teamstate.js').RunSummary} summary */
-const noticedHtml = summary => (summary.noticed.length ? `<div class="tm-sum-lab">Noticed on the way</div>${summary.noticed.map(n =>
+const noticedHtml = summary => (summary.noticed.length ? `${labHtml('Noticed on the way')}${summary.noticed.map(n =>
   `<div class="tm-sum-noticed"><span>${escapeHtml(n)}</span><button class="btn small" data-tm="${SUMMARY_ACT.addTodo}" data-text="${escapeHtml(n)}">Add to To do</button></div>`).join('')}` : '');
 
 /** @param {import('./teamstate.js').TeamRun} run */
 function costHtml(run) {
   const spent = run.members.filter(m => m.cost > 0);
-  return spent.length ? `<div class="tm-sum-lab">Cost</div><div class="tm-sum-cost">${spent.map(m =>
+  return spent.length ? `${labHtml('Cost')}<div class="tm-sum-cost">${spent.map(m =>
     `<span>${agentBadge(m.agent)}${escapeHtml(m.name)} <b>$${m.cost.toFixed(2)}</b></span>`).join('')}</div>` : '';
 }
 
 /**
- * Where the changes are, and what Finish the run does.
+ * Where the changes go, and what else Finish the run does.
  * @param {import('./teamstate.js').TeamRun} run
  * @param {import('./teamstate.js').FinishChoice} choice
  */
@@ -191,20 +186,19 @@ function choiceHtml(run, choice) {
   const option = (/** @type {string} */ value, /** @type {string} */ title, /** @type {string} */ sub, off = false) =>
     `<label class="tm-fin-opt${choice.changes === value ? ' on' : ''}${off ? ' off' : ''}"><input type="radio" name="tm-fin-changes" data-tm-fin="${FIN_FIELD.changes}" value="${value}"${choice.changes === value ? ' checked' : ''}${off ? ' disabled' : ''}>
       <span><b>${title}</b><i>${sub}</i></span></label>`;
-  const tick = (/** @type {keyof import('./teamstate.js').FinishChoice} */ field, /** @type {string} */ text, sub = '', off = false) =>
-    `<label class="dialog-check tm-fin-tick${off ? ' off' : ''}"><input type="checkbox" data-tm-fin="${field}"${choice[field] && !off ? ' checked' : ''}${off ? ' disabled' : ''}><span>${text}${sub ? `<i>${sub}</i>` : ''}</span></label>`;
+  const also = (/** @type {keyof import('./teamstate.js').FinishChoice} */ field, /** @type {string} */ text, sub = '', off = false) =>
+    `<label class="tm-fin-also${off ? ' off' : ''}"${sub ? ` title="${sub}"` : ''}><input type="checkbox" data-tm-fin="${field}"${choice[field] && !off ? ' checked' : ''}${off ? ' disabled' : ''}><span class="switch"><span></span></span>${text}</label>`;
   // A branch checked out in a worktree can't go: the branches only with the worktrees. Not merged, the team branch stays.
-  const branchesSub = choice.changes === FINISH_CHANGES.merge ? 'Once their work is merged' : `Only the members': ${team} is kept`;
-  return `<div class="tm-sum-lab">Where the changes are</div>
-    <p class="tm-fin-where">On <b>${team}</b>, ${count(commits, 'task')}. Your branch <b>${base}</b> doesn't have them yet. Nothing is pushed.</p>
+  const branchesSub = choice.changes === FINISH_CHANGES.merge ? 'Once their work is merged' : `Only the members’: ${team} is kept`;
+  return `${labHtml('Where the changes go', { title: `They are on ${team}, ${count(commits, 'task')}. Your branch ${base} doesn’t have them yet.` })}
     ${option(FINISH_CHANGES.merge, `Merge into ${base}`, merge?.why ? escapeHtml(merge.why) : 'No conflicts. Nothing is pushed.', mergeHeld(run))}
     ${resolveHtml(run)}
     ${option(FINISH_CHANGES.pullRequest, 'Open a pull request', `Pushes ${team} to GitHub, the summary as its description`)}
     ${option(FINISH_CHANGES.keep, 'Keep the branch', 'Merge it later yourself')}
-    ${tick(FIN_FIELD.removeWorktrees, 'Remove the run\'s worktrees')}
-    ${tick(FIN_FIELD.deleteBranches, 'Delete the run\'s branches', branchesSub, !choice.removeWorktrees)}
-    ${hasTodo(run) ? tick(FIN_FIELD.tickTodo, 'Mark the To do tasks done') : ''}
-    ${tick(FIN_FIELD.saveSummary, 'Save the summary in the repository', `As a file in ${SUMMARY_FOLDER}, committed on ${team}`)}
+    ${also(FIN_FIELD.removeWorktrees, 'Remove the run’s worktrees')}
+    ${also(FIN_FIELD.deleteBranches, 'Delete the run’s branches', branchesSub, !choice.removeWorktrees)}
+    ${hasTodo(run) ? also(FIN_FIELD.tickTodo, 'Mark the To do tasks done') : ''}
+    ${also(FIN_FIELD.saveSummary, 'Save the summary in the repository', `As a file in ${SUMMARY_FOLDER}, committed on ${team}`)}
     <div class="tm-fin-acts"><button class="btn primary" data-tm="${TEAM_ACTION.finish}">Finish the run</button></div>`;
 }
 
@@ -222,7 +216,7 @@ function stepsHtml(finish) {
   // Once you fixed what stopped it: nothing done yet, back to the choices; past a step, on from the one that failed.
   const again = finish.ended && failed && !finish.undone
     ? `<button class="btn primary" data-tm="${TEAM_ACTION.finishAgain}">Try again</button>` : '';
-  return `<div class="tm-sum-lab">${title}</div>${finish.steps.map(stepHtml).join('')}${undo}
+  return `${labHtml(title)}${finish.steps.map(stepHtml).join('')}${undo}
     <div class="tm-fin-acts">${pr}${act}${again}</div>`;
 }
 

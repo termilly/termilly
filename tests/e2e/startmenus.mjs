@@ -5,22 +5,26 @@ import { until } from './gitsteps.mjs';
 export const START = 'Implement with a team';
 export const START_FILE = 'Start team run with this file';
 export const MENU_ROW = '.context-menu .menu-row';
-/** The team picker's own entry that opens Settings at Teams. */
-const MANAGE_TEAMS = 'Manage teams';
+
+/** Opens Settings at Teams from the start page. @param {any} app @param {string} page the start page's selector */
+export const manageTeams = (app, page) => app.click(`${page} [data-tm-start="manageTeams"]`);
 
 /**
- * Opens Settings at Teams from the start page, through the team picker's Manage teams entry.
+ * Picks a team on the start page, by its name, once it's there.
  * @param {any} app
  * @param {string} page the start page's selector
+ * @param {string} name
  */
-export async function manageTeams(app, page) {
-  await app.click(`${page} button.tm-team-pick`);
+export async function pickTeam(app, page, name) {
   await until(() => app.eval((t, sel, want) => {
-    const row = t.$$(sel).find(r => r.textContent.includes(want));
-    row?.click();
-    return Boolean(row);
-  }, MENU_ROW, MANAGE_TEAMS), `the ${MANAGE_TEAMS} entry`);
+    const chip = t.$$(sel).find(c => c.textContent.trim() === want);
+    chip?.click();
+    return Boolean(chip);
+  }, `${page} [data-tm-start="team"]`, name), `the team ${name}`);
 }
+
+/** The same by the team's id. @param {any} app @param {string} page @param {string} id */
+export const pickTeamById = (app, page, id) => app.click(`${page} [data-tm-start="team"][data-id="${id}"]`);
 const THEMES = ['dark', 'light'];
 /** How long a menu's fade takes to finish before it is shot (ms). */
 const FADE_MS = 400;
