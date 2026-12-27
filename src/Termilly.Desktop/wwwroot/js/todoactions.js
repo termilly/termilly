@@ -387,6 +387,9 @@ function workPlace(ref, task) {
   return profile ? { folder: worked.folder, profile, server: (tab && serverOf(tab)) ?? OTHER_COMPUTER } : null;
 }
 
+/** The terminal a task's work was done in, while it's open. @param {TodoTask} task */
+export const workTerminal = task => state.tabs.get(task.review?.terminal ?? task.workedIn?.terminal ?? '');
+
 /**
  * Sends a task in Review back to its agent, saying what's still wrong (js/todoreview.js). Its terminal can have another
  * session in it by now: then its own goes on out of sight.
@@ -399,7 +402,7 @@ export function sendTaskBack(ref, task, said) {
   const place = workPlace(ref, task);
   if (!place) return cantImplement(ref);
   if (statusOf(task) !== TASK_STATUS.review || teamRunOn(task.id)) return 'It isn’t in Review any more';
-  const tab = state.tabs.get(task.review?.terminal ?? task.workedIn?.terminal ?? '');
+  const tab = workTerminal(task);
   const session = task.review?.session;
   const terminal = tab && runningAgent(tab) && (!session || !tab.agent?.session || tab.agent.session === session) ? tab.id : null;
   // Nothing runs out of sight on a server.
