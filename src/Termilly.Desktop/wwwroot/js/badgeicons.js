@@ -1,7 +1,8 @@
 // @ts-check
 // The badges' pictures, in whole pixels, which a font or a scaled drawing can't keep sharp at 18px: '#' a full pixel,
 // '+' one at half strength, '.' none. ui.js draws them at their own size. Each has two: small (12 x 12, or 14) for
-// the 18px badge and menus, large (16 x 16, or 18) for the 26px and 28px ones. Both sizes are even and every
+// the 18px badge and menus, large (16 x 16, or 18) for the 26px and 28px ones; and a tiny one (12 x 12) for a terminal
+// under the one that started it, where the small one isn't that size already. All sizes are even and every
 // picture's ink has even margins, so it sits exactly in the badge's middle (tests/js/badgeicons.test.mjs checks).
 // A mark too fine for a pixel grid at badge size (BADGE_VECTORS) is a vector instead.
 
@@ -15,14 +16,15 @@ export const ROADMAP_ICON = Object.freeze({
   acp: 'acp',
 });
 
-/** @typedef {{ small: string[], large: string[] }} BadgePicture */
+/** @typedef {{ small: string[], large: string[], tiny?: string[] }} BadgePicture */
 
 /**
  * A picture as big on the small badge as on the large ones: the small one is the large one without its empty edge.
  * @param {string[]} large
+ * @param {string[]} tiny
  * @returns {BadgePicture}
  */
-const sameInBoth = large => ({ small: large.slice(1, -1).map(row => row.slice(1, -1)), large });
+const sameInBoth = (large, tiny) => ({ small: large.slice(1, -1).map(row => row.slice(1, -1)), large, tiny });
 
 /** Each icon's picture, by its icon. @type {Readonly<Record<string, BadgePicture>>} */
 export const BADGE_PICTURES = Object.freeze({
@@ -31,18 +33,27 @@ export const BADGE_PICTURES = Object.freeze({
     '................', '................', '................', '.###............', '..###...........', '...###..........',
     '....###.........', '.....###........', '.....###........', '....###.........', '...###..........', '..###...........',
     '.###....#######.', '................', '................', '................',
+  ], [
+    '............', '............', '###.........', '.###........', '..###.......', '...###......',
+    '...###......', '..###.......', '.###........', '###...######', '............', '............',
   ]),
   // Command Prompt: a console window.
   [PROFILE_ICON.cmd]: sameInBoth([
     '................', '................', '.##############.', '.##############.', '.#............#.', '.#............#.',
     '.#.##.........#.', '.#..##........#.', '.#...##.......#.', '.#..##........#.', '.#.##..####...#.', '.#............#.',
     '.#............#.', '.##############.', '................', '................',
+  ], [
+    '............', '############', '############', '#..........#', '#.##.......#', '#..##......#',
+    '#...##.....#', '#..##......#', '#.##..###..#', '#..........#', '############', '............',
   ]),
   // Bash, zsh, fish: a $ prompt.
   [PROFILE_ICON.bash]: sameInBoth([
     '................', '................', '................', '...##...........', '..#####.........', '.##.............',
     '.##.............', '..####..........', '.....##.........', '.....##.........', '.#####..........', '...##....######.',
     '.........######.', '................', '................', '................',
+  ], [
+    '............', '..##........', '.#####......', '##..........', '##..........', '.####.......',
+    '....##......', '....##......', '#####.......', '..##...#####', '.......#####', '............',
   ]),
   // WSL (Linux on Windows): a penguin.
   [PROFILE_ICON.wsl]: {
@@ -141,11 +152,14 @@ export const BADGE_PICTURES = Object.freeze({
     ],
   },
   // OpenCode: its logo, a frame a quarter of its width thick, the lower part of its opening filled by a block at half
-  // strength (the logo's light grey), the same on both sizes.
+  // strength (the logo's light grey), the same on the small and large sizes.
   [PROFILE_ICON.openCode]: sameInBoth([
     '................', '..############..', '..############..', '..############..', '..###......###..', '..###......###..',
     '..###......###..', '..###++++++###..', '..###++++++###..', '..###++++++###..', '..###++++++###..', '..###++++++###..',
     '..############..', '..############..', '..############..', '................',
+  ], [
+    '............', '..########..', '..########..', '..##....##..', '..##....##..', '..##++++##..',
+    '..##++++##..', '..##++++##..', '..##++++##..', '..########..', '..########..', '............',
   ]),
   // Hermes Agent: a wing.
   [ROADMAP_ICON.hermes]: {
@@ -174,10 +188,10 @@ export const BADGE_PICTURES = Object.freeze({
 });
 
 /**
- * smallerBy: how many pixels smaller than the other vectors it's drawn, each way; px: its size on every badge, instead of theirs.
+ * smallerBy: how many pixels smaller than the other vectors it's drawn, each way; px: its size on small and large badges, instead of theirs.
  * @typedef {{ viewBox: string, path: string, smallerBy?: number, px?: number }} BadgeVector
  */
-/** @typedef {{ small: BadgeVector, large: BadgeVector }} SizedBadgeVector A vector drawn for each size, so its edges fall on whole pixels in both. */
+/** @typedef {{ small: BadgeVector, large: BadgeVector, tiny?: BadgeVector }} SizedBadgeVector A vector drawn for each size, so its edges fall on whole pixels in both. */
 
 /** OpenAI's mark. @type {BadgeVector} */
 const CODEX = Object.freeze({
@@ -206,8 +220,8 @@ const CODEX = Object.freeze({
  * Marks drawn as vectors, by their icon: Codex is OpenAI's, whose interlaced loops no pixel grid keeps at 14 or 18
  * pixels. The path is the one Orca uses (github.com/stablyai/orca, MIT; THIRD-PARTY-NOTICES.md has its notice).
  * GitHub Copilot is GitHub's mark, from Octicons (github.com/primer/octicons, MIT; its notice is there too).
- * Claude Code is Claude's logo, from Simple Icons (github.com/simple-icons/simple-icons, CC0), 16 pixels on every badge:
- * its 12 thin rays run together at 14.
+ * Claude Code is Claude's logo, from Simple Icons (github.com/simple-icons/simple-icons, CC0), 16 pixels on small and
+ * large badges: its 12 thin rays run together at 14. Only under the terminal that started it is it as small as the others.
  * PowerShell 7 is its logo (a leaning panel, the prompt cut out of it), drawn for each size so the panel's top and
  * bottom and the underscore lie on whole pixels; termilly-site research/mockups/icon-set/_pwsh.mjs makes the paths.
  * @type {Readonly<Record<string, BadgeVector | SizedBadgeVector>>}
@@ -252,6 +266,10 @@ export const BADGE_VECTORS = Object.freeze({
       + '.313.452.64.655 1.031.655s.641-.14 1-.5c.266-.265.47-.5.657-.656',
   },
   [PROFILE_ICON.pwsh]: {
+    tiny: {
+      viewBox: '0 0 12 12',
+      path: 'M2.196 2L11.415 2L9.581 10L0.585 10ZM4.803 2.931L7.226 5.508A0.55 0.55 0 0 0 7.148 6.33L3.436 9.022A0.55 0.55 0 0 0 2.791 8.132L5.996 5.806L4.001 3.684A0.55 0.55 0 0 0 4.803 2.931ZM6 8H8V9H6Z',
+    },
     small: {
       viewBox: '0 0 14 14',
       path: 'M2.245 2L13.769 2L11.476 12L0.231 12ZM5.458 3.206L8.487 6.428A0.625 0.625 0 0 0 8.398 7.362L3.759 10.727A0.625 0.625 0 0 0 3.025 9.715L7.09 6.767L4.547 4.063A0.625 0.625 0 0 0 5.458 3.206ZM6 10H10V11H6Z',

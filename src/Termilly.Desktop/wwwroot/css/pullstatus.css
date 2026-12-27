@@ -21,7 +21,7 @@
 /* A line under the row: a terminal's starts under its name, a workspace's under the workspace's. */
 .pull-line { display: flex; gap: 5px; align-items: center; width: calc(100% - 26px); height: 18px; margin: -2px 0 2px 26px; padding: 0 4px; border-radius: 4px; color: var(--pull); font-size: var(--detail-size); text-align: left; white-space: nowrap; }
 .pull-line span { overflow: hidden; text-overflow: ellipsis; }
-.worker-tree > .pull-line { width: calc(100% - 50px); margin-left: 50px; }
+.worker-tree > .pull-line { width: calc(100% - 45px); margin-left: 45px; }
 .ws-item > .pull-line { width: calc(100% - 34px); margin-left: 34px; }
 :root.no-ws-dots .ws-item > .pull-line { width: calc(100% - 20px); margin-left: 20px; }
 

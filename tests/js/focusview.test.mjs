@@ -144,6 +144,7 @@ test('what a terminal started is under it in the sidebar, in Tiles and in Focus:
   for (const view of [WORKSPACE_VIEW.tiles, WORKSPACE_VIEW.focus]) {
     setWorkspaceView(ws, view);
     assert.deepEqual(rows(), ['lead', '> worker', '> opened', 'other'], view);
+    assert.equal(listed().match(/class="badge tiny"/g)?.length, 2, `${view}: only those under it have the smaller icon`);
     assert.match(listed(), /aria-expanded="true" title="Hide its agents"/, view);
   }
 });
