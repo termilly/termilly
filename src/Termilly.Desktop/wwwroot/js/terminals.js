@@ -1289,6 +1289,8 @@ export function disposeTerminal(tab) {
  */
 export function endTerminal(tab) {
   held.delete(tab);
+  // A paste still on its way would be typed into it, and start its shell again if that had ended.
+  if (tab.view?.term) tab.view.term.options.disableStdin = true;
   send(PAGE.kill, { id: tab.id });
 }
 
