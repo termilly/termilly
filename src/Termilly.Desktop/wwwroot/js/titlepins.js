@@ -37,7 +37,7 @@ const BUTTON_ICONS = Object.freeze({
   cleanUpWorktree: ICONS.trash, afterReconnecting: ICONS.reset, remoteSetup: ICONS.remote, sendLastOutput: ICONS.send,
   scriptsAndAgents: ICONS.agents, serialBreak: ICONS.stop, serialHex: ICONS.hash, serialEnter: ICONS.terminal,
   lineTimes: ICONS.clock, lineNumbers: ICONS.hash, titleBar: ICONS.titleBar, startOver: ICONS.reset,
-  alwaysNotify: ICONS.bell, implementWith: ICONS.agents, allowAll: ICONS.unlock,
+  followSources: ICONS.link, alwaysNotify: ICONS.bell, implementWith: ICONS.agents, allowAll: ICONS.unlock,
 });
 
 /** What's pinned to a title bar, in the order it was pinned. @param {PinPlace} place @returns {string[]} */
