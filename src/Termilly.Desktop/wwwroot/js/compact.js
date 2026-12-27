@@ -26,7 +26,7 @@ import { GIT_TAB } from './gitwindowstate.js';
 import { find, POINTER_ENTER, POINTER_LEAVE } from './dom.js';
 import { VIEWS, pickedView, savedView, styleNow, keepAmount, amountFor, showsStep, picksOf, groupsNow } from './agentview.js';
 import { placeOfPart } from './chatparts.js';
-import { isGrouped, GROUPED_CLASS, CLOSED_GROUP, IN_GROUP, CHIPS } from './compactgroups.js';
+import { isGrouped, GROUPED_CLASS, CLOSED_GROUP, IN_GROUP, setToggle } from './compactgroups.js';
 import { agentFont, agentFontSize } from './agentfont.js';
 import { elapsedText, underShown } from './compactsteps.js';
 import { agentInput, fontStack, isTerminalReply } from './terminals.js';
@@ -1321,24 +1321,12 @@ function toggle(tab, target) {
   const selection = el?.ownerDocument.getSelection();
   const c = compactOf(tab);
   if (!c.el || !el?.dataset.toggle || (selection && !selection.isCollapsed)) return;
-  setToggle(c, el, el.getAttribute(EXPANDED) !== String(true));
+  setToggle(c.toggled ??= new Map(), el.dataset.toggle, el.getAttribute(EXPANDED) !== String(true));
   // What was clicked stays under the mouse: a feed at its end would follow it.
   const feed = find(c.el, FEED);
   const top = feed.scrollTop;
   draw(tab);
   feed.scrollTop = top;
-}
-
-/**
- * Opens or closes what a row or button of the feed shows. Of a row of counts one shows its steps at a time.
- * @param {CompactState} c
- * @param {HTMLElement} el
- * @param {boolean} open
- */
-function setToggle(c, el, open) {
-  const toggled = c.toggled ??= new Map();
-  for (const other of /** @type {NodeListOf<HTMLElement>} */ (el.closest(CHIPS)?.querySelectorAll(TOGGLES) ?? [])) toggled.set(other.dataset.toggle ?? '', false);
-  toggled.set(el.dataset.toggle ?? '', open);
 }
 
 /** @param {string} s */
@@ -1416,8 +1404,7 @@ function pickLine(tab, el, pick) {
   const hit = found();
   c.openAll = false;
   const group = hit?.closest(`[${IN_GROUP}]`)?.getAttribute(IN_GROUP);
-  const row = group && [.../** @type {NodeListOf<HTMLElement>} */ (el.querySelectorAll(TOGGLES))].find(each => each.dataset.toggle === group);
-  if (row) setToggle(c, row, true);
+  if (group) setToggle(c.toggled ??= new Map(), group, true);
   // The line keeps its element (js/feedparts.js).
   drawNow(tab);
   return hit;

@@ -25,7 +25,6 @@
 .cv-group-row[aria-expanded="true"] > svg { transform: rotate(90deg); }
 .cv-group-says { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cv-failed { color: var(--danger); }
-.cv-now { color: var(--accent); }
 .cv-in { padding-left: 24px; }
 /* By kind: what it did, then the names. */
 .cv-group-kind { display: inline-flex; flex: none; gap: 8px; align-items: center; min-width: 150px; margin-right: 4px; color: var(--text); }

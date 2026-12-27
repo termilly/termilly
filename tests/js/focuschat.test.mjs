@@ -53,7 +53,7 @@ beforeEach(() => {
   made.length = 0;
   observers.length = 0;
   state.tabs.clear();
-  state.settings.interface = { ...state.settings.interface, focusChatWidth: WIDTH.normal, focusChatSides: SIDES.contents };
+  state.settings.interface = { ...state.settings.interface, focusChatWidth: WIDTH.normal, focusChatSides: SIDES.contents, showActivity: true };
   state.settings.changes = { ...state.settings.changes, enabled: true };
   lead = terminal('lead', {
     compactView: SETTING_VALUES.agentView.detailed, interactive: 'claude', agent: { kind: AGENT_KIND.claude, state: AGENT_STATE.idle, line: '' },
@@ -170,6 +170,26 @@ test('quiet edges: a mark per prompt, only terminals still at it, and the marks 
   assert.match(drawn('Still going'), /data-focus-tab="dev server"/);
   roomIs(1000);
   assert.deepEqual([has('with-lists'), has('with-marks')], [false, true]);
+});
+
+test('what still goes is listed with the spinner turned off too, which only hides the spinner', () => {
+  state.settings.interface = { ...state.settings.interface, focusChatSides: SIDES.edges, showActivity: false };
+  shell.agent = { kind: AGENT_KIND.claude, state: AGENT_STATE.working, line: '' };
+  roomIs(WIDE_ROOM);
+  assert.match(drawn('Still going'), /data-focus-tab="dev server"/);
+  assert.doesNotMatch(drawn('Still going'), /class="activity/);
+  shell.agent = null;
+  shell.busy = 'node';
+  made.length = 0;
+  emit(EVENTS.tab, shell);
+  assert.equal(drawn('Changes'), '', 'a program that runs keeps its row');
+  shell.agent = { kind: AGENT_KIND.claude, state: AGENT_STATE.needsInput, line: '' };
+  shell.busy = null;
+  emit(EVENTS.tab, shell);
+  assert.match(drawn('Still going'), /beside-row needs/);
+  shell.agent = { kind: AGENT_KIND.claude, state: AGENT_STATE.idle, line: '' };
+  emit(EVENTS.tab, shell);
+  assert.doesNotMatch(drawn('Changes'), /Still going/);
 });
 
 test('with nothing picked for the sides, the strip stays at any width', () => {

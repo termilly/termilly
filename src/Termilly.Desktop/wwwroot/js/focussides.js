@@ -4,13 +4,14 @@
 // Quiet edges, with a mark per prompt, and only the terminals still at it and the total of the changes. A section with
 // nothing in it isn't there.
 
-import { state, emit, activityOf, tabTitle, EVENTS, ACTIVITY } from './store.js';
+import { state, emit, activityOf, workOf, tabTitle, EVENTS, ACTIVITY } from './store.js';
 import { escapeHtml, tabBadgeHtml, activityHtml, ICONS } from './ui.js';
 import { clockOf } from './compactlines.js';
 import { countsHtml } from './compactchanges.js';
 import { withoutTasksNote } from './todomention.js';
 import { withoutMergedNote } from './nextpromptrules.js';
 import { gitPlaceOf } from './gitstatus.js';
+import { listActivityOf } from './listactivity.js';
 import { placeOf } from './worktreeplace.js';
 import { pullBeside } from './pullstatus.js';
 import { statusOf, statusLine } from './pullstatusrules.js';
@@ -31,8 +32,10 @@ const OPEN = Object.freeze({ git: 'git', changes: 'changes', pull: 'pull' });
 const TITLE_CHARS = 400;
 const CHANGES = 'Changes';
 const IN_GIT = 'Open in the Git window';
-/** What a terminal that's still at it is doing. @type {readonly string[]} */
-const STILL_GOING = Object.freeze([ACTIVITY.needs, ACTIVITY.spin, ACTIVITY.percent]);
+/** What a terminal that still runs is doing. @type {readonly string[]} */
+const RUNS = Object.freeze([ACTIVITY.spin, ACTIVITY.percent]);
+/** Whether a terminal still runs or needs the user, whatever Settings show of it. @param {Tab} tab */
+const isGoing = tab => RUNS.includes(workOf(tab)?.kind ?? '') || listActivityOf(tab)?.kind === ACTIVITY.needs;
 
 /** @param {string} heading @param {string[]} rows */
 const listHtml = (heading, rows) => (rows.length ? `<p class="ew-cap">${heading}</p>${rows.join('')}` : '');
@@ -72,9 +75,8 @@ export function marksHtml(prompts, reading) {
 
 // ---- Right ----
 
-/** @param {Tab} tab */
-function terminalHtml(tab) {
-  const activity = activityOf(tab);
+/** @param {Tab} tab @param {import('./store.js').Activity | null} activity what shows of it */
+function terminalHtml(tab, activity) {
   return `<button class="beside-row${activity?.kind === ACTIVITY.needs ? ' needs' : ''}" ${FOCUS_TAB}="${escapeHtml(tab.id)}" title="${escapeHtml(tabTitle(tab))}">`
     + `${tabBadgeHtml(tab)}${nameHtml(tabTitle(tab))}${tab.attention ? '<span class="attn"></span>' : ''}${activityHtml(activity)}</button>`;
 }
@@ -110,15 +112,15 @@ function pullRows(tab) {
 
 /** Where the work stands: its plan, its terminals, and its branch with what it changed. @param {Tab} tab @param {Tab[]} family */
 export function progressHtml(tab, family) {
-  const terminals = familyLists(family, tab.id).map(list => listHtml(list.heading, list.tabs.map(terminalHtml))).join('');
+  const terminals = familyLists(family, tab.id).map(list => listHtml(list.heading, list.tabs.map(other => terminalHtml(other, activityOf(other))))).join('');
   const branch = branchRows(tab);
   return planHtml(tab) + terminals + listHtml(branch.length ? 'Branch' : CHANGES, [...branch, ...totalRows(tab), ...pullRows(tab)]);
 }
 
 /** Only what still runs or needs the user, and the total of the changes. @param {Tab} tab @param {Tab[]} family */
 export function quietHtml(tab, family) {
-  const going = family.filter(other => other.id !== tab.id && STILL_GOING.includes(activityOf(other)?.kind ?? ''));
-  return listHtml('Still going', going.map(terminalHtml)) + listHtml(CHANGES, totalRows(tab));
+  const going = family.filter(other => other.id !== tab.id && isGoing(other));
+  return listHtml('Still going', going.map(other => terminalHtml(other, listActivityOf(other)))) + listHtml(CHANGES, totalRows(tab));
 }
 
 /** Opens what a row at the right is about in the Git window; terminals are js/focusstrip.js's. @param {Tab} tab @param {Element} row */

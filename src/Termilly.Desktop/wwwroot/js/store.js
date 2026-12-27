@@ -615,16 +615,17 @@ const OVER_TASKS = new Set([AGENT_STATE.needsInput, AGENT_STATE.error, AGENT_STA
  * The agent's state from its hooks (tab.agent), when it has something to show. An agent whose turn ended while its
  * background tasks run still spins: it isn't done until they are.
  * @param {Tab} tab
+ * @param {boolean} spins whether work shows too
  * @returns {Activity | null}
  */
-function agentActivity(tab) {
+function agentActivity(tab, spins) {
   if (runningBackground(tab) && !OVER_TASKS.has(tab.agent?.state ?? '')) {
-    return state.settings.interface.showActivity === false ? null : { kind: ACTIVITY.spin, title: waitingFor(tab) };
+    return spins ? { kind: ACTIVITY.spin, title: waitingFor(tab) } : null;
   }
   const show = tab.agent && AGENT_ACTIVITY[tab.agent.state];
   if (!show || !tab.agent) return null;
   // The spinner setting covers "working"; waiting for you, errors and "done" always show.
-  if (tab.agent.state === AGENT_STATE.working && state.settings.interface.showActivity === false) return null;
+  if (tab.agent.state === AGENT_STATE.working && !spins) return null;
   return show(tab.agent);
 }
 
@@ -635,13 +636,26 @@ function agentActivity(tab) {
  * @param {Tab} tab
  * @returns {Activity | null}
  */
-export function activityOf(tab) {
+export const activityOf = tab => activityIn(tab, state.settings.interface.showActivity !== false);
+
+/**
+ * What a terminal is doing, also with the spinner turned off in Settings: for a list of what still runs.
+ * @param {Tab} tab
+ */
+export const workOf = tab => activityIn(tab, true);
+
+/**
+ * @param {Tab} tab
+ * @param {boolean} spins whether work shows too
+ * @returns {Activity | null}
+ */
+function activityIn(tab, spins) {
   if (tab.hibernated) return { kind: ACTIVITY.hibernated, title: `Asleep to save memory. ${tab.setAside ? 'Show' : 'Open'} it to continue the conversation.` };
-  const agent = agentActivity(tab);
+  const agent = agentActivity(tab, spins);
   if (agent) return agent;
   // Claude Code reporting in (hooks, poll) says when it works. Idle, it waits for the user: the command it runs in
   // isn't busy, though over ssh nothing else says so (the host sees only ssh, see commandRunning).
-  if (runsClaude(tab) || state.settings.interface.showActivity === false) return null;
+  if (runsClaude(tab) || !spins) return null;
   const p = tab.progress;
   if (p) {
     const at = p.percent ? ` at ${p.percent}%` : '';

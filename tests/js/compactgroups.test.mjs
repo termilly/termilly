@@ -8,7 +8,7 @@ import './domstub.mjs';
 
 const js = '../../src/Termilly.Desktop/wwwroot/js/';
 const { linesParts, linesHtml } = await import(`${js}compactlines.js`);
-const { sentence, isGrouped, groupKey } = await import(`${js}compactgroups.js`);
+const { sentence, isGrouped, groupKey, setToggle } = await import(`${js}compactgroups.js`);
 const { lineCache } = await import(`${js}linecache.js`);
 const { SETTING_VALUES, COMPACT_KIND, COMPACT_VERB: V } = await import(`${js}constants.js`);
 const { default: AGENTS } = await import(`${js}settings/appearanceagents.js`);
@@ -63,7 +63,6 @@ test('by kind: a row per kind before the answer, with the names, and the words o
   assert.deepEqual(keys(parts), ['p', 'w1', 't1', 'w2', 'group:p:read', 'group:p:search', 'group:p:edit', 'group:p:run', 'a']);
   assert.match(htmlOf(parts, 'group:p:read'), /Read 2 files<\/span><span class="cv-group-says">a\.js, b\.js</);
   assert.deepEqual(keys(drawn(GROUPS.kinds, TURN, { toggled: new Map([['group:p:read', true]]) })).slice(4, 7), ['group:p:read', 'r1', 'r2']);
-  assert.match(htmlOf(drawn(GROUPS.kinds, [prompt, step('x', V.run, 'make', { done: false })], { live: true }), 'group:p:run'), /cv-now">running/);
 });
 
 test('counts: one row, the steps of the kind picked under it, and the running step on its own', () => {
@@ -77,6 +76,34 @@ test('counts: one row, the steps of the kind picked under it, and the running st
 test('rows left open by kind open no counts', () => {
   const toggled = new Map([['group:p:read', true], ['group:p:edit', true]]);
   assert.ok(!drawn(GROUPS.counts, TURN, { toggled }).some((/** @type {any} */ part) => part.html.includes('data-in=')));
+});
+
+test('a step without a result is in no group and no total, but on its own under them, live or stopped', () => {
+  const lines = [prompt, step('e1', V.edit, 'a.js', { detail: '+3 -1' }), step('r1', V.read, 'c.js'), step('e2', V.edit, 'b.js', { done: false }), words('w')];
+  for (const live of [true, false]) {
+    for (const [groups, group] of [[GROUPS.between, 'group:e1'], [GROUPS.kinds, 'group:p:edit'], [GROUPS.counts, 'group:p']]) {
+      const parts = drawn(groups, lines, { live });
+      assert.match(htmlOf(parts, group), /Changed 1 file.*\+3/, `${groups} ${live}`);
+      assert.equal(keys(parts).at(-2), 'e2', `${groups} ${live}`);
+      assert.match(htmlOf(parts, 'e2'), /cv-act running/);
+      assert.ok(!htmlOf(parts, group).includes('b.js'));
+    }
+  }
+});
+
+test('with nothing finished yet there is no row, only the step', () => {
+  const lines = [prompt, step('e', V.edit, 'a.js', { done: false })];
+  for (const groups of GROUPS.all) assert.deepEqual(keys(drawn(groups, lines, { live: true })), ['p', 'e'], groups);
+});
+
+test('one count is open in a turn, also when the other is not drawn; rows and other turns keep theirs', () => {
+  const toggled = new Map([['group:p:count:edit', true], ['group:q:count:edit', true], ['group:p:edit', true], ['step:e1', true]]);
+  setToggle(toggled, 'group:p:count:read', true);
+  assert.deepEqual([...toggled].filter(([, open]) => open).map(([key]) => key), ['group:q:count:edit', 'group:p:edit', 'step:e1', 'group:p:count:read']);
+  setToggle(toggled, 'group:p:count:read', false);
+  assert.equal(toggled.get('group:p:count:read'), false);
+  setToggle(toggled, 'group:p:run', true);
+  assert.equal(toggled.get('group:p:edit'), true);
 });
 
 test('a file that only failed is not one that was read or changed, and the failure shows', () => {

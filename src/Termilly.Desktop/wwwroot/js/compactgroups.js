@@ -7,7 +7,7 @@
 import { COMPACT_KIND, COMPACT_VERB, SETTING_VALUES } from './constants.js';
 import { escapeHtml, ICONS } from './ui.js';
 import { toggleAttrs, isOpen, TOGGLE } from './compactsteps.js';
-import { turnChanges, countsHtml } from './compactchanges.js';
+import { turnChanges, countsHtml, isUnfinished } from './compactchanges.js';
 
 /** @typedef {import('./compactsteps.js').CompactLine} CompactLine */
 /** @typedef {import('./compactsteps.js').How} How */
@@ -23,8 +23,6 @@ export const GROUPED_CLASS = 'grouped';
 /** A group's row whose steps aren't drawn, and the attribute that says which group a step is in. */
 export const CLOSED_GROUP = '.cv-group [aria-expanded="false"]';
 export const IN_GROUP = 'data-in';
-/** The row of counts, of which one shows its steps at a time. */
-export const CHIPS = '.cv-chips';
 /** More names than this in a kind's row are out of sight. */
 const MAX_NAMES = 12;
 
@@ -135,8 +133,23 @@ function namesOf(kind, steps) {
 
 /** A group's key, by its first step's (or its turn's first line and its kind). @param {string} key */
 export const groupKey = key => `${TOGGLE.group}:${key}`;
+/** Between a count's turn and its kind, in its key. */
+const COUNT = ':count:';
 /** A count's key, apart from its kind's row: several rows may be open, and one count. @param {string} turn @param {string} kind */
-const countKey = (turn, kind) => `${turn}:count:${kind}`;
+const countKey = (turn, kind) => `${turn}${COUNT}${kind}`;
+
+/**
+ * Keeps what the user opened or closed in the feed. Of a turn's counts one is open at a time, also when the other isn't
+ * drawn now (the Custom view leaves its kind out).
+ * @param {Map<string, boolean>} toggled by data-toggle's value
+ * @param {string} what
+ * @param {boolean} open
+ */
+export function setToggle(toggled, what, open) {
+  const at = what.lastIndexOf(COUNT);
+  if (at >= 0) for (const other of toggled.keys()) if (other.startsWith(what.slice(0, at + COUNT.length))) toggled.set(other, false);
+  toggled.set(what, open);
+}
 /** @param {Drawn} drawn @returns {Part} */
 const plainPart = drawn => ({ key: drawn.line.key, html: drawn.html });
 /** @param {string} key the group's @returns {(drawn: Drawn) => Part} */
@@ -160,11 +173,13 @@ function foldParts({ key, head, end, steps, how, title }) {
 const isTool = ({ line }) => line.kind === COMPACT_KIND.tool;
 /** @param {Drawn} drawn */
 const isStep = drawn => isTool(drawn) || drawn.line.kind === COMPACT_KIND.thinking;
+/** A step without a result: it's in no group, and stands on its own. @param {Drawn} drawn */
+const isApart = drawn => isTool(drawn) && isUnfinished(drawn.line);
 /** @param {Drawn[]} drawn */
 const linesOf = drawn => drawn.filter(isTool).map(d => d.line);
 
 /**
- * Steps in a row. What runs shows on its own under them, as does the thinking the agent is at; one step alone needs no
+ * Steps in a row. One without a result shows on its own under them, as does the thinking the agent is at; one step alone needs no
  * group. The row keeps its key while steps end and new ones come, so it stays open.
  * @param {Drawn[]} run
  * @param {How} how
@@ -174,7 +189,7 @@ const linesOf = drawn => drawn.filter(isTool).map(d => d.line);
 function runParts(run, how, last) {
   const lastTool = run.findLastIndex(isTool);
   /** @param {Drawn} drawn @param {number} i */
-  const isNow = (drawn, i) => !!how.live && (isTool(drawn) ? !drawn.line.done : last && i > lastTool);
+  const isNow = (drawn, i) => (isTool(drawn) ? isApart(drawn) : !!how.live && last && i > lastTool);
   const over = run.filter((drawn, i) => !isNow(drawn, i));
   const steps = linesOf(over);
   if (steps.length <= 1) return run.map(plainPart);
@@ -209,34 +224,30 @@ function kindParts(steps, turn, how) {
     const lines = kinds.get(kind) ?? [];
     const text = capital(says(kind, lines));
     const names = namesOf(kind, lines);
-    const running = how.live && lines.some(line => !line.done);
     return foldParts({
       key: `${turn}:${kind}`, steps: steps.filter(s => kindOf(s.line) === kind), how, title: `${text}: ${names}`,
       head: `<span class="cv-group-kind">${KINDS[kind].icon}${escapeHtml(text)}</span><span class="cv-group-says">${escapeHtml(names)}</span>`,
-      end: running ? '<span class="cv-now">running</span>' : endHtml(lines),
+      end: endHtml(lines),
     });
   });
 }
 
-/** A count per kind in one row, the steps of the one clicked under it, and what runs. @param {Drawn[]} steps @param {string} turn its key @param {How} how @returns {Part[]} */
+/** A count per kind in one row, and the steps of the one clicked under it. @param {Drawn[]} steps @param {string} turn its key @param {How} how @returns {Part[]} */
 function countParts(steps, turn, how) {
-  /** @param {Drawn} drawn */
-  const isNow = drawn => !!how.live && !drawn.line.done;
-  const over = steps.filter(drawn => !isNow(drawn));
-  const kinds = byKind(linesOf(over));
+  const kinds = byKind(linesOf(steps));
   const listed = Object.keys(KINDS).filter(kind => kinds.has(kind));
   const chips = listed.map(kind => {
     const lines = kinds.get(kind) ?? [], key = countKey(turn, kind), end = endHtml(lines);
     return `<button class="cv-chip"${toggleAttrs(TOGGLE.group, key, isGroupOpen(how, key))} title="${escapeHtml(capital(says(kind, lines)))}">${KINDS[kind].icon}${countOf(kind, lines)}${end && ` ${end}`}</button>`;
   });
-  const row = { key: groupKey(turn), html: `<div class="cv-group ${CHIPS.slice(1)}">${chips.join('')}</div>` };
-  const open = listed.filter(kind => isGroupOpen(how, countKey(turn, kind))).flatMap(kind => over.filter(s => kindOf(s.line) === kind).map(partIn(countKey(turn, kind))));
-  return [...(chips.length ? [row] : []), ...open, ...steps.filter(isNow).map(plainPart)];
+  const row = { key: groupKey(turn), html: `<div class="cv-group cv-chips">${chips.join('')}</div>` };
+  const open = listed.filter(kind => isGroupOpen(how, countKey(turn, kind))).flatMap(kind => steps.filter(s => kindOf(s.line) === kind).map(partIn(countKey(turn, kind))));
+  return [...(chips.length ? [row] : []), ...open];
 }
 
 /**
  * A turn's lines with its steps in groups. By kind, a turn's steps stand together where its last one was: after what
- * the agent said on the way, and before its answer.
+ * the agent said on the way, and before its answer, with those without a result under them.
  * @param {Drawn[]} turn
  * @param {How} how
  * @returns {Part[]}
@@ -246,10 +257,11 @@ export function groupParts(turn, how) {
   const last = turn.findLastIndex(isTool);
   if (last < 0) return turn.map(plainPart);
   const { key } = turn[0].line;
-  const steps = turn.filter(isTool);
+  const steps = turn.filter(drawn => isTool(drawn) && !isApart(drawn));
   return [
     ...turn.slice(0, last).filter(d => !isTool(d)).map(plainPart),
     ...(how.groups === stepGroups.kinds ? kindParts(steps, key, how) : countParts(steps, key, how)),
+    ...turn.filter(isApart).map(plainPart),
     ...turn.slice(last + 1).map(plainPart),
   ];
 }

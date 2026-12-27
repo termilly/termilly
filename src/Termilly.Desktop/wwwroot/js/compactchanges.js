@@ -10,8 +10,11 @@ import { COMPACT_KIND, COMPACT_VERB } from './constants.js';
 /** A patch's counts as the host writes them: "+9 -2", "+4", "-3". */
 const CHANGES = /^(?:\+(\d+))?\s*(?:-(\d+))?$/;
 
+/** Whether a step has no result: it runs, waits for an OK, or its turn was stopped. @param {CompactLine} line */
+export const isUnfinished = line => line.done === false;
+
 /**
- * What steps changed, from the edits among them: how many files and the lines added and removed.
+ * What steps changed, from the edits among them that worked: how many files and the lines added and removed.
  * @param {CompactLine[]} lines
  * @returns {{ files: number, added: number, removed: number }}
  */
@@ -20,7 +23,7 @@ export function turnChanges(lines) {
   let added = 0;
   let removed = 0;
   for (const line of lines) {
-    if (line.kind !== COMPACT_KIND.tool || line.failed || (line.verb !== COMPACT_VERB.edit && line.verb !== COMPACT_VERB.write)) continue;
+    if (line.kind !== COMPACT_KIND.tool || line.failed || isUnfinished(line) || (line.verb !== COMPACT_VERB.edit && line.verb !== COMPACT_VERB.write)) continue;
     files.add(line.text);
     const counts = CHANGES.exec(line.detail ?? '');
     if (counts) {
