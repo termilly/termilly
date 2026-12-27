@@ -20,7 +20,7 @@ import { firstGuides, typesGuides } from './guides.js';
 import { typedWithGuides } from './guiderules.js';
 import { terminalReady } from './together.js';
 import { setupCommand, editSetupCommand, SETUP_END } from './worktreesetup.js';
-import { makeWorktree, setUpWorktree, worktreesFull, keepPrompt, startsWith, START_WAIT_MS } from './worktreemake.js';
+import { makeWorktree, setUpWorktree, worktreesFull, keepPrompt, startsWith, START_WAIT_MS, NOT_THERE } from './worktreemake.js';
 import { nextOffered, showNext, openNextMenu, fillPlace, AWAY_CLASS } from './nextprompt.js';
 import { folderName } from './statusgit.js';
 import { WORKS_IN, WORKS_IN_LABEL, WORKS_IN_DETAIL, offered, worksIn } from './worksinrules.js';
@@ -143,13 +143,14 @@ function toFolder(tab) {
  * note, so it isn't lost.
  * @param {Tab} tab
  * @param {string} prompt
- * @param {(tab: Tab, prompt: string) => unknown} type
+ * @param {(tab: Tab, prompt: string) => unknown} type false when it didn't go
+ * @param {string} [copied] what's copied then: the prompt with its pictures' files (js/picturecarry.js)
  * @returns {Promise<boolean>}
  */
-export async function sendToWorktree(tab, prompt, type) {
+export async function sendToWorktree(tab, prompt, type, copied = prompt) {
   moving.add(tab);
   try {
-    return await moveToWorktree(tab, prompt, type);
+    return await moveToWorktree(tab, prompt, type, copied);
   } finally {
     moving.delete(tab);
   }
@@ -158,9 +159,10 @@ export async function sendToWorktree(tab, prompt, type) {
 /**
  * @param {Tab} tab
  * @param {string} prompt
- * @param {(tab: Tab, prompt: string) => unknown} type
+ * @param {(tab: Tab, prompt: string) => unknown} type false when it didn't go
+ * @param {string} copied
  */
-async function moveToWorktree(tab, prompt, type) {
+async function moveToWorktree(tab, prompt, type, copied) {
   const agent = runningAgent(tab);
   const doc = tab.view?.el.ownerDocument ?? document;
   const full = worktreesFull();
@@ -175,7 +177,7 @@ async function moveToWorktree(tab, prompt, type) {
     return false;
   }
   if (!state.tabs.has(tab.id)) return true; // closed meanwhile: the worktree is there, in the Git window
-  const end = await setUpWorktree(tab, made, prompt);
+  const end = await setUpWorktree(tab, made, prompt, copied);
   if (end === SETUP_END.remove) return false; // the prompt is back in the box
   if (end === SETUP_END.closed) return true;
   // A profile that starts this agent itself (Claude Code's) does so there too; else the agent's own command is typed.
@@ -187,9 +189,10 @@ async function moveToWorktree(tab, prompt, type) {
   const ready = await terminalReady(next, Date.now() + START_WAIT_MS);
   if (ready && state.tabs.has(next.id) && runningAgent(next)) {
     // It has its guides already (js/guidesatstart.js); where it can't get them so, they go after the prompt.
-    await type(next, typesGuides(next) ? typedWithGuides(prompt, await firstGuides(next)) : prompt);
+    const went = await type(next, typesGuides(next) ? typedWithGuides(prompt, await firstGuides(next)) : prompt);
+    if (went === false) keepPrompt(copied, NOT_THERE, next.view?.el.ownerDocument);
   } else {
-    keepPrompt(prompt, 'The agent didn’t start in the worktree. Your prompt is copied: paste it there.', next.view?.el.ownerDocument);
+    keepPrompt(copied, 'The agent didn’t start in the worktree. Your prompt is copied: paste it there.', next.view?.el.ownerDocument);
   }
   return true;
 }

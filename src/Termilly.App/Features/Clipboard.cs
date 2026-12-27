@@ -12,16 +12,12 @@ namespace Termilly.Desktop.Features;
 /// they change.
 /// </summary>
 internal sealed class ClipboardHandler(ClipStore store, PageChannel page, ISettingsStore settings, IDesktopShell desktop, IEnumerable<IClipboardWatch> watches,
-    IEnumerable<IClipboardReader> readers)
+    IEnumerable<IClipboardReader> readers, PastedPictures pictures)
     : IMessageHandler, IStartable, IDisposable
 {
     private static readonly TimeSpan ExpireEvery = TimeSpan.FromMinutes(1);
     /// <summary>Changes made close together are written once.</summary>
     private static readonly TimeSpan SaveAfter = TimeSpan.FromSeconds(1);
-    /// <summary>Where images pasted as a path are saved, and how long they're kept there.</summary>
-    private const string PictureFolder = "Termilly clips";
-    private static readonly TimeSpan PictureLife = TimeSpan.FromDays(7);
-    private const string PngExtension = ".png";
     private const string PngDataUrl = "data:image/png;base64,";
     private Timer? _expire;
     private Timer? _save;
@@ -47,6 +43,7 @@ internal sealed class ClipboardHandler(ClipStore store, PageChannel page, ISetti
         router.On<FromPage.ClipClear>(_ => Changed(store.Clear()));
         router.On<FromPage.ClipTake>(m => page.Post(Take(m)));
         router.On<FromPage.ClipRead>(m => page.Post(new ToPage.ClipText(m.RequestId, readers.FirstOrDefault()?.ReadText())));
+        router.On<FromPage.ClipSavePicture>(m => Task.Run(() => page.Post(Save(m))));
         router.On<FromPage.ClipOpen>(m =>
         {
             if (Take(new FromPage.ClipTake(null, m.Id, ClipForms.Path)) is { Text: { } file, Error: null })
@@ -73,7 +70,7 @@ internal sealed class ClipboardHandler(ClipStore store, PageChannel page, ISetti
             watch.Changed += OnClipboard;
             watch.Start();
         }
-        Storage.Try(SweepPictures);
+        Storage.Try(pictures.Sweep);
     }
 
     private void Apply(ClipSettings clips)
@@ -124,12 +121,9 @@ internal sealed class ClipboardHandler(ClipStore store, PageChannel page, ISetti
         {
             return new ToPage.ClipTaken(m.RequestId, PngDataUrl + Convert.ToBase64String(png));
         }
-        var file = Path.Combine(Path.GetTempPath(), PictureFolder, m.Id + PngExtension);
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-            AppPaths.WriteAtomically(file, png);
-            return new ToPage.ClipTaken(m.RequestId, file);
+            return new ToPage.ClipTaken(m.RequestId, pictures.Write(m.Id + MediaTypes.Extensions.Png, png));
         }
         catch (Exception e) when (Storage.IsFileError(e))
         {
@@ -137,17 +131,15 @@ internal sealed class ClipboardHandler(ClipStore store, PageChannel page, ISetti
         }
     }
 
-    /// <summary>Deletes images saved for pasting as a path a week ago or more: an agent has read them by then.</summary>
-    private static void SweepPictures()
+    private ToPage.ClipPictureSaved Save(FromPage.ClipSavePicture m)
     {
-        var folder = new DirectoryInfo(Path.Combine(Path.GetTempPath(), PictureFolder));
-        if (!folder.Exists)
+        try
         {
-            return;
+            return new ToPage.ClipPictureSaved(m.RequestId, pictures.Save(Convert.FromBase64String(m.Data), m.MediaType));
         }
-        foreach (var old in folder.GetFiles("*" + PngExtension).Where(f => f.LastWriteTimeUtc < DateTime.UtcNow - PictureLife))
+        catch (Exception e) when (Storage.IsFileError(e) || e is InvalidDataException or FormatException)
         {
-            old.Delete();
+            return new ToPage.ClipPictureSaved(m.RequestId, null, e.Message);
         }
     }
 

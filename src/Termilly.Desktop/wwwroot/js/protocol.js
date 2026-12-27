@@ -34,6 +34,7 @@ export const PAGE = Object.freeze({
   clipOpen: 'clip:open',
   clipPin: 'clip:pin',
   clipRead: 'clip:read',
+  clipSavePicture: 'clip:savePicture',
   clipTake: 'clip:take',
   codexModelPicked: 'codex:model-picked',
   codexModels: 'codex:models',
@@ -306,6 +307,7 @@ export const HOST = Object.freeze({
   claudePlan: 'claude:plan',
   claudeUsage: 'claude:usage',
   clipClips: 'clip:clips',
+  clipPictureSaved: 'clip:pictureSaved',
   clipTaken: 'clip:taken',
   clipText: 'clip:text',
   codexLimits: 'codex:limits',
@@ -512,6 +514,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ id?: string }} Page_clipOpen */
 /** @typedef {{ id?: string, pinned?: boolean }} Page_clipPin */
 /** @typedef {{ requestId?: string|null }} Page_clipRead */
+/** @typedef {{ requestId?: string|null, data?: string, mediaType?: string }} Page_clipSavePicture */
 /** @typedef {{ requestId?: string|null, id?: string, as?: string }} Page_clipTake */
 /** @typedef {{ model?: string, effort?: string|null }} Page_codexModelPicked */
 /** @typedef {{  }} Page_codexModels */
@@ -783,6 +786,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ subscription: string|null, authMethod: string|null, org?: string|null, billing?: string|null }} Host_claudePlan */
 /** @typedef {{ id: string, usage: any }} Host_claudeUsage */
 /** @typedef {{ items: Array<ClipView>, keeping: boolean }} Host_clipClips */
+/** @typedef {{ requestId: string|null, path: string|null, error?: string|null }} Host_clipPictureSaved */
 /** @typedef {{ requestId: string|null, text: string|null, error?: string|null }} Host_clipTaken */
 /** @typedef {{ requestId: string|null, text: string|null }} Host_clipText */
 /** @typedef {{ fiveHour: any|null, sevenDay: any|null }} Host_codexLimits */
@@ -987,6 +991,7 @@ export const HOST = Object.freeze({
  *   'clip:open': Page_clipOpen,
  *   'clip:pin': Page_clipPin,
  *   'clip:read': Page_clipRead,
+ *   'clip:savePicture': Page_clipSavePicture,
  *   'clip:take': Page_clipTake,
  *   'codex:model-picked': Page_codexModelPicked,
  *   'codex:models': Page_codexModels,
@@ -1259,6 +1264,7 @@ export const HOST = Object.freeze({
  *   'claude:plan': Host_claudePlan,
  *   'claude:usage': Host_claudeUsage,
  *   'clip:clips': Host_clipClips,
+ *   'clip:pictureSaved': Host_clipPictureSaved,
  *   'clip:taken': Host_clipTaken,
  *   'clip:text': Host_clipText,
  *   'codex:limits': Host_codexLimits,

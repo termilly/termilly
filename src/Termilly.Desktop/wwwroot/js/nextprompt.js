@@ -3,7 +3,7 @@
 // beside the box, once the agent had its first prompt, and its menu. With New worktree on, a line over the text says what
 // will open, and offers to take the uncommitted files along. js/sentprompts.js sends the prompt.
 
-import { state, runningAgent, isRemote, GROUPS } from './store.js';
+import { state, runningAgent, isRemote, emit, EVENTS, GROUPS } from './store.js';
 import { ICONS, escapeHtml } from './ui.js';
 import { find } from './dom.js';
 import { showMenu, SIDE, HINT_CHECK, SEPARATOR } from './popups.js';
@@ -11,15 +11,18 @@ import { agentKind } from './agentkinds.js';
 import { agentSessionOf } from './agentsession.js';
 import { updateSettings } from './preferences.js';
 import { repoOf, tabFolder, refreshGit } from './gitstatus.js';
+import { GIT_TAB } from './gitwindowstate.js';
 import { worktreesFull } from './worktreemake.js';
 import { WORKS_IN, WORKS_IN_LABEL } from './worksinrules.js';
-import { AFTER, AFTER_ROWS, KNOWS, NEW_WORKTREE, nextOffered as offered, knowsOf, goesText, copyText, fromBranch } from './nextpromptrules.js';
+import { AFTER, AFTER_ROWS, KNOWS, NEW_WORKTREE, nextOffered as offered, knowsOf, goesText, copyText, kindsText, fromBranch } from './nextpromptrules.js';
 
 /** The line over the box's text (js/compactcomposer.js), and its choice to copy the uncommitted files. */
 const GOES = '.cv-goes';
 /** The button's class while the next prompt goes to a new agent. */
 export const AWAY_CLASS = 'away';
 const COPY = '.cv-goes input';
+/** The files by kind, which opens them in the Git window. */
+const FILES = '.cv-goes-files';
 
 /**
  * What a chat's box picked: whether the next prompt goes to a new agent, what that knows, whether the uncommitted files
@@ -125,18 +128,20 @@ function showGoes(tab, el, away) {
   const line = /** @type {HTMLElement | null} */ (el.querySelector(GOES));
   if (!line || (!away && line.hidden)) return;
   const { problem, leaveFiles } = pickOf(tab);
-  const count = repoHere(tab)?.changed ?? 0;
-  const shown = away ? JSON.stringify([problem, takesAlong(tab).knows, count, leaveFiles]) : '';
+  const repo = repoHere(tab);
+  const count = repo?.changed ?? 0;
+  const kinds = kindsText(repo ?? {});
+  const shown = away ? JSON.stringify([problem, takesAlong(tab).knows, count, kinds, leaveFiles]) : '';
   line.hidden = !away;
   if (!away || line.dataset.shown === shown) return;
   line.dataset.shown = shown;
   line.classList.toggle('problem', !!problem);
   line.innerHTML = `${ICONS.git}<span class="cv-goes-text">${escapeHtml(problem ?? goesText(takesAlong(tab).knows))}</span>`
-    + `${count ? `<label><input type="checkbox"${leaveFiles ? '' : ' checked'}>${copyText(count)}</label>` : ''}`;
+    + `${count ? `<label><input type="checkbox"${leaveFiles ? '' : ' checked'}>${copyText(count)}</label><button class="link-btn cv-goes-files" title="Open in the Git window">${kinds}</button>` : ''}`;
 }
 
 /**
- * Wires the line's choice in a view.
+ * Wires the line's choice and link in a view.
  * @param {Tab} tab
  * @param {HTMLElement} el the view
  */
@@ -144,6 +149,10 @@ export function wireGoes(tab, el) {
   el.addEventListener('change', e => {
     const box = /** @type {HTMLInputElement} */ (e.target);
     if (box.matches?.(COPY)) pickOf(tab).leaveFiles = !box.checked;
+  });
+  el.addEventListener('click', e => {
+    const files = /** @type {Element} */ (e.target).closest?.(FILES);
+    if (files) emit(EVENTS.openGit, { folder: tabFolder(tab), show: GIT_TAB.changes, agent: tab });
   });
 }
 

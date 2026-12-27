@@ -33,6 +33,16 @@ internal static class GitOutput
 
     /// <summary>A status line about a file (changed, renamed, in conflict or untracked), not the branch.</summary>
     public static bool IsFileEntry(string line) => FileEntries.Any(entry => line.StartsWith(entry, StringComparison.Ordinal));
+
+    /// <summary>A status line about a file git doesn't know yet.</summary>
+    public static bool IsUntracked(string line) => line.StartsWith(UntrackedEntry, StringComparison.Ordinal);
+
+    /// <summary>A status line about a whole folder, whose files aren't listed (git quotes a name with odd characters).</summary>
+    public static bool IsFolder(string line) => line.TrimEnd('"').EndsWith('/');
+
+    /// <summary>A status line about a file in conflict.</summary>
+    public static bool IsConflict(string line) => line.StartsWith(ConflictEntry, StringComparison.Ordinal);
+
     /// <summary>The fields of a changed entry (1 XY sub mH mI mW hH hI path), a renamed one (… Xscore path) and a conflict.</summary>
     private const int ChangedFields = 9;
     private const int RenamedFields = 10;

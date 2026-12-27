@@ -17,6 +17,8 @@ import { MOST_TRIES, branchOf, numbered, NAME_TAKEN, atLimit } from './worksinru
  * waits for the user's answer.
  */
 export const START_WAIT_MS = 600_000;
+/** What a prompt that didn't get to its new agent is copied with. */
+export const NOT_THERE = 'The new agent didn’t get your prompt. It is copied: paste it there.';
 /** Who copied a prompt that couldn't be sent, as Clipboard shows it. */
 const SOURCE = 'Prompt box';
 
@@ -49,9 +51,10 @@ export async function makeWorktree(folder, prompt, base, changesFrom = null) {
  * @param {Tab} tab the terminal the prompt came from: its chat shows the set-up
  * @param {{ repo: string, path: string, branch: string }} made
  * @param {string} prompt
+ * @param {string} [copied] what's copied for the user then: the prompt with its pictures' files (js/picturecarry.js)
  * @returns {Promise<string>} one of SETUP_END
  */
-export async function setUpWorktree(tab, made, prompt) {
+export async function setUpWorktree(tab, made, prompt, copied = prompt) {
   const command = setupCommand(made.repo);
   const end = command ? await setUp(tab, made, command, prompt) : SETUP_END.go;
   if (end === SETUP_END.remove) {
@@ -60,7 +63,7 @@ export async function setUpWorktree(tab, made, prompt) {
     return end;
   }
   if (end !== SETUP_END.closed && state.tabs.has(tab.id)) return end;
-  keepPrompt(prompt, 'The terminal was closed before the worktree was set up. Your prompt is copied.');
+  keepPrompt(copied, 'The terminal was closed before the worktree was set up. Your prompt is copied.');
   return SETUP_END.closed;
 }
 

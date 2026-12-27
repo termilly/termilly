@@ -6,10 +6,11 @@ namespace Termilly.Desktop;
 
 /// <summary>
 /// A repository's state for the status bars: branch, changed files, ahead and behind its upstream, last commit, and
-/// whether its folder is a linked worktree of another one (git worktree add).
+/// whether its folder is a linked worktree of another one (git worktree add). Changed counts them all, Untracked and
+/// Conflicted those of them that git doesn't know yet or couldn't merge; a folder it doesn't know counts once, in NewFolders.
 /// </summary>
 internal sealed record GitState(string Root, string? Branch, bool Detached, int Changed, int Ahead, int Behind, string? Upstream, string? LastCommit,
-    bool Worktree = false);
+    bool Worktree = false, int Untracked = 0, int NewFolders = 0, int Conflicted = 0);
 
 /// <summary>A folder the sidebar shows and the repository it's in (null when it isn't in one).</summary>
 internal sealed record GitFolderState(string Folder, GitState? State);
@@ -140,16 +141,19 @@ internal sealed class GitStatus(LocalGit git)
     public static GitState Parse(string root, string porcelain, string? lastCommit)
     {
         var header = new GitOutput.StatusHeader();
-        var changed = 0;
+        var (changed, untracked, newFolders, conflicted) = (0, 0, 0, 0);
         foreach (var raw in porcelain.Split('\n'))
         {
             var line = raw.TrimEnd('\r');
             if (!header.Read(line) && GitOutput.IsFileEntry(line))
             {
                 changed++;
+                untracked += GitOutput.IsUntracked(line) && !GitOutput.IsFolder(line) ? 1 : 0;
+                newFolders += GitOutput.IsUntracked(line) && GitOutput.IsFolder(line) ? 1 : 0;
+                conflicted += GitOutput.IsConflict(line) ? 1 : 0;
             }
         }
         return new GitState(root, header.ShownBranch, header.Detached, changed, header.Ahead, header.Behind, header.Upstream,
-            string.IsNullOrWhiteSpace(lastCommit) ? null : lastCommit);
+            string.IsNullOrWhiteSpace(lastCommit) ? null : lastCommit, Untracked: untracked, NewFolders: newFolders, Conflicted: conflicted);
     }
 }

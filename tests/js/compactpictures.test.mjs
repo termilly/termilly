@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 await import('./domstub.mjs');
-const { wirePictures } = await import('../../src/Termilly.Desktop/wwwroot/js/compactpictures.js');
+const { wirePictures, pictureCopies } = await import('../../src/Termilly.Desktop/wwwroot/js/compactpictures.js');
 
 const listenersOf = () => {
   const on = {};
@@ -71,4 +71,22 @@ test('a picture pasted to an agent on a paired computer types nothing: it would 
     type: data => typed.push(data), renumbers: () => false, elsewhere: () => true });
   input.on.keydown({ key: 'v', code: 'KeyV', altKey: true, ctrlKey: false, shiftKey: false, metaKey: false, preventDefault() {} });
   assert.deepEqual(typed, []);
+});
+
+test('the picture of a paste is kept as a copy, under the number the agent gave it', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const input = listenersOf();
+  const el = listenersOf();
+  let line = '';
+  let wrote = () => {};
+  const term = { onWriteParsed: fn => { wrote = fn; return { dispose() {} }; } };
+  wirePictures({ el, input, term: () => term, line: () => line, row: () => line, canSend: () => true,
+    type: () => {}, renumbers: () => false, elsewhere: () => false });
+  const file = new Blob(['x'], { type: 'image/png' });
+  input.on.paste({ clipboardData: { items: [{ kind: 'file', type: 'image/png', getAsFile: () => file }], getData: () => '' }, preventDefault() {} });
+  t.mock.timers.tick(0);
+  line = '[Image #3]';
+  wrote();
+  await new Promise(r => setImmediate(r));
+  assert.equal((await pictureCopies(el).of([3], 0)).pictures.get(3), file);
 });

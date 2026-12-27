@@ -12,9 +12,9 @@ const anything = () => new Proxy(function () {}, { get: (_, key) => (key === Sym
 for (const name of ['Terminal', 'FitAddon', 'ImageAddon', 'SearchAddon', 'SerializeAddon', 'Unicode11Addon', 'UnicodeGraphemesAddon', 'WebLinksAddon', 'WebglAddon', 'ClipboardAddon']) /** @type {any} */ (globalThis)[name] ??= anything();
 
 const js = '../../src/Termilly.Desktop/wwwroot/js/';
-const { state, emit, EVENTS } = await import(`${js}store.js`);
+const { state, on, emit, EVENTS } = await import(`${js}store.js`);
 const { receiveFromHost } = await import(`${js}host.js`);
-const { nextOffered, goesAway, picksAway, takesAlong, openNextMenu, backHere, wentAway, couldntGo } = await import(`${js}nextprompt.js`);
+const { nextOffered, goesAway, picksAway, takesAlong, openNextMenu, backHere, wentAway, couldntGo, wireGoes } = await import(`${js}nextprompt.js`);
 const { sendToNewAgent, mergesToTell, toldMerges, isStartingOn } = await import(`${js}sentprompts.js`);
 const { withSentPrompts, wireSentPrompts } = await import(`${js}sentlines.js`);
 const { KNOWS } = await import(`${js}nextpromptrules.js`);
@@ -241,4 +241,25 @@ test('merged and closed: its line stays, the agent here is told once, and Open b
   emit(EVENTS.agent, back);
   assert.equal(lead.sentPrompts[0].id, 'back');
   assert.equal(/** @type {any} */ (back).startedFrom.parent, 'lead');
+});
+
+test('a prompt with pictures the new agent didn’t get is copied with their files', async () => {
+  await sendToNewAgent(lead, 'Like [Image #1]', { ...takesAlong(lead), copied: 'Like "C:\\a.png"' }, async () => false);
+  child().exited = true;
+  mock.timers.tick(5_000);
+  await settled();
+  // Earlier tests’ agents may give up on the same tick.
+  assert.ok(copied.includes('Like "C:\\a.png"'));
+  assert.ok(!copied.includes('Like [Image #1]'));
+});
+
+test('the uncommitted files by kind open the Git window on the chat’s folder', () => {
+  /** @type {any} */ let click;
+  /** @type {any} */ let opened;
+  on(EVENTS.openGit, (/** @type {any} */ at) => { opened = at; });
+  wireGoes(lead, /** @type {any} */ ({ addEventListener: (/** @type {string} */ type, /** @type {any} */ fn) => { if (type === 'click') click = fn; } }));
+  click({ target: { closest: () => null } });
+  assert.equal(opened, undefined);
+  click({ target: { closest: (/** @type {string} */ what) => what === '.cv-goes-files' } });
+  assert.deepEqual([opened.folder, opened.show, opened.agent], ['/app', 'changes', lead]);
 });

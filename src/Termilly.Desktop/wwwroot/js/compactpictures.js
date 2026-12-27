@@ -10,6 +10,8 @@ import { showToast, TOAST } from './toasts.js';
 import { platform, PLATFORM, mac } from './host.js';
 import { chordOf, commandOf } from './keymap.js';
 import { picturesOf, removeKeys, withoutPicture } from './pictureline.js';
+import { PictureCopies } from './picturecopies.js';
+import { systemClipboard } from './sysclipboard.js';
 
 /** The row of glyphs, and one glyph. */
 const ROW = '.cv-pics';
@@ -28,15 +30,15 @@ const IMAGE_TYPE = 'image/';
  * through PowerShell (4-6 s measured just to look at it, more on a busy or cold machine), then saves and shrinks the
  * picture; 8 s reported pictures that came in after all. And how long a removal may take.
  */
-const PASTE_WITHIN_MS = 30000;
-const REMOVE_WITHIN_MS = 2000;
+export const PASTE_WITHIN_MS = 30000;
+export const REMOVE_WITHIN_MS = 2000;
 /** The key that pastes a picture besides Ctrl+V: Alt+V, Ctrl+V on macOS. */
 const PICTURE_LETTER = 'v';
 /** The 8px cross on a glyph, on whole and half pixels at its size. */
 const CROSS = '<svg class="x" viewBox="0 0 8 8"><path d="M1.5 1.5l5 5M6.5 1.5l-5 5"/></svg>';
 const NONE_CAME = 'No picture came in. Copy one, then paste it again';
 const ELSEWHERE = 'Pictures can’t be pasted to an agent on another computer';
-const NOT_REMOVED = 'The picture is still there. Open the terminal to remove it';
+export const NOT_REMOVED = 'The picture is still there. Open the terminal to remove it';
 
 /**
  * @typedef {{ el: HTMLElement, input: HTMLTextAreaElement, term: () => any, line: () => string | null,
@@ -50,6 +52,16 @@ const NOT_REMOVED = 'The picture is still there. Open the terminal to remove it'
 
 /** The views a removal is under way in: one at a time. @type {WeakSet<HTMLElement>} */
 const removing = new WeakSet();
+
+/** A copy of each picture pasted here, for a prompt that goes to a new agent. @type {WeakMap<HTMLElement, PictureCopies>} */
+const kept = new WeakMap();
+
+/** The copies of the pictures pasted into a view. @param {HTMLElement} el the view */
+export function pictureCopies(el) {
+  const copies = kept.get(el) ?? new PictureCopies(Date.now);
+  kept.set(el, copies);
+  return copies;
+}
 
 /**
  * Draws the glyphs for the pictures in the agent's line; none, and no row, without any, so the box looks as it did.
@@ -84,14 +96,15 @@ export const removingPicture = el => removing.has(el);
 export function wirePictures(h) {
   h.input.addEventListener('paste', e => {
     const data = e.clipboardData;
-    const picture = [...(data?.items ?? [])].some(item => item.kind === FILE_ITEM && item.type.startsWith(IMAGE_TYPE));
+    const picture = [...(data?.items ?? [])].find(item => item.kind === FILE_ITEM && item.type.startsWith(IMAGE_TYPE));
     // A copy with words too (a spreadsheet's cells) pastes its words; Alt+V takes its picture.
     if (!picture || data?.getData('text/plain').trim()) return;
     e.preventDefault();
+    const copy = picture.getAsFile?.() ?? null; // gone once the paste is over
     // Asked once this paste is done with the clipboard (Windows lets one program at a time open it). A wait on top
     // only slowed it: Claude Code's PowerShell takes longer to start than the paste to end, and it was as reliable
     // without one (measured: 12 of 12, as quick as Alt+V; its odd 3-10 s reads come with Alt+V too).
-    setTimeout(() => void pastePicture(h));
+    setTimeout(() => void pastePicture(h, copy));
   });
   h.input.addEventListener('keydown', e => onKey(h, e));
   // A glyph clicked leaves the keyboard in the box.
@@ -115,7 +128,7 @@ function onKey(h, e) {
   const pictureKey = letter && (mac ? e.ctrlKey && !e.altKey : e.altKey && !e.ctrlKey);
   if (pictureKey && !commandOf(chordOf(e))) {
     e.preventDefault();
-    void pastePicture(h);
+    void pastePicture(h, clipboardPicture());
     return;
   }
   const atStart = h.input.selectionStart === 0 && h.input.selectionEnd === 0;
@@ -127,17 +140,42 @@ function onKey(h, e) {
 }
 
 /**
+ * The clipboard's picture, for the key that has no paste to read it from; null when it can't be read. Only on Windows:
+ * WebKit asks the user first (its own Paste button).
+ * @returns {Promise<Blob | null>}
+ */
+async function clipboardPicture() {
+  if (platform !== PLATFORM.windows) return null;
+  try {
+    for (const item of await systemClipboard().read()) {
+      const type = item.types.find(t => t.startsWith(IMAGE_TYPE));
+      if (type) return await item.getType(type);
+    }
+  } catch (e) {
+    if (!(e instanceof DOMException)) throw e;
+    // Another program has it open, or the window lost the focus: the agent may still read it.
+  }
+  return null;
+}
+
+/**
  * Asks the agent for the clipboard's picture; says so when none shows in its line soon after.
  * @param {PictureHooks} h
+ * @param {import('./picturecopies.js').Copy} copy the picture, for a new agent
  */
-async function pastePicture(h) {
+async function pastePicture(h, copy) {
   if (!h.canSend()) return;
   // Its agent would read that computer's clipboard, not the one the picture is on.
   if (h.elsewhere()) return note(h, ELSEWHERE);
-  const before = picturesOf(h.line() ?? '').length;
+  const before = picturesOf(h.line() ?? '');
+  const copies = pictureCopies(h.el);
+  const expected = copies.expect(copy, before);
   h.type(PICTURE_KEY);
-  const came = await shows(h, () => picturesOf(h.line() ?? '').length > before, PASTE_WITHIN_MS);
-  if (!came) note(h, NONE_CAME);
+  const came = await lineShows(h, () => picturesOf(h.line() ?? '').length > before.length, PASTE_WITHIN_MS);
+  expected.waiting = false;
+  if (came) return copies.settle(picturesOf(h.line() ?? ''));
+  copies.missed(expected);
+  note(h, NONE_CAME);
 }
 
 /**
@@ -160,7 +198,7 @@ async function removePicture(h, picture) {
   h.type(keys);
   // One fewer in a line still shown, an empty one when it was the last: a line gone for a moment, as an agent redraws
   // it, is no proof.
-  const gone = await shows(h, () => {
+  const gone = await lineShows(h, () => {
     const now = h.line();
     return (now !== null || h.lineShown()) && picturesOf(now ?? '').length === before - 1;
   }, REMOVE_WITHIN_MS);
@@ -171,18 +209,19 @@ async function removePicture(h, picture) {
     note(h, NOT_REMOVED);
     return;
   }
+  pictureCopies(h.el).removed(picture, h.renumbers());
   h.input.value = withoutPicture(h.input.value, picture, h.renumbers());
   h.input.dispatchEvent(new Event('input')); // the box fits its text
 }
 
 /**
  * Waits for the agent's screen to show something: true once it does, false if it hasn't in time.
- * @param {PictureHooks} h
+ * @param {Pick<PictureHooks, 'term'>} h
  * @param {() => boolean} check
  * @param {number} within how long, in ms
  * @returns {Promise<boolean>}
  */
-function shows(h, check, within) {
+export function lineShows(h, check, within) {
   const term = h.term();
   if (!term) return Promise.resolve(false);
   return new Promise(resolve => {

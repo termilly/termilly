@@ -35,8 +35,9 @@ import { beforeEnter } from './api.js';
 import { showsInput, cursorRow } from './together.js';
 import { replyCopyText } from './replytables.js';
 import { linesParts, OPEN_TERMINAL, GOTO, CHANGES_BUTTON, COPY_REPLY, showsAgentChanges } from './compactlines.js';
-import { picturesOf, takenWords, sendParts } from './pictureline.js';
-import { wirePictures, showPictures, shownPictures, removingPicture } from './compactpictures.js';
+import { picturesOf, takenWords, sendParts, markOf } from './pictureline.js';
+import { wirePictures, showPictures, shownPictures, removingPicture, pictureCopies } from './compactpictures.js';
+import { takePictures, nothingTaken, typeCarried } from './picturecarry.js';
 import { lineLinks, clickLink, wireCtrl } from './compactlinks.js';
 import { collect, paged, wholeDialog, asksYes } from './copilotdialog.js';
 import { copilotForm } from './copilotform.js';
@@ -187,10 +188,10 @@ const VIEW_HTML = `
  * A terminal's compact view: what the host sent of its session, the elements showing it, and the prompt being typed.
  * @typedef {{ lines: CompactLine[], session: string | null, el: HTMLElement | null, frame: number, frameWin: Window | null, sending: Promise<void>, writes: { dispose(): void } | null,
  *   picked?: { menu: string, at: number }, ready?: boolean, drawer?: boolean, drawerFrame?: number, settleTimer?: number, setupTimer?: number, drawerWin?: Window,
- *   resizes?: { dispose(): void }, mentions?: { close(): void }, drawerRow?: number, drawerMenu?: boolean, started?: boolean, runningSince?: number, sendingNow?: number, sentAt?: number, typing?: boolean, asked?: number, askedBy?: object | null, waiting?: boolean,
+ *   resizes?: { dispose(): void }, mentions?: { close(): void }, drawerRow?: number, drawerMenu?: boolean, started?: boolean, runningSince?: number, sendingNow?: number, carrying?: number, sentAt?: number, typing?: boolean, asked?: number, askedBy?: object | null, waiting?: boolean,
  *   keys?: import('./compacttyped.js').TypedKeys, keysTerm?: object, suggestion?: string | null, takeLater?: number, toggled?: Map<string, boolean>, counting?: number, copilot?: import('./copilotdialog.js').Collected | null, copilotPaging?: number,
  *   made: import('./linecache.js').LineCache, waits?: boolean, fresh?: boolean, answered?: boolean, known?: string | null, openAll?: boolean }} CompactState
- *   drawerMenu: whether a list of the agent's own opened the drawer; started: whether the agent has shown its input line since it started; sendingNow: how many prompts the prompt box is typing into the agent; asked: how many questions the agent has asked; askedBy: the report that asked the last one; keys: the keys typed into keysTerm since its last Enter; suggestion: the prompt the agent suggests, which the empty box shows; takeLater: the timer that moves typed words into the box once an Enter has settled; toggled: what the user opened or closed in the feed; counting: the timer that counts a running step's time; copilot: what was read of the Copilot dialog on the screen, page by page; copilotPaging: the timer that pages it down; made: the lines' HTML as last drawn; waits: whether it's drawn once its workspace shows; fresh: a new chat, with nothing in it but the note; answered: whether the host has sent the session's lines, even none; known: the session that had lines; openAll: every group of steps is open, to find a line in one
+ *   drawerMenu: whether a list of the agent's own opened the drawer; started: whether the agent has shown its input line since it started; sendingNow: how many prompts the prompt box is typing into the agent; carrying: how many times pictures are now being taken out of its line, or pasted into it; asked: how many questions the agent has asked; askedBy: the report that asked the last one; keys: the keys typed into keysTerm since its last Enter; suggestion: the prompt the agent suggests, which the empty box shows; takeLater: the timer that moves typed words into the box once an Enter has settled; toggled: what the user opened or closed in the feed; counting: the timer that counts a running step's time; copilot: what was read of the Copilot dialog on the screen, page by page; copilotPaging: the timer that pages it down; made: the lines' HTML as last drawn; waits: whether it's drawn once its workspace shows; fresh: a new chat, with nothing in it but the note; answered: whether the host has sent the session's lines, even none; known: the session that had lines; openAll: every group of steps is open, to find a line in one
  */
 
 /**
@@ -761,18 +762,28 @@ function wireBox(tab, el, input, sendNow) {
     openCommands: () => openCommands(tab),
   });
   wirePictures({
-    el, input,
-    term: () => tab.view?.term,
-    line: () => (tab.view?.term ? inputLine(tab.view.term) : null),
-    row: () => (tab.view?.term ? inputRow(tab.view.term) : null),
-    lineShown: () => !!tab.view?.term && inputShown(tab.view.term),
+    ...agentLine(tab), el, input,
     // Not while it starts, asks or has left, nor while the box types a prompt into its line.
-    canSend: () => canSend(tab) && !compactOf(tab).sendingNow,
-    type: data => typeInChat(tab, data),
+    // Nor while its pictures are on their way to a new agent, which already has them noted.
+    canSend: () => canSend(tab) && !compactOf(tab).sendingNow && !compactOf(tab).carrying && !isMoving(tab),
     elsewhere: () => !!tab.virtual,
     renumbers: () => agentKind(chatKind(tab)).renumbersPictures,
   });
 }
+
+/**
+ * The agent's input line, for the pictures in it (js/compactpictures.js, js/picturecarry.js).
+ * @param {Tab} tab
+ * @returns {import('./picturecarry.js').AgentLine}
+ */
+const agentLine = tab => ({
+  term: () => tab.view?.term,
+  line: () => (tab.view?.term ? inputLine(tab.view.term) : null),
+  row: () => (tab.view?.term ? inputRow(tab.view.term) : null),
+  lineShown: () => !!tab.view?.term && inputShown(tab.view.term),
+  canSend: () => canSend(tab),
+  type: data => typeInChat(tab, data),
+});
 
 /**
  * The view's text is in the agents' font and size: the terminals' until others are picked (Settings › Appearance › Text).
@@ -992,7 +1003,7 @@ function submit(tab, input) {
   const text = input.value.trim();
   const c = compactOf(tab);
   // Pictures alone can be sent too.
-  if ((!text && !(c.el && shownPictures(c.el).length)) || !canSend(tab) || (c.el && removingPicture(c.el)) || isMoving(tab)) return;
+  if ((!text && !(c.el && shownPictures(c.el).length)) || !canSend(tab) || (c.el && removingPicture(c.el)) || c.carrying || isMoving(tab)) return;
   // The agent's own command (/model opus) is no first prompt: it stays here, as typed, and the next prompt is the first.
   const command = isAgentCommand(text);
   if (!command && startsInWorktree(tab, hasPrompt(tab))) return void submitToWorktree(tab, input, text);
@@ -1026,13 +1037,13 @@ function wireCards(tab, el) {
 
 /**
  * A first prompt for a worktree of its own (js/worksin.js) goes there, with the agent; when the worktree can't be made
- * the prompt is back in the box. Pictures are in this terminal's agent already and can't follow: the words go first.
+ * the prompt is back in the box, its pictures still in the agent's line.
  * @param {Tab} tab
  * @param {HTMLTextAreaElement} input
  * @param {string} text
  */
-const submitToWorktree = (tab, input, text) => submitAway(tab, input, text, 'Pictures can’t go with the first prompt into a new worktree. Send the words first, then the pictures.',
-  () => sendToWorktree(tab, text, typePrompt));
+const submitToWorktree = (tab, input, text) => submitAway(tab, input, text, false,
+  (prompt, type, copied) => sendToWorktree(tab, prompt, type, copied));
 
 /**
  * A later prompt for a new agent in a worktree (js/sentprompts.js); when it can't go, the line over the box says why.
@@ -1042,8 +1053,8 @@ const submitToWorktree = (tab, input, text) => submitAway(tab, input, text, 'Pic
  */
 async function submitToNewAgent(tab, input, text) {
   if (isSendingAway(tab)) return;
-  await submitAway(tab, input, text, 'Pictures can’t go to a new agent. Take them out, or send them to the agent here.', async () => {
-    const { sent, problem } = await sendToNewAgent(tab, text, takesAlong(tab), typePrompt);
+  await submitAway(tab, input, text, true, async (prompt, type, copied) => {
+    const { sent, problem } = await sendToNewAgent(tab, prompt, { ...takesAlong(tab), copied }, type);
     if (sent) wentAway(tab); else couldntGo(tab, problem);
     return sent;
   });
@@ -1051,24 +1062,88 @@ async function submitToNewAgent(tab, input, text) {
 }
 
 /**
- * Sends the box's words to an agent elsewhere; they are back in the box when that fails.
+ * Sends the box's words, with its pictures, to an agent elsewhere; they are back in the box when that fails.
  * @param {Tab} tab
  * @param {HTMLTextAreaElement} input
  * @param {string} text
- * @param {string} noPictures why pictures can't go
- * @param {() => Promise<boolean>} send
+ * @param {boolean} remove whether the pictures leave this agent's line: it goes on being used
+ * @param {(prompt: string, type: (tab: Tab, prompt: string) => Promise<boolean>, copied: string) => Promise<boolean>} send
+ *   type: sends the prompt there as its box would, with the pictures; copied: the prompt for the user to paste
  */
-async function submitAway(tab, input, text, noPictures, send) {
+async function submitAway(tab, input, text, remove, send) {
   const c = compactOf(tab);
-  if (!text || (c.el && shownPictures(c.el).length)) {
-    showToast({ text: noPictures }, input.ownerDocument);
-    return;
-  }
+  const numbers = c.el ? shownPictures(c.el) : [];
   input.value = '';
   if (c.el) fitInput(input, find(c.el, FEED));
-  const sent = await send();
   // Back in the box, before anything typed meanwhile.
-  if (!sent) input.value = input.value ? `${text}\n${input.value}` : text;
+  const back = (/** @type {string} */ words) => { input.value = [words, input.value].filter(Boolean).join('\n'); };
+  // Nothing awaited without pictures: a second Send right after finds the first one on its way.
+  const taken = c.el && (numbers.length || pictureCopies(c.el).arriving) ? await takeAlong(tab, c.el, numbers, remove) : nothingTaken();
+  if (taken.problem) {
+    back(await taken.putBack(text));
+    showToast({ text: taken.problem }, input.ownerDocument);
+    return;
+  }
+  // Pictures alone are named by their marks.
+  const prompt = text || numbers.map(markOf).join(' ');
+  const type = (/** @type {Tab} */ next, /** @type {string} */ typed) => typeWithPictures(next, taken, typed);
+  if (!await send(prompt, type, taken.withPaths(prompt))) back(await withDrawerShut(tab, () => taken.putBack(text)));
+}
+
+/**
+ * Takes the box's pictures for a new agent; the box sends nothing meanwhile.
+ * @param {Tab} tab
+ * @param {HTMLElement} el the view
+ * @param {number[]} numbers
+ * @param {boolean} remove
+ */
+async function takeAlong(tab, el, numbers, remove) {
+  const c = compactOf(tab);
+  // A number is used again after a prompt; Codex also moves them down when one is removed, in its terminal too.
+  const native = agentKind(chatKind(tab)).renumbersPictures ? c.keys?.typedAt : c.keys?.enteredAt;
+  const since = Math.max(native ?? 0, c.sentAt ?? 0);
+  return carrying(tab, () => takePictures(agentLine(tab), pictureCopies(el), { numbers, since, remove }));
+}
+
+/**
+ * Does something with the pictures in the agent's line; its box sends nothing meanwhile, which would take them along.
+ * @template T
+ * @param {Tab} tab
+ * @param {() => Promise<T>} work
+ */
+async function carrying(tab, work) {
+  const c = compactOf(tab);
+  c.carrying = (c.carrying ?? 0) + 1;
+  try {
+    return await work();
+  } finally {
+    c.carrying -= 1;
+  }
+}
+
+/**
+ * Types a prompt with pictures into a new agent, as typePrompt does one without.
+ * @param {Tab} next
+ * @param {import('./picturecarry.js').Taken} taken
+ * @param {string} typed
+ */
+const typeWithPictures = (next, taken, typed) => (taken.files.length
+  ? withDrawerShut(next, () => typeCarried(agentLine(next), taken, typed, prompt => typePrompt(next, prompt))) : typePrompt(next, typed));
+
+/**
+ * Types into the agent's line with the drawer shut meanwhile: these words aren't the user's (typePrompt).
+ * @template T
+ * @param {Tab} tab
+ * @param {() => Promise<T>} work
+ */
+async function withDrawerShut(tab, work) {
+  const c = compactOf(tab);
+  c.sendingNow = (c.sendingNow ?? 0) + 1;
+  try {
+    return await carrying(tab, work);
+  } finally {
+    doneSending(tab);
+  }
 }
 
 /**
@@ -1096,6 +1171,7 @@ async function typePrompt(tab, typed) {
   }
   typeInChat(tab, '\r');
   c.sentAt = Date.now();
+  if (c.el) pictureCopies(c.el).clear();
   agentInput(tab, '\r');
   // Here too, not only as its hooks report it: that text is cut, and a long task's id comes last.
   linkTasks(tab, text);
