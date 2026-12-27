@@ -602,6 +602,14 @@ interface Schedule {
   nextAt: number | null;
 }
 
+/** What stands left and right of a chat in Focus, top to bottom, by item (js/focussiderules.js): how each shows when not as usual, and the Notepad page picked. */
+interface ChatSides {
+  left: string[];
+  right: string[];
+  forms: Record<string, string>;
+  page?: string;
+}
+
 /** A schedule's run. Its output is kept by the app, encrypted (Features/Schedules.cs). */
 interface ScheduleRunRecord {
   id: string;

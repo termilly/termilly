@@ -6,7 +6,7 @@
 
 import { PAGE, HOST } from './protocol.js';
 import { send, onHost, platform, PLATFORM } from './host.js';
-import { state, persist, newId } from './store.js';
+import { state, persist as saveState, newId, emit, EVENTS } from './store.js';
 import { stripBar } from './panes.js';
 import { addPanel } from './panelplaces.js';
 import { escapeHtml, ICONS } from './ui.js';
@@ -39,6 +39,12 @@ const NOTEPAD_ACTION = Object.freeze({
 const PAGE_NAME = 'Note';
 const LF = '\n';
 const CRLF = '\r\n';
+/** Saves the pages, and tells what shows one elsewhere (beside a chat, js/focussidesmore.js). */
+function persist() {
+  saveState();
+  emit(EVENTS.notepad);
+}
+
 /** The menu entry that copies text here, on a terminal's right-click menu. */
 const COPY_LABEL = 'Copy to Notepad';
 const NEW_PAGE_LABEL = 'New page';
@@ -388,7 +394,7 @@ function bringUp() {
  * Shows a page, the Notepad brought up first.
  * @param {string} id
  */
-function showPage(id) {
+export function showPage(id) {
   bringUp();
   pick(id);
 }

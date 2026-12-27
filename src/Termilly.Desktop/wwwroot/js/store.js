@@ -228,6 +228,8 @@ export const state = {
   teamRows: { unfolded: [] },
   /** The heights dragged on a team run's page (js/teamsizes.js), the same for every run; a part without one has its usual height. @type {Record<string, number>} */
   teamSizes: {},
+  /** Where the user has what stands beside a chat in Focus (js/focussidelayout.js), by the choice in Settings it started from. @type {Record<string, ChatSides>} */
+  chatSides: {},
   /** What's folded on each team run's page, by run (js/teamfolds.js). @type {Record<string, TeamFold>} */
   teamFolds: {},
   /**
@@ -308,6 +310,8 @@ export const EVENTS = Object.freeze({
   dialogClosed: 'dialogClosed',
   /** A chat was drawn, or its view came or went (its tab): js/focuschat.js draws what's beside it. */
   chatDrawn: 'chatDrawn',
+  /** What stands beside a chat in Focus was moved, shown or hidden (js/focussidelayout.js). */
+  chatSides: 'chatSides',
   // Minimal's dock moved to another edge from its menu, or hides or not (js/toolbarmenu.js).
   dock: 'dock',
   focus: 'focus',
@@ -317,6 +321,8 @@ export const EVENTS = Object.freeze({
   history: 'history',
   /** The Notification center's list changed (cleared): the phones get it again. */
   inbox: 'inbox',
+  /** The Notepad's pages changed: their text, their names, or which there are (js/notepad.js). */
+  notepad: 'notepad',
   openAgentChanges: 'openAgentChanges',
   /** The Usage window to show, on Limits (js/quickbar.js opens it by its button). */
   openUsage: 'openUsage',
@@ -1119,6 +1125,7 @@ function serialize() {
     teamRows: state.teamRows,
     teamSizes: state.teamSizes,
     teamFolds: state.teamFolds,
+    chatSides: state.chatSides,
     schedules: state.schedules,
     clips: state.clips,
     inbox: state.inbox,
@@ -1192,6 +1199,8 @@ function restorePanels(saved) {
   if (Array.isArray(saved.teamRows?.unfolded)) state.teamRows = { unfolded: saved.teamRows.unfolded.filter((/** @type {unknown} */ id) => typeof id === 'string') };
   state.teamSizes = savedHeights(saved.teamSizes);
   state.teamFolds = savedFolds(saved.teamFolds);
+  // Checked as it's read (js/focussiderules.js).
+  if (saved.chatSides && typeof saved.chatSides === 'object') state.chatSides = { ...saved.chatSides };
   const schedules = saved.schedules;
   if (Array.isArray(schedules?.list)) {
     state.schedules = { open: schedules.open === true, list: schedules.list, runs: schedules.runs ?? [], boxHeights: savedHeights(schedules.boxHeights) };

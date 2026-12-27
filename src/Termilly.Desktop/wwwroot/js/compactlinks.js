@@ -56,7 +56,7 @@ async function findPaths(tab, text) {
   const lines = linesOf(text).filter(l => l.line.trim());
   const each = await Promise.all(lines.map(async ({ line, from }) =>
     (await realPathsBy(t => resolveIn(place, t), line)).map(p => ({
-      start: from + p.start, end: from + p.end, text: p.text, title: `${p.text}\n${(p.title ?? '').replace(`\n${COPY_HINT}`, '')}`,
+      start: from + p.start, end: from + p.end, text: p.text, folder: p.folder, title: `${p.text}\n${(p.title ?? '').replace(`\n${COPY_HINT}`, '')}`,
     }))));
   return each.flat();
 }
@@ -91,6 +91,9 @@ export function lineLinks(tab, lines, redraw) {
     },
   };
 }
+
+/** The paths in a chat's text that lead somewhere, as far as the drawn feed found them. @param {Tab} tab @param {string} text */
+export const pathsKnown = (tab, text) => found.get(tab)?.get(text) ?? NO_PATHS;
 
 /**
  * Opens a link clicked in the view, as the terminal would: a web address in the browser, a path's file in the change

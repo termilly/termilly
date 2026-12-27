@@ -3,9 +3,13 @@
 // cleared away or taken up again, so both are short and a done task isn't opened or edited.
 
 import { ICONS } from './ui.js';
+import { showToast, TOAST, UNDO } from './toasts.js';
 
 /** Why a done task can't be edited. */
 export const DONE_WHY = 'Move it to Active to change it';
+
+/** Says a task went to Done, with Undo. @param {{ text: string }} task @param {() => void} undo */
+export const sayDone = (task, undo) => void showToast({ text: `“${task.text}” moved to Done`, state: TOAST.done, action: { label: UNDO, run: undo } });
 
 /**
  * Whether a group's Delete button takes only the tasks selected. Active's does; Done's always takes all it shows: a click

@@ -7,6 +7,7 @@ import { send } from './host.js';
 import { state, wsById, shellTitle } from './store.js';
 import { agentOfCommand } from './agentkinds.js';
 import { newTab, closeTab, focusTab, focusedTab } from './panes.js';
+import { isInside } from './filepaths.js';
 import { AFTER, BUSY, CLOSED, RUN, WHERE } from './schedulerules.js';
 
 /** What came of asking for a terminal. */
@@ -17,6 +18,9 @@ const CTRL_C = '\x03';
 /** How long a shell has to show it reports its commands; one that doesn't can't say how a run ended. */
 const MARKS_WITHIN_MS = 20000;
 
+/** The workspace its new terminals open in: its own, else the one shown. @param {Schedule} schedule */
+const workspaceFor = schedule => wsById(schedule.wsId ?? '') ?? wsById(state.activeId);
+
 /**
  * Opens a terminal where the schedule says, leaving the keyboard where it is.
  * @param {Schedule} schedule
@@ -25,7 +29,7 @@ const MARKS_WITHIN_MS = 20000;
  * @returns {Tab}
  */
 export function runInNewTerminal(schedule, command, noMarks) {
-  const ws = wsById(schedule.wsId ?? '') ?? wsById(state.activeId);
+  const ws = workspaceFor(schedule);
   if (!ws) throw new Error('Its workspace is gone.');
   const shell = schedule.profile ?? undefined;
   if (shell && !state.profiles.some(p => p.id === shell)) throw new Error('Its shell or server isn’t on this PC any more.');
@@ -42,6 +46,21 @@ export function terminalsFor(schedule) {
   const open = [...state.tabs.values()].filter(t => !t.exited && !t.virtual && t.wsId);
   if (wanted.startsWith(TAG_MARK)) return open.filter(t => t.tags.includes(wanted.slice(TAG_MARK.length)));
   return open.filter(t => shellTitle(t).toLowerCase() === wanted.toLowerCase());
+}
+
+/**
+ * Whether a schedule runs in a workspace: in a terminal of its, or out of sight in its folder. One on a server runs in none.
+ * @param {Schedule} schedule
+ * @param {Workspace} ws
+ */
+export function runsInWorkspace(schedule, ws) {
+  if (schedule.where === WHERE.server) return false;
+  if (schedule.where === WHERE.hidden) return !!schedule.cwd && !!ws.cwd && isInside(schedule.cwd, ws.cwd);
+  const open = schedule.where === WHERE.terminal ? terminalsFor(schedule) : [];
+  if (open.length) return open.some(tab => tab.wsId === ws.id);
+  // With its terminal closed it opens a new one, or skips the run.
+  const skips = schedule.where === WHERE.terminal && schedule.closed === CLOSED.skip;
+  return !skips && workspaceFor(schedule)?.id === ws.id;
 }
 
 /**
