@@ -37,20 +37,23 @@ body[data-panels="joined"]:not([data-layout="minimal"]) .side-list > .sl-pane { 
 .side-list:has(> .sl-sliders) { padding-bottom: 0; }
 /* Its rows (research/mockups/sidebar-one-padding): from the sidebar's edge to the icons there is room for one arrow, on
    a terminal or team run with something under it. A row starts at the list's edge and pads itself, so these set it all:
-   --icon-at and --child-in where a row's and a child's drawing starts, in an 18px box it stands 1px into. */
-.sl-pane { --edge: 6px; --icon-at: 20px; --arrow-gap: 5px; --child-in: 25px; --name-gap: 3px;
+   --icon-at and --child-in where a row's and a child's drawing starts, in an 18px box it stands 1px into.
+   Its icons (research/mockups/sidebar-icon-sizes): solid logos 2px smaller than the 16px line icons, a team's 17px. */
+.sl-pane { --edge: 6px; --icon-at: 20px; --arrow-gap: 5px; --child-in: 25px; --name-gap: 3px; --logo: 14px; --team-icon: 17px;
   --icon-in: calc(var(--icon-at) - var(--edge)); --name-in: calc(var(--icon-in) + 17px + var(--name-gap));
-  --child-icon-in: calc(var(--icon-in) + var(--child-in)); --child-name-in: calc(var(--child-icon-in) + 12px + var(--name-gap)); }
+  --child-icon-in: calc(var(--icon-in) + var(--child-in)); --child-name-in: calc(var(--child-icon-in) + var(--logo) + var(--name-gap)); }
 .sl-pane :is(.tab-tree, .run-members) { margin: 0; padding: 0; border: 0; }
 .sl-pane .tab-tree .tab-row { position: relative; padding-left: calc(var(--icon-in) - 1px); }
-.sl-pane .tab-tree .run-members .tab-row { padding-left: calc(var(--child-icon-in) - 1px); }
-/* A worker's icon is 12px, with no box around it. */
-.sl-pane .tab-tree .tab-row.worker-row { padding-left: var(--child-icon-in); }
+/* What a terminal started and a team's members: their logos with no box around them. */
+.sl-pane .tab-tree .tab-row:is(.worker-row, .run-member) { padding-left: var(--child-icon-in); }
+.sl-pane .tab-row:is(.worker-row, .run-member) > .badge { width: var(--logo); }
+/* Shells are drawn in whole pixels at this size or 12px, and keep theirs; Claude's logo is larger. */
+.sl-pane .tab-row > .badge > .badge-mark { max-width: var(--logo); max-height: var(--logo); }
 /* Closer to the name than the row's other parts are to each other (its 7px gap). */
 .sl-pane .tab-tree .tab-row > :is(.badge, .run-ic):first-child, .sl-pane .run-chev + .run-ic { margin: 0 calc(var(--name-gap) - 7px) 0 0; }
-/* The team's icon in a terminal's box, at the 16px it is drawn for. */
-.sl-pane .run-ic { display: grid; place-items: center; width: 18px; height: 18px; }
-.sl-pane .run-ic svg { width: 16px; height: 16px; }
+/* The team's icon in a terminal's box, starting where the line icons do. */
+.sl-pane .run-ic { display: grid; place-items: end; width: 18px; height: 18px; }
+.sl-pane .run-ic svg { width: var(--team-icon); height: var(--team-icon); }
 /* The arrow, one for both: always there, its tip (8px into its 12px) --arrow-gap before the icon. Folded, a terminal's
    count stays at the row's end. */
 .sl-pane .tab-row :is(.run-chev, .worker-fold[aria-expanded="true"], .worker-fold svg) { position: absolute; top: 0; bottom: 0; left: calc(var(--icon-in) - var(--arrow-gap) - 8px); width: 12px; height: auto; margin: 0; padding: 0; }

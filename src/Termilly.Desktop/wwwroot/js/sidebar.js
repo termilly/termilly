@@ -162,8 +162,9 @@ const markHtml = (attr, id, hover, tasks) => `<span class="note-mark" ${attr}="$
  * @param {boolean} [child] under the terminal that started it
  * @param {Tab[]} [folded] in Focus, what it started while that's folded away: its row stands for them, with its mark while the user is in one
  * @param {string} [fold] the arrow that folds what it started (js/workerrows.js)
+ * @param {string} [childBadge] its badge's size under the terminal that started it
  */
-function tabRowHtml(tab, ws, child = false, folded = [], fold = '') {
+function tabRowHtml(tab, ws, child = false, folded = [], fold = '', childBadge = BADGE_SIZE.tiny) {
   const focused = ws.id === state.activeId && (ws.focusId === tab.id || folded.some(t => t.id === ws.focusId)) && !pageInFront() && !frontTool(ws);
   const env = environmentOf(tab);
   // Only what the row doesn't show: its name is there already (cut short, fullNamesInRows has it whole).
@@ -176,7 +177,7 @@ function tabRowHtml(tab, ws, child = false, folded = [], fold = '') {
   // Shown on hover in the spinner's place, in the same slot of the chips, so the row's other marks stay still (css/agents.css).
   const stop = isAgentWorking(tab) ? `<span class="agent-stop" data-stop="${escapeHtml(tab.id)}" title="${stopTitle(tab)}" role="button"></span>` : '';
   return `<button class="tab-row${focused ? ' focused' : ''}${isUnread(tab) ? ' unread' : ''}${env ? ' env' : ''}${tab.setAside ? ' hidden-tab' : ''}${child ? ' worker-row' : ''}" data-tab="${escapeHtml(tab.id)}"${tip ? ` title="${escapeHtml(tip)}"` : ''}${env ? ` style="--env:${cssColor(env.color)}"` : ''}>
-    ${tabBadgeHtml(tab, child ? BADGE_SIZE.tiny : BADGE_SIZE.small)}<span class="name">${escapeHtml(shownName(tab))}</span>${lock.afterName}${markedList(tab) ? markHtml('data-note-tab', tab.id, tabHover(tab), tab.tasks) : ''}
+    ${tabBadgeHtml(tab, child ? childBadge : BADGE_SIZE.small)}<span class="name">${escapeHtml(shownName(tab))}</span>${lock.afterName}${markedList(tab) ? markHtml('data-note-tab', tab.id, tabHover(tab), tab.tasks) : ''}
     <span class="chips">${fold}${tabProjectHtml(tab)}${tab.tags.map(t => tagChipHtml(t, { mini: true })).join('')}${tab.tags.length > 1
       ? `<span class="tag mini more-tags" data-more-tags title="Show all tags">+${tab.tags.length - 1}</span>` : ''}${costText(costOf(tab)) ? `<span class="cost-chip" title="${escapeHtml(costTitle(costOf(tab), tab))}">${escapeHtml(costText(costOf(tab)))}</span>` : ''}${[tab, ...folded].some(t => t.attention) ? '<span class="attn"></span>' : ''}${backgroundMarkHtml(tab)}${tabPullChip(tab) || worktreeMarkHtml(tab)}${activity}${stop}${lock.atEnd}</span>
     ${tab.setAside ? `<span class="tab-eye">${ICONS.setAside}</span>` : ''}
@@ -189,14 +190,15 @@ function tabRowHtml(tab, ws, child = false, folded = [], fold = '') {
  * terminal started comes right under it (js/workerrows.js): workers, terminals it opened, an agent its chat's prompt opened.
  * After them, Git, To do and the Notepad pages sent there.
  * @param {Workspace} ws
+ * @param {string} [childBadge] the badge's size of what a terminal started
  */
-function treeHtml(ws) {
+function treeHtml(ws, childBadge) {
   const tabs = tabsOf(ws);
   if (!tabs.length && !toolsOf(ws).length) return '<div class="tab-empty">No terminals</div>';
   const inFocus = isFocusView(ws);
   // In Focus as in the strip over the terminal: what one in a window of its own started stands on its own.
   const listed = inFocus ? startedFamilies(tabs).map(f => ({ tab: f.tab, workers: f.children })) : families(tabs, starterOf);
-  return listed.map(f => familyHtml(f, (tab, child, folded, fold) => tabRowHtml(tab, ws, child, inFocus ? folded : [], fold))).join('') + toolRowsHtml(ws, pageInFront());
+  return listed.map(f => familyHtml(f, (tab, child, folded, fold) => tabRowHtml(tab, ws, child, inFocus ? folded : [], fold, childBadge))).join('') + toolRowsHtml(ws, pageInFront());
 }
 
 /** A tab name keeps at least this much room before its tags collapse to the first one and "+N". */
@@ -304,7 +306,7 @@ function workspaceHtml(ws, i) {
 /** This PC's workspaces in the sliders (js/sidebarslider.js): the mark after a name, a workspace's rows as the list has them. */
 const SLIDER_LOOK = {
   mark: (/** @type {Workspace} */ ws) => workspacePullChip(ws, true) + wsActivityHtml(ws),
-  pane: (/** @type {Workspace} */ ws) => workspacePullLine(ws, true) + treeHtml(ws) + runRowsHtml(ws),
+  pane: (/** @type {Workspace} */ ws) => workspacePullLine(ws, true) + treeHtml(ws, BADGE_SIZE.small) + runRowsHtml(ws),
 };
 
 /** The rail: each workspace's two letters, then New workspace. */
