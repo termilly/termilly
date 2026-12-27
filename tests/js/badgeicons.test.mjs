@@ -40,10 +40,23 @@ test('pictures are square, of whole pixels, and sit exactly in the middle', () =
   }
 });
 
+test('under the terminal that started it, every icon is 12 pixels, drawn for that size and in the middle', () => {
+  const TINY_PX = 12;
+  for (const [icon, { tiny, small }] of Object.entries(BADGE_PICTURES)) {
+    const rows = tiny ?? small;
+    assert.ok(rows.length === TINY_PX && rows.every(r => r.length === TINY_PX && /^[#+.]+$/.test(r)), `${icon} isn't ${TINY_PX} x ${TINY_PX} of # + .`);
+    const [left, right, top, bottom] = margins(rows);
+    assert.deepEqual([left, top], [right, bottom], `${icon} isn't in the middle`);
+  }
+  for (const icon of [...Object.keys(BADGE_PICTURES), ...Object.keys(BADGE_VECTORS)]) {
+    assert.match(badgeMarkHtml(icon, BADGE_SIZE.tiny), /width="12" height="12"/, icon);
+  }
+});
+
 test('PowerShell 7 is its logo as a vector drawn for each size, its edges on whole pixels', () => {
   const pwsh = BADGE_VECTORS[PROFILE_ICON.pwsh];
   assert.ok(pwsh, 'PowerShell 7 has no vector');
-  for (const [kind, px] of [['small', 14], ['large', 18]]) {
+  for (const [kind, px] of [['tiny', 12], ['small', 14], ['large', 18]]) {
     assert.equal(pwsh[kind]?.viewBox, `0 0 ${px} ${px}`, `${kind} isn't drawn at ${px} pixels`);
     // The panel's top and bottom edges and the underscore lie on whole pixels: no blurred half rows.
     const [top, bottom] = [...pwsh[kind].path.matchAll(/L?[\d.]+ ([\d.]+)/g)].slice(0, 3).map(m => Number(m[1])).filter((y, i) => i !== 1);
@@ -70,7 +83,7 @@ test('Codex is as big as the other vectors on a small badge, a pixel smaller eac
   assert.deepEqual([BADGE_SIZE.small, BADGE_SIZE.large].map(size => sizeOf(PROFILE_ICON.pwsh, size)), [[14, 14], [18, 18]]);
 });
 
-test('Claude is its logo as a vector, 16 pixels on every badge: as wide on a terminal as on a team member', () => {
+test('Claude is its logo as a vector, 16 pixels on small and large badges: as wide on a terminal as on a team member', () => {
   assert.ok(BADGE_VECTORS[PROFILE_ICON.claude]?.path, 'Claude has no vector');
   assert.ok(!Object.hasOwn(BADGE_PICTURES, PROFILE_ICON.claude), 'Claude is still a pixel picture');
   for (const size of [BADGE_SIZE.small, BADGE_SIZE.large]) assert.match(badgeMarkHtml(PROFILE_ICON.claude, size), /width="16" height="16"/);

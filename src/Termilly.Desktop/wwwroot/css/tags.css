@@ -34,7 +34,9 @@
   color: var(--tint);
   font: var(--weight-strong) 11px var(--mono);
 }
-.badge.small { width: 18px; height: 18px; font-size: 8.5px; letter-spacing: -0.3px; }
+.badge:is(.small, .tiny) { width: 18px; height: 18px; font-size: 8.5px; letter-spacing: -0.3px; }
+/* As high as the small one, so its row is too. */
+.badge.tiny { width: 12px; }
 .badge.lg { width: 26px; height: 26px; font-size: var(--detail-size); }
 /* At the small size the font leaves a text badge's ink half a pixel right of the middle; a half-pixel move centres it.
    (The larger sizes snap such a move to a whole pixel, which overshoots, so they keep the font's own place.) */

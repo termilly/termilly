@@ -6,7 +6,7 @@ import {
   isUnread, newWorkspaceInFront, EVENTS, ACTIVITY,
 } from './store.js';
 import { showMenu, SEPARATOR } from './popups.js';
-import { tabBadgeHtml, tagChipHtml, escapeHtml, cssColor, ICONS, activityHtml, MINI_ACTIVITY } from './ui.js';
+import { tabBadgeHtml, tagChipHtml, escapeHtml, cssColor, ICONS, activityHtml, MINI_ACTIVITY, BADGE_SIZE } from './ui.js';
 import { focusTab, switchWorkspace, newTab, restoreFocus, moveAllToTabs, allInTabs, setWorkspaceView, NO_WORKSPACES } from './panes.js';
 import { exportLayout } from './layouts.js';
 import { flashPickedTab } from './arrived.js';
@@ -173,7 +173,7 @@ function tabRowHtml(tab, ws, child = false, folded = [], fold = '') {
   // Shown on hover in the spinner's place, in the same slot of the chips, so the row's other marks stay still (css/agents.css).
   const stop = isAgentWorking(tab) ? `<span class="agent-stop" data-stop="${escapeHtml(tab.id)}" title="${stopTitle(tab)}" role="button"></span>` : '';
   return `<button class="tab-row${focused ? ' focused' : ''}${isUnread(tab) ? ' unread' : ''}${env ? ' env' : ''}${tab.setAside ? ' hidden-tab' : ''}${child ? ' worker-row' : ''}" data-tab="${escapeHtml(tab.id)}"${tip ? ` title="${escapeHtml(tip)}"` : ''}${env ? ` style="--env:${cssColor(env.color)}"` : ''}>
-    ${tabBadgeHtml(tab)}<span class="name">${escapeHtml(shownName(tab))}</span>${lock.afterName}${markedList(tab) ? markHtml('data-note-tab', tab.id, tabHover(tab), tab.tasks) : ''}
+    ${tabBadgeHtml(tab, child ? BADGE_SIZE.tiny : BADGE_SIZE.small)}<span class="name">${escapeHtml(shownName(tab))}</span>${lock.afterName}${markedList(tab) ? markHtml('data-note-tab', tab.id, tabHover(tab), tab.tasks) : ''}
     <span class="chips">${fold}${tabProjectHtml(tab)}${tab.tags.map(t => tagChipHtml(t, { mini: true })).join('')}${tab.tags.length > 1
       ? `<span class="tag mini more-tags" data-more-tags title="Show all tags">+${tab.tags.length - 1}</span>` : ''}${costText(costOf(tab)) ? `<span class="cost-chip" title="${escapeHtml(costTitle(costOf(tab), tab))}">${escapeHtml(costText(costOf(tab)))}</span>` : ''}${[tab, ...folded].some(t => t.attention) ? '<span class="attn"></span>' : ''}${backgroundMarkHtml(tab)}${tabPullChip(tab) || worktreeMarkHtml(tab)}${activity}${stop}${lock.atEnd}</span>
     ${tab.setAside ? `<span class="tab-eye">${ICONS.setAside}</span>` : ''}

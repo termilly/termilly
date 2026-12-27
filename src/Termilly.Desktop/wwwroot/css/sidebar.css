@@ -223,11 +223,12 @@ button:is(.mc-row, .mc-ws, .nw-row) { width: 100%; text-align: left; }
 /* A hidden terminal (js/sidebar.js treeHtml): in its place, dimmed, with a crossed eye at its end. */
 .tab-row.hidden-tab { opacity: .55; }
 .tab-row.hidden-tab:hover { opacity: 1; }
-/* What a terminal started, under it (js/workerrows.js): each icon stands under its name. Only the indent says so, with
-   no lines. */
-.tab-row.worker-row { padding-left: 29px; }
-.worker-tree > .agent-line { margin-left: 54px; }
-.worker-tree > .sub-rows { margin-left: 35px; }
+/* What a terminal started, under it (js/workerrows.js): each icon, smaller, starts under the first letter of its name.
+   Only the indent says so, with no lines. */
+.tab-row.worker-row { padding-left: 31px; }
+.tab-row.worker-row > .badge.tiny { margin-right: -1px; }
+.worker-tree > .agent-line { margin-left: 49px; }
+.worker-tree > .sub-rows { margin-left: 30px; }
 /* The arrow that folds them, first of the marks at the row's end: under the pointer or with the keys on the row; folded,
    it stays, with how many they are. */
 .worker-fold { display: none; flex: none; align-items: center; gap: 1px; height: 18px; padding: 0 2px; border-radius: 4px; color: var(--muted); font-size: var(--detail-size); font-weight: var(--weight-text); font-variant-numeric: tabular-nums; cursor: pointer; }

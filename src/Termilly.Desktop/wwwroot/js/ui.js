@@ -13,9 +13,8 @@ import { pixelIcon, pixelIconOfRows, smallPixelIconOfRows, stair } from './pixel
  * 16px box so they are no bigger than the bar's pixel icons. @param {string} path */
 const draftIcon = path => `<svg class="draft-icon" viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="square" stroke-linejoin="miter" d="${path}"/></svg>`;
 
-/** The class of a badge at its usual size, in lists and headers. */
-/** A badge's sizes. */
-export const BADGE_SIZE = Object.freeze({ small: 'small', large: 'lg' });
+/** A badge's sizes, by their class: small in lists and headers, tiny on a terminal under the one that started it. */
+export const BADGE_SIZE = Object.freeze({ tiny: 'tiny', small: 'small', large: 'lg' });
 /** Counts on badges and buttons stop at this (99+). */
 const MAX_COUNT = 99;
 
@@ -139,20 +138,22 @@ function pixelPicture(rows) {
  * @param {string} [extraClass] the badge's size, alone or among its other classes
  */
 export function badgeMarkHtml(icon, extraClass = BADGE_SIZE.small) {
-  const small = extraClass.split(' ').includes(BADGE_SIZE.small);
+  const classes = extraClass.split(' ');
+  const tiny = classes.includes(BADGE_SIZE.tiny), small = tiny || classes.includes(BADGE_SIZE.small);
   // An icon from settings may be any text: only the pictures' own keys count, never one an object inherits.
   if (Object.hasOwn(BADGE_VECTORS, icon)) {
     const vector = BADGE_VECTORS[icon];
     // One drawn for each size has its own; one for both is scaled.
-    const drawn = 'small' in vector ? (small ? vector.small : vector.large) : vector;
+    const drawn = 'small' in vector ? ((tiny && vector.tiny) || (small ? vector.small : vector.large)) : vector;
+    if (tiny) return vectorPicture(drawn, VECTOR_PX.tiny);
     return vectorPicture(drawn, drawn.px ?? (small ? VECTOR_PX.small : VECTOR_PX.large) - (drawn.smallerBy ?? 0));
   }
   const picture = Object.hasOwn(BADGE_PICTURES, icon) ? BADGE_PICTURES[icon] : null;
-  return picture ? pixelPicture(small ? picture.small : picture.large) : '';
+  return picture ? pixelPicture((tiny && picture.tiny) || (small ? picture.small : picture.large)) : '';
 }
 
 /** A vector mark's size in pixels, unless its own says otherwise: even, like the badges' insides, so it sits in their middle. */
-const VECTOR_PX = Object.freeze({ small: 14, large: 18 });
+const VECTOR_PX = Object.freeze({ tiny: 12, small: 14, large: 18 });
 
 /**
  * A vector mark (badgeicons.js BADGE_VECTORS) at a size.
