@@ -1,34 +1,54 @@
 // @ts-check
 // The parts of what an agent answered a prompt, for the contents beside a chat in Focus (js/focussides.js): the headings
-// in its replies. An answer with fewer than two has none, as one heading says no more than the prompt does.
+// in its replies, and where each is in the feed. An answer with fewer than two has none, as one heading says no more
+// than the prompt does.
 
 /** @typedef {import('./compactlines.js').CompactLine} CompactLine */
+/** A heading: its name, its line as the feed draws it, and how many lines of its reply that read the same come before it. */
+/** @typedef {{ name: string, line: string, before: number }} Heading */
+/** A heading and which of the answer's replies it's in. @typedef {Heading & { reply: number }} ChatPart */
 
 /** A heading as Markdown has it, and a line that is all bold, which agents write for one. */
 const HEADING = /^ {0,3}#{1,6}\s+(.+?)[\s#]*$/;
 const BOLD_LINE = /^\*\*([^*]+)\*\*:?$/;
 /** Where code starts or ends: a # in it is no heading. */
 const FENCE = /^\s*(?:```|~~~)/;
-/** Markdown's marks in a heading, which the reply draws as looks. */
-const MARKS = /[`*]+/;
+/** What a reply draws as looks, not as written (js/compactlines.js): code, then bold. */
+const CODE = /`([^`\n]+)`/g;
+const BOLD = /\*\*([^*\n]+)\*\*/g;
 const MIN_PARTS = 2;
 const MAX_PARTS = 12;
 const PROMPT = '.cv-prompt';
+const REPLY = '.cv-reply';
+/** What stands on lines of its own in a reply, with no line break in the text around it. */
+const APART = 'table';
+/** A heading has words: a line of marks alone is none. */
+const WORDS = /[\p{L}\p{N}]/u;
 
-/** The headings in a reply, as written. @param {string} text */
-function headingsIn(text) {
-  /** @type {string[]} */
+/** What's between the marks. @param {string} _marked @param {string} words */
+const inside = (_marked, words) => words;
+/** A line of a reply as its text reads in the feed. @param {string} line */
+const drawnLine = line => line.replace(CODE, inside).replace(BOLD, inside).trim();
+
+/** The headings in a reply. @param {string} text @returns {Heading[]} */
+export function headingsIn(text) {
+  /** @type {Heading[]} */
   const found = [];
+  /** @type {Map<string, number>} */
+  const seen = new Map();
   let code = false;
-  for (const line of text.split('\n')) {
-    if (FENCE.test(line)) code = !code;
-    const heading = code ? null : (HEADING.exec(line) ?? BOLD_LINE.exec(line.trim()))?.[1];
-    if (heading) found.push(heading);
+  for (const written of text.split('\n')) {
+    if (FENCE.test(written)) code = !code;
+    const line = drawnLine(written), before = seen.get(line) ?? 0;
+    seen.set(line, before + 1);
+    const heading = code ? null : (HEADING.exec(written) ?? BOLD_LINE.exec(written.trim()))?.[1];
+    const name = heading && drawnLine(heading);
+    if (name && WORDS.test(name)) found.push({ name, line, before });
   }
   return found;
 }
 
-/** Each reply's headings: a chat is drawn several times a second, and a reply that stays is the same object. @type {WeakMap<CompactLine, string[]>} */
+/** Each reply's headings: a chat is drawn several times a second, and a reply that stays is the same object. @type {WeakMap<CompactLine, Heading[]>} */
 const known = new WeakMap();
 
 /** @param {CompactLine} reply */
@@ -39,52 +59,67 @@ function headingsOf(reply) {
 }
 
 /**
- * The parts of an answer: its replies' headings, in order, each once.
- * @param {CompactLine[]} replies
- * @returns {string[]}
+ * The parts of an answer: its replies' headings, in order.
+ * @param {CompactLine[]} replies those the feed shows
+ * @returns {ChatPart[]}
  */
 export function partsOf(replies) {
-  const parts = [...new Set(replies.flatMap(headingsOf))];
+  const parts = replies.flatMap((line, reply) => headingsOf(line).map(heading => ({ ...heading, reply })));
   return parts.length < MIN_PARTS ? [] : parts.slice(0, MAX_PARTS);
 }
 
-/** A part as its name reads, without Markdown's marks. @param {string} part */
-export const partName = part => part.split(MARKS).join('').trim();
-
 /**
- * Where a part starts in the feed, among what follows its prompt; null when it isn't there.
- * @param {HTMLElement} prompt
- * @param {string} part
- * @returns {Range | null}
+ * Where a heading's line starts in a reply's drawn text, or -1.
+ * @param {string} text
+ * @param {Heading} heading
  */
-export function placeOfPart(prompt, part) {
-  // The marks split a heading's words over several elements: its first words find it.
-  const words = part.split(MARKS).find(piece => piece.trim())?.trim() ?? '';
-  const doc = prompt.ownerDocument;
-  for (let el = prompt.nextElementSibling; el && !el.matches(PROMPT); el = el.nextElementSibling) {
-    const texts = doc.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-    for (let node = texts.nextNode(); node; node = texts.nextNode()) {
-      const at = headingAt(node.nodeValue ?? '', words, !!node.parentElement?.closest('b'));
-      if (at < 0) continue;
-      const range = doc.createRange();
-      range.setStart(node, at);
-      range.setEnd(node, at + words.length);
-      return range;
-    }
+export function headingAt(text, { line, before }) {
+  let at = 0, seen = 0;
+  for (const drawn of text.split('\n')) {
+    if (drawn.trim() === line && seen++ === before) return at + drawn.indexOf(line);
+    at += drawn.length + 1;
   }
-  return null;
+  return -1;
+}
+
+/** The replies the feed shows after a prompt, up to the next one. @param {HTMLElement} prompt */
+function repliesAfter(prompt) {
+  const replies = [];
+  for (let el = prompt.nextElementSibling; el && !el.matches(PROMPT); el = el.nextElementSibling) {
+    replies.push(...(el.matches(REPLY) ? [el] : el.querySelectorAll(REPLY)));
+  }
+  return replies;
 }
 
 /**
- * Where a text has a heading's words as a heading: after its #s, or in bold. The same words may come up before it.
- * @param {string} text
- * @param {string} words
- * @param {boolean} bold
+ * Where a part starts in the feed; its reply's start when the reply is drawn otherwise, and null when that isn't there.
+ * @param {HTMLElement} prompt
+ * @param {ChatPart} part
+ * @returns {Range | null}
  */
-function headingAt(text, words, bold) {
-  if (bold) return text.startsWith(words) ? 0 : -1;
-  for (let at = text.indexOf(words); at >= 0; at = text.indexOf(words, at + 1)) {
-    if (/^ {0,3}#{1,6}\s+$/.test(text.slice(text.lastIndexOf('\n', at) + 1, at))) return at;
+export function placeOfPart(prompt, part) {
+  const reply = repliesAfter(prompt)[part.reply];
+  if (!reply) return null;
+  const doc = prompt.ownerDocument, texts = doc.createTreeWalker(reply, NodeFilter.SHOW_TEXT);
+  /** Each text's node, and where it starts in them all. @type {{ node: Node, from: number }[]} */
+  const nodes = [];
+  let text = '';
+  /** @type {Element | null | undefined} */
+  let apart = null;
+  for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+    const now = node.parentElement?.closest(APART);
+    if (now !== apart) text += '\n';
+    apart = now;
+    nodes.push({ node, from: text.length });
+    text += node.nodeValue ?? '';
   }
-  return -1;
+  const at = headingAt(text, part), found = nodes.findLast(({ from }) => from <= at);
+  const range = doc.createRange();
+  range.selectNodeContents(reply);
+  if (found) {
+    // Its first letter alone: the rest of the reply has its time, which stands at the top in some styles.
+    range.setStart(found.node, at - found.from);
+    range.setEnd(found.node, at - found.from + 1);
+  }
+  return range;
 }

@@ -68,15 +68,30 @@ test('by kind: a row per kind before the answer, with the names, and the words o
 
 test('counts: one row, the steps of the kind picked under it, and the running step on its own', () => {
   const lines = [...TURN.slice(0, -1), step('x2', V.run, 'make', { done: false })];
-  const parts = drawn(GROUPS.counts, lines, { live: true, toggled: new Map([['group:p:read', true]]) });
+  const parts = drawn(GROUPS.counts, lines, { live: true, toggled: new Map([['group:p:count:read', true]]) });
   assert.deepEqual(keys(parts), ['p', 'w1', 't1', 'w2', 'group:p', 'r1', 'r2', 'x2']);
   assert.equal(htmlOf(parts, 'group:p').split('class="cv-chip"').length - 1, 4);
   assert.deepEqual(keys(drawn(GROUPS.counts, [prompt, step('x', V.run, 'make', { done: false })], { live: true })), ['p', 'x']);
 });
 
+test('rows left open by kind open no counts', () => {
+  const toggled = new Map([['group:p:read', true], ['group:p:edit', true]]);
+  assert.ok(!drawn(GROUPS.counts, TURN, { toggled }).some((/** @type {any} */ part) => part.html.includes('data-in=')));
+});
+
+test('a file that only failed is not one that was read or changed, and the failure shows', () => {
+  const failed = step('e', V.edit, 'a.js', { failed: true });
+  assert.equal(sentence([failed, step('r', V.read, 'b.js')]), 'Tried to change 1 file and read 1 file');
+  assert.equal(sentence([failed, step('e2', V.edit, 'b.js'), step('e3', V.edit, 'c.js')]), 'Changed 2 files');
+  assert.equal(sentence([failed, step('e2', V.edit, 'a.js')]), 'Changed 1 file');
+  assert.equal(sentence([step('x', V.run, 'make', { failed: true })]), 'Ran 1 command');
+  const lines = [prompt, failed, step('r', V.read, 'b.js')];
+  for (const [groups, key] of [[GROUPS.between, 'group:e'], [GROUPS.kinds, 'group:p:edit'], [GROUPS.counts, 'group:p']]) assert.match(htmlOf(drawn(groups, lines), key), /Tried to change 1 file.*1 failed/, groups);
+});
+
 test('what\'s under a step is there once its group is open', () => {
   const lines = [prompt, step('x1', V.run, 'make', { step: { output: 'built' } }), step('x2', V.run, 'make it')];
-  for (const [groups, group] of [[GROUPS.between, 'group:x1'], [GROUPS.kinds, 'group:p:run'], [GROUPS.counts, 'group:p:run']]) {
+  for (const [groups, group] of [[GROUPS.between, 'group:x1'], [GROUPS.kinds, 'group:p:run'], [GROUPS.counts, 'group:p:count:run']]) {
     const html = linesHtml(lines, undefined, { amount: VIEW.detailed, groups, toggled: new Map([[group, true], ['step:x1', true]]) });
     assert.match(html, /cv-under.*built/s, groups);
   }

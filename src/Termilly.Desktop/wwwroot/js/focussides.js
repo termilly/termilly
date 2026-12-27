@@ -10,7 +10,6 @@ import { clockOf } from './compactlines.js';
 import { countsHtml } from './compactchanges.js';
 import { withoutTasksNote } from './todomention.js';
 import { withoutMergedNote } from './nextpromptrules.js';
-import { partName } from './chatparts.js';
 import { gitPlaceOf } from './gitstatus.js';
 import { placeOf } from './worktreeplace.js';
 import { pullBeside } from './pullstatus.js';
@@ -46,17 +45,17 @@ const nameHtml = name => `<span class="beside-name">${escapeHtml(name)}</span>`;
  * The prompts as rows, with the parts of the one being read under it.
  * @param {OwnPrompt[]} prompts
  * @param {number} reading
- * @param {string[]} [parts]
+ * @param {import('./chatparts.js').ChatPart[]} [parts]
  */
 const promptRows = (prompts, reading, parts = []) => prompts.map(({ line, at }, i) => {
   const text = withoutMergedNote(withoutTasksNote(line.text));
   const under = i === reading && parts.length
-    ? `<div class="beside-parts">${parts.map((part, n) => `<button class="beside-row" ${PART}="${n}" title="${escapeHtml(partName(part))}">${nameHtml(partName(part))}</button>`).join('')}</div>` : '';
+    ? `<div class="beside-parts">${parts.map(({ name }, n) => `<button class="beside-row" ${PART}="${n}" title="${escapeHtml(name)}">${nameHtml(name)}</button>`).join('')}</div>` : '';
   return `<button class="beside-row${i === reading ? ` ${READING}` : ''}" ${PROMPT}="${at}" title="${escapeHtml(text.slice(0, TITLE_CHARS))}">${nameHtml(text.replace(/\s+/g, ' ').trim())}`
     + `${line.at == null ? '' : `<small>${escapeHtml(clockOf(line.at))}</small>`}</button>${under}`;
 });
 
-/** @param {OwnPrompt[]} prompts @param {number} reading @param {string[]} parts */
+/** @param {OwnPrompt[]} prompts @param {number} reading @param {import('./chatparts.js').ChatPart[]} parts */
 export const contentsHtml = (prompts, reading, parts) => listHtml('Contents', promptRows(prompts, reading, parts));
 
 /**

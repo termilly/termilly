@@ -1321,15 +1321,24 @@ function toggle(tab, target) {
   const selection = el?.ownerDocument.getSelection();
   const c = compactOf(tab);
   if (!c.el || !el?.dataset.toggle || (selection && !selection.isCollapsed)) return;
-  const toggled = c.toggled ??= new Map();
-  // Of a row of counts one shows its steps at a time.
-  for (const other of /** @type {NodeListOf<HTMLElement>} */ (el.closest(CHIPS)?.querySelectorAll(TOGGLES) ?? [])) toggled.set(other.dataset.toggle ?? '', false);
-  toggled.set(el.dataset.toggle, el.getAttribute(EXPANDED) !== String(true));
+  setToggle(c, el, el.getAttribute(EXPANDED) !== String(true));
   // What was clicked stays under the mouse: a feed at its end would follow it.
   const feed = find(c.el, FEED);
   const top = feed.scrollTop;
   draw(tab);
   feed.scrollTop = top;
+}
+
+/**
+ * Opens or closes what a row or button of the feed shows. Of a row of counts one shows its steps at a time.
+ * @param {CompactState} c
+ * @param {HTMLElement} el
+ * @param {boolean} open
+ */
+function setToggle(c, el, open) {
+  const toggled = c.toggled ??= new Map();
+  for (const other of /** @type {NodeListOf<HTMLElement>} */ (el.closest(CHIPS)?.querySelectorAll(TOGGLES) ?? [])) toggled.set(other.dataset.toggle ?? '', false);
+  toggled.set(el.dataset.toggle ?? '', open);
 }
 
 /** @param {string} s */
@@ -1407,7 +1416,8 @@ function pickLine(tab, el, pick) {
   const hit = found();
   c.openAll = false;
   const group = hit?.closest(`[${IN_GROUP}]`)?.getAttribute(IN_GROUP);
-  if (group) (c.toggled ??= new Map()).set(group, true);
+  const row = group && [.../** @type {NodeListOf<HTMLElement>} */ (el.querySelectorAll(TOGGLES))].find(each => each.dataset.toggle === group);
+  if (row) setToggle(c, row, true);
   // The line keeps its element (js/feedparts.js).
   drawNow(tab);
   return hit;
@@ -1535,10 +1545,10 @@ const PART_GAP_PX = 14;
  * Scrolls a feed to a part of a prompt's answer (js/chatparts.js), or to the prompt when the part isn't there.
  * @param {HTMLElement} feed
  * @param {HTMLElement | undefined} prompt
- * @param {string} part
+ * @param {import('./chatparts.js').ChatPart | undefined} part
  */
 export function scrollToPart(feed, prompt, part) {
-  const place = prompt && placeOfPart(prompt, part);
+  const place = prompt && part && placeOfPart(prompt, part);
   if (!place) return scrollToPrompt(feed, prompt);
   layOutForJump(feed);
   const top = place.getBoundingClientRect().top - feed.getBoundingClientRect().top;

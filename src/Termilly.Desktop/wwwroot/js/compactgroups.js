@@ -13,8 +13,8 @@ import { turnChanges, countsHtml } from './compactchanges.js';
 /** @typedef {import('./compactsteps.js').How} How */
 /** @typedef {import('./compactchapters.js').Drawn} Drawn */
 /** @typedef {import('./feedparts.js').Part} Part */
-/** A kind of step: its icon, whether it's about files (the same one twice is one), and its part of a sentence. */
-/** @typedef {{ icon: string, files?: boolean, says: (count: number, steps: CompactLine[]) => string }} Kind */
+/** A kind of step: its icon, what it does to files if it's about them (the same one twice is one), and its part of a sentence. */
+/** @typedef {{ icon: string, does?: string, says: (count: number, steps: CompactLine[]) => string }} Kind */
 
 const { stepGroups, agentStyle } = SETTING_VALUES;
 
@@ -45,9 +45,9 @@ function serversUsed(_count, steps) {
 
 /** The kinds of step, in the order they're listed. @type {Readonly<Record<string, Kind>>} */
 const KINDS = Object.freeze({
-  read: { icon: ICONS.file, files: true, says: n => `read ${some(n, 'file')}` },
+  read: { icon: ICONS.file, does: 'read', says: n => `read ${some(n, 'file')}` },
   search: { icon: ICONS.search, says: n => `searched ${times(n)}` },
-  edit: { icon: px('M2.5 13.5v-3l8-8 3 3-8 8zM8.5 4.5l3 3'), files: true, says: n => `changed ${some(n, 'file')}` },
+  edit: { icon: px('M2.5 13.5v-3l8-8 3 3-8 8zM8.5 4.5l3 3'), does: 'change', says: n => `changed ${some(n, 'file')}` },
   run: { icon: px('M2.5 4.5l3.5 3.5-3.5 3.5M8 12.5h5.5'), says: n => `ran ${some(n, 'command')}` },
   web: { icon: '<svg viewBox="0 0 16 16"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M3 8.5h11M8.5 3c-3 2.5-3 8.5 0 11M8.5 3c3 2.5 3 8.5 0 11"/></svg>', says: n => `used the web ${times(n)}` },
   agent: { icon: ICONS.agents, says: n => `started ${some(n, 'agent')}` },
@@ -75,10 +75,26 @@ export const isGrouped = how => !!how.groups && !(how.style === agentStyle.chapt
 
 // ---- What a group says ----
 
+/** @param {CompactLine} step */
+const isFailed = step => step.failed;
+
+/**
+ * How many steps of a kind there are, or the files they read or changed: one that only failed did neither, and counts
+ * when none worked.
+ * @param {string} kind
+ * @param {CompactLine[]} steps of that kind
+ */
+function countOf(kind, steps) {
+  if (!KINDS[kind].does) return steps.length;
+  const worked = steps.filter(step => !step.failed);
+  return new Set((worked.length ? worked : steps).map(step => step.text)).size;
+}
+
 /** @param {string} kind @param {CompactLine[]} steps of that kind */
-const countOf = (kind, steps) => (KINDS[kind].files ? new Set(steps.map(s => s.text)).size : steps.length);
-/** @param {string} kind @param {CompactLine[]} steps of that kind */
-const says = (kind, steps) => KINDS[kind].says(countOf(kind, steps), steps);
+function says(kind, steps) {
+  const { does, says: said } = KINDS[kind], count = countOf(kind, steps);
+  return does && steps.every(isFailed) ? `tried to ${does} ${some(count, 'file')}` : said(count, steps);
+}
 /** @param {string} text */
 const capital = text => text[0].toUpperCase() + text.slice(1);
 
@@ -105,13 +121,13 @@ export function sentence(steps) {
 
 /** What came of steps: how many failed, and the lines they changed. @param {CompactLine[]} steps */
 function endHtml(steps) {
-  const failed = steps.filter(s => s.failed).length;
+  const failed = steps.filter(isFailed).length;
   return [failed ? `<span class="cv-failed">${failed} failed</span>` : '', countsHtml(turnChanges(steps))].filter(Boolean).join('<span class="cv-sep">·</span>');
 }
 
 /** What steps of a kind worked on, each once: a file by its name. @param {string} kind @param {CompactLine[]} steps */
 function namesOf(kind, steps) {
-  const names = [...new Set(steps.map(s => (KINDS[kind].files ? s.text.split(/[\\/]/).at(-1) ?? '' : s.text)))];
+  const names = [...new Set(steps.map(s => (KINDS[kind].does ? s.text.split(/[\\/]/).at(-1) ?? '' : s.text)))];
   return names.slice(0, MAX_NAMES).join(', ');
 }
 
@@ -119,6 +135,8 @@ function namesOf(kind, steps) {
 
 /** A group's key, by its first step's (or its turn's first line and its kind). @param {string} key */
 export const groupKey = key => `${TOGGLE.group}:${key}`;
+/** A count's key, apart from its kind's row: several rows may be open, and one count. @param {string} turn @param {string} kind */
+const countKey = (turn, kind) => `${turn}:count:${kind}`;
 /** @param {Drawn} drawn @returns {Part} */
 const plainPart = drawn => ({ key: drawn.line.key, html: drawn.html });
 /** @param {string} key the group's @returns {(drawn: Drawn) => Part} */
@@ -208,11 +226,11 @@ function countParts(steps, turn, how) {
   const kinds = byKind(linesOf(over));
   const listed = Object.keys(KINDS).filter(kind => kinds.has(kind));
   const chips = listed.map(kind => {
-    const lines = kinds.get(kind) ?? [], key = `${turn}:${kind}`, end = endHtml(lines);
+    const lines = kinds.get(kind) ?? [], key = countKey(turn, kind), end = endHtml(lines);
     return `<button class="cv-chip"${toggleAttrs(TOGGLE.group, key, isGroupOpen(how, key))} title="${escapeHtml(capital(says(kind, lines)))}">${KINDS[kind].icon}${countOf(kind, lines)}${end && ` ${end}`}</button>`;
   });
   const row = { key: groupKey(turn), html: `<div class="cv-group ${CHIPS.slice(1)}">${chips.join('')}</div>` };
-  const open = listed.filter(kind => isGroupOpen(how, `${turn}:${kind}`)).flatMap(kind => over.filter(s => kindOf(s.line) === kind).map(partIn(`${turn}:${kind}`)));
+  const open = listed.filter(kind => isGroupOpen(how, countKey(turn, kind))).flatMap(kind => over.filter(s => kindOf(s.line) === kind).map(partIn(countKey(turn, kind))));
   return [...(chips.length ? [row] : []), ...open, ...steps.filter(isNow).map(plainPart)];
 }
 

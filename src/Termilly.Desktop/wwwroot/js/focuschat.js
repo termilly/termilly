@@ -40,7 +40,7 @@ const INPUT = '.cv-input';
 /**
  * What stands beside a chat, and what it shows now.
  * @typedef {{ feed: HTMLElement, head: HTMLElement, left: HTMLElement, right: HTMLElement, drawn: Map<HTMLElement, string>,
- *   prompts: import('./chatprompts.js').OwnPrompt[], parts: string[], at: number, frame: number, width: number }} Beside
+ *   prompts: import('./chatprompts.js').OwnPrompt[], parts: import('./chatparts.js').ChatPart[], at: number, frame: number, width: number }} Beside
  */
 /** @type {WeakMap<Tab, Beside>} */
 const besides = new WeakMap();
@@ -59,7 +59,7 @@ function onClick(tab, target) {
   const beside = besides.get(tab);
   if (!row || !beside) return;
   const at = Number(row.getAttribute(PROMPT)), part = row.getAttribute(PART);
-  if (part !== null) scrollToPart(beside.feed, promptsIn(beside.feed)[beside.prompts[beside.at]?.at], beside.parts[Number(part)] ?? '');
+  if (part !== null) scrollToPart(beside.feed, promptsIn(beside.feed)[beside.prompts[beside.at]?.at], beside.parts[Number(part)]);
   else if (row.hasAttribute(PROMPT)) scrollToPrompt(beside.feed, promptsIn(beside.feed)[at]);
   else openBeside(tab, row);
 }
