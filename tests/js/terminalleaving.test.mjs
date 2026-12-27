@@ -12,6 +12,7 @@ const js = '../../src/Termilly.Desktop/wwwroot/js/';
 const { leavingOf, dissolveShapes, blocksOf } = await import(`${js}terminalleaving.js`);
 const { finishMoves } = await import(`${js}layoutmotion.js`);
 const { state } = await import(`${js}store.js`);
+const { endTerminal } = await import(`${js}terminals.js`);
 const { SETTING_VALUES } = await import(`${js}constants.js`);
 const { default: LAYOUT } = await import(`${js}settings/appearancelayout.js`);
 const { terminalClose } = SETTING_VALUES;
@@ -84,6 +85,12 @@ test('the next change ends it at once', () => {
   leavingOf(c.layer, c.tab)?.play(() => c.log.push('gone'));
   finishMoves();
   assert.deepEqual(c.log, ['shown', 'removed', 'gone']);
+});
+
+test('nothing is typed into a closed terminal on its way out: a paste still coming would start its shell again', () => {
+  const term = { options: { disableStdin: false } };
+  endTerminal(/** @type {any} */ ({ id: 't', view: { term } }));
+  assert.equal(term.options.disableStdin, true);
 });
 
 test('dissolving starts whole, only loses blocks, and ends with none', () => {
