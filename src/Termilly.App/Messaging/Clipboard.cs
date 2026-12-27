@@ -50,6 +50,15 @@ internal static partial class FromPage
     }
 
     /// <summary>
+    /// A picture pasted into an agent, saved as a file for another agent to take (js/picturecarry.js): its bytes in
+    /// base64 and its media type.
+    /// </summary>
+    internal sealed record ClipSavePicture(string? RequestId = null, string Data = "", string MediaType = "") : IPageMessage
+    {
+        public static string Type => "clip:savePicture";
+    }
+
+    /// <summary>
     /// The system clipboard's text, read by the host where the page's own reading asks the user first (macOS: WebKit
     /// shows its Paste button for text another app copied).
     /// </summary>
@@ -71,6 +80,12 @@ internal static partial class ToPage
     internal sealed record ClipTaken(string? RequestId, string? Text, string? Error = null) : IHostMessage
     {
         public static string Type => "clip:taken";
+    }
+
+    /// <summary>Where a picture was saved (<see cref="FromPage.ClipSavePicture"/>), or why it couldn't be.</summary>
+    internal sealed record ClipPictureSaved(string? RequestId, string? Path, string? Error = null) : IHostMessage
+    {
+        public static string Type => "clip:pictureSaved";
     }
 
     /// <summary>The system clipboard's text (<see cref="FromPage.ClipRead"/>), or null when it has none.</summary>

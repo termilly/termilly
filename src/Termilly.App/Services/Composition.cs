@@ -193,6 +193,7 @@ internal static class Composition
         .AddHandler<SyncHandler>()
         .AddHandler<UpdateHandler>()
         .AddHandler<PhoneHandler>()
+        .AddSingleton<PastedPictures>()
         .AddHandler<ClipboardHandler>()
         .AddHandler<RemoteWatches>()
         .AddHandler<RemotePcsHandler>()

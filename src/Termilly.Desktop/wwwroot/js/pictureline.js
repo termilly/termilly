@@ -58,6 +58,9 @@ export const picturesOf = line => [...line.matchAll(PICTURE)].map(m => Number(m[
  */
 export const onlyPictures = line => picturesOf(line).length > 0 && !line.replace(PICTURE, '').trim();
 
+/** How the line, and the prompt box's text, name a picture. @param {number} picture its number */
+export const markOf = picture => `[Image #${picture}]`;
+
 /**
  * The line's words for the prompt box: the pictures before them leave no mark, a picture between or after them keeps
  * its "[Image #N]" there, so the sentence still reads.
@@ -101,6 +104,28 @@ export function removeKeys(line, picture) {
   if (at < 0) return null;
   return KEYS.left.repeat(steps.length + SLACK) + KEYS.right.repeat(at + 1) + KEYS.backspace;
 }
+
+/**
+ * The keys that remove some of the line's pictures, and nothing else: the last one first, so the steps before the others
+ * stay as counted. Null when one isn't in the line, or the line can't be counted.
+ * @param {string} line
+ * @param {number[]} pictures their numbers
+ */
+export function removeAllKeys(line, pictures) {
+  const order = picturesOf(line).filter(n => pictures.includes(n)).reverse();
+  const keys = order.map(n => removeKeys(line, n));
+  return order.length < pictures.length || keys.includes(null) ? null : keys.join('');
+}
+
+/**
+ * Text whose marks name pictures by their numbers in another agent's line.
+ * @param {string} text
+ * @param {ReadonlyMap<number, number>} numbers the new ones, by the ones in the text
+ */
+export const renumbered = (text, numbers) => text.replace(PICTURE, (whole, n) => {
+  const now = numbers.get(Number(n));
+  return now === undefined ? whole : markOf(now);
+});
 
 /**
  * Where each of the text's marks is in it and which of the line's steps is its picture; none unless every mark names a

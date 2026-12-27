@@ -10,7 +10,7 @@ import { agentKind } from './agentkinds.js';
 import { agentSessionOf } from './agentsession.js';
 import { repoOf, tabFolder } from './gitstatus.js';
 import { markWorktree } from './worktree.js';
-import { makeWorktree, setUpWorktree, worktreesFull, keepPrompt, startsWith, START_WAIT_MS } from './worktreemake.js';
+import { makeWorktree, setUpWorktree, worktreesFull, keepPrompt, startsWith, START_WAIT_MS, NOT_THERE } from './worktreemake.js';
 import { SETUP_END } from './worktreesetup.js';
 import { firstGuides, typesGuides } from './guides.js';
 import { typedWithGuides } from './guiderules.js';
@@ -39,7 +39,7 @@ export const isSendingAway = tab => sending.has(tab);
 /** Whether a sent prompt's agent hasn't got it yet. @param {SentPrompt} sent */
 export const isStartingOn = sent => starting.has(sent.id);
 
-/** What to send with a prompt. @typedef {{ knows: string, copyFiles: boolean }} Along */
+/** What to send with a prompt; copied: what the user gets to paste when it doesn't get there. @typedef {{ knows: string, copyFiles: boolean, copied?: string }} Along */
 /** How sending went: what kept it from going, null when the user took it back. @typedef {{ sent: boolean, problem: string | null }} SentAway */
 
 /**
@@ -78,12 +78,12 @@ async function send(tab, prompt, along, type) {
   // Beside the repository's own folder, not beside this chat's worktree, which may go before the new one does.
   const made = await makeWorktree(base && tab.worktree ? tab.worktree.repo : here, prompt, base, along.copyFiles ? here : null);
   if (!made.ok) return { sent: false, problem: `The worktree couldn’t be made: ${made.message}` };
-  const end = await setUpWorktree(tab, made, prompt);
+  const end = await setUpWorktree(tab, made, prompt, along.copied);
   if (end === SETUP_END.remove) return { sent: false, problem: null };
   if (end === SETUP_END.closed) return { sent: true, problem: null };
   const next = openNew(tab, made, { agent, session, base });
   note(tab, next, prompt, agent);
-  void deliver(tab, next, prompt, type);
+  void deliver(tab, next, prompt, type, along.copied ?? prompt);
   return { sent: true, problem: null };
 }
 
@@ -160,8 +160,9 @@ async function readyForPrompt(next, until) {
  * @param {Tab} next
  * @param {string} prompt
  * @param {(tab: Tab, prompt: string) => Promise<boolean>} type whether it went
+ * @param {string} copied
  */
-async function deliver(tab, next, prompt, type) {
+async function deliver(tab, next, prompt, type, copied) {
   const ready = await readyForPrompt(next, Date.now() + START_WAIT_MS);
   const from = next.startedFrom;
   let went = false;
@@ -175,7 +176,7 @@ async function deliver(tab, next, prompt, type) {
   if (!went) {
     const sent = tab.sentPrompts?.find(s => s.id === next.id);
     if (sent) sent.failed = true;
-    keepPrompt(prompt, 'The new agent didn’t get your prompt. It is copied: paste it there.', next.view?.el.ownerDocument);
+    keepPrompt(copied, NOT_THERE, next.view?.el.ownerDocument);
   }
   starting.delete(next.id);
   persist();

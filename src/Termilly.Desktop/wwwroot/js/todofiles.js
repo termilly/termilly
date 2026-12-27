@@ -6,6 +6,7 @@
 import { PAGE } from './protocol.js';
 import { send, request, requestWithFiles } from './host.js';
 import { PROFILE_ICON } from './constants.js';
+import { base64Of } from './filebase64.js';
 import { inWsl } from './quoting.js';
 import { joinPath } from './filepaths.js';
 import { toastHere, TOAST, UNDO } from './toasts.js';
@@ -32,14 +33,6 @@ let folder = '';
 export async function initTaskFiles() {
   folder = (await request(PAGE.taskFilesFolder)).folder ?? '';
 }
-
-/** A file's content as the host takes it. @param {File} file @returns {Promise<string>} */
-const base64Of = file => new Promise((resolve, reject) => {
-  const reader = new FileReader();
-  reader.onload = () => resolve(String(reader.result).split(',')[1] ?? '');
-  reader.onerror = () => reject(reader.error);
-  reader.readAsDataURL(file);
-});
 
 /**
  * Files that are only their content, one after the other.

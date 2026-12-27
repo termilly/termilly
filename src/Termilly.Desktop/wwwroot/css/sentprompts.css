@@ -6,6 +6,7 @@
 .cv-goes-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .cv-goes.problem .cv-goes-text { color: var(--danger); }
 .cv-goes label { display: inline-flex; gap: 6px; align-items: center; color: var(--text); }
+.cv-goes-files { font-family: inherit; }
 .cv-goes input { margin: 0; accent-color: var(--accent); }
 .cv-where.away { color: var(--accent); }
 .cv-sent { margin: 12px 0; border: 1px solid var(--border); border-radius: 8px; font-family: var(--ui-font); font-size: var(--body-size); }

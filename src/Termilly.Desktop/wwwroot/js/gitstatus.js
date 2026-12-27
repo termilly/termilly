@@ -14,8 +14,8 @@ import { remoteGit } from './remotehost.js';
 /**
  * A repository's state, as GitStatus.cs (or a server's shell, remotehost.js) reports it.
  * @typedef {{ root: string, branch?: string | null, detached?: boolean, upstream?: string | null, ahead?: number,
- *   behind?: number, changed?: number, lastCommit?: string | null, remote?: boolean, worktree?: boolean }} RepoState
- * worktree: its folder is a linked worktree of another repository.
+ *   behind?: number, changed?: number, untracked?: number, newFolders?: number, conflicted?: number, lastCommit?: string | null, remote?: boolean, worktree?: boolean }} RepoState
+ * changed: all its uncommitted files, of them untracked, newFolders (untracked, one each) and conflicted (not counted on a server); worktree: its folder is a linked worktree of another repository.
  */
 
 /**

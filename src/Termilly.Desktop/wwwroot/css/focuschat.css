@@ -7,6 +7,9 @@
 .focus-view { --focus-strip: calc(26px + var(--gap)); --focus-side: max(14px, calc((100% - var(--focus-col, 820px)) / 2)); }
 body:is([data-panels="joined"], [data-layout="minimal"]) :is(.focus-view, .nw-page) { --page: var(--border); }
 body:is([data-panels="joined"], [data-layout="minimal"]) .focus-view { --focus-strip: 34px; }
+/* A dark theme's surface is darker than its page: the prompt box is as much lighter than the page as the user's prompts
+   are. Solid, as the chat's lines go on under it. */
+:root[data-theme="dark"] .focus-view { --page-box: color-mix(in srgb, var(--text) 7%, var(--page)); }
 
 /* ---- The page ---- */
 

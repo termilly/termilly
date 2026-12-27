@@ -42,6 +42,17 @@ export const goesText = knows => (knows === KNOWS.conversation ? 'Opens a new ag
 /** @param {number} count */
 export const copyText = count => `Copy ${count} uncommitted file${count === 1 ? '' : 's'}`;
 
+/**
+ * The uncommitted files by kind, as the Git window tells them apart; empty for none.
+ * @param {{ changed?: number, untracked?: number, newFolders?: number, conflicted?: number }} repo changed: all of them;
+ *   newFolders: untracked ones, each counted once however many files it has
+ */
+export function kindsText({ changed = 0, untracked = 0, newFolders = 0, conflicted = 0 }) {
+  const kinds = [[changed - untracked - newFolders - conflicted, 'changed'], [untracked, 'untracked'],
+    [newFolders, `new folder${newFolders === 1 ? '' : 's'}`], [conflicted, 'in conflict']];
+  return kinds.filter(([count]) => Number(count) > 0).map(([count, kind]) => `${count} ${kind}`).join(', ');
+}
+
 /** The branch a new worktree starts from, as said. @param {string | null | undefined} branch */
 export const fromBranch = branch => branch || NO_BRANCH;
 

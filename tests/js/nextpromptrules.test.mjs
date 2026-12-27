@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 const js = '../../src/Termilly.Desktop/wwwroot/js/';
-const { nextOffered, knowsOf, KNOWS, AFTER, AFTER_ROWS, copyText, fromBranch, sentState, sentText, SENT, placesOf, ownLines, ownChat, withMergedNote, withoutMergedNote } = await import(`${js}nextpromptrules.js`);
+const { nextOffered, knowsOf, KNOWS, AFTER, AFTER_ROWS, copyText, kindsText, fromBranch, sentState, sentText, SENT, placesOf, ownLines, ownChat, withMergedNote, withoutMergedNote } = await import(`${js}nextpromptrules.js`);
 const { families, foldOf } = await import(`${js}workerrules.js`);
 const { starterOf } = await import(`${js}focusviewrules.js`);
 const { agentKind } = await import(`${js}agentkinds.js`);
@@ -37,6 +37,10 @@ test('every way After sending can be set has its row', () => {
   assert.deepEqual(AFTER_ROWS.map((/** @type {any} */ r) => r.value), [AFTER.stay, AFTER.keep, AFTER.go]);
   assert.equal(copyText(1), 'Copy 1 uncommitted file');
   assert.equal(copyText(3), 'Copy 3 uncommitted files');
+  assert.equal(kindsText({ changed: 50, untracked: 47, conflicted: 1 }), '2 changed, 47 untracked, 1 in conflict');
+  assert.equal(kindsText({ changed: 50, untracked: 50 }), '50 untracked');
+  assert.equal(kindsText({ changed: 3, newFolders: 2 }), '1 changed, 2 new folders');
+  assert.equal(kindsText({}), '');
   assert.equal(fromBranch(null), 'this commit');
 });
 

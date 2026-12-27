@@ -47,7 +47,15 @@ public sealed class GitStatusTests
 
         var s = GitStatus.Parse(@"D:\repo", output, "1a2b3c4 Add ports");
 
-        Assert.Equal(new GitState(@"D:\repo", "issue/37-git-ports", false, 3, 2, 1, "origin/issue/37-git-ports", "1a2b3c4 Add ports"), s);
+        Assert.Equal(new GitState(@"D:\repo", "issue/37-git-ports", false, 3, 2, 1, "origin/issue/37-git-ports", "1a2b3c4 Add ports", Untracked: 1), s);
+    }
+
+    [Fact]
+    public void Untracked_files_and_conflicts_are_counted_apart_too()
+    {
+        var s = GitStatus.Parse("/r", "# branch.head main\n1 .M N... 1 1 1 a b a.ts\nu UU N... 1 1 1 1 a b c b.ts\n? c.ts\n? d/\n", null);
+
+        Assert.Equal((4, 1, 1, 1), (s.Changed, s.Untracked, s.NewFolders, s.Conflicted));
     }
 
     [Fact]

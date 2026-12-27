@@ -20,9 +20,9 @@ const SPACES = /\s+/g;
 
 /**
  * @typedef {{ from: number, to: number }} Paste where a paste sits in the draft
- * @typedef {{ draft: string | null, pastes: Paste[], enteredAt: number, dispose: () => void }} TypedKeys
+ * @typedef {{ draft: string | null, pastes: Paste[], enteredAt: number, typedAt: number, dispose: () => void }} TypedKeys
  *   draft: what the keys since the last Enter spell, or null once a key made it unknown; pastes: where the pastes in
- *   it sit, in order; enteredAt: when Enter was last typed (ms since the epoch), 0 if never
+ *   it sit, in order; enteredAt: when Enter was last typed (ms since the epoch), 0 if never; typedAt: the same for any key
  */
 
 /**
@@ -35,9 +35,10 @@ const SPACES = /\s+/g;
  */
 export function followKeys(term, now, isReply) {
   /** @type {TypedKeys} */
-  const keys = { draft: '', pastes: [], enteredAt: 0, dispose: () => listener.dispose() };
+  const keys = { draft: '', pastes: [], enteredAt: 0, typedAt: 0, dispose: () => listener.dispose() };
   const listener = term.onData((/** @type {string} */ data) => {
     if (isReply(data)) return;
+    keys.typedAt = now();
     if (data === ENTER) {
       forgetDraft(keys);
       keys.enteredAt = now();
