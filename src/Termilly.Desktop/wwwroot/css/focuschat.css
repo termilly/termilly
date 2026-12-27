@@ -5,7 +5,7 @@
    Layout › Page colour, js/panelgaps.js; always in Minimal). The strip's height is what the chat takes over while the lists show in its place. */
 :is(.focus-view, .nw-page) { --page: var(--bg); --page-box: var(--surface); }
 .focus-view { --focus-strip: calc(26px + var(--gap)); --focus-side: max(14px, calc((100% - var(--focus-col, 820px)) / 2)); }
-body:is([data-page-color="lines"], [data-layout="minimal"]) :is(.focus-view, .nw-page) { --page: var(--border); }
+:is(:root[data-page-color="lines"], body[data-layout="minimal"]) :is(.focus-view, .nw-page) { --page: var(--border); }
 body:is([data-panels="joined"], [data-layout="minimal"]) .focus-view { --focus-strip: 34px; }
 
 /* ---- The page ---- */

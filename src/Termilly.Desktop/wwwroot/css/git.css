@@ -36,6 +36,13 @@
 .git-win > .set-head > .gw-refresh { opacity: 1; }
 .git-win > .set-head > .gw-refresh svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
 .git-win > .set-head > .gw-actions { gap: 4px; }
+/* The name, its menu's arrow and the repository: one title, which opens the menu and is dragged. On a workspace's page
+   all stand in one line (the window's: css/gitpage.css). */
+.gw-names { display: contents; }
+.git-win > .set-head .gw-title { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.gw-repo { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tool-pane .gw-repo { color: var(--muted); font-size: var(--body-size); font-weight: var(--weight-text); }
+.gw-repo:empty { display: none; }
 .gw-branch { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: var(--muted); font-size: var(--body-size); white-space: nowrap; }
 .gw-branch-name { overflow: hidden; text-overflow: clip; }
 .gw-ab { flex: none; color: var(--attention); font: var(--weight-text) 11px var(--mono); }

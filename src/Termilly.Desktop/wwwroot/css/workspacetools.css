@@ -6,27 +6,17 @@
 /* The terminals keep their size behind it, so going back to one draws nothing again. */
 .tool-over.tool-front > :not(.tool-pane) { visibility: hidden; }
 
-/* ---- The page: as a chat's (css/focuschat.css) ---- */
+/* ---- The page: its colours are css/pagelook.css ---- */
 
 .tool-pane {
-  --page: var(--bg);
-  --page-box: var(--surface);
   --tool-side: max(14px, calc((100% - var(--focus-col, 820px)) / 2));
 }
 /* Over a see-through window or a picture the panes' tint stays (css/backgrounds.css). */
 :root:not([data-see-through], [data-backdrop]) .tool-pane { background: var(--page); }
-body:is([data-page-color="lines"], [data-layout="minimal"]) .tool-pane { --page: var(--border); }
 .tool-pane[data-wide="full"] { --tool-side: 14px; }
 /* In Focus nothing is beside it to tell it from: no frame. */
 .tool-over > .tool-pane { border-color: transparent; box-shadow: none; }
 body .tool-over > .tool-pane.pane::after { content: none; }
-.tool-pane > * {
-  --surface: var(--page);
-  --raised: var(--chip);
-  --header: var(--page);
-  --border-strong: color-mix(in srgb, var(--text) 17%, var(--page));
-  --border: var(--border-strong);
-}
 /* A tool fills its page: not docked, nor a window. */
 .tool-pane > :is(.notepad-panel, .git-win, .tool-rest) {
   position: static;
@@ -53,11 +43,6 @@ body .tool-over > .tool-pane.pane::after { content: none; }
 .tool-width { display: none; }
 .tool-pane[data-wide="column"] .tool-width.to-full, .tool-pane[data-wide="full"] .tool-width.to-column { display: inline-flex; opacity: 1; }
 .tool-width svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
-
-/* The prompt box's look, for a commit message and a new task. */
-.tool-pane :is(.gw-commitbox, .td-addbar) { border: 1px solid var(--border-strong); border-radius: 12px; background: var(--page-box); }
-.tool-pane :is(.gw-commitbox, .td-addbar):focus-within { border-color: color-mix(in srgb, var(--text) 35%, var(--page-box)); }
-.tool-pane :is(.gw-commit-msg, .td-add) { padding-inline: 2px; border: 0; outline: none; background: none; box-shadow: none; }
 
 /* ---- To do ---- */
 

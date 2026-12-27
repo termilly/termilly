@@ -54,12 +54,13 @@ export const layer = document.createElement('div');
 layer.className = 'modal-layer settings-layer changes-layer git-layer';
 layer.hidden = true;
 layer.innerHTML = `
-  <div class="settings changes-win git-win" role="dialog" aria-modal="true" aria-labelledby="gw-title">
+  <div class="settings changes-win git-win" role="dialog" aria-modal="true" aria-labelledby="gw-word gw-repo">
     <div class="set-head">
       <span class="title-icon gw-icon"></span>
-      <h2 id="gw-title">${GIT_TITLE}</h2>${menuButtonHtml('Git menu')}
-      <span class="cw-sub gw-repo"></span>
-      <span class="gw-branch"></span>
+      <div class="gw-names">
+        <h2 id="gw-title" class="gw-title"><span class="gw-word" id="gw-word">${GIT_TITLE}</span>${menuButtonHtml('Git menu')}<span class="gw-repo" id="gw-repo"></span></h2>
+        <span class="gw-branch"></span>
+      </div>
       <span class="spacer"></span>
       <span class="gw-actions"></span>
       ${WIDTH_HTML}
@@ -185,7 +186,7 @@ export const frame = ownWindow({
 export const isOpen = frame.isOpen;
 
 /**
- * What the title bar says after Git, as Schedules says its count: the repository's name, or what it shows without
+ * What the title bar says: the repository's name (after Git on a workspace's page), or what it shows without
  * one; the window's own title (the taskbar's) starts with it.
  * @param {string} text
  */

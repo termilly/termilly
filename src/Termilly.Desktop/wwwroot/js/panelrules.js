@@ -14,7 +14,7 @@ export const PANELS_JOINED = 'joined';
 export const panelsOf = look => (look.panelGaps === false ? PANELS_JOINED : undefined);
 
 /**
- * What the body's data-page-color says: the lines' colour behind a page with no terminals on it, or nothing for the
+ * What the root's data-page-color says: the lines' colour behind a page with no terminals on it, or nothing for the
  * window's.
  * @param {{ pageColor?: string }} look the interface settings
  */

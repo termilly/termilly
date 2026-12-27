@@ -5,8 +5,8 @@
 .ew-page { display: flex; flex: 1; min-width: 0; overflow: auto; }
 /* Settings › Appearance › Layout › Page colour on Lines (js/panelgaps.js). Not over a see-through window or a picture. With
    gaps it has a terminal's corners. */
-:root:not([data-see-through], [data-backdrop]) body[data-page-color="lines"]:not([data-layout="minimal"]) :is(.ws-layer > .ew-page, .nw-page) { background: var(--border); }
-body[data-page-color="lines"]:not([data-panels="joined"], [data-layout="minimal"]) :is(.ws-layer > .ew-page, .nw-page) { border-radius: var(--radius); }
+:root[data-page-color="lines"]:not([data-see-through], [data-backdrop]) body:not([data-layout="minimal"]) :is(.ws-layer > .ew-page, .nw-page) { background: var(--border); }
+:root[data-page-color="lines"] body:not([data-panels="joined"], [data-layout="minimal"]) :is(.ws-layer > .ew-page, .nw-page) { border-radius: var(--radius); }
 .ew-body { width: 100%; max-width: 640px; margin: auto; padding: 48px 24px; }
 .ew-title { margin: 0; color: var(--text); font-size: 16px; font-weight: var(--weight-strong); }
 .ew-sub { margin: 2px 0 0; color: var(--muted); font-size: var(--title-size); overflow-wrap: anywhere; }

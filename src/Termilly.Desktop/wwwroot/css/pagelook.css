@@ -1,0 +1,23 @@
+/* The page look: a team run's page, the Git window, and Git, To do and Notepad pages in a workspace are drawn on the
+   empty workspace's page, with no boxes or lines of their own. This gives them its colours; each one's stylesheet has the
+   rest. A Git window on a workspace's page (js/workspacetools.js) takes them from that page. */
+
+:is(.tool-pane, .team-page, .modal-layer > .git-win, .detached-window > .git-win) { --page: var(--bg); --page-box: var(--surface); }
+/* Settings › Appearance › Layout › Page colour on Lines (js/panelgaps.js); always in Minimal. */
+:is(:root[data-page-color="lines"], body[data-layout="minimal"]) :is(.tool-pane, .team-page, .modal-layer > .git-win, .detached-window > .git-win) { --page: var(--border); }
+/* On what's inside, so the box for typing keeps the surface's own colour. */
+:is(.tool-pane, .team-page, .modal-layer > .git-win, .detached-window > .git-win) > * {
+  --surface: var(--page);
+  --raised: var(--chip);
+  --header: var(--page);
+  --border-strong: color-mix(in srgb, var(--text) 17%, var(--page));
+  --border: var(--border-strong);
+}
+
+/* The prompt box's look, for a commit message, a new task, a run's goal and what its plan asks. */
+:is(.tool-pane .td-addbar, .git-win .gw-commitbox, .team-page :is(.tm-composer, .tm-plan-foot)) { border: 1px solid var(--border-strong); border-radius: 12px; background: var(--page-box); }
+:is(.tool-pane .td-addbar, .git-win .gw-commitbox, .team-page :is(.tm-composer, .tm-plan-foot)):focus-within { border-color: color-mix(in srgb, var(--text) 35%, var(--page-box)); }
+:is(.tool-pane .td-add, .git-win .gw-commit-msg) { padding-inline: 2px; border: 0; outline: none; background: none; box-shadow: none; }
+
+/* A small heading that folds what's under it, or counts it. */
+.page-cap { color: var(--muted); font-size: var(--detail-size); font-weight: var(--weight-text); letter-spacing: 0.04em; text-transform: uppercase; }
