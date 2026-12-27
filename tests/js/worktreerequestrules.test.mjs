@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-const { PUBLISH, publishWarning, publishChoices, foldCommits, requestLine, requestActions, REQUEST_DO, requestJob, pushedStep, openedStep, targetOf, originBranchesOf } =
+const { PUBLISH, publishWarning, publishChoices, foldCommits, requestLine, requestActions, REQUEST_DO, requestJob, pushedStep, openedStep, targetOf, originBranchesOf, intoChoices } =
   await import('../../src/Termilly.Desktop/wwwroot/js/worktreerequestrules.js');
 
 const commit = (/** @type {number} */ i) => ({ hash: `h${i}`, subject: `s${i}` });
@@ -63,4 +63,10 @@ test('where a request goes: the base when origin has it, else GitHub’s default
     { name: 'main', ref: 'refs/heads/main', remote: false }, { name: 'origin/develop', ref: 'refs/remotes/origin/develop', remote: true },
     { name: 'upstream/x', ref: 'refs/remotes/upstream/x', remote: true }, { name: 'origin/HEAD', ref: 'refs/remotes/origin/HEAD', remote: true },
   ]), ['develop']);
+});
+
+test('the branches a request can go into: origin’s, not its own, and always the one it starts with', () => {
+  const at = { into: 'develop', branch: 'agent/x' };
+  assert.deepEqual(intoChoices(['main', 'agent/x', 'develop'], at), ['main', 'develop']);
+  assert.deepEqual(intoChoices([], at), ['develop']);
 });

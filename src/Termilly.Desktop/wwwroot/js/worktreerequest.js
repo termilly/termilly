@@ -13,7 +13,7 @@ import { find, field, showError } from './dom.js';
 import { showToast } from './toasts.js';
 import { askOn } from './gitwindowstate.js';
 import { gitHubOf, askGitHub, whyNoGitHub } from './github.js';
-import { PUBLISH, publishWarning, publishChoices, foldCommits, pushedStep, openedStep, targetOf, originBranchesOf } from './worktreerequestrules.js';
+import { PUBLISH, publishWarning, publishChoices, foldCommits, pushedStep, openedStep, targetOf, originBranchesOf, intoChoices } from './worktreerequestrules.js';
 import { count } from './worktreedonerules.js';
 
 /** @typedef {import('./worktreedonerules.js').Work} Work */
@@ -75,7 +75,7 @@ const waysHtml = (choices, warning) => (choices.length ? `<div class="wt-req-way
 
 /**
  * The dialog's inside.
- * @param {{ wt: Worktree, work: Work, pushOnly: boolean, isPublic: boolean, into: string, title: string, body: string, commits: Commit[],
+ * @param {{ wt: Worktree, work: Work, pushOnly: boolean, isPublic: boolean, into: string, targets: string[], title: string, body: string, commits: Commit[],
  *   choices: { value: string, title: string, small: string }[], warning: string }} v
  */
 function dialogHtml(v) {
@@ -85,7 +85,8 @@ function dialogHtml(v) {
     <label class="dialog-field">Description<textarea class="field" name="${FIELD.body}" rows="5">${escapeHtml(v.body)}</textarea></label>`;
   return `<h3>${v.pushOnly ? `Push ${escapeHtml(v.wt.branch)}` : 'Open a pull request'}</h3>
     <p class="dialog-sub">${where}${v.isPublic ? ', <span class="gw-warn">a public repository</span>' : ''}</p>
-    ${v.pushOnly ? '' : `<label class="dialog-field">Into<input class="field" name="${FIELD.into}" value="${escapeHtml(v.into)}" spellcheck="false"></label>`}
+    ${v.pushOnly ? '' : `<label class="dialog-field" data-no-enter>Into<select class="field" name="${FIELD.into}" aria-label="Into">${v.targets.map(name =>
+    `<option${name === v.into ? ' selected' : ''}>${escapeHtml(name)}</option>`).join('')}</select></label>`}
     ${ways}${request}
     <div class="dialog-field">${count(v.commits.length, 'commit')}</div><div ${LIST}>${listHtml(v.commits, { all: false, filter: '' })}</div>
     ${v.pushOnly ? '' : `<label class="dialog-check"><input type="checkbox" name="${FIELD.draft}"${state.settings.agents.draftPullRequests ? ' checked' : ''}> Draft</label>`}
@@ -117,7 +118,7 @@ async function lookUp(tab, wt, work, pushOnly) {
   const summary = (tab.agent?.message ?? tab.agentReply?.text ?? '').trim().slice(0, MOST_BODY);
   return {
     github, publish, view: {
-      wt, work, pushOnly, isPublic: !!github.isPublic, into, commits, body: summary,
+      wt, work, pushOnly, isPublic: !!github.isPublic, into, targets: intoChoices(onOrigin, { into, branch: wt.branch }), commits, body: summary,
       title: commits.length === 1 ? commits[0].subject : tabTitle(tab),
       choices: asItIs ? [] : publishChoices(publish, pushOnly), warning: asItIs ? '' : publishWarning(publish, pushOnly),
     }, asItIs,
@@ -183,7 +184,7 @@ export async function openRequest(tab, wt, work, doc, { pushOnly, failed = messa
 }
 
 /**
- * Another target typed: what pushing would publish onto it, counted again, and the ways out with it. Until that's
+ * Another target picked: what pushing would publish onto it, counted again, and the ways out with it. Until that's
  * known, Push waits.
  * @param {HTMLElement} dialog
  * @param {Worktree} wt
@@ -193,7 +194,7 @@ export async function openRequest(tab, wt, work, doc, { pushOnly, failed = messa
 async function retarget(dialog, wt, publish, pushOnly) {
   const ok = /** @type {HTMLButtonElement} */ (find(dialog, '[data-ok]'));
   const into = field(dialog, `[name=${FIELD.into}]`).value.trim();
-  // Typed on meanwhile: only the last target's count counts.
+  // Another picked meanwhile: only the last target's count counts.
   const asked = (lookups.get(dialog) ?? 0) + 1;
   lookups.set(dialog, asked);
   ok.disabled = true;
@@ -238,7 +239,7 @@ function submitter(dialog, close, { wt, publish, pushOnly, asItIs, doc }) {
         await push(wt, way, { ...publish, into });
         pushed = true;
         // Pushed: what went and where stay as they are for the request, tried again or not.
-        for (const input of dialog.querySelectorAll(`[name=${FIELD.into}], [name=${FIELD.way}]`)) /** @type {HTMLInputElement} */ (input).disabled = true;
+        for (const input of dialog.querySelectorAll(`[name=${FIELD.into}], [name=${FIELD.into}] + .dropdown, [name=${FIELD.way}]`)) /** @type {HTMLInputElement} */ (input).disabled = true;
         step(pushedStep(way === PUBLISH.only ? publish.agentCommits : publish.total));
       }
       if (pushOnly) {
