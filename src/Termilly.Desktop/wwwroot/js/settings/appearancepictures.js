@@ -7,9 +7,10 @@
 // accent's, tick the accent's check mark.
 
 import { SETTING_VALUES } from '../constants.js';
+import { APP_LOGO } from '../applogo.js';
 import { pictureSeg } from './controls.js';
 
-const { layout, paneNames, menuPick, tabMark, minimalButtons, toolbarStyle, toolbarForm, focusChatWidth, focusChatSides, fileIcons, sidebarMark, workspaceMark, cursorStyle } = SETTING_VALUES;
+const { layout, paneNames, menuPick, tabMark, minimalButtons, toolbarStyle, toolbarForm, workspaceLogo, focusChatWidth, focusChatSides, fileIcons, sidebarMark, workspaceMark, cursorStyle } = SETTING_VALUES;
 
 /** The terminal's output, beside the sidebar and on its own. */
 const OUTPUT_BESIDE = '<path d="M30 14h34v2h-34zM30 20h24v2h-24zM30 26h30v2h-30zM30 32h18v2h-18z"/>';
@@ -158,6 +159,17 @@ export const TOOLBAR_FORM_PICK = Object.freeze({
   description: 'What a click on the logo opens, with Workspace icon.',
   options: /** @type {Array<[string, string]>} */ ([[toolbarForm.bar, 'Bar'], [toolbarForm.tiles, 'Tiles'], [toolbarForm.drawer, 'Drawer'], [toolbarForm.panel, 'Panel']]),
 });
+
+/** The colours of the logo in the Workspaces bar: its name, what it does, and its choices. */
+export const WORKSPACE_LOGO_PICK = Object.freeze({
+  key: 'interface.workspaceLogo', label: 'Workspace logo', needs: TOOLBAR_FORM_PICK.needs,
+  description: 'The logo in the Workspaces bar: as drawn, or in the theme’s colours.',
+  options: /** @type {Array<[string, string]>} */ ([[workspaceLogo.original, 'As drawn'], [workspaceLogo.accent, 'Accent'], [workspaceLogo.text, 'Text'],
+    [workspaceLogo.muted, 'Muted'], [workspaceLogo.raisedAccent, 'Accent letters'], [workspaceLogo.raisedText, 'Text letters']]),
+});
+/** That choice, bound to its setting: the logo in each of its colours (css/titlebarhover.css), named when pointed at. */
+export const workspaceLogoChoice = () => `<span class="seg" data-icon-choice data-setting="${WORKSPACE_LOGO_PICK.key}">${WORKSPACE_LOGO_PICK.options.map(([value, label]) =>
+  `<button class="logo-choice" data-value="${value}" data-workspace-logo="${value}" title="${label}" aria-label="${label}">${APP_LOGO}</button>`).join('')}</span>`;
 
 /** How wide a chat is in Focus: its name, what it does, and its choices. */
 export const FOCUS_WIDTH_PICK = Object.freeze({

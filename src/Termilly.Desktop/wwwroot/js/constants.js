@@ -1233,6 +1233,16 @@ export const SETTING_VALUES = Object.freeze({
     default: 'bar',
     all: Object.freeze(['bar', 'tiles', 'drawer', 'panel']),
   }),
+  workspaceLogo: Object.freeze({
+    original: 'original',
+    accent: 'accent',
+    text: 'text',
+    muted: 'muted',
+    raisedAccent: 'raised-accent',
+    raisedText: 'raised-text',
+    default: 'original',
+    all: Object.freeze(['original', 'accent', 'text', 'muted', 'raised-accent', 'raised-text']),
+  }),
   focusChatWidth: Object.freeze({
     narrow: 'narrow',
     normal: 'normal',

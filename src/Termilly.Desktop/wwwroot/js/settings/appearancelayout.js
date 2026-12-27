@@ -5,7 +5,7 @@
 import { sys, SYSTEM_NAME } from '../host.js';
 import { ICONS } from '../ui.js';
 import { row, toggle, group, seg } from './controls.js';
-import { pictureChoice, LAYOUT_OPTIONS, TOOLBAR_STYLE_PICK, TOOLBAR_FORM_PICK, FOCUS_WIDTH_PICK, FOCUS_SIDES_PICK } from './appearancepictures.js';
+import { pictureChoice, LAYOUT_OPTIONS, TOOLBAR_STYLE_PICK, TOOLBAR_FORM_PICK, WORKSPACE_LOGO_PICK, workspaceLogoChoice, FOCUS_WIDTH_PICK, FOCUS_SIDES_PICK } from './appearancepictures.js';
 import { LOOK_SWITCH, LOOK_PICK, lookToggle } from './sidebarlook.js';
 import { SECTION } from './page.js';
 import { SETTING_VALUES } from '../constants.js';
@@ -38,6 +38,8 @@ const LAYOUT = {
       { stack: true, needs: TOOLBAR_STYLE_PICK.needs, keywords: 'title bar toolbar floating full width workspace icon logo hide hover dock' })
     + row(TOOLBAR_FORM_PICK.label, TOOLBAR_FORM_PICK.description, pictureChoice(TOOLBAR_FORM_PICK.key, TOOLBAR_FORM_PICK.options),
       { stack: true, needs: TOOLBAR_FORM_PICK.needs, keywords: 'title bar toolbar workspace icon logo bar tiles grid drawer panel list names shortcuts menu' })
+    + row(WORKSPACE_LOGO_PICK.label, WORKSPACE_LOGO_PICK.description, workspaceLogoChoice(),
+      { needs: WORKSPACE_LOGO_PICK.needs, keywords: 'termilly logo icon workspaces sidebar colour color square letters accent style' })
     + row(FOCUS_WIDTH_PICK.label, FOCUS_WIDTH_PICK.description, seg(FOCUS_WIDTH_PICK.key, FOCUS_WIDTH_PICK.options),
       { keywords: 'focus chat width narrow normal wide column text line length middle center agent' })
     + row(FOCUS_SIDES_PICK.label, FOCUS_SIDES_PICK.description, seg(FOCUS_SIDES_PICK.key, FOCUS_SIDES_PICK.options),

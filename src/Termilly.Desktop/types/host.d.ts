@@ -125,6 +125,8 @@ interface InterfaceSettings {
   toolbarStyle: string;
   /** What the logo opens it as, with  (). */
   toolbarForm: string;
+  /** The colours of that logo, in the sidebar only (). */
+  workspaceLogo: string;
   /** How wide a chat is in Focus (). */
   focusChatWidth: string;
   /** What stands left and right of a chat in Focus (). */

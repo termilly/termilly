@@ -3,8 +3,10 @@
 // status bar's own (js/applogo.js), is first in the Workspaces bar, or on top of the icon rail while the sidebar is
 // closed; the title bar opens from it (js/titlebarhover.js), as a bar under it or in another form (js/toolbarform.js), and
 // the panel, which covers it, has one of its own in the same place. It shows only in that style (css/titlebarhover.css).
+// Its colours are the user's pick (interface.workspaceLogo), which the app's other logos don't follow.
 
-import { state } from './store.js';
+import { state, on, EVENTS } from './store.js';
+import { SETTING_VALUES } from './constants.js';
 import { APP_LOGO } from './applogo.js';
 import { openToolbarMenu } from './toolbarmenu.js';
 import { placeOf } from './toolbarform.js';
@@ -36,6 +38,13 @@ const icons = Object.freeze({
   open: build(head, SHOW), rail: build(find(document, `#sidebar ${SIDE_RAIL}`), SHOW), panel: build(byId(TITLEBAR_ID), 'Hide the toolbar'),
 });
 const all = Object.freeze(Object.values(icons));
+
+/** Says on each, not on the page, which colours it has (css/titlebarhover.css). */
+function colour() {
+  for (const icon of all) icon.dataset.workspaceLogo = state.settings.interface.workspaceLogo ?? SETTING_VALUES.workspaceLogo.default;
+}
+colour();
+on(EVENTS.settings, colour);
 
 /** The one in sight in the sidebar. */
 const shown = () => (state.sidebar.open ? icons.open : icons.rail);

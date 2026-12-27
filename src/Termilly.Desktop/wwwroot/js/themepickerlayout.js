@@ -10,7 +10,7 @@ import { syncZoomSteps } from './zoomsteps.js';
 import { brightnessSlider, weightSlider } from './textsliders.js';
 import { syncBound, greyByNeeds, boundClick } from './settings/bound.js';
 import { toggle, seg } from './settings/controls.js';
-import { TOOLBAR_STYLE_PICK, TOOLBAR_FORM_PICK, FOCUS_WIDTH_PICK, FOCUS_SIDES_PICK } from './settings/appearancepictures.js';
+import { TOOLBAR_STYLE_PICK, TOOLBAR_FORM_PICK, WORKSPACE_LOGO_PICK, workspaceLogoChoice, FOCUS_WIDTH_PICK, FOCUS_SIDES_PICK } from './settings/appearancepictures.js';
 import { SECTION } from './settings/page.js';
 import { find } from './dom.js';
 
@@ -36,6 +36,7 @@ const HTML = `<div class="thp-bg">
   ${optionHtml({ label: 'Hide the title bar', description: 'Search, the toolbar and the window buttons show when the mouse is at the top edge.', control: toggle('interface.hideTitleBar') })}
   ${optionHtml({ label: TOOLBAR_STYLE_PICK.label, description: TOOLBAR_STYLE_PICK.description, control: seg(TOOLBAR_STYLE_PICK.key, TOOLBAR_STYLE_PICK.options), needs: TOOLBAR_STYLE_PICK.needs })}
   ${optionHtml({ label: TOOLBAR_FORM_PICK.label, description: TOOLBAR_FORM_PICK.description, control: seg(TOOLBAR_FORM_PICK.key, TOOLBAR_FORM_PICK.options), needs: TOOLBAR_FORM_PICK.needs })}
+  ${optionHtml({ label: WORKSPACE_LOGO_PICK.label, description: WORKSPACE_LOGO_PICK.description, control: workspaceLogoChoice(), needs: WORKSPACE_LOGO_PICK.needs })}
   ${optionHtml({ label: FOCUS_WIDTH_PICK.label, description: FOCUS_WIDTH_PICK.description, control: seg(FOCUS_WIDTH_PICK.key, FOCUS_WIDTH_PICK.options) })}
   ${optionHtml({ label: FOCUS_SIDES_PICK.label, description: FOCUS_SIDES_PICK.description, control: seg(FOCUS_SIDES_PICK.key, FOCUS_SIDES_PICK.options) })}
   <h4 class="thp-group">Panels</h4>

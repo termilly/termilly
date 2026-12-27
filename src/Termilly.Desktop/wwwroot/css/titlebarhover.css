@@ -50,6 +50,16 @@ body[data-fitted-bar] .titlebar-grip { display: grid; flex: none; place-items: c
 body[data-toolbar-style="icon"] .titlebar-icon { display: grid; }
 .titlebar-icon:is(:hover, [aria-expanded="true"]) { background: var(--hover); }
 .titlebar-icon svg { width: 14px; height: 14px; stroke: none; }
+/* Its colours, by Settings › Appearance › Layout, there and on its choices: the square's and the letters'. */
+[data-workspace-logo="accent"] .logo-square { fill: var(--accent); }
+[data-workspace-logo="text"] .logo-square { fill: var(--text); }
+[data-workspace-logo="muted"] .logo-square { fill: var(--muted); }
+:is([data-workspace-logo="accent"], [data-workspace-logo="text"], [data-workspace-logo="muted"]) .logo-letters { fill: var(--bg); }
+:is([data-workspace-logo="raised-accent"], [data-workspace-logo="raised-text"]) .logo-square { fill: var(--border-strong); }
+[data-workspace-logo="raised-accent"] .logo-letters { fill: var(--accent); }
+[data-workspace-logo="raised-text"] .logo-letters { fill: var(--text); }
+.seg[data-icon-choice] .logo-choice { display: grid; padding: 0; width: 26px; height: 26px; place-items: center; }
+.logo-choice .logo { width: 14px; height: 14px; stroke: none; }
 .titlebar-icon.needs::after { content: ""; position: absolute; top: 2px; right: 2px; width: 6px; height: 6px; border-radius: 50%; background: var(--attention); }
 /* On whole pixels in the 29px bar, its left edge where the heading's was. */
 .side-head > .titlebar-icon { align-self: flex-start; margin: 2px 3px 0 -5px; }

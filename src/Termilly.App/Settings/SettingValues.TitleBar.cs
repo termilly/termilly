@@ -29,4 +29,21 @@ internal static partial class SettingValues
         public const string Default = Bar;
         public static readonly IReadOnlyList<string> All = [Bar, Tiles, Drawer, Panel];
     }
+
+    /// <summary>
+    /// The colours of the logo in the Workspaces bar, and of no other (js/titlebaricon.js, css/titlebarhover.css): as
+    /// it's drawn, or two of the theme's, the first filling its square, the second its letters.
+    /// </summary>
+    public static class WorkspaceLogo
+    {
+        /// <summary>The logo's own colours: white letters on a near-black square.</summary>
+        public const string Original = "original";
+        public const string Accent = "accent";
+        public const string Text = "text";
+        public const string Muted = "muted";
+        public const string RaisedAccent = "raised-accent";
+        public const string RaisedText = "raised-text";
+        public const string Default = Original;
+        public static readonly IReadOnlyList<string> All = [Original, Accent, Text, Muted, RaisedAccent, RaisedText];
+    }
 }
