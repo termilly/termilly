@@ -18,7 +18,7 @@ import { WORKTREE_ITEM, worktreeRowHtml, worktreeHtml } from './gitcleanup.js';
 import { historyRowHtml } from './githistory.js';
 import { checkDotHtml } from './gitchecks.js';
 import { gw, ui, ask, repoNow, GIT_TAB } from './gitwindowstate.js';
-import { els, isOpen, useRight, showNothing, ROW, SIDE, CHEVRON, CONFLICT_LABEL } from './gitwindowparts.js';
+import { els, isOpen, useRight, showNothing, ROW, SIDE, CHEVRON, CONFLICT_LABEL, placeDetail, unfoldDetail } from './gitwindowparts.js';
 import { issueContext } from './gitcontexts.js';
 import { showFile } from './gitdiffview.js';
 import { showCommit, showBranch } from './gitdetails.js';
@@ -104,9 +104,11 @@ export function renderList() {
   gw.items = rows;
   if (!rows.length) {
     listEl.innerHTML = `<div class="gw-empty">${empty}</div>`;
+    placeDetail();
     return;
   }
   listEl.innerHTML = rows.map((item, i) => rowHtml(item, i)).join('');
+  placeDetail();
   markCursor();
 }
 
@@ -250,6 +252,7 @@ function listRow(item) {
 export function openItem(i) {
   const item = gw.items[i];
   if (!item) return;
+  unfoldDetail();
   gw.cursor = i;
   if (listRow(item)) return;
   if (item.kind === WORKTREE_ITEM) {

@@ -15,6 +15,8 @@ export const LEAVING_LAYER = 'leaving';
 export const PAGE_IN_FRONT = 'page-in-front';
 /** The class of a pane laid out under another one: a tab group's or Focus's not on screen. */
 export const TAB_HIDDEN = 'tab-hidden';
+/** The class of the pane of Git, To do or a Notepad page in a workspace (js/workspacetools.js). */
+export const TOOL_PANE = 'tool-pane';
 /** The role of a strip of tabs over panes that share a place. */
 export const TAB_LIST = 'tablist';
 

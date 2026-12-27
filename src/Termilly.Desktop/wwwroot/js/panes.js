@@ -26,13 +26,14 @@ import { followGpu } from './gpu.js';
 import { openingView } from './agentview.js';
 import { closedAgentSessionOf } from './agentsession.js';
 import { savedWorktreeOf } from './worksinrules.js';
-import { WS_LAYER, ACTIVE_LAYER, PAGE_IN_FRONT, TAB_HIDDEN, TAB_LIST, bringToFront, stopLeaving } from './workspacelayer.js';
+import { WS_LAYER, ACTIVE_LAYER, PAGE_IN_FRONT, TAB_HIDDEN, TAB_LIST, TOOL_PANE, bringToFront, stopLeaving } from './workspacelayer.js';
 import { animatesSwitch } from './workspaceswitch.js';
 import { moveLayout, finishMoves } from './layoutmotion.js';
 import { leavingOf } from './terminalleaving.js';
 import { isFocusView, WORKSPACE_VIEW } from './workspaceview.js';
 import { focusLayer, showInFocus } from './focuslayer.js';
 import { backFrom } from './focusviewrules.js';
+import { frontTool, toolCovers, toolsFill } from './workspacetoolrules.js';
 
 /** A pane's drop zones: beside it on a side, in it as a tab (center), or out into a window of its own. */
 const ZONE = Object.freeze({ left: 'left', right: 'right', top: 'top', bottom: 'bottom', center: 'center', window: 'window' });
@@ -149,6 +150,18 @@ on(EVENTS.showTab, tab => focusTab(tab));
 // A dialog closed: the focus goes back where it was.
 on(EVENTS.dialogClosed, () => restoreFocus());
 
+/**
+ * What stands in a workspace beside its terminals, or in their place (js/workspacetools.js: Git, To do, Notepad pages).
+ * around: a workspace's content with them (null: it has no terminals); shown: it's on screen; focus: the keyboard goes to
+ * the one in front; leave: the user went to a terminal; back: the user is in that one again.
+ * @typedef {{ around: (ws: Workspace, content: HTMLElement | null, split: typeof splitElement) => HTMLElement | null,
+ *   shown: (ws: Workspace) => void, focus: (ws: Workspace) => void, leave: (ws: Workspace) => void, back: (ws: Workspace, key: string) => void }} ToolPlaces
+ */
+/** @type {ToolPlaces} */
+let tools = { around: (_, content) => content, shown() {}, focus() {}, leave() {}, back() {} };
+/** @param {ToolPlaces} places */
+export const setToolPlaces = places => { tools = places; };
+
 const container = byId(WORKSPACE_ID);
 /**
  * Draws a workspace with no terminals into its layer: js/emptyworkspace.js registers its page (it opens terminals, so
@@ -183,8 +196,8 @@ export const focusedTab = () => {
   return ws ? state.tabs.get(/** @type {string} */ (ws.focusId)) ?? null : null;
 };
 
-/** Whether a page covers the active workspace: its focused terminal is out of sight then. */
-export const isCovered = () => !!front;
+/** Whether a page covers the active workspace, or Git, To do or a Notepad page stands in place of its terminals: its focused terminal is out of sight then. */
+export const isCovered = () => !!front || toolCovers(activeWs());
 
 /** @param {Workspace} ws */
 function layerOf(ws) {
@@ -403,12 +416,20 @@ export function closeTab(tab, wholeWorkspace = false) {
   moveLayout(layerOf(ws), () => renderWorkspace(ws), leaving?.wait);
   leaving?.play(() => disposeView(tab));
   rescroll(scrolled);
-  if (ws.id === state.activeId) {
-    const next = state.tabs.get(/** @type {string} */ (ws.focusId));
-    if (next) focusTab(next); else restoreFocus();
-  }
+  focusNext(ws);
   emit(EVENTS.workspaces);
   persist();
+}
+
+/**
+ * A terminal went from its workspace: the one that takes its place gets the focus, unless the user is in Git, To do or a
+ * Notepad page there.
+ * @param {Workspace} ws
+ */
+function focusNext(ws) {
+  if (ws.id !== state.activeId) return;
+  const next = state.tabs.get(ws.focusId ?? '');
+  if (next && !frontTool(ws)) focusTab(next); else restoreFocus();
 }
 
 /**
@@ -647,10 +668,7 @@ export function setAsideTab(tab) {
   tab.peeked = undefined;
   if (ws.focusId === tab.id) ws.focusId = startedIt(ws, tab) ?? tabsOf(ws).find(t => !isAway(t))?.id ?? null;
   moveLayout(layerOf(ws), () => renderWorkspace(ws));
-  if (ws.id === state.activeId) {
-    const next = state.tabs.get(/** @type {string} */ (ws.focusId));
-    if (next) focusTab(next); else restoreFocus();
-  }
+  focusNext(ws);
   restAside(tab);
   emit(EVENTS.tab, tab);
   emit(EVENTS.workspaces);
@@ -714,17 +732,21 @@ export function setWorkspaceView(ws, view) {
   renderWorkspace(ws);
   emit(EVENTS.workspaces);
   persist();
-  if (ws.id !== state.activeId) return;
-  const tab = state.tabs.get(ws.focusId ?? '');
-  if (tab) focusTab(tab); else restoreFocus();
+  focusNext(ws);
 }
 
 /**
  * In Focus, back to what was shown after a terminal opened that the user didn't open: it waits in the strip.
  * @param {Workspace} ws
  * @param {string | null} id
+ * @param {string} [tool] the key of the tool the user was in, if not in a terminal
  */
-export function goBackTo(ws, id) {
+export function goBackTo(ws, id, tool) {
+  if (tool) {
+    ws.focusId = id;
+    if (id && isFocusView(ws)) showInFocus(ws);
+    return tools.back(ws, tool);
+  }
   const tab = state.tabs.get(id ?? '');
   if (!tab || ws.focusId === id) return;
   if (ws.id === state.activeId) return focusTab(tab);
@@ -849,6 +871,7 @@ export function focusTab(tab) {
   }
   if (ws.team) return focusTeamTab(ws, tab);
   front?.leave();
+  tools.leave(ws);
   const wsChanged = ws.id !== state.activeId;
   const focusChanged = ws.focusId !== tab.id;
   ws.focusId = tab.id;
@@ -877,6 +900,7 @@ export function focusTab(tab) {
  * @param {Workspace} ws
  */
 function seeOnScreen(ws) {
+  if (toolCovers(ws)) return;
   const onTop = (/** @type {Tab} */ t) => (isFocusView(ws) ? ws.focusId : groupOf(ws, t.id)?.active ?? t.id) === t.id;
   for (const shown of tabsOf(ws).filter(t => t.attention && !isAway(t) && onTop(t))) {
     shown.attention = false;
@@ -899,8 +923,12 @@ export function switchWorkspace(id) {
   emit(EVENTS.layerShown);
   persist();
   scheduleFit();
+  tools.shown(ws);
   const tab = state.tabs.get(/** @type {string} */ (ws.focusId)) ?? firstShown(ws);
-  if (tab) {
+  if (frontTool(ws)) {
+    if (tab) emit(EVENTS.focus, tab);
+    restoreFocus();
+  } else if (tab) {
     ws.focusId = tab.id;
     focusTab(tab);
     // The terminal in focus is another one now, though it's the one this workspace had (focusTab only tells when
@@ -941,7 +969,8 @@ export function restoreFocus() {
   if (front) return front.focus();
   const tab = focusedTab();
   const ws = activeWs();
-  if (tab?.view?.term) tab.view.term.focus();
+  if (ws && frontTool(ws)) tools.focus(ws);
+  else if (tab?.view?.term) tab.view.term.focus();
   else if (ws && emptyFocus) /** @type {HTMLElement | null} */ (layerOf(ws).querySelector(emptyFocus))?.focus();
   else {
     // Show the no-workspaces state now (the sidebar would on its next frame) so its button can take focus.
@@ -1003,7 +1032,7 @@ export function renderWorkspace(ws) {
   if (ws.id === state.activeId) finishMoves();
   const layer = layerOf(ws);
   layer.classList.toggle(ACTIVE_LAYER, ws.id === state.activeId);
-  if (!ws.root) {
+  if (!ws.root && !toolsFill(ws)) {
     drawEmpty(layer, ws);
     return;
   }
@@ -1016,17 +1045,38 @@ export function renderWorkspace(ws) {
   drawing = ws;
   // Taken off the page and put back, everything in the panes that scrolls (an agent view's feed) would be at its top.
   const scrolled = scrolledIn(layer);
-  layer.replaceChildren((isFocusView(ws) ? renderFocus(ws) : renderNode(ws.root)) ?? allAwayNote(ws));
+  const typing = typingInTool(layer);
+  const terminals = ws.root ? (isFocusView(ws) ? renderFocus(ws) : renderNode(ws.root)) ?? allAwayNote(ws) : null;
+  layer.replaceChildren(...[tools.around(ws, terminals, splitElement)].filter(el => !!el));
   rescroll(scrolled);
   drawing = null;
   for (const tab of tabsOf(ws)) {
-    /** @type {TabView} */ (tab.view).el.classList.toggle('focused', tab.id === ws.focusId);
+    /** @type {TabView} */ (tab.view).el.classList.toggle('focused', tab.id === ws.focusId && !frontTool(ws));
     // One set aside opens once it's brought back: it isn't on the page to be measured.
     if (tab.setAside) continue;
     if (!(/** @type {TabView} */ (tab.view).term) && (opensFirst(ws, tab) || !holdBack(tab))) openTerminal(tab);
   }
+  if (ws.id === state.activeId) tools.shown(ws);
+  typing?.focus({ preventScroll: true });
   scheduleFit();
   emit(EVENTS.layerShown);
+}
+
+/**
+ * What has the keyboard in a workspace's tool: drawn again, it would lose it (an agent opening a terminal while the user
+ * types in a Notepad page).
+ * @param {HTMLElement} layer
+ */
+function typingInTool(layer) {
+  const at = /** @type {HTMLElement | null} */ (layer.ownerDocument.activeElement);
+  return at?.closest?.(`.${TOOL_PANE}`) && layer.contains(at) ? at : null;
+}
+
+/** Shows a workspace on the tool that's in front in it, and gives that the keyboard. @param {Workspace} ws */
+export function showTool(ws) {
+  if (ws.id !== state.activeId) return switchWorkspace(ws.id);
+  front?.leave();
+  restoreFocus();
 }
 
 /**
@@ -1483,7 +1533,7 @@ const LEFT_AFTER_MS = 100;
  * Anywhere else it goes out into a window of its own.
  * @typedef {{ name: string, icon: string, detach: (at?: { x: number, y: number }, place?: { x: number, y: number }) => boolean,
  *   isDetached: () => boolean, handle: string, side: () => string, dockAt: (x: number, y: number) => DockSpot | null,
- *   dockTo: (side: string) => void }} PanelDrag
+ *   dockTo: (side: string) => void, still?: () => boolean }} PanelDrag still: it can't be dragged now
  */
 /**
  * Where a dragged panel would dock: the edge, the place it would take, and what its outline says.
@@ -1546,7 +1596,7 @@ function wireSystemPanelDrag(header, panel) {
   header.addEventListener('mousedown', e => { pressed = targetOf(e); }, true);
   header.addEventListener('dragstart', e => {
     const at = pressed ?? targetOf(e);
-    if (at.closest(CONTROLS) || (panel.isDetached() && !at.closest(panel.handle)) || !e.dataTransfer) return void e.preventDefault();
+    if (at.closest(CONTROLS) || panel.still?.() || (panel.isDetached() && !at.closest(panel.handle)) || !e.dataTransfer) return void e.preventDefault();
     e.dataTransfer.setData(TAB_TYPE, panel.name);
     e.dataTransfer.effectAllowed = MOVE;
     setDragLabel(panel.icon, panel.name, header, e);
@@ -1875,7 +1925,7 @@ export function wireDragOut(header, panel, drag) {
   header.addEventListener('pointerdown', e => { if (e.button === 0 && !targetOf(e).closest(CONTROLS)) takeFocus(panel); });
   if (systemDrag) return wireSystemPanelDrag(header, drag);
   header.addEventListener('pointerdown', e => {
-    if (e.button !== 0 || panel.ownerDocument !== document || targetOf(e).closest(CONTROLS)) return;
+    if (e.button !== 0 || panel.ownerDocument !== document || targetOf(e).closest(CONTROLS) || drag.still?.()) return;
     e.preventDefault();
     trackPanelDrag(header, panel, drag, e);
   });

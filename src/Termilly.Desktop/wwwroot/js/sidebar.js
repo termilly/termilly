@@ -54,6 +54,9 @@ import { TASK_KEY_ATTR } from './taskkeys.js';
 import { workspaceLetters } from './workspaceletters.js';
 import { lockOnRow } from './allowmark.js';
 import { listActivityOf } from './listactivity.js';
+import { toolRowsHtml, onToolClick, onToolMenu, TOOL_ROW } from './workspacetoolrows.js';
+import { leaveTools } from './workspacetools.js';
+import { frontTool, toolsOf } from './workspacetoolrules.js';
 import { groupsHtml, onGroupClick, onGroupMenu } from './sidebargroups.js';
 import { GO } from './sidebargrouprows.js';
 import { wireGroupDrag } from './sidebargroupdrag.js';
@@ -161,7 +164,7 @@ const markHtml = (attr, id, hover, tasks) => `<span class="note-mark" ${attr}="$
  * @param {string} [fold] the arrow that folds what it started (js/workerrows.js)
  */
 function tabRowHtml(tab, ws, child = false, folded = [], fold = '') {
-  const focused = ws.id === state.activeId && (ws.focusId === tab.id || folded.some(t => t.id === ws.focusId)) && !pageInFront();
+  const focused = ws.id === state.activeId && (ws.focusId === tab.id || folded.some(t => t.id === ws.focusId)) && !pageInFront() && !frontTool(ws);
   const env = environmentOf(tab);
   // Only what the row doesn't show: its name is there already (cut short, fullNamesInRows has it whole).
   const tip = [tab.setAside && HIDDEN_TITLE, env?.label].filter(Boolean).join(' · ');
@@ -184,15 +187,16 @@ function tabRowHtml(tab, ws, child = false, folded = [], fold = '') {
  * A workspace's terminals in the list, in their order: a hidden one (panes.js setAsideTab) stays in its place, dimmed,
  * with Hide's dotted screen; a click on it shows it again (research/mockups/hide-terminal A). What a
  * terminal started comes right under it (js/workerrows.js): workers, terminals it opened, an agent its chat's prompt opened.
+ * After them, Git, To do and the Notepad pages sent there.
  * @param {Workspace} ws
  */
 function treeHtml(ws) {
   const tabs = tabsOf(ws);
-  if (!tabs.length) return '<div class="tab-empty">No terminals</div>';
+  if (!tabs.length && !toolsOf(ws).length) return '<div class="tab-empty">No terminals</div>';
   const inFocus = isFocusView(ws);
   // In Focus as in the strip over the terminal: what one in a window of its own started stands on its own.
   const listed = inFocus ? startedFamilies(tabs).map(f => ({ tab: f.tab, workers: f.children })) : families(tabs, starterOf);
-  return listed.map(f => familyHtml(f, (tab, child, folded, fold) => tabRowHtml(tab, ws, child, inFocus ? folded : [], fold))).join('');
+  return listed.map(f => familyHtml(f, (tab, child, folded, fold) => tabRowHtml(tab, ws, child, inFocus ? folded : [], fold))).join('') + toolRowsHtml(ws, pageInFront());
 }
 
 /** A tab name keeps at least this much room before its tags collapse to the first one and "+N". */
@@ -494,10 +498,10 @@ function onTabClick(e) {
   return true;
 }
 
-for (const rows of [list, flyout]) fullNamesInRows(rows, `.tab-row:is([data-tab], [${GO.tab}], [data-pc-terminal])`, ROW_NAME);
+for (const rows of [list, flyout]) fullNamesInRows(rows, `.tab-row:is([data-tab], [${TOOL_ROW}], [${GO.tab}], [data-pc-terminal])`, ROW_NAME);
 
 list.addEventListener('click', e => {
-  if (onPullClick(e) || onSliderClick(e) || onNewWorkspaceDraftClick(e)) return;
+  if (onPullClick(e) || onToolClick(e) || onSliderClick(e) || onNewWorkspaceDraftClick(e)) return;
   if (targetOf(e).closest('[data-machine]')) {
     state.sidebar.localFolded = !state.sidebar.localFolded || undefined;
     render();
@@ -518,7 +522,7 @@ list.addEventListener('click', e => {
   if (newIn) return openNewMenu(newIn, newIn.dataset.newIn);
   if (onBackgroundMarkClick(e, render) || onWorkerFoldClick(e, render) || onGroupClick(e) || onRunClick(e) || onNoteClick(e) || onMoreTagsClick(e) || onTabClick(e)) return;
   const row = /** @type {HTMLElement | null} */ (targetOf(e).closest(WS_ROW));
-  if (row && !targetOf(e).closest('input')) switchWorkspace(/** @type {string} */ (row.dataset.ws));
+  if (row && !targetOf(e).closest('input')) goToWorkspace(/** @type {string} */ (row.dataset.ws));
 });
 /** What a terminal's row has with a click of its own: a double-click there isn't the row's. */
 const ROW_CONTROLS = `[data-port], [data-stop], [data-note-tab], [data-more-tags], [data-pull], [${BACKGROUND_MARK_ATTR}], [${WORKER_FOLD_ATTR}]`;
@@ -545,7 +549,7 @@ list.addEventListener('contextmenu', e => {
   // A name being edited in its row gets the text menu (js/browsermenu.js), not the row's.
   if (targetOf(e).closest('input')) return;
   e.preventDefault();
-  if (onRunMenu(e) || onGroupMenu(e) || onSliderMenu(e)) return;
+  if (onToolMenu(e) || onRunMenu(e) || onGroupMenu(e) || onSliderMenu(e)) return;
   // Anywhere on a slider's row is its name's.
   const on = barMenuTarget(e) ?? targetOf(e);
   if (on.closest('[data-machine]')) {
@@ -559,11 +563,17 @@ list.addEventListener('contextmenu', e => {
   if (row) openWorkspaceMenu(/** @type {Workspace} */ (wsById(row.dataset.ws)), { x: e.clientX, y: e.clientY });
 });
 
+/** A click on a workspace's name or tile. @param {string} id */
+function goToWorkspace(id) {
+  leaveTools(id);
+  switchWorkspace(id);
+}
+
 rail.addEventListener('click', e => {
   if (targetOf(e).closest('.rail-add')) return openNewWorkspace();
   const tile = /** @type {HTMLElement | null} */ (targetOf(e).closest(RAIL_TILE));
   if (tile) {
-    switchWorkspace(/** @type {string} */ (tile.dataset.ws));
+    goToWorkspace(/** @type {string} */ (tile.dataset.ws));
     hideFlyout();
   }
 });
@@ -587,7 +597,7 @@ flyout.addEventListener('mouseleave', e => {
 });
 flyout.addEventListener('click', e => {
   if (onPullClick(e) || onMoreTagsClick(e) || onBackgroundMarkClick(e, render) || onWorkerFoldClick(e, render)) return;
-  if (onNoteClick(e) || onTabClick(e)) hideFlyout();
+  if (onToolClick(e) || onNoteClick(e) || onTabClick(e)) hideFlyout();
 });
 
 // ---- Keyboard ----

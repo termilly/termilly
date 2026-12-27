@@ -45,18 +45,18 @@ const tabMenu = path => {
 test('Notepad: the tab menu of a .md file has Start team run with this file first; clicking it opens the workspace holding the file', () => {
   reset();
   tabMenu('D:\\a\\docs\\plan.md');
-  assert.deepEqual(menuLabels(), [START_FILE, 'Copy path']);
+  assert.deepEqual(menuLabels(), [START_FILE, 'Copy path', 'Send to workspace']);
   clickMenuRow(START_FILE);
   assert.deepEqual(startPage(), { row: 'A', ws: 'A' });
   assert.deepEqual(startFormOf().files, ['D:\\a\\docs\\plan.md']);
 });
 
-test('Notepad: a file in no workspace goes to the workspace in front; other pages only have Copy path', () => {
+test('Notepad: a file in no workspace goes to the workspace in front; other pages only have Copy path and Send to workspace', () => {
   reset();
   tabMenu('E:/elsewhere/x.md');
   clickMenuRow(START_FILE);
   assert.deepEqual(startPage(), { row: 'B', ws: 'B' });
-  for (const path of ['D:\\a\\a.txt', null]) { closeMenus(); tabMenu(path); assert.deepEqual(menuLabels(), ['Copy path']); }
+  for (const path of ['D:\\a\\a.txt', null]) { closeMenus(); tabMenu(path); assert.deepEqual(menuLabels(), ['Copy path', 'Send to workspace']); }
 });
 
 test('Notepad: Copy path still copies the path', () => {

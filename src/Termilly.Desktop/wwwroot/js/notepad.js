@@ -25,6 +25,10 @@ import { fileStartItems, workspaceOfPath } from './teamstartentry.js';
 import { VIEW_DEFAULTS, CARRIED_VIEWS, viewOf, markdownForFile, mdViewOf, setMdView, MD_VIEW, previewWhenMarkdown } from './notepadviews.js';
 import { padPreview } from './notepadpreview.js';
 import { formatRow } from './notepadformat.js';
+import { menuButtonHtml, wireTitleMenu } from './titlepins.js';
+import { registerTool, lentTool, showHere, takeOut } from './workspacetools.js';
+import { placeEntries, sendEntry, wireWidth, WIDTH_HTML } from './workspacetoolmenu.js';
+import { TOOL } from './workspacetoolrules.js';
 import { RichEditor, askLinkAddress } from './notepadrich.js';
 
 /** @typedef {import('./store.js').NotepadPage} NotepadPage */
@@ -84,8 +88,9 @@ panel.innerHTML = `
   <div class="${DOCK_GRIP}" title="Drag to resize"></div>
   <div class="files-head">
     <span class="title-icon np-icon"></span>
-    <span class="files-title">Notepad</span>
+    <span class="title-menu"><span class="files-title">Notepad</span>${menuButtonHtml('Notepad menu')}</span>
     <span class="files-tools">
+      ${WIDTH_HTML}
       <button class="pane-btn" data-np="${NOTEPAD_ACTION.newPage}" title="New page">${TOOL_ICONS.newPage}</button>
       <span class="np-sep"></span>
       <button class="pane-btn" data-np="${NOTEPAD_ACTION.detach}" title="${DETACH_BUTTON.title}">${DETACH_BUTTON.icon}</button>
@@ -227,6 +232,8 @@ function renderTabs() {
 function render() {
   renderTabs();
   const page = activePage();
+  // On a workspace's page it's named by the page, as its row in the sidebar.
+  titleEl.textContent = lentTool(TOOL.notepad) ? page?.name ?? NAME : NAME;
   area.value = page?.text ?? '';
   area.disabled = !page;
   area.hidden = !page;
@@ -278,6 +285,7 @@ function toggleView(what) {
  * @param {{ quiet?: boolean, here?: boolean }} [options]
  */
 function show({ quiet = false, here = false } = {}) {
+  takeOut(TOOL.notepad);
   if (!activePage()) state.notepad.activeId = pages()[0]?.id ?? null;
   const reopens = dock.reopensWindowed(here);
   dock.setOpen(true);
@@ -299,7 +307,48 @@ const NOTEPAD_HANDLE = '.files-title';
 const dock = dockPanel({
   panel, head, key: WINDOW_KEY, name: NAME, icon: /** @type {Element} */ (button.firstElementChild).outerHTML, handle: NOTEPAD_HANDLE,
   dockVar: NOTEPAD_DOCK, beside: TODO_DOCK, stored: () => state.notepad, button, show, render, focus: focusPage,
+  tool: TOOL.notepad, sent: () => pageTool(activePage()),
 });
+
+// ---- A page in a workspace (js/workspacetools.js) ----
+
+/** @param {NotepadPage | null | undefined} page */
+const pageTool = page => (page ? { kind: TOOL.notepad, page: page.id } : null);
+/** @param {string | undefined} id */
+const pageOf = id => pages().find(p => p.id === id) ?? null;
+const titleEl = find(panel, NOTEPAD_HANDLE);
+/** The page the Notepad was at before a workspace showed one of its own. @type {string | null} */
+let atBefore = null;
+
+registerTool(TOOL.notepad, {
+  label: NAME,
+  icon: /** @type {Element} */ (button.firstElementChild).outerHTML,
+  name: (_, tool) => pageOf(tool.page)?.name ?? NAME,
+  lend(place, _, tool) {
+    atBefore = state.notepad.activeId;
+    state.notepad.activeId = tool.page ?? null;
+    dock.lend(place);
+    render();
+  },
+  giveBack() {
+    if (pageOf(atBefore ?? '')) state.notepad.activeId = atBefore;
+    dock.giveBack();
+    render();
+  },
+  focus: focusPage,
+  isOut: () => dock.isDetached(),
+  putAway: () => dock.putAway(),
+  openOut(_, tool, at, place) {
+    if (pageOf(tool.page)) state.notepad.activeId = tool.page ?? null;
+    show({ quiet: true, here: true });
+    return dock.detach(at, place);
+  },
+  // Each page keeps its own place.
+  scrollers: () => [],
+  still: tool => `<pre class="tool-still">${escapeHtml(pageOf(tool.page)?.text ?? '')}</pre>`,
+});
+wireWidth(head, TOOL.notepad);
+wireTitleMenu(head, '.title-menu', at => showMenu(placeEntries(TOOL.notepad, () => pageTool(activePage())), at));
 
 /** The Notepad on or off from its shortcut (Ctrl+Shift+M): opened with no pages, it starts one to type into at once. */
 export function toggleNotepadFromKeys() {
@@ -313,7 +362,8 @@ export function toggleNotepadFromKeys() {
 /** Shows the Notepad as it was left (main.js, once the saved state is in). */
 export function initNotepad() {
   dock.restorePlace();
-  if (state.notepad.open) show({ quiet: true });
+  // A workspace that shows a page of it already has it, unless it was in a window of its own.
+  if (state.notepad.open && (state.notepad.detached || !lentTool(TOOL.notepad))) show({ quiet: true });
 }
 
 // ---- Pages ----
@@ -386,6 +436,7 @@ const openFile = () => send(PAGE.notepadOpen, { requestId: newId(REQUEST) });
 
 /** The Notepad on screen: opened if it's closed, its window to the front if it has one. */
 function bringUp() {
+  takeOut(TOOL.notepad);
   if (dock.isDetached()) dock.toFront();
   else if (panel.hidden) show({ quiet: true });
 }
@@ -395,6 +446,7 @@ function bringUp() {
  * @param {string} id
  */
 export function showPage(id) {
+  if (showHere(TOOL.notepad, (_, tool) => tool.page === id)) return;
   bringUp();
   pick(id);
 }
@@ -446,11 +498,14 @@ const copyOut = text => copyFrom(text, NAME);
  * @param {string} text
  */
 function copyHere(id, text) {
+  const inWorkspace = !!id && lentTool(TOOL.notepad)?.tool.page === id;
+  if (!inWorkspace) takeOut(TOOL.notepad);
   const page = (id && pages().find(p => p.id === id)) || newPage();
   page.text = page.text && !page.text.endsWith(LF) ? `${page.text}${LF}${text}` : `${page.text}${text}`;
   state.notepad.activeId = page.id;
   persist();
-  show({ quiet: true });
+  if (inWorkspace) render();
+  else show({ quiet: true });
   area.scrollTop = area.scrollHeight;
 }
 
@@ -511,6 +566,7 @@ export const notepadPages = () => pages();
  * @param {boolean} open
  */
 export function addNamedPage(name, text, open) {
+  if (open) takeOut(TOOL.notepad);
   const active = state.notepad.activeId;
   const page = newPage(text.replaceAll(CRLF, LF));
   page.name = name;
@@ -647,6 +703,7 @@ export function pageMenu(page) {
         showToast({ text: `Copied ${path}` });
       },
     },
+    sendEntry(pageTool(page)),
   ];
 }
 

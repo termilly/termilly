@@ -12,7 +12,7 @@ import { AGENT_ITEM, agent, toggleFolder, forgetAgentFile } from './gitagent.js'
 import { WRITE_BUTTON, openPush, openPullRequest } from './gitwrite.js';
 import { stagingKey, clearPicked } from './gitstage.js';
 import { gw, ui } from './gitwindowstate.js';
-import { els, layer, ROW, HEAD_BUTTON } from './gitwindowparts.js';
+import { els, layer, ROW, HEAD_BUTTON, onDetail, foldDetail } from './gitwindowparts.js';
 import { writeContext } from './gitcontexts.js';
 import { renderList, openItem, markCursor } from './gitlist.js';
 import { PREVIEWED, stepSearchView } from './gitsearchui.js';
@@ -21,7 +21,9 @@ import { ISSUE_ITEM, pickIssue, clearPickedIssues, startSelectionAt } from './gi
 const { box, listEl, searchEl } = els;
 
 listEl.addEventListener('click', e => {
+  if (onDetail(e)) return;
   const row = /** @type {HTMLElement | null} */ (targetOf(e).closest(ROW));
+  if (row?.classList.contains('selected') && !e.ctrlKey && !e.metaKey && !e.shiftKey && foldDetail()) return;
   if (row && !selectsIssue(e, gw.items[Number(row.dataset.i)])) openItem(Number(row.dataset.i));
 });
 
@@ -74,6 +76,7 @@ function agentTreeKey(e) {
 }
 
 listEl.addEventListener('keydown', e => {
+  if (onDetail(e)) return;
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
     e.preventDefault();
     const next = gw.cursor + (e.key === 'ArrowDown' ? 1 : -1);

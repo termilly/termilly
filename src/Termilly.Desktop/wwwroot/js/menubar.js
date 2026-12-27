@@ -7,7 +7,7 @@ import { send, onHost, mac } from './host.js';
 import { MENU_COMMAND } from './constants.js';
 import { on, EVENTS } from './store.js';
 import { isCovered } from './panes.js';
-import { WS_LAYER } from './workspacelayer.js';
+import { WS_LAYER, TOOL_PANE } from './workspacelayer.js';
 import { canChangeFrom, canSplitFrom } from './keycommands.js';
 import { canSelectFrom, selectAllFrom } from './menuselect.js';
 import { frontDoc, inEachDocument } from './windows.js';
@@ -30,7 +30,7 @@ function keysNow() {
   const doc = frontDoc();
   if (!doc) return null;
   const focused = doc.activeElement;
-  return focused && !(isCovered() && focused.closest(`.${WS_LAYER}`)) ? focused : doc;
+  return focused && !(isCovered() && focused.closest(`.${WS_LAYER}`) && !focused.closest(`.${TOOL_PANE}`)) ? focused : doc;
 }
 
 /**

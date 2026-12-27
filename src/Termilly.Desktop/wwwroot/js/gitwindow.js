@@ -17,7 +17,8 @@ import { restoreFocus } from './panes.js';
 import { closeAll } from './popups.js';
 import { escapeHtml } from './ui.js';
 import { remoteGit } from './remotehost.js';
-import { find } from './dom.js';
+import { DIFF_SCROLL } from './diffrows.js';
+import { byId, find } from './dom.js';
 import { history, historyBarHtml } from './githistory.js';
 import { resetLocal } from './gitlocal.js';
 import { checks, loadChecks, resetChecks } from './gitchecks.js';
@@ -31,10 +32,12 @@ import { resetPulls, emptyPulls, showListOf, PULL_ITEM } from './gitpulls.js';
 import { forgetPull } from './gitpullview.js';
 import { showPullsTab } from './gitpulltab.js';
 import { commitBoxHtml, wireCommitBox, followStaged, headActionsHtml, canOpenPullRequest } from './gitwrite.js';
-import { onServer } from './gitstatus.js';
+import { onServer, repoOf, workspaceRepo } from './gitstatus.js';
+import { registerTool, lentTool, toolReturned, toolInSight, inUse, showHere, takeOut, isWide } from './workspacetools.js';
+import { TOOL } from './workspacetoolrules.js';
 import { gw, ui, ask, repoNow, changeCount, GIT_TAB } from './gitwindowstate.js';
 import {
-  els, frame, isOpen, showTitle, useRight, showNothing, onGitHub, GIT_TITLE, AGENT_TITLE, SEARCH_REPO, SEARCH_AGENT, SEARCH_ISSUES, SEARCH_PULLS,
+  els, frame, isOpen, showInColumn, showTitle, useRight, showNothing, onGitHub, GIT_TITLE, AGENT_TITLE, GIT_BUTTON_ID, SEARCH_REPO, SEARCH_AGENT, SEARCH_ISSUES, SEARCH_PULLS,
 } from './gitwindowparts.js';
 import { writeContext } from './gitcontexts.js';
 import { showFile } from './gitdiffview.js';
@@ -137,6 +140,26 @@ function forgetShown() {
 export async function openGitWindow(forFolder, { show = GIT_TAB.changes, remote = null, agent: forAgent = null, path = null, commit = null, pull = null } = {}) {
   if (!forFolder && !forAgent) return;
   closeAll();
+  // The repository of the workspace in front, where that shows it: there, on what was asked for. What an agent changed is the window's.
+  const here = !!forFolder && !remote && show !== GIT_TAB.agent && showHere(TOOL.git, ws => sameRepository(ws.cwd, forFolder));
+  if (!here) takeOut(TOOL.git);
+  await load(forFolder, { show, remote, agent: here ? null : forAgent, path, commit, pull });
+}
+
+/** The keyboard to the list; on a workspace's page only while the user is in it, not in a terminal beside or before it. */
+function focusList() {
+  if (!frame.isLent() || inUse(TOOL.git)) listEl.focus();
+}
+
+/** @param {string | null} a @param {string} b */
+const sameRepository = (a, b) => !!a && (samePath(a, b) || (!!repoOf(a) && repoOf(a)?.root === repoOf(b)?.root));
+
+/**
+ * Shows a repository, in its window or on the workspace's page it's on.
+ * @param {string | null | undefined} forFolder
+ * @param {NonNullable<Parameters<typeof openGitWindow>[1]>} options
+ */
+async function load(forFolder, { show = GIT_TAB.changes, remote = null, agent: forAgent = null, path = null, commit = null, pull = null }) {
   if (gw.server !== (remote || null)) gw.worktrees = []; // another machine's: its folders may be named the same
   gw.folder = forFolder ?? null;
   gw.server = remote || null;
@@ -158,7 +181,7 @@ export async function openGitWindow(forFolder, { show = GIT_TAB.changes, remote 
   listEl.innerHTML = '<div class="gw-empty">Loading</div>';
   rightEl.innerHTML = '';
   renderTabs();
-  listEl.focus();
+  focusList();
   await refresh();
   if (commit && gw.repo && gw.opening === opening && gw.selection?.hash === commit.hash) await showCommit(commit.hash, commit);
 }
@@ -169,6 +192,7 @@ export async function openGitWindow(forFolder, { show = GIT_TAB.changes, remote 
  */
 export function openRemoteGitNotice() {
   closeAll();
+  takeOut(TOOL.git);
   Object.assign(gw, { folder: null, server: null, repo: null, items: [], selection: null, diffState: null, cursor: -1 });
   frame.show();
   showTitle(GIT_TITLE);
@@ -179,10 +203,68 @@ export function openRemoteGitNotice() {
 }
 
 export function closeGitWindow() {
-  if (!isOpen()) return;
+  // On a workspace's page it stays: Remove from workspace takes it away.
+  if (!isOpen() || frame.isLent()) return;
   frame.hide();
   closed();
 }
+
+// ---- In a workspace (js/workspacetools.js) ----
+
+/** The workspace and folder the page shows, to come back to as they were left. @type {{ ws: string, cwd: string | null } | null} */
+let onPage = null;
+
+registerTool(TOOL.git, {
+  label: GIT_TITLE,
+  icon: /** @type {Element} */ (byId(GIT_BUTTON_ID).firstElementChild).outerHTML,
+  name: () => GIT_TITLE,
+  count: ws => workspaceRepo(ws)?.changed ?? 0,
+  lend(place, ws) {
+    frame.lend(place);
+    showInColumn(!isWide(TOOL.git));
+    if (gw.repo && onPage?.ws === ws.id && onPage.cwd === ws.cwd) return void refresh();
+    showWorkspace(ws);
+  },
+  giveBack() {
+    showInColumn(false);
+    frame.giveBack();
+  },
+  resized: () => showInColumn(!isWide(TOOL.git)),
+  focus() {
+    listEl.focus();
+    refreshSoon();
+  },
+  isOut: () => isOpen() && !frame.isLent(),
+  putAway: closeGitWindow,
+  canOpenOut: ws => !!ws.cwd,
+  openOut(ws) {
+    void openGitWindow(ws.cwd);
+    return true;
+  },
+  scrollers: () => [listEl, ...rightEl.querySelectorAll(DIFF_SCROLL)],
+});
+
+/** A workspace's repository on its page. @param {Workspace} ws */
+function showWorkspace(ws) {
+  onPage = { ws: ws.id, cwd: ws.cwd };
+  if (ws.cwd) return void load(ws.cwd, {});
+  gw.opening++; // what's on its way for the workspace before isn't this one's
+  Object.assign(gw, { folder: null, server: null, tab: GIT_TAB.changes, items: [] });
+  startAgent(null);
+  forgetShown();
+  showTitle(GIT_TITLE);
+  plainBranch();
+  repoEl.title = '';
+  for (const el of [actionsEl, commitBoxEl, rightEl]) el.innerHTML = '';
+  renderTabs();
+  listEl.innerHTML = '<div class="gw-empty">This workspace has no folder</div>';
+}
+
+// The workspace's folder was changed: its page follows.
+on(EVENTS.workspaces, () => {
+  const at = lentTool(TOOL.git);
+  if (at && onPage && onPage.cwd !== at.ws.cwd) showWorkspace(at.ws);
+});
 
 /** What closing leaves: nothing open, and the answers on their way dropped. */
 function closed() {
@@ -194,6 +276,8 @@ function closed() {
   listEl.innerHTML = '';
   rightEl.innerHTML = '';
   gw.repo = null;
+  onPage = null;
+  toolReturned(TOOL.git);
   restoreFocus();
 }
 
@@ -244,7 +328,7 @@ function refreshChanges() {
 /** Looks at the repository again: its status, and whatever the open tab shows. */
 async function refresh() {
   if (!isOpen()) return;
-  if (!gw.folder) return showAgentOnly();
+  if (!gw.folder) return frame.isLent() ? undefined : showAgentOnly();
   const asked = gw.opening;
   try {
     const repo = await ask(PAGE.gitviewStatus, { folder: gw.folder });
@@ -384,7 +468,7 @@ async function switchTab(next) {
   } else {
     await showTabsOwn();
   }
-  listEl.focus();
+  focusList();
 }
 
 // ---- Keeping up ----
@@ -392,11 +476,12 @@ async function switchTab(next) {
 const refreshLater = debounce(() => refresh(), REFRESH_DELAY);
 // Not while searching: the results would be searched again (code too) under the reader.
 const refreshSoon = () => {
-  if (isOpen() && gw.tab === GIT_TAB.changes && !searching()) refreshLater();
+  // On a workspace's page behind something else it's looked at as it comes in front (its focus).
+  if (isOpen() && (!frame.isLent() || toolInSight(TOOL.git)) && gw.tab === GIT_TAB.changes && !searching()) refreshLater();
 };
 
 /** The window on another folder of the repository (a worktree picked in the title), on the tab it shows; Agent changes are a terminal's, so Changes then. */
-const showFolder = (/** @type {string} */ folder) => openGitWindow(folder, { show: gw.tab === GIT_TAB.agent ? GIT_TAB.changes : gw.tab, remote: gw.server });
+const showFolder = (/** @type {string} */ folder) => (frame.isLent() ? load : openGitWindow)(folder, { show: gw.tab === GIT_TAB.agent ? GIT_TAB.changes : gw.tab, remote: gw.server });
 
 Object.assign(ui, { refresh, refreshAll, renderTabs, switchTab, showAgentTab, loadHistory, close: closeGitWindow, closed, refreshSoon, showFolder });
 

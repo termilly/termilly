@@ -9,9 +9,16 @@ import { modal } from './dialogs.js';
 import { DIFF_SIDE, GITHUB_UNAVAILABLE } from './constants.js';
 import { byId, find, field, resizeByGrip } from './dom.js';
 import { ownWindow } from './ownwindow.js';
-import { CONFLICT } from './gitsearch.js';
+import { CONFLICT, ITEM } from './gitsearch.js';
 import { hostPreview } from './gitagent.js';
 import { gw, ui, GIT_TAB } from './gitwindowstate.js';
+import { showMenu } from './popups.js';
+import { menuButtonHtml, wireTitleMenu } from './titlepins.js';
+import { wireDragOut, dockDrop, systemDrag } from './panes.js';
+import { isDetached } from './windows.js';
+import { lentTool, openOut } from './workspacetools.js';
+import { placeEntries, sendByDrag, wireWidth, WIDTH_HTML } from './workspacetoolmenu.js';
+import { TOOL } from './workspacetoolrules.js';
 
 export const CHEVRON = '<svg viewBox="0 0 12 12"><path d="M4.5 3L7.5 6 4.5 9"/></svg>';
 const REFRESH = '<svg viewBox="0 0 16 16"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3"/></svg>';
@@ -50,11 +57,12 @@ layer.innerHTML = `
   <div class="settings changes-win git-win" role="dialog" aria-modal="true" aria-labelledby="gw-title">
     <div class="set-head">
       <span class="title-icon gw-icon"></span>
-      <h2 id="gw-title">${GIT_TITLE}</h2>
+      <h2 id="gw-title">${GIT_TITLE}</h2>${menuButtonHtml('Git menu')}
       <span class="cw-sub gw-repo"></span>
       <span class="gw-branch"></span>
       <span class="spacer"></span>
       <span class="gw-actions"></span>
+      ${WIDTH_HTML}
       <button class="pane-btn gw-refresh" data-gw="${HEAD_BUTTON.refresh}" title="Refresh (F5)">${REFRESH}</button>
       <button class="set-close" data-gw="${HEAD_BUTTON.close}" title="Close (Esc)">${ICONS.closeWindow}</button>
     </div>
@@ -117,6 +125,50 @@ export const els = Object.freeze({
 resizeByGrip(find(box, GRIP), els.sideEl, SIDE_MIN_PX, SIDE_MAX_PX);
 onTitlePress(/** @type {HTMLElement} */ (box.firstElementChild), box);
 
+/** Git as it goes to a workspace: that workspace's repository. */
+const sent = () => ({ kind: TOOL.git });
+const toWorkspace = sendByDrag(TOOL.git, sent);
+const TITLE = '#gw-title';
+const head = /** @type {HTMLElement} */ (box.firstElementChild);
+wireTitleMenu(head, TITLE, at => showMenu(placeEntries(TOOL.git, sent), at));
+wireWidth(head, TOOL.git);
+// On a workspace's page its title bar is dragged as a panel's: onto another workspace, or out into a window of its own.
+wireDragOut(head, box, {
+  name: GIT_TITLE, icon: /** @type {Element} */ (byId(GIT_BUTTON_ID).firstElementChild).outerHTML, handle: TITLE,
+  detach: () => {
+    const at = lentTool(TOOL.git);
+    if (at) openOut(at.ws, at.tool);
+    return false;
+  },
+  isDetached: () => isDetached(WINDOW_KEY), side: () => '', dockAt: toWorkspace.at, dockTo: toWorkspace.to,
+  still: () => !frame.isLent() && !isDetached(WINDOW_KEY),
+});
+
+/** What the list shows under the row picked, on a page as narrow as a chat: what's on the right of the window. */
+const COLUMN = 'gw-column';
+const FOLDED = 'folded';
+const ROW_AWAY = 'row-away';
+/** @param {boolean} column */
+export function showInColumn(column) {
+  if (box.classList.toggle(COLUMN, column)) placeDetail();
+  else find(box, '.cw-main').append(els.rightEl, els.previewEl);
+}
+
+/** In a column, what's picked stands under its row, and goes with it in a folded section; opened from elsewhere, above the list. */
+export function placeDetail() {
+  if (!box.classList.contains(COLUMN)) return;
+  const row = els.listEl.querySelector(`${ROW}.selected`);
+  els.rightEl.classList.toggle(ROW_AWAY, !row && gw.selection?.kind === ITEM.file);
+  if (row) row.after(els.rightEl, els.previewEl);
+  else els.listEl.prepend(els.rightEl, els.previewEl);
+}
+
+/** Folds what's under the row picked, or shows it again; false when it isn't in a column. */
+export const foldDetail = () => box.classList.contains(COLUMN) && (els.rightEl.classList.toggle(FOLDED), true);
+export const unfoldDetail = () => els.rightEl.classList.remove(FOLDED);
+/** Whether an event is on what stands under a row, not on the list's own rows. @param {Event} e */
+export const onDetail = e => [els.rightEl, els.previewEl].some(el => el.contains(/** @type {Node} */ (e.target)));
+
 /** The window of its own the Git window always opens in (over the main window where there can be none). */
 export const frame = ownWindow({
   key: WINDOW_KEY, title: GIT_TITLE, layer, box, header: /** @type {HTMLElement} */ (box.firstElementChild),
@@ -127,6 +179,8 @@ export const frame = ownWindow({
     els.listEl.focus();
   },
   onGone: () => ui.closed(),
+  onDragged: dockDrop(toWorkspace.at, toWorkspace.to),
+  dragHandle: systemDrag ? TITLE : undefined,
 });
 export const isOpen = frame.isOpen;
 

@@ -15,6 +15,7 @@ import { openWorkspaceMenu } from './sidebar.js';
 import { TEAM_ICON } from './teamviews.js';
 import { USER_FOLDER } from './newworkspacerules.js';
 import { byId, targetOf, WORKSPACE_ID } from './dom.js';
+import { toolsFill } from './workspacetoolrules.js';
 import { worktreesOn, worktreeSwitchOffered, startBranchOffered, startBranchName, setWorktreesOn, openStartBranchList, FROM_LABEL } from './workspaceworktrees.js';
 
 /** @typedef {import('./newkinds.js').Openable} Openable */
@@ -145,7 +146,7 @@ function draw(layer, ws) {
 function redraw() {
   for (const ws of [...state.workspaces, ...state.remoteSpaces]) {
     const layer = /** @type {HTMLElement | null} */ (container.querySelector(`:scope > .ws-layer[data-ws="${CSS.escape(ws.id)}"]`));
-    if (!ws.root && layer) draw(layer, ws);
+    if (!ws.root && !toolsFill(ws) && layer) draw(layer, ws);
   }
 }
 

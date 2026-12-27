@@ -1,0 +1,107 @@
+/* Git, To do and Notepad pages in a workspace (js/workspacetools.js): on the empty workspace's page, in its colours, as
+   wide as the chat or as the workspace. The tools bring their own markup; here is only what differs on a page. */
+
+.tool-over { position: relative; display: flex; flex: 1; min-width: 0; min-height: 0; }
+.tool-over > .tool-pane { position: absolute; inset: 0; }
+/* The terminals keep their size behind it, so going back to one draws nothing again. */
+.tool-over.tool-front > :not(.tool-pane) { visibility: hidden; }
+
+/* ---- The page: as a chat's (css/focuschat.css) ---- */
+
+.tool-pane {
+  --page: var(--bg);
+  --page-box: var(--surface);
+  --tool-side: max(14px, calc((100% - var(--focus-col, 820px)) / 2));
+}
+/* Over a see-through window or a picture the panes' tint stays (css/backgrounds.css). */
+:root:not([data-see-through], [data-backdrop]) .tool-pane { background: var(--page); }
+body:is([data-panels="joined"], [data-layout="minimal"]) .tool-pane { --page: var(--border); }
+.tool-pane[data-wide="full"] { --tool-side: 14px; }
+/* In Focus nothing is beside it to tell it from: no frame. */
+.tool-over > .tool-pane { border-color: transparent; box-shadow: none; }
+body .tool-over > .tool-pane.pane::after { content: none; }
+.tool-pane > * {
+  --surface: var(--page);
+  --raised: var(--chip);
+  --header: var(--page);
+  --border-strong: color-mix(in srgb, var(--text) 17%, var(--page));
+  --border: var(--border-strong);
+}
+/* A tool fills its page: not docked, nor a window. */
+.tool-pane > :is(.notepad-panel, .git-win, .tool-rest) {
+  position: static;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  width: auto !important;
+  min-width: 0;
+  max-width: none;
+  height: auto !important;
+  min-height: 0;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.tool-pane > .notepad-panel > .files-grip { display: none; }
+/* Its title bar is the page's. What closes, docks or picks another list or page isn't the workspace's to do. */
+.tool-pane > * > :is(.files-head, .set-head) { border-bottom-color: transparent; background: none; }
+.tool-pane :is([data-td="close"], [data-np="close"], [data-np="detach"], [data-np="new"], .files-head .np-sep, .td-pick, .np-tabbar, .set-close) { display: none; }
+
+/* The width's button: the one it hasn't. In Tiles a page is as wide as its tile. */
+.tool-width { display: none; }
+.tool-pane[data-wide="column"] .tool-width.to-full, .tool-pane[data-wide="full"] .tool-width.to-column { display: inline-flex; opacity: 1; }
+.tool-width svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+
+/* The prompt box's look, for a commit message and a new task. */
+.tool-pane :is(.gw-commitbox, .td-addbar) { border: 1px solid var(--border-strong); border-radius: 12px; background: var(--page-box); }
+.tool-pane :is(.gw-commitbox, .td-addbar):focus-within { border-color: color-mix(in srgb, var(--text) 35%, var(--page-box)); }
+.tool-pane :is(.gw-commit-msg, .td-add) { padding-inline: 2px; border: 0; outline: none; background: none; box-shadow: none; }
+
+/* ---- To do ---- */
+
+.tool-pane .td-list { padding-inline: calc(var(--tool-side) - 6px); }
+.tool-pane .td-addbar { order: 1; margin: 6px var(--tool-side) 16px; padding: 8px 8px 8px 12px; }
+.tool-pane .td-add-tags { order: 1; margin: 6px var(--tool-side) 0; }
+.tool-pane .td-add-tags:not([hidden]) + * { margin-top: 0; }
+.tool-pane .td-search { margin-inline: var(--tool-side); }
+.tool-pane .td-note { padding-inline: var(--tool-side); }
+.tool-pane:not([data-wide="full"]) .td-page { padding-inline: var(--tool-side); }
+
+/* ---- Notepad ---- */
+
+/* The text box and the layers that draw its lines and links share their padding (css/panels.css). */
+.tool-pane :is(.np-text, .np-layer, .np-measure) { padding-right: var(--tool-side); padding-left: var(--tool-side); }
+.tool-pane .np-preview.gh-md { padding-inline: var(--tool-side); }
+.tool-pane :is(.np-toolbar, .np-mdbar) { padding-inline: calc(var(--tool-side) - 4px); border-bottom-color: transparent; }
+.tool-still { margin: 0; font-family: var(--mono); line-height: 1.5; tab-size: 4; white-space: pre-wrap; overflow-wrap: break-word; }
+.tool-rest-body { flex: 1; min-height: 0; padding: 8px var(--tool-side) 16px; overflow: auto; color: var(--text); font-size: var(--title-size); }
+.tool-rest-body.away { display: grid; align-content: center; justify-items: center; color: var(--muted); }
+
+/* ---- Git ---- */
+
+.tool-pane .gw-tabbar { padding-inline: var(--tool-side); border-bottom-color: transparent; }
+.tool-pane .cw-side { background: none; }
+.tool-pane .gw-commitbox { margin: 6px 14px 16px; padding: 10px 12px; }
+.tool-pane .gw-diff-head { background: none; }
+/* A low tile scrolls as a whole rather than squeezing the list away under the message. */
+.tool-pane .cw-side { overflow-y: auto; }
+.tool-pane .gw-list { flex-basis: auto; min-height: 90px; }
+.tool-pane .gw-commitbox { flex: none; }
+/* In a column the list goes the page's whole width, its rows in the middle, and what's picked stands under its row. */
+.gw-column .cw-side { flex: 1; width: 100% !important; min-width: 0; }
+.gw-column .cw-grip { display: none; }
+.gw-column .gw-search, .gw-column .gw-filters, .gw-column .gw-issue-bar, .gw-column .gw-history-bar, .gw-column .gw-issue-pager { padding-inline: var(--tool-side); }
+.gw-column .gw-list { padding-inline: calc(var(--tool-side) - 8px); }
+.gw-column .gw-commitbox { margin-inline: var(--tool-side); }
+.gw-column .gw-right { display: block; margin: 4px 0 10px; overflow: hidden; border-radius: 8px; background: var(--page-box); }
+.gw-column .gw-right:is([hidden], .folded, .row-away, :empty) { display: none; }
+/* The merge conflict resolver's panes scroll on their own: they need a height. */
+.gw-column .gw-right:has(.mc-pane) { display: flex; height: 70vh; }
+
+/* ---- The sidebar's rows ---- */
+
+.tool-row > .badge { color: var(--muted); }
+.tool-row > .badge svg { display: block; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+.sent-count { padding-right: 1px; color: var(--faint); font-size: var(--detail-size); font-variant-numeric: tabular-nums; }

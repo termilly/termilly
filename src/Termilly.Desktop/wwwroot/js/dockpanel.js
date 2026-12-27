@@ -10,6 +10,9 @@ import { byId, dockRight, isAcross, DOCK_AWAY, DOCK_SIDE, WORKSPACE_ID } from '.
 import { detach, closeWindow, focusWindow, isDetached } from './windows.js';
 import { isShortcut } from './keymap.js';
 import { dockArea, dockEdgeAt } from './sidebardock.js';
+import { toggleTool, toolReturned, openOut, lentTool } from './workspacetools.js';
+import { sendByDrag } from './workspacetoolmenu.js';
+
 
 /** Its narrowest width, and its width until it's dragged; its widest is half the terminals' area (app.css). */
 const MIN_WIDTH_PX = 280;
@@ -49,16 +52,21 @@ const EDGE_BAND_PX = 120;
  * @property {() => void} render draws what it shows
  * @property {() => void} focus the focus into it
  * @property {() => void} [resized] its own window was opened or sized
+ * @property {string} tool what it is in a workspace (js/workspacetoolrules.js TOOL)
+ * @property {() => import('./workspacetooltypes.js').WorkspaceTool | null} sent what of it goes to a workspace: To do, or the Notepad's page
  */
 
 /** A panel that docks on an edge and goes out into a window of its own. */
 class DockPanel {
   /** How wide it was docked when it went out into a window of its own (its width is kept only once it's dragged). */
   dockedWidth = 0;
+  /** Whether a workspace shows it now, in its page (js/workspacetools.js). */
+  lent = false;
 
   /** @param {DockPanelOptions} options */
   constructor(options) {
     this.o = options;
+    this.send = sendByDrag(options.tool, options.sent);
     const { panel, head, key, name, icon, handle, dockVar, stored } = options;
     // Its header dragged out of the app window takes it out into a window of its own, as a terminal's (js/panes.js).
     wireDragOut(head, panel, {
@@ -66,7 +74,11 @@ class DockPanel {
       side: () => this.side(), dockAt: (x, y) => this.dockAt(x, y), dockTo: side => this.dockTo(side),
     });
     this.refreshDock = dockRight(panel, {
-      dockVar, minWidth: MIN_WIDTH_PX, minHeight: MIN_HEIGHT_PX, side: () => this.side(), resized: scheduleFit,
+      dockVar, minWidth: MIN_WIDTH_PX, minHeight: MIN_HEIGHT_PX, side: () => this.side(),
+      resized: () => {
+        scheduleFit();
+        if (this.lent) options.resized?.();
+      },
       dragged: size => {
         if (isAcross(this.side())) stored().height = size;
         else stored().width = size;
@@ -115,6 +127,31 @@ class DockPanel {
     byId(WORKSPACE_ID).append(this.o.panel);
     this.dockHere();
     if (!this.o.panel.hidden) this.o.render();
+    toolReturned(this.o.tool);
+  }
+
+  /** Shown in a workspace's page, whether it was docked, or closed. @param {HTMLElement} place */
+  lend(place) {
+    this.lent = true;
+    place.append(this.o.panel);
+    this.o.panel.hidden = false;
+    this.refreshDock();
+  }
+
+  /** Back on its edge, open or closed as it was. */
+  giveBack() {
+    this.lent = false;
+    this.o.panel.hidden = !this.o.stored().open;
+    byId(WORKSPACE_ID).append(this.o.panel);
+    this.refreshDock();
+  }
+
+  /** Closed, wherever it is, without the focus going anywhere: a workspace shows it next. */
+  putAway() {
+    const detached = this.isDetached();
+    if (detached) closeWindow(this.o.key, { quiet: true });
+    this.setOpen(false);
+    if (detached) this.dockBack({ keepWindowed: true });
   }
 
   /**
@@ -150,6 +187,8 @@ class DockPanel {
    * @returns {import('./panes.js').DockSpot | null}
    */
   dockAt(x, y) {
+    const workspace = this.send.at(x, y);
+    if (workspace) return workspace;
     const now = this.side();
     // Docked, its dock is where it is: another panel can be between it and the edge.
     const zone = this.isDetached() ? this.dockZone(now) : this.o.panel.getBoundingClientRect();
@@ -163,6 +202,7 @@ class DockPanel {
    * @param {string} side
    */
   dockTo(side) {
+    if (this.send.to(side)) return;
     this.o.stored().side = side;
     persist();
     this.placeOnSide();
@@ -191,11 +231,9 @@ class DockPanel {
 
   /** Closes it, and its window if it's in one. */
   hide() {
-    const detached = this.isDetached();
-    if (detached) closeWindow(this.o.key, { quiet: true });
-    this.setOpen(false);
     // Back in the page, hidden; still one that opens in its own window next time.
-    if (detached) this.dockBack({ keepWindowed: true });
+    this.putAway();
+    toolReturned(this.o.tool);
     restoreFocus();
   }
 
@@ -206,7 +244,10 @@ class DockPanel {
    * @param {{ x: number, y: number }} [place] exactly where its picture was let go (its top left corner)
    */
   detach(at, place) {
-    const { panel, head, key, name, handle, show, focus, resized } = this.o;
+    const { panel, head, key, name, handle, show, focus, resized, tool } = this.o;
+    // Dragged off its page in a workspace, it's no longer there: what that showed comes along.
+    const at0 = this.lent ? lentTool(tool) : null;
+    if (at0) return openOut(at0.ws, at0.tool, at, place);
     if (panel.hidden) show({ quiet: true, here: true });
     if (!this.isDetached() && !isAcross(this.side())) this.dockedWidth = panel.offsetWidth;
     // Its room here is given back once it's in its window, and as that window is resized.
@@ -235,7 +276,10 @@ class DockPanel {
    * @param {string} shortcut
    */
   closeKeys(e, shortcut) {
-    if (isShortcut(e, shortcut)) this.hide();
+    if (isShortcut(e, shortcut)) {
+      if (!this.lent) this.hide();
+      else this.toggle();
+    }
     else if (e.key === 'Escape' && !e.ctrlKey && !e.shiftKey && !e.altKey && !this.isDetached()) restoreFocus();
     else return false;
     return true;
@@ -266,6 +310,7 @@ class DockPanel {
 
   /** The panel on or off; in a window of its own, that window to the front. */
   toggle() {
+    if (toggleTool(this.o.tool)) return;
     if (this.isDetached()) this.toFront();
     else if (!this.o.panel.hidden) this.hide();
     else this.o.show();

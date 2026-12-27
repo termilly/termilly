@@ -14,7 +14,7 @@ import { undoDiscard } from './gitsafety.js';
 import { toastHere, TOAST, UNDO } from './toasts.js';
 import { UNSTAGE_LABEL } from './gitstage.js';
 import { gw, ui, ask, askHere, repoNow } from './gitwindowstate.js';
-import { els, ROW, SIDE, showGitError } from './gitwindowparts.js';
+import { els, ROW, SIDE, showGitError, onDetail } from './gitwindowparts.js';
 import { switchLabel } from './gitdetails.js';
 import { openItem } from './gitlist.js';
 import { showPathHistory } from './gitloaders.js';
@@ -170,6 +170,7 @@ export function issueRowEntries(issue) {
 }
 
 listEl.addEventListener('contextmenu', e => {
+  if (onDetail(e)) return;
   const row = /** @type {HTMLElement | null} */ (targetOf(e).closest(ROW));
   const item = row && gw.items[Number(row.dataset.i)];
   if (item?.kind === ISSUE_ITEM.issue) return issueRowMenu(e, /** @type {HTMLElement} */ (row), item.issue);

@@ -35,7 +35,7 @@ test('a terminal\'s bar has only Stop, what is pinned and its close; the name\'s
   const header = read('js/header.js');
   assert.match(header, /agent-stop-btn"[^\n]*\s+\$\{PINS_HTML\}\s+<button class="pane-btn close-btn"/);
   assert.match(header, /<span class="pane-name"><\/span>\$\{menuButtonHtml\('Terminal menu'\)\}/);
-  assert.match(read('js/todopanel.js'), /<span class="files-tools">\s*\$\{PINS_HTML\}\s*<button class="pane-btn" data-td="\$\{ACTION\.close\}"/);
+  assert.match(read('js/todopanel.js'), /<span class="files-tools">\s*\$\{WIDTH_HTML\}\s*\$\{PINS_HTML\}\s*<button class="pane-btn" data-td="\$\{ACTION\.close\}"/);
 });
 
 test('in a window, the window\'s buttons start with the one line, and the tools\' own line goes', () => {

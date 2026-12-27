@@ -337,9 +337,9 @@ export function dockRight(panel, { dockVar, minWidth, minHeight = minWidth, side
   const gap = () => parseFloat(getComputedStyle(workspace).getPropertyValue('--gap')) || 0;
   /** Whether it was docked when last seen; null before the first look, which is the page starting. @type {boolean | null} */
   let wasDocked = null;
-  // In a window of its own (js/windows.js), or hidden, it takes no room here.
+  // In a window of its own (js/windows.js), on a workspace's page (js/workspacetools.js) or hidden, it takes no room here.
   const refresh = () => {
-    const docked = !panel.hidden && !panel.classList.contains(DOCK_AWAY) && workspace.contains(panel);
+    const docked = !panel.hidden && !panel.classList.contains(DOCK_AWAY) && panel.parentElement === workspace;
     const now = side();
     const room = docked ? (isAcross(now) ? panel.offsetHeight : panel.offsetWidth) + gap() : 0;
     const take = () => {

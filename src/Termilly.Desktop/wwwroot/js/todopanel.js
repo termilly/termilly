@@ -63,6 +63,10 @@ import {
   removeTask, moveTasks, reorderTasks, todoTags, tagColor, setTagColor, nextTagColor, moveHostTasks, setStatus, findTask,
 } from './todo.js';
 
+import { registerTool, lentTool, showHere, takeOut, isWide as isToolWide } from './workspacetools.js';
+import { placeEntries, wireWidth, WIDTH_HTML } from './workspacetoolmenu.js';
+import { TOOL } from './workspacetoolrules.js';
+
 /** @typedef {import('./todo.js').ListRef} ListRef */
 
 const NAME = 'To do';
@@ -137,6 +141,7 @@ panel.innerHTML = `
     <span class="title-menu"><span class="files-title">${NAME}</span>${menuButtonHtml('To do menu')}</span>
     <button class="td-pick" data-td="${ACTION.pick}" title="Pick a list"><span class="td-pick-icon"></span><span class="td-pick-name"></span><span class="td-pick-sub"></span>${ICONS.chevronDown}</button>
     <span class="files-tools">
+      ${WIDTH_HTML}
       ${PINS_HTML}
       <button class="pane-btn" data-td="${ACTION.close}" title="Close (Ctrl+Shift+K)">${ICONS.closeWindow}</button>
     </span>
@@ -621,8 +626,8 @@ function showPick(list) {
 
 /** @param {string} color */
 
-/** Whether a task's page shows beside the list: only in a window of its own, wide enough for both. */
-const isWide = () => dock.isDetached() && panel.clientWidth >= WIDE_PX;
+/** Whether a task's page shows beside the list: only in a window of its own or on a workspace's page, wide enough for both. */
+const isWide = () => (dock.isDetached() || isToolWide(TOOL.todo)) && panel.clientWidth >= WIDE_PX;
 
 /**
  * The page over the list or beside it, or no page: the task on it can have gone from the list.
@@ -797,6 +802,7 @@ function showCount() {
 
 /** @param {{ quiet?: boolean, here?: boolean }} [options] */
 function show({ quiet = false, here = false } = {}) {
+  takeOut(TOOL.todo);
   settled = new Set();
   const reopens = dock.reopensWindowed(here);
   dock.setOpen(true);
@@ -824,7 +830,41 @@ const dock = dockPanel({
     else showPins(); // Detach goes from the menu in a window of its own
     page.fit();
   },
+  tool: TOOL.todo, sent: () => ({ kind: TOOL.todo }),
 });
+
+/** The list To do was on before a workspace showed its own. @type {ListRef | null} */
+let listBefore = null;
+
+// In a workspace it's that workspace's list (js/workspacetools.js).
+registerTool(TOOL.todo, {
+  label: NAME,
+  icon: /** @type {Element} */ (button.firstElementChild).outerHTML,
+  name: () => NAME,
+  count: ws => openCount(ws.tasks),
+  lend(place, ws) {
+    listBefore = current ?? state.todo.list ?? null;
+    switchList(workspaceList(ws));
+    dock.lend(place);
+    render();
+  },
+  giveBack() {
+    if (listBefore) switchList(listBefore);
+    dock.giveBack();
+    if (!panel.hidden) render();
+  },
+  resized: () => render(),
+  focus: () => revealFocus.focus(),
+  isOut: () => dock.isDetached(),
+  putAway: () => dock.putAway(),
+  openOut(ws, _, at, place) {
+    switchList(workspaceList(ws));
+    show({ quiet: true, here: true });
+    return dock.detach(at, place);
+  },
+  scrollers: () => [listEl, pageEl],
+});
+wireWidth(head, TOOL.todo);
 
 const page = new TaskPage(pageEl, {
   status: task => statusButtonHtml(task, true),
@@ -855,11 +895,13 @@ const page = new TaskPage(pageEl, {
  * @param {ListRef} ref
  */
 function openList(ref) {
+  if (showHere(TOOL.todo, ws => sameList(ref, workspaceList(ws)))) return;
+  takeOut(TOOL.todo);
   switchList(ref);
   if (panel.hidden) show();
   else {
     render();
-    if (dock.isDetached()) dock.toggle();
+    if (dock.isDetached()) dock.toFront();
   }
 }
 
@@ -883,7 +925,7 @@ function switchList(ref) {
 
 /** "Follow selected sources": drawn in place, so the terminal just selected keeps the keys. */
 const follower = sourceFollower({
-  enabled: () => !!state.todo.followSources && !panel.hidden,
+  enabled: () => !!state.todo.followSources && !panel.hidden && !lentTool(TOOL.todo),
   source: sourceInFront,
   front: listInFront,
   show: ref => {
@@ -938,11 +980,12 @@ export function toggleTodo() {
 /** Shows To do as it was left (main.js, once the saved state is in). */
 export function initTodo() {
   moveHostTasks();
-  current = state.todo.list ?? null;
+  if (!lentTool(TOOL.todo)) current = state.todo.list ?? null;
   dock.restorePlace();
   void initTaskFiles();
   showCount();
-  if (state.todo.open) show({ quiet: true });
+  // A workspace that shows its own already has it, unless it was in a window of its own.
+  if (state.todo.open && (state.todo.detached || !lentTool(TOOL.todo))) show({ quiet: true });
 }
 
 // ---- The note ----
@@ -1563,8 +1606,9 @@ function menuEntries() {
     },
     SEPARATOR,
     { id: 'manageTags', label: 'Manage tags', icon: ICONS.tag, action: (at = titleMenu) => openTagManager(at, retagged) },
+    ...placeEntries(TOOL.todo, () => ({ kind: TOOL.todo })),
     // In a window of its own, Return in its title bar docks it again.
-    ...(panel.ownerDocument === document ? [{ id: DETACH_ENTRY, label: DETACH_LABEL, icon: ICONS.detach, action: () => dock.detach() }] : []),
+    ...(panel.ownerDocument === document && !lentTool(TOOL.todo) ? [{ id: DETACH_ENTRY, label: DETACH_LABEL, icon: ICONS.detach, action: () => dock.detach() }] : []),
   ];
 }
 

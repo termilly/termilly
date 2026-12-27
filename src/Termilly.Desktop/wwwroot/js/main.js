@@ -58,6 +58,8 @@ import { openGitWindow, openAgentChanges, GIT_BUTTON_ID, gitFolderOf, openRemote
 import { toggleFiles, initFiles } from './filepanel.js';
 import { toggleNotepad, toggleNotepadFromKeys, initNotepad } from './notepad.js';
 import { toggleTodo, initTodo } from './todopanel.js';
+import { toggleTool } from './workspacetools.js';
+import { TOOL } from './workspacetoolrules.js';
 import { initTeams } from './teampage.js';
 import { renderNewMenu } from './newmenu.js';
 import { START_RUN_COMMAND } from './teamcommands.js';
@@ -332,6 +334,8 @@ document.addEventListener('click', e => {
  * @param {Tab | null} [tab] the focused terminal by default
  */
 function openGitHere(tab = focusedTab()) {
+  // The workspace in front has Git on a page of its own: there, and back.
+  if (tab === focusedTab() && toggleTool(TOOL.git)) return;
   // The terminal's own workspace: a team member's can be shown while another workspace is active.
   const ws = (tab && wsById(tab.wsId)) ?? wsById(state.activeId);
   // Git on the server, over ssh (a remote repository means a terminal).

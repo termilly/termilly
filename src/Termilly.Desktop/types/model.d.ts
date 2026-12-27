@@ -182,6 +182,10 @@ interface Workspace {
   collapsed?: boolean;
   /** Its view (js/workspaceview.js WORKSPACE_VIEW): Focus shows one terminal at a time; none: Tiles. */
   view?: string;
+  /** Git, To do and Notepad pages sent here (js/workspacetools.js), the one the user is in, and the room they share with the terminals in Tiles. */
+  tools?: import('../wwwroot/js/workspacetooltypes.js').WorkspaceTool[];
+  toolFront?: string;
+  toolShare?: { dir: string, ratio: number };
   /** Where "Copy to" last copied from here (js/copyto.js): the terminal picked, and the folder picked in each. */
   copyTo?: { tab: string | null; dirs: Record<string, string> };
   /** Its own background (js/backgrounds.js): none means the window's (Settings › Appearance › Background). */

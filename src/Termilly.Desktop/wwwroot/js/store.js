@@ -18,6 +18,7 @@ import { keepPlaces, keepPins, whenHostCloses } from './windows.js';
 import { sourceOf } from './newkinds.js';
 import { FRESH_PLACE, TERMINAL_GROUP } from './barplace.js';
 import { isFocusView } from './workspaceview.js';
+import { restoreTools, savedTools, toolCovers } from './workspacetoolrules.js';
 
 /** The kinds of node in a workspace's layout tree (see the top of this file). */
 export const NODE = Object.freeze({ leaf: 'leaf', split: 'split', tabs: 'tabs', preview: 'preview' });
@@ -717,10 +718,10 @@ export const isInView = tab => (tab.setAside ? false : tab.detached
   ? !!tab.view?.el.ownerDocument.hasFocus()
   : tab.wsId === state.activeId && !behindFocus(tab) && windowInFront() && document.hasFocus());
 
-/** Whether its workspace is in Focus on another terminal. @param {Tab} tab */
+/** Whether its workspace is in Focus on another terminal, or on Git, To do or a Notepad page. @param {Tab} tab */
 export function behindFocus(tab) {
   const ws = wsById(tab.wsId);
-  return !!ws && isFocusView(ws) && ws.focusId !== tab.id;
+  return !!ws && isFocusView(ws) && (ws.focusId !== tab.id || toolCovers(ws));
 }
 
 /**
@@ -1142,7 +1143,7 @@ function serialize() {
     windowPlaces: state.windowPlaces,
     windowsOnTop: state.windowsOnTop,
     // tmux windows aren't saved: they're tmux's, and attaching again brings them back (tmux.js).
-    workspaces: state.workspaces.filter(w => !w.tmux).map(({ id, name, color, cwd, agentsWorkIn, worktreesFrom, reviewWorkers, setAside, focusId, root, note, tasks, tasksRev, snippets, collapsed, view, copyTo, background }) => ({ id, name, color, cwd, agentsWorkIn, worktreesFrom: worktreesFrom || undefined, reviewWorkers: reviewWorkers || undefined, setAside: setAside?.length ? setAside : undefined, focusId, tasks, tasksRev, root: withoutPreview(root), note, snippets, collapsed: collapsed || undefined, view, copyTo, background })),
+    workspaces: state.workspaces.filter(w => !w.tmux).map(({ id, name, color, cwd, agentsWorkIn, worktreesFrom, reviewWorkers, setAside, focusId, root, note, tasks, tasksRev, snippets, collapsed, view, copyTo, background, ...more }) => ({ ...savedTools(/** @type {Workspace} */ (more)), id, name, color, cwd, agentsWorkIn, worktreesFrom: worktreesFrom || undefined, reviewWorkers: reviewWorkers || undefined, setAside: setAside?.length ? setAside : undefined, focusId, tasks, tasksRev, root: withoutPreview(root), note, snippets, collapsed: collapsed || undefined, view, copyTo, background })),
     // A team member's terminal isn't saved: its run opens it again, resuming its session (Teams/TeamEngine.cs).
     tabs: [...state.tabs.values()].filter(t => !t.virtual && !t.team).map(t => {
       const { id, wsId, profile, name, tags, noHistory, startCwd, env, startCommand, worktree, note, tasks, tasksRev, agentRead, agentType, openedBy, startedFrom, sentPrompts, agentSessions, promptsClearedAt, stepsClearedAt, compactView, setAside, lineTimes, lineNumbers, alwaysNotify, allowEverything, taskNames, taskNameOff } = t;
@@ -1286,10 +1287,9 @@ export function restore(saved) {
   state.workspaces = saved.workspaces.map((/** @type {Workspace} */ w) => ({ ...w, root: tidyGroups(withoutPreview(w.root)) }));
   // Drop leaves whose tab is missing, so a damaged file can't break a layout.
   for (const ws of state.workspaces) {
-    for (const leaf of [...leaves(ws.root)]) {
-      if (!state.tabs.has(leaf.tabId)) detachLeaf(ws, leaf.tabId);
-    }
+    for (const leaf of [...leaves(ws.root)]) if (!state.tabs.has(leaf.tabId)) detachLeaf(ws, leaf.tabId);
     if (!ws.focusId || !state.tabs.has(ws.focusId)) ws.focusId = firstShown(ws)?.id ?? null;
+    restoreTools(ws, state.notepad.pages.map(page => page.id));
     // Stacking (one column of title bars) gave way to tabs: a stacked workspace opens with its terminals as tabs.
     if (ws.stacked) {
       const all = tabsOf(ws);
