@@ -146,6 +146,8 @@ internal sealed record InterfaceSettings
     public string ToolbarForm { get; init; } = SettingValues.ToolbarForm.Default;
     /// <summary>How wide a chat is in Focus (<see cref="SettingValues.FocusChatWidth"/>).</summary>
     public string FocusChatWidth { get; init; } = SettingValues.FocusChatWidth.Default;
+    /// <summary>What stands left and right of a chat in Focus (<see cref="SettingValues.FocusChatSides"/>).</summary>
+    public string FocusChatSides { get; init; } = SettingValues.FocusChatSides.Default;
     /// <summary>Each workspace's colour dot: in the sidebar (Normal) and on the dock's workspace button (Minimal).</summary>
     public bool WorkspaceDots { get; init; } = true;
     /// <summary>Workspaces' names in the sidebar are in their own colours.</summary>
@@ -227,6 +229,7 @@ internal sealed record InterfaceSettings
         ToolbarStyle = SettingChecks.OneOf(ToolbarStyle, SettingValues.ToolbarStyle.All, SettingValues.ToolbarStyle.Default),
         ToolbarForm = SettingChecks.OneOf(ToolbarForm, SettingValues.ToolbarForm.All, SettingValues.ToolbarForm.Default),
         FocusChatWidth = SettingChecks.OneOf(FocusChatWidth, SettingValues.FocusChatWidth.All, SettingValues.FocusChatWidth.Default),
+        FocusChatSides = SettingChecks.OneOf(FocusChatSides, SettingValues.FocusChatSides.All, SettingValues.FocusChatSides.Default),
         TabMark = SettingChecks.OneOf(TabMark, SettingValues.TabMark.All, SettingValues.TabMark.Default),
         FileIcons = SettingChecks.OneOf(FileIcons, SettingValues.FileIcons.All, SettingValues.FileIcons.Default),
         RecentlyClosedRows = SettingChecks.OneOf(RecentlyClosedRows, SettingValues.RecentlyClosedRows.All, SettingValues.RecentlyClosedRows.Default),
@@ -604,6 +607,8 @@ internal sealed record AgentSettings
     public CustomView CustomView { get; init; } = new();
     /// <summary>How the Chat view draws an agent's steps.</summary>
     public string ViewStyle { get; init; } = SettingValues.AgentStyle.Default;
+    /// <summary>How it groups them (<see cref="SettingValues.StepGroups"/>).</summary>
+    public string StepGroups { get; init; } = SettingValues.StepGroups.Default;
     /// <summary>Use a chat template's own palette or the active theme.</summary>
     public string ChatColors { get; init; } = SettingValues.ChatColors.Default;
     /// <summary>The Chat view's font (js/agentfont.js); null: the terminals'.</summary>
@@ -636,6 +641,7 @@ internal sealed record AgentSettings
             : SettingChecks.OneOf(OpenIn, SettingValues.AgentView.All, SettingValues.AgentView.Default),
         CustomView = (OpenIn == OldMessages && CustomIsUnset ? new CustomView { All = ViewPicks.WithoutSteps } : CustomView ?? new()).Normalize(),
         ViewStyle = SettingChecks.OneOf(ViewStyle, SettingValues.AgentStyle.All, SettingValues.AgentStyle.Default),
+        StepGroups = SettingChecks.OneOf(StepGroups, SettingValues.StepGroups.All, SettingValues.StepGroups.Default),
         ChatColors = SettingChecks.OneOf(ChatColors, SettingValues.ChatColors.All, SettingValues.ChatColors.Default),
         Font = SettingChecks.Trimmed(Font),
         FontSize = FontSize is { } size ? TerminalSettings.AllowedFontSize(size) : null,

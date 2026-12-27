@@ -14,8 +14,8 @@ const observers = [];
 
 const js = '../../src/Termilly.Desktop/wwwroot/js/';
 const { state, emit, EVENTS } = await import(`${js}store.js`);
-const { SETTING_VALUES, AGENT_KIND, AGENT_STATE, COMPACT_KIND } = await import(`${js}constants.js`);
-const { chatWidth, listsFit, promptAt, familyLists } = await import(`${js}focuschatrules.js`);
+const { SETTING_VALUES, AGENT_KIND, AGENT_STATE, COMPACT_KIND, COMPACT_VERB } = await import(`${js}constants.js`);
+const { chatWidth, listsFit, sidesShown, marksShown, planOf, totalOf, promptAt, familyLists } = await import(`${js}focuschatrules.js`);
 const { ownPrompts } = await import(`${js}chatprompts.js`);
 const { focusRoom } = await import(`${js}focuslayer.js`);
 const { setWorkspaceView, focusTab } = await import(`${js}panes.js`);
@@ -24,7 +24,7 @@ const { default: LAYOUT } = await import(`${js}settings/appearancelayout.js`);
 const { LAYOUT_TAB } = await import(`${js}themepickerlayout.js`);
 await import(`${js}focuschat.js`);
 
-const { focusChatWidth: WIDTH } = SETTING_VALUES;
+const { focusChatWidth: WIDTH, focusChatSides: SIDES } = SETTING_VALUES;
 const WIDE_ROOM = 1500, NARROW_ROOM = 900;
 const line = (/** @type {string} */ kind, /** @type {string} */ text) => ({ key: text, kind, text });
 const element = () => globalThis.document.createElement('div');
@@ -53,7 +53,7 @@ beforeEach(() => {
   made.length = 0;
   observers.length = 0;
   state.tabs.clear();
-  state.settings.interface = { ...state.settings.interface, focusChatWidth: WIDTH.normal };
+  state.settings.interface = { ...state.settings.interface, focusChatWidth: WIDTH.normal, focusChatSides: SIDES.contents, showActivity: true };
   state.settings.changes = { ...state.settings.changes, enabled: true };
   lead = terminal('lead', {
     compactView: SETTING_VALUES.agentView.detailed, interactive: 'claude', agent: { kind: AGENT_KIND.claude, state: AGENT_STATE.idle, line: '' },
@@ -78,6 +78,34 @@ test('Settings and the Appearance picker offer every width', () => {
     const choice = html.split('data-setting="interface.focusChatWidth"')[1].split('</button></span>')[0];
     assert.deepEqual([...choice.matchAll(/data-value="([a-z]+)"/g)].map(m => m[1]), [...WIDTH.all]);
   }
+});
+
+test('Settings and the Appearance picker offer every choice of what stands beside the chat', () => {
+  for (const html of [LAYOUT.html(), LAYOUT_TAB.html]) {
+    const choice = html.split('data-setting="interface.focusChatSides"')[1].split('</button></span>')[0];
+    assert.deepEqual([...choice.matchAll(/data-value="([a-z]+)"/g)].map(m => m[1]), [...SIDES.all]);
+  }
+});
+
+test('the marks fit in less room than the lists, and none is none at any width', () => {
+  const shown = (/** @type {number} */ room, /** @type {string} */ sides) => { const { left, right } = sidesShown(room, { focusChatWidth: WIDTH.normal, focusChatSides: sides }); return [left, right]; };
+  assert.deepEqual([1280, 1279].map(room => shown(room, SIDES.contents)), [[true, true], [false, false]]);
+  assert.deepEqual([1280, 1279, 924, 923].map(room => shown(room, SIDES.edges)), [[true, true], [true, false], [true, false], [false, false]]);
+  assert.deepEqual(shown(5000, SIDES.none), [false, false]);
+});
+
+test('of many prompts those around the one being read have a mark', () => {
+  assert.deepEqual([marksShown(3, 1), marksShown(100, 0), marksShown(100, 50), marksShown(100, 99), marksShown(3, -1)], [[0, 3], [0, 40], [30, 70], [60, 100], [0, 3]]);
+});
+
+test('the plan is the newest one written, and none once it was cleared', () => {
+  const plan = (/** @type {string[]} */ ...steps) => ({ ...line(COMPACT_KIND.tool, 'to do list'), verb: COMPACT_VERB.plan, plan: steps.map(text => ({ text, done: false })) });
+  assert.deepEqual(planOf([plan('Old'), line(COMPACT_KIND.reply, 'x'), plan('One', 'Two')]).map((/** @type {any} */ s) => s.text), ['One', 'Two']);
+  assert.deepEqual([planOf([plan('Old'), plan()]), planOf([])], [[], []]);
+});
+
+test('changed files come to one total, with a file whose lines aren\'t known', () => {
+  assert.deepEqual(totalOf([{ added: 2, removed: 1 }, {}, { added: 3 }]), { files: 3, added: 5, removed: 1 });
 });
 
 test('the prompt a feed is at: the last one over its top, the newest at its end', () => {
@@ -114,11 +142,60 @@ test('from a terminal that was started, the one that started it is listed', () =
 test('with room, the lists stand beside the chat; without, they go', () => {
   roomIs(WIDE_ROOM);
   assert.deepEqual([has('on-page'), has('with-lists')], [true, true]);
-  assert.match(drawn('Your prompts'), /data-beside-prompt="0"[^>]*title="Fix the &lt;cart&gt;"/);
+  assert.match(drawn('Contents'), /data-beside-prompt="0"[^>]*title="Fix the &lt;cart&gt;"/);
   assert.match(drawn('Started by it'), /data-focus-tab="dev server"/);
-  assert.match(drawn('Changed files'), /total\.ts<\/span><small><span class="cv-add">\+42<\/span><\/small>/);
+  // In no repository: there's no branch to name.
+  assert.match(drawn('Changes'), /data-beside-open="changes"[^>]*><span class="beside-name">1 file<\/span><small><span class="cv-add">\+42<\/span><\/small>/);
   roomIs(NARROW_ROOM);
   assert.deepEqual([has('on-page'), has('with-lists')], [true, false]);
+});
+
+test('the agent\'s plan is listed with how far it is, and nothing while there is none', () => {
+  roomIs(WIDE_ROOM);
+  assert.equal(drawn('beside-step'), '');
+  lead.compact.lines.push({ ...line(COMPACT_KIND.tool, 'to do list'), verb: COMPACT_VERB.plan, done: true, plan: [{ text: 'Find <it>', done: true }, { text: 'Fix it', done: false }] });
+  emit(EVENTS.chatDrawn, lead);
+  assert.match(drawn('beside-step'), /Plan 1 of 2<\/p><div class="beside-step done">.*Find &lt;it&gt;.*<div class="beside-step"><i><\/i><span>Fix it/);
+});
+
+test('quiet edges: a mark per prompt, only terminals still at it, and the marks alone in less room', () => {
+  state.settings.interface = { ...state.settings.interface, focusChatSides: SIDES.edges };
+  roomIs(WIDE_ROOM);
+  assert.deepEqual([has('with-lists'), has('with-marks')], [true, true]);
+  assert.match(drawn('beside-marks'), /<button class="beside-marks" aria-label="Your prompts"><i[^>]*><\/i><\/button><div class="beside-marklist">/);
+  assert.match(drawn('Changes'), /1 file/);
+  assert.equal(drawn('Still going'), '');
+  shell.agent = { kind: AGENT_KIND.claude, state: AGENT_STATE.working, line: '' };
+  emit(EVENTS.tab, shell);
+  assert.match(drawn('Still going'), /data-focus-tab="dev server"/);
+  roomIs(1000);
+  assert.deepEqual([has('with-lists'), has('with-marks')], [false, true]);
+});
+
+test('what still goes is listed with the spinner turned off too, which only hides the spinner', () => {
+  state.settings.interface = { ...state.settings.interface, focusChatSides: SIDES.edges, showActivity: false };
+  shell.agent = { kind: AGENT_KIND.claude, state: AGENT_STATE.working, line: '' };
+  roomIs(WIDE_ROOM);
+  assert.match(drawn('Still going'), /data-focus-tab="dev server"/);
+  assert.doesNotMatch(drawn('Still going'), /class="activity/);
+  shell.agent = null;
+  shell.busy = 'node';
+  made.length = 0;
+  emit(EVENTS.tab, shell);
+  assert.equal(drawn('Changes'), '', 'a program that runs keeps its row');
+  shell.agent = { kind: AGENT_KIND.claude, state: AGENT_STATE.needsInput, line: '' };
+  shell.busy = null;
+  emit(EVENTS.tab, shell);
+  assert.match(drawn('Still going'), /beside-row needs/);
+  shell.agent = { kind: AGENT_KIND.claude, state: AGENT_STATE.idle, line: '' };
+  emit(EVENTS.tab, shell);
+  assert.doesNotMatch(drawn('Changes'), /Still going/);
+});
+
+test('with nothing picked for the sides, the strip stays at any width', () => {
+  state.settings.interface = { ...state.settings.interface, focusChatSides: SIDES.none };
+  roomIs(WIDE_ROOM);
+  assert.deepEqual([has('on-page'), has('with-lists'), has('with-marks')], [true, false, false]);
 });
 
 test('with the terminal open under the chat, the strip is back till it closes', () => {

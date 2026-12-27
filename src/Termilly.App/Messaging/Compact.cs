@@ -30,9 +30,10 @@ internal static partial class FromPage
 /// its answer (true) or words on the way (false; Claude Code went on to a tool, Codex called it commentary); null when
 /// the file doesn't say. <see cref="Cut"/> is true when the words were too long to send whole: only their start is here.
 /// A tool's <see cref="Step"/> is what's under its line: what it printed or changed, and how long it took. A prompt or a reply
-/// says <see cref="At"/> when it was written (Unix milliseconds), when the file says.
+/// says <see cref="At"/> when it was written (Unix milliseconds), when the file says. An agent's to do list carries its
+/// steps as <see cref="Plan"/>, as they stood then.
 /// </summary>
-internal sealed record CompactLine(string Key, string Kind, string Text, string? Verb = null, string? Detail = null, bool Failed = false, bool Done = true, IReadOnlyList<CompactQuestion>? Questions = null, string? Body = null, bool? Final = null, bool? Cut = null, CompactStep? Step = null, long? At = null);
+internal sealed record CompactLine(string Key, string Kind, string Text, string? Verb = null, string? Detail = null, bool Failed = false, bool Done = true, IReadOnlyList<CompactQuestion>? Questions = null, string? Body = null, bool? Final = null, bool? Cut = null, CompactStep? Step = null, long? At = null, IReadOnlyList<CompactPlanStep>? Plan = null);
 
 /// <summary>
 /// What's under a tool's line. <see cref="Output"/> is the end of what a command printed, plain text; <see cref="Diff"/> what an
@@ -41,6 +42,9 @@ internal sealed record CompactLine(string Key, string Kind, string Text, string?
 /// ran ("2.4s"), and <see cref="StartedAt"/> when it started (Unix milliseconds), while it runs.
 /// </summary>
 internal sealed record CompactStep(string? Output = null, string? Diff = null, bool? Short = null, string? Command = null, string? Took = null, long? StartedAt = null);
+
+/// <summary>A step of an agent's to do list, and whether it's done.</summary>
+internal sealed record CompactPlanStep(string Text, bool Done);
 
 /// <summary>A question the agent asks the user, with its choices (one, or several with <see cref="Multi"/>).</summary>
 internal sealed record CompactQuestion(string Question, string? Header, bool Multi, IReadOnlyList<CompactOption> Options);

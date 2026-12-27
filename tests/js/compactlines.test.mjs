@@ -85,6 +85,12 @@ test('a turn sums the files it changed and their lines, new files included; fail
   ]), { files: 2, added: 50, removed: 2 });
 });
 
+test('an edit without a result, awaiting an OK or stopped, is in no total', () => {
+  const lines = [tool('1', 'Edit', 'a.cs', '+2 -1'), tool('2', 'Edit', 'b.cs', '+9', { done: false }), tool('3', 'Write', 'new.md', null, { done: false })];
+  assert.deepEqual(turnChanges(lines), { files: 1, added: 2, removed: 1 });
+  assert.match(linesHtml([...lines, { key: 'e', kind: 'end', text: '', detail: '41s' }]), /class="cv-changes"[^>]*>1 file /);
+});
+
 test('words are escaped first, then bold and code are drawn', () => {
   assert.equal(wordsHtml('Use **<b>** and `a<b`'), 'Use <b>&lt;b&gt;</b> and <code>a&lt;b</code>');
 });

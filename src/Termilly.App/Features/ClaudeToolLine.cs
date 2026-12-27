@@ -28,6 +28,7 @@ internal static class ClaudeToolLine
         public const string Options = "options";
         public const string Label = "label";
         public const string Todos = "todos";
+        public const string Content = "content";
         public const string Status = "status";
     }
 
@@ -61,14 +62,14 @@ internal static class ClaudeToolLine
 
     /// <summary>
     /// A call as its line needs it until its result lands: not its whole input (a Write's file, an Edit's text), only
-    /// what the line says and what its result is read with (a command, the to do list's progress).
+    /// what the line says and what its result is read with (a command, the to do list's steps).
     /// </summary>
     public static ClaudeCall Call(string name, JsonObject? input, string? cwd)
     {
         var (verb, subject) = Describe(name, input, cwd);
         var command = name is ClaudeTools.Bash or ClaudeTools.PowerShell ? input?[Input.Command].AsText() : null;
         var questions = name == ClaudeTools.AskUserQuestion ? QuestionsOf(input) : null;
-        return new ClaudeCall(name, verb, subject, command, name == ClaudeTools.TodoWrite ? TodoProgress(input) : null, questions);
+        return new ClaudeCall(name, verb, subject, command, name == ClaudeTools.TodoWrite ? PlanOf(input) : null, questions);
     }
 
     /// <summary>The verb and the subject: what kind of step, and what on.</summary>
@@ -109,11 +110,11 @@ internal static class ClaudeToolLine
             ClaudeTools.Write => WriteResult(details, ref verb),
             ClaudeTools.Bash or ClaudeTools.PowerShell => CommandResult(call.Command, details, output),
             ClaudeTools.WebFetch => details?[Details.Code].AsLong() is { } code and >= HttpErrors ? $"HTTP {code}" : "fetched",
-            ClaudeTools.TodoWrite => call.Progress,
+            ClaudeTools.TodoWrite => TodoProgress(call.Plan),
             ClaudeTools.AskUserQuestion => AnswersOf(details),
             _ => null,
         };
-        return new CompactLine(id, CompactKinds.Tool, call.Subject, verb, detail ?? CompactText.Done, Questions: call.Questions);
+        return new CompactLine(id, CompactKinds.Tool, call.Subject, verb, detail ?? CompactText.Done, Questions: call.Questions, Plan: call.Plan);
     }
 
     /// <summary>What's under the line once the result is in: a command's output, an edit's changes; null for other tools.</summary>
@@ -239,20 +240,17 @@ internal static class ClaudeToolLine
         return CompactText.Output(command ?? "", details?[Details.Stdout].AsText() ?? output);
     }
 
-    /// <summary>The to do list's progress as Claude wrote it: "3 of 5".</summary>
-    private static string? TodoProgress(JsonObject? input)
-    {
-        if (input?[Input.Todos] is not JsonArray todos || todos.Count == 0)
-        {
-            return null;
-        }
-        var done = todos.OfType<JsonObject>().Count(t => t[Input.Status].AsText() == Details.Completed);
-        return $"{done} of {todos.Count}";
-    }
+    /// <summary>The to do list's progress: "3 of 5".</summary>
+    private static string? TodoProgress(IReadOnlyList<CompactPlanStep>? plan) =>
+        plan is { Count: > 0 } ? $"{plan.Count(s => s.Done)} of {plan.Count}" : null;
+
+    /// <summary>The to do list's steps as Claude wrote them; empty when it cleared the list.</summary>
+    private static List<CompactPlanStep> PlanOf(JsonObject? input) => (input?[Input.Todos] as JsonArray ?? []).OfType<JsonObject>()
+        .Select(t => new CompactPlanStep(CompactText.FirstLine(t[Input.Content].AsText()), t[Input.Status].AsText() == Details.Completed)).ToList();
 }
 
 /// <summary>A Claude Code tool call waiting for its result: its tool, its line's verb and subject, and what its result is read with.</summary>
-internal sealed record ClaudeCall(string Name, string Verb, string Subject, string? Command, string? Progress, IReadOnlyList<CompactQuestion>? Questions = null)
+internal sealed record ClaudeCall(string Name, string Verb, string Subject, string? Command, IReadOnlyList<CompactPlanStep>? Plan, IReadOnlyList<CompactQuestion>? Questions = null)
 {
     /// <summary>When Claude called it: what it waited for the user's OK counts in the time it took, as the transcript doesn't tell them apart.</summary>
     public DateTimeOffset? At { get; init; }

@@ -24,7 +24,9 @@ import { SECTION } from './settings/page.js';
 import { repoOf } from './gitstatus.js';
 import { GIT_TAB } from './gitwindowstate.js';
 import { find, POINTER_ENTER, POINTER_LEAVE } from './dom.js';
-import { VIEWS, pickedView, savedView, styleNow, keepAmount, amountFor, showsStep, picksOf } from './agentview.js';
+import { VIEWS, pickedView, savedView, styleNow, keepAmount, amountFor, showsStep, picksOf, groupsNow } from './agentview.js';
+import { placeOfPart } from './chatparts.js';
+import { isGrouped, GROUPED_CLASS, CLOSED_GROUP, IN_GROUP, setToggle } from './compactgroups.js';
 import { agentFont, agentFontSize } from './agentfont.js';
 import { elapsedText, underShown } from './compactsteps.js';
 import { agentInput, fontStack, isTerminalReply } from './terminals.js';
@@ -92,8 +94,8 @@ import { isFocusView } from './workspaceview.js';
 /** The feed's lines a jump from My prompts can land on (a tool's whole text is its title). */
 /** Who copied a reply, as Clipboard shows it. */
 const REPLY_SOURCE = 'Chat';
-const FINDABLE = '.cv-prompt, .cv-reply, .cv-tool, .cv-thinking';
-const TITLED = '.cv-tool';
+const FINDABLE = '.cv-prompt, .cv-reply, .cv-tool, .cv-act-row, .cv-thinking';
+const TITLED = '.cv-tool, .cv-act-row';
 /** How many of its first characters a line is matched by, and how long the one found stays marked (ms). */
 const FIND_CHARS = 60;
 const FOUND_CLASS = 'cv-found';
@@ -187,8 +189,8 @@ const VIEW_HTML = `
  *   picked?: { menu: string, at: number }, ready?: boolean, drawer?: boolean, drawerFrame?: number, settleTimer?: number, setupTimer?: number, drawerWin?: Window,
  *   resizes?: { dispose(): void }, mentions?: { close(): void }, drawerRow?: number, drawerMenu?: boolean, started?: boolean, runningSince?: number, sendingNow?: number, sentAt?: number, typing?: boolean, asked?: number, askedBy?: object | null, waiting?: boolean,
  *   keys?: import('./compacttyped.js').TypedKeys, keysTerm?: object, suggestion?: string | null, takeLater?: number, toggled?: Map<string, boolean>, counting?: number, copilot?: import('./copilotdialog.js').Collected | null, copilotPaging?: number,
- *   made: import('./linecache.js').LineCache, waits?: boolean, fresh?: boolean, answered?: boolean, known?: string | null }} CompactState
- *   drawerMenu: whether a list of the agent's own opened the drawer; started: whether the agent has shown its input line since it started; sendingNow: how many prompts the prompt box is typing into the agent; asked: how many questions the agent has asked; askedBy: the report that asked the last one; keys: the keys typed into keysTerm since its last Enter; suggestion: the prompt the agent suggests, which the empty box shows; takeLater: the timer that moves typed words into the box once an Enter has settled; toggled: what the user opened or closed in the feed; counting: the timer that counts a running step's time; copilot: what was read of the Copilot dialog on the screen, page by page; copilotPaging: the timer that pages it down; made: the lines' HTML as last drawn; waits: whether it's drawn once its workspace shows; fresh: a new chat, with nothing in it but the note; answered: whether the host has sent the session's lines, even none; known: the session that had lines
+ *   made: import('./linecache.js').LineCache, waits?: boolean, fresh?: boolean, answered?: boolean, known?: string | null, openAll?: boolean }} CompactState
+ *   drawerMenu: whether a list of the agent's own opened the drawer; started: whether the agent has shown its input line since it started; sendingNow: how many prompts the prompt box is typing into the agent; asked: how many questions the agent has asked; askedBy: the report that asked the last one; keys: the keys typed into keysTerm since its last Enter; suggestion: the prompt the agent suggests, which the empty box shows; takeLater: the timer that moves typed words into the box once an Enter has settled; toggled: what the user opened or closed in the feed; counting: the timer that counts a running step's time; copilot: what was read of the Copilot dialog on the screen, page by page; copilotPaging: the timer that pages it down; made: the lines' HTML as last drawn; waits: whether it's drawn once its workspace shows; fresh: a new chat, with nothing in it but the note; answered: whether the host has sent the session's lines, even none; known: the session that had lines; openAll: every group of steps is open, to find a line in one
  */
 
 /**
@@ -1227,8 +1229,9 @@ function drawNow(tab) {
  * @param {Tab} tab
  * @returns {import('./compactsteps.js').How}
  */
-const howDrawn = tab => ({
+export const howDrawn = tab => ({
   amount: pickedView(tab), style: styleNow(), toggled: compactOf(tab).toggled, picks: picksOf(tab),
+  groups: groupsNow(), openAll: compactOf(tab).openAll,
   live: waitsForAnswer(tab) || chatAgent(tab)?.state === AGENT_STATE.working,
 });
 
@@ -1247,6 +1250,7 @@ function draw(tab) {
   if (!c.el || c.el.hidden) return;
   const style = styleNow();
   Object.assign(c.el.dataset, { style, amount: pickedView(tab), under: underShown(howDrawn(tab)) });
+  c.el.classList.toggle(GROUPED_CLASS, isGrouped(howDrawn(tab)));
   if (tab.view) applyChatPalette(tab.view.el, style, state.settings.agents.chatColors);
   const feed = find(c.el, FEED);
   const following = isFollowing(feed);
@@ -1307,7 +1311,7 @@ function countTimes(tab, feed) {
 }
 
 /**
- * Shows or hides what's under a clicked step, the rest of its lines, or a chapter's steps. A click that ended a selection
+ * Shows or hides what's under a clicked step, the rest of its lines, or a chapter's or a group's steps. A click that ended a selection
  * does nothing.
  * @param {Tab} tab
  * @param {Element} target
@@ -1317,7 +1321,7 @@ function toggle(tab, target) {
   const selection = el?.ownerDocument.getSelection();
   const c = compactOf(tab);
   if (!c.el || !el?.dataset.toggle || (selection && !selection.isCollapsed)) return;
-  (c.toggled ??= new Map()).set(el.dataset.toggle, el.getAttribute(EXPANDED) !== String(true));
+  setToggle(c.toggled ??= new Map(), el.dataset.toggle, el.getAttribute(EXPANDED) !== String(true));
   // What was clicked stays under the mouse: a feed at its end would follow it.
   const feed = find(c.el, FEED);
   const top = feed.scrollTop;
@@ -1385,7 +1389,29 @@ export function showTerminalScreen(tab) {
 const shownText = el => flat((el.matches(TITLED) ? el.title : el.textContent) ?? '');
 
 /**
- * Scrolls the view to the line picked from its findable lines (in a folded chapter, opened first) and marks it.
+ * The line picked from the view's findable ones. A closed group's steps aren't drawn: every group is open for the look,
+ * and the one with the line stays open.
+ * @param {Tab} tab
+ * @param {HTMLElement} el the view
+ * @param {(lines: HTMLElement[]) => HTMLElement | undefined} pick
+ */
+function pickLine(tab, el, pick) {
+  const c = compactOf(tab);
+  const found = () => pick([.../** @type {NodeListOf<HTMLElement>} */ (el.querySelectorAll(FINDABLE))]);
+  if (!el.querySelector(CLOSED_GROUP)) return found();
+  c.openAll = true;
+  drawNow(tab);
+  const hit = found();
+  c.openAll = false;
+  const group = hit?.closest(`[${IN_GROUP}]`)?.getAttribute(IN_GROUP);
+  if (group) setToggle(c.toggled ??= new Map(), group, true);
+  // The line keeps its element (js/feedparts.js).
+  drawNow(tab);
+  return hit;
+}
+
+/**
+ * Scrolls the view to the line picked from its findable lines (in a folded chapter or group, opened first) and marks it.
  * @param {Tab} tab
  * @param {(lines: HTMLElement[]) => HTMLElement | undefined} pick
  * @returns {boolean} false when the view isn't shown or none was picked
@@ -1394,7 +1420,7 @@ function revealPicked(tab, pick) {
   const c = compactOf(tab);
   if (!isCompact(tab) || !c.el || c.el.hidden) return false;
   drawNow(tab);
-  const hit = pick([.../** @type {NodeListOf<HTMLElement>} */ (c.el.querySelectorAll(FINDABLE))]);
+  const hit = pickLine(tab, c.el, pick);
   if (!hit) return false;
   // In a folded chapter: opened first, then found again in what's drawn.
   const folded = /** @type {HTMLElement | null | undefined} */ (hit.closest(FOLDED_STEPS)?.previousElementSibling);
@@ -1497,6 +1523,24 @@ export function scrollToPrompt(feed, to) {
   if (to.getBoundingClientRect().top < feed.getBoundingClientRect().top) followers.get(feed)?.letGo();
   to.scrollIntoView({ block: 'start', behavior: 'smooth' });
   mark(to, REACHED_CLASS);
+}
+
+/** What a jump to a part leaves over it. */
+const PART_GAP_PX = 14;
+
+/**
+ * Scrolls a feed to a part of a prompt's answer (js/chatparts.js), or to the prompt when the part isn't there.
+ * @param {HTMLElement} feed
+ * @param {HTMLElement | undefined} prompt
+ * @param {import('./chatparts.js').ChatPart | undefined} part
+ */
+export function scrollToPart(feed, prompt, part) {
+  const place = prompt && part && placeOfPart(prompt, part);
+  if (!place) return scrollToPrompt(feed, prompt);
+  layOutForJump(feed);
+  const top = place.getBoundingClientRect().top - feed.getBoundingClientRect().top;
+  if (top < 0) followers.get(feed)?.letGo();
+  feed.scrollBy({ top: top - PART_GAP_PX, behavior: 'smooth' });
 }
 
 /** The parts of a card that scroll on their own: the card itself (in a short feed), its question and what it's about. */

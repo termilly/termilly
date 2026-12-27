@@ -17,11 +17,11 @@ import { openTodo, terminalList, markedList } from './todo.js';
 import { editHostNote, profileNote } from './notes.js';
 import { saveAsSnippet } from './snippets.js';
 import { openSnippetPick } from './snippetpick.js';
-import { portsOf, openPort, repoOf } from './gitstatus.js';
+import { portsOf, openPort, gitPlaceOf } from './gitstatus.js';
 import { openViewer } from './viewer.js';
 import { togetherMenuItems } from './together.js';
 import { editAttach, canStartOver, startOverLabel, startOver } from './reconnect.js';
-import { remoteMenuItems, remoteGit } from './remotehost.js';
+import { remoteMenuItems } from './remotehost.js';
 import { openNewWorkspace } from './newworkspace.js';
 import { beginRename, RENAME_IN } from './rename.js';
 import { openTagPicker } from './tagpicker.js';
@@ -230,10 +230,8 @@ function toolItems(tab) {
  */
 function gitItems(tab) {
   const git = { id: 'git', label: GIT_LABEL, icon: branchIcon(BRANCH_ICON.terminalMenu, BRANCH_MARK.none, scaleOf(/** @type {TabView | undefined} */ (tab.view)?.header)), hint: keysHtml('Ctrl Shift G') };
-  const remote = remoteGit(tab);
-  if (remote) return [{ ...git, action: () => emit(EVENTS.openGit, { folder: remote.root, remote: tab.id, agent: tab }) }];
-  if (repoOf(tab.cwd)) return [{ ...git, action: () => emit(EVENTS.openGit, { folder: tab.cwd, agent: tab }) }];
-  return [];
+  const place = gitPlaceOf(tab);
+  return place ? [{ ...git, action: () => emit(EVENTS.openGit, place) }] : [];
 }
 
 /**

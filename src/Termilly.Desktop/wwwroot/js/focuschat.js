@@ -1,30 +1,33 @@
 // @ts-check
-// A chat in Focus (research/mockups/focus-chat, D): in the middle of the page, as wide as Settings say, with the user's
-// prompts at its left, and at its right the terminals of its family and the files its agent changed. The lists take only
-// free room: with too little of it they go, and the strip over the chat (js/focuslayer.js) is back. A new chat's prompt
-// box is in the middle, under the workspace's name. The looks are css/focuschat.css's.
+// A chat in Focus (research/mockups/focus-chat, D): in the middle of the page, as wide as Settings say, with what Settings
+// say at its left and right (js/focussides.js). The lists take only free room: with too little of it they go, and the
+// strip over the chat (js/focuslayer.js) is back. A new chat's prompt box is in the middle, under the workspace's name.
+// The looks are css/focuschat.css's.
 
-import { state, on, emit, tabsOf, wsById, tabTitle, activityOf, EVENTS, ACTIVITY } from './store.js';
-import { escapeHtml, tabBadgeHtml, activityHtml } from './ui.js';
+import { state, on, tabsOf, wsById, EVENTS } from './store.js';
+import { escapeHtml } from './ui.js';
 import { patchHtml } from './patchdom.js';
-import { find, targetOf, BORDER_BOX } from './dom.js';
-import { isCompact, promptsIn, scrollToPrompt } from './compact.js';
+import { find, targetOf, BORDER_BOX, POINTER_ENTER } from './dom.js';
+import { isCompact, howDrawn, promptsIn, scrollToPrompt, scrollToPart } from './compact.js';
+import { shownLines } from './compactshown.js';
 import { ownPrompts } from './chatprompts.js';
-import { clockOf } from './compactlines.js';
+import { partsOf } from './chatparts.js';
 import { typedByTermilly } from './typedbytermilly.js';
-import { withoutTasksNote } from './todomention.js';
-import { withoutMergedNote } from './nextpromptrules.js';
-import { changeWhat, LIST_LIMIT } from './changes.js';
-import { showChange } from './preview.js';
 import { subHtml } from './emptyworkspace.js';
 import { isFocusView } from './workspaceview.js';
-import { focusRoom, FOCUS_TAB } from './focuslayer.js';
+import { focusRoom } from './focuslayer.js';
 import { familyOf, shownInFocus } from './focusviewrules.js';
-import { chatWidth, listsFit, promptAt, familyLists } from './focuschatrules.js';
+import { chatWidth, sidesShown, promptAt } from './focuschatrules.js';
+import { contentsHtml, marksHtml, progressHtml, quietHtml, openBeside, PROMPT, PART, READING } from './focussides.js';
+import { COMPACT_KIND, SETTING_VALUES } from './constants.js';
 
-/** A workspace whose shown terminal is a chat, and one with lists beside it. */
+const { focusChatSides } = SETTING_VALUES;
+/** A workspace whose shown terminal is a chat, one with a list at both sides of it, and one with marks at its left. */
 const ON_PAGE = 'on-page';
 const WITH_LISTS = 'with-lists';
+const WITH_MARKS = 'with-marks';
+/** The left side's class while it's the marks. */
+const EDGES = 'edges';
 const WIDTH_VAR = '--focus-col';
 const FEED = '.cv-feed';
 const COMPOSER = '.cv-composer';
@@ -32,62 +35,15 @@ const COMPOSER = '.cv-composer';
 const FOOT_VAR = '--cv-foot';
 /** What's right over the prompt box: the place its suggestions open from. */
 const PICKS_PLACE = '.cv-picks-place';
-/** The prompt the feed is at. */
-const READING = 'reading';
-/** What a row does: goes to a prompt (its place among the feed's), or shows a file's change (its place in the list) or all. */
-const PROMPT = 'data-beside-prompt';
-const FILE = 'data-beside-file';
-const ALL_FILES = 'data-beside-all';
-/** A long prompt's tooltip ends here. */
-const TITLE_CHARS = 400;
+const INPUT = '.cv-input';
 
 /**
  * What stands beside a chat, and what it shows now.
  * @typedef {{ feed: HTMLElement, head: HTMLElement, left: HTMLElement, right: HTMLElement, drawn: Map<HTMLElement, string>,
- *   prompts: import('./chatprompts.js').OwnPrompt[], at: number, frame: number, width: number }} Beside
+ *   prompts: import('./chatprompts.js').OwnPrompt[], parts: import('./chatparts.js').ChatPart[], at: number, frame: number, width: number }} Beside
  */
 /** @type {WeakMap<Tab, Beside>} */
 const besides = new WeakMap();
-
-/** @param {string} heading @param {string[]} rows */
-const listHtml = (heading, rows) => (rows.length ? `<p class="ew-cap">${heading}</p>${rows.join('')}` : '');
-/** @param {string} name */
-const nameHtml = name => `<span class="beside-name">${escapeHtml(name)}</span>`;
-
-/** @param {Beside} beside */
-function promptsHtml(beside) {
-  return listHtml('Your prompts', beside.prompts.map(({ line, at }, i) => {
-    const text = withoutMergedNote(withoutTasksNote(line.text));
-    return `<button class="beside-row${i === beside.at ? ` ${READING}` : ''}" ${PROMPT}="${at}" title="${escapeHtml(text.slice(0, TITLE_CHARS))}">${nameHtml(text.replace(/\s+/g, ' ').trim())}`
-      + `${line.at == null ? '' : `<small>${escapeHtml(clockOf(line.at))}</small>`}</button>`;
-  }));
-}
-
-/** @param {Tab} tab */
-function terminalHtml(tab) {
-  const activity = activityOf(tab);
-  return `<button class="beside-row${activity?.kind === ACTIVITY.needs ? ' needs' : ''}" ${FOCUS_TAB}="${escapeHtml(tab.id)}" title="${escapeHtml(tabTitle(tab))}">`
-    + `${tabBadgeHtml(tab)}${nameHtml(tabTitle(tab))}${tab.attention ? '<span class="attn"></span>' : ''}${activityHtml(activity)}</button>`;
-}
-
-/** A changed file's lines added and removed, only the counts there are; else what kind of change it is. @param {import('./changes.js').ChangedFile} file */
-function countsHtml(file) {
-  const counts = [file.added && `<span class="cv-add">+${file.added}</span>`, file.removed && `<span class="cv-del">-${file.removed}</span>`].filter(Boolean);
-  return counts.length ? counts.join(' ') : changeWhat(file);
-}
-
-/** The files its agent changed, newest first, as the list on its header has them (js/changes.js). @param {Tab} tab */
-function filesHtml(tab) {
-  /** @type {import('./changes.js').ChangedFile[]} */
-  const files = state.settings.changes.enabled ? tab.changes ?? [] : [];
-  const rows = files.slice(0, LIST_LIMIT).map((file, i) => `<button class="beside-row" ${FILE}="${i}" title="${escapeHtml(file.path)}">`
-    + `${nameHtml(file.display.split(/[\\/]/).at(-1) ?? '')}<small>${countsHtml(file)}</small></button>`);
-  if (files.length > LIST_LIMIT) rows.push(`<button class="beside-row" ${ALL_FILES}>${nameHtml(`Show all ${files.length} files`)}</button>`);
-  return listHtml('Changed files', rows);
-}
-
-/** @param {Workspace} ws @param {Tab} tab */
-const rightHtml = (ws, tab) => familyLists(familyOf(tabsOf(ws), tab.id), tab.id).map(list => listHtml(list.heading, list.tabs.map(terminalHtml))).join('') + filesHtml(tab);
 
 /** Draws one of the parts when it changed; true when it did. @param {Beside} beside @param {HTMLElement} el @param {string} html */
 function drawPart(beside, el, html) {
@@ -102,12 +58,10 @@ function onClick(tab, target) {
   const row = target.closest('button');
   const beside = besides.get(tab);
   if (!row || !beside) return;
-  if (row.hasAttribute(PROMPT)) scrollToPrompt(beside.feed, promptsIn(beside.feed)[Number(row.getAttribute(PROMPT))]);
-  else if (row.hasAttribute(ALL_FILES)) emit(EVENTS.openAgentChanges, { tab });
-  else if (row.hasAttribute(FILE)) {
-    const file = tab.changes?.[Number(row.getAttribute(FILE))];
-    if (file) showChange(tab, file.path);
-  }
+  const at = Number(row.getAttribute(PROMPT)), part = row.getAttribute(PART);
+  if (part !== null) scrollToPart(beside.feed, promptsIn(beside.feed)[beside.prompts[beside.at]?.at], beside.parts[Number(part)]);
+  else if (row.hasAttribute(PROMPT)) scrollToPrompt(beside.feed, promptsIn(beside.feed)[at]);
+  else openBeside(tab, row);
 }
 
 /** Keeps its prompt box's height on the chat's view. @param {HTMLElement} chat */
@@ -124,14 +78,19 @@ function build(tab, chat) {
   const doc = chat.ownerDocument, body = /** @type {TabView} */ (tab.view).body;
   const [head, left, right] = ['focus-new', 'focus-beside left', 'focus-beside right'].map(name => Object.assign(doc.createElement('div'), { className: name }));
   /** @type {Beside} */
-  const beside = { feed: find(chat, FEED), head, left, right, drawn: new Map(), prompts: [], at: -1, frame: 0, width: 0 };
+  const beside = { feed: find(chat, FEED), head, left, right, drawn: new Map(), prompts: [], parts: [], at: -1, frame: 0, width: 0 };
   chat.insertBefore(head, find(chat, PICKS_PLACE));
   for (const list of [left, right]) {
     // The keyboard stays in the prompt box. A click on a terminal is js/focusstrip.js's, as in the strip.
     list.addEventListener('mousedown', e => e.preventDefault());
     list.addEventListener('click', e => onClick(tab, targetOf(e)));
+    // Reached with Tab, a row keeps the keyboard: the chat's view gives the prompt box what comes to its terminal.
+    list.addEventListener('focusin', e => e.stopPropagation());
     body.append(list);
   }
+  // The marks' list opens at the prompt being read, and Esc goes from it back to the prompt box.
+  for (const opens of [POINTER_ENTER, 'focusin']) left.addEventListener(opens, () => showReading(beside));
+  left.addEventListener('keydown', e => { if (e.key === 'Escape') find(chat, INPUT).focus(); });
   beside.feed.addEventListener('scroll', () => followFeed(tab), { passive: true });
   watchFoot(chat);
   besides.set(tab, beside);
@@ -145,10 +104,10 @@ function build(tab, chat) {
  */
 function followFeed(tab) {
   const beside = besides.get(tab);
-  if (!beside || beside.frame || !hasLists(tab)) return;
+  if (!beside || beside.frame || !hasPrompts(tab)) return;
   beside.frame = requestAnimationFrame(() => {
     beside.frame = 0;
-    if (!hasLists(tab)) return;
+    if (!hasPrompts(tab)) return;
     /** @type {ArrayLike<Element> | null} */
     let drawn = null;
     const at = promptAt(beside.prompts.length, i => {
@@ -157,6 +116,7 @@ function followFeed(tab) {
     }, beside.feed);
     if (at === beside.at) return;
     beside.at = at;
+    beside.parts = partsRead(tab, beside);
     drawPrompts(beside);
   });
 }
@@ -168,9 +128,30 @@ function followFeed(tab) {
  */
 const samePrompts = (a, b) => a.length === b.length && a.every((prompt, i) => prompt.line === b[i].line && prompt.at === b[i].at);
 
+const sides = () => state.settings.interface.focusChatSides;
+
+/**
+ * The parts of the answer to the prompt the feed is at, of the replies its view shows. The marks have none.
+ * @param {Tab} tab
+ * @param {Beside} beside
+ */
+function partsRead(tab, beside) {
+  const lines = tab.compact?.lines ?? [], prompt = beside.prompts[beside.at]?.line;
+  if (!prompt || sides() !== focusChatSides.contents) return [];
+  const from = lines.indexOf(prompt), next = lines.findIndex((line, i) => i > from && line.kind === COMPACT_KIND.prompt);
+  const turn = lines.slice(from, next < 0 ? undefined : next), how = howDrawn(tab);
+  const shown = shownLines(turn, { ...how, live: how.live && next < 0 });
+  return partsOf(turn.filter(line => line.kind === COMPACT_KIND.reply && (!shown || shown.has(line))));
+}
+
+/** Brings the prompt being read into sight in its list, without scrolling anything else. @param {Beside} beside */
+const showReading = beside => beside.left.querySelector(`[${PROMPT}].${READING}`)?.scrollIntoView({ block: 'nearest' });
+
 /** The user's prompts, with the one the feed is at in sight. @param {Beside} beside */
 function drawPrompts(beside) {
-  if (drawPart(beside, beside.left, promptsHtml(beside))) beside.left.querySelector(`.${READING}`)?.scrollIntoView({ block: 'nearest' });
+  const edges = sides() === focusChatSides.edges;
+  beside.left.classList.toggle(EDGES, edges);
+  if (drawPart(beside, beside.left, edges ? marksHtml(beside.prompts, beside.at) : contentsHtml(beside.prompts, beside.at, beside.parts))) showReading(beside);
 }
 
 /** The chat a workspace in Focus shows, if that's what it shows. @param {Workspace} ws */
@@ -179,10 +160,18 @@ function chatOf(ws) {
   return tab?.compact?.el && isCompact(tab) ? { tab, chat: tab.compact.el } : null;
 }
 
-/** Whether the lists show beside this terminal's chat. @param {Tab} tab */
-function hasLists(tab) {
+/** Whether the prompts show beside this terminal's chat, as a list or as marks. @param {Tab} tab */
+function hasPrompts(tab) {
   const ws = wsById(tab.wsId);
-  return !!ws && isFocusView(ws) && chatOf(ws)?.tab === tab && !!focusRoom(ws)?.el.classList.contains(WITH_LISTS);
+  const shows = ws && isFocusView(ws) && chatOf(ws)?.tab === tab ? focusRoom(ws)?.el.classList : null;
+  return !!shows && (shows.contains(WITH_LISTS) || shows.contains(WITH_MARKS));
+}
+
+/** What a workspace has room for beside the chat it shows. @param {Tab | undefined} tab @param {number} width */
+function sidesOf(tab, width) {
+  // The terminal open under the chat covers where they'd stand: the strip is back.
+  const chat = tab?.compact?.lines.length && !tab.compact.drawer;
+  return chat ? sidesShown(width, state.settings.interface) : { left: false, right: false };
 }
 
 /** Draws what a workspace in Focus has around its chat. @param {Workspace | null | undefined} ws */
@@ -190,15 +179,15 @@ function draw(ws) {
   const room = ws && isFocusView(ws) ? focusRoom(ws) : null;
   if (!ws || !room) return;
   const shown = chatOf(ws);
-  // The terminal open under the chat covers where they'd stand: the strip is back.
-  const lists = !!shown && !!shown.tab.compact?.lines.length && !shown.tab.compact.drawer && listsFit(room.width, state.settings.interface.focusChatWidth);
+  const { left, right } = sidesOf(shown?.tab, room.width);
   room.el.classList.toggle(ON_PAGE, !!shown);
-  room.el.classList.toggle(WITH_LISTS, lists);
+  room.el.classList.toggle(WITH_LISTS, right);
+  room.el.classList.toggle(WITH_MARKS, left && sides() === focusChatSides.edges);
   if (!shown) return;
   const { tab, chat } = shown;
   const beside = besides.get(tab) ?? build(tab, chat);
   if (tab.compact?.fresh) drawPart(beside, beside.head, `<h3 class="ew-title">${escapeHtml(ws.name)}</h3><div class="ew-sub">${subHtml(ws)}</div>`);
-  if (!lists) {
+  if (!left) {
     // Shown again, they find the feed somewhere else.
     beside.width = 0;
     return;
@@ -206,10 +195,11 @@ function draw(ws) {
   const prompts = ownPrompts(tab.compact?.lines ?? [], text => typedByTermilly(tab, text));
   if (!samePrompts(beside.prompts, prompts)) {
     beside.prompts = prompts;
-    drawPrompts(beside);
     followFeed(tab);
   }
-  drawPart(beside, beside.right, rightHtml(ws, tab));
+  beside.parts = partsRead(tab, beside);
+  drawPrompts(beside);
+  if (right) drawPart(beside, beside.right, (sides() === focusChatSides.edges ? quietHtml : progressHtml)(tab, familyOf(tabsOf(ws), tab.id)));
   // Just shown, or at another width, where the feed's lines wrap elsewhere.
   if (beside.width !== room.width) {
     beside.width = room.width;
@@ -224,8 +214,8 @@ const setWidth = () => document.body.style.setProperty(WIDTH_VAR, `${chatWidth(s
 
 for (const event of [EVENTS.chatDrawn, EVENTS.tab, EVENTS.changes]) on(event, drawFor);
 on(EVENTS.focusShown, draw);
-// The workspace's name, its folder and its branch, over a new chat.
-for (const event of [EVENTS.workspaces, EVENTS.gitChanged]) on(event, drawAll);
+// The workspace's name, its folder and its branch, over a new chat; the branch and its pull request, beside one.
+for (const event of [EVENTS.workspaces, EVENTS.gitChanged, EVENTS.sidebar]) on(event, drawAll);
 on(EVENTS.settings, () => {
   setWidth();
   drawAll();

@@ -2,8 +2,8 @@
 // The compact view's lines as HTML (js/compact.js shows them): the user's prompt at the top of each turn, the agent's
 // words, its thinking in dim words, a line per tool with what came of it, and a footer when the turn ends with how
 // long it took and what it changed. Reads in a row fold into one line ("+2 files"). Which lines a view shows is
-// compactshown.js's; Full shows what's under each step too (compactsteps.js). The chapters style
-// folds the steps beside the words they followed (compactchapters.js). A prompt and a reply show when they were written,
+// compactshown.js's; Full shows what's under each step too (compactsteps.js). The steps shown are drawn in groups
+// (compactgroups.js), and the chapters style folds them beside the words they followed (compactchapters.js). A prompt and a reply show when they were written,
 // and a prompt has buttons to the user's prompt before and after it (compact.js scrolls). Pure: lines in, HTML out.
 
 import { withoutSettingTurns } from './settingturns.js';
@@ -16,14 +16,15 @@ import { showsSteps } from './agentview.js';
 import { shownLines } from './compactshown.js';
 import { underOf, resultOf, toggleAttrs, clicked, TOGGLE } from './compactsteps.js';
 import { chapterParts } from './compactchapters.js';
+import { groupParts, isGrouped, stepIcon } from './compactgroups.js';
+import { turnChanges, countsHtml, detailHtml } from './compactchanges.js';
 import { replyHtml } from './replytables.js';
 
 /** @typedef {import('./protocol.js').Host_compactLines['lines'][number]} CompactLine */
 /** @typedef {import('./compactsteps.js').How} How */
 
 const { agentView, agentStyle } = SETTING_VALUES;
-/** A patch's counts as the host writes them: "+9 -2", "+4", "-3". */
-const CHANGES = /^(?:\+(\d+))?\s*(?:-(\d+))?$/;
+export { turnChanges };
 /** A footer's button to the files its turn changed (compact.js opens them). */
 export const CHANGES_BUTTON = '.cv-changes';
 /**
@@ -86,29 +87,6 @@ function sumCounts(a, b) {
   const y = COUNT.exec(b ?? '');
   if (!x || !y) return a;
   return `${Number(x[1]) + Number(y[1])} ${y[2]}`;
-}
-
-/**
- * What a turn changed, from its edit lines: how many files and the lines added and removed.
- * @param {CompactLine[]} turn
- * @returns {{ files: number, added: number, removed: number }}
- */
-export function turnChanges(turn) {
-  const files = new Set();
-  let added = 0;
-  let removed = 0;
-  for (const line of turn) {
-    if (line.kind !== COMPACT_KIND.tool || line.failed || (line.verb !== COMPACT_VERB.edit && line.verb !== COMPACT_VERB.write)) continue;
-    files.add(line.text);
-    const counts = CHANGES.exec(line.detail ?? '');
-    if (counts) {
-      added += Number(counts[1] ?? 0);
-      removed += Number(counts[2] ?? 0);
-    }
-    const created = /(\d+) lines?$/.exec(line.detail ?? '');
-    if (line.verb === COMPACT_VERB.write && created) added += Number(created[1]);
-  }
-  return { files: files.size, added, removed };
 }
 
 /**
@@ -191,19 +169,6 @@ export function linkedHtml(text, paths, how = {}) {
 export const wordsHtml = (text, paths = [], plainClick = false) => linkedHtml(text, paths, { words: true, plainClick });
 
 /**
- * A result, with a patch's counts coloured.
- * @param {string | null | undefined} detail
- */
-function detailHtml(detail) {
-  if (!detail) return '';
-  const counts = CHANGES.exec(detail);
-  if (counts && (counts[1] || counts[2])) {
-    return [counts[1] && `<span class="cv-add">+${counts[1]}</span>`, counts[2] && `<span class="cv-del">-${counts[2]}</span>`].filter(Boolean).join(' ');
-  }
-  return escapeHtml(detail);
-}
-
-/**
  * A step's state, its class.
  * @param {CompactLine} line
  */
@@ -225,7 +190,7 @@ const overHtml = (line, open) => [detailHtml(resultOf(line, open)), line.step?.t
 
 /**
  * A tool's line: its state (running, failed), verb, what it worked on and what came of it, and under it what it printed or
- * changed (compactsteps.js).
+ * changed (compactsteps.js). In groups an icon stands for the verb, which is still there to copy and to be read out.
  * @param {CompactLine & { more?: number }} line
  * @param {LineLinks} links
  * @param {How} how
@@ -238,6 +203,10 @@ function toolHtml(line, links, how, order = 0) {
   const toggle = under.has ? toggleAttrs(TOGGLE.step, line.key, under.open) : '';
   const subject = linkedHtml(line.text, links.paths(line), { plainClick: links.plainClick });
   const number = order ? ` data-order="${order}"` : '';
+  if (isGrouped(how)) {
+    return `<div class="cv-act ${state}"><div class="cv-act-row"${toggle} title="${escapeHtml(line.text)}"><span class="cv-act-icon"${number}>${stepIcon(line)}</span><span class="cv-act-verb">${escapeHtml(line.verb ?? '')}</span>`
+      + `<span class="cv-act-what">${subject}</span><span class="cv-detail">${detail}</span></div>${under.html}</div>`;
+  }
   return `<div class="cv-step ${state}"><div class="cv-tool ${state}"${toggle} title="${escapeHtml(line.text)}"><span class="cv-dot"${number}></span><span class="cv-verb">${escapeHtml(line.verb ?? '')}</span>`
     + `<span class="cv-subject">${subject}${more}</span><span class="cv-detail">${detail}</span></div>${under.html}</div>`;
 }
@@ -250,9 +219,7 @@ function toolHtml(line, links, how, order = 0) {
 function endHtml(end, turn) {
   const { files, added, removed } = turnChanges(turn);
   const parts = [end.detail ? escapeHtml(end.detail) : ''];
-  // Only the counts there are: "+11", not "+11 -0".
-  const counts = [added && `+${added}`, removed && `-${removed}`].filter(Boolean).join(' ');
-  if (files) parts.push(`<button class="${CHANGES_BUTTON.slice(1)}" title="See the files it changed">${files} file${files === 1 ? '' : 's'} ${detailHtml(counts)}</button>`);
+  if (files) parts.push(`<button class="${CHANGES_BUTTON.slice(1)}" title="See the files it changed">${files} file${files === 1 ? '' : 's'} ${countsHtml({ added, removed })}</button>`);
   return `<div class="cv-end">${parts.filter(Boolean).join('<span class="cv-sep">·</span>')}</div>`;
 }
 
@@ -372,7 +339,7 @@ function turnsOf(lines) {
 function madeFrom(line, links, how, place) {
   const prompt = line.kind === COMPACT_KIND.prompt;
   return [
-    links.paths(line), links.plainClick, how.amount, how.picks?.under, how.picks?.time, !line.done && !!how.live,
+    links.paths(line), links.plainClick, how.amount, how.picks?.under, how.picks?.time, !line.done && !!how.live, isGrouped(how),
     prompt && place.first, prompt && place.last, line === place.reply, place.order ?? 0,
     line.at == null ? '' : zoneOf(new Date(line.at)),
     ...Object.values(TOGGLE).map(what => clicked(how, what, line.key)),
@@ -389,7 +356,7 @@ function madeFrom(line, links, how, place) {
 export const linesHtml = (lines, links, how) => linesParts(lines, links, how).map(part => part.html).join('');
 
 /**
- * The same, each line (or chapter) apart with its key, for js/feedparts.js to draw only those that changed.
+ * The same, each line (or chapter, or group's row) apart with its key, for js/feedparts.js to draw only those that changed.
  * @param {CompactLine[]} lines
  * @param {LineLinks} [links]
  * @param {How} [how]
@@ -397,7 +364,10 @@ export const linesHtml = (lines, links, how) => linesParts(lines, links, how).ma
  * @returns {import('./feedparts.js').Part[]}
  */
 export function linesParts(lines, links = NO_LINKS, how = {}, cache) {
-  const turns = turnsOf(foldLines(withoutSettingTurns(lines)));
+  const grouped = isGrouped(how);
+  const said = withoutSettingTurns(lines);
+  // A group counts its files and lists each.
+  const turns = turnsOf(grouped ? said : foldLines(said));
   const quiet = !showsSteps(how);
   const firstPrompt = turns.findIndex(turn => turn[0].kind === COMPACT_KIND.prompt);
   const heres = turns.map((_, i) => ({ ...how, live: !!how.live && i === turns.length - 1 }));
@@ -420,6 +390,7 @@ export function linesParts(lines, links = NO_LINKS, how = {}, cache) {
       const html = cache && line.kind !== COMPACT_KIND.end ? cache.html(line, madeFrom(line, links, here, place), make) : make();
       return { line, state: stateOf(line), html };
     });
+    if (grouped) return groupParts(drawn, here);
     return how.style === agentStyle.chapters && !quiet ? chapterParts(drawn, here, newest) : drawn.map(d => ({ key: d.line.key, html: d.html }));
   });
   cache?.drawn();
