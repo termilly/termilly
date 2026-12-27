@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { wired, made, rightClick, row, hostAnswers, sentToHost } from './domstub.mjs';
 
 const js = '../../src/Termilly.Desktop/wwwroot/js/';
-const { state } = await import(`${js}store.js`);
+const { state, emit, EVENTS } = await import(`${js}store.js`);
 const { initTodo } = await import(`${js}todopanel.js`);
 const { findTask, setStatus, updateTask } = await import(`${js}todo.js`);
 const { attach, removeFile, addTaskWith, pathsFor, readsFor } = await import(`${js}todofiles.js`);
@@ -296,4 +296,24 @@ test('a deleted step comes back in its place among steps that say the same, and 
   const two = ['[ ] A', '[ ] B'].join('\n');
   const onlyB = withoutStep(two, 0);
   assert.equal(withStep(withStep(withoutStep(onlyB, 0), two, 0), onlyB, 0), two);
+});
+
+test('a task in Review has Show terminal while the terminal the work was done in is open', async () => {
+  const review = { summary: 'Did it', by: 'Claude Code' };
+  const inReview = more => task('a', { status: 'review', review, ...more });
+  const shown = async tasks => {
+    await setup(tasks);
+    return /data-td="agentTerminal" data-tab="([^"]*)"[^>]*>Show terminal</.exec(part('.td-list').innerHTML)?.[1] ?? null;
+  };
+  state.tabs = new Map(['t1', 't2'].map(id => [id, { id, wsId: 'A', profile: 'cl', tags: [], cwd: 'D:/a' }]));
+  const workedIn = { folder: 'D:/a', terminal: 't1' };
+  assert.equal(await shown([inReview({ workedIn })]), 't1');
+  assert.equal(await shown([inReview({ workedIn, review: { ...review, terminal: 't2' } })]), 't2');
+  assert.equal(await shown([inReview({ workedIn: { folder: 'D:/a' } })]), null, 'done out of sight');
+  await shown([inReview({ workedIn })]);
+  const closed = state.tabs.get('t1');
+  state.tabs.delete('t1');
+  emit(EVENTS.tabClosed, closed);
+  await settle();
+  assert.doesNotMatch(part('.td-list').innerHTML, /Show terminal/, 'its terminal closed while To do is open');
 });

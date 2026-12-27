@@ -12,7 +12,7 @@ import { DETACH_LABEL, focusTab } from './panes.js';
 import { addPanel } from './panelplaces.js';
 import {
   AGENT_COMMAND, agentWorking, folderOfList as folderOf, implementPlace, cantImplement, offersImplement, implementing, ALREADY_IMPLEMENTING, isOnGitHub, checkRepo, keepIssue,
-  anotherRound, sendTaskBack, planOf, offersChanges, showChanges,
+  anotherRound, sendTaskBack, planOf, offersChanges, showChanges, workTerminal,
 } from './todoactions.js';
 import { stopRun } from './todorun.js';
 import { openImplementTasks } from './implementwindow.js';
@@ -369,8 +369,8 @@ function askHtml(task) {
 
 /**
  * The ways on from Review: back to Open, Review (opens the task's page, to read what the agents said), or on the page Send
- * back (it goes on, with what the user says), Git changes (what the work changed), Accept, and where its reviewers didn't
- * agree, one more round of fixing and reviewing.
+ * back (it goes on, with what the user says), Show terminal (where the work was done, while it's open), Git changes (what
+ * the work changed), Accept, and where its reviewers didn't agree, one more round of fixing and reviewing.
  * @param {TodoTask} task
  * @param {boolean} onPage
  */
@@ -380,8 +380,10 @@ function reviewHtml(task, onPage) {
   const round = open ? `<button type="button" class="btn small" data-td="${ACTION.round}" title="What’s still open goes back to ${escapeHtml(agentKind(task.plan?.by).name)}, and the reviewers look again">One more round</button>` : '';
   const again = current && offersImplement(current) ? `<button type="button" class="btn small" data-td="${PAGE_ACTION.sendBack}" title="Say what’s still wrong, and the agent goes on">Send back</button>` : '';
   const read = onPage ? again : `<button type="button" class="btn small" data-td="${ACTION.openPage}" title="Read what the agent said">Review</button>`;
+  const tab = workTerminal(task);
+  const terminal = tab ? `<button type="button" class="btn small" data-td="${ACTION.agentTerminal}" data-tab="${escapeHtml(tab.id)}" title="Go to the terminal the work was done in">Show terminal</button>` : '';
   const changes = offersChanges(task) ? `<button type="button" class="btn small" data-td="${ACTION.changes}" title="See what was changed, in the Git window">Git changes</button>` : '';
-  return `<div class="td-review"><span class="td-edit-actions"><button type="button" class="btn small" data-td="${ACTION.reopen}">Back to open</button>${read}${changes}${round}<button type="button" class="btn small primary" data-td="${ACTION.accept}">Accept</button></span></div>`;
+  return `<div class="td-review"><span class="td-edit-actions"><button type="button" class="btn small" data-td="${ACTION.reopen}">Back to open</button>${read}${terminal}${changes}${round}<button type="button" class="btn small primary" data-td="${ACTION.accept}">Accept</button></span></div>`;
 }
 
 /**
@@ -2403,6 +2405,10 @@ for (const event of [EVENTS.focus, EVENTS.workspaces, EVENTS.tab]) {
     else if (!panel.hidden) showPick(/** @type {TodoList} */ (shown()));
   });
 }
+// A terminal a row leads to closed: its button goes.
+on(EVENTS.tabClosed, (/** @type {Tab} */ tab) => {
+  if (!panel.hidden && panel.querySelector(`[data-td="${ACTION.agentTerminal}"][data-tab="${tab.id}"]`)) render();
+});
 // Claude Code in a task's terminal started or stopped working: its mark spins or stops.
 for (const event of [EVENTS.agent, EVENTS.tab]) on(event, showWorking);
 // A task's desktop notification was clicked (Always notify, js/notify.js): its list opens.
