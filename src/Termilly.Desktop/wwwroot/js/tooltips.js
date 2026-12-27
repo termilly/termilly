@@ -3,9 +3,9 @@
 // terminal, the Notepad or the Snippets window opens in). The browser's (WebView2's, WebKitGTK's) skip a hover that
 // comes back quickly and look different on each system. As the mouse comes to an element its title moves to
 // data-tip, so the browser's never shows; a title set again later is taken the next time. Right after one shows, the
-// next shows at once, as moving along a toolbar expects.
+// next shows at once, as moving along a row of buttons expects. The toolbar's buttons show none.
 
-import { MOUSE_OVER, DOCK_SIDE, TIP_HEAD_ATTR, barSideOf } from './dom.js';
+import { MOUSE_OVER, TIP_HEAD_ATTR, TOOLBAR } from './dom.js';
 import { inEachDocument } from './windows.js';
 
 /** How long the mouse rests before a tooltip shows, and how soon after one hid the next shows at once (ms). */
@@ -66,18 +66,9 @@ function place(t) {
   const r = t.target.getBoundingClientRect();
   const w = t.tip.offsetWidth;
   const h = t.tip.offsetHeight;
-  const bar = barSideOf(t.target);
-  let left;
-  let top;
-  if (bar === DOCK_SIDE.left || bar === DOCK_SIDE.right) {
-    // A column of buttons: beside it, so it doesn't cover the next one down.
-    left = bar === DOCK_SIDE.left ? r.right + GAP : r.left - GAP - w;
-    top = Math.max(EDGE, Math.min(t.win.innerHeight - h - EDGE, r.top + r.height / 2 - h / 2));
-  } else {
-    left = Math.max(EDGE, Math.min(t.win.innerWidth - w - EDGE, r.left + r.width / 2 - w / 2));
-    const below = r.bottom + GAP;
-    top = below + h + EDGE <= t.win.innerHeight ? below : Math.max(EDGE, r.top - GAP - h);
-  }
+  const left = Math.max(EDGE, Math.min(t.win.innerWidth - w - EDGE, r.left + r.width / 2 - w / 2));
+  const below = r.bottom + GAP;
+  const top = below + h + EDGE <= t.win.innerHeight ? below : Math.max(EDGE, r.top - GAP - h);
   t.tip.style.left = `${Math.round(left)}px`;
   t.tip.style.top = `${Math.round(top)}px`;
 }
@@ -120,6 +111,8 @@ function over(t, e) {
   if (!el || !(textOf(el) || el.hasAttribute(TIP_HEAD_ATTR))) return;
   t.target = el;
   t.watcher.observe(el, { attributes: true, attributeFilter: [TIP_ATTR] });
+  // Its title was moved off it above all the same, and is again when it's set anew: the browser would show it.
+  if (el.closest(TOOLBAR)) return;
   t.timer = t.win.setTimeout(() => show(t), Date.now() - t.hiddenAt < WARM_MS ? 0 : SHOW_MS);
 }
 

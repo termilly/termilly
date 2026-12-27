@@ -6,7 +6,7 @@
 // between it and the window's buttons, on its left between the app's name and it, and the search box moves over to make room for them
 // (app.css). On another edge they get a strip of their own beside the sidebar and the terminals. Groups on the same
 // edge share its room and keep out of each other's way (js/barplace.js). What opens from one of them opens away from
-// its edge (data-side, read by js/popups.js and js/tooltips.js).
+// its edge (data-side, read by js/popups.js).
 
 import { state, persist } from './store.js';
 import { openToolbarMenu } from './toolbarmenu.js';
