@@ -36,11 +36,12 @@ export function progressOf(steps, step) {
 
 /**
  * Whether the chat keeps the terminal covered while another agent takes it: what Termilly types there isn't the user's.
- * Not once the new agent asks something or shows a screen of its own, nor once the user has pressed Enter in it.
- * @param {{ to: string, runs: string | null, asks: boolean, ownScreen: boolean, entered: boolean }} now to: the agent
- *   taking over; runs: the one running now
+ * Not once the new agent asks something or shows a screen of its own, nor once the user has pressed Enter in it; covered
+ * again as the brief is typed, unless it asks.
+ * @param {{ to: string, runs: string | null, giving: boolean, asks: boolean, ownScreen: boolean, entered: boolean }} now
+ *   to: the agent taking over; runs: the one running now; giving: the brief is being typed
  */
-export const staysCovered = ({ to, runs, asks, ownScreen, entered }) => !asks && (runs !== to || (!ownScreen && !entered));
+export const staysCovered = ({ to, runs, giving, asks, ownScreen, entered }) => !asks && (giving || runs !== to || (!ownScreen && !entered));
 
 /** The words (approved 2026-12-27). */
 export const WORDS = Object.freeze({

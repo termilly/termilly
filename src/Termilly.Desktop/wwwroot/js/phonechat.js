@@ -3,7 +3,7 @@
 // in it, its session (the lines come by Phone/PcChats.cs) and what it last reported. Only while Settings › Remote ›
 // Prompt history lets computers see what the agents were asked.
 
-import { state, runningAgent, runsClaude } from './store.js';
+import { state, runningAgent, shownAgent, runsClaude } from './store.js';
 import { agentKind } from './agentkinds.js';
 
 /**
@@ -19,7 +19,10 @@ const reportOf = a => ({
 
 /** @param {Tab} tab @returns {ChatAgent | null} */
 export function chatForComputers(tab) {
-  const kind = runningAgent(tab);
+  // While another agent takes over (js/handover.js) the chat stays the first one's there too, with nothing to send to.
+  const talk = tab.handing?.talk;
+  const changes = !!tab.handing && runningAgent(tab) !== tab.handing.here;
+  const kind = talk ? talk.agent : shownAgent(tab);
   if (!kind || !agentKind(kind).compact || !state.settings.phone?.sharePrompts) return null;
-  return { kind, session: tab.agent?.session ?? tab.start?.resumeSession ?? null, report: runsClaude(tab) && tab.agent ? reportOf(tab.agent) : null };
+  return { kind, session: talk?.session ?? tab.agent?.session ?? tab.start?.resumeSession ?? null, report: !changes && runsClaude(tab) && tab.agent ? reportOf(tab.agent) : null };
 }

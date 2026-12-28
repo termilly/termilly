@@ -172,7 +172,7 @@ const publish = debounce(() => {
   if (state.settings.phone?.enabled) send(PAGE.phoneState, { state: snapshot() });
 }, SEND_AFTER_MS);
 
-for (const event of [EVENTS.agent, EVENTS.tab, EVENTS.tabClosed, EVENTS.workspaces, EVENTS.machines, EVENTS.settings, EVENTS.profiles, EVENTS.clips, EVENTS.inbox, EVENTS.todo, EVENTS.schedules]) on(event, publish);
+for (const event of [EVENTS.agent, EVENTS.handOver, EVENTS.tab, EVENTS.tabClosed, EVENTS.workspaces, EVENTS.machines, EVENTS.settings, EVENTS.profiles, EVENTS.clips, EVENTS.inbox, EVENTS.todo, EVENTS.schedules]) on(event, publish);
 // Windows switched light and dark: the "system" theme is the other one now.
 onSystemThemeChange(publish);
 // A terminal resized on the PC: the phones draw it at its new size.

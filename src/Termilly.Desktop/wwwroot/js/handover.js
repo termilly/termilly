@@ -40,6 +40,9 @@ import { STEP, HANDED_ENV, HANDOVER_METHOD, HANDOVER_TASK, RECENT_PROMPTS, steps
  *   off: boolean, left: boolean, before: Tab['handed'], beforeEnv: Tab['env'] }} HandOver
  */
 
+/** How long the new agent gets to say its first turn began: one whose hooks the user hasn't trusted never does. */
+const REPORTS_MS = 30_000;
+
 /** @type {Map<Tab, HandOver>} */
 const under = new Map();
 /** Hand-overs that wait for a turn to end, or for a first answer, look again at each of these. @type {Set<() => void>} */
@@ -149,9 +152,13 @@ async function firstAnswer(tab, h) {
   tab.takingOver = true;
   persist();
   reach(tab, h, STEP.working);
+  const until = Date.now() + REPORTS_MS;
+  const reports = setTimeout(lookAgain, REPORTS_MS);
+  /** Its turn goes on, or it hasn't said yet that it began. */
+  const works = () => tab.agent?.state === AGENT_STATE.working || (!tab.agent?.hadTurn && tab.agent?.state !== AGENT_STATE.needsInput && Date.now() < until);
   // In the Native view its own screen says how far it is.
-  const loads = () => state.tabs.has(tab.id) && !!runningAgent(tab) && tab.agent?.state === AGENT_STATE.working && isCompact(tab) && !hasAnswer(tab);
-  while (loads()) await look();
+  while (state.tabs.has(tab.id) && runningAgent(tab) && works() && isCompact(tab) && !hasAnswer(tab)) await look();
+  clearTimeout(reports);
   tab.takingOver = false;
 }
 
@@ -176,6 +183,7 @@ async function pass(tab, h) {
   if (h.off) return null;
   if (!await startOther(tab, h.pick, talk ? HANDED_ENV : null, wanted) || !await readyForPrompt(tab, Date.now() + START_WAIT_MS, wanted)) return didntStart(agent);
   if (h.off) return null;
+  if (tab.handing) tab.handing.giving = true;
   if (h.steps.includes(STEP.giving)) reach(tab, h, STEP.giving);
   return await give(tab, h, said, along) ? null : didntStart(agent);
 }
@@ -196,6 +204,7 @@ function sinceOf(tab, { session }) {
  * @param {HandOver} h
  */
 async function goBack(tab, h) {
+  if (tab.handing) tab.handing.giving = false;
   reach(tab, h, STEP.back);
   const talk = tab.handing?.talk ?? null;
   // Else it never left. One that doesn't come back now does so after a restart.

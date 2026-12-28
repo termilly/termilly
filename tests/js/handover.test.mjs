@@ -24,6 +24,7 @@ const js = '../../src/Termilly.Desktop/wwwroot/js/';
 const { state, tabTitle, agentChanged, runningAgent } = await import(`${js}store.js`);
 const { receiveFromHost } = await import(`${js}host.js`);
 const { handOver, handOverOf, callOff, isHandingOver } = await import(`${js}handover.js`);
+const { chatForComputers } = await import(`${js}phonechat.js`);
 const { chatKind, chatSession } = await import(`${js}chatagent.js`);
 const { shownModelName } = await import(`${js}modelpicker.js`);
 const { earlierLines, keepEarlier } = await import(`${js}chatearlier.js`);
@@ -55,6 +56,7 @@ Date.now = () => clock;
 /** Each test's terminal has an id of its own: one left midway goes on typing. */
 let count = 0;
 /** @type {boolean} */ let codexStarts;
+/** Whether it says that its turns begin. @type {boolean} */ let codexReports;
 /** Whether its first turn ends at once. @type {boolean} */ let codexAnswers;
 /** What was typed into the terminal, without the paste's marks. */
 const typed = () => sentToHost.filter(m => m.type === 'input' && m.id === tab.id).map(m => m.data.replace(/\x1b\[20[01]~/g, ''));
@@ -78,7 +80,7 @@ function terminal(m) {
     // At its prompt: a real one shows its input line, which the made-up screen doesn't have.
     tab.agent = { state: 'idle', kind: 'codex', source: 'hooks' };
     agentChanged(tab);
-  } else if (line.includes('Handed over from')) {
+  } else if (line.includes('Handed over from') && codexReports) {
     tab.agent = { state: 'working', kind: 'codex', source: 'hooks', session: NEXT, hadTurn: true };
     agentChanged(tab);
     if (codexAnswers) turnEnds();
@@ -101,6 +103,7 @@ beforeEach(() => {
   sentToHost.length = 0;
   codexStarts = true;
   codexAnswers = true;
+  codexReports = true;
   state.tabs.clear();
   const el = () => globalThis.document.createElement('div');
   tab = {
@@ -204,13 +207,36 @@ test('the line counts only the steps that are over', () => {
 });
 
 test('the terminal stays covered while Termilly types into it, except for what the new agent asks', () => {
-  const quiet = { to: 'codex', runs: 'claude', asks: false, ownScreen: false, entered: false };
+  const quiet = { to: 'codex', runs: 'claude', giving: false, asks: false, ownScreen: false, entered: false };
   assert.ok(staysCovered({ ...quiet, entered: true }), 'the first agent’s /exit');
   assert.ok(staysCovered({ ...quiet, runs: null }), 'the shell’s command');
   assert.ok(staysCovered({ ...quiet, runs: 'codex' }), 'the brief');
   assert.ok(!staysCovered({ ...quiet, runs: 'codex', asks: true }));
   assert.ok(!staysCovered({ ...quiet, runs: 'codex', ownScreen: true }));
   assert.ok(!staysCovered({ ...quiet, runs: 'codex', entered: true }), 'the user works in it');
+  assert.ok(staysCovered({ ...quiet, runs: 'codex', entered: true, giving: true }), 'the brief, after a setup the user went through');
+  assert.ok(!staysCovered({ ...quiet, runs: 'codex', giving: true, asks: true }));
+});
+
+test('an agent slow to say its turn began is still waited for, but not for ever', async () => {
+  codexReports = false;
+  tab.compactView = 'compact';
+  handOver(tab, codex);
+  await pass(60_000, () => handOverOf(tab)?.step === STEP.working);
+  await pass(10_000);
+  assert.equal(handOverOf(tab)?.step, STEP.working);
+  await pass(40_000, () => !handOverOf(tab));
+  assert.equal(handOverOf(tab), null);
+});
+
+test('a paired computer keeps the chat while the agent changes', async () => {
+  state.settings.phone = { sharePrompts: true };
+  codexStarts = false;
+  handOver(tab, codex);
+  await pass(60_000, () => !runningAgent(tab));
+  assert.deepEqual(chatForComputers(tab), { kind: 'claude', session: SESSION, report: null });
+  tab.interactive = 'codex';
+  assert.deepEqual(chatForComputers(tab), { kind: 'claude', session: SESSION, report: null });
 });
 
 test('a paired view inherits only known sessions of this chat, until it is cleared', async () => {

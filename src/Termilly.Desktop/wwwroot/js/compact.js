@@ -546,7 +546,7 @@ function readLater(tab) {
 
 /** Whether another agent takes the chat's work, with nothing for the user to do in the terminal. @param {Tab} tab */
 const isHandedCovered = tab => !!tab.handing && staysCovered({
-  to: tab.handing.to, runs: chatRuns(tab), asks: !!startQuestion(tab), ownScreen: inSetup(tab) || inSignIn(tab), entered: enteredSinceStart(tab),
+  to: tab.handing.to, runs: chatRuns(tab), giving: !!tab.handing.giving, asks: !!startQuestion(tab), ownScreen: inSetup(tab) || inSignIn(tab), entered: enteredSinceStart(tab),
 });
 
 /** The drawer for a screen of the agent's own: all of it but its first row (blank on Codex's), as a list's. */
@@ -578,7 +578,9 @@ function inSetup(tab) {
   const { hookAtStart, inputMark } = agentKind(chatKind(tab));
   // Codex's input line showed: past its setup (showsOwnScreen has its screens from then on).
   const before = !!term && isCompact(tab) && !!chatRuns(tab) && !c.sendingNow && !tab.exited && !chatReports(tab) && (hookAtStart || !c.started) && !startMenu(tab);
-  const left = setup.msLeft(tab, before && setupOnScreen(term, { running: tab.running, fullScreenOnly: !hookAtStart, mark: inputMark }), tab.handing ? SETUP_HANDED_MS : SETUP_AFTER_MS);
+  // As it takes over, a screen after its input line has to stay as long: its screen isn't still yet.
+  const shows = (!!tab.handing && leftInput(tab)) || (before && setupOnScreen(term, { running: tab.running, fullScreenOnly: !hookAtStart, mark: inputMark }));
+  const left = setup.msLeft(tab, shows, tab.handing ? SETUP_HANDED_MS : SETUP_AFTER_MS);
   if (left && !c.setupTimer) {
     c.setupTimer = window.setTimeout(() => {
       c.setupTimer = 0;
@@ -612,7 +614,14 @@ function inSignIn(tab) {
  * @param {Tab} tab
  */
 function showsOwnScreen(tab) {
-  if (inSetup(tab) || inSignIn(tab)) return true;
+  return inSetup(tab) || inSignIn(tab) || leftInput(tab);
+}
+
+/**
+ * Whether an agent with no hooks at start, before its first report, has gone from its input line to a screen no card can show.
+ * @param {Tab} tab
+ */
+function leftInput(tab) {
   const c = compactOf(tab);
   const kind = agentKind(chatKind(tab));
   if (!isCompact(tab) || c.sendingNow || tab.exited || chatAgent(tab) || !chatRuns(tab) || kind.hookAtStart || !kind.inputMark) return false;
