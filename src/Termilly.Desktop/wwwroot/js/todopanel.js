@@ -347,7 +347,7 @@ const agentWord = task => (task.plan ? agentKind(task.plan.by).program : AGENT_C
 
 /**
  * Who has a task now, in words under its title: the agent working, reviewing or fixing, and who's next (js/todoplan.js). A
- * hidden run has Stop; an agent in a terminal leads to it.
+ * hidden run has Stop; with an agent in a terminal, the words lead to it.
  * @param {TodoTask} task
  */
 function agentHtml(task) {
@@ -355,10 +355,10 @@ function agentHtml(task) {
   const tab = task.terminal ? state.tabs.get(task.terminal) : null;
   const now = task.plan ? stageWords(task.plan, task.stage) : null;
   const stop = task.run ? `<button type="button" class="td-stop" data-td="${ACTION.stopRun}" title="${tab ? 'Stop the review: the task stays with its terminal' : 'Stop it: the task goes back to Open'}">Stop</button>` : '';
-  const there = tab ? `<button type="button" class="td-agent" data-td="${ACTION.agentTerminal}" data-tab="${escapeHtml(tab.id)}" title="Go to its terminal">in ${escapeHtml(shellTitle(tab))}</button>` : '';
-  if (now) return `<span class="td-agent td-hidden-run td-now">${badgeHtml({ icon: agentKind(now.kind).icon })}<span>${escapeHtml(now.text)}</span>${there}${stop}</span>`;
+  const link = tab ? `<button type="button" class="td-agent" data-td="${ACTION.agentTerminal}" data-tab="${escapeHtml(tab.id)}" title="Go to its terminal">` : '';
+  if (now) return `<span class="td-agent td-hidden-run td-now">${badgeHtml({ icon: agentKind(now.kind).icon })}${link ? `${link}${escapeHtml(now.text)}</button>` : `<span>${escapeHtml(now.text)}</span>`}${stop}</span>`;
   if (task.run) return `<span class="td-agent td-hidden-run">${AGENT_COMMAND}, silently${stop}</span>`;
-  return tab ? `<button type="button" class="td-agent" data-td="${ACTION.agentTerminal}" data-tab="${escapeHtml(tab.id)}" title="Go to its terminal">${AGENT_COMMAND} in ${escapeHtml(shellTitle(tab))}</button>` : '';
+  return link && tab ? `${link}${AGENT_COMMAND} in ${escapeHtml(shellTitle(tab))}</button>` : '';
 }
 
 /**
