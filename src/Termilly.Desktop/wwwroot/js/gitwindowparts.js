@@ -173,6 +173,9 @@ export function placeDetail() {
   else els.listEl.prepend(els.rightEl, els.previewEl);
 }
 
+/** What scrolls a part of the right side: itself, or in a column the list it stands in. @param {HTMLElement} part */
+export const detailScroller = part => (box.classList.contains(COLUMN) ? els.listEl : part);
+
 /** Folds what's under the row picked, or shows it again; false when it isn't in a column. */
 export const foldDetail = () => box.classList.contains(COLUMN) && (els.rightEl.classList.toggle(FOLDED), true);
 export const unfoldDetail = () => els.rightEl.classList.remove(FOLDED);

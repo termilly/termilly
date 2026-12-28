@@ -18,6 +18,7 @@ import { closeAll } from './popups.js';
 import { escapeHtml } from './ui.js';
 import { remoteGit } from './remotehost.js';
 import { DIFF_SCROLL } from './diffrows.js';
+import { FILE_DIFFS } from './gitcommitdiffs.js';
 import { byId, find } from './dom.js';
 import { history, historyBarHtml } from './githistory.js';
 import { resetLocal } from './gitlocal.js';
@@ -241,7 +242,7 @@ registerTool(TOOL.git, {
     void openGitWindow(ws.cwd);
     return true;
   },
-  scrollers: () => [listEl, ...rightEl.querySelectorAll(DIFF_SCROLL)],
+  scrollers: () => [listEl, ...rightEl.querySelectorAll(`${DIFF_SCROLL}, ${FILE_DIFFS}`)],
 });
 
 /** A workspace's repository on its page. @param {Workspace} ws */

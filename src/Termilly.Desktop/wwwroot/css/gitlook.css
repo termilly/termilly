@@ -8,7 +8,21 @@
 /* What's picked: its upper part, a line, its lower one. Under a commit's files the line is dragged (js/gitsplit.js). */
 .git-win :is(.gw-commit-info:has(+ :is(.gw-branch-log, .gw-local-files)), .gh-issue-head:not([data-pull-head]), .gh-pull-bar) { border-color: var(--border); }
 .git-win .gw-commit-files { flex-shrink: 1; min-height: 0; max-height: var(--gw-files, 28%); border-bottom: 0; }
-.git-win .gw-commit-diff { flex: 1 0 120px; }
+.git-win .gw-commit-diff { display: block; position: relative; flex: 1 0 120px; overflow: auto; overflow-anchor: none; }
+/* Its files' diffs in one scroll (js/gitcommitdiffs.js): only sideways each scrolls on its own. */
+.gw-file-diff > .gw-diff { overflow: auto hidden; }
+.gw-file-diff .pv-rows { will-change: auto; }
+/* A file's name and line numbers (three digits) start in line with the letters in the list over them. */
+.git-win .gw-file-diff { --letters: 12px; }
+.git-win.gw-column .gw-file-diff, .tool-pane .gw-file-diff { --letters: 16px; }
+.git-win .gw-file-diff > .gw-diff-head { padding-left: var(--letters); }
+.gw-file-diff .pv-row { padding-left: calc(var(--letters) - .5ch); }
+.gw-file-diff .pv-row:is(.pv-fold, .pv-delmark) { padding-left: calc(var(--letters) + 5.5ch); }
+:root:not([data-see-through], [data-backdrop], [data-window-backdrop]) .gw-file-diff > .gw-diff-head { position: sticky; z-index: 1; top: 0; background: var(--page); }
+.git-win .gw-file-diff { padding-bottom: 10px; }
+/* In a column the list they stand in scrolls (up to the padding over its rows), and they're on a box of their own. */
+.git-win.gw-column .gw-commit-diff { overflow: visible; }
+:root .git-win.gw-column .gw-file-diff > .gw-diff-head { top: -4px; background: var(--page-box); }
 .gw-split { flex: none; height: 7px; margin-top: 5px; border-top: 1px solid var(--border); cursor: ns-resize; }
 .gw-split:hover { border-top-color: var(--accent); }
 /* The branch as a picker: a chip, as the folder and branch of a new run. */

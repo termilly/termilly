@@ -1,5 +1,5 @@
 // @ts-check
-// A file's diff in the Git window (js/gitwindow.js): staged, unstaged or untracked (Changes), or in a commit, drawn
+// A file's diff in the Git window (js/gitwindow.js): staged, unstaged or untracked (Changes), or one of a commit's (js/gitcommitdiffs.js), drawn
 // with the change preview's rows (js/diffrows.js), its folds opened on a click, Wrap, what a search found marked, and
 // blocks and lines to stage on their own (js/gitstage.js).
 
@@ -39,19 +39,18 @@ const sameDiff = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const sideLabel = item => (item.conflict ? CONFLICT_LABEL : item.side === SIDE.staged ? 'Staged' : null);
 
 /**
- * A file's diff: staged, unstaged or untracked (Changes), or in a commit.
+ * A file's diff: staged, unstaged or untracked (Changes).
  * @param {ShownFile} item
- * @param {{ keepScroll?: boolean, inCommit?: string | null, since?: string, find?: import('./gitwindowstate.js').Find | null }} [options]
+ * @param {{ keepScroll?: boolean, find?: import('./gitwindowstate.js').Find | null }} [options]
  */
-export async function showFile(item, { keepScroll = false, inCommit = null, since = undefined, find: hit = null } = {}) {
+export async function showFile(item, { keepScroll = false, find: hit = null } = {}) {
   // A conflicted file opens in the merge conflict resolver, unless it's a search's hit to show at its line.
-  if (item.conflict && !inCommit && !hit) return ui.showConflict(item);
-  if (!inCommit) useRight(false);
-  gw.selection = inCommit ? gw.selection : { kind: ITEM.file, side: item.side, path: item.path };
-  const request = { root: repoNow().root, path: item.path, oldPath: item.oldPath ?? null, side: inCommit ? SIDE.commit : item.side, hash: inCommit, since };
+  if (item.conflict && !hit) return ui.showConflict(item);
+  useRight(false);
+  gw.selection = { kind: ITEM.file, side: item.side, path: item.path };
+  const request = { root: repoNow().root, path: item.path, oldPath: item.oldPath ?? null, side: item.side };
   const scroll = keepScroll ? rightEl.querySelector(DIFF_SCROLL)?.scrollTop ?? 0 : 0;
-  const target = inCommit ? rightEl.querySelector('.gw-commit-diff') : rightEl;
-  if (!target) return;
+  const target = rightEl;
   if (!keepScroll) target.innerHTML = '<div class="gw-message">Loading</div>';
   /** @type {GitDiff} */
   let data;
@@ -67,8 +66,8 @@ export async function showFile(item, { keepScroll = false, inCommit = null, sinc
   if (keepScroll && shown?.target === target && shown.request.path === request.path
     && shown.request.side === request.side && sameDiff(shown.data, data)) return;
   // A refresh keeps how the file was shown, and what was found in it.
-  gw.diffState = { request, data, expanded: new Set(), target, label: inCommit ? null : sideLabel(item), find: keepScroll ? shown?.find ?? null : hit };
-  const at = drawDiff();
+  gw.diffState = { request, data, expanded: new Set(), target, label: sideLabel(item), find: keepScroll ? shown?.find ?? null : hit };
+  const at = drawDiff(gw.diffState);
   if (scroll) find(target, DIFF_SCROLL).scrollTop = scroll;
   else at?.scrollIntoView({ block: 'center' });
 }
@@ -85,11 +84,11 @@ const headHtml = (data, label, oldPath) => `<div class="gw-diff-head">${label ? 
   + `<span class="pv-stats">${data.added || data.removed ? `<span class="pv-plus">+${data.added}</span> <span class="pv-minus">−${data.removed}</span>` : ''}</span>`;
 
 /**
- * Draws the diff in hand (gw.diffState). While searching, what was found is marked: the result is where to scroll.
+ * Draws a diff in its place. While searching, what was found is marked: the result is where to scroll.
+ * @param {DiffState} shown
  * @returns {Element | null}
  */
-export function drawDiff() {
-  const shown = /** @type {DiffState} */ (gw.diffState);
+export function drawDiff(shown) {
   const { data, expanded, target, label, find: hit } = shown;
   const wholeFile = !!hit?.wholeFile;
   const sideBySide = state.settings.changes.layout === changeLayout.sideBySide && !wholeFile;
@@ -136,9 +135,9 @@ export function drawDiff() {
 
 /** Draws the diff again where it was scrolled to (its folds opened, a setting it follows changed). */
 function redrawInPlace() {
-  const target = /** @type {DiffState} */ (gw.diffState).target;
+  const shown = /** @type {DiffState} */ (gw.diffState), { target } = shown;
   const scroll = target.querySelector(DIFF_SCROLL)?.scrollTop ?? 0;
-  drawDiff();
+  drawDiff(shown);
   const scroller = target.querySelector(DIFF_SCROLL);
   if (scroller) scroller.scrollTop = scroll;
 }

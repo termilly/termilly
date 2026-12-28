@@ -1,19 +1,19 @@
 // @ts-check
 // What the Git window's right side shows for a commit and a branch (js/gitwindow.js): a commit's message, people,
-// parents, its checks on GitHub and the files it changed (the first one's diff below), with Undo this commit while it
+// parents, its checks on GitHub and the files it changed (their diffs below, js/gitcommitdiffs.js), with Undo this commit while it
 // isn't pushed; a branch's place and its latest commits.
 
 import { PAGE } from './protocol.js';
 import { escapeHtml, highlight } from './ui.js';
-import { targetOf } from './dom.js';
-import { ITEM, found, searching, ago } from './gitsearch.js';
+import { find, targetOf } from './dom.js';
+import { ITEM, found, ago } from './gitsearch.js';
 import { refChips } from './githistory.js';
 import { checksSlotHtml, fillChecks, checksClicked } from './gitchecks.js';
 import { undoCommit } from './gitwrite.js';
 import { gw, ask, repoNow } from './gitwindowstate.js';
 import { els, useRight, onGitHub } from './gitwindowparts.js';
 import { writeContext, checksContext } from './gitcontexts.js';
-import { showFile } from './gitdiffview.js';
+import { showFileDiffs, goToFile, FILE_DIFFS } from './gitcommitdiffs.js';
 import { systemClipboard } from './sysclipboard.js';
 import { SPLIT_HTML } from './gitsplit.js';
 
@@ -56,20 +56,17 @@ const filesHtml = c => c.files.map((f, i) => {
 }).join('') + (c.totalFiles > c.files.length
   ? `<div class="gw-empty">The first ${c.files.length.toLocaleString()} of ${c.totalFiles.toLocaleString()} files.</div>` : '');
 
-/** A commit's files over the diff of the one picked. @param {CommitDetail} c */
+/** A commit's files over their diffs, one after another. @param {CommitDetail} c */
 const changedFilesHtml = c => `<div class="gw-commit-files">${c.files.length ? filesHtml(c) : '<div class="gw-empty">No files changed.</div>'}</div>${SPLIT_HTML}
     <div class="gw-commit-diff"></div>`;
 
 /**
- * The first file (or the one asked for) opens at once.
+ * The files' diffs, from the first one (or the one asked for).
  * @param {HTMLElement} el
  * @param {CommitDetail} c
  * @param {string | null} path
  */
-function openCommitFile(el, c, path) {
-  const at = Math.max(0, c.files.findIndex(f => f.path === path));
-  /** @type {HTMLElement | null} */ (el.querySelector(`[data-commit-file="${at}"]`))?.click();
-}
+const openCommitFile = (el, c, path) => showFileDiffs(find(el, FILE_DIFFS), find(el, '.gw-commit-files'), c, path);
 
 /**
  * What a commit changed (or, with `since`, everything from that commit to it), in a place of its own on the right side: a
@@ -84,7 +81,7 @@ export async function showChangesIn(el, hash, since) {
   if (!el.isConnected) return;
   gw.currentCommit = { ...c, since };
   el.innerHTML = changedFilesHtml(c);
-  openCommitFile(el, c, null);
+  openCommitFile(el, gw.currentCommit, null);
 }
 
 /**
@@ -139,7 +136,7 @@ export async function showCommit(hash, { path = null, since = undefined, title =
   rightEl.innerHTML = `${title ? changeInfoHtml(title) : commitInfoHtml(c)}
     ${onGitHub() ? checksSlotHtml(c.hash) : ''}
     ${changedFilesHtml(c)}`;
-  openCommitFile(rightEl, c, path);
+  openCommitFile(rightEl, gw.currentCommit, path);
   if (onGitHub()) fillChecks(rightEl, c.hash, repoNow().root);
 }
 
@@ -179,13 +176,7 @@ rightEl.addEventListener('click', e => {
   if (gw.repo && checksClicked(e, checksContext())) return;
   const t = targetOf(e);
   const file = /** @type {HTMLElement | null} */ (t.closest('[data-commit-file]'));
-  if (file) {
-    for (const el of rightEl.querySelectorAll('[data-commit-file]')) el.classList.toggle('selected', el === file);
-    const f = gw.currentCommit?.files[Number(file.dataset.commitFile)];
-    const { hash, since } = /** @type {CommitDetail} */ (gw.currentCommit);
-    if (f) showFile(f, { inCommit: hash, since, find: searching() ? { line: 0, wholeFile: false } : null });
-    return;
-  }
+  if (file) return void goToFile(Number(file.dataset.commitFile));
   const copy = /** @type {HTMLElement | null} */ (t.closest('[data-copy]'));
   if (copy) {
     systemClipboard().writeText(/** @type {string} */ (copy.dataset.copy));

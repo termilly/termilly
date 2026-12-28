@@ -83,7 +83,7 @@ body .tool-over > .tool-pane.pane::after { content: none; }
 .gw-column .gw-search, .gw-column .gw-filters, .gw-column .gw-issue-bar, .gw-column .gw-history-bar, .gw-column .gw-issue-pager { padding-inline: var(--tool-side); }
 .gw-column .gw-list { padding-inline: calc(var(--tool-side) - 8px); }
 .gw-column .gw-commitbox { margin-inline: var(--tool-side); }
-.gw-column .gw-right { display: block; margin: 4px 0 10px; overflow: hidden; border-radius: 8px; background: var(--page-box); }
+.gw-column .gw-right { display: block; margin: 4px 0 10px; overflow: hidden; overflow: clip; border-radius: 8px; background: var(--page-box); }
 .gw-column .gw-right:is([hidden], .folded, .row-away, :empty) { display: none; }
 /* The merge conflict resolver's panes scroll on their own: they need a height. */
 .gw-column .gw-right:has(.mc-pane) { display: flex; height: 70vh; }
