@@ -6,7 +6,7 @@
 
 import { state, wsById, tabsOf, newWorkspaceInFront } from './store.js';
 import { showMenu, SEPARATOR } from './popups.js';
-import { escapeHtml, cssColor, ICONS } from './ui.js';
+import { escapeHtml, ICONS } from './ui.js';
 import { switchWorkspace } from './panes.js';
 import { THIS_PC, thisKind, machineIcon } from './machines.js';
 import { needsYou, rowHint } from './dock.js';
@@ -101,18 +101,18 @@ function barHtml({ attr, noun, name, menu, data, title, adds, at, list }) {
     ${adds ? `<button class="side-btn sl-new" ${ATTR.add}="${menu}" title="${escapeHtml(adds)}">${ICONS.rowPlus}</button>` : ''}</div>`;
 }
 
-/** The computers' row: another computer's + adds a workspace there; This PC's row has none. @param {SliderComputer} c @param {number} at @param {SliderComputer[]} computers */
+/** The computers' row: its + adds a workspace on that computer. @param {SliderComputer} c @param {number} at @param {SliderComputer[]} computers */
 export const computerBarHtml = (c, at, computers) => barHtml({
   attr: ATTR.computer, noun: 'computer', menu: MENU.computer, at, list: computers.map(x => ({ needs: anyNeeds(x.workspaces) })),
   name: `<span class="mc-icon">${c.icon}</span><span class="mc-name">${escapeHtml(c.name)}</span>`,
   data: c.id === THIS_PC ? 'data-machine' : `data-slide-computer="${escapeHtml(c.id)}"`, title: 'All computers',
-  adds: c.id === THIS_PC ? '' : `New workspace on ${c.name}`,
+  adds: c.id === THIS_PC ? NEW_WORKSPACE : `New workspace on ${c.name}`,
 });
 
 /** @param {SliderComputer} c @param {SliderWorkspace} w @param {number} at */
 const workspaceBarHtml = (c, w, at) => barHtml({
   attr: ATTR.workspace, noun: WORKSPACE_NOUN, menu: MENU.workspace, at, list: c.workspaces,
-  name: `<span class="ws-dot" style="background:${cssColor(w.color)}"></span><span class="ws-name">${escapeHtml(w.name)}</span>${w.mark}`,
+  name: `<span class="ws-name">${escapeHtml(w.name)}</span>${w.mark}`,
   data: c.id === THIS_PC ? `data-ws="${escapeHtml(w.id)}"` : `data-slide-computer="${escapeHtml(c.id)}" data-slide-there="${escapeHtml(w.id)}"`,
   title: c.id === THIS_PC ? 'All workspaces' : `All workspaces on ${c.name}`,
   adds: c.id === THIS_PC ? NEW_HERE : 'New terminal',
@@ -241,8 +241,8 @@ function addFrom(anchor, row) {
   const c = computers[at.pc];
   const w = c.workspaces[at.ws];
   if (row === MENU.computer) {
-    // Only another computer's row has a + (This PC's has none).
-    if (c.id !== THIS_PC) openNewWorkspaceThere(c.id, anchor);
+    if (c.id === THIS_PC) showNewWorkspacePage();
+    else openNewWorkspaceThere(c.id, anchor);
   } else if (w) {
     if (c.id === THIS_PC) openNewMenu(anchor, w.id);
     else openNewTerminalThere(c.id, w.id, anchor);
