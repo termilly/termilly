@@ -823,7 +823,7 @@ test('with no saved goal the submenu says so under its heading, and before the h
 test('the + menu entry keeps its name and data-new, and says it opens more', () => {
   resetWorkspace();
   renderNewMenu();
-  assert.match(byId['profile-items'].innerHTML, /data-new="teamRun" aria-haspopup="menu">[\s\S]*?<span class="menu-label">Team run<\/span>\s*<span class="new-arrow">›<\/span>/);
+  assert.match(byId['profile-items'].innerHTML, /data-new="teamRun" aria-haspopup="menu">[\s\S]*?<span class="menu-label">Team run<\/span>\s*<button class="menu-pin"(?:(?!<\/button>)[\s\S])*<\/button>\s*<span class="new-arrow">›<\/span>/);
 });
 
 test('addFrom opens the Add menu on a source: the file asks first, a task or issue opens its list', async () => {

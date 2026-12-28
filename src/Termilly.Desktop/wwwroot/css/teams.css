@@ -112,6 +112,11 @@ body.detached-window > .team-page { position: static; border-radius: 0; }
 .new-worktree-line { flex: none; width: var(--hairline); height: 12px; background: color-mix(in srgb, var(--muted) 45%, transparent); visibility: hidden; }
 .new-row.sel .new-worktree-line { visibility: visible; }
 .new-arrow { flex: none; width: 18px; color: var(--muted); font-size: var(--title-size); text-align: center; }
+/* Its pin, before what's at the row's end, so that stays where it is: only on the row the pointer or the keys are on, as the pinned rows have a heading. */
+.new-row > .menu-pin { padding: 0; border: 0; background: none; }
+.new-row > .menu-pin:hover { background: var(--hover); }
+.new-row:not(.sel) > .menu-pin { opacity: 0; }
+.new-row.sel > .menu-pin { opacity: 1; }
 /* Its hosts' submenu: where each is right after its name, its number at the end. */
 .new-hosts { max-width: 380px; }
 .new-hosts .menu-label { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }

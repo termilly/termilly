@@ -2,10 +2,10 @@
 // Run with: node --test tests/js/newmenu.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { menuLabels, menuShape, clickMenuRow, closeMenus } from './domstub.mjs';
+import { menuLabels, menuShape, clickMenuRow, closeMenus, sentToHost } from './domstub.mjs';
 
 const js = '../../src/Termilly.Desktop/wwwroot/js/';
-const { state } = await import(`${js}store.js`);
+const { state, restore, saveNow } = await import(`${js}store.js`);
 const { renderNewMenu, openNewMenu } = await import(`${js}newmenu.js`);
 const { openWorkspaceMenu } = await import(`${js}sidebar.js`);
 const { isOpen, anyOpen, closeAll } = await import(`${js}popups.js`);
@@ -29,6 +29,7 @@ const shown = () => ({
 const type = text => { find.value = text; find.dispatch('input'); };
 const reset = (profiles = PROFILES) => {
   closeMenus();
+  state.newMenuPins = [];
   Object.assign(state, { profiles, workspaces: [{ id: 'A', name: 'A' }, { id: 'B', name: 'B & co' }], activeId: 'A' });
   state.settings.shells.defaultProfile = 'pwsh';
   state.settings.shells.dynamicSources = true;
@@ -69,6 +70,88 @@ test('rows show no shortcut digits, no keys on hover and no counts of their subm
 
 /** Clicks an entry of the menu, by its data-new. */
 const clickEntry = make => items.dispatch('click', { target: { closest: () => ({ dataset: { i: String(shown().rows.indexOf(make)) } }) } });
+/** Clicks a row's pin. @param {string} id its data-profile or data-new */
+const clickPin = id => items.dispatch('click', { target: { closest: () => ({ dataset: { i: String(shown().rows.indexOf(id)), newPin: '' } }) } });
+
+/** Pins the row picked by typing its name. @param {string} name */
+const clickEntryPin = name => {
+  type(name);
+  find.dispatch('keydown', { key: 'p', code: 'KeyP', altKey: true });
+  type('');
+};
+
+test('a pinned row moves right under the find box, in the order pinned, and back when unpinned', () => {
+  reset();
+  clickPin('cmd');
+  clickPin('ssh');
+  assert.deepEqual(shown(), { rows: ['cmd', 'ssh', 'claude', 'teamRun', 'pwsh', 'computer', 'devices'], heads: ['Pinned', 'Agents', 'Terminals'], picked: 'ssh' });
+  assert.match(items.innerHTML, /data-profile="cmd"[\s\S]*?title="Unpin \([\s\S]*?data-profile="claude"[\s\S]*?title="Pin to the top \(/);
+  clickPin('cmd');
+  clickPin('ssh');
+  assert.deepEqual(shown().rows, ['claude', 'teamRun', 'pwsh', 'cmd', 'computer', 'ssh', 'devices']);
+  assert.deepEqual(shown().heads, ['Agents', 'Terminals']);
+});
+
+test('a host found by typing can be pinned: the found list stays, and the menu starts with it', () => {
+  reset();
+  type('opt');
+  const { rows } = shown();
+  clickPin('optiplex');
+  assert.deepEqual(shown().rows, rows);
+  type('');
+  assert.deepEqual([shown().rows[0], shown().picked], ['optiplex', 'optiplex']);
+  assert.match(items.innerHTML, /192\.168\.0\.122/);
+});
+
+test('a pin whose shell is gone leaves nothing, and is back with it', () => {
+  reset();
+  clickPin('cmd');
+  state.profiles = PROFILES.filter(p => p.id !== 'cmd');
+  type('');
+  assert.deepEqual(shown().heads, ['Agents', 'Terminals']);
+  state.profiles = PROFILES;
+  type('');
+  assert.equal(shown().rows[0], 'cmd');
+});
+
+test('Alt+P pins the picked row, which stays picked', () => {
+  reset();
+  find.dispatch('keydown', { key: 'ArrowDown' });
+  const altP = () => find.dispatch('keydown', { key: 'π', code: 'KeyP', altKey: true });
+  altP();
+  assert.deepEqual([shown().rows[0], shown().picked], ['teamRun', 'teamRun']);
+  find.dispatch('keydown', { key: 'p', code: 'KeyP', altKey: true, repeat: true });
+  assert.equal(shown().rows[0], 'teamRun', 'held down, it pins once');
+  altP();
+  assert.deepEqual([shown().rows[0], shown().picked], ['claude', 'teamRun']);
+});
+
+test('pinning a profile called as an entry is leaves the entry where it was', () => {
+  reset([...PROFILES, { id: 'new:ssh', name: 'Mine', icon: 'pwsh', source: 'custom' }]);
+  clickEntryPin('Mine');
+  assert.deepEqual([shown().heads[0], shown().rows.filter(id => id === 'ssh').length], ['Pinned', 1]);
+});
+
+test('an entry unpinned stays picked beside a profile called the same', () => {
+  reset([{ id: 'ssh', name: 'Mine', icon: 'pwsh', source: 'custom' }, ...PROFILES]);
+  clickEntryPin('Mine');
+  clickEntryPin('Mine');
+  for (let i = 0; i < 20; i++) find.dispatch('keydown', { key: 'ArrowDown' });
+  find.dispatch('keydown', { key: 'ArrowUp' });
+  const altP = () => find.dispatch('keydown', { key: 'p', code: 'KeyP', altKey: true });
+  altP();
+  altP();
+  assert.match(items.innerHTML, /new-row sel"[^>]*data-new="ssh"/);
+});
+
+test('pins come back after a restart', () => {
+  restore({ version: 1, workspaces: [], newMenuPins: ['profile:cmd', 7, 'profile:cmd', 'new:ssh'] });
+  assert.deepEqual(state.newMenuPins, ['profile:cmd', 'new:ssh']);
+  saveNow();
+  assert.deepEqual(sentToHost.findLast(m => m.type === 'state:save').state.newMenuPins, ['profile:cmd', 'new:ssh']);
+  restore({ version: 1, workspaces: [] });
+});
+
 /** The title of the dialog open, which is then closed. */
 const dialogTitle = () => {
   const layer = globalThis.document.body.children.find(c => c.className === 'modal-layer');

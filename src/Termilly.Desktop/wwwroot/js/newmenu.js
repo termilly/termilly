@@ -8,6 +8,7 @@
 // An agent's or shell's row has two worktree buttons, where the workspace is a repository here (js/newworktree.js): one
 // opens it in a new worktree from the workspace's branch (Alt+Enter), the other first lists the branches to start from
 // (Alt+Shift+Enter, or Right).
+// Every row has a pin, which moves it right under the find box (js/newmenupins.js).
 
 import { state, emit, on, wsById, defaultProfile, installedAgents, EVENTS } from './store.js';
 import { newMenuGroups } from './newkinds.js';
@@ -24,13 +25,18 @@ import { openPopover, closePopover, closeAll, placeAgain, showMenu, isOpen, SEPA
 import { teamRunMenuItems } from './teamrunmenu.js';
 import { addComputer } from './addcomputer.js';
 import { addConnection } from './ssh.js';
+import { togglePin, pinHtml, rowId, withPinned } from './newmenupins.js';
 import { offersWorktree, openInWorktree, pickBranchFor, worktreeTitles } from './newworktree.js';
 
 /** @typedef {import('./popups.js').MenuEntry} MenuEntry */
+/** @typedef {import('./newmenupins.js').Row} Row */
+/** @typedef {import('./newmenupins.js').Group} Group */
 
 const ROW = '.new-row';
 /** A row's id, before its place in the list: the find box names the picked one for screen readers. */
 const ROW_ID = 'new-row-';
+/** With Alt, pins the picked row: by its place on the keyboard, as Option+P types a letter on macOS. */
+const PIN_KEY = 'KeyP';
 /** A digit key, as Ctrl+Shift+digit opens that profile. */
 const DIGIT = /^Digit([1-9])$/;
 const SELECTED = 'sel';
@@ -42,13 +48,6 @@ const LABEL = Object.freeze({
   agents: 'Agents', terminals: 'Terminals', computers: 'Termilly computers', ssh: 'SSH hosts', devices: 'Containers and serial',
   team: 'New team', computer: 'Add new Termilly computer', sshHost: 'Add new SSH host', refresh: 'Refresh containers and pods',
 });
-
-/**
- * A row: a profile, or another entry (make, with its icon). detail: shown after its name; submenu: the entries
- * beside it.
- * @typedef {{ name: string, profile?: SessionProfile, detail?: string, make?: string, icon?: string, submenu?: () => MenuEntry[] }} Row
- * @typedef {{ label: string, rows: Row[] }} Group rows under a heading, or under a line when it has no label
- */
 
 const menu = byId('profile-menu');
 const input = /** @type {HTMLInputElement} */ (byId('new-find'));
@@ -145,11 +144,13 @@ function everything() {
 const scoreOf = (row, q) => fuzzyMatch(q, `${row.name} ${row.profile?.description ?? ''}`)?.score ?? null;
 
 /** @param {Row} row @param {number} i @param {string} q */
-function rowHtml({ name, profile, detail, make, icon, submenu }, i, q) {
+function rowHtml(row, i, q) {
+  const { name, profile, detail, make, icon, submenu } = row;
   const what = profile ? `data-profile="${escapeHtml(profile.id)}" title="${escapeHtml(profile.description ?? '')}"` : `data-new="${make}"`;
   return `<div class="menu-row new-row${i === list.cursor ? ` ${SELECTED}` : ''}" role="option" id="${ROW_ID}${i}" data-i="${i}" ${what}${submenu ? ' aria-haspopup="menu"' : ''}>
     ${profile ? badgeHtml(profile) : `<span class="new-glyph">${icon}</span>`}
     <span class="menu-label">${markMatch(name, q, escapeHtml)}${detail ? `<span class="new-detail">${escapeHtml(detail)}</span>` : ''}</span>
+    ${pinHtml(row)}
     ${profile && profile.id === defaultProfile() ? '<span class="new-note new-default">Default</span>' : ''}
     ${submenu ? '<span class="new-arrow">›</span>' : ''}
     ${profile && offersWorktree(profile, targetId()) ? worktreeButtons() : ''}</div>`;
@@ -171,9 +172,6 @@ function groupsHtml(groups, q) {
     + rows.map(row => rowHtml(row, i++, q)).join('')).join('');
 }
 
-/** What a row is, to find it again in a list drawn anew. @param {Row | undefined} row */
-const keyOf = row => row?.profile?.id ?? row?.make;
-
 /** The row that matches best: what Enter opens. @param {Row[]} rows @param {string} q */
 function bestOf(rows, q) {
   const scores = rows.map(row => scoreOf(row, q) ?? -Infinity);
@@ -189,10 +187,11 @@ function draw(keep = false) {
   closeFlyout();
   drawn = drawnFrom();
   const q = input.value.trim();
-  const picked = keep ? keyOf(list.rows[list.cursor]) : undefined;
-  const groups = (q ? everything().map(g => ({ ...g, rows: g.rows.filter(row => scoreOf(row, q) !== null) })) : wholeMenu()).filter(g => g.rows.length);
+  const before = keep ? list.rows[list.cursor] : undefined;
+  const picked = before && rowId(before);
+  const groups = (q ? everything().map(g => ({ ...g, rows: g.rows.filter(row => scoreOf(row, q) !== null) })) : withPinned(wholeMenu(), everything().flatMap(g => g.rows))).filter(g => g.rows.length);
   list.rows = groups.flatMap(g => g.rows);
-  const kept = picked ? list.rows.findIndex(row => keyOf(row) === picked) : -1;
+  const kept = picked ? list.rows.findIndex(row => rowId(row) === picked) : -1;
   list.cursor = kept >= 0 ? kept : q ? bestOf(list.rows, q) : 0;
   items.innerHTML = groupsHtml(groups, q) || '<div class="menu-empty">Nothing found</div>';
   sayPicked();
@@ -281,6 +280,18 @@ function pick(i) {
   markRow(/** @type {NodeListOf<HTMLElement>} */ (items.querySelectorAll(ROW)), i, SELECTED);
 }
 
+/** Scrolls the picked row into sight, in a list drawn anew. */
+const showPicked = () => items.querySelector(`.${SELECTED}`)?.scrollIntoView({ block: 'nearest' });
+
+/** Pins the row at `i` or unpins it; it stays the one picked, wherever it goes. @param {number} i */
+function pinAt(i) {
+  if (!list.rows[i]) return;
+  list.cursor = i;
+  togglePin(list.rows[i]);
+  draw(true);
+  showPicked();
+}
+
 /** The rows of the submenu that take the keys, in order. @param {HTMLElement} el */
 const flyoutRows = el => [.../** @type {NodeListOf<HTMLElement>} */ (el.querySelectorAll(':scope > .menu-row'))];
 
@@ -321,7 +332,7 @@ newButton.addEventListener('click', () => openNewMenu(newButton));
 
 input.addEventListener('input', () => {
   draw();
-  items.querySelector(`.${SELECTED}`)?.scrollIntoView({ block: 'nearest' });
+  showPicked();
 });
 walkList({ input, list: items, row: ROW, cursor: () => list.cursor, count: () => list.rows.length, pick,
   enter: (i, e) => (e.altKey && e.shiftKey ? openBranchesAt(i) : openAt(i, e.altKey)) });
@@ -333,6 +344,11 @@ input.addEventListener('keydown', e => {
     e.preventDefault();
     closeAll();
     newTab({ profile: profile.id, wsId: targetId() });
+    return;
+  }
+  if (e.code === PIN_KEY && e.altKey && !e.ctrlKey && !e.shiftKey && !e.metaKey) {
+    e.preventDefault();
+    if (!e.repeat) pinAt(list.cursor); // held down, it would pin and unpin in turns
     return;
   }
   if (e.key === 'ArrowLeft' && beside && !input.value) {
@@ -373,6 +389,7 @@ items.addEventListener('mousedown', e => e.preventDefault());
 items.addEventListener('click', e => {
   const i = rowAt(e);
   if (i === null) return;
+  if (/** @type {HTMLElement | null} */ (targetOf(e).closest('[data-new-pin]'))?.dataset.newPin !== undefined) return pinAt(i);
   const button = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-worktree]'))?.dataset.worktree;
   if (button === WORKTREE.pick) openBranchesAt(i);
   // The submenu pointing opened stays, and gets the keys.
