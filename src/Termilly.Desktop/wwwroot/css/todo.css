@@ -158,12 +158,11 @@ button.td-agent:hover { text-decoration: underline; }
 .td-v.ok { color: var(--ok); }
 .td-v.open { color: var(--attention); }
 .td-earlier { color: var(--muted); font-size: 11.5px; }
-/* Who has a task now (agentHtml): the agent's badge, the words, its terminal and Stop. */
+/* Who has a task now (agentHtml): the agent's badge, the words, which lead to its terminal, and Stop. */
 .td-now { display: flex; align-items: flex-start; width: 100%; color: var(--muted); }
-.td-now > span { flex: 0 1 auto; min-width: 0; color: var(--text); line-height: 18px; }
-.td-now > .badge, .td-now > .td-stop, .td-now > .td-agent { flex: none; }
+.td-now > :is(span, .td-agent) { flex: 0 1 auto; min-width: 0; color: var(--text); line-height: 18px; }
+.td-now > .badge, .td-now > .td-stop { flex: none; }
 .td-now > .td-stop { margin-top: 1px; }
-.td-now .td-agent { color: var(--accent); line-height: 18px; }
 
 /* A schedule's agent prompt: which agent runs it (js/scheduleview.js byHtml). */
 /* Who runs an agent prompt and who reviews it: the rows of To do's Implement card (js/planrows.js), in the form. */

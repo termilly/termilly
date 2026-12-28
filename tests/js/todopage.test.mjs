@@ -317,3 +317,13 @@ test('a task in Review has Show terminal while the terminal the work was done in
   await settle();
   assert.doesNotMatch(part('.td-list').innerHTML, /Show terminal/, 'its terminal closed while To do is open');
 });
+
+test('a task’s agent in a terminal: its words lead there, without the terminal’s name', async () => {
+  const plan = { by: 'claude', reviewers: ['codex'], rounds: 3 };
+  state.tabs = new Map([['t1', { id: 't1', wsId: 'A', profile: 'cl', name: 'The task again', tags: [], cwd: 'D:/a' }]]);
+  await setup([task('a', { status: 'progress', terminal: 't1', plan, stage: { what: 'fixing', round: 3, count: 4 } })]);
+  const html = part('.td-list').innerHTML;
+  assert.match(html, /<button[^>]*data-td="agentTerminal" data-tab="t1"[^>]*>Claude Code is fixing 4 findings from Codex, round 3 of 3<\/button>/);
+  assert.doesNotMatch(html, />in /);
+  state.tabs = new Map();
+});
