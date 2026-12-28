@@ -15,9 +15,14 @@ import { SETTING_VALUES } from './constants.js';
 /** @typedef {import('./worktreedonerules.js').Work} Work */
 /** @typedef {NonNullable<Tab['worktree']>} Worktree */
 /**
- * Told why what a button asked for couldn't be done: the card says it, under its ways. uncommitted: a merge refused over
- * changes not committed in the repository's folder, so the card adds what to do.
- * @typedef {(message: string, uncommitted?: boolean) => void} Failed
+ * What a merge was refused over: files changed in the repository's folder and not committed. canStash: they may be
+ * stashed for it and put back after.
+ * @typedef {{ files: string[], canStash: boolean }} InTheWay
+ */
+/**
+ * Told why what a button asked for couldn't be done: the card says it, under its ways, and what to do about files in a
+ * merge's way.
+ * @typedef {(message: string, inTheWay?: InTheWay) => void} Failed
  */
 
 const AFTER = SETTING_VALUES.afterMerge;
@@ -49,15 +54,16 @@ export function mergeSteps(into, after = state.settings.agents.afterMerge) {
  * shown: told each step (MERGE_STEP) as it starts, for the card.
  * @param {Tab} tab
  * @param {Worktree} wt
- * @param {{ into: string, kind: string, after?: string | null, left?: number }} how left: how many files aren't committed
+ * @param {{ into: string, kind: string, after?: string | null, left?: number, stash?: boolean }} how left: how many files
+ *   aren't committed; stash: the repository's uncommitted files in its way are stashed for it and put back after
  * @param {Document} doc
  * @param {(step: number) => void} [shown]
  * @param {Failed} [failed]
  */
-export async function merge(tab, wt, { into, kind, after = state.settings.agents.afterMerge, left }, doc, shown, failed = toastIn(doc)) {
+export async function merge(tab, wt, { into, kind, after = state.settings.agents.afterMerge, left, stash = false }, doc, shown, failed = toastIn(doc)) {
   shown?.(MERGE_STEP.merge);
-  const merged = await request(PAGE.worktreeMerge, { repo: wt.repo, path: wt.path, branch: wt.branch, into, kind, message: tabTitle(tab) });
-  if (!merged.ok) return void (merged.uncommitted ? failed(merged.message, true) : failed(merged.message));
+  const merged = await request(PAGE.worktreeMerge, { repo: wt.repo, path: wt.path, branch: wt.branch, into, kind, message: tabTitle(tab), stash });
+  if (!merged.ok) return void (merged.inTheWay?.length ? failed(merged.message, { files: merged.inTheWay, canStash: !!merged.canStash }) : failed(merged.message));
   // Before the terminal may close: a task in its own list goes with it.
   const tasks = finishTasks(wt, doc);
   wt.merged = { commit: merged.commit, base: merged.base, commits: merged.commits, before: merged.before, place: merged.place, head: merged.head, at: Date.now(), left, ...(tasks.length ? { tasks } : {}) };

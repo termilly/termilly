@@ -288,7 +288,7 @@ internal sealed class WorktreeHandler(PageChannel page, Worktrees worktrees, Wor
             page.Post(new ToPage.WorktreeWorkInfo(m.RequestId, work.Info(m.Repo ?? "", m.Path ?? "", m.Branch ?? "", m.Into, m.Since, m.Ignored == true)))));
         router.On<FromPage.WorktreeMerge>(m => Answer(m.RequestId, () =>
         {
-            var merged = merger.Merge(m.Repo ?? "", m.Path ?? "", m.Branch ?? "", m.Into ?? "", m.Kind ?? SettingValues.MergeKind.Default, m.Message);
+            var merged = merger.Merge(m.Repo ?? "", m.Path ?? "", m.Branch ?? "", m.Into ?? "", m.Kind ?? SettingValues.MergeKind.Default, m.Message, m.Stash == true);
             page.Post(new ToPage.WorktreeMerged(m.RequestId, merged.Commit, merged.Base, merged.Commits, merged.Before, merged.Place, merged.Head));
         }));
         RegisterPublishing(router);
@@ -349,7 +349,8 @@ internal sealed class WorktreeHandler(PageChannel page, Worktrees worktrees, Wor
         }
         catch (Exception ex) when (Storage.IsFileError(ex))
         {
-            page.Post(new ToPage.WorktreeFailed(requestId, ex.Message, ex is UncommittedInTheWayException));
+            var inTheWay = ex as UncommittedInTheWayException;
+            page.Post(new ToPage.WorktreeFailed(requestId, ex.Message, inTheWay?.Files, inTheWay?.CanStash == true));
         }
     });
 }

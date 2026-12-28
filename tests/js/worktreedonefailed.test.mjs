@@ -54,17 +54,20 @@ test('a merge refused over uncommitted changes in the repository\'s folder tells
   const told = /** @type {any[]} */ ([]);
   const done = merge(tab, worktree, { into: 'main', kind: 'merge' }, globalThis.document, undefined, (...said) => told.push(said));
   await pass();
-  receiveFromHost({ type: HOST.worktreeReply, requestId: sentToHost.find(m => m.type === PAGE.worktreeMerge)?.requestId, ok: false, message: 'a.txt is changed', uncommitted: true });
+  receiveFromHost({ type: HOST.worktreeReply, requestId: sentToHost.find(m => m.type === PAGE.worktreeMerge)?.requestId, ok: false, message: 'a.txt is changed', inTheWay: ['a.txt'], canStash: true });
   await done;
-  assert.deepEqual(told, [['a.txt is changed', true]]);
+  assert.deepEqual(told, [['a.txt is changed', { files: ['a.txt'], canStash: true }]]);
 });
 
 test('the card then says what to do, with the repository\'s folder a click away in Git', () => {
-  const html = failedHtml('a.txt is changed', true);
-  assert.match(html, /<ol class="cv-done-fix">/);
+  const html = failedHtml('a.txt is changed', { files: ['a.txt', 'b<.txt'], canStash: true });
+  assert.match(html, /class="cv-stop"/);
+  assert.match(html, /b&lt;\.txt/, 'every file is named');
+  assert.match(html, new RegExp(`data-done="${CARD_DO.stashMerge}"`));
+  assert.doesNotMatch(failedHtml('a.txt is changed', { files: ['a.txt'], canStash: false }), new RegExp(CARD_DO.stashMerge), 'no stash that wouldn’t go back');
   assert.match(html, new RegExp(`data-done="${CARD_DO.openRepo}"`));
-  assert.ok(html.indexOf('a.txt is changed') < html.indexOf('cv-done-fix'), 'the reason first');
-  assert.doesNotMatch(failedHtml('a.txt is changed'), /cv-done-fix/);
+  assert.ok(html.indexOf('a.txt is changed') < html.indexOf('cv-stop-way'), 'the reason first');
+  assert.doesNotMatch(failedHtml('a.txt is changed'), /cv-stop/);
 
   const opened = /** @type {any[]} */ ([]);
   on(EVENTS.openGit, (/** @type {any} */ at) => opened.push(at));

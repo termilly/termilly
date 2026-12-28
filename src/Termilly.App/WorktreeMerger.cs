@@ -22,20 +22,28 @@ internal static class MergePlaces
 /// </summary>
 internal sealed record MergedWork(string Commit, string Base, int Commits, string Before, string Place, string Head);
 
-/// <summary>A merge refused over changes not committed in the repository's folder: the card says how to go on.</summary>
-internal sealed class UncommittedInTheWayException(string message) : IOException(message);
+/// <summary>
+/// A merge refused over changes not committed in the repository's folder: the card names the files and says how to go on.
+/// CanStash: they may be stashed for the merge and put back after it.
+/// </summary>
+internal sealed class UncommittedInTheWayException(string message, IReadOnlyList<string> files, bool canStash) : IOException(message)
+{
+    public IReadOnlyList<string> Files { get; } = files;
+    public bool CanStash { get; } = canStash;
+}
 
 /// <summary>
 /// Merges an agent's branch into any local branch, as the done card asks (research/mockups/worktrees-finish, 2): with a
 /// merge commit, squashed into one commit, or rebased on top. Into the branch the repository's folder is on it's done
 /// there; into one checked out nowhere, a fast-forward moves it, and anything else is done in a worktree made for it.
-/// A merge that would conflict leaves everything as it was. Undo puts the branch back while nothing came after.
+/// A merge that would conflict leaves everything as it was. Changes not committed in the folder stay out of it: with
+/// some staged, or stashed for it, the merge is made in a worktree of its own and the folder moved ahead to it. Undo puts the branch back while nothing came after.
 /// </summary>
 internal sealed class WorktreeMerger(LocalGit git)
 {
     private const string Count = "--count";
     private const string NoFastForward = "--no-ff";
-    private const string FastForwardOnly = "--ff-only";
+    internal const string FastForwardOnly = "--ff-only";
     private const string NoEdit = "--no-edit";
     private const string SquashOption = "--squash";
     private const string Commit = "commit";
@@ -50,8 +58,10 @@ internal sealed class WorktreeMerger(LocalGit git)
     private const string WorktreeLine = "worktree ";
     private const string BranchLine = "branch ";
     private const string TempPrefix = "termilly-merge-";
+    /// <summary>worktree add: on no branch.</summary>
+    private const string Detach = "--detach";
     /// <summary>merge: never over a file of the user's that git ignores.</summary>
-    private const string NoOverwriteIgnore = "--no-overwrite-ignore";
+    internal const string NoOverwriteIgnore = "--no-overwrite-ignore";
     private const string RebaseMergeDir = "rebase-merge";
     private const string RebaseApplyDir = "rebase-apply";
     private const string Busy = "is in the middle of a merge, rebase or cherry-pick. Finish or abort it first.";
@@ -61,8 +71,11 @@ internal sealed class WorktreeMerger(LocalGit git)
 
     private static string Heads(string branch) => WorktreeWork.Heads(branch);
 
-    /// <summary>Merges <paramref name="branch"/> (its worktree at <paramref name="path"/>) into <paramref name="into"/>.</summary>
-    public MergedWork Merge(string repo, string path, string branch, string into, string kind, string? message)
+    /// <summary>
+    /// Merges <paramref name="branch"/> (its worktree at <paramref name="path"/>) into <paramref name="into"/>.
+    /// <paramref name="stash"/>: uncommitted changes in its way are stashed for it and put back after.
+    /// </summary>
+    public MergedWork Merge(string repo, string path, string branch, string into, string kind, string? message, bool stash = false)
     {
         if (into == branch || !git.Result(repo, GitCommands.RevParse, GitCommands.Verify, GitCommands.QuietLong, GitCommands.Refs.HeadsPrefix + into).Succeeded)
         {
@@ -81,10 +94,10 @@ internal sealed class WorktreeMerger(LocalGit git)
         var before = git.Text(repo, GitCommands.RevParse, Heads(into));
         if (kind == SettingValues.MergeKind.Rebase)
         {
-            return RebaseOnto(repo, path, branch, into, before, commits, folder is not null);
+            return RebaseOnto(repo, path, branch, into, before, commits, folder is not null, stash);
         }
         var place = folder is not null ? MergePlaces.Here : MergePlaces.Aside;
-        var commit = folder is not null ? MergeIn(repo, branch, into, kind, message) : InTemporaryWorktree(repo, into, f => MergeIn(f, branch, into, kind, message));
+        var commit = folder is not null ? MergeHere(repo, branch, into, kind, message, stash) : InTemporaryWorktree(repo, [into], f => MergeIn(f, branch, into, kind, message));
         return new MergedWork(commit, into, commits, before, place, git.Text(repo, GitCommands.RevParse, Heads(branch)));
     }
 
@@ -132,26 +145,49 @@ internal sealed class WorktreeMerger(LocalGit git)
     private static bool SameFolder(string a, string b) => string.Equals(Path.GetFullPath(a).TrimEnd('/', '\\'), Path.GetFullPath(b).TrimEnd('/', '\\'),
         OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
 
-    /// <summary>A merge commit, or one squashed commit, in a folder on <paramref name="into"/>; nothing changes when it would conflict.</summary>
-    private string MergeIn(string folder, string branch, string into, string kind, string? message)
+    /// <summary>
+    /// The merge in the repository's folder, which is on <paramref name="into"/>. git makes no merge while anything is
+    /// staged, whatever the files (and a squash's commit would take it along): it's made beside the folder then.
+    /// </summary>
+    private string MergeHere(string repo, string branch, string into, string kind, string? message, bool stash)
     {
-        if (InTheMiddle(folder))
+        if (InTheMiddle(repo))
         {
             throw new IOException($"The repository's folder {Busy}");
         }
-        if (WorktreeWork.InTheWay(git, folder, into, branch) is { } file)
+        if (WorktreeWork.InTheWay(git, repo, into, branch) is { } file)
         {
             throw new IOException($"{file} in the repository's folder isn't in git and would be overwritten. Nothing was merged.");
         }
-        if (WorktreeWork.ChangedInTheWaySays(WorktreeWork.ChangedInTheWay(git, folder, into, branch)) is { } changed)
+        var changed = ChangedInTheWay(repo, into, branch, stash);
+        if (changed.Count == 0 && git.Result(repo, WorktreeWork.Diff, GitCommands.Cached, GitCommands.QuietLong).Succeeded)
         {
-            throw new UncommittedInTheWayException(changed);
+            return MergeIn(repo, branch, into, kind, message);
         }
+        var commit = InTemporaryWorktree(repo, [Detach, Heads(into)], f => MergeIn(f, branch, into, kind, message, detached: true));
+        StashedMove.To(git, repo, commit, changed);
+        return commit;
+    }
+
+    /// <summary>The uncommitted files in a merge's way: refused, unless they're to be stashed for it.</summary>
+    private IReadOnlyList<string> ChangedInTheWay(string repo, string into, string branch, bool stash)
+    {
+        var changed = WorktreeWork.ChangedInTheWay(git, repo, into, branch);
+        return stash || WorktreeWork.ChangedInTheWaySays(changed) is not { } says ? changed : throw new UncommittedInTheWayException(says, changed, canStash: true);
+    }
+
+    /// <summary>
+    /// A merge commit, or one squashed commit, in a folder at <paramref name="into"/>; nothing changes when it would
+    /// conflict. <paramref name="detached"/>: the folder is on no branch, so the merge commit is told which it's for.
+    /// </summary>
+    private string MergeIn(string folder, string branch, string into, string kind, string? message, bool detached = false)
+    {
         var squash = kind == SettingValues.MergeKind.Squash;
         try
         {
-            string[] merge = squash ? [GitCommands.Merge, SquashOption, NoOverwriteIgnore, Heads(branch)] : [GitCommands.Merge, NoFastForward, NoEdit, NoOverwriteIgnore, Heads(branch)];
-            git.Text(folder, merge);
+            string[] named = detached ? [MessageOption, $"Merge branch '{Heads(branch)}' into {into}"] : [];
+            string[] how = squash ? [SquashOption] : [NoFastForward, NoEdit, .. named];
+            git.Text(folder, [GitCommands.Merge, .. how, NoOverwriteIgnore, Heads(branch)]);
         }
         catch (IOException e) when (Worktrees.InMerge(git, folder) || HasUnmerged(folder))
         {
@@ -177,7 +213,7 @@ internal sealed class WorktreeMerger(LocalGit git)
     }
 
     /// <summary>The agent's commits rebased onto <paramref name="into"/> in its worktree, then the branch moved up to them.</summary>
-    private MergedWork RebaseOnto(string repo, string path, string branch, string into, string before, int commits, bool here)
+    private MergedWork RebaseOnto(string repo, string path, string branch, string into, string before, int commits, bool here, bool stash)
     {
         if (!Directory.Exists(path))
         {
@@ -193,10 +229,7 @@ internal sealed class WorktreeMerger(LocalGit git)
         {
             throw new IOException($"The repository's folder {Busy}");
         }
-        if (here && WorktreeWork.ChangedInTheWaySays(WorktreeWork.ChangedInTheWay(git, repo, into, branch)) is { } changed)
-        {
-            throw new UncommittedInTheWayException(changed);
-        }
+        var changed = here ? ChangedInTheWay(repo, into, branch, stash) : [];
         try
         {
             git.Text(path, Rebase, Heads(into));
@@ -213,7 +246,14 @@ internal sealed class WorktreeMerger(LocalGit git)
             {
                 throw new IOException($"{file} in the repository's folder isn't in git and would be overwritten. The branch was rebased, nothing was merged.");
             }
-            git.Text(repo, GitCommands.Merge, FastForwardOnly, NoOverwriteIgnore, Heads(branch));
+            try
+            {
+                StashedMove.To(git, repo, head, changed);
+            }
+            catch (UncommittedInTheWayException e)
+            {
+                throw new UncommittedInTheWayException($"{e.Message} The branch was rebased.", e.Files, e.CanStash);
+            }
         }
         else
         {
@@ -284,11 +324,12 @@ internal sealed class WorktreeMerger(LocalGit git)
 
     private bool HasUnmerged(string folder) => git.Text(folder, GitCommands.ListFiles, Unmerged).Length > 0;
 
-    /// <summary>Does <paramref name="work"/> in a worktree on <paramref name="branch"/> made for it, removed after.</summary>
-    private string InTemporaryWorktree(string repo, string branch, Func<string, string> work)
+    /// <summary>Does <paramref name="work"/> in a worktree made for it, removed after. <paramref name="at"/>: the branch it's on, or --detach and a commit.</summary>
+    private string InTemporaryWorktree(string repo, string[] at, Func<string, string> work)
     {
         var folder = Path.Combine(Path.GetTempPath(), TempPrefix + Guid.NewGuid().ToString("N"));
-        git.Text(repo, GitCommands.Worktree, GitCommands.Add, GitCommands.Options.Quiet, folder, branch);
+        string[] options = at[..^1];
+        git.Text(repo, [GitCommands.Worktree, GitCommands.Add, GitCommands.Options.Quiet, .. options, folder, at[^1]]);
         try
         {
             return work(folder);

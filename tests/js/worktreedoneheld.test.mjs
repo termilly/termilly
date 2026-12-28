@@ -25,15 +25,18 @@ const git = {};
 let pull = null;
 /** Whether a merge is refused over changes not committed in the repository's folder. */
 let uncommitted = false;
+/** The merges asked for. @type {any[]} */
+const mergesAsked = [];
 
 /** Answers what the page asked the host, until it asks nothing more. */
 async function settled() {
   for (let i = 0; i < 40; i++) {
     for (const m of sentToHost.splice(0)) {
+      if (m.type === PAGE.worktreeMerge) mergesAsked.push(m);
       if (!m.requestId) continue;
       const said = m.type === PAGE.worktreeWork ? git[m.path] : undefined;
       const ok = typeof said === 'object';
-      receiveFromHost({ type: HOST.worktreeReply, requestId: m.requestId, ok, work: said, data: m.type === PAGE.githubPrFor ? pull : { available: !!pull }, message: ok ? '' : String(said ?? (uncommitted ? 'a.txt is changed' : '')), uncommitted: uncommitted && m.type === PAGE.worktreeMerge,
+      receiveFromHost({ type: HOST.worktreeReply, requestId: m.requestId, ok, work: said, data: m.type === PAGE.githubPrFor ? pull : { available: !!pull }, message: ok ? '' : String(said ?? (uncommitted ? 'a.txt is changed' : '')), ...(uncommitted && m.type === PAGE.worktreeMerge ? { inTheWay: ['a.txt'], canStash: true } : {}),
         ...(pull && m.type !== PAGE.worktreeWork ? { ok: true } : {}) });
     }
     await new Promise(resolve => setImmediate(resolve));
@@ -267,12 +270,26 @@ test('the steps after a merge refused over uncommitted changes stay as Git is op
   await turn(tab);
   uncommitted = true;
   await click('go');
-  assert.match(doneHtml(tab), /cv-done-fix/);
+  assert.match(doneHtml(tab), /cv-stop/);
   await click('open-repo');
-  assert.match(doneHtml(tab), /cv-done-fix/, 'still there to follow');
+  assert.match(doneHtml(tab), /cv-stop/, 'still there to follow');
   uncommitted = false;
   await click('go');
-  assert.doesNotMatch(doneHtml(tab), /cv-done-fix/);
+  assert.doesNotMatch(doneHtml(tab), /cv-stop/);
+  close(tab);
+});
+
+test('Stash and merge asks for the same merge again, stashing what was in its way', async () => {
+  git['/u2'] = branch();
+  const { tab, click } = open('u2', worktree('u2'));
+  await turn(tab);
+  uncommitted = true;
+  mergesAsked.length = 0;
+  await click('go');
+  uncommitted = false;
+  await click('stash-merge');
+  assert.deepEqual(mergesAsked.map(m => [m.into, m.stash]), [['main', false], ['main', true]]);
+  assert.doesNotMatch(doneHtml(tab), /cv-stop/);
   close(tab);
 });
 

@@ -232,6 +232,131 @@ public sealed class WorktreeWorkTests : IDisposable
         Assert.Equal("edited\n", File.ReadAllText(Path.Combine(Repo, "mine.txt")));
     }
 
+    /// <summary>git refuses any real merge while something is staged, even files the branch leaves alone: it's done beside the folder then.</summary>
+    [Theory]
+    [InlineData(SettingValues.MergeKind.Merge)]
+    [InlineData(SettingValues.MergeKind.Squash)]
+    [InlineData(SettingValues.MergeKind.Rebase)]
+    public void StagedChangesToOtherFilesStayStagedAndOutOfTheMerge(string kind)
+    {
+        Commit(Repo, "gone.txt", "old\nlines\nof\ntext\n", "gone");
+        Commit(Tree, "b.txt", "new\n", "another");
+        Git(Repo, "rm", "-q", "gone.txt");
+
+        var merged = Merge("main", kind);
+
+        Assert.Equal(merged.Commit, Git(Repo, "rev-parse", "main"));
+        Assert.True(File.Exists(Path.Combine(Repo, "b.txt")));
+        Assert.Equal("D  gone.txt", Git(Repo, "status", "--porcelain"));
+        Assert.Contains("gone.txt", Git(Repo, "ls-tree", "--name-only", "main"), StringComparison.Ordinal);
+        Assert.Equal(2, Git(Repo, "worktree", "list").Split('\n').Length);
+    }
+
+    /// <summary>A rename git sees in the user's changes still names the file it took away.</summary>
+    [Fact]
+    public void AFileTheUserRenamedIsInTheWayOfAMergeThatChangesIt()
+    {
+        Commit(Tree, "a.txt", "one\ntwo\nthree\n", "there");
+        Git(Repo, "mv", "a.txt", "renamed.txt");
+
+        var said = Assert.Throws<UncommittedInTheWayException>(() => Merge("main"));
+
+        Assert.Equal(["a.txt"], said.Files);
+        Assert.Equal("R  a.txt -> renamed.txt", Git(Repo, "status", "--porcelain"));
+    }
+
+    private static string Lines(string first, string last) => $"{first}\n2\n3\n4\n5\n6\n7\n8\n{last}\n";
+
+    /// <summary>The same file changed at both ends: by the branch at the top, by the user (not committed) at the bottom.</summary>
+    private void BothChange(string top, string bottom)
+    {
+        Commit(Repo, "long.txt", Lines("1", "9"), "long");
+        Git(Tree, "merge", "-q", "main");
+        Commit(Tree, "long.txt", Lines(top, "9"), "top");
+        File.WriteAllText(Path.Combine(Repo, "long.txt"), Lines("1", bottom));
+    }
+
+    [Theory]
+    [InlineData(SettingValues.MergeKind.Merge)]
+    [InlineData(SettingValues.MergeKind.Squash)]
+    [InlineData(SettingValues.MergeKind.Rebase)]
+    public void ChangesInTheWayAreStashedForTheMergeAndPutBack(string kind)
+    {
+        BothChange("ONE", "NINE");
+        File.WriteAllText(Path.Combine(Repo, "staged.txt"), "mine\n");
+        Git(Repo, "add", "staged.txt");
+        Assert.True(Assert.Throws<UncommittedInTheWayException>(() => Merge("main", kind)).CanStash);
+
+        var merged = Merge("main", kind, stash: true);
+
+        Assert.Equal(merged.Commit, Git(Repo, "rev-parse", "HEAD"));
+        Assert.Equal(Lines("ONE", "9").TrimEnd(), Git(Repo, "show", "HEAD:long.txt").TrimEnd());
+        Assert.Equal(Lines("ONE", "NINE"), File.ReadAllText(Path.Combine(Repo, "long.txt")).ReplaceLineEndings("\n"));
+        Assert.Contains("A  staged.txt", Git(Repo, "status", "--porcelain"), StringComparison.Ordinal);
+        Assert.Equal("", Git(Repo, "stash", "list"));
+    }
+
+    [Fact]
+    public void ChangesThatWouldNotFitBackAreNeverStashed()
+    {
+        BothChange("ONE", "9");
+        File.WriteAllText(Path.Combine(Repo, "long.txt"), Lines("MINE", "9"));
+        var before = Git(Repo, "rev-parse", "HEAD");
+
+        var said = Assert.Throws<UncommittedInTheWayException>(() => Merge("main", stash: true));
+
+        Assert.False(said.CanStash);
+        Assert.Equal(["long.txt"], said.Files);
+        Assert.Equal(before, Git(Repo, "rev-parse", "HEAD"));
+        Assert.Equal(Lines("MINE", "9"), File.ReadAllText(Path.Combine(Repo, "long.txt")));
+        Assert.Equal("", Git(Repo, "stash", "list"));
+    }
+
+    /// <summary>git leaves a file staged as deleted and made again out of a stash, and overwrites it: never stashed.</summary>
+    [Theory]
+    [InlineData("again.txt")]
+    [InlineData("ponovo-š.txt")]
+    public void AFileDeletedAndMadeAgainIsNotLostToTheStash(string name)
+    {
+        Commit(Repo, name, "old\n", "again");
+        BothChange("ONE", "NINE");
+        Git(Repo, "rm", "-q", name);
+        File.WriteAllText(Path.Combine(Repo, name), "new, mine\n");
+
+        Assert.False(Assert.Throws<UncommittedInTheWayException>(() => Merge("main", stash: true)).CanStash);
+
+        Assert.Equal("new, mine\n", File.ReadAllText(Path.Combine(Repo, name)));
+        Assert.Equal("", Git(Repo, "stash", "list"));
+    }
+
+    [Fact]
+    public void AStashOfTheUsersOwnStaysWhereItIs()
+    {
+        BothChange("ONE", "NINE");
+        File.WriteAllText(Path.Combine(Repo, "a.txt"), "earlier\n");
+        Git(Repo, "stash", "push", "-q", "-m", "earlier", "--", "a.txt");
+
+        Merge("main", stash: true);
+
+        Assert.EndsWith("earlier", Git(Repo, "stash", "list"), StringComparison.Ordinal);
+        Assert.Equal(Lines("ONE", "NINE"), File.ReadAllText(Path.Combine(Repo, "long.txt")).ReplaceLineEndings("\n"));
+    }
+
+    /// <summary>git can't stash a file added with --intent-to-add: said on the card, with nothing touched.</summary>
+    [Fact]
+    public void ChangesGitCannotStashAreLeftAsTheyAre()
+    {
+        BothChange("ONE", "NINE");
+        File.WriteAllText(Path.Combine(Repo, "later.txt"), "mine\n");
+        Git(Repo, "add", "--intent-to-add", "later.txt");
+        var status = Git(Repo, "status", "--porcelain");
+
+        Assert.False(Assert.Throws<UncommittedInTheWayException>(() => Merge("main", stash: true)).CanStash);
+
+        Assert.Equal(status, Git(Repo, "status", "--porcelain"));
+        Assert.Equal(Lines("1", "NINE"), File.ReadAllText(Path.Combine(Repo, "long.txt")));
+    }
+
     [Fact]
     public void AMergeThatConflictsIsRefusedAndLeavesTheRepositoryAsItWas()
     {
@@ -253,8 +378,8 @@ public sealed class WorktreeWorkTests : IDisposable
         Assert.True(File.Exists(Path.Combine(Repo, "b.txt")));
     }
 
-    private MergedWork Merge(string into, string kind = SettingValues.MergeKind.Merge, string? message = null) =>
-        _merger.Merge(Repo, Tree, Branch, into, kind, message);
+    private MergedWork Merge(string into, string kind = SettingValues.MergeKind.Merge, string? message = null, bool stash = false) =>
+        _merger.Merge(Repo, Tree, Branch, into, kind, message, stash);
 
     private void Undo(MergedWork merged) => _merger.Undo(Repo, merged.Commit, merged.Base, merged.Before);
 

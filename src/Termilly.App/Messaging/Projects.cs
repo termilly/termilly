@@ -262,10 +262,10 @@ internal static partial class FromPage
 
     /// <summary>
     /// Merges a worktree's branch (its folder Path) into the local branch Into, as Kind says (SettingValues.MergeKind);
-    /// Message names a squashed commit.
+    /// Message names a squashed commit. Stash: uncommitted changes in its way are stashed for it and put back after.
     /// </summary>
     internal sealed record WorktreeMerge(string? RequestId = null, string? Repo = null, string? Path = null, string? Branch = null, string? Into = null,
-        string? Kind = null, string? Message = null) : IPageMessage
+        string? Kind = null, string? Message = null, bool? Stash = null) : IPageMessage
     {
         public static string Type => "worktree:merge";
     }
@@ -464,8 +464,11 @@ internal static partial class ToPage
         public bool Ok { get; } = true;
     }
 
-    /// <summary>Why it couldn't be done. Uncommitted: a merge refused over changes not committed in the repository's folder.</summary>
-    internal sealed record WorktreeFailed(string? RequestId, string Message, bool Uncommitted = false) : IHostMessage
+    /// <summary>
+    /// Why it couldn't be done. InTheWay: the files a merge was refused over, changed in the repository's folder and not
+    /// committed; CanStash: they may be stashed for it.
+    /// </summary>
+    internal sealed record WorktreeFailed(string? RequestId, string Message, IReadOnlyList<string>? InTheWay = null, bool CanStash = false) : IHostMessage
     {
         public static string Type => "worktree:reply";
 

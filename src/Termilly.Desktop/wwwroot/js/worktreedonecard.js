@@ -6,11 +6,12 @@
 import { escapeHtml, ICONS } from './ui.js';
 import { thousands } from './util.js';
 import { CHEVRON_DOWN } from './popups.js';
-import { DONE, summary, stateWord, labelOf, DO } from './worktreedonerules.js';
+import { DONE, summary, stateWord, labelOf, count, DO } from './worktreedonerules.js';
 import { ROUTE, KIND_WORD, rowOf, buttonOf, closeButtonOf, foldFiles, filesByFolder } from './worktreeroutes.js';
 
 /** @typedef {import('./worktreedonerules.js').Work} Work */
 /** @typedef {import('./worktreeroutes.js').WorkFile} WorkFile */
+/** @typedef {import('./worktreedoneacts.js').InTheWay} InTheWay */
 
 /** What the card's controls say they do (worktreedone.js reads these). */
 export const CARD = Object.freeze({
@@ -29,7 +30,7 @@ export const CARD = Object.freeze({
 });
 
 /** The card's own buttons, beside the ways'. */
-export const CARD_DO = Object.freeze({ go: 'go', goClose: 'go-close', allFiles: 'all-files', fewerFiles: 'fewer-files', lookAgain: 'look-again', openRepo: 'open-repo' });
+export const CARD_DO = Object.freeze({ go: 'go', goClose: 'go-close', allFiles: 'all-files', fewerFiles: 'fewer-files', lookAgain: 'look-again', openRepo: 'open-repo', stashMerge: 'stash-merge' });
 /** The fields that open a menu. */
 export const PICK = Object.freeze({ into: 'into', kind: 'kind', reviewer: 'reviewer', fixer: 'fixer' });
 
@@ -38,23 +39,37 @@ export const PICK = Object.freeze({ into: 'into', kind: 'kind', reviewer: 'revie
  * What the card is drawn from. route: the way picked; allFiles: Show all is open, with its filter and the folders
  * folded; into, kind: the merge's target and kind; behind: how far the base moved on, for Update the branch; reviewer:
  * the reviewer picked, in words.
- * @typedef {{ state: string, work: Work, branch: string, agent: string, acting: boolean, warn: string, behind?: string, failed?: string | null, uncommitted?: boolean,
+ * @typedef {{ state: string, work: Work, branch: string, agent: string, acting: boolean, warn: string, behind?: string, failed?: string | null, inTheWay?: InTheWay | null,
  *   routes: string[], route: string, allFiles: boolean, filter: string, folded: Set<string>, into: string, kind: string, reviewer: string }} CardView
  */
 
-/** What to do about changes not committed in the repository's folder that are in a merge's way. */
-const FIX_HTML = '<ol class="cv-done-fix">'
-  + `<li>Commit the changes in the repository’s folder, or stash them in a terminal. <button class="link-btn" ${CARD.action}="${CARD_DO.openRepo}">Open in Git</button></li>`
-  + '<li>Merge again.</li></ol>';
+/**
+ * A merge refused over uncommitted files in the repository's folder: why, the files, and each way on with its button.
+ * @param {string} why
+ * @param {InTheWay} inTheWay
+ * @param {boolean} off
+ */
+function inTheWayHtml(why, { files, canStash }, off) {
+  const { shown, more } = foldFiles(files.map(path => ({ path, added: 0, removed: 0 })));
+  const way = (/** @type {string} */ action, /** @type {string} */ title, /** @type {string} */ small) => `<div class="cv-stop-way"><span class="cv-route-text"><span>${title}</span>`
+    + `<span class="cv-route-small">${small}</span></span><button class="btn small" ${CARD.action}="${action}"${off ? ' disabled' : ''}>${action === CARD_DO.openRepo ? 'Open in Git' : 'Stash and merge'}</button></div>`;
+  return `<div class="cv-stop" role="alert"><div class="cv-stop-title">Uncommitted changes are in the way</div><div class="cv-stop-why">${escapeHtml(why.trim())}</div>`
+    + `<div class="cv-done-files">${shown.map(f => fileRow(f)).join('')}</div>${more ? `<div class="cv-stop-why">and ${count(more, 'more file')}</div>` : ''}`
+    + (canStash ? way(CARD_DO.stashMerge, 'Stash them for the merge', 'They are put back after it, still uncommitted.') : '')
+    + `${way(CARD_DO.openRepo, 'Commit them first', 'Then merge again.')}</div>`;
+}
 
 /**
  * Why the card's last button couldn't do what it says (git's or GitHub's own words): on the card, over its buttons,
- * until the next one is pressed. uncommitted: changes in the repository's folder were in a merge's way, so what to do
- * about them follows.
+ * until the next one is pressed. inTheWay: uncommitted files a merge was refused over, shown with what to do about them.
  * @param {string | null | undefined} failed
- * @param {boolean} [uncommitted]
+ * @param {InTheWay | null} [inTheWay]
+ * @param {boolean} [off] another button's work is under way
  */
-export const failedHtml = (failed, uncommitted = false) => (failed ? `<div class="cv-done-failed" role="alert">${escapeHtml(failed.trim())}</div>${uncommitted ? FIX_HTML : ''}` : '');
+export function failedHtml(failed, inTheWay = null, off = false) {
+  if (!failed) return '';
+  return inTheWay ? inTheWayHtml(failed, inTheWay, off) : `<div class="cv-done-failed" role="alert">${escapeHtml(failed.trim())}</div>`;
+}
 
 /**
  * The card's first line: the mark, who, what, and how it stands.
@@ -187,5 +202,5 @@ export function askingHtml(v) {
   const warn = v.warn ? `<div class="cv-done-warn"><span>${escapeHtml(v.warn)}</span>${resolve}</div>` : '';
   const behind = v.behind ? `<div class="cv-done-behind">${escapeHtml(v.behind)}${link(DO.updateBranch)}</div>` : '';
   const routes = v.routes.length ? `<div class="cv-done-ask">Where does the work go?</div><div class="cv-routes">${v.routes.map(r => routeHtml(v, r)).join('')}</div>` : '';
-  return `<div class="cv-done ${v.state}">${top}${files}${warn}${behind}${routes}${failedHtml(v.failed, v.uncommitted)}${buttonsHtml(v)}</div>`;
+  return `<div class="cv-done ${v.state}">${top}${files}${warn}${behind}${routes}${failedHtml(v.failed, v.inTheWay, v.acting)}${buttonsHtml(v)}</div>`;
 }

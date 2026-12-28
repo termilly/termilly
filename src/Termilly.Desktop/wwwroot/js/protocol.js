@@ -767,7 +767,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ image?: string|null, x?: number, y?: number, width?: number, height?: number }} Page_windowDragPicture */
 /** @typedef {{ requestId?: string|null, repo?: string|null, branch?: string|null, into?: string|null }} Page_worktreeCommits */
 /** @typedef {{ requestId?: string|null, folder?: string|null, branch?: string|null, base?: string|null, changesFrom?: string|null }} Page_worktreeCreate */
-/** @typedef {{ requestId?: string|null, repo?: string|null, path?: string|null, branch?: string|null, into?: string|null, kind?: string|null, message?: string|null }} Page_worktreeMerge */
+/** @typedef {{ requestId?: string|null, repo?: string|null, path?: string|null, branch?: string|null, into?: string|null, kind?: string|null, message?: string|null, stash?: boolean|null }} Page_worktreeMerge */
 /** @typedef {{ requestId?: string|null, repo?: string|null, branch?: string|null }} Page_worktreePullBase */
 /** @typedef {{ requestId?: string|null, repo?: string|null, branch?: string|null, from?: string|null, onto?: string|null, head?: string|null }} Page_worktreePushOnto */
 /** @typedef {{ requestId?: string|null, repo?: string|null, path?: string|null, branch?: string|null, deleteBranch?: boolean, force?: boolean, branchMerged?: boolean }} Page_worktreeRemove */
@@ -986,7 +986,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ requestId: string|null, work: any, ok: boolean }} Host_worktreeReply_5 */
 /** @typedef {{ requestId: string|null, commit: string, base: string, commits: number, before: string, place: string, head: string, ok: boolean }} Host_worktreeReply_6 */
 /** @typedef {{ requestId: string|null, exitCode: number, output: string, stopped: boolean, ok: boolean }} Host_worktreeReply_7 */
-/** @typedef {{ requestId: string|null, message: string, uncommitted?: boolean, ok: boolean }} Host_worktreeReply_8 */
+/** @typedef {{ requestId: string|null, message: string, inTheWay?: Array<string>|null, canStash?: boolean, ok: boolean }} Host_worktreeReply_8 */
 /** @typedef {{ requestId: string|null, name: string, ok: boolean }} Host_worktreeReply_9 */
 /** @typedef {Host_worktreeReply_0|Host_worktreeReply_1|Host_worktreeReply_2|Host_worktreeReply_3|Host_worktreeReply_4|Host_worktreeReply_5|Host_worktreeReply_6|Host_worktreeReply_7|Host_worktreeReply_8|Host_worktreeReply_9} Host_worktreeReply */
 

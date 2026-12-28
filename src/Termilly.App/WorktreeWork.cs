@@ -34,11 +34,13 @@ internal sealed partial class WorktreeWork(LocalGit git)
     private const string SinceParting = "...";
     private const string Untracked = "--others";
     private const string NotIgnored = "--exclude-standard";
-    private const string MergeTree = "merge-tree";
-    private const string WriteTree = "--write-tree";
+    internal const string MergeTree = "merge-tree";
+    internal const string WriteTree = "--write-tree";
     private const string NoMessages = "--no-messages";
     /// <summary>Only the files a change added.</summary>
     private const string AddedOnly = "--diff-filter=A";
+    /// <summary>A file moved counts as one taken away and one added: git merges look at each place.</summary>
+    internal const string NoRenames = "--no-renames";
     /// <summary>merge-tree's exit code for a merge with conflicts (0: clean; anything else: it couldn't say).</summary>
     private const int ConflictsCode = 1;
     /// <summary>numstat's count for a binary file.</summary>
@@ -157,7 +159,7 @@ internal sealed partial class WorktreeWork(LocalGit git)
     /// </summary>
     internal static string? InTheWay(LocalGit git, string repo, string into, string branch)
     {
-        var there = git.Text(repo, Diff, GitCommands.NameOnly, AddedOnly, LocalOrAsIs(git, repo, into) + SinceParting + Heads(branch)).Split('\n', StringSplitOptions.RemoveEmptyEntries)
+        var there = git.Text(repo, Diff, GitCommands.NameOnly, NoRenames, AddedOnly, LocalOrAsIs(git, repo, into) + SinceParting + Heads(branch)).Split('\n', StringSplitOptions.RemoveEmptyEntries)
             .Select(p => p.TrimEnd('\r')).Where(p => File.Exists(Path.Combine(repo, p))).ToList();
         if (there.Count == 0)
         {
@@ -173,12 +175,12 @@ internal sealed partial class WorktreeWork(LocalGit git)
     /// </summary>
     internal static IReadOnlyList<string> ChangedInTheWay(LocalGit git, string folder, string into, string branch)
     {
-        var mine = Names(git.Text(folder, Diff, GitCommands.NameOnly, GitCommands.Head));
+        var mine = Names(git.Text(folder, Diff, GitCommands.NameOnly, NoRenames, GitCommands.Head));
         if (mine.Count == 0)
         {
             return [];
         }
-        var theirs = Names(git.Text(folder, Diff, GitCommands.NameOnly, LocalOrAsIs(git, folder, into) + SinceParting + Heads(branch))).ToHashSet(StringComparer.Ordinal);
+        var theirs = Names(git.Text(folder, Diff, GitCommands.NameOnly, NoRenames, LocalOrAsIs(git, folder, into) + SinceParting + Heads(branch))).ToHashSet(StringComparer.Ordinal);
         return mine.Where(theirs.Contains).ToList();
     }
 
