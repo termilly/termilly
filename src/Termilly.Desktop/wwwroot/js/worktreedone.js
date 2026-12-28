@@ -37,6 +37,7 @@ import { isLive, routeLine } from './workerrules.js';
 import { tellStarter } from './workerwake.js';
 import { readGuides } from './guides.js';
 import { rowOf, afterMergeOf } from './worktreeroutes.js';
+import { SETTING_VALUES } from './constants.js';
 
 /** @typedef {import('./worktreedonerules.js').Work} Work */
 /** @typedef {import('./worktreedonerules.js').PullRequest} PullRequest */
@@ -52,10 +53,11 @@ import { rowOf, afterMergeOf } from './worktreeroutes.js';
  * (js/worktreeaskrules.js); turns: the terminal's turns so far as it ended, so a later one is the user's next prompt;
  * passed: that prompt came before git said what the turn left. waitsSince: when the turn ended whose background tasks
  * the card waits for. restingBlind: folded while git couldn't say what the branch holds, and no turn since; inTurn: a turn is open; tries: looks again since git couldn't say what the branch holds; lost: why it still can't. failed: why the last button's work couldn't be done, said on the card until the next one;
- * inTheWay: it was a merge, over these uncommitted files in the repository's folder; retry: the same merge again, stashing them.
+ * inTheWay: it was a merge, over these uncommitted files in the repository's folder; asksUpdate: Merge was pressed and
+ * the base has moved on; ways: what each button of a merge that stopped (CARD_DO) goes on with.
  * @typedef {{ work: Work | null, pr: PullRequest | null, asked: boolean, again: boolean, acting: boolean, github: boolean,
  *   route: string | null, allFiles: boolean, filter: string, folded: Set<string>, into: string | null, kind: string | null, resting: boolean, restingOn: Work | null,
- *   unpushed: number, poll: ReturnType<typeof setTimeout> | null, progress: { steps: string[], at: number } | null, failed: string | null, inTheWay: import('./worktreedoneacts.js').InTheWay | null, retry: (() => Promise<void>) | null,
+ *   unpushed: number, poll: ReturnType<typeof setTimeout> | null, progress: { steps: string[], at: number } | null, failed: string | null, inTheWay: import('./worktreedoneacts.js').InTheWay | null, asksUpdate: boolean, ways: Record<string, () => Promise<void>>,
  *   ended: import('./worktreeaskrules.js').TurnEnd | null, turns: number,
  *   passed: import('./worktreeaskrules.js').TurnEnd | null, waitsSince: number | null, inTurn: boolean, tries: number, lost: string | null, restingBlind: boolean }} Known
  */
@@ -79,11 +81,14 @@ export const LOOKS_AGAIN = 3;
 /** How a turn ends besides done: interrupted, failed, or its agent gone. What it left waits for a place too. */
 const CUT_SHORT = new Set(/** @type {(string | undefined)[]} */ ([AGENT_STATE.idle, AGENT_STATE.error, AGENT_STATE.exited]));
 
+/** No merge is stopped, waiting for the user to say how it goes on. */
+const NOTHING_STOPPED = Object.freeze({ inTheWay: null, asksUpdate: false, ways: {} });
+
 /** @param {Tab} tab */
 const knownOf = tab => {
   let k = known.get(tab);
   if (!k) {
-    k = { work: null, pr: null, asked: false, again: false, acting: false, github: false, route: null, allFiles: false, filter: '', folded: new Set(), into: null, kind: null, resting: false, restingOn: null, unpushed: 0, poll: null, progress: null, failed: null, inTheWay: null, retry: null, ended: null, turns: 0, passed: null, waitsSince: null, inTurn: false, tries: 0, lost: null, restingBlind: false };
+    k = { work: null, pr: null, asked: false, again: false, acting: false, github: false, route: null, allFiles: false, filter: '', folded: new Set(), into: null, kind: null, resting: false, restingOn: null, unpushed: 0, poll: null, progress: null, failed: null, ...NOTHING_STOPPED, ended: null, turns: 0, passed: null, waitsSince: null, inTurn: false, tries: 0, lost: null, restingBlind: false };
     known.set(tab, k);
   }
   return k;
@@ -486,7 +491,7 @@ function cardHtml(tab) {
   if (!routes.length) return plainHtml(tab, now);
   return askingHtml({
     state: now, work, branch: tab.worktree?.branch ?? '', agent: agentKind(runningAgent(tab) ?? '').short, acting: k.acting, failed: k.failed, inTheWay: k.inTheWay, warn: warning(now, work),
-    behind: now === DONE.conflicts ? '' : behindLine(work),
+    behind: now === DONE.conflicts ? '' : behindLine(work), asksUpdate: k.asksUpdate && now !== DONE.conflicts && !!work.behind,
     routes, route: routeOf(tab, routes), allFiles: k.allFiles, filter: k.filter, folded: k.folded, into: k.into ?? work.base, kind: k.kind ?? state.settings.agents.mergeKind,
     reviewer: pickLabel(reviewerOf(tab)),
   });
@@ -508,11 +513,11 @@ function rememberRoute(wt, route) {
  * @param {NonNullable<Tab['worktree']>} wt
  * @param {string} into
  * @param {Document} doc
- * @param {{ kind?: string, close?: boolean, stash?: boolean }} [how] kind: the card's pick, or the setting's, when not given. close:
+ * @param {{ kind?: string, close?: boolean, stash?: boolean, commit?: boolean }} [how] kind: the card's pick, or the setting's, when not given. close:
  *   Merge and close, or Merge (keeps the terminal); when not given, what Settings › Agents › After a merge says.
- *   stash: uncommitted files in its way are stashed for it
+ *   stash, commit: uncommitted files in its way are stashed for it, or committed first
  */
-async function mergeShown(tab, wt, into, doc, { kind, close, stash = false } = {}) {
+async function mergeShown(tab, wt, into, doc, { kind, close, stash = false, commit = false } = {}) {
   const k = knownOf(tab);
   const setting = state.settings.agents.afterMerge;
   const after = close === undefined ? setting : afterMergeOf({ close, setting });
@@ -521,10 +526,63 @@ async function mergeShown(tab, wt, into, doc, { kind, close, stash = false } = {
     redrawOf(tab)();
   };
   const as = kind ?? k.kind ?? state.settings.agents.mergeKind;
-  await merge(tab, wt, { into, kind: as, after, left: k.work?.uncommitted, stash }, doc, shown, (message, inTheWay) => {
+  await merge(tab, wt, { into, kind: as, after, left: k.work?.uncommitted, stash, commit }, doc, shown, (message, inTheWay) => {
     failedOn(tab)(message, inTheWay);
-    if (inTheWay) k.retry = () => mergeShown(tab, wt, into, doc, { kind: as, close, stash: true });
+    if (!inTheWay) return;
+    const again = (/** @type {{ stash?: boolean, commit?: boolean }} */ how) => () => mergeShown(tab, wt, into, doc, { kind: as, close, ...how });
+    k.ways = { [CARD_DO.stashMerge]: again({ stash: true }), [CARD_DO.commitMerge]: again({ commit: true }) };
   });
+}
+
+/**
+ * Whether the merge's target has commits the branch doesn't, looked at again now: it may have moved on since the card
+ * was drawn. Not asked for a rebase, which brings them in itself, nor after an earlier merge from the card, whose own
+ * commit counts as one.
+ * @param {Tab} tab
+ * @param {NonNullable<Tab['worktree']>} wt
+ * @param {string} into
+ */
+async function movedOn(tab, wt, into) {
+  const k = knownOf(tab);
+  if (wt.merged || (k.kind ?? state.settings.agents.mergeKind) === SETTING_VALUES.mergeKind.rebase) return false;
+  const answer = await askWork(wt, into);
+  if (!answer.ok) return false;
+  k.work = answer.work;
+  return !!answer.work.behind;
+}
+
+/**
+ * The target's new commits brought into the branch; when they conflict, the agent is asked to. Whether they are in.
+ * @param {Tab} tab
+ * @param {NonNullable<Tab['worktree']>} wt
+ * @param {string} into
+ * @param {Document} doc
+ */
+async function updated(tab, wt, into, doc) {
+  if (await updateBranch(wt, into, doc, failedOn(tab))) return !knownOf(tab).failed;
+  await typerOf(tab)(PROMPT.update(into));
+  return false;
+}
+
+/**
+ * A merge into `into`; when that branch has moved on, the card first asks whether to update the agent's. One that would
+ * conflict by now isn't tried: the card says so, with its ways.
+ * @param {Tab} tab
+ * @param {NonNullable<Tab['worktree']>} wt
+ * @param {string} into
+ * @param {Document} doc
+ * @param {{ close?: boolean, then?: () => void }} [how] then: once the merge was asked for
+ */
+async function mergeAsking(tab, wt, into, doc, { close, then } = {}) {
+  const k = knownOf(tab);
+  const merging = async () => {
+    await mergeShown(tab, wt, into, doc, { close });
+    then?.();
+  };
+  if (!(await movedOn(tab, wt, into))) return merging();
+  if (k.work?.conflicts?.length) return;
+  k.asksUpdate = true;
+  k.ways = { [CARD_DO.mergeAsIs]: merging, [CARD_DO.updateMerge]: async () => { if (await updated(tab, wt, into, doc)) await merging(); } };
 }
 
 /**
@@ -540,8 +598,10 @@ async function go(tab, wt, doc, close = false) {
   const routes = k.work ? routesOf(now, k.work) : [];
   const route = routeOf(tab, routes);
   rememberRoute(wt, route);
+  const tell = () => { if (tab.worker) tellRoute(tab, route === ROUTE.merge ? `${rowOf(route, '').title} ${k.into ?? k.work?.base ?? ''}`.trim() : rowOf(route, '').title); };
   if (route === ROUTE.merge && now === DONE.conflicts) await typerOf(tab)(PROMPT.update(k.work?.base ?? ''));
-  else if (route === ROUTE.merge) await mergeShown(tab, wt, k.into ?? k.work?.base ?? '', doc, { close });
+  // The starter hears of it once the merge is asked for, not while the card asks about the base.
+  else if (route === ROUTE.merge) return void await mergeAsking(tab, wt, k.into ?? k.work?.base ?? '', doc, { close, then: tell });
   else if (route === ROUTE.keep) keepWorking(tab);
   else if (route === ROUTE.pullRequest || route === ROUTE.push) await startRequest(tab, wt, doc, route === ROUTE.push);
   else if (route === ROUTE.aside) {
@@ -549,7 +609,7 @@ async function go(tab, wt, doc, close = false) {
     setAside(tab, k.work);
   }
   else if (route === ROUTE.review && k.work) await review(tab, wt, k.into ?? k.work.base);
-  if (tab.worker) tellRoute(tab, route === ROUTE.merge ? `${rowOf(route, '').title} ${k.into ?? k.work?.base ?? ''}`.trim() : rowOf(route, '').title);
+  tell();
 }
 
 /**
@@ -600,7 +660,7 @@ async function startRequest(tab, wt, doc, pushOnly) {
   if (ended === REQUEST_RESULT.done) answerWork(tab, k.work);
   if (ended !== REQUEST_RESULT.mergeHere) return;
   k.route = ROUTE.merge;
-  await mergeShown(tab, wt, k.work.base, doc);
+  await mergeAsking(tab, wt, k.work.base, doc);
 }
 
 /**
@@ -621,11 +681,11 @@ async function act(tab, action) {
   }
   // Why the merge was refused, and what to do, stay on the card meanwhile.
   if (action === CARD_DO.openRepo) return void openRepository(wt);
-  const { retry } = k;
-  Object.assign(k, { acting: true, failed: null, inTheWay: null, retry: null });
+  const goOn = k.ways[action];
+  Object.assign(k, { acting: true, failed: null, ...NOTHING_STOPPED });
   redrawOf(tab)();
   try {
-    if (action === CARD_DO.stashMerge) await retry?.();
+    if (goOn) await goOn();
     else if (!(await requestAct(tab, action, { pr: k.pr, work: k.work, doc, failed: failedOn(tab) }))) await cardAct(tab, wt, action, doc);
   } finally {
     k.acting = false;
@@ -664,7 +724,7 @@ async function cardAct(tab, wt, action, doc) {
   else if ((action === DO.mergeNew || action === DO.mergeNewClose) && wt.merged) {
     await mergeShown(tab, wt, wt.merged.base, doc, { kind: state.settings.agents.mergeKind, close: action === DO.mergeNewClose });
   }
-  else if (action === DO.updateBranch && k.work && !(await updateBranch(wt, k.work.base, doc, failedOn(tab)))) await typerOf(tab)(PROMPT.update(k.work.base));
+  else if (action === DO.updateBranch && k.work) await updated(tab, wt, k.work.base, doc);
   else if (action === DO.resolve && k.work) await resolveInGit(wt, k.work.base, doc, failedOn(tab));
   else if (action === DO.discard || action === DO.cleanup) await openCleanup(tab);
 }
@@ -686,7 +746,7 @@ async function openPick(tab, pick, field) {
   const kind = k.kind ?? state.settings.agents.mergeKind;
   const into = k.into ?? k.work.base;
   // Another merge than the one that was refused: what was said of that one goes.
-  const repick = (/** @type {Partial<Known>} */ picked) => Object.assign(k, picked, { failed: null, inTheWay: null, retry: null });
+  const repick = (/** @type {Partial<Known>} */ picked) => Object.assign(k, picked, { failed: null, ...NOTHING_STOPPED });
   const items = pick === PICK.kind
     ? Object.keys(KIND_WORD).map(value => ({ label: KIND_WORD[value], hint: escapeHtml(hints[value]), picked: value === kind, action: () => { repick({ kind: value }); redrawOf(tab)(); } }))
     : (await mergeTargets(wt)).map(name => ({ label: name, picked: name === into, action: () => { repick({ into: name }); lookAtWork(tab); } }));

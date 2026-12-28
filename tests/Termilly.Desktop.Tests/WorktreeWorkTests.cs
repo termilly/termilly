@@ -296,6 +296,56 @@ public sealed class WorktreeWorkTests : IDisposable
         Assert.Equal("", Git(Repo, "stash", "list"));
     }
 
+    [Theory]
+    [InlineData(SettingValues.MergeKind.Merge)]
+    [InlineData(SettingValues.MergeKind.Squash)]
+    [InlineData(SettingValues.MergeKind.Rebase)]
+    public void ChangesInTheWayAreCommittedForTheMergeAndNoOthers(string kind)
+    {
+        BothChange("ONE", "NINE");
+        File.WriteAllText(Path.Combine(Repo, "a.txt"), "edited\n");
+        File.WriteAllText(Path.Combine(Repo, "staged.txt"), "mine\n");
+        Git(Repo, "add", "staged.txt");
+
+        var merged = _merger.CommitAndMerge(Repo, Tree, Branch, "main", kind, null, "Mine first");
+
+        Assert.Equal("Mine first", Git(Repo, "log", "-1", "--format=%s", merged.Before));
+        Assert.Equal("long.txt", Git(Repo, "show", "--format=", "--name-only", merged.Before));
+        Assert.Equal(Lines("ONE", "NINE").TrimEnd(), Git(Repo, "show", "HEAD:long.txt").TrimEnd());
+        Assert.Equal("edited\n", File.ReadAllText(Path.Combine(Repo, "a.txt")));
+        Assert.Contains("A  staged.txt", Git(Repo, "status", "--porcelain"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void CommittedChangesThatConflictStayCommittedAndNothingIsMerged()
+    {
+        BothChange("ONE", "9");
+        File.WriteAllText(Path.Combine(Repo, "long.txt"), Lines("MINE", "9"));
+
+        var said = Assert.Throws<IOException>(() => _merger.CommitAndMerge(Repo, Tree, Branch, "main", SettingValues.MergeKind.Merge, null, "Mine first")).Message;
+
+        Assert.StartsWith("Your changes are committed. ", said, StringComparison.Ordinal);
+        Assert.Equal("Mine first", Git(Repo, "log", "-1", "--format=%s"));
+        Assert.Equal("", Git(Repo, "status", "--porcelain"));
+        Assert.Equal(["long.txt"], _work.Info(Repo, Tree, Branch).Conflicts);
+    }
+
+    /// <summary>A name git would read as a pattern commits that file, not those it matches.</summary>
+    [Fact]
+    public void AFileNamedLikeAPatternIsCommittedAlone()
+    {
+        Commit(Repo, "[ab].txt", "one\n", "pattern");
+        Git(Tree, "merge", "-q", "main");
+        Commit(Tree, "[ab].txt", "one\ntwo\n", "there");
+        File.WriteAllText(Path.Combine(Repo, "[ab].txt"), "one\ntwo\n");
+        File.WriteAllText(Path.Combine(Repo, "a.txt"), "mine\n");
+
+        _merger.CommitAndMerge(Repo, Tree, Branch, "main", SettingValues.MergeKind.Merge, null, "Mine first");
+
+        Assert.Equal("mine\n", File.ReadAllText(Path.Combine(Repo, "a.txt")));
+        Assert.Contains("a.txt", Git(Repo, "diff", "--name-only"), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void ChangesThatWouldNotFitBackAreNeverStashed()
     {
