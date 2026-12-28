@@ -8,9 +8,10 @@ import { sentToHost } from './domstub.mjs';
 
 const js = '../../src/Termilly.Desktop/wwwroot/js/';
 const { merge, undoMerge, updateBranch, resolveInGit } = await import(`${js}worktreedoneacts.js`);
-const { askingHtml, failedHtml } = await import(`${js}worktreedonecard.js`);
+const { askingHtml, failedHtml, CARD_DO } = await import(`${js}worktreedonecard.js`);
 const { requestCardHtml } = await import(`${js}worktreerequestcard.js`);
-const { state } = await import(`${js}store.js`);
+const { state, on, EVENTS } = await import(`${js}store.js`);
+const { openRepository } = await import(`${js}worktreedoneacts.js`);
 const { receiveFromHost } = await import(`${js}host.js`);
 const { PAGE, HOST } = await import(`${js}protocol.js`);
 const { DONE } = await import(`${js}worktreedonerules.js`);
@@ -44,6 +45,31 @@ test('a merge git refuses tells the card why, in git\'s words, and keeps the wor
   const told = await failing(PAGE.worktreeMerge, failed => merge(tab, worktree, { into: 'main', kind: 'merge' }, globalThis.document, undefined, failed));
   assert.deepEqual(told, [GIT_SAID]);
   assert.equal(worktree.merged, null);
+});
+
+test('a merge refused over uncommitted changes in the repository\'s folder tells the card so', async () => {
+  const worktree = { ...WORKTREE, merged: null };
+  const tab = /** @type {any} */ ({ id: 't2', wsId: null, tags: [], view: null, worktree });
+  sentToHost.length = 0;
+  const told = /** @type {any[]} */ ([]);
+  const done = merge(tab, worktree, { into: 'main', kind: 'merge' }, globalThis.document, undefined, (...said) => told.push(said));
+  await pass();
+  receiveFromHost({ type: HOST.worktreeReply, requestId: sentToHost.find(m => m.type === PAGE.worktreeMerge)?.requestId, ok: false, message: 'a.txt is changed', uncommitted: true });
+  await done;
+  assert.deepEqual(told, [['a.txt is changed', true]]);
+});
+
+test('the card then says what to do, with the repository\'s folder a click away in Git', () => {
+  const html = failedHtml('a.txt is changed', true);
+  assert.match(html, /<ol class="cv-done-fix">/);
+  assert.match(html, new RegExp(`data-done="${CARD_DO.openRepo}"`));
+  assert.ok(html.indexOf('a.txt is changed') < html.indexOf('cv-done-fix'), 'the reason first');
+  assert.doesNotMatch(failedHtml('a.txt is changed'), /cv-done-fix/);
+
+  const opened = /** @type {any[]} */ ([]);
+  on(EVENTS.openGit, (/** @type {any} */ at) => opened.push(at));
+  openRepository(/** @type {any} */ (WORKTREE));
+  assert.deepEqual(opened, [{ folder: '/r', show: 'changes' }]);
 });
 
 test('Undo, Update the branch and Resolve in Git tell the card too', async () => {

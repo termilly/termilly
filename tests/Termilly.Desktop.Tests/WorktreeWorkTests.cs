@@ -211,9 +211,9 @@ public sealed class WorktreeWorkTests : IDisposable
         File.WriteAllText(Path.Combine(Repo, "a.txt"), "mine\n");
         var before = Git(Repo, "rev-parse", "HEAD");
 
-        var said = Assert.Throws<IOException>(() => Merge("main")).Message;
+        var said = Assert.Throws<UncommittedInTheWayException>(() => Merge("main")).Message;
 
-        Assert.Equal("a.txt has changes that aren't committed in the repository's folder, and the merge changes it too. Commit or stash them there, then merge. Nothing was merged.", said);
+        Assert.Equal("a.txt has changes that aren't committed in the repository's folder, and the merge changes it too. Nothing was merged.", said);
         Assert.Equal(before, Git(Repo, "rev-parse", "HEAD"));
         Assert.Equal("mine\n", File.ReadAllText(Path.Combine(Repo, "a.txt")));
         Assert.False(File.Exists(Path.Combine(Repo, "b.txt")));
@@ -291,7 +291,7 @@ public sealed class WorktreeWorkTests : IDisposable
         Git(Repo, "reset", "-q");
         File.Delete(Path.Combine(Repo, "staged.txt"));
         File.WriteAllText(Path.Combine(Repo, "a.txt"), "edited by me\n");
-        Assert.Throws<IOException>(() => Merge("main", SettingValues.MergeKind.Squash));
+        Assert.Throws<UncommittedInTheWayException>(() => Merge("main", SettingValues.MergeKind.Squash));
         Assert.Equal("edited by me", File.ReadAllText(Path.Combine(Repo, "a.txt")).TrimEnd());
     }
 

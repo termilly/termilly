@@ -23,6 +23,8 @@ const branch = (/** @type {object} */ extra = {}) => ({ branch: 'worker/x', base
 const git = {};
 /** The pull request GitHub has for any branch. @type {any} */
 let pull = null;
+/** Whether a merge is refused over changes not committed in the repository's folder. */
+let uncommitted = false;
 
 /** Answers what the page asked the host, until it asks nothing more. */
 async function settled() {
@@ -31,7 +33,7 @@ async function settled() {
       if (!m.requestId) continue;
       const said = m.type === PAGE.worktreeWork ? git[m.path] : undefined;
       const ok = typeof said === 'object';
-      receiveFromHost({ type: HOST.worktreeReply, requestId: m.requestId, ok, work: said, data: m.type === PAGE.githubPrFor ? pull : { available: !!pull }, message: ok ? '' : String(said ?? ''),
+      receiveFromHost({ type: HOST.worktreeReply, requestId: m.requestId, ok, work: said, data: m.type === PAGE.githubPrFor ? pull : { available: !!pull }, message: ok ? '' : String(said ?? (uncommitted ? 'a.txt is changed' : '')), uncommitted: uncommitted && m.type === PAGE.worktreeMerge,
         ...(pull && m.type !== PAGE.worktreeWork ? { ok: true } : {}) });
     }
     await new Promise(resolve => setImmediate(resolve));
@@ -256,6 +258,21 @@ test('a file deleted after a merge offers the commit', async () => {
   git['/m2'] = branch({ commits: 0, uncommitted: 2, editedAt: 0 });
   await turn(tab);
   assert.match(doneHtml(tab), /to commit it/);
+  close(tab);
+});
+
+test('the steps after a merge refused over uncommitted changes stay as Git is opened, and go with the next try', async () => {
+  git['/u1'] = branch();
+  const { tab, click } = open('u1', worktree('u1'));
+  await turn(tab);
+  uncommitted = true;
+  await click('go');
+  assert.match(doneHtml(tab), /cv-done-fix/);
+  await click('open-repo');
+  assert.match(doneHtml(tab), /cv-done-fix/, 'still there to follow');
+  uncommitted = false;
+  await click('go');
+  assert.doesNotMatch(doneHtml(tab), /cv-done-fix/);
   close(tab);
 });
 

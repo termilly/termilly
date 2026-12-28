@@ -185,12 +185,11 @@ internal sealed partial class WorktreeWork(LocalGit git)
     /// <summary>Why a merge is refused over them, for the card; null when there are none.</summary>
     internal static string? ChangedInTheWaySays(IReadOnlyList<string> files)
     {
-        const string WayOut = "Commit or stash them there, then merge. Nothing was merged.";
         return files.Count switch
         {
             0 => null,
-            1 => $"{files[0]} has changes that aren't committed in the repository's folder, and the merge changes it too. {WayOut}",
-            _ => $"{files[0]} and {CompactCount(files.Count - 1)} have changes that aren't committed in the repository's folder, and the merge changes them too. {WayOut}",
+            1 => $"{files[0]} has changes that aren't committed in the repository's folder, and the merge changes it too. Nothing was merged.",
+            _ => $"{files[0]} and {CompactCount(files.Count - 1)} have changes that aren't committed in the repository's folder, and the merge changes them too. Nothing was merged.",
         };
     }
 

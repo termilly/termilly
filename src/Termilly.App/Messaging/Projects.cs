@@ -464,7 +464,8 @@ internal static partial class ToPage
         public bool Ok { get; } = true;
     }
 
-    internal sealed record WorktreeFailed(string? RequestId, string Message) : IHostMessage
+    /// <summary>Why it couldn't be done. Uncommitted: a merge refused over changes not committed in the repository's folder.</summary>
+    internal sealed record WorktreeFailed(string? RequestId, string Message, bool Uncommitted = false) : IHostMessage
     {
         public static string Type => "worktree:reply";
 

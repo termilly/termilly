@@ -29,7 +29,7 @@ export const CARD = Object.freeze({
 });
 
 /** The card's own buttons, beside the ways'. */
-export const CARD_DO = Object.freeze({ go: 'go', goClose: 'go-close', allFiles: 'all-files', fewerFiles: 'fewer-files', lookAgain: 'look-again' });
+export const CARD_DO = Object.freeze({ go: 'go', goClose: 'go-close', allFiles: 'all-files', fewerFiles: 'fewer-files', lookAgain: 'look-again', openRepo: 'open-repo' });
 /** The fields that open a menu. */
 export const PICK = Object.freeze({ into: 'into', kind: 'kind', reviewer: 'reviewer', fixer: 'fixer' });
 
@@ -38,16 +38,23 @@ export const PICK = Object.freeze({ into: 'into', kind: 'kind', reviewer: 'revie
  * What the card is drawn from. route: the way picked; allFiles: Show all is open, with its filter and the folders
  * folded; into, kind: the merge's target and kind; behind: how far the base moved on, for Update the branch; reviewer:
  * the reviewer picked, in words.
- * @typedef {{ state: string, work: Work, branch: string, agent: string, acting: boolean, warn: string, behind?: string, failed?: string | null,
+ * @typedef {{ state: string, work: Work, branch: string, agent: string, acting: boolean, warn: string, behind?: string, failed?: string | null, uncommitted?: boolean,
  *   routes: string[], route: string, allFiles: boolean, filter: string, folded: Set<string>, into: string, kind: string, reviewer: string }} CardView
  */
 
+/** What to do about changes not committed in the repository's folder that are in a merge's way. */
+const FIX_HTML = '<ol class="cv-done-fix">'
+  + `<li>Commit the changes in the repository’s folder, or stash them in a terminal. <button class="link-btn" ${CARD.action}="${CARD_DO.openRepo}">Open in Git</button></li>`
+  + '<li>Merge again.</li></ol>';
+
 /**
  * Why the card's last button couldn't do what it says (git's or GitHub's own words): on the card, over its buttons,
- * until the next one is pressed.
+ * until the next one is pressed. uncommitted: changes in the repository's folder were in a merge's way, so what to do
+ * about them follows.
  * @param {string | null | undefined} failed
+ * @param {boolean} [uncommitted]
  */
-export const failedHtml = failed => (failed ? `<div class="cv-done-failed" role="alert">${escapeHtml(failed.trim())}</div>` : '');
+export const failedHtml = (failed, uncommitted = false) => (failed ? `<div class="cv-done-failed" role="alert">${escapeHtml(failed.trim())}</div>${uncommitted ? FIX_HTML : ''}` : '');
 
 /**
  * The card's first line: the mark, who, what, and how it stands.
@@ -180,5 +187,5 @@ export function askingHtml(v) {
   const warn = v.warn ? `<div class="cv-done-warn"><span>${escapeHtml(v.warn)}</span>${resolve}</div>` : '';
   const behind = v.behind ? `<div class="cv-done-behind">${escapeHtml(v.behind)}${link(DO.updateBranch)}</div>` : '';
   const routes = v.routes.length ? `<div class="cv-done-ask">Where does the work go?</div><div class="cv-routes">${v.routes.map(r => routeHtml(v, r)).join('')}</div>` : '';
-  return `<div class="cv-done ${v.state}">${top}${files}${warn}${behind}${routes}${failedHtml(v.failed)}${buttonsHtml(v)}</div>`;
+  return `<div class="cv-done ${v.state}">${top}${files}${warn}${behind}${routes}${failedHtml(v.failed, v.uncommitted)}${buttonsHtml(v)}</div>`;
 }

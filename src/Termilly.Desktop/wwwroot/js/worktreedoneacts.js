@@ -14,7 +14,11 @@ import { SETTING_VALUES } from './constants.js';
 
 /** @typedef {import('./worktreedonerules.js').Work} Work */
 /** @typedef {NonNullable<Tab['worktree']>} Worktree */
-/** Told why what a button asked for couldn't be done: the card says it, under its ways. @typedef {(message: string) => void} Failed */
+/**
+ * Told why what a button asked for couldn't be done: the card says it, under its ways. uncommitted: a merge refused over
+ * changes not committed in the repository's folder, so the card adds what to do.
+ * @typedef {(message: string, uncommitted?: boolean) => void} Failed
+ */
 
 const AFTER = SETTING_VALUES.afterMerge;
 
@@ -53,7 +57,7 @@ export function mergeSteps(into, after = state.settings.agents.afterMerge) {
 export async function merge(tab, wt, { into, kind, after = state.settings.agents.afterMerge, left }, doc, shown, failed = toastIn(doc)) {
   shown?.(MERGE_STEP.merge);
   const merged = await request(PAGE.worktreeMerge, { repo: wt.repo, path: wt.path, branch: wt.branch, into, kind, message: tabTitle(tab) });
-  if (!merged.ok) return void failed(merged.message);
+  if (!merged.ok) return void (merged.uncommitted ? failed(merged.message, true) : failed(merged.message));
   // Before the terminal may close: a task in its own list goes with it.
   const tasks = finishTasks(wt, doc);
   wt.merged = { commit: merged.commit, base: merged.base, commits: merged.commits, before: merged.before, place: merged.place, head: merged.head, at: Date.now(), left, ...(tasks.length ? { tasks } : {}) };
@@ -140,6 +144,12 @@ export function seeChanges(wt, work) {
   if (work?.commits) emit(EVENTS.openGit, { folder: wt.path, show: GIT_TAB.history, commit: { hash: work.head, since: work.from, title: `On ${wt.branch}` } });
   else emit(EVENTS.openGit, { folder: wt.path, show: GIT_TAB.changes });
 }
+
+/**
+ * The repository's folder in the Git window, to commit what is in a merge's way.
+ * @param {Worktree} wt
+ */
+export const openRepository = wt => emit(EVENTS.openGit, { folder: wt.repo, show: GIT_TAB.changes });
 
 /**
  * The repository's local branches a merge can go into: the one its folder is on first, then as git lists them; not the

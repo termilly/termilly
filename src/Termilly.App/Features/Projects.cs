@@ -349,7 +349,7 @@ internal sealed class WorktreeHandler(PageChannel page, Worktrees worktrees, Wor
         }
         catch (Exception ex) when (Storage.IsFileError(ex))
         {
-            page.Post(new ToPage.WorktreeFailed(requestId, ex.Message));
+            page.Post(new ToPage.WorktreeFailed(requestId, ex.Message, ex is UncommittedInTheWayException));
         }
     });
 }

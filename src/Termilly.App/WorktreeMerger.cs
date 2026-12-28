@@ -22,6 +22,9 @@ internal static class MergePlaces
 /// </summary>
 internal sealed record MergedWork(string Commit, string Base, int Commits, string Before, string Place, string Head);
 
+/// <summary>A merge refused over changes not committed in the repository's folder: the card says how to go on.</summary>
+internal sealed class UncommittedInTheWayException(string message) : IOException(message);
+
 /// <summary>
 /// Merges an agent's branch into any local branch, as the done card asks (research/mockups/worktrees-finish, 2): with a
 /// merge commit, squashed into one commit, or rebased on top. Into the branch the repository's folder is on it's done
@@ -142,7 +145,7 @@ internal sealed class WorktreeMerger(LocalGit git)
         }
         if (WorktreeWork.ChangedInTheWaySays(WorktreeWork.ChangedInTheWay(git, folder, into, branch)) is { } changed)
         {
-            throw new IOException(changed);
+            throw new UncommittedInTheWayException(changed);
         }
         var squash = kind == SettingValues.MergeKind.Squash;
         try
@@ -192,7 +195,7 @@ internal sealed class WorktreeMerger(LocalGit git)
         }
         if (here && WorktreeWork.ChangedInTheWaySays(WorktreeWork.ChangedInTheWay(git, repo, into, branch)) is { } changed)
         {
-            throw new IOException(changed);
+            throw new UncommittedInTheWayException(changed);
         }
         try
         {

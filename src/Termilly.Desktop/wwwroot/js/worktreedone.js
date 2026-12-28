@@ -22,7 +22,7 @@ import { commandFor, withCommand } from './worktreesetuprules.js';
 import { DONE, DO, PROMPT, holdsNew, stateOf, actionsOf, summary, stateWord, warning, labelOf, rowLine, mergedNote, againSummary, behindLine } from './worktreedonerules.js';
 import { ROUTE, KIND_WORD, routesOf, suggestedRoute } from './worktreeroutes.js';
 import { CARD, CARD_DO, PICK, topHtml, askingHtml, progressHtml, allFilesListHtml, failedHtml, lostHtml } from './worktreedonecard.js';
-import { merge, mergeSteps, undoMerge, updateBranch, resolveInGit, seeChanges, mergeTargets } from './worktreedoneacts.js';
+import { openRepository, merge, mergeSteps, undoMerge, updateBranch, resolveInGit, seeChanges, mergeTargets } from './worktreedoneacts.js';
 import { openRequest, REQUEST_RESULT } from './worktreerequest.js';
 import { askAfterLook, passedAsk } from './worktreeaskrules.js';
 import { chatOf, answerWork } from './worktreeasks.js';
@@ -51,10 +51,11 @@ import { rowOf, afterMergeOf } from './worktreeroutes.js';
  * and the one it is at; the card shows them in place of its ways. ended: the turn that ended and wasn't asked about yet
  * (js/worktreeaskrules.js); turns: the terminal's turns so far as it ended, so a later one is the user's next prompt;
  * passed: that prompt came before git said what the turn left. waitsSince: when the turn ended whose background tasks
- * the card waits for. restingBlind: folded while git couldn't say what the branch holds, and no turn since; inTurn: a turn is open; tries: looks again since git couldn't say what the branch holds; lost: why it still can't. failed: why the last button's work couldn't be done, said on the card until the next one.
+ * the card waits for. restingBlind: folded while git couldn't say what the branch holds, and no turn since; inTurn: a turn is open; tries: looks again since git couldn't say what the branch holds; lost: why it still can't. failed: why the last button's work couldn't be done, said on the card until the next one;
+ * uncommitted: it was a merge, over changes not committed in the repository's folder.
  * @typedef {{ work: Work | null, pr: PullRequest | null, asked: boolean, again: boolean, acting: boolean, github: boolean,
  *   route: string | null, allFiles: boolean, filter: string, folded: Set<string>, into: string | null, kind: string | null, resting: boolean, restingOn: Work | null,
- *   unpushed: number, poll: ReturnType<typeof setTimeout> | null, progress: { steps: string[], at: number } | null, failed: string | null,
+ *   unpushed: number, poll: ReturnType<typeof setTimeout> | null, progress: { steps: string[], at: number } | null, failed: string | null, uncommitted: boolean,
  *   ended: import('./worktreeaskrules.js').TurnEnd | null, turns: number,
  *   passed: import('./worktreeaskrules.js').TurnEnd | null, waitsSince: number | null, inTurn: boolean, tries: number, lost: string | null, restingBlind: boolean }} Known
  */
@@ -82,7 +83,7 @@ const CUT_SHORT = new Set(/** @type {(string | undefined)[]} */ ([AGENT_STATE.id
 const knownOf = tab => {
   let k = known.get(tab);
   if (!k) {
-    k = { work: null, pr: null, asked: false, again: false, acting: false, github: false, route: null, allFiles: false, filter: '', folded: new Set(), into: null, kind: null, resting: false, restingOn: null, unpushed: 0, poll: null, progress: null, failed: null, ended: null, turns: 0, passed: null, waitsSince: null, inTurn: false, tries: 0, lost: null, restingBlind: false };
+    k = { work: null, pr: null, asked: false, again: false, acting: false, github: false, route: null, allFiles: false, filter: '', folded: new Set(), into: null, kind: null, resting: false, restingOn: null, unpushed: 0, poll: null, progress: null, failed: null, uncommitted: false, ended: null, turns: 0, passed: null, waitsSince: null, inTurn: false, tries: 0, lost: null, restingBlind: false };
     known.set(tab, k);
   }
   return k;
@@ -403,7 +404,7 @@ function plainHtml(tab, now) {
   const base = merged?.base ?? k.work?.base ?? '';
   const work = /** @type {Work} */ (k.work ?? { commits: 0, files: [], uncommitted: 0, conflicts: [], base, baseOnRemote: true });
   const buttons = actionsOf(now, work).map((action, i) => `<button class="btn small${i === 0 && action !== DO.undo && action !== DO.openPr ? ' primary' : ''}" ${CARD.action}="${action}"${k.acting ? ' disabled' : ''}>${escapeHtml(labelOf(action, { state: now, base, agent, commits: work.commits }))}</button>`).join('');
-  return `<div class="cv-done ${now}">${plainTopHtml(tab, now, work)}${plainNoteHtml(tab, now, work)}${failedHtml(k.failed)}${buttons ? `<div class="cv-done-acts">${buttons}</div>` : ''}</div>`;
+  return `<div class="cv-done ${now}">${plainTopHtml(tab, now, work)}${plainNoteHtml(tab, now, work)}${failedHtml(k.failed, k.uncommitted)}${buttons ? `<div class="cv-done-acts">${buttons}</div>` : ''}</div>`;
 }
 
 /**
@@ -484,7 +485,7 @@ function cardHtml(tab) {
   const routes = work ? routesOf(now, work).filter(r => BUILT.has(r)) : [];
   if (!routes.length) return plainHtml(tab, now);
   return askingHtml({
-    state: now, work, branch: tab.worktree?.branch ?? '', agent: agentKind(runningAgent(tab) ?? '').short, acting: k.acting, failed: k.failed, warn: warning(now, work),
+    state: now, work, branch: tab.worktree?.branch ?? '', agent: agentKind(runningAgent(tab) ?? '').short, acting: k.acting, failed: k.failed, uncommitted: k.uncommitted, warn: warning(now, work),
     behind: now === DONE.conflicts ? '' : behindLine(work),
     routes, route: routeOf(tab, routes), allFiles: k.allFiles, filter: k.filter, folded: k.folded, into: k.into ?? work.base, kind: k.kind ?? state.settings.agents.mergeKind,
     reviewer: pickLabel(reviewerOf(tab)),
@@ -613,8 +614,11 @@ async function act(tab, action) {
     else k.allFiles = action === CARD_DO.allFiles;
     return void redrawOf(tab)();
   }
+  // Why the merge was refused, and what to do, stay on the card meanwhile.
+  if (action === CARD_DO.openRepo) return void openRepository(wt);
   k.acting = true;
   k.failed = null;
+  k.uncommitted = false;
   redrawOf(tab)();
   try {
     if (!(await requestAct(tab, action, { pr: k.pr, work: k.work, doc, failed: failedOn(tab) }))) await cardAct(tab, wt, action, doc);
@@ -631,9 +635,9 @@ async function act(tab, action) {
 /**
  * Takes why a button's work failed, for the card to say (drawn once the work ends).
  * @param {Tab} tab
- * @returns {(message: string) => void}
+ * @returns {import('./worktreedoneacts.js').Failed}
  */
-const failedOn = tab => message => { knownOf(tab).failed = message; };
+const failedOn = tab => (message, uncommitted = false) => { Object.assign(knownOf(tab), { failed: message, uncommitted }); };
 
 /**
  * Does what one of the card's own buttons says (the request card's are js/worktreerequestcard.js's).

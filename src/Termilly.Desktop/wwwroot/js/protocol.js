@@ -972,7 +972,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ requestId: string|null, work: any, ok: boolean }} Host_worktreeReply_5 */
 /** @typedef {{ requestId: string|null, commit: string, base: string, commits: number, before: string, place: string, head: string, ok: boolean }} Host_worktreeReply_6 */
 /** @typedef {{ requestId: string|null, exitCode: number, output: string, stopped: boolean, ok: boolean }} Host_worktreeReply_7 */
-/** @typedef {{ requestId: string|null, message: string, ok: boolean }} Host_worktreeReply_8 */
+/** @typedef {{ requestId: string|null, message: string, uncommitted?: boolean, ok: boolean }} Host_worktreeReply_8 */
 /** @typedef {{ requestId: string|null, name: string, ok: boolean }} Host_worktreeReply_9 */
 /** @typedef {Host_worktreeReply_0|Host_worktreeReply_1|Host_worktreeReply_2|Host_worktreeReply_3|Host_worktreeReply_4|Host_worktreeReply_5|Host_worktreeReply_6|Host_worktreeReply_7|Host_worktreeReply_8|Host_worktreeReply_9} Host_worktreeReply */
 
