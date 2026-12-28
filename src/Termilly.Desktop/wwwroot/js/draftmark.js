@@ -23,8 +23,11 @@ export function noteDraft(tab, text) {
   if (has === drafts.has(tab)) return;
   if (has) drafts.add(tab);
   else drafts.delete(tab);
-  emit(EVENTS.draft, tab);
+  if (hasPlace(tab)) emit(EVENTS.draft, tab);
 }
 
+/** Whether its pen can show at all; if not, nothing needs drawing again. @param {Tab} tab */
+const hasPlace = tab => state.settings.interface.draftMark && isFocusView(wsById(tab.wsId));
+
 /** The pen, or nothing. @param {Tab} tab */
-export const draftMarkHtml = tab => (state.settings.interface.draftMark && drafts.has(tab) && isFocusView(wsById(tab.wsId)) ? MARK_HTML : '');
+export const draftMarkHtml = tab => (hasPlace(tab) && drafts.has(tab) ? MARK_HTML : '');

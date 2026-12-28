@@ -51,6 +51,10 @@ test('it is not there in Tiles, nor with its setting off', () => {
   assert.equal(draftMarkHtml(tab), '');
   ws.view = WORKSPACE_VIEW.focus;
   state.settings.interface.draftMark = false;
+  told = [];
+  noteDraft(tab, '');
+  noteDraft(tab, 'again');
+  assert.deepEqual(told, [], 'nothing is drawn again for it');
   assert.equal(draftMarkHtml(tab), '');
 });
 
