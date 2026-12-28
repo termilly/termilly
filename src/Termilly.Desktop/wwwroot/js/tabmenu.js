@@ -27,6 +27,7 @@ import { beginRename, RENAME_IN } from './rename.js';
 import { openTagPicker } from './tagpicker.js';
 import { systemClipboard } from './sysclipboard.js';
 import { isMinimal, paneBarItem } from './panebar.js';
+import { gripItem } from './panegrip.js';
 import { lineInfoMenuItems } from './lineinfo.js';
 import { allowEverythingItems } from './allowmark.js';
 import { taskNameItems } from './taskname.js';
@@ -150,6 +151,8 @@ function moreItems(tab) {
         { label: 'Copy to clipboard', icon: ICONS.copy, action: () => systemClipboard().writeText(tab.id) },
       ],
     },
+    // A terminal in a window of its own has that window's title bar.
+    ...(tab.detached ? [] : [gripItem()]),
     // Minimal's name line or bar picks its parts here (a terminal in a window of its own keeps the Normal header).
     ...(isMinimal() && !tab.detached ? [paneBarItem()] : []),
   ];

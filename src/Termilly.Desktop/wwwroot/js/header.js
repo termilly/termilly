@@ -24,6 +24,7 @@ import { titleBranch } from './worktreeplace.js';
 import { markBarParts } from './panebar.js';
 import { showTaskChip } from './backgroundtasks.js';
 import { openTaskViewer } from './taskviewer.js';
+import { markGrip } from './panegrip.js';
 import { ALLOW_MARK_HTML, showAllowMark, wireAllowMark } from './allowmark.js';
 
 /** The header's parts that change with the terminal (HEADER_HTML has them). */
@@ -122,6 +123,7 @@ export function updateHeader(tab) {
   showBroadcast(tab, header);
   showActivity(tab, header);
   markBarParts(header);
+  markGrip(header);
 }
 
 /**

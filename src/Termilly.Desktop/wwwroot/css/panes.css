@@ -182,6 +182,8 @@
 .todo-panel .files-tools { flex-shrink: 1; min-width: 0; }
 .pane-pins .pane-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: var(--tool-icon-stroke); }
 .pane-pins .pane-btn[aria-pressed="true"] { background: var(--pressed); }
+/* Only the title drags the terminal (js/panegrip.js): the rest of the bar moves the window. */
+.pane-header:where(.title-grip) { cursor: default; }
 /* The name opens the menu; the arrow after it says so. */
 .pane-header:not(.team-member) > .pane-title, .title-menu { cursor: pointer; }
 .title-menu { display: flex; align-items: center; min-width: 0; margin-right: -8px; }

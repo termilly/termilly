@@ -12,11 +12,17 @@ export const BAR_BUTTON = 'button, [role="button"]';
 /** What keeps its own clicks. */
 const NOT_A_GRIP = `${BAR_BUTTON}, .searchbox`;
 
+/**
+ * A press on what moves the window: it moves it, the second of a double-click maximizes it.
+ * @param {MouseEvent} e
+ */
+export const pressOnGrip = e => send(PAGE.window, { action: e.detail === 2 ? WINDOW_ACTION.maximize : WINDOW_ACTION.drag });
+
 /** @param {HTMLElement} bar */
 function movesWindow(bar) {
   bar.addEventListener('mousedown', e => {
     if (e.button !== 0 || targetOf(e).closest(NOT_A_GRIP)) return;
-    send(PAGE.window, { action: e.detail === 2 ? WINDOW_ACTION.maximize : WINDOW_ACTION.drag });
+    pressOnGrip(e);
   });
 }
 
