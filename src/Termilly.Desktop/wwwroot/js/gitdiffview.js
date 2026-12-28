@@ -16,6 +16,7 @@ import { canStageParts, setUpStaging, stagingClicked } from './gitstage.js';
 import { gw, ui, ask, repoNow } from './gitwindowstate.js';
 import { els, isOpen, useRight, SIDE, CONFLICT_LABEL } from './gitwindowparts.js';
 import { stageContext } from './gitcontexts.js';
+import { diffPathHtml } from './gitfolders.js';
 
 /** @typedef {import('./gitwindowstate.js').GitDiff} GitDiff */
 /** @typedef {import('./gitwindowstate.js').ShownFile} ShownFile */
@@ -34,9 +35,8 @@ const { rightEl } = els;
  */
 const sameDiff = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-/** @param {ShownFile} item */
-const sideLabel = item => (item.conflict ? CONFLICT_LABEL : /** @type {Record<string, string>} */ (
-  { staged: 'Staged', unstaged: 'Not staged', untracked: 'Untracked' })[/** @type {string} */ (item.side)]);
+/** What's said over a diff of the working tree: only what isn't the usual, a change not staged. @param {ShownFile} item */
+const sideLabel = item => (item.conflict ? CONFLICT_LABEL : item.side === SIDE.staged ? 'Staged' : null);
 
 /**
  * A file's diff: staged, unstaged or untracked (Changes), or in a commit.
@@ -77,9 +77,10 @@ export async function showFile(item, { keepScroll = false, inCommit = null, sinc
  * The diff's head: which side, the path, a new or deleted file's badge, and its line counts.
  * @param {GitDiff} data
  * @param {string | null} label
+ * @param {string | null | undefined} oldPath where a renamed file was
  */
-const headHtml = (data, label) => `<div class="gw-diff-head">${label ? `<span class="gw-side-label">${escapeHtml(label)}</span>` : ''}`
-  + `<span class="gw-diff-path" title="${escapeHtml(data.path)}">${escapeHtml(data.display ?? data.path)}</span>`
+const headHtml = (data, label, oldPath) => `<div class="gw-diff-head">${label ? `<span class="gw-side-label">${escapeHtml(label)}</span>` : ''}`
+  + diffPathHtml(data.path ?? '', oldPath)
   + `${data.kind !== CHANGE_KIND.modified ? `<span class="pv-badge" data-kind="${data.kind}">${data.kind === CHANGE_KIND.created ? 'new' : data.kind}</span>` : ''}`
   + `<span class="pv-stats">${data.added || data.removed ? `<span class="pv-plus">+${data.added}</span> <span class="pv-minus">−${data.removed}</span>` : ''}</span>`;
 
@@ -99,8 +100,8 @@ export function drawDiff() {
   const whole = unchanged || ((data.kind === CHANGE_KIND.created || data.kind === CHANGE_KIND.deleted) && state.settings.changes.newFile !== changeNewFile.diff);
   const message = data.error ?? (data.note && data.before == null && data.after == null ? data.note
     : !data.ops?.length && (data.before || data.after) == null ? 'The file is empty.' : null);
-  const head = headHtml(data, label);
-  const wrapButton = `<span class="seg pv-seg"><button class="${wrap ? 'on' : ''}" data-gw-wrap title="Wrap long lines">Wrap</button></span>`;
+  const head = headHtml(data, label, shown.request.oldPath);
+  const wrapButton = `<span class="seg pv-seg"><button class="${wrap ? 'on' : ''}" data-gw-wrap aria-pressed="${wrap}" title="Wrap long lines">Wrap</button></span>`;
   const pictures = imagesHtml(data);
   // A binary image is only its pictures (no lines to wrap); an SVG's text diff follows them.
   if (pictures && data.before == null && data.after == null) {

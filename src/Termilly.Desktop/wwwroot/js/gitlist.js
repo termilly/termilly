@@ -22,6 +22,7 @@ import { els, isOpen, useRight, showNothing, ROW, SIDE, CHEVRON, CONFLICT_LABEL,
 import { issueContext } from './gitcontexts.js';
 import { showFile } from './gitdiffview.js';
 import { showCommit, showBranch } from './gitdetails.js';
+import { byFolder, splitPath, startsFolder, folderHtml, fromText } from './gitfolders.js';
 
 /** @typedef {import('./gitwindowstate.js').ListItem} ListItem */
 /** @typedef {import('./gitwindowstate.js').Branch} Branch */
@@ -43,7 +44,7 @@ const SECTIONS = [
   ['untracked', 'Untracked', SIDE.untracked],
 ];
 
-/** The Changes tab's rows: each section's heading and, unless it's folded, its files. */
+/** The Changes tab's rows: each section's heading and, unless it's folded, its files, folder by folder. */
 export function changeItems() {
   /** @type {ListItem[]} */
   const out = [];
@@ -52,7 +53,7 @@ export function changeItems() {
     if (!files.length) continue;
     out.push({ kind: ITEM.section, key, label, count: files.length });
     if (gw.collapsedSections.has(key)) continue;
-    for (const f of files) out.push({ kind: ITEM.file, side: side === SIDE.conflict ? SIDE.unstaged : side, path: f.path, oldPath: f.oldPath, status: side === SIDE.untracked ? 'U' : f.status, conflict: side === SIDE.conflict });
+    for (const f of byFolder(files)) out.push({ kind: ITEM.file, side: side === SIDE.conflict ? SIDE.unstaged : side, path: f.path, oldPath: f.oldPath, status: side === SIDE.untracked ? 'U' : f.status, conflict: side === SIDE.conflict });
   }
   return out;
 }
@@ -113,20 +114,19 @@ export function renderList() {
 }
 
 /**
- * A changed file's row.
+ * A changed file's row, under its folder's line when it's the first of it.
  * @param {import('./gitwindowstate.js').FileItem} item
  * @param {number} i
  */
-function fileRowHtml(item, i) {
-  const slash = item.path.lastIndexOf('/');
-  const name = item.path.slice(slash + 1);
-  const dir = slash > 0 ? item.path.slice(0, slash) : '';
+export function fileRowHtml(item, i) {
+  const { dir, name } = splitPath(item.path);
   const letter = item.conflict ? '!' : item.status;
   const title = item.conflict ? CONFLICT_LABEL : STATUS_TITLE[item.status] ?? item.status;
   const sel = gw.selection?.kind === ITEM.file && gw.selection.side === item.side && gw.selection.path === item.path;
-  return `<div class="cw-row gw-file${sel ? ' selected' : ''}" data-i="${i}" role="option" title="${escapeHtml(item.oldPath ? `${item.oldPath} → ${item.path}` : item.path)}">`
-    + `<span class="gw-status" data-s="${item.conflict ? SIDE.conflict : item.status}" title="${title}">${escapeHtml(letter)}</span>`
-    + `<span class="cw-name">${escapeHtml(name)}</span><span class="gw-dir">${escapeHtml(item.oldPath ? `from ${item.oldPath}` : dir)}</span></div>`;
+  const folder = startsFolder(item, /** @type {{ kind: string, path?: string }} */ (gw.items[i - 1])) ? folderHtml(dir) : '';
+  return `${folder}<div class="cw-row gw-file gw-changed${dir ? ' in-folder' : ''}${sel ? ' selected' : ''}" data-i="${i}" role="option" aria-label="${escapeHtml(`${item.path}, ${title}`)}" title="${escapeHtml(item.oldPath ? `${item.oldPath} → ${item.path}` : item.path)}">`
+    + `<span class="cw-name">${escapeHtml(name)}</span>${item.oldPath ? `<span class="gw-dir">${escapeHtml(fromText(item.oldPath))}</span>` : ''}`
+    + `<span class="gw-status" data-s="${item.conflict ? SIDE.conflict : item.status}" title="${title}">${escapeHtml(letter)}</span></div>`;
 }
 
 /**

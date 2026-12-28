@@ -20,6 +20,10 @@ import { ISSUE_ITEM, pickIssue, clearPickedIssues, startSelectionAt } from './gi
 
 const { box, listEl, searchEl } = els;
 
+/** On the list while it's gone along with the keyboard: its row is ringed (css/gitlook.css). */
+const BY_KEYS = 'by-keys';
+listEl.addEventListener('mousedown', () => listEl.classList.remove(BY_KEYS));
+
 listEl.addEventListener('click', e => {
   if (onDetail(e)) return;
   const row = /** @type {HTMLElement | null} */ (targetOf(e).closest(ROW));
@@ -77,6 +81,7 @@ function agentTreeKey(e) {
 
 listEl.addEventListener('keydown', e => {
   if (onDetail(e)) return;
+  listEl.classList.add(BY_KEYS);
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
     e.preventDefault();
     const next = gw.cursor + (e.key === 'ArrowDown' ? 1 : -1);

@@ -1,0 +1,57 @@
+/* The Git window's quiet look, in its window and on a workspace's page: one colour, no lines between its parts. */
+
+/* ---- Lines and boxes ---- */
+
+.git-win > .gw-tabbar, .git-win :is(.cw-filter, .gw-filters, .gw-issue-bar, .gw-history-bar, .gw-issue-pager, .gw-diff-head, .gw-commit-info, .gw-commit-files, .gw-checks, .gh-issue-head, .gh-pull-bar, .gh-pull-commit, .gh-compose, .pv-note, .preview-pane .pv-head) { border-color: transparent; }
+.git-win :is(.cw-side, .gw-diff-head, .preview-pane .pv-head) { background: none; }
+/* Its line shows only under the pointer, where it's dragged. */
+.git-win .cw-grip:not(:hover) { border-left-color: transparent; }
+/* The branch as a picker: a chip, as the folder and branch of a new run. */
+.git-win .gw-branch.pick { border-color: transparent; border-radius: 6px; background: var(--chip); }
+.git-win .gw-branch.pick:is(:hover, :focus-visible, .open) { background: var(--chip-hover); }
+/* The tab shown is the bright one. */
+.git-win .seg, .git-win .seg button { box-shadow: none; }
+.git-win .cw-filter .field { border-color: transparent; background: var(--chip); }
+.git-win .cw-filter .field:focus { border-color: var(--border-strong); }
+.git-win :is(.gw-actions, .gw-history-bar, .gw-commit-facts) .btn { border-color: transparent; background: var(--chip); }
+.git-win :is(.gw-actions, .gw-history-bar, .gw-commit-facts) .btn:hover:not(:disabled) { background: var(--chip-hover); }
+.git-win :is(.gw-merge-bar, .gw-pick-bar) { border: 0; border-radius: 8px; background: var(--chip); }
+/* Code on the page itself. Its colours are the app theme's, so its plain text is too, not the terminals'. */
+.git-win :is(.gw-diff, .gw-preview .pv-scroll) { background: none; color: var(--text); }
+.git-win .pv-fold { background: none; color: var(--faint); }
+.git-win .pv-fold:hover { color: var(--text); }
+
+/* ---- The list ---- */
+
+.git-win .cw-row.selected { background: var(--chip); }
+/* The keyboard's place shows once it's used (js/gitwindowkeys.js). */
+.git-win .gw-list:not(.by-keys) .cw-row.cursor { box-shadow: none; }
+.git-win .gw-section { font-weight: var(--weight-text); }
+.git-win .gw-section > .cw-count { padding: 0; background: none; }
+/* Changed is the usual case: only what's new, deleted, renamed or in conflict has a colour. */
+.git-win .gw-status[data-s="M"] { color: var(--faint); }
+
+/* ---- Changes: a folder once, its files under it (js/gitfolders.js) ---- */
+
+.gw-folder { margin-top: 4px; padding: 0 8px 0 24px; overflow: hidden; color: var(--faint); font-size: var(--body-size); line-height: 24px; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
+.gw-changed { padding-left: 24px; }
+.gw-changed.in-folder { padding-left: 34px; }
+.gw-changed > .gw-status { margin-left: auto; }
+.gw-changed > .gw-status[data-s="M"] { visibility: hidden; }
+
+/* ---- A diff's file: its name, then its folder ---- */
+
+.git-win .gw-diff-path { display: flex; gap: 8px; align-items: baseline; direction: ltr; font: var(--weight-text) var(--title-size) var(--ui-font); }
+.gw-diff-path > b { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--text-strong); font-weight: var(--weight-strong); text-overflow: ellipsis; }
+
+/* ---- The commit message: one line until it's typed in ---- */
+
+.git-win .gw-commitbox:not(:focus-within) { border-color: transparent; }
+/* It grows with what's typed; where it can't, its corner is dragged. */
+@supports (field-sizing: content) {
+  .git-win .gw-commit-msg { max-height: 40vh; resize: none; field-sizing: content; }
+}
+.git-win .gw-commitbox:has(.gw-commit-msg:placeholder-shown) .btn.primary { border-color: transparent; background: var(--chip); color: var(--muted); }
+.git-win .gw-commitbox:not(:focus-within):has(.gw-commit-msg:placeholder-shown) { flex-direction: row; align-items: center; margin-bottom: 12px; padding: 5px 6px 5px 12px; }
+.git-win .gw-commitbox:not(:focus-within):has(.gw-commit-msg:placeholder-shown) .gw-commit-msg { flex: 1; height: 22px; min-height: 22px; padding-block: 2px; overflow: hidden; resize: none; }
+.git-win .gw-commitbox:not(:focus-within):has(.gw-commit-msg:placeholder-shown) .gw-commit-all { display: none; }

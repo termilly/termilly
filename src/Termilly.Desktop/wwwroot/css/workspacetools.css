@@ -66,10 +66,10 @@ body .tool-over > .tool-pane.pane::after { content: none; }
 
 /* ---- Git ---- */
 
-.tool-pane .gw-tabbar { padding-inline: var(--tool-side); border-bottom-color: transparent; }
-.tool-pane .cw-side { background: none; }
+.tool-pane .gw-tabbar { padding-inline: var(--tool-side); }
 .tool-pane .gw-commitbox { margin: 6px 14px 16px; padding: 10px 12px; }
-.tool-pane .gw-diff-head { background: none; }
+.tool-pane .gw-merge-bar { margin: 0 var(--tool-side) 8px; }
+.tool-pane .gw-pick-bar { margin-bottom: 6px; }
 /* A low tile scrolls as a whole rather than squeezing the list away under the message. */
 .tool-pane .cw-side { overflow-y: auto; }
 .tool-pane .gw-list { flex-basis: auto; min-height: 90px; }

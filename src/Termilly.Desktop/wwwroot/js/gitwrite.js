@@ -117,11 +117,18 @@ export function followStaged(box, repo) {
 }
 
 /**
- * Wires a commit box: its button, and Ctrl+Enter in the message.
+ * Wires a commit box: its button, Ctrl+Enter in the message, and a press beside the message, which goes to it.
  * @param {HTMLElement} box
  * @param {() => WriteContext | null} context
  */
 export function wireCommitBox(box, context) {
+  box.addEventListener('mousedown', e => {
+    const pressed = /** @type {HTMLElement} */ (e.target);
+    if (pressed.closest(`[data-commit="${BOX.message}"]`)) return;
+    // The message keeps the keyboard: without it an empty box folds to one line (css/gitlook.css) before the click lands.
+    e.preventDefault();
+    if (!pressed.closest('button, label')) /** @type {HTMLElement | null} */ (box.querySelector(`[data-commit="${BOX.message}"]`))?.focus();
+  });
   box.addEventListener('click', e => {
     const ctx = context();
     if (ctx && /** @type {HTMLElement} */ (e.target).closest(`[data-commit="${BOX.go}"]`)) commitFrom(box, ctx);

@@ -11,6 +11,7 @@ import { escapeHtml, ICONS } from './ui.js';
 import { targetOf } from './dom.js';
 import { ITEM } from './gitsearch.js';
 import { gw, ask, askOn, repoNow } from './gitwindowstate.js';
+import { diffPathHtml } from './gitfolders.js';
 import { els, isOpen, useRight, showGitError, SIDE, CONFLICT_LABEL } from './gitwindowparts.js';
 import {
   SIDE_TAKE, newChoices, conflictsOf, isSettled, allSettled, take, keepSide, toggleLine, chosenLines, fileText, sideNames,
@@ -137,11 +138,11 @@ function headHtml(file) {
   const count = conflictView.choices.length;
   const left = conflictView.choices.filter(c => !isSettled(c)).length;
   return `<div class="gw-diff-head"><span class="gw-side-label mc-label">${CONFLICT_LABEL}</span>`
-    + `<span class="gw-diff-path" title="${escapeHtml(file.path)}">${escapeHtml(file.path)}</span>`
+    + diffPathHtml(file.path)
     + `<span class="mc-pos">${conflictView.at + 1} of ${count}${left ? ` · ${left} left` : ' · all settled'}</span>`
     + `<button class="pane-btn" data-mc="${ACT.prev}" title="Previous conflict (Alt+Up)">${CHEVRON_UP}</button>`
     + `<button class="pane-btn" data-mc="${ACT.next}" title="Next conflict (Alt+Down)">${ICONS.chevronDown}</button>`
-    + `<span class="seg pv-seg"><button class="${state.settings.changes.wrap ? 'on' : ''}" data-gw-wrap title="Wrap long lines">Wrap</button></span></div>`;
+    + `<span class="seg pv-seg"><button class="${state.settings.changes.wrap ? 'on' : ''}" data-gw-wrap aria-pressed="${!!state.settings.changes.wrap}" title="Wrap long lines">Wrap</button></span></div>`;
 }
 
 /**
