@@ -42,21 +42,21 @@ internal sealed class AgentSessionReaders(IReadOnlyList<AgentSessions> all)
     [
         new AgentSessions(AgentDefinitions.Claude)
         {
-            Compact = new CompactFileSource(session => UsageTracker.FindTranscript(UsageTracker.ProjectsDirectory(), session), () => new CompactClaude()),
-            CompactOnServer = (server, programs) => new RemoteClaudeSource(server, programs, () => new CompactClaude()),
+            Compact = new CompactFileSource(session => UsageTracker.FindTranscript(UsageTracker.ProjectsDirectory(), session), () => new CompactClaude(), key => new ClaudePictures(key)),
+            CompactOnServer = (server, programs) => new RemoteClaudeSource(server, programs, () => new CompactClaude(), runner),
             Tasks = claudeTasks,
             Usage = new AgentUsage(s => s.ClaudeUsage, _ => UsageTracker.ClaudeSource(UsageTracker.ProjectsDirectory())),
         },
         new AgentSessions(AgentDefinitions.Codex)
         {
-            Compact = new CompactFileSource(session => CodexFiles.FindRollout(CodexFiles.SessionsDirectory(), session), () => new CompactCodex()),
+            Compact = new CompactFileSource(session => CodexFiles.FindRollout(CodexFiles.SessionsDirectory(), session), () => new CompactCodex(), key => new CodexPictures(key)),
             Tasks = new CodexTaskOutput(),
             Usage = new AgentUsage(s => s.CodexUsage, limits => CodexFiles.Source(CodexFiles.SessionsDirectory(), limits),
                 (page, limits) => page.Post(new ToPage.CodexLimitsReport(limits.FiveHour, limits.SevenDay))),
         },
         new AgentSessions(AgentDefinitions.Copilot)
         {
-            Compact = new CompactFileSource(session => CopilotFiles.FindEvents(CopilotFiles.SessionsDirectory(), session), () => new CompactCopilot()),
+            Compact = new CompactFileSource(session => CopilotFiles.FindEvents(CopilotFiles.SessionsDirectory(), session), () => new CompactCopilot(), key => new CopilotPictures(key)),
             Usage = new AgentUsage(s => s.CopilotUsage, _ => CopilotFiles.Source(CopilotFiles.SessionsDirectory())),
         },
         new AgentSessions(AgentDefinitions.OpenCode)

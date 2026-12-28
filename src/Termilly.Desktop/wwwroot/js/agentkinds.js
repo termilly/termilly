@@ -68,6 +68,7 @@ import { MINUTE_MS } from './util.js';
  * @property {boolean} spacesPictures whether its input line puts a space after each picture pasted in, as Codex does
  * @property {boolean} renumbersPictures whether its input line numbers its pictures again once one is removed ("#2"
  *   becomes "#1"), as Codex does; Claude Code counts on through the session
+ * @property {boolean} [namesPictures] whether its input line shows a picture by its file's name ("[image: shot.png]")
  * @property {boolean} panelsUnderRule whether its "/" commands draw a panel without numbers in its input box's place, under
  *   a rule from the screen's left edge (Claude Code's /config, /mcp), which the views open the terminal on (compactdrawer.js)
  * @property {boolean} listsCommands whether "/" typed into its input line lists its commands on its own screen, which
@@ -139,6 +140,8 @@ export const AGENTS = Object.freeze({
     listsCommands: true,
     // Its events.jsonl is read for the Chat view (CompactCopilot.cs).
     compact: true,
+    // Its line names pictures by file: they're numbered by their place in it (pictureline.js).
+    renumbersPictures: true, namesPictures: true,
     // Its GitHub theme's, on a dark background and on a light one.
     setsColors: true, fills: [0x141b22, 0xe8e9eb], interrupt: INTERRUPT.ctrlC, status: { idleEndsTurn: false, saysExit: false, recordsSession: false, untitled: null },
   },

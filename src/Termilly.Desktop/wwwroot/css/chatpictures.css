@@ -1,0 +1,37 @@
+/* Pictures in the Chat view: the ones waiting in the prompt box (js/compactpictures.js), the ones sent, under their
+   prompt (js/chatpictures.js), and one shown whole (js/picturepreview.js). */
+
+/* In the prompt box: a row over the text, wrapping when there are many; none without pictures. They can be sent alone,
+   so Send stays lit. */
+.cv-pics { display: flex; flex: 0 0 100%; flex-wrap: wrap; gap: 8px; order: -1; }
+.cv-pics[hidden] { display: none; }
+.cv-pics.busy { opacity: .6; pointer-events: none; }
+.cv-pic { position: relative; flex: none; box-sizing: border-box; width: 64px; height: 48px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--hover); color: var(--muted); }
+.cv-pic-open { display: grid; place-items: center; width: 100%; height: 100%; padding: 0; overflow: hidden; border-radius: 5px; color: inherit; }
+button.cv-pic-open { cursor: zoom-in; }
+.cv-pic-open img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.cv-pic-open svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+/* Its number, as the text names it. */
+.cv-pic-n { position: absolute; bottom: 2px; left: 2px; min-width: 14px; padding: 0 3px; box-sizing: border-box; border-radius: 4px; background: var(--raised); color: var(--text); font: var(--weight-text) var(--detail-size)/1.35 var(--ui-font); font-variant-numeric: lining-nums tabular-nums; text-align: center; pointer-events: none; }
+.cv-pic-x { position: absolute; top: 2px; right: 2px; display: grid; place-items: center; width: 16px; height: 16px; padding: 0; border-radius: 4px; background: var(--raised); color: var(--text); }
+.cv-pic-x svg { display: block; width: 8px; height: 8px; fill: none; stroke: currentColor; stroke-width: 1; }
+.cv-pic-x:hover { background: var(--pressed); color: var(--text-strong); }
+.cv-composer:has(> .cv-pics:not([hidden])) .cv-send:not(.stops) { background: var(--accent); color: var(--on-accent); }
+
+/* Under a sent prompt. Each has its size before it's here, so nothing moves as it comes. */
+.cv-shots { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; white-space: normal; }
+.cv-shot { display: grid; flex: none; place-items: center; box-sizing: border-box; width: 128px; height: 96px; padding: 0; overflow: hidden; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--hover); color: var(--muted); cursor: zoom-in; }
+.cv-shot img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.cv-shot svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+.cv-shot:hover { border-color: var(--muted); }
+
+/* One whole: as big as fits, or at its own size and scrolled once clicked. */
+.dialog.picture-preview { position: relative; display: flex; box-sizing: border-box; width: auto; min-width: 160px; max-width: calc(100vw - 48px); min-height: 96px; max-height: calc(100vh - 48px); padding: 0; overflow: hidden; }
+.picture-preview-body { display: flex; flex: 1; min-width: 0; overflow: auto; }
+.picture-preview-body > * { flex: none; margin: auto; }
+.picture-preview-body p { padding: 24px 48px; color: var(--muted); }
+.picture-preview-body img { display: block; max-width: calc(100vw - 50px); max-height: calc(100vh - 50px); cursor: zoom-in; }
+.picture-preview-body img.full-size { max-width: none; max-height: none; cursor: zoom-out; }
+.picture-preview-close { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border-radius: 6px; background: var(--raised); color: var(--text); }
+.picture-preview-close:hover { background: var(--pressed); color: var(--text-strong); }
+.picture-preview-close svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }

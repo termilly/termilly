@@ -36,6 +36,7 @@ internal sealed class CompactCopilot : ICompactReader
         public const string Path = "path";
         public const string Url = "url";
         public const string Message = "message";
+        public const string Attachments = "attachments";
     }
 
     private static class Types
@@ -100,7 +101,7 @@ internal sealed class CompactCopilot : ICompactReader
                 {
                     _asked[asked] = time;
                 }
-                Words(log, id, CompactKinds.Prompt, data[Fields.Content].AsText(), null, at);
+                Words(log, id, CompactKinds.Prompt, data[Fields.Content].AsText(), null, at, PictureLines.Count(CopilotPictures.In(data[Fields.Attachments])));
                 break;
             case Types.Assistant when data[Fields.MessageId].AsText() is { } id:
                 var final = data[Fields.Phase].AsText() switch
@@ -141,11 +142,11 @@ internal sealed class CompactCopilot : ICompactReader
         return false;
     }
 
-    private static void Words(CompactLog log, string id, string kind, string? text, bool? final, long? at)
+    private static void Words(CompactLog log, string id, string kind, string? text, bool? final, long? at, int? pictures = null)
     {
         if (!string.IsNullOrWhiteSpace(text))
         {
-            log.Put(CompactText.Words(id, kind, text, final, at));
+            log.Put(CompactText.Words(id, kind, text, final, at) with { Pictures = pictures });
         }
     }
 

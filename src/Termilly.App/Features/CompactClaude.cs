@@ -248,7 +248,7 @@ internal sealed class CompactClaude : ICompactReader
         }
         else if (Prompt(text) is { } prompt && PastedText.Unwrap(prompt) is { Length: > 0 } shown)
         {
-            log.Put(CompactText.Words(key, CompactKinds.Prompt, shown, at: at));
+            log.Put(CompactText.Words(key, CompactKinds.Prompt, shown, at: at) with { Pictures = PictureLines.Count(ClaudePictures.In(content)) });
         }
     }
 

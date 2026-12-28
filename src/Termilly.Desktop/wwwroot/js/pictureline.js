@@ -1,6 +1,6 @@
 // @ts-check
-// The pictures in an agent's input line, as Claude Code and Codex both show them ("[Image #2]"), for the Chat view's
-// prompt box (js/compactpictures.js). The pictures themselves stay in that line, the only place that holds them; these
+// The pictures in an agent's input line, as Claude Code and Codex both show them ("[Image #2]"; Copilot's are
+// turned into the same, numberedPictures), for the Chat view's prompt box (js/compactpictures.js). The pictures themselves stay in that line, the only place that holds them; these
 // are the keys that move about it. Each picture is one step for the agent's caret (Left, Right, Backspace), whatever
 // its width, and so is every other character, a line break too. Pure: the line as the screen shows it in, keys out.
 // The screen drops the spaces at the line's end (Codex puts one after each picture), so the keys count from its start,
@@ -8,6 +8,8 @@
 
 /** How both agents show a picture in their input line, and its number. */
 const PICTURE = /\[Image #(\d+)\]/g;
+/** How Copilot shows one: by its file's name, which a narrow terminal may break after "[image:". */
+const NAMED_PICTURE = /\[image:\s+[^\]\n]+\.(?:png|jpe?g|gif|webp|bmp)(?: \(\d+\))?\]/gi;
 /** A long paste Claude Code folds into one mark: its steps can't be counted from the screen. */
 const FOLDED_PASTE = /\[Pasted/i;
 /** The keys as a terminal sends them. */
@@ -51,6 +53,29 @@ function stepsOf(line) {
  * @param {string} line
  */
 export const picturesOf = line => [...line.matchAll(PICTURE)].map(m => Number(m[1]));
+
+/**
+ * The line with every agent's pictures shown one way, "[Image #N]": Copilot's, which it names by file, get their place
+ * among them as their number, so they count as Codex's do (a removed one moves the later ones down).
+ * @param {string} line
+ */
+export function numberedPictures(line) {
+  let n = 0;
+  return line.replace(NAMED_PICTURE, () => markOf(++n));
+}
+
+/** Whether the agent in a terminal now names its pictures by file. @type {WeakMap<object, () => boolean>} */
+const naming = new WeakMap();
+
+/**
+ * Says how a terminal's agent names its pictures: only Copilot's line has them by file, in another's such words are the user's.
+ * @param {object} term xterm's Terminal
+ * @param {() => boolean} byFile asked each time its line is read
+ */
+export const wirePictureNames = (term, byFile) => void naming.set(term, byFile);
+
+/** A terminal's input line with its agent's pictures as "[Image #N]". @param {object} term @param {string} line */
+export const lineWithPictures = (term, line) => (naming.get(term)?.() ? numberedPictures(line) : line);
 
 /**
  * Whether the line holds pictures and nothing else but spaces (Codex puts one after each).

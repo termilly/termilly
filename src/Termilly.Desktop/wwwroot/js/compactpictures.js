@@ -1,8 +1,8 @@
 // @ts-check
-// Pictures in the Chat view's prompt box (js/compact.js): each picture in the agent's input line shows as a small
-// glyph in a row over the box's text, with its number. The pictures stay in that line, the only place that holds them,
-// so the glyphs are read off it (pictureline.js) and Full always shows the same ones. A click on a glyph, or Backspace
-// at the start of the text, removes that picture there; Ctrl+V with a picture and no text on the clipboard, or Alt+V
+// Pictures in the Chat view's prompt box (js/compact.js): each picture in the agent's input line shows small in a row
+// over the box's text, with its number (one pasted in the terminal, which has no copy here, as a glyph). The pictures stay in that line, the only place that holds them,
+// so the row is read off it (pictureline.js) and Full always shows the same ones. A click on one shows it whole
+// (picturepreview.js); its cross, or Backspace at the start of the text, removes that picture there; Ctrl+V with a picture and no text on the clipboard, or Alt+V
 // (Ctrl+V on macOS, where Option+V types a character), asks the agent for the clipboard's picture.
 
 import { ICONS } from './ui.js';
@@ -12,10 +12,14 @@ import { chordOf, commandOf } from './keymap.js';
 import { picturesOf, removeKeys, withoutPicture } from './pictureline.js';
 import { PictureCopies } from './picturecopies.js';
 import { systemClipboard } from './sysclipboard.js';
+import { thumbnailOf, makeThumbnail } from './thumbnail.js';
+import { previewPicture } from './picturepreview.js';
 
-/** The row of glyphs, and one glyph. */
+/** The row of pictures, one of them, and its parts: what shows it whole, and what removes it. */
 const ROW = '.cv-pics';
 const GLYPH = '.cv-pic';
+const OPEN = 'button.cv-pic-open';
+const REMOVE = '.cv-pic-x';
 /**
  * What asks the agent for the clipboard's picture: on Windows Alt+V, the key both Claude Code and Codex take there
  * (tried: they pass over the empty paste a terminal sends for Ctrl+V with a picture, and Ctrl+V reads text); elsewhere
@@ -35,7 +39,7 @@ export const REMOVE_WITHIN_MS = 2000;
 /** The key that pastes a picture besides Ctrl+V: Alt+V, Ctrl+V on macOS. */
 const PICTURE_LETTER = 'v';
 /** The 8px cross on a glyph, on whole and half pixels at its size. */
-const CROSS = '<svg class="x" viewBox="0 0 8 8"><path d="M1.5 1.5l5 5M6.5 1.5l-5 5"/></svg>';
+const CROSS = '<svg viewBox="0 0 8 8"><path d="M1.5 1.5l5 5M6.5 1.5l-5 5"/></svg>';
 const NONE_CAME = 'No picture came in. Copy one, then paste it again';
 const ELSEWHERE = 'Pictures can’t be pasted to an agent on another computer';
 export const NOT_REMOVED = 'The picture is still there. Open the terminal to remove it';
@@ -43,11 +47,12 @@ export const NOT_REMOVED = 'The picture is still there. Open the terminal to rem
 /**
  * @typedef {{ el: HTMLElement, input: HTMLTextAreaElement, term: () => any, line: () => string | null,
  *   row: () => string | null, lineShown: () => boolean, canSend: () => boolean, type: (data: string) => void,
- *   renumbers: () => boolean, elsewhere: () => boolean }} PictureHooks
+ *   renumbers: () => boolean, elsewhere: () => boolean, since?: () => number }} PictureHooks
  *   el: the view; line: the agent's input line as the screen shows it; row: the same when it fits on one row, the
  *   only time its steps are known for a removal; lineShown: whether the agent shows its input line, empty or not (line
  *   is null for an empty one too); canSend: whether the agent takes keys for its
- *   line now; type: sends keys to the agent; renumbers: whether it numbers its pictures again after a removal; elsewhere: whether it runs on a paired computer
+ *   line now; type: sends keys to the agent; renumbers: whether it numbers its pictures again after a removal; elsewhere: whether it runs on a paired computer;
+ *   since: how new a copy must be to be of the picture with its number (ms since the epoch)
  */
 
 /** The views a removal is under way in: one at a time. @type {WeakSet<HTMLElement>} */
@@ -63,15 +68,37 @@ export function pictureCopies(el) {
   return copies;
 }
 
+/** Since when each view's copies hold, as its owner says (wirePictures). @type {WeakMap<HTMLElement, () => number>} */
+const sinceIn = new WeakMap();
+/** What each view's row shows. @type {WeakMap<HTMLElement, { pictures: number[], since: number }>} */
+const drawn = new WeakMap();
+
 /**
- * Draws the glyphs for the pictures in the agent's line; none, and no row, without any, so the box looks as it did.
+ * One picture of the row: small once its copy is, a glyph until then or without one.
  * @param {HTMLElement} el the view
- * @param {number[]} pictures their numbers, in order
+ * @param {number} n its number
+ * @param {number} since
  */
-export function showPictures(el, pictures) {
+function pictureHtml(el, n, since) {
+  const copy = pictureCopies(el).copyOf(n, since);
+  const small = thumbnailOf(copy);
+  if (small === undefined) void makeThumbnail(copy).then(() => showPictures(el));
+  const name = `Image #${n}`;
+  const shown = small ? `<button class="cv-pic-open" title="${name}"><img src="${small}" alt="${name}"></button>` : `<span class="cv-pic-open" title="${name}">${ICONS.picture}</span>`;
+  return `<span class="cv-pic" data-n="${n}">${shown}<span class="cv-pic-n">${n}</span><button class="cv-pic-x" title="Remove ${name}">${CROSS}</button></span>`;
+}
+
+/**
+ * Draws the pictures in the agent's line; none, and no row, without any, so the box looks as it did.
+ * @param {HTMLElement} el the view
+ * @param {number[]} [pictures] their numbers, in order; the ones it shows by default
+ * @param {number} [since] a copy from before may be of another picture by now (ms since the epoch); as the view's owner says by default
+ */
+export function showPictures(el, pictures = drawn.get(el)?.pictures ?? [], since = sinceIn.get(el)?.() ?? 0) {
   const row = /** @type {HTMLElement | null} */ (el.querySelector(ROW));
   if (!row) return;
-  const html = pictures.map(n => `<button class="cv-pic" data-n="${n}" title="Remove Image #${n}">${ICONS.picture}<span>${n}</span>${CROSS}</button>`).join('');
+  drawn.set(el, { pictures, since });
+  const html = pictures.map(n => pictureHtml(el, n, since)).join('');
   if (row.innerHTML !== html) row.innerHTML = html;
   row.hidden = !pictures.length;
   row.classList.toggle('busy', removing.has(el));
@@ -94,6 +121,7 @@ export const removingPicture = el => removing.has(el);
  * @param {PictureHooks} h
  */
 export function wirePictures(h) {
+  if (h.since) sinceIn.set(h.el, h.since);
   h.input.addEventListener('paste', e => {
     const data = e.clipboardData;
     const picture = [...(data?.items ?? [])].find(item => item.kind === FILE_ITEM && item.type.startsWith(IMAGE_TYPE));
@@ -112,8 +140,11 @@ export function wirePictures(h) {
     if (/** @type {Element} */ (e.target).closest?.(GLYPH)) e.preventDefault();
   });
   h.el.addEventListener('click', e => {
-    const glyph = /** @type {HTMLElement | null} */ (/** @type {Element} */ (e.target).closest?.(GLYPH));
-    if (glyph) void removePicture(h, Number(glyph.dataset.n));
+    const target = /** @type {Element} */ (e.target);
+    const picture = Number(/** @type {HTMLElement | null} */ (target.closest?.(GLYPH))?.dataset.n);
+    if (!picture) return;
+    if (target.closest(REMOVE)) void removePicture(h, picture);
+    else if (target.closest(OPEN)) void previewPicture(pictureCopies(h.el).copyOf(picture, drawn.get(h.el)?.since ?? 0), `Image #${picture}`);
   });
 }
 
@@ -176,8 +207,10 @@ async function pastePicture(h, copy) {
     return copies.came(expected);
   }, PASTE_WITHIN_MS);
   expected.waiting = false;
+  if (!came) copies.missed(expected);
+  // Which picture has which number is known better now.
+  showPictures(h.el, picturesOf(h.line() ?? ''));
   if (came) return;
-  copies.missed(expected);
   note(h, NONE_CAME);
 }
 
@@ -215,6 +248,7 @@ async function removePicture(h, picture) {
     return;
   }
   pictureCopies(h.el).removed(picture, h.renumbers());
+  showPictures(h.el); // the ones left have their copies under their new numbers
   h.input.value = withoutPicture(h.input.value, picture, h.renumbers());
   h.input.dispatchEvent(new Event('input')); // the box fits its text
 }

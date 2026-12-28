@@ -135,7 +135,7 @@ internal sealed class CompactCodex : ICompactReader
         switch (item[Fields.Type].AsText())
         {
             case Types.UserMessage:
-                Words(log, id, CompactKinds.Prompt, CompactJson.Texts(item[Fields.Content]), at: at);
+                Words(log, id, CompactKinds.Prompt, CompactJson.Texts(item[Fields.Content]), at: at, pictures: PictureLines.Count(CodexPictures.In(item[Fields.Content])));
                 break;
             case Types.AgentMessage:
                 Words(log, id, CompactKinds.Reply, CompactJson.Texts(item[Fields.Content]), IsFinal(item[Fields.Phase].AsText()), at);
@@ -161,11 +161,11 @@ internal sealed class CompactCodex : ICompactReader
         }
     }
 
-    private static void Words(CompactLog log, string id, string kind, string text, bool? final = null, long? at = null)
+    private static void Words(CompactLog log, string id, string kind, string text, bool? final = null, long? at = null, int? pictures = null)
     {
         if (!string.IsNullOrWhiteSpace(text))
         {
-            log.Put(CompactText.Words(id, kind, text, final, at));
+            log.Put(CompactText.Words(id, kind, text, final, at) with { Pictures = pictures });
         }
     }
 

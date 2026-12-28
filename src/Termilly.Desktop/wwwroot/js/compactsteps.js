@@ -10,8 +10,8 @@ import { SETTING_VALUES, COMPACT_VERB } from './constants.js';
 /**
  * How the lines are drawn: how much of them (one of SETTING_VALUES.agentView) and in which style (agentStyle) and
  * groups (stepGroups; none: each step on its own), whether the agent works on the newest turn, what the user opened or closed (by data-toggle's value), the Custom view's picks, and
- * whether every group is open whatever was clicked.
- * @typedef {{ amount?: string, style?: string, live?: boolean, toggled?: Map<string, boolean>, picks?: Readonly<ViewPicks>, groups?: string, openAll?: boolean }} How
+ * whether every group is open whatever was clicked, and the small pictures sent with a prompt (js/chatpictures.js).
+ * @typedef {{ amount?: string, style?: string, live?: boolean, toggled?: Map<string, boolean>, picks?: Readonly<ViewPicks>, groups?: string, openAll?: boolean, pictures?: (key: string, index: number) => string | null | undefined }} How
  */
 
 const { agentView, viewUnder } = SETTING_VALUES;
