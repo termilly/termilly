@@ -232,6 +232,8 @@ export const state = {
   teamSizes: {},
   /** Where the user has what stands beside a chat in Focus (js/focussidelayout.js), by the choice in Settings it started from. @type {Record<string, ChatSides>} */
   chatSides: {},
+  /** The + menu's pinned rows, in the order pinned (js/newmenupins.js). @type {string[]} */
+  newMenuPins: [],
   /** What's folded on each team run's page, by run (js/teamfolds.js). @type {Record<string, TeamFold>} */
   teamFolds: {},
   /**
@@ -1149,6 +1151,7 @@ function serialize() {
     teamSizes: state.teamSizes,
     teamFolds: state.teamFolds,
     chatSides: state.chatSides,
+    newMenuPins: state.newMenuPins,
     schedules: state.schedules,
     clips: state.clips,
     inbox: state.inbox,
@@ -1226,6 +1229,7 @@ function restorePanels(saved) {
   state.teamFolds = savedFolds(saved.teamFolds);
   // Checked as it's read (js/focussiderules.js).
   if (saved.chatSides && typeof saved.chatSides === 'object') state.chatSides = { ...saved.chatSides };
+  state.newMenuPins = Array.isArray(saved.newMenuPins) ? [...new Set(saved.newMenuPins.filter((/** @type {unknown} */ pin) => typeof pin === 'string'))] : [];
   const schedules = saved.schedules;
   if (Array.isArray(schedules?.list)) {
     state.schedules = { open: schedules.open === true, list: schedules.list, runs: schedules.runs ?? [], boxHeights: savedHeights(schedules.boxHeights) };
