@@ -145,6 +145,7 @@ import './worktreeclose.js';
 import './tooltips.js';
 import { outputArrived } from './reprint.js';
 import { byId, find, targetOf, TITLEBAR_ID } from './dom.js';
+import { BAR_BUTTON } from './windowgrip.js';
 import { loadBackdropInfo } from './backgrounds.js';
 
 /** @typedef {import('./keycommands.js').KeysIn} KeysIn */
@@ -419,15 +420,9 @@ inEachDocument(doc => doc.addEventListener('keydown', e => {
 // ---- Window chrome (forwarded to the host) ----
 
 const titlebar = byId(TITLEBAR_ID);
-/** The title bar's buttons: real ones, and ones only some layouts make buttons (Minimal's workspace, js/minimal.js). */
-const TITLEBAR_BUTTON = 'button, [role="button"]';
 // Title bar buttons must not steal keyboard focus from the terminal.
 titlebar.addEventListener('mousedown', e => {
-  if (targetOf(e).closest(TITLEBAR_BUTTON)) e.preventDefault();
-});
-titlebar.addEventListener('mousedown', e => {
-  if (e.button !== 0 || targetOf(e).closest(`${TITLEBAR_BUTTON}, .searchbox`)) return;
-  send(PAGE.window, { action: e.detail === 2 ? WINDOW_ACTION.maximize : WINDOW_ACTION.drag });
+  if (targetOf(e).closest(BAR_BUTTON)) e.preventDefault();
 });
 for (const button of /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('[data-window]'))) {
   button.addEventListener('click', () => {
