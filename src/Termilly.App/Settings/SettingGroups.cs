@@ -166,6 +166,8 @@ internal sealed record InterfaceSettings
     public bool WindowsUnderTerminals { get; init; } = true;
     /// <summary>In the sidebar's Windows group, the workspace something belongs to stands after its name; off, on a line under it.</summary>
     public bool WindowPlaceInline { get; init; }
+    /// <summary>In Focus, a pen after a terminal's name while its Chat's prompt box has text not sent yet (js/draftmark.js).</summary>
+    public bool DraftMark { get; init; }
     /// <summary>How the sidebar marks the terminal you're in (<see cref="SettingValues.SidebarMark"/>).</summary>
     public string SidebarMark { get; init; } = SettingValues.SidebarMark.Default;
     /// <summary>How the sidebar marks the open workspace (<see cref="SettingValues.WorkspaceMark"/>).</summary>

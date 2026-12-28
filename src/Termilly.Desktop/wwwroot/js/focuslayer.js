@@ -9,6 +9,7 @@ import { patchHtml } from './patchdom.js';
 import { scheduleFit } from './terminals.js';
 import { TAB_HIDDEN, TAB_LIST } from './workspacelayer.js';
 import { isFocusView } from './workspaceview.js';
+import { draftMarkHtml } from './draftmark.js';
 import { familyOf, shownInFocus } from './focusviewrules.js';
 
 /** A terminal's button in the strip: its id. */
@@ -40,7 +41,7 @@ function followWidth(ws, el) {
 function stripTabHtml(tab, shown) {
   const activity = activityOf(tab), needs = activity?.kind === ACTIVITY.needs;
   return `<button class="focus-tab${shown ? ' active' : ''}${needs ? ' needs' : ''}" role="tab" aria-selected="${shown}" ${FOCUS_TAB}="${escapeHtml(tab.id)}" title="${escapeHtml(tabTitle(tab))}">`
-    + `${tabBadgeHtml(tab)}<span class="focus-name">${escapeHtml(tabTitle(tab))}</span>${tab.attention ? '<span class="attn"></span>' : ''}${activityHtml(activity)}</button>`;
+    + `${tabBadgeHtml(tab)}<span class="focus-name">${escapeHtml(tabTitle(tab))}</span>${draftMarkHtml(tab)}${tab.attention ? '<span class="attn"></span>' : ''}${activityHtml(activity)}</button>`;
 }
 
 /**
@@ -95,7 +96,7 @@ export function showInFocus(ws) {
   emit(EVENTS.focusShown, ws);
 }
 
-on(EVENTS.tab, (/** @type {Tab} */ tab) => {
+for (const event of [EVENTS.tab, EVENTS.draft]) on(event, (/** @type {Tab} */ tab) => {
   const ws = wsById(tab.wsId);
   if (ws && isFocusView(ws)) drawStrip(ws);
 });
