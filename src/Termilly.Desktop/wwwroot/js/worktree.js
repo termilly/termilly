@@ -51,6 +51,7 @@ export const tabsIn = worktree => [...state.tabs.values()].filter(t => t.worktre
  */
 export async function removeWorktree(wt, how) {
   removing.add(wt.path);
+  emit(EVENTS.worktreeRemoving, wt.path);
   try {
     for (const t of tabsIn(wt)) closeTab(t);
     await new Promise(r => setTimeout(r, CLOSE_GRACE_MS));
@@ -70,6 +71,7 @@ export async function removeWorktree(wt, how) {
 export async function removeWorktreeShown(wt, how, onRemoving) {
   const tabs = tabsIn(wt);
   removing.add(wt.path);
+  emit(EVENTS.worktreeRemoving, wt.path);
   try {
     for (const t of tabs) endShell(t);
     await new Promise(r => setTimeout(r, CLOSE_GRACE_MS));

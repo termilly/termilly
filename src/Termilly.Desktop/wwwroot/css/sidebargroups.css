@@ -25,4 +25,21 @@ body[data-panels="joined"]:not([data-layout="minimal"]) .side-list > .sg-group {
 .sg-end { flex: none; margin-left: auto; color: var(--faint); font-size: var(--detail-size); font-variant-numeric: tabular-nums; }
 .sg-icon { display: grid; flex: none; place-items: center; width: 16px; height: 16px; color: var(--muted); }
 .sg-icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+/* Windows (js/sidebarwindows.js): a window's arrow left of its icon, as a terminal's with something under it; what's in a
+   workspace under it, with that workspace on a line of its own or after the name. */
+.win-root { position: relative; }
+.win-root.shut :is(.name, .sg-icon) { color: var(--faint); }
+.win-fold.ws-chev { position: absolute; top: 0; bottom: 0; left: 7px; height: auto; color: var(--muted); }
+.win-fold:hover { color: var(--text); }
+.win-fold.ws-chev svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.2; }
+.win-root.open .win-fold { transform: rotate(90deg); }
+.tab-row.win-kid { padding-left: 48px; }
+.win-text { display: grid; flex: 1 1 0; min-width: 0; line-height: 16px; }
+.win-text > .name { overflow: hidden; text-overflow: ellipsis; }
+.win-text > .sg-what { line-height: 14px; }
+.win-close { display: none; flex: none; place-items: center; width: 18px; height: 18px; margin-left: auto; border-radius: 4px; color: var(--muted); }
+.win-close svg { display: block; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+.win-close:hover { background: var(--hover); color: var(--text); }
+.tab-row:is(:hover, :focus-visible) > .win-close { display: grid; }
+.tab-row:is(:hover, :focus-visible):has(> .win-close) > .sg-end { display: none; }
 .sg-open svg { display: block; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1; }

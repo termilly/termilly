@@ -29,6 +29,7 @@ import { menuButtonHtml, wireTitleMenu } from './titlepins.js';
 import { registerTool, lentTool, showHere, takeOut } from './workspacetools.js';
 import { placeEntries, sendEntry, wireWidth, WIDTH_HTML } from './workspacetoolmenu.js';
 import { TOOL } from './workspacetoolrules.js';
+import { registerWindow, WINDOW } from './windowlist.js';
 import { RichEditor, askLinkAddress } from './notepadrich.js';
 
 /** @typedef {import('./store.js').NotepadPage} NotepadPage */
@@ -348,6 +349,10 @@ registerTool(TOOL.notepad, {
   // Each page keeps its own place.
   scrollers: () => [],
   still: tool => `<pre class="tool-still">${escapeHtml(pageOf(tool.page)?.text ?? '')}</pre>`,
+});
+registerWindow(WINDOW.notepad, {
+  label: NAME, icon: /** @type {Element} */ (button.firstElementChild).outerHTML,
+  isOpen: () => !!state.notepad.open, open: () => dock.showOwn(), close: () => dock.closeOwn(),
 });
 wireWidth(head, TOOL.notepad);
 wireTitleMenu(head, '.title-menu', at => showMenu(placeEntries(TOOL.notepad, () => pageTool(activePage())), at));

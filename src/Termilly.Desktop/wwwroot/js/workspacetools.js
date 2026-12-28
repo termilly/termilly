@@ -10,6 +10,7 @@ import { TAB_HIDDEN, TOOL_PANE } from './workspacelayer.js';
 import { isFocusView } from './workspaceview.js';
 import { keepElementScroll } from './scrollkeep.js';
 import { escapeHtml } from './ui.js';
+import { sameFolder } from './worktreeplacerules.js';
 import { targetOf } from './dom.js';
 import { TOOL, toolKey, toolsOf, toolIn, frontTool, toolsFill, TOOL_WIDTH, isFull, liveTools, addTool, dropTool } from './workspacetoolrules.js';
 
@@ -283,11 +284,20 @@ export function removeTool(ws, key) {
 }
 
 /**
- * Sends a tool to a workspace and goes there. A Notepad page is in one workspace at a time.
+ * Sends a tool to a workspace and goes there.
  * @param {WorkspaceTool} tool
  * @param {Workspace} ws
  */
-export function sendTool(tool, ws) {
+export const sendTool = (tool, ws) => placeTool(hostOf(tool.kind).forWorkspace?.(tool, ws) ?? tool, ws);
+
+/**
+ * Gives a workspace a tool as it is and goes there. A Notepad page is in one workspace at a time.
+ * @param {WorkspaceTool} tool
+ * @param {Workspace} ws
+ */
+export function placeTool(tool, ws) {
+  // Git on the workspace's own folder is its own Git, wherever it came from.
+  if (sameFolder(tool.folder, ws.cwd)) tool = { ...tool, folder: undefined };
   const key = toolKey(tool);
   if (tool.kind === TOOL.notepad) for (const other of state.workspaces) if (other !== ws && toolIn(other, key)) removeTool(other, key);
   addTool(ws, tool);
@@ -299,7 +309,7 @@ export function sendTool(tool, ws) {
 /** @param {Workspace} from @param {WorkspaceTool} tool @param {Workspace} to */
 export function moveTool(from, tool, to) {
   removeTool(from, toolKey(tool));
-  sendTool(tool, to);
+  placeTool(tool, to);
 }
 
 /**
@@ -310,7 +320,7 @@ export function moveTool(from, tool, to) {
  * @param {{ x: number, y: number }} [place]
  */
 export function openOut(ws, tool, at, place) {
-  if (hostOf(tool.kind).canOpenOut?.(ws) === false) return false;
+  if (hostOf(tool.kind).canOpenOut?.(ws, tool) === false) return false;
   // On its way out: no other page there borrows it meanwhile.
   out.add(tool.kind);
   removeTool(ws, toolKey(tool));
@@ -357,6 +367,13 @@ function focusFront(ws) {
 
 on(EVENTS.workspaceClosed, (/** @type {Workspace} */ ws) => {
   for (const [kind, at] of [...lent]) if (at.ws === ws) takeBack(kind);
+});
+
+// A worktree about to be removed: its Git goes first, as a git at work in the folder would hold it.
+on(EVENTS.worktreeRemoving, (/** @type {string} */ folder) => {
+  for (const ws of state.workspaces) {
+    for (const tool of toolsOf(ws)) if (sameFolder(tool.folder, folder)) removeTool(ws, toolKey(tool));
+  }
 });
 
 // A Notepad page renamed, or closed there: its row follows.

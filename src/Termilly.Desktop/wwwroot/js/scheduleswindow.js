@@ -5,6 +5,7 @@
 
 import { PAGE } from './protocol.js';
 import { onTitlePress, SET_HEAD } from './dragout.js';
+import { registerWindow, WINDOW } from './windowlist.js';
 import { send } from './host.js';
 import { state, on, emit, persist, newId, unattendedAgents, EVENTS } from './store.js';
 import { restoreFocus, newTab } from './panes.js';
@@ -655,6 +656,7 @@ box.addEventListener('keydown', e => {
 
 /** @param {boolean} open */
 function keepOpen(open) {
+  emit(EVENTS.sidebar); // its Windows group lists it while it's open
   if (state.schedules.open === open) return;
   state.schedules.open = open;
   persist();
@@ -718,6 +720,10 @@ export async function closeSchedules() {
 }
 
 export const toggleSchedules = () => (isDetached(WINDOW_KEY) ? focusWindow(WINDOW_KEY) : isOpen() ? closeSchedules() : openSchedules());
+
+registerWindow(WINDOW.schedules, {
+  label: NAME, icon: /** @type {Element} */ (byId(SCHEDULES_BUTTON_ID).firstElementChild).outerHTML, isOpen, open: () => openSchedules(), close: closeSchedules,
+});
 
 /** At start: open again if it was open when Termilly closed. */
 export function initSchedulesWindow() {

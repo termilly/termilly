@@ -66,6 +66,7 @@ import {
 import { registerTool, lentTool, showHere, takeOut, isWide as isToolWide } from './workspacetools.js';
 import { placeEntries, wireWidth, WIDTH_HTML } from './workspacetoolmenu.js';
 import { TOOL } from './workspacetoolrules.js';
+import { registerWindow, WINDOW } from './windowlist.js';
 
 /** @typedef {import('./todo.js').ListRef} ListRef */
 
@@ -841,6 +842,7 @@ registerTool(TOOL.todo, {
   label: NAME,
   icon: /** @type {Element} */ (button.firstElementChild).outerHTML,
   name: () => NAME,
+  listed: ws => ({ name: ws.name, what: '' }),
   count: ws => openCount(ws.tasks),
   lend(place, ws) {
     listBefore = current ?? state.todo.list ?? null;
@@ -863,6 +865,15 @@ registerTool(TOOL.todo, {
     return dock.detach(at, place);
   },
   scrollers: () => [listEl, pageEl],
+});
+registerWindow(WINDOW.todo, {
+  label: NAME, icon: /** @type {Element} */ (button.firstElementChild).outerHTML, count: openInFront, isOpen: () => !!state.todo.open,
+  open: () => {
+    takeOut(TOOL.todo);
+    toListInFront();
+    dock.showOwn();
+  },
+  close: () => dock.closeOwn(),
 });
 wireWidth(head, TOOL.todo);
 
@@ -968,12 +979,15 @@ function focusRow(id) {
 
 const revealFocus = new RevealFocus(focusRow, () => focusPanel());
 
+/** About to open, it goes to the list in front. */
+function toListInFront() {
+  const front = panel.hidden ? listInFront() : null;
+  if (front) current = front;
+}
+
 /** To do on or off (its button, its keys, the palette): opened, it's on the list in front. */
 export function toggleTodo() {
-  if (panel.hidden) {
-    const front = listInFront();
-    if (front) current = front;
-  }
+  toListInFront();
   dock.toggle();
 }
 

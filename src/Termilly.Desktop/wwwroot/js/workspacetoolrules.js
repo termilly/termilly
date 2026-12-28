@@ -6,7 +6,7 @@ import { isFocusView } from './workspaceview.js';
 
 /** @typedef {import('./workspacetooltypes.js').WorkspaceTool} WorkspaceTool */
 
-/** What can be sent to a workspace: Git and To do once each, the Notepad a page at a time. */
+/** What can be sent to a workspace: To do once, Git once and once more per worktree, the Notepad a page at a time. */
 export const TOOL = Object.freeze({ git: 'git', notepad: 'notepad', todo: 'todo' });
 /** How wide a tool's page is: as the workspace, a column as the chat, or in Tiles as its tile. */
 export const TOOL_WIDTH = Object.freeze({ full: 'full', column: 'column', tile: 'tile' });
@@ -14,8 +14,8 @@ const KINDS = new Set(/** @type {string[]} */ (Object.values(TOOL)));
 /** Those as wide as the workspace until the user picks otherwise: Git's diffs need the room. */
 const FULL_AT_FIRST = new Set(/** @type {string[]} */ ([TOOL.git]));
 
-/** What a tool is found by in its workspace: its kind, and a Notepad page by its id too. @param {WorkspaceTool} tool */
-export const toolKey = tool => (tool.page ? `${tool.kind}:${tool.page}` : tool.kind);
+/** What a tool is found by in its workspace: its kind, and a Notepad page by its id or a worktree's Git by its folder too. @param {WorkspaceTool} tool */
+export const toolKey = ({ kind, page, folder }) => (page ?? folder ? `${kind}:${page ?? folder}` : kind);
 
 /** @param {Workspace | null | undefined} ws @returns {WorkspaceTool[]} */
 export const toolsOf = ws => ws?.tools ?? [];
@@ -79,8 +79,8 @@ export function restoreTools(ws, pageIds) {
   const pages = new Set(pageIds), saved = Array.isArray(ws.tools) ? ws.tools : [];
   const front = ws.toolFront;
   ws.tools = undefined;
-  for (const { kind, page, full } of saved.filter(tool => isKnown(tool, pages))) {
-    addTool(ws, { kind, ...(kind === TOOL.notepad ? { page } : {}), ...(typeof full === 'boolean' ? { full } : {}) });
+  for (const { kind, page, folder, full } of saved.filter(tool => isKnown(tool, pages))) {
+    addTool(ws, { kind, ...(kind === TOOL.notepad ? { page } : {}), ...(kind === TOOL.git && folder && typeof folder === 'string' ? { folder } : {}), ...(typeof full === 'boolean' ? { full } : {}) });
   }
   ws.toolFront = toolIn(ws, front) ? front : undefined;
   if (!(ws.toolShare && ws.toolShare.ratio > 0 && ws.toolShare.ratio < 1)) ws.toolShare = undefined;

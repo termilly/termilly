@@ -15,20 +15,28 @@ export const TOOL_ROW = 'data-tool';
 const ROW_WORKSPACE = 'data-tool-ws';
 
 /**
+ * Whether the user is in a tool: in front in the workspace they're in, with no page over that (covered).
+ * @param {Workspace} ws @param {import('./workspacetooltypes.js').WorkspaceTool} tool @param {boolean} covered
+ */
+export const isToolHere = (ws, tool, covered) => ws.id === state.activeId && !covered && frontTool(ws) === tool;
+
+/** What a row carries to be found by. @param {Workspace} ws @param {import('./workspacetooltypes.js').WorkspaceTool} tool */
+export const toolAttributes = (ws, tool) => `${TOOL_ROW}="${escapeHtml(toolKey(tool))}" ${ROW_WORKSPACE}="${escapeHtml(ws.id)}"`;
+
+/**
  * @param {Workspace} ws
  * @param {boolean} covered a page covers the workspace, so none of its rows is where the user is
  */
 export function toolRowsHtml(ws, covered) {
   return toolsOf(ws).map(tool => {
-    const host = hostOf(tool.kind), count = host.count?.(ws) ?? 0;
-    const here = ws.id === state.activeId && !covered && frontTool(ws) === tool;
-    return `<button class="tab-row tool-row${here ? ' focused' : ''}" ${TOOL_ROW}="${escapeHtml(toolKey(tool))}" ${ROW_WORKSPACE}="${escapeHtml(ws.id)}">`
+    const host = hostOf(tool.kind), count = host.count?.(ws, tool) ?? 0;
+    return `<button class="tab-row tool-row${isToolHere(ws, tool, covered) ? ' focused' : ''}" ${toolAttributes(ws, tool)}>`
       + `<span class="badge small">${host.icon}</span><span class="name">${escapeHtml(host.name(ws, tool))}</span><span class="chips">${count ? `<span class="sent-count">${count}</span>` : ''}</span></button>`;
   }).join('');
 }
 
 /** The tool a row is, if the event is on one. @param {Event} e */
-function toolAt(e) {
+export function toolAt(e) {
   const row = targetOf(e).closest(`[${ROW_WORKSPACE}]`);
   const ws = wsById(row?.getAttribute(ROW_WORKSPACE));
   const tool = toolIn(ws, row?.getAttribute(TOOL_ROW));

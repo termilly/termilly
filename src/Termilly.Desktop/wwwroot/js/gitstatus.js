@@ -10,6 +10,7 @@ import { send, onHost } from './host.js';
 import { state, on, tabsOf, activityChanged, emit, isRemote, isSsh, wsById, EVENTS } from './store.js';
 import { debounce, SECOND_MS } from './util.js';
 import { remoteGit } from './remotehost.js';
+import { toolsOf } from './workspacetoolrules.js';
 
 /**
  * A repository's state, as GitStatus.cs (or a server's shell, remotehost.js) reports it.
@@ -41,6 +42,7 @@ function folders() {
   const list = [];
   for (const ws of state.workspaces) {
     if (lookable(ws.cwd)) list.push(ws.cwd); // for the workspace menu's Git
+    for (const { folder } of toolsOf(ws)) if (lookable(folder)) list.push(folder); // a worktree's Git there
     if (ws.collapsed && ws.id !== state.activeId) continue;
     for (const tab of tabsOf(ws)) {
       if (tab.ending) continue; // its worktree is being removed: a git at work in the folder would hold it
@@ -209,6 +211,9 @@ export function tabProjectHtml(tab) {
  * @param {string | null | undefined} folder
  */
 export const repoOf = folder => gitOf(folder);
+
+/** What a repository's branch is called; null when it isn't known. @param {RepoState | null | undefined} repo */
+export const branchName = repo => (repo?.detached ? DETACHED_LABEL : repo?.branch ?? null);
 
 /**
  * What EVENTS.openGit needs for a terminal's repository: on the server, as its integration reported it, or here. Null when it's in none.

@@ -19,6 +19,7 @@ import { ON_CLOSE, onClose, QUESTION, holds } from './worktreecloserules.js';
  * @param {boolean} force with what isn't committed or merged
  */
 async function remove(wt, force) {
+  emit(EVENTS.worktreeRemoving, wt.path);
   const gone = await request(PAGE.worktreeRemove, { repo: wt.repo, path: wt.path, branch: wt.branch, deleteBranch: true, force });
   if (gone.ok) emit(EVENTS.gitChanged);
   // One that was emptied unasked says nothing when it can't go: it stays in the Git window's list.

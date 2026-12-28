@@ -13,7 +13,7 @@ import './panelgaps.js';
 import './hairline.js';
 import { showScrollbarsWhileScrolling } from './feedscroll.js';
 import {
-  state, restore, newId, emit, saveNow, WORKSPACE_COLORS, agentChanged, markSeen, GROUPS, EVENTS, SPLIT, runsClaude, wsById,
+  state, restore, newId, emit, saveNow, WORKSPACE_COLORS, agentChanged, markSeen, GROUPS, EVENTS, SPLIT, runsClaude,
 } from './store.js';
 import { heardFromShell } from './resuming.js';
 import { READY_WAIT, readyWait } from './startready.js';
@@ -54,7 +54,7 @@ import { keepEarlierOfOpen } from './earlier.js';
 import { toggleCaptures, outputSeen } from './triggers.js';
 import { toggleHints } from './hints.js';
 import { toggleScratch } from './scratch.js';
-import { openGitWindow, openAgentChanges, GIT_BUTTON_ID, gitFolderOf, openRemoteGitNotice } from './gitwindow.js';
+import { openAgentChanges, GIT_BUTTON_ID, openGitOf } from './gitwindow.js';
 import { toggleFiles, initFiles } from './filepanel.js';
 import { toggleNotepad, toggleNotepadFromKeys, initNotepad } from './notepad.js';
 import { toggleTodo, initTodo } from './todopanel.js';
@@ -116,7 +116,6 @@ import { toggleSuggestions } from './autocomplete.js';
 import './cmdcommands.js';
 import './cost.js';
 import './quit.js';
-import { onServer } from './gitstatus.js';
 import { openViewer } from './viewer.js';
 import { handleExit as handleSshExit } from './reconnect.js';
 import { openAttach } from './tmux.js';
@@ -133,7 +132,6 @@ import { keysHtml } from './ui.js';
 import { updateSettings, DEFAULT_ZOOM, ZOOM_STEP } from './preferences.js';
 import { clampZoom, zoomOf } from './zoomrules.js';
 import { openNewWorkspace } from './newworkspace.js';
-import { remoteGit } from './remotehost.js';
 import { AGENT_KIND, AGENT_STATE, MENU_COMMAND, SETTING_VALUES, STARTUP_LINE_PERCENT, WINDOW_ACTION } from './constants.js';
 import { recordReport } from './agentturns.js';
 import { agentReported } from './agentstatus.js';
@@ -337,13 +335,7 @@ document.addEventListener('click', e => {
 function openGitHere(tab = focusedTab()) {
   // The workspace in front has Git on a page of its own: there, and back.
   if (tab === focusedTab() && toggleTool(TOOL.git)) return;
-  // The terminal's own workspace: a team member's can be shown while another workspace is active.
-  const ws = (tab && wsById(tab.wsId)) ?? wsById(state.activeId);
-  // Git on the server, over ssh (a remote repository means a terminal).
-  const git = remoteGit(tab);
-  if (git) openGitWindow(git.root, { remote: /** @type {Tab} */ (tab).id, agent: tab });
-  else if (onServer(tab)) openRemoteGitNotice();
-  else openGitWindow(gitFolderOf(tab, ws), { agent: tab });
+  openGitOf(tab);
 }
 byId(GIT_BUTTON_ID).addEventListener('click', () => openGitHere());
 

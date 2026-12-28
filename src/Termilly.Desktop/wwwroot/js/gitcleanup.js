@@ -4,6 +4,7 @@
 
 import { PAGE } from './protocol.js';
 import { escapeHtml } from './ui.js';
+import { emit, EVENTS } from './store.js';
 import { confirmDialog } from './dialogs.js';
 import { newTab, closeTab } from './panes.js';
 import { tabsIn, CLOSE_GRACE_MS } from './worktree.js';
@@ -70,6 +71,7 @@ async function removeWorktree(w, ctx) {
     w.branch ? `The branch ${w.branch} stays.` : '',
   ].filter(Boolean).join(' ');
   if (!await confirmDialog({ title: `Remove the worktree ${folderName(w.path)}?`, body, confirm: 'Remove worktree' })) return;
+  if (!ctx.remote) emit(EVENTS.worktreeRemoving, w.path);
   for (const t of terminals) closeTab(t);
   if (terminals.length) await new Promise(r => setTimeout(r, CLOSE_GRACE_MS));
   try {

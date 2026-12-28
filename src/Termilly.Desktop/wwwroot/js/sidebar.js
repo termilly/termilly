@@ -58,6 +58,7 @@ import { toolRowsHtml, onToolClick, onToolMenu, TOOL_ROW } from './workspacetool
 import { leaveTools } from './workspacetools.js';
 import { frontTool, toolsOf } from './workspacetoolrules.js';
 import { groupsHtml, onGroupClick, onGroupMenu } from './sidebargroups.js';
+import { onWindowClick, toolsUnderTerminals } from './sidebarwindows.js';
 import { GO } from './sidebargrouprows.js';
 import { wireGroupDrag } from './sidebargroupdrag.js';
 import { wireWorkspaceDrag } from './workspacedrag.js';
@@ -188,17 +189,18 @@ function tabRowHtml(tab, ws, child = false, folded = [], fold = '', childBadge =
  * A workspace's terminals in the list, in their order: a hidden one (panes.js setAsideTab) stays in its place, dimmed,
  * with Hide's dotted screen; a click on it shows it again (research/mockups/hide-terminal A). What a
  * terminal started comes right under it (js/workerrows.js): workers, terminals it opened, an agent its chat's prompt opened.
- * After them, Git, To do and the Notepad pages sent there.
+ * After them, Git, To do and the Notepad pages sent there, unless only the Windows group lists them.
  * @param {Workspace} ws
  * @param {string} [childBadge] the badge's size of what a terminal started
+ * @param {boolean} [withTools]
  */
-function treeHtml(ws, childBadge) {
+function treeHtml(ws, childBadge, withTools = toolsUnderTerminals()) {
   const tabs = tabsOf(ws);
-  if (!tabs.length && !toolsOf(ws).length) return '<div class="tab-empty">No terminals</div>';
+  if (!tabs.length && !(withTools && toolsOf(ws).length)) return '<div class="tab-empty">No terminals</div>';
   const inFocus = isFocusView(ws);
   // In Focus as in the strip over the terminal: what one in a window of its own started stands on its own.
   const listed = inFocus ? startedFamilies(tabs).map(f => ({ tab: f.tab, workers: f.children })) : families(tabs, starterOf);
-  return listed.map(f => familyHtml(f, (tab, child, folded, fold) => tabRowHtml(tab, ws, child, inFocus ? folded : [], fold, childBadge))).join('') + toolRowsHtml(ws, pageInFront());
+  return listed.map(f => familyHtml(f, (tab, child, folded, fold) => tabRowHtml(tab, ws, child, inFocus ? folded : [], fold, childBadge))).join('') + (withTools ? toolRowsHtml(ws, pageInFront()) : '');
 }
 
 /** A tab name keeps at least this much room before its tags collapse to the first one and "+N". */
@@ -270,13 +272,13 @@ export function render() {
  * workspaces under it: js/remotepc.js).
  */
 function listHtml() {
-  if (slidersOn()) return slidersHtml(SLIDER_LOOK) + groupsHtml();
+  if (slidersOn()) return slidersHtml(SLIDER_LOOK) + groupsHtml(pageInFront());
   const workspaces = state.workspaces.map(workspaceHtml).join('') + newWorkspaceDraftHtml();
-  if (!pairedCount()) return workspaces + groupsHtml();
+  if (!pairedCount()) return workspaces + groupsHtml(pageInFront());
   const open = !state.sidebar.localFolded;
   return `<div class="mc-item"><button class="ws-row mc-row${open ? ' open' : ''}" data-machine="${THIS_PC}" aria-expanded="${open}">
       <span class="ws-chev">${CHEVRON}</span><span class="mc-icon">${machineIcon(thisKind())}</span><span class="mc-name">This PC</span>
-    </button>${open ? `<div class="mc-tree">${workspaces}</div>` : ''}</div>${computersHtml()}${groupsHtml()}`;
+    </button>${open ? `<div class="mc-tree">${workspaces}</div>` : ''}</div>${computersHtml()}${groupsHtml(pageInFront())}`;
 }
 
 /**
@@ -354,7 +356,7 @@ for (const event of [EVENTS.workspaces, EVENTS.tab, EVENTS.tags, EVENTS.focus, E
  */
 const shownSettings = () => {
   const { agents, interface: ui, terminal, safety } = state.settings;
-  return JSON.stringify([costMode(), agents.line, agents.tasksInSidebar, ui.showActivity, ui.workspaceSlider, ui.sidebarPulls, ui.recentlyClosedRows, terminal.ports, safety.environments]);
+  return JSON.stringify([costMode(), agents.line, agents.tasksInSidebar, ui.showActivity, ui.workspaceSlider, ui.sidebarPulls, ui.recentlyClosedRows, ui.windowsUnderTerminals, ui.windowPlaceInline, terminal.ports, safety.environments]);
 };
 // Settings change often in the background (saves of the window's state, the cost ledger): drawn again only when one the
 // rows show did, so focus, a click under way and a menu's row stay as they are otherwise.
@@ -377,7 +379,7 @@ function showFlyout(tile) {
   flyout.dataset.ws = ws.id;
   patchHtml(flyout, `<div class="fly-head"><span class="ws-dot" style="background:${cssColor(ws.color)}"></span>${escapeHtml(ws.name)}
       ${i < 9 ? `<span class="fly-key"><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>${i + 1}</kbd></span>` : ''}</div>
-    ${treeHtml(ws)}`);
+    ${treeHtml(ws, undefined, true)}`); // no groups beside it
   const r = tile.getBoundingClientRect();
   flyout.style.left = `${r.right + 10}px`;
   flyout.style.top = `${Math.min(r.top - 6, innerHeight - flyout.offsetHeight - 8)}px`;
@@ -503,7 +505,7 @@ function onTabClick(e) {
 for (const rows of [list, flyout]) fullNamesInRows(rows, `.tab-row:is([data-tab], [${TOOL_ROW}], [${GO.tab}], [data-pc-terminal])`, ROW_NAME);
 
 list.addEventListener('click', e => {
-  if (onPullClick(e) || onToolClick(e) || onSliderClick(e) || onNewWorkspaceDraftClick(e)) return;
+  if (onPullClick(e) || onWindowClick(e) || onToolClick(e) || onSliderClick(e) || onNewWorkspaceDraftClick(e)) return;
   if (targetOf(e).closest('[data-machine]')) {
     state.sidebar.localFolded = !state.sidebar.localFolded || undefined;
     render();

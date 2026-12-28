@@ -9,9 +9,9 @@ const { GROUP, GROUP_ORDER, GROUP_TITLE, DEFAULT_GROUPS, cleanedGroups, withShow
 /** The terminals in a state or of a kind. */
 const TERMINALS = [GROUP.working, GROUP.done, GROUP.agents, GROUP.shells];
 
-test('eleven groups, each with a title, in the menu\'s order', () => {
-  assert.deepEqual(GROUP_ORDER, [GROUP.waiting, GROUP.working, GROUP.done, GROUP.agents, GROUP.shells, GROUP.coming, GROUP.runs, GROUP.pulls, GROUP.ports, GROUP.changes, GROUP.closed]);
-  assert.deepEqual(GROUP_ORDER.map(id => GROUP_TITLE[id]), ['Waiting for you', 'Working', 'Done', 'Agents', 'Shells', 'Coming up', 'Team runs', 'Pull requests', 'Open ports', 'Not committed', 'Recently closed Agents']);
+test('twelve groups, each with a title, in the menu\'s order', () => {
+  assert.deepEqual(GROUP_ORDER, [GROUP.waiting, GROUP.working, GROUP.done, GROUP.agents, GROUP.shells, GROUP.windows, GROUP.coming, GROUP.runs, GROUP.pulls, GROUP.ports, GROUP.changes, GROUP.closed]);
+  assert.deepEqual(GROUP_ORDER.map(id => GROUP_TITLE[id]), ['Waiting for you', 'Working', 'Done', 'Agents', 'Shells', 'Windows', 'Coming up', 'Team runs', 'Pull requests', 'Open ports', 'Not committed', 'Recently closed Agents']);
 });
 
 test('a saved choice keeps only groups that exist; none saved is the default', () => {
@@ -51,14 +51,14 @@ test('the groups drawn: the shown ones in order, an empty one left out while Hid
 
 test('a saved order is kept; groups it misses go at the end, unknown ones are left out', () => {
   const order = [GROUP.closed, 'gone', GROUP.runs];
-  assert.deepEqual(cleanedGroups({ shown: [], order }).order, [GROUP.closed, GROUP.runs, GROUP.waiting, ...TERMINALS, GROUP.coming, GROUP.pulls, GROUP.ports, GROUP.changes]);
+  assert.deepEqual(cleanedGroups({ shown: [], order }).order, [GROUP.closed, GROUP.runs, GROUP.waiting, ...TERMINALS, GROUP.windows, GROUP.coming, GROUP.pulls, GROUP.ports, GROUP.changes]);
   assert.deepEqual(cleanedGroups({ shown: [] }).order, GROUP_ORDER, 'a choice saved before groups could move keeps the menu\'s order');
 });
 
 test('a dragged group goes before the one it is dropped on, or last', () => {
   const some = cleanedGroups({ shown: [GROUP.waiting, GROUP.runs, GROUP.closed] });
-  assert.deepEqual(withMoved(some, GROUP.closed, GROUP.waiting).order, [GROUP.closed, GROUP.waiting, ...TERMINALS, GROUP.coming, GROUP.runs, GROUP.pulls, GROUP.ports, GROUP.changes]);
-  assert.deepEqual(withMoved(some, GROUP.waiting, null).order, [...TERMINALS, GROUP.coming, GROUP.runs, GROUP.pulls, GROUP.ports, GROUP.changes, GROUP.closed, GROUP.waiting]);
+  assert.deepEqual(withMoved(some, GROUP.closed, GROUP.waiting).order, [GROUP.closed, GROUP.waiting, ...TERMINALS, GROUP.windows, GROUP.coming, GROUP.runs, GROUP.pulls, GROUP.ports, GROUP.changes]);
+  assert.deepEqual(withMoved(some, GROUP.waiting, null).order, [...TERMINALS, GROUP.windows, GROUP.coming, GROUP.runs, GROUP.pulls, GROUP.ports, GROUP.changes, GROUP.closed, GROUP.waiting]);
   assert.equal(withMoved(some, GROUP.runs, GROUP.runs), some, 'dropped on itself, nothing moves');
   assert.equal(withMoved(some, 'gone', GROUP.runs), some);
 });

@@ -15,6 +15,7 @@ import { isFocusView } from './workspaceview.js';
 
 const SEND_LABEL = 'Send to workspace';
 const MOVE_LABEL = 'Move to workspace';
+export const REMOVE_LABEL = 'Remove from workspace';
 /** Where a tool can be dropped in the sidebar: a workspace with its rows, or its tile. */
 const DROP_ON = '#sidebar :is(.ws-item, .rail-tile)[data-ws]';
 /** What stands for a workspace where a dragged panel's edges do (js/panes.js DockSpot). */
@@ -39,8 +40,8 @@ export function toolMenu(ws, tool) {
       SEPARATOR,
     ]) : []),
     { id: 'moveTool', label: MOVE_LABEL, icon: ICONS.move, disabled: !places(ws).length, submenu: () => placeRows(ws, to => moveTool(ws, tool, to)) },
-    { id: 'openOut', label: 'Open in a window', icon: ICONS.detach, disabled: hostOf(tool.kind).canOpenOut?.(ws) === false, action: () => openOut(ws, tool) },
-    { id: 'removeTool', label: 'Remove from workspace', icon: ICONS.close, action: () => removeTool(ws, toolKey(tool)) },
+    { id: 'openOut', label: 'Open in a window', icon: ICONS.detach, disabled: hostOf(tool.kind).canOpenOut?.(ws, tool) === false, action: () => openOut(ws, tool) },
+    { id: 'removeTool', label: REMOVE_LABEL, icon: ICONS.close, action: () => removeTool(ws, toolKey(tool)) },
   ];
 }
 

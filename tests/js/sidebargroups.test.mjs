@@ -88,7 +88,7 @@ test('a folded group is its heading alone, and a click on the heading folds and 
 
 test('the groups menu ticks what shows, counts each group, and its ticks change what shows', () => {
   state.sidebar.groups = { shown: [GROUP.waiting], folded: [], hideEmpty: true };
-  assert.deepEqual(labels(groupsMenuItems()), ['Waiting for you:1:true', 'Working:1:false', 'Done:0:false', 'Agents:2:false', 'Shells:1:false', 'Coming up:0:false', 'Team runs:0:false', 'Pull requests:0:false', 'Open ports:0:false', 'Not committed:0:false', 'Recently closed Agents:0:false', 'Fold all::false', 'Hide when empty::true']);
+  assert.deepEqual(labels(groupsMenuItems()), ['Waiting for you:1:true', 'Working:1:false', 'Done:0:false', 'Agents:2:false', 'Shells:1:false', 'Windows:0:false', 'Coming up:0:false', 'Team runs:0:false', 'Pull requests:0:false', 'Open ports:0:false', 'Not committed:0:false', 'Recently closed Agents:0:false', 'Fold all::false', 'Hide when empty::true']);
   const pick = (/** @type {string} */ label) => /** @type {any} */ (groupsMenuItems().find(i => typeof i === 'object' && i.label === label)).action();
   pick('Open ports');
   assert.deepEqual(state.sidebar.groups?.shown, [GROUP.waiting, GROUP.ports]);

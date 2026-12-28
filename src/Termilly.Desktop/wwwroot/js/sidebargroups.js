@@ -17,6 +17,7 @@ import { reopen, openPalette, PALETTE_VIEW } from './palette.js';
 import { closedTerminal, closedTerminalUsed } from './closedterminals.js';
 import { watchQuestions } from './questions.js';
 import { rowsOf, GO } from './sidebargrouprows.js';
+import { windowCount, windowRowsHtml, windowMenuItems } from './sidebarwindows.js';
 import { GROUP, GROUP_TITLE, cleanedGroups, withShown, withFolded, withMoved, withAllFolded, allFolded, groupsToDraw } from './sidebargrouprules.js';
 
 /** @typedef {import('./sidebargrouprules.js').SidebarGroups} SidebarGroups */
@@ -69,13 +70,21 @@ export function moveGroup(id, beforeId) {
 const rowHtml = r => `<button class="tab-row sg-row" ${r.go}="${escapeHtml(r.id)}"${r.more ? ` ${r.more}` : ''}>${r.icon}<span class="name">${escapeHtml(r.name)}</span>`
   + `<span class="sg-what">${escapeHtml(r.what ?? '')}</span>${r.end ?? ''}</button>`;
 
-/** The groups that show, for the end of the list. */
-export function groupsHtml() {
+/** How many a group has. @param {string} id */
+const countOf = id => (id === GROUP.windows ? windowCount() : rowsOf(id).length);
+
+/**
+ * The groups that show, for the end of the list.
+ * @param {boolean} [covered] a page covers the workspace, so none of the windows listed is where the user is
+ */
+export function groupsHtml(covered = false) {
   /** @type {Map<string, GroupRow[]>} */
-  const rows = new Map(groups().shown.map(id => [id, rowsOf(id)]));
-  return groupsToDraw(groups(), id => rows.get(id)?.length ?? 0).map(g => `<div class="sg-group" ${GROUP_ATTRIBUTE}="${g.id}">`
+  const rows = new Map(groups().shown.filter(id => id !== GROUP.windows).map(id => [id, rowsOf(id)]));
+  const bodyHtml = (/** @type {string} */ id, /** @type {number} */ count) => (id === GROUP.windows ? windowRowsHtml(covered)
+    : /** @type {GroupRow[]} */ (rows.get(id)).slice(0, rowsShown(id)).map(rowHtml).join('') + showAllHtml(id, count));
+  return groupsToDraw(groups(), id => rows.get(id)?.length ?? countOf(id)).map(g => `<div class="sg-group" ${GROUP_ATTRIBUTE}="${g.id}">`
     + `<button class="sg-head${g.open ? ' open' : ''}" ${FOLD}="${g.id}" aria-expanded="${g.open}" draggable="true"><span class="ws-chev">${ICONS.rowChevron}</span><span>${GROUP_TITLE[g.id]}</span><i>${g.count}</i></button>`
-    + `${g.open ? /** @type {GroupRow[]} */ (rows.get(g.id)).slice(0, rowsShown(g.id)).map(rowHtml).join('') + showAllHtml(g.id, g.count) : ''}</div>`).join('');
+    + `${g.open ? bodyHtml(g.id, g.count) : ''}</div>`).join('');
 }
 
 /**
@@ -86,7 +95,7 @@ export function groupsMenuItems() {
   const now = groups();
   return [
     { label: 'Show under the list', heading: true },
-    ...now.order.map(id => ({ label: GROUP_TITLE[id], hint: String(rowsOf(id).length), checked: now.shown.includes(id), action: () => setGroups(withShown(groups(), id)) })),
+    ...now.order.map(id => ({ label: GROUP_TITLE[id], hint: String(countOf(id)), checked: now.shown.includes(id), action: () => setGroups(withShown(groups(), id)) })),
     SEPARATOR,
     { label: 'Fold all', checked: allFolded(now), disabled: !now.shown.length, action: () => setGroups(withAllFolded(groups())) },
     { label: 'Hide when empty', checked: now.hideEmpty, action: () => setGroups({ ...groups(), hideEmpty: !groups().hideEmpty }) },
@@ -139,9 +148,10 @@ export const scheduleMenuItems = id => [{ label: 'Run now', icon: ICONS.play, ac
  */
 export function onGroupMenu(e) {
   const target = targetOf(e), at = { x: e.clientX, y: e.clientY };
-  const schedule = valueOf(target, GO.schedule);
+  const schedule = valueOf(target, GO.schedule), window = windowMenuItems(e);
   if (valueOf(target, FOLD)) showStayingMenu(groupsMenuItems, at);
   else if (schedule) showMenu(scheduleMenuItems(schedule), at);
+  else if (window) showMenu(window, at);
   else return false;
   return true;
 }

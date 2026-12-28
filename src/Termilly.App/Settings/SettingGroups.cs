@@ -162,6 +162,10 @@ internal sealed record InterfaceSettings
     public bool WorkspaceSlider { get; init; }
     /// <summary>How many closed agents the sidebar lists (<see cref="SettingValues.RecentlyClosedRows"/>).</summary>
     public int RecentlyClosedRows { get; init; } = SettingValues.RecentlyClosedRows.Default;
+    /// <summary>A workspace's own Git, To do and Notepad pages are listed under its terminals too, not only in the sidebar's Windows group (js/sidebarwindows.js).</summary>
+    public bool WindowsUnderTerminals { get; init; } = true;
+    /// <summary>In the sidebar's Windows group, the workspace something belongs to stands after its name; off, on a line under it.</summary>
+    public bool WindowPlaceInline { get; init; }
     /// <summary>How the sidebar marks the terminal you're in (<see cref="SettingValues.SidebarMark"/>).</summary>
     public string SidebarMark { get; init; } = SettingValues.SidebarMark.Default;
     /// <summary>How the sidebar marks the open workspace (<see cref="SettingValues.WorkspaceMark"/>).</summary>

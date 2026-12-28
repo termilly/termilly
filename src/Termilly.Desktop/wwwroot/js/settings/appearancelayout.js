@@ -67,7 +67,9 @@ const LAYOUT = {
       + row(LOOK_PICK.pulls.label, 'Where the sidebar shows a branch’s pull request, with its checks and review.',
         LOOK_PICK.pulls.control(), { keywords: 'pull request pr github checks ci review status merge branch sidebar number line' })
       + row(LOOK_PICK.closed.label, 'How many the sidebar lists. Show all opens the rest in search.',
-        LOOK_PICK.closed.control(), { keywords:'recently closed agents history reopen rows count how many sidebar group' }))
+        LOOK_PICK.closed.control(), { keywords:'recently closed agents history reopen rows count how many sidebar group' })
+      + row(LOOK_SWITCH.windowsUnder[1], 'A workspace’s Git, To do and Notepad pages show there, not only in Windows.', lookToggle('windowsUnder'), { keywords: 'windows group git todo notepad pages rows terminals sidebar workspace' })
+      + row(LOOK_SWITCH.windowPlace[1], 'In the sidebar’s Windows, after the name instead of under it.', lookToggle('windowPlace'), { keywords: 'windows group git notepad branch worktree workspace name line sidebar' }))
     + group('Files',
       row('File icons', 'Quiet: grey, with text files in the accent colour.',
         pictureChoice('interface.fileIcons', [[fileIcons.line, 'Line'], [fileIcons.quiet, 'Quiet']]), { stack: true, keywords: 'file folder icons colour color grey gray quiet line files panel' }))

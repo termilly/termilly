@@ -97,8 +97,8 @@ const quickButtons = kinds => kinds.map(kind => ({ kind }));
 
 /**
  * The sidebar: open or closed (and what it shows then), its width, whether This PC is folded in it, and the
- * groups under its list (js/sidebargroups.js).
- * @typedef {{ open: boolean, width?: number, localFolded?: boolean, groups?: import('./sidebargrouprules.js').SidebarGroups }} SidebarState
+ * groups under its list (js/sidebargroups.js), and which windows are folded there (js/sidebarwindows.js).
+ * @typedef {{ open: boolean, width?: number, localFolded?: boolean, foldedWindows?: string[], groups?: import('./sidebargrouprules.js').SidebarGroups }} SidebarState
  */
 
 /**
@@ -371,6 +371,8 @@ export const EVENTS = Object.freeze({
   settings: 'settings',
   showTab: 'showTab',
   sidebar: 'sidebar',
+  /** A worktree's folder is about to be removed (its path): what shows it lets go of it. */
+  worktreeRemoving: 'worktreeRemoving',
   snippets: 'snippets',
   tab: 'tab',
   /** Another number of a terminal's background tasks run, or its agent's finish now waits for them (agentChanged). */

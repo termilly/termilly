@@ -3,7 +3,7 @@
 // do): dragged by its header it docks on any edge, or leaves. What it shows stays with its own module, which gives it
 // what it keeps (`stored`) and calls it to show, hide and draw.
 
-import { persist } from './store.js';
+import { persist, emit, EVENTS } from './store.js';
 import { wireDragOut, systemDrag, dockDrop, restoreFocus } from './panes.js';
 import { scheduleFit } from './terminals.js';
 import { byId, dockRight, isAcross, DOCK_AWAY, DOCK_SIDE, WORKSPACE_ID } from './dom.js';
@@ -226,7 +226,21 @@ class DockPanel {
     if (stored().open !== open) {
       stored().open = open;
       persist();
+      emit(EVENTS.sidebar); // its Windows group lists it while it's open
     }
+  }
+
+  /** Itself, not a workspace's page of it: opened, or its window to the front. */
+  showOwn() {
+    if (this.isDetached()) this.toFront();
+    else this.o.show();
+  }
+
+  /** Closes itself; a workspace's page of it stays. */
+  closeOwn() {
+    if (!this.lent) return this.hide();
+    this.setOpen(false);
+    this.o.panel.hidden = false;
   }
 
   /** Closes it, and its window if it's in one. */

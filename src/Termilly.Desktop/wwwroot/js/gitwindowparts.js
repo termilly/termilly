@@ -130,8 +130,8 @@ resizeByGrip(find(box, GRIP), els.sideEl, SIDE_MIN_PX, SIDE_MAX_PX);
 wireSplit(box, els.rightEl);
 onTitlePress(/** @type {HTMLElement} */ (box.firstElementChild), box);
 
-/** Git as it goes to a workspace: that workspace's repository. */
-const sent = () => ({ kind: TOOL.git });
+/** Git as it goes to a workspace: that workspace's repository, on the worktree shown if it's one of its own (gitwindow.js forWorkspace). */
+const sent = () => ({ kind: TOOL.git, ...(gw.repo && !gw.server ? { folder: gw.repo.root } : {}) });
 const toWorkspace = sendByDrag(TOOL.git, sent);
 const TITLE = '#gw-title';
 const head = /** @type {HTMLElement} */ (box.firstElementChild);

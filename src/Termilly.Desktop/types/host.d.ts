@@ -143,6 +143,10 @@ interface InterfaceSettings {
   workspaceSlider: boolean;
   /** How many closed agents the sidebar lists (). */
   recentlyClosedRows: number;
+  /** A workspace's own Git, To do and Notepad pages are listed under its terminals too, not only in the sidebar's Windows group (js/sidebarwindows.js). */
+  windowsUnderTerminals: boolean;
+  /** In the sidebar's Windows group, the workspace something belongs to stands after its name; off, on a line under it. */
+  windowPlaceInline: boolean;
   /** How the sidebar marks the terminal you're in (). */
   sidebarMark: string;
   /** How the sidebar marks the open workspace (). */
