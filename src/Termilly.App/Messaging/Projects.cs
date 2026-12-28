@@ -262,10 +262,11 @@ internal static partial class FromPage
 
     /// <summary>
     /// Merges a worktree's branch (its folder Path) into the local branch Into, as Kind says (SettingValues.MergeKind);
-    /// Message names a squashed commit. Stash: uncommitted changes in its way are stashed for it and put back after.
+    /// Message names a squashed commit. Stash: uncommitted changes in its way are stashed for it and put back after;
+    /// Commit: they are committed first, with this message.
     /// </summary>
     internal sealed record WorktreeMerge(string? RequestId = null, string? Repo = null, string? Path = null, string? Branch = null, string? Into = null,
-        string? Kind = null, string? Message = null, bool? Stash = null) : IPageMessage
+        string? Kind = null, string? Message = null, bool? Stash = null, string? Commit = null) : IPageMessage
     {
         public static string Type => "worktree:merge";
     }

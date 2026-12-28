@@ -6,7 +6,7 @@
 import { escapeHtml, ICONS } from './ui.js';
 import { thousands } from './util.js';
 import { CHEVRON_DOWN } from './popups.js';
-import { DONE, summary, stateWord, labelOf, count, DO } from './worktreedonerules.js';
+import { DONE, summary, stateWord, labelOf, behindLine, count, DO } from './worktreedonerules.js';
 import { ROUTE, KIND_WORD, rowOf, buttonOf, closeButtonOf, foldFiles, filesByFolder } from './worktreeroutes.js';
 
 /** @typedef {import('./worktreedonerules.js').Work} Work */
@@ -30,7 +30,7 @@ export const CARD = Object.freeze({
 });
 
 /** The card's own buttons, beside the ways'. */
-export const CARD_DO = Object.freeze({ go: 'go', goClose: 'go-close', allFiles: 'all-files', fewerFiles: 'fewer-files', lookAgain: 'look-again', openRepo: 'open-repo', stashMerge: 'stash-merge' });
+export const CARD_DO = Object.freeze({ go: 'go', goClose: 'go-close', allFiles: 'all-files', fewerFiles: 'fewer-files', lookAgain: 'look-again', openRepo: 'open-repo', stashMerge: 'stash-merge', commitMerge: 'commit-merge', updateMerge: 'update-merge', mergeAsIs: 'merge-as-is' });
 /** The fields that open a menu. */
 export const PICK = Object.freeze({ into: 'into', kind: 'kind', reviewer: 'reviewer', fixer: 'fixer' });
 
@@ -38,10 +38,30 @@ export const PICK = Object.freeze({ into: 'into', kind: 'kind', reviewer: 'revie
 /**
  * What the card is drawn from. route: the way picked; allFiles: Show all is open, with its filter and the folders
  * folded; into, kind: the merge's target and kind; behind: how far the base moved on, for Update the branch; reviewer:
- * the reviewer picked, in words.
- * @typedef {{ state: string, work: Work, branch: string, agent: string, acting: boolean, warn: string, behind?: string, failed?: string | null, inTheWay?: InTheWay | null,
+ * the reviewer picked, in words; asksUpdate: Merge was pressed and the base has moved on, so it asks what to do first.
+ * @typedef {{ state: string, work: Work, branch: string, agent: string, acting: boolean, warn: string, behind?: string, failed?: string | null, inTheWay?: InTheWay | null, asksUpdate?: boolean,
  *   routes: string[], route: string, allFiles: boolean, filter: string, folded: Set<string>, into: string, kind: string, reviewer: string }} CardView
  */
+
+/**
+ * A way on from a merge that stopped: what it does, and its button.
+ * @param {string} action
+ * @param {string} button
+ * @param {string} title
+ * @param {string} small
+ * @param {boolean} off
+ */
+const wayHtml = (action, button, title, small, off) => `<div class="cv-stop-way"><span class="cv-route-text"><span>${title}</span>`
+  + `<span class="cv-route-small">${small}</span></span><button class="btn small" ${CARD.action}="${action}"${off ? ' disabled' : ''}>${button}</button></div>`;
+
+/**
+ * Merge was pressed and the base has commits the branch doesn't: brought in first, or merged as it is.
+ * @param {Work} work
+ * @param {boolean} off
+ */
+const asksUpdateHtml = (work, off) => `<div class="cv-stop" role="alert"><div class="cv-stop-title">${escapeHtml(behindLine(work))}</div>`
+  + wayHtml(CARD_DO.updateMerge, 'Update and merge', 'Update the branch first', 'The new commits come into it, then it is merged.', off)
+  + `${wayHtml(CARD_DO.mergeAsIs, 'Merge', 'Merge without updating', 'The branch stays as the agent left it.', off)}</div>`;
 
 /**
  * A merge refused over uncommitted files in the repository's folder: why, the files, and each way on with its button.
@@ -51,12 +71,11 @@ export const PICK = Object.freeze({ into: 'into', kind: 'kind', reviewer: 'revie
  */
 function inTheWayHtml(why, { files, canStash }, off) {
   const { shown, more } = foldFiles(files.map(path => ({ path, added: 0, removed: 0 })));
-  const way = (/** @type {string} */ action, /** @type {string} */ title, /** @type {string} */ small) => `<div class="cv-stop-way"><span class="cv-route-text"><span>${title}</span>`
-    + `<span class="cv-route-small">${small}</span></span><button class="btn small" ${CARD.action}="${action}"${off ? ' disabled' : ''}>${action === CARD_DO.openRepo ? 'Open in Git' : 'Stash and merge'}</button></div>`;
   return `<div class="cv-stop" role="alert"><div class="cv-stop-title">Uncommitted changes are in the way</div><div class="cv-stop-why">${escapeHtml(why.trim())}</div>`
     + `<div class="cv-done-files">${shown.map(f => fileRow(f)).join('')}</div>${more ? `<div class="cv-stop-why">and ${count(more, 'more file')}</div>` : ''}`
-    + (canStash ? way(CARD_DO.stashMerge, 'Stash them for the merge', 'They are put back after it, still uncommitted.') : '')
-    + `${way(CARD_DO.openRepo, 'Commit them first', 'Then merge again.')}</div>`;
+    + wayHtml(CARD_DO.commitMerge, 'Commit and merge', 'Commit them for the merge', 'Only these files, in one commit.', off)
+    + (canStash ? wayHtml(CARD_DO.stashMerge, 'Stash and merge', 'Stash them for the merge', 'They are put back after it, still uncommitted.', off) : '')
+    + `${wayHtml(CARD_DO.openRepo, 'Open in Git', 'Commit them first', 'Then merge again.', off)}</div>`;
 }
 
 /**
@@ -200,7 +219,8 @@ export function askingHtml(v) {
   // A merge that would conflict: Resolve in Git starts it in the worktree, for the Git window's resolver.
   const resolve = v.state === DONE.conflicts ? link(DO.resolve) : '';
   const warn = v.warn ? `<div class="cv-done-warn"><span>${escapeHtml(v.warn)}</span>${resolve}</div>` : '';
-  const behind = v.behind ? `<div class="cv-done-behind">${escapeHtml(v.behind)}${link(DO.updateBranch)}</div>` : '';
+  const asks = v.asksUpdate ? asksUpdateHtml(v.work, v.acting) : '';
+  const behind = v.behind && !asks ? `<div class="cv-done-behind">${escapeHtml(v.behind)}${link(DO.updateBranch)}</div>` : '';
   const routes = v.routes.length ? `<div class="cv-done-ask">Where does the work go?</div><div class="cv-routes">${v.routes.map(r => routeHtml(v, r)).join('')}</div>` : '';
-  return `<div class="cv-done ${v.state}">${top}${files}${warn}${behind}${routes}${failedHtml(v.failed, v.inTheWay, v.acting)}${buttonsHtml(v)}</div>`;
+  return `<div class="cv-done ${v.state}">${top}${files}${warn}${behind}${routes}${asks}${failedHtml(v.failed, v.inTheWay, v.acting)}${buttonsHtml(v)}</div>`;
 }

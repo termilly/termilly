@@ -767,7 +767,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ image?: string|null, x?: number, y?: number, width?: number, height?: number }} Page_windowDragPicture */
 /** @typedef {{ requestId?: string|null, repo?: string|null, branch?: string|null, into?: string|null }} Page_worktreeCommits */
 /** @typedef {{ requestId?: string|null, folder?: string|null, branch?: string|null, base?: string|null, changesFrom?: string|null }} Page_worktreeCreate */
-/** @typedef {{ requestId?: string|null, repo?: string|null, path?: string|null, branch?: string|null, into?: string|null, kind?: string|null, message?: string|null, stash?: boolean|null }} Page_worktreeMerge */
+/** @typedef {{ requestId?: string|null, repo?: string|null, path?: string|null, branch?: string|null, into?: string|null, kind?: string|null, message?: string|null, stash?: boolean|null, commit?: string|null }} Page_worktreeMerge */
 /** @typedef {{ requestId?: string|null, repo?: string|null, branch?: string|null }} Page_worktreePullBase */
 /** @typedef {{ requestId?: string|null, repo?: string|null, branch?: string|null, from?: string|null, onto?: string|null, head?: string|null }} Page_worktreePushOnto */
 /** @typedef {{ requestId?: string|null, repo?: string|null, path?: string|null, branch?: string|null, deleteBranch?: boolean, force?: boolean, branchMerged?: boolean }} Page_worktreeRemove */

@@ -27,12 +27,20 @@ let pull = null;
 let uncommitted = false;
 /** The merges asked for. @type {any[]} */
 const mergesAsked = [];
+/** The branches brought up to date, by what came in; whether the next one conflicts. @type {any[]} */
+const updatesAsked = [];
+let conflicting = false;
 
 /** Answers what the page asked the host, until it asks nothing more. */
 async function settled() {
   for (let i = 0; i < 40; i++) {
     for (const m of sentToHost.splice(0)) {
       if (m.type === PAGE.worktreeMerge) mergesAsked.push(m);
+      if (m.type === PAGE.worktreeUpdate) {
+        updatesAsked.push(m.into);
+        receiveFromHost({ type: HOST.worktreeReply, requestId: m.requestId, ok: true, updated: !conflicting });
+        continue;
+      }
       if (!m.requestId) continue;
       const said = m.type === PAGE.worktreeWork ? git[m.path] : undefined;
       const ok = typeof said === 'object';
@@ -290,6 +298,72 @@ test('Stash and merge asks for the same merge again, stashing what was in its wa
   await click('stash-merge');
   assert.deepEqual(mergesAsked.map(m => [m.into, m.stash]), [['main', false], ['main', true]]);
   assert.doesNotMatch(doneHtml(tab), /cv-stop/);
+  close(tab);
+});
+
+test('Commit and merge asks for the same merge again, committing what was in its way', async () => {
+  git['/u3'] = branch();
+  const { tab, click } = open('u3', worktree('u3'));
+  await turn(tab);
+  uncommitted = true;
+  mergesAsked.length = 0;
+  await click('go');
+  uncommitted = false;
+  await click('commit-merge');
+  assert.deepEqual(mergesAsked.map(m => [m.into, m.stash, m.commit ?? null]), [['main', false, null], ['main', false, 'Changes before merging worker/x']]);
+  assert.doesNotMatch(doneHtml(tab), /cv-stop/);
+  close(tab);
+});
+
+/** A card whose base moved on after it was drawn, with Merge pressed. @param {string} id @param {object} [extra] */
+async function movedOn(id, extra = {}) {
+  git[`/${id}`] = branch();
+  const { tab, click } = open(id, worktree(id));
+  await turn(tab);
+  git[`/${id}`] = branch({ behind: 2, ...extra });
+  mergesAsked.length = 0;
+  updatesAsked.length = 0;
+  await click('go');
+  return { tab, click };
+}
+
+test('Merge asks first when the base has moved on: updated, then merged', async () => {
+  const { tab, click } = await movedOn('b1');
+  assert.equal(mergesAsked.length, 0);
+  assert.match(doneHtml(tab), /main has 2 new commits/);
+  assert.match(doneHtml(tab), /data-done="update-merge"/);
+  await click('update-merge');
+  assert.deepEqual([updatesAsked, mergesAsked.map(m => m.into)], [['main'], ['main']]);
+  assert.doesNotMatch(doneHtml(tab), /update-merge/);
+  close(tab);
+});
+
+test('a base that moved on can be merged into as it is', async () => {
+  const { tab, click } = await movedOn('b2');
+  await click('merge-as-is');
+  assert.deepEqual([updatesAsked, mergesAsked.map(m => m.into)], [[], ['main']]);
+  close(tab);
+});
+
+test('an update that conflicts merges nothing', async () => {
+  const { tab, click } = await movedOn('b3');
+  conflicting = true;
+  await click('update-merge');
+  conflicting = false;
+  assert.deepEqual([updatesAsked, mergesAsked], [['main'], []]);
+  close(tab);
+});
+
+test('a rebase, which updates the branch itself, does not ask, nor does a base that conflicts by now', async () => {
+  state.settings.agents.mergeKind = 'rebase';
+  const rebased = await movedOn('b4');
+  state.settings.agents.mergeKind = 'merge';
+  assert.equal(mergesAsked.length, 1);
+  close(rebased.tab);
+  const { tab } = await movedOn('b5', { conflicts: ['a.txt'] });
+  assert.equal(mergesAsked.length, 0);
+  assert.doesNotMatch(doneHtml(tab), /update-merge/);
+  assert.match(doneHtml(tab), /would conflict with main/);
   close(tab);
 });
 
