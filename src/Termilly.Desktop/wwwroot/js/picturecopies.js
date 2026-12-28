@@ -68,10 +68,11 @@ export class PictureCopies {
     for (const c of this.#coming) c.copy = null;
   }
 
-  /** The copy of a picture in the line, to show; null without one, or when it's from before `since` (as `of`). @param {number} number @param {number} since */
+  /** The copy of a picture in the line, to show; null without one, when it's from before `since` (as `of`), or while others pasted with it are awaited, as it may be of one of those. @param {number} number @param {number} since */
   copyOf(number, since) {
     const kept = this.#kept.get(number);
-    return kept && kept.at > since ? kept.copy : null;
+    const unsure = !!kept?.batch && this.#coming.some(c => c.batch === kept.batch);
+    return kept && !unsure && kept.at > since ? kept.copy : null;
   }
 
   /** Whether a picture asked for may still show in the line. */

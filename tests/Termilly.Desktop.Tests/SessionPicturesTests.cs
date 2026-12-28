@@ -74,6 +74,10 @@ public sealed class SessionPicturesTests : IDisposable
     }
 
     [Fact]
+    public async Task A_codex_prompt_whose_pictures_cant_be_read_never_gets_those_of_the_one_before() =>
+        Assert.Equal([null], await Pictures(k => new CodexPictures(k), "m1", Codex[0], Codex[1], Codex[3]));
+
+    [Fact]
     public async Task Copilots_pictures_are_found_by_their_asset_also_when_sent_again_and_a_missing_one_leaves_its_place()
     {
         Assert.Equal([new SessionPicture("image/png", "QUJD")], await Pictures(k => new CopilotPictures(k), "m1", Copilot));

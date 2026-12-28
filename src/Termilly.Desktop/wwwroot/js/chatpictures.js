@@ -12,8 +12,12 @@ import { previewPicture } from './picturepreview.js';
 
 /** Asked for this far before they come into sight. */
 const AHEAD = '300px';
+/** One that couldn't be had (a server or computer out of reach) is asked for again after this long. */
+const AGAIN_MS = 30_000;
+/** Past this many kept in a chat, those of lines it no longer shows go. */
+const MOST_KEPT = 100;
 
-/** Each chat's small pictures, by their line and place in it; null for one that can't be had. @type {WeakMap<Tab, Map<string, string | null>>} */
+/** Each chat's small pictures, by their line and place in it; url: null for one that couldn't be had. @type {WeakMap<Tab, Map<string, { url: string | null, at: number }>>} */
 const known = new WeakMap();
 /** Those on their way. @type {WeakMap<Tab, Set<string>>} */
 const asked = new WeakMap();
@@ -31,11 +35,24 @@ function of(all, tab, make) {
 }
 
 /**
- * The small picture of a chat's line; null for one that can't be had, undefined until it's here.
+ * The small picture of a chat's line; null for one that couldn't be had just now, undefined for one to ask for.
  * @param {Tab} tab
  * @returns {(key: string, index: number) => string | null | undefined}
  */
-export const chatPictures = tab => (key, index) => known.get(tab)?.get(idOf(key, index));
+export const chatPictures = tab => (key, index) => {
+  const had = known.get(tab)?.get(idOf(key, index));
+  return had && (had.url || Date.now() - had.at < AGAIN_MS) ? had.url : undefined;
+};
+
+/** Lets go of the pictures of lines a feed no longer shows, once many are kept. @param {Map<string, unknown>} kept @param {HTMLElement} feed */
+function letGo(kept, feed) {
+  if (kept.size <= MOST_KEPT) return;
+  const shown = new Set([...feed.getElementsByClassName(SHOT)].map(el => {
+    const { key, index } = placeOf(el);
+    return idOf(key, index);
+  }));
+  for (const id of [...kept.keys()]) if (!shown.has(id)) kept.delete(id);
+}
 
 /**
  * One picture, whole; null when it can't be had.
@@ -57,15 +74,18 @@ function placeOf(el) {
   return { key: line, index: Number(shot) };
 }
 
-/** @param {Tab} tab @param {Element} el @param {() => void} drawAgain */
-async function bring(tab, el, drawAgain) {
+/** @param {Tab} tab @param {HTMLElement} feed @param {Element} el @param {() => void} drawAgain */
+async function bring(tab, feed, el, drawAgain) {
   const { key, index } = placeOf(el);
   const id = idOf(key, index);
   const coming = of(asked, tab, () => new Set());
   if (coming.has(id)) return;
   coming.add(id);
   try {
-    of(known, tab, () => new Map()).set(id, await makeThumbnail(await read(tab, key, index)));
+    const url = await makeThumbnail(await read(tab, key, index));
+    const kept = of(known, tab, () => new Map());
+    kept.set(id, { url, at: Date.now() });
+    letGo(kept, feed);
   } finally {
     coming.delete(id);
   }
@@ -90,7 +110,7 @@ export function watchPictures(tab, feed, drawAgain) {
       for (const { isIntersecting, target } of entries) {
         if (!isIntersecting) continue;
         sight.unobserve(target);
-        void bring(tab, target, drawAgain);
+        void bring(tab, feed, target, drawAgain);
       }
     }, { root: feed, rootMargin: AHEAD });
     watch = { view, sight };

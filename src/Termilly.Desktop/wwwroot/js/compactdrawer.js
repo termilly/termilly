@@ -8,7 +8,7 @@ import { readMenu, isRule } from './compactcard.js';
 import { AGENT_STATE } from './constants.js';
 import { chatAgent, chatKind } from './chatagent.js';
 import { agentKind } from './agentkinds.js';
-import { numberedPictures, onlyPictures, picturesOf } from './pictureline.js';
+import { lineWithPictures, onlyPictures, picturesOf } from './pictureline.js';
 import { bottomFrame } from './framedpanel.js';
 
 /** A picture at the start of the input line, as both agents show one. */
@@ -302,7 +302,7 @@ function readInput(term) {
     lines.pop();
     blankAfter++;
   }
-  const screen = numberedPictures(joinRows(lines, term.cols - mark));
+  const screen = lineWithPictures(term, joinRows(lines, term.cols - mark));
   return screen.trim() ? { screen, lines, blankAfter } : null;
 }
 

@@ -203,8 +203,10 @@ async function pastePicture(h, copy) {
     return copies.came(expected);
   }, PASTE_WITHIN_MS);
   expected.waiting = false;
+  if (!came) copies.missed(expected);
+  // Which picture has which number is known better now.
+  showPictures(h.el, picturesOf(h.line() ?? ''));
   if (came) return;
-  copies.missed(expected);
   note(h, NONE_CAME);
 }
 
@@ -242,6 +244,7 @@ async function removePicture(h, picture) {
     return;
   }
   pictureCopies(h.el).removed(picture, h.renumbers());
+  showPictures(h.el); // the ones left have their copies under their new numbers
   h.input.value = withoutPicture(h.input.value, picture, h.renumbers());
   h.input.dispatchEvent(new Event('input')); // the box fits its text
 }

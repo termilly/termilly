@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-const { numberedPictures, picturesOf, onlyPictures, wordsOf, takenWords, clearWordsKeys, removeKeys, sendParts, withoutPicture, KEYS } =
+const { numberedPictures, wirePictureNames, lineWithPictures, picturesOf, onlyPictures, wordsOf, takenWords, clearWordsKeys, removeKeys, sendParts, withoutPicture, KEYS } =
   await import('../../src/Termilly.Desktop/wwwroot/js/pictureline.js');
 
 const { left: L, right: R, backspace: B } = KEYS;
@@ -86,4 +86,14 @@ test('Copilot names its pictures by file: they are numbered by their place, and 
   assert.equal(line, '[Image #1]what is [Image #2] and [Image #3]');
   assert.equal(numberedPictures('[image: \ncopilot-image-9bf015.png] hi'), '[Image #1] hi', 'broken by a narrow terminal');
   assert.equal(numberedPictures('[Image #4] see [image: of a cat] [file: notes.pdf]'), '[Image #4] see [image: of a cat] [file: notes.pdf]');
+});
+
+test('only the line of an agent that names its pictures by file is numbered: in another’s the words are the user’s', () => {
+  const [copilot, claude] = [{}, {}];
+  let runs = true;
+  wirePictureNames(copilot, () => runs);
+  assert.equal(lineWithPictures(copilot, '[image: a.png] hi'), '[Image #1] hi');
+  assert.equal(lineWithPictures(claude, 'Explain [image: a.png]'), 'Explain [image: a.png]');
+  runs = false;
+  assert.equal(lineWithPictures(copilot, '[image: a.png] hi'), '[image: a.png] hi');
 });

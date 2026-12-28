@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 await import('./domstub.mjs');
 const { wirePictures, pictureCopies, showPictures } = await import('../../src/Termilly.Desktop/wwwroot/js/compactpictures.js');
 
+const { PictureCopies } = await import('../../src/Termilly.Desktop/wwwroot/js/picturecopies.js');
 const { makeThumbnail } = await import('../../src/Termilly.Desktop/wwwroot/js/thumbnail.js');
 
 /** Pictures that load at a size, and a canvas that draws them. */
@@ -16,7 +17,7 @@ function makeImages(naturalWidth, naturalHeight) {
 
 const listenersOf = () => {
   const on = {};
-  return { on, addEventListener: (type, fn) => { on[type] = fn; } };
+  return { on, addEventListener: (type, fn) => { on[type] = fn; }, querySelector: () => null };
 };
 
 test('Ctrl+V with a picture asks the agent for it as soon as the paste is done with the clipboard, with no wait on top', t => {
@@ -117,4 +118,42 @@ test('a picture with a copy can be opened, one pasted in the terminal shows as a
   // Its number may be another picture's by now: no preview of the wrong one.
   showPictures(el, [2], Date.now() + 1000);
   assert.doesNotMatch(row.innerHTML, /<img/);
+});
+
+test('of two pictures pasted together none is shown until both came: the first to come may be either', () => {
+  const copies = new PictureCopies(() => 5);
+  const [a, b] = [new Blob(['a']), new Blob(['b'])];
+  copies.expect(a, []);
+  const second = copies.expect(b, []);
+  copies.settle([1]);
+  assert.equal(copies.copyOf(1, 0), null);
+  copies.settle([1, 2]);
+  assert.equal(copies.came(second), true);
+  assert.equal(copies.copyOf(1, 0), a);
+  assert.equal(copies.copyOf(2, 0), b);
+});
+
+test('once a picture is removed, the one left shows its own picture under its new number', async () => {
+  const row = { innerHTML: '', hidden: true, classList: { toggle() {} } };
+  const input = { ...listenersOf(), value: '', focus() {}, dispatchEvent() {} };
+  const el = { ...listenersOf(), querySelector: () => row, ownerDocument: { activeElement: null, body: {} } };
+  const [a, b] = [new Blob(['a']), new Blob(['b'])];
+  pictureCopies(el).keep(1, a);
+  pictureCopies(el).keep(2, b);
+  makeImages(256, 192);
+  let n = 0;
+  globalThis.document.createElement = () => { const name = `data:${++n}`; return { getContext: () => ({ drawImage() {} }), toDataURL: () => name }; };
+  await makeThumbnail(a);
+  await makeThumbnail(b);
+  let line = '[Image #1][Image #2]';
+  let wrote = () => {};
+  const term = { onWriteParsed: fn => { wrote = fn; return { dispose() {} }; } };
+  wirePictures({ el, input, term: () => term, line: () => line, row: () => line, lineShown: () => true,
+    canSend: () => true, type: () => { line = '[Image #1]'; }, renumbers: () => true, elsewhere: () => false });
+  el.on.click({ target: { closest: () => ({ dataset: { n: '1' } }) } });
+  await Promise.resolve();
+  wrote();
+  await new Promise(r => setImmediate(r));
+  assert.match(row.innerHTML, /src="data:2"/);
+  assert.doesNotMatch(row.innerHTML, /src="data:1"/);
 });

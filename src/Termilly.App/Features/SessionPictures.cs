@@ -36,6 +36,12 @@ internal interface IPictureSearch
 
     /// <summary>The prompt's pictures, in its order (null for one that can't be shown); null until its line was read.</summary>
     IReadOnlyList<SessionPicture?>? Found { get; }
+
+    /// <summary>
+    /// Whether the file is to be read once more: the prompt was found, and only now is it known which of the pictures
+    /// written before it are its own (keeping them all meanwhile could take gigabytes).
+    /// </summary>
+    bool ReadsAgain => false;
 }
 
 /// <summary>What the searches share.</summary>
@@ -86,6 +92,7 @@ internal sealed class CodexPictures(string key) : IPictureSearch
     private const string Item = "item";
     private const string ItemId = "id";
     private static readonly byte[] SentMark = "\"input_image\""u8.ToArray();
+    private static readonly byte[] PromptMark = "\"UserMessage\""u8.ToArray();
     private readonly byte[] _key = Encoding.UTF8.GetBytes(key);
     /// <summary>The pictures of the last message to the model from the user.</summary>
     private List<SessionPicture?> _sent = [];
@@ -97,6 +104,11 @@ internal sealed class CodexPictures(string key) : IPictureSearch
     public void Read(ReadOnlySpan<byte> line)
     {
         var sent = line.IndexOf(SentMark) >= 0;
+        if (Found is null && line.IndexOf(PromptMark) >= 0 && line.IndexOf(_key) < 0)
+        {
+            _sent = []; // they were that prompt's: the next one's may be missing (a line too long to read)
+            return;
+        }
         if (Found is not null || (!sent && line.IndexOf(_key) < 0) || CompactJson.Parse(line)?[Payload] is not JsonObject payload)
         {
             return;
@@ -120,27 +132,31 @@ internal sealed class CopilotPictures(string key) : IPictureSearch
     private const string Data = "data";
     private static readonly byte[] AssetMark = "\"type\":\"session.binary_asset\""u8.ToArray();
     private readonly byte[] _key = Encoding.UTF8.GetBytes(key);
+    /// <summary>The pictures the prompt names, once it was read; then each as it's found.</summary>
+    private List<string?>? _named;
     private readonly Dictionary<string, SessionPicture?> _assets = new(StringComparer.Ordinal);
 
-    public IReadOnlyList<SessionPicture?>? Found { get; private set; }
+    public IReadOnlyList<SessionPicture?>? Found => _named?.Select(id => id is null ? null : _assets.GetValueOrDefault(id)).ToList();
+
+    public bool ReadsAgain => _named is { Count: > 0 } && _assets.Count == 0;
 
     public static IEnumerable<JsonObject> In(JsonNode? attachments) =>
         (attachments as JsonArray)?.OfType<JsonObject>().Where(a => a[MimeType].AsText() is { } type && BackgroundPictures.Types.Values.Contains(type)) ?? [];
 
     public void Read(ReadOnlySpan<byte> line)
     {
-        var asset = line.IndexOf(AssetMark) >= 0;
-        if (Found is not null || (!asset && line.IndexOf(_key) < 0) || CompactJson.Parse(line)?[Data] is not JsonObject data)
+        // The prompt first, then the pictures it names, read again from the start.
+        if (line.IndexOf(_named is null ? _key : AssetMark) < 0 || CompactJson.Parse(line)?[Data] is not JsonObject data)
         {
             return;
         }
-        if (asset && data[AssetId].AsText() is { } id)
+        if (_named is null)
+        {
+            _named = data["messageId"].AsText() == key ? In(data["attachments"]).Select(a => a[AssetId].AsText()).ToList() : null;
+        }
+        else if (data[AssetId].AsText() is { } id && _named.Contains(id))
         {
             _assets[id] = SessionPicture.Of(data[MimeType].AsText(), data[Data].AsText());
-        }
-        else if (data["messageId"].AsText() == key)
-        {
-            Found = In(data["attachments"]).Select(a => a[AssetId].AsText() is { } sent ? _assets.GetValueOrDefault(sent) : null).ToList();
         }
     }
 }

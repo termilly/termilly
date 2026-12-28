@@ -5,6 +5,7 @@
 import { on, runningAgent, EVENTS } from './store.js';
 import { agentKind, agentOfCommand } from './agentkinds.js';
 import { wireAgentFills } from './agentfills.js';
+import { wirePictureNames } from './pictureline.js';
 
 /** The sequences that set the terminal's text and background colour (OSC 10 and 11), and those that give the theme's back. */
 const OSC_FOREGROUND = 10;
@@ -42,6 +43,7 @@ export function wireAgentColors(tab, term) {
   term.parser.registerOscHandler(OSC_FOREGROUND, asked);
   term.parser.registerOscHandler(OSC_BACKGROUND, asked);
   wireAgentFills(term, () => agentIn(tab)?.fills ?? []);
+  wirePictureNames(term, () => !!agentIn(tab)?.namesPictures);
 }
 
 // A shell that didn't say the agent was started: it may have set its colours before the host saw it there. Where the shell said,

@@ -35,12 +35,18 @@ internal sealed class CompactFileSource(Func<string, string?> find, Func<ICompac
             return null;
         }
         var search = pictures(key);
-        new TranscriptTail(path, MaxLine).Read(line =>
+        ReadAll(path, search);
+        if (search.ReadsAgain)
         {
-            search.Read(line);
-            return false;
-        });
+            ReadAll(path, search);
+        }
         return search.Found;
+    });
+
+    private static void ReadAll(string path, IPictureSearch search) => new TranscriptTail(path, MaxLine).Read(line =>
+    {
+        search.Read(line);
+        return false;
     });
 
     private sealed class CompactFile(TranscriptTail tail, ICompactReader reader) : ICompactSession

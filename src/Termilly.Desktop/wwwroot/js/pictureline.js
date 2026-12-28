@@ -64,6 +64,19 @@ export function numberedPictures(line) {
   return line.replace(NAMED_PICTURE, () => markOf(++n));
 }
 
+/** Whether the agent in a terminal now names its pictures by file. @type {WeakMap<object, () => boolean>} */
+const naming = new WeakMap();
+
+/**
+ * Says how a terminal's agent names its pictures: only Copilot's line has them by file, in another's such words are the user's.
+ * @param {object} term xterm's Terminal
+ * @param {() => boolean} byFile asked each time its line is read
+ */
+export const wirePictureNames = (term, byFile) => void naming.set(term, byFile);
+
+/** A terminal's input line with its agent's pictures as "[Image #N]". @param {object} term @param {string} line */
+export const lineWithPictures = (term, line) => (naming.get(term)?.() ? numberedPictures(line) : line);
+
 /**
  * Whether the line holds pictures and nothing else but spaces (Codex puts one after each).
  * @param {string} line
