@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { startApp } from './harness.mjs';
 import { until } from './process.mjs';
 
-test('an empty chat switches Claude to Codex and back in the same shell', async () => {
+test('an empty chat switches agents in the same shell and keeps progress through the first prompt', async () => {
   const prompt = input => ({ prompt: { lines: ['─'.repeat(50)], input, picks: [], exitCommand: '/exit', timeoutMs: 120_000 } });
   const app = await startApp({ name: 'handover', openIn: 'minimal', env: { TERMILLY_HOST_PIPE: 'termilly-host-' + randomUUID() },
     agents: { claude: prompt('❯ '), codex: prompt('› ') } });
@@ -43,6 +43,37 @@ test('an empty chat switches Claude to Codex and back in the same shell', async 
         (await t.import('handover.js')).handOver(state.tabs.get(id), { agent, model: '', effort: '' });
       }, { id, agent: agent === 'claude' ? 'codex' : 'claude' });
     }
+    await app.eval(async (t, id) => {
+      const tab = (await t.import('store.js')).state.tabs.get(id);
+      const { handOver, handOverOf } = await t.import('handover.js');
+      tab.view.body.querySelector('.cv-input').value = 'Read the files';
+      handOver(tab, { agent: 'codex', model: '', effort: '' });
+      const check = () => {
+        const h = handOverOf(tab);
+        if (!h || h.problem) return;
+        if (tab.compact.drawer || tab.compact.el.hidden) tab.view.body.dataset.uncovered = h.step;
+        globalThis.requestAnimationFrame(check);
+      };
+      check();
+    }, id);
+    await until(() => app.eval(async (t, id) => {
+      const tab = (await t.import('store.js')).state.tabs.get(id);
+      return tab.view.body.querySelector('.hb-balloon')?.textContent.includes('Codex is working');
+    }, id), { description: 'working step in the balloon' });
+    const result = await app.eval(async (t, id) => {
+      const { state, agentChanged } = await t.import('store.js');
+      const tab = state.tabs.get(id);
+      const body = tab.view.body;
+      const balloon = body.querySelector('.hb-balloon');
+      const seen = { uncovered: body.dataset.uncovered ?? null, count: balloon.querySelector('.hb-count').textContent,
+        cancel: !!balloon.querySelector('button'), duplicate: !!body.querySelector('.cv-working'), ids: [...state.tabs.keys()] };
+      tab.agent = { kind: 'codex', source: 'hooks', state: 'done', hadTurn: true };
+      agentChanged(tab);
+      return seen;
+    }, id);
+    assert.deepEqual(result, { uncovered: null, count: '3 of 3', cancel: false, duplicate: false, ids });
+    await until(() => app.eval(async (t, id) => !(await t.import('store.js')).state.tabs.get(id).view.body.querySelector('.hb-balloon'), id),
+      { description: 'progress closes after the first turn' });
     failed = false;
   } finally { await app.stop({ failed }); }
 });

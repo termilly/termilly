@@ -58,7 +58,8 @@ function agentStartOf(tab, session, kind, folder, hibernated) {
   const local = localFolder(folder ?? lastFolderOf(tab));
   const command = session ? resumeAgentCommand(session, kind) : null;
   if (!command || hibernated || tab.setAside || tab.virtual || isSsh(tab) || !term || !local) return null;
-  return { profile: tab.profile, folder: local, env: tab.env ?? null, command, cols: term.cols, rows: term.rows, ...colorsOf(term) };
+  const { env } = tab.handing ?? tab.handoverRecovery ?? tab;
+  return { profile: tab.profile, folder: local, env: env ?? null, command, cols: term.cols, rows: term.rows, ...colorsOf(term) };
 }
 
 /** @type {string[]} */

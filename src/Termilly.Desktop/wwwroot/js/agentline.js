@@ -5,7 +5,7 @@
 
 import { PAGE } from './protocol.js';
 import { send } from './host.js';
-import { state, tabsOf, wsById, tabTitle, GROUPS } from './store.js';
+import { state, tabsOf, wsById, tabTitle, handoverProgress, GROUPS } from './store.js';
 import { confirmDialog } from './dialogs.js';
 import { updateSettings } from './preferences.js';
 import { AGENT_STATE, HOOK_EVENT, SETTING_VALUES } from './constants.js';
@@ -102,6 +102,7 @@ export const fileLine = line => line.replace(FILE_LINE, '$1 ');
  * @param {Tab} tab
  */
 export function showsLine(tab) {
+  if (handoverProgress(tab)) return false;
   return (state.settings.agents.line ?? agentLine.default) !== agentLine.off && !!tab.agent?.line;
 }
 

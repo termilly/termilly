@@ -17,8 +17,8 @@ export const HAD_TURN = new Set([AGENT_STATE.working, AGENT_STATE.needsInput, AG
  * @param {Tab} tab
  * @returns {KeptAgentSession | null}
  */
-function handedSessionOf(tab) {
-  const talk = tab.handing?.talk;
+function handedSessionOf(tab, saving = false) {
+  const talk = tab.handing?.talk ?? (saving ? tab.handoverRecovery?.talk : null);
   return talk ? { agentSession: talk.session, agentKind: talk.agent, agentFolder: talk.folder } : null;
 }
 
@@ -58,7 +58,7 @@ export function startsUnused(before, report) {
  * What a restart brings back of a terminal's agent session: none for a new one that never had a turn.
  * @param {Tab} tab
  */
-export const restartAgentSessionOf = tab => (!tab.handing?.talk && tab.agent?.session && tab.agent.unused ? null : agentSessionOf(tab));
+export const restartAgentSessionOf = tab => handedSessionOf(tab, true) ?? (tab.agent?.session && tab.agent.unused ? null : agentSessionOf(tab));
 
 /**
  * What a closing terminal keeps of its agent's session: none for a new agent that never had a turn, as there's no
@@ -66,7 +66,9 @@ export const restartAgentSessionOf = tab => (!tab.handing?.talk && tab.agent?.se
  * @param {Tab} tab
  */
 export function closedAgentSessionOf(tab) {
-  if (!tab.handing?.talk && tab.agent?.session && !tab.agent.hadTurn && tab.agent.session !== tab.resumedSession) return null;
+  const previous = handedSessionOf(tab, true);
+  if (previous) return previous;
+  if (tab.agent?.session && !tab.agent.hadTurn && tab.agent.session !== tab.resumedSession) return null;
   return agentSessionOf(tab);
 }
 

@@ -173,6 +173,8 @@ const publish = debounce(() => {
 }, SEND_AFTER_MS);
 
 for (const event of [EVENTS.agent, EVENTS.handOver, EVENTS.tab, EVENTS.tabClosed, EVENTS.workspaces, EVENTS.machines, EVENTS.settings, EVENTS.profiles, EVENTS.clips, EVENTS.inbox, EVENTS.todo, EVENTS.schedules]) on(event, publish);
+// The host may uncover a setup screen without an agent report.
+on(EVENTS.chatDrawn, tab => { if (tab?.handing) publish(); });
 // Windows switched light and dark: the "system" theme is the other one now.
 onSystemThemeChange(publish);
 // A terminal resized on the PC: the phones draw it at its new size.

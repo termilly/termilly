@@ -21,8 +21,9 @@ for (const name of ['Terminal', 'FitAddon', 'ImageAddon', 'SearchAddon', 'Serial
 };
 
 const js = '../../src/Termilly.Desktop/wwwroot/js/';
-const { state, tabTitle, agentChanged, runningAgent } = await import(`${js}store.js`);
+const { state, tabTitle, agentChanged, runningAgent, saveNow } = await import(`${js}store.js`);
 const { receiveFromHost } = await import(`${js}host.js`);
+const { listActivityOf } = await import(`${js}listactivity.js`);
 const { handOver, handOverOf, callOff, isHandingOver } = await import(`${js}handover.js`);
 const { chatForComputers } = await import(`${js}phonechat.js`);
 const { chatKind, chatSession } = await import(`${js}chatagent.js`);
@@ -187,6 +188,8 @@ test('it goes on until the new agent answers, with the chat already its own', as
   assert.equal(handOverOf(tab)?.step, STEP.working);
   assert.equal(tab.handing, null, 'the work is the new agent’s: a restart brings that one back');
   assert.equal(tab.takingOver, true);
+  assert.equal(listActivityOf(tab), null);
+  assert.equal(tab.agent.state, 'working');
   receiveFromHost({ type: 'compact:lines', id: tab.id, session: NEXT, reset: true, lines: [{ key: 'b', kind: 'prompt', text: 'Handed over', done: true }] });
   await pass(1000);
   assert.ok(handOverOf(tab), 'what it was given is no answer');
@@ -195,6 +198,16 @@ test('it goes on until the new agent answers, with the chat already its own', as
   await pass(STEP_MS);
   assert.equal(handOverOf(tab), null);
   assert.equal(tab.takingOver, false);
+  assert.ok(listActivityOf(tab), 'activity returns after the first reply');
+});
+
+test('the workspace omits handoff activity but still shows requests for input', () => {
+  const switching = { ...tab, handing: { here: 'claude', to: 'codex' }, busy: 'codex', agent: null };
+  assert.equal(listActivityOf(switching), null);
+  for (const state of ['working', 'done', 'error']) {
+    assert.equal(listActivityOf({ ...switching, agent: { kind: 'codex', state } }), null);
+  }
+  assert.ok(listActivityOf({ ...switching, agent: { kind: 'codex', state: 'needs-input' } }));
 });
 
 test('the line counts only the steps that are over', () => {
@@ -229,14 +242,45 @@ test('an agent slow to say its turn began is still waited for, but not for ever'
   assert.equal(handOverOf(tab), null);
 });
 
+test('a late session report moves restart and reopen from the prior conversation to the new one', async () => {
+  codexReports = false;
+  tab.compactView = 'compact';
+  handOver(tab, codex);
+  await pass(60_000, () => handOverOf(tab)?.step === STEP.working);
+  assert.equal(tab.handing, null);
+  assert.equal(restartAgentSessionOf(tab)?.agentSession, SESSION);
+  assert.equal(closedAgentSessionOf(tab)?.agentSession, SESSION);
+  assert.equal(agentSessionOf(tab), null);
+  saveNow();
+  const saved = sentToHost.at(-1)?.state.tabs[0];
+  assert.equal(saved.env?.TERMILLY_HANDED, undefined);
+  assert.equal(saved.handed, undefined);
+  tab.agent = { ...tab.agent, session: NEXT, unused: true };
+  agentChanged(tab);
+  await pass(35_000);
+  assert.equal(restartAgentSessionOf(tab)?.agentSession, SESSION);
+  tab.agent = { ...tab.agent, state: 'working', hadTurn: true, unused: false };
+  agentChanged(tab);
+  assert.equal(restartAgentSessionOf(tab)?.agentSession, NEXT);
+  assert.equal(closedAgentSessionOf(tab)?.agentSession, NEXT);
+  assert.equal(tab.handed.session, NEXT);
+  saveNow();
+  const resumed = sentToHost.at(-1)?.state.tabs[0];
+  assert.equal(resumed.env.TERMILLY_HANDED, '1');
+  assert.equal(resumed.handed.session, NEXT);
+});
+
 test('a paired computer keeps the chat while the agent changes', async () => {
   state.settings.phone = { sharePrompts: true };
   codexStarts = false;
   handOver(tab, codex);
   await pass(60_000, () => !runningAgent(tab));
-  assert.deepEqual(chatForComputers(tab), { kind: 'claude', session: SESSION, report: null });
+  const previous = { kind: 'claude', session: SESSION, report: null, handingTo: 'codex', covered: true };
+  assert.deepEqual(chatForComputers(tab), previous);
   tab.interactive = 'codex';
-  assert.deepEqual(chatForComputers(tab), { kind: 'claude', session: SESSION, report: null });
+  assert.deepEqual(chatForComputers(tab), previous);
+  tab.compact = { drawer: true };
+  assert.deepEqual(chatForComputers(tab), { ...previous, covered: false });
 });
 
 test('a paired view inherits only known sessions of this chat, until it is cleared', async () => {
