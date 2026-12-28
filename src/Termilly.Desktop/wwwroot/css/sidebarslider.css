@@ -2,8 +2,8 @@
    one between that computer's workspaces, and the open workspace's terminals under them. The rows stay put while the
    terminals scroll, and run edge to edge as the header does. Icons, headings and bars start 14px in, every arrow that
    folds is at the right, under the header's + (research/mockups/sidebar-lines). */
-/* Rows end 14px from the sidebar's edge, the header's buttons with them. */
-.side-open:has(> .side-list > .sl-sliders) { --row-end: 12px; }
+/* Rows end 7px from the sidebar's edge, the header's buttons with them. */
+.side-open:has(> .side-list > .sl-sliders) { --row-end: 5px; }
 .sl-sliders { position: sticky; top: 0; z-index: 2; margin: 0 0 0 -6px; width: calc(var(--sidebar-width) - 2px); background: var(--surface); }
 /* Joined panels have no border, so the rows take its 2px too. */
 body[data-panels="joined"]:not([data-layout="minimal"]) .sl-sliders { width: var(--sidebar-width); }
@@ -52,7 +52,7 @@ body[data-panels="joined"]:not([data-layout="minimal"]) .side-list > .sl-pane { 
   --icon-in: calc(var(--icon-at) - var(--edge)); --name-in: calc(var(--icon-in) + 17px + var(--name-gap));
   --child-icon-in: calc(var(--icon-in) + var(--child-in)); --child-name-in: calc(var(--child-icon-in) + var(--logo) + var(--name-gap)); }
 .sl-pane :is(.tab-tree, .run-members) { margin: 0; padding: 0; border: 0; }
-.sl-pane .tab-tree .tab-row { position: relative; padding: 4px calc(var(--row-end) + var(--arrow-room)) 4px calc(var(--icon-in) - 1px); }
+.sl-pane .tab-tree .tab-row { position: relative; padding: 3px calc(var(--row-end) + var(--arrow-room)) 3px calc(var(--icon-in) - 1px); }
 /* What a terminal started and a team's members: their logos with no box around them. */
 .sl-pane .tab-tree .tab-row:is(.worker-row, .run-member) { padding-left: var(--child-icon-in); }
 .sl-pane .tab-row:is(.worker-row, .run-member) > .badge { width: var(--logo); }
@@ -92,7 +92,7 @@ body[data-panels="joined"]:not([data-layout="minimal"]) .side-list > .sl-pane { 
 .sl-sliders ~ .sg-group:where([data-group="closed"], [data-group="done"]) { border-top-color: transparent; }
 .sl-sliders ~ .sg-group .sg-head { position: relative; height: 26px; padding: 0 calc(var(--row-end) + var(--arrow-room)) 0 8px; }
 .sl-sliders ~ .sg-group .sg-head > .ws-chev { position: absolute; top: 4px; right: calc(var(--row-end) - 3px); }
-.sl-sliders ~ .sg-group .tab-row.sg-row { padding: 4px calc(var(--row-end) + var(--arrow-room)) 4px 8px; }
+.sl-sliders ~ .sg-group .tab-row.sg-row { padding: 3px calc(var(--row-end) + var(--arrow-room)) 3px 8px; }
 .sl-sliders ~ .sg-group .sg-row > :is(.sg-icon, .badge) { width: 16px; margin-right: -1px; }
 .sl-sliders ~ .sg-group .sg-row > .badge > .badge-mark { max-width: 14px; max-height: 14px; }
 .sl-sliders ~ .sg-group .win-fold.ws-chev { right: calc(var(--row-end) - 3px); left: auto; }

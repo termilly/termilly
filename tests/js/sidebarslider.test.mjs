@@ -177,14 +177,14 @@ test('the sidebar’s bars are as high as a terminal’s title bar, and the firs
   assert.doesNotMatch(slider, /\n\.sl-pane \{[^}]*padding-top/);
 });
 
-test('in the tree a terminal’s row has 3px above and below its name, as a group’s has; with one workspace shown both have 4px', async () => {
+test('in the tree a terminal’s row has 3px above and below its name, as a group’s has, also with one workspace shown', async () => {
   const sidebar = (await readFile(new URL(`${root}css/sidebar.css`, import.meta.url), 'utf8')).replace(/\r/g, '');
   assert.match(sidebar, /\n\.tab-row \{[^}]*padding: 3px var\(--row-end\) 3px 6px;/);
   assert.doesNotMatch(sidebar, /\.tab-tree \.tab-row \{[^}]*padding-block/);
   const slider = (await readFile(new URL(`${root}css/sidebarslider.css`, import.meta.url), 'utf8')).replace(/\r/g, '');
   const end = String.raw`calc\(var\(--row-end\) \+ var\(--arrow-room\)\)`;
-  assert.match(slider, new RegExp(String.raw`\n\.sl-pane \.tab-tree \.tab-row \{[^}]*padding: 4px ${end} 4px `));
-  assert.match(slider, new RegExp(String.raw`\.sg-group \.tab-row\.sg-row \{ padding: 4px ${end} 4px 8px; \}`));
+  assert.match(slider, new RegExp(String.raw`\n\.sl-pane \.tab-tree \.tab-row \{[^}]*padding: 3px ${end} 3px `));
+  assert.match(slider, new RegExp(String.raw`\.sg-group \.tab-row\.sg-row \{ padding: 3px ${end} 3px 8px; \}`));
 });
 
 test('with one workspace shown the arrow that folds is at a row’s end, a terminal’s, a team run’s, a window’s and a heading’s alike', async () => {
@@ -195,6 +195,7 @@ test('with one workspace shown the arrow that folds is at a row’s end, a termi
   assert.match(slider, /\.sg-head > \.ws-chev \{ position: absolute; top: 4px; right: calc\(var\(--row-end\) - 3px\); \}/);
   assert.match(slider, /\.win-fold\.ws-chev \{ right: calc\(var\(--row-end\) - 3px\); left: auto; \}/);
   assert.match(slider, /--logo: 14px; --team-icon: 17px;/);
+  assert.match(slider, /\{ --row-end: 5px; \}/, 'rows end 7px from the edge, with the sidebar’s own 2px');
   assert.match(slider, /\n\.sl-pane \.tab-row > \.badge > \.badge-mark \{ max-width: var\(--logo\); max-height: var\(--logo\); \}/);
   assert.match(slider, /\.sl-pane \.tab-row :is\(\.worker-fold, \.run-chev\) svg \{ width: 12px;[^}]*stroke-width: 1\.2;/);
   assert.match(slider, /\n\.sl-pane \.tab-row\.run-row \.run-chev \{[^}]*transform: none;/, 'only the drawing turns, over css/teams.css');
