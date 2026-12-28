@@ -1,11 +1,16 @@
-/* The Git window's quiet look, in its window and on a workspace's page: one colour, no lines between its parts. */
+/* The Git window's quiet look, in its window and on a workspace's page: one colour, and only the lines between the
+   list and what's picked, and between that one's upper and lower part. */
 
 /* ---- Lines and boxes ---- */
 
-.git-win > .gw-tabbar, .git-win :is(.cw-filter, .gw-filters, .gw-issue-bar, .gw-history-bar, .gw-issue-pager, .gw-diff-head, .gw-commit-info, .gw-commit-files, .gw-checks, .gh-issue-head, .gh-pull-bar, .gh-pull-commit, .gh-compose, .pv-note, .preview-pane .pv-head) { border-color: transparent; }
+.git-win :is(.gw-tabbar, .cw-filter, .gw-filters, .gw-issue-bar, .gw-history-bar, .gw-issue-pager, .gw-diff-head, .gw-commit-info, .gw-commit-files, .gw-checks, .gh-issue-head[data-pull-head], .gh-pull-commit, .gh-compose, .pv-note, .preview-pane .pv-head) { border-color: transparent; }
 .git-win :is(.cw-side, .gw-diff-head, .preview-pane .pv-head) { background: none; }
-/* Its line shows only under the pointer, where it's dragged. */
-.git-win .cw-grip:not(:hover) { border-left-color: transparent; }
+/* What's picked: its upper part, a line, its lower one. Under a commit's files the line is dragged (js/gitsplit.js). */
+.git-win :is(.gw-commit-info:has(+ :is(.gw-branch-log, .gw-local-files)), .gh-issue-head:not([data-pull-head]), .gh-pull-bar) { border-color: var(--border); }
+.git-win .gw-commit-files { flex-shrink: 1; min-height: 0; max-height: var(--gw-files, 28%); border-bottom: 0; }
+.git-win .gw-commit-diff { flex: 1 0 120px; }
+.gw-split { flex: none; height: 7px; margin-top: 5px; border-top: 1px solid var(--border); cursor: ns-resize; }
+.gw-split:hover { border-top-color: var(--accent); }
 /* The branch as a picker: a chip, as the folder and branch of a new run. */
 .git-win .gw-branch.pick { border-color: transparent; border-radius: 6px; background: var(--chip); }
 .git-win .gw-branch.pick:is(:hover, :focus-visible, .open) { background: var(--chip-hover); }
@@ -20,6 +25,9 @@
 .git-win :is(.gw-diff, .gw-preview .pv-scroll) { background: none; color: var(--text); }
 .git-win .pv-fold { background: none; color: var(--faint); }
 .git-win .pv-fold:hover { color: var(--text); }
+
+/* The tabs stand over the list, and what's picked starts in line with them. A narrow list has them in two rows. */
+.git-win .gw-tabs { flex-wrap: wrap; }
 
 /* ---- The list ---- */
 

@@ -22,6 +22,10 @@ const { box, listEl, searchEl } = els;
 
 /** On the list while it's gone along with the keyboard: its row is ringed (css/gitlook.css). */
 const BY_KEYS = 'by-keys';
+/** The keys that go along the list. */
+const ALONG = new Set(['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Home', 'End']);
+/** @param {string} key */
+export const goesAlong = key => ALONG.has(key);
 listEl.addEventListener('mousedown', () => listEl.classList.remove(BY_KEYS));
 
 listEl.addEventListener('click', e => {
@@ -81,7 +85,7 @@ function agentTreeKey(e) {
 
 listEl.addEventListener('keydown', e => {
   if (onDetail(e)) return;
-  listEl.classList.add(BY_KEYS);
+  if (goesAlong(e.key)) listEl.classList.add(BY_KEYS);
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
     e.preventDefault();
     const next = gw.cursor + (e.key === 'ArrowDown' ? 1 : -1);

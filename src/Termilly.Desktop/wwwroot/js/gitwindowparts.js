@@ -19,6 +19,7 @@ import { isDetached } from './windows.js';
 import { lentTool, openOut } from './workspacetools.js';
 import { placeEntries, sendByDrag, wireWidth, WIDTH_HTML } from './workspacetoolmenu.js';
 import { TOOL } from './workspacetoolrules.js';
+import { wireSplit } from './gitsplit.js';
 
 export const CHEVRON = '<svg viewBox="0 0 12 12"><path d="M4.5 3L7.5 6 4.5 9"/></svg>';
 const REFRESH = '<svg viewBox="0 0 16 16"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3"/></svg>';
@@ -69,20 +70,20 @@ layer.innerHTML = `
       <button class="pane-btn gw-refresh" data-gw="${HEAD_BUTTON.refresh}" title="Refresh (F5)">${REFRESH}</button>
       <button class="set-close" data-gw="${HEAD_BUTTON.close}" title="Close (Esc)">${ICONS.closeWindow}</button>
     </div>
-    <div class="gw-tabbar">
-      <span class="seg gw-tabs" role="tablist">
-        <button data-gw-tab="${GIT_TAB.agent}" role="tab" title="The files Claude changed in this terminal" hidden>${AGENT_TITLE}</button>
-        <button data-gw-tab="${GIT_TAB.changes}" role="tab">Changes</button>
-        <button data-gw-tab="${GIT_TAB.history}" role="tab">History</button>
-        <button data-gw-tab="${GIT_TAB.branches}" role="tab">Branches</button>
-        <button data-gw-tab="${GIT_TAB.local}" role="tab" title="Uncommitted work kept before it could be lost, and branch backups" hidden>${LOCAL_LABEL}</button>
-        <button data-gw-tab="${GIT_TAB.issues}" role="tab" title="The repository's issues on GitHub" hidden>Issues</button>
-        <button data-gw-tab="${GIT_TAB.pulls}" role="tab" title="The repository’s pull requests on GitHub" hidden>Pull requests</button>
-      </span>
-    </div>
     <div class="gw-merge-bar" hidden></div>
     <div class="cw-main">
       <div class="cw-side gw-side">
+        <div class="gw-tabbar">
+          <span class="seg gw-tabs" role="tablist">
+            <button data-gw-tab="${GIT_TAB.agent}" role="tab" title="The files Claude changed in this terminal" hidden>${AGENT_TITLE}</button>
+            <button data-gw-tab="${GIT_TAB.changes}" role="tab">Changes</button>
+            <button data-gw-tab="${GIT_TAB.history}" role="tab">History</button>
+            <button data-gw-tab="${GIT_TAB.branches}" role="tab">Branches</button>
+            <button data-gw-tab="${GIT_TAB.local}" role="tab" title="Uncommitted work kept before it could be lost, and branch backups" hidden>${LOCAL_LABEL}</button>
+            <button data-gw-tab="${GIT_TAB.issues}" role="tab" title="The repository's issues on GitHub" hidden>Issues</button>
+            <button data-gw-tab="${GIT_TAB.pulls}" role="tab" title="The repository’s pull requests on GitHub" hidden>Pull requests</button>
+          </span>
+        </div>
         <div class="cw-filter gw-search">
           <input class="field" placeholder="${SEARCH_REPO}" aria-label="Search the repository"
             title="Finds text in the files Claude changed here, changed files, commit messages, hashes and authors, the lines commits changed, and branch and tag names (Ctrl+F)"
@@ -126,6 +127,7 @@ export const els = Object.freeze({
 });
 
 resizeByGrip(find(box, GRIP), els.sideEl, SIDE_MIN_PX, SIDE_MAX_PX);
+wireSplit(box, els.rightEl);
 onTitlePress(/** @type {HTMLElement} */ (box.firstElementChild), box);
 
 /** Git as it goes to a workspace: that workspace's repository. */

@@ -67,6 +67,9 @@ body .tool-over > .tool-pane.pane::after { content: none; }
 /* ---- Git ---- */
 
 .tool-pane .gw-tabbar { padding-inline: var(--tool-side); }
+:root:not([data-see-through], [data-backdrop]) .tool-pane .gw-tabbar { position: sticky; z-index: 1; top: 0; background: var(--page); }
+.tool-pane .gw-commit-info { padding-top: 10px; }
+.tool-pane .gh-issue-head { padding-top: 8px; }
 .tool-pane .gw-commitbox { margin: 6px 14px 16px; padding: 10px 12px; }
 .tool-pane .gw-merge-bar { margin: 0 var(--tool-side) 8px; }
 .tool-pane .gw-pick-bar { margin-bottom: 6px; }

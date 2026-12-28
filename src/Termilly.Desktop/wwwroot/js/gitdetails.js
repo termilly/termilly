@@ -15,6 +15,7 @@ import { els, useRight, onGitHub } from './gitwindowparts.js';
 import { writeContext, checksContext } from './gitcontexts.js';
 import { showFile } from './gitdiffview.js';
 import { systemClipboard } from './sysclipboard.js';
+import { SPLIT_HTML } from './gitsplit.js';
 
 /** @typedef {import('./gitwindowstate.js').Branch} Branch */
 /** @typedef {import('./gitwindowstate.js').Commit} Commit */
@@ -56,7 +57,7 @@ const filesHtml = c => c.files.map((f, i) => {
   ? `<div class="gw-empty">The first ${c.files.length.toLocaleString()} of ${c.totalFiles.toLocaleString()} files.</div>` : '');
 
 /** A commit's files over the diff of the one picked. @param {CommitDetail} c */
-const changedFilesHtml = c => `<div class="gw-commit-files">${c.files.length ? filesHtml(c) : '<div class="gw-empty">No files changed.</div>'}</div>
+const changedFilesHtml = c => `<div class="gw-commit-files">${c.files.length ? filesHtml(c) : '<div class="gw-empty">No files changed.</div>'}</div>${SPLIT_HTML}
     <div class="gw-commit-diff"></div>`;
 
 /**

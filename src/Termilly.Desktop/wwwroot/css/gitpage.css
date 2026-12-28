@@ -16,7 +16,7 @@
 :is(.modal-layer, .detached-window) > .git-win .gw-branch:empty { display: none; }
 :is(.modal-layer, .detached-window) > .git-win .gw-branch.pick { margin: 2px 0 0 -8px; }
 :is(.modal-layer, .detached-window) > .git-win > .set-head > .gw-actions > .btn.small { height: 28px; padding: 0 12px; font-size: var(--title-size); }
-:is(.modal-layer, .detached-window) > .git-win > .gw-tabbar { padding: 4px 24px 8px; }
+:is(.modal-layer, .detached-window) > .git-win .gw-tabbar { padding: 4px 8px 8px; }
 :is(.modal-layer, .detached-window) > .git-win > .gw-merge-bar { margin: 0 24px 8px; }
 
 /* ---- The list ---- */
@@ -33,7 +33,7 @@
 :is(.modal-layer, .detached-window) > .git-win :is(.gw-right, .gw-preview) { margin-bottom: 16px; }
 :is(.modal-layer, .detached-window) > .git-win .gw-diff-head { padding: 0 4px 4px; }
 :is(.modal-layer, .detached-window) > .git-win .gw-pick-bar { margin-bottom: 6px; }
-:is(.modal-layer, .detached-window) > .git-win .gw-commit-info { padding: 4px 4px 8px; }
+:is(.modal-layer, .detached-window) > .git-win .gw-commit-info { padding: 6px 4px 8px; }
 :is(.modal-layer, .detached-window) > .git-win :is(.gw-commit-files, .gw-checks) { padding-inline: 0; }
 :is(.modal-layer, .detached-window) > .git-win .gh-issue-head { padding: 4px 4px 12px; }
 :is(.modal-layer, .detached-window) > .git-win .gh-pull-bar { padding: 4px 4px 8px; }
