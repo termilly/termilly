@@ -18,10 +18,11 @@ const held = new Set();
 /**
  * Once a terminal's agent has no open permission prompt: what's typed into one answers it.
  * @param {Tab} tab
+ * @param {() => boolean} wanted whether the line is still to go
  * @returns {Promise<void>}
  */
-async function promptAnswered(tab) {
-  while (state.tabs.get(tab.id) === tab && tab.agent?.state === AGENT_STATE.needsInput) {
+async function promptAnswered(tab, wanted) {
+  while (wanted() && state.tabs.get(tab.id) === tab && tab.agent?.state === AGENT_STATE.needsInput) {
     await new Promise(resolve => { held.add(() => resolve(undefined)); });
   }
 }
@@ -34,6 +35,8 @@ function lookAgain() {
 }
 on(EVENTS.agent, lookAgain);
 on(EVENTS.tabClosed, lookAgain);
+// One called off isn't wanted any more.
+on(EVENTS.handOver, lookAgain);
 
 /** Each terminal's line being typed now, so the next waits for its Enter. @type {WeakMap<Tab, Promise<unknown>>} */
 const typing = new WeakMap();
@@ -65,13 +68,13 @@ export function typeToAgent(tab, text, options) {
  * @returns {Promise<boolean>} whether it was sent
  */
 async function typeLine(tab, text, { ready = () => true, wanted = () => true, settle = false, lines = false } = {}) {
-  await promptAnswered(tab);
+  await promptAnswered(tab, wanted);
   // Only into its agent: one that ended leaves its shell there, which would run the line as a command.
   if (state.tabs.get(tab.id) !== tab || !runningAgent(tab) || !wanted() || !ready()) return false;
   // Pasted, then Enter once the agent has taken it in (an Enter in the paste only adds a line).
   send(PAGE.input, { id: tab.id, data: `${PASTE.start}${lines ? text : text.replace(/\s*\r?\n\s*/g, ' ')}${PASTE.end}` });
   await beforeEnter(tab, true, settle);
-  await promptAnswered(tab);
+  await promptAnswered(tab, wanted);
   // Its agent may have ended meanwhile: the Enter would run the line in its shell.
   if (state.tabs.get(tab.id) !== tab || !runningAgent(tab) || !wanted()) return false;
   send(PAGE.input, { id: tab.id, data: '\r' });

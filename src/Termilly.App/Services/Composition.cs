@@ -168,6 +168,7 @@ internal static class Composition
         .AddSingleton<ITaskNamer, AgentTaskNamer>()
         .AddHandler<TaskNamesHandler>()
         .AddHandler<CompactFeed>()
+        .AddHandler<CompactSessions>()
         .AddHandler<CompactFiles>()
         .AddHandler<GitHandler>()
         .AddHandler<GitHubHandler>()

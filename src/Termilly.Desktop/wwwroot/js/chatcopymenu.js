@@ -14,6 +14,7 @@ import { talkOf } from './chatsummary.js';
 import { isOwnChat } from './handover.js';
 import { copyChat, bringBack, firstChatOf, isWritingBack } from './chatcopy.js';
 import { otherAgents, pickToHandTo } from './chatpicker.js';
+import { isEarlier } from './chatearlier.js';
 import { WORDS, copyDetail, cantCopy, backLabel, copies } from './handoverrules.js';
 
 /** @typedef {import('./popups.js').MenuEntry} MenuEntry */
@@ -69,5 +70,6 @@ export function promptMenuItems(tab, prompt) {
   if (!prompt || !feed || !isOwnChat(tab) || !copies(runningAgent(tab)) || !talkOf(tab)) return [];
   const at = promptsIn(feed).indexOf(/** @type {HTMLElement} */ (prompt));
   const line = chatPrompts(tab).find(own => own.at === at)?.line;
-  return line ? [{ label: WORDS.here, detail: WORDS.hereDetail, icon: ICONS.copy, submenu: () => places(tab, line) }] : [];
+  // An agent before's: this one can't copy from there.
+  return line && !isEarlier(line) ? [{ label: WORDS.here, detail: WORDS.hereDetail, icon: ICONS.copy, submenu: () => places(tab, line) }] : [];
 }

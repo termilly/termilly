@@ -3,7 +3,7 @@
 // picker the agent's own tab changes the model and effort of this chat, as the status bar's does; another agent's tab
 // changes nothing here, it picks whom the work is handed to (js/handover.js), with the button that does it.
 
-import { on, runningAgent, EVENTS } from './store.js';
+import { on, runningAgent, shownAgent, EVENTS } from './store.js';
 import { showMenu, closeAll, SIDE } from './popups.js';
 import { badgeHtml, escapeHtml } from './ui.js';
 import { setHtmlIfChanged } from './dom.js';
@@ -38,7 +38,7 @@ const buttonOf = tab => /** @type {HTMLButtonElement | null} */ (tab.view?.el.qu
 function showButton(tab) {
   const button = buttonOf(tab);
   if (!button) return;
-  const kind = tab.virtual ? null : runningAgent(tab);
+  const kind = tab.virtual ? null : shownAgent(tab);
   button.hidden = !kind;
   if (!kind) return;
   if (!wired.has(button)) {
@@ -50,7 +50,7 @@ function showButton(tab) {
     + `${effort ? `<span class="hb-effort">${DOT}${escapeHtml(effort)}</span>` : ''}</span>`);
 }
 
-for (const event of [EVENTS.chatDrawn, EVENTS.claudeUsage]) on(event, (/** @type {Tab | undefined} */ tab) => { if (tab) showButton(tab); });
+for (const event of [EVENTS.chatDrawn, EVENTS.claudeUsage, EVENTS.agent]) on(event, (/** @type {Tab | undefined} */ tab) => { if (tab) showButton(tab); });
 
 /** Opens the picker on another agent's tab, from the chat's menu. @param {Tab} tab @param {string} agent */
 export function pickToHandTo(tab, agent) {

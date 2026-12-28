@@ -6,7 +6,7 @@
 
 import { PAGE } from './protocol.js';
 import { send } from './host.js';
-import { emit, runningAgent, runsClaude, EVENTS } from './store.js';
+import { emit, runningAgent, shownAgent, runsClaude, EVENTS } from './store.js';
 import { AGENTS } from './agentkinds.js';
 
 /** @typedef {import('./phonechat.js').ChatAgent} ChatAgent */
@@ -14,7 +14,10 @@ import { AGENTS } from './agentkinds.js';
 export { chatAgent } from './chatreport.js';
 
 /** The agent running in the terminal (one of AGENT_KIND), or null. @param {Tab} tab */
-export const chatKind = tab => runningAgent(tab) ?? tab.virtual?.chat?.kind ?? null;
+export const chatRuns = tab => runningAgent(tab) ?? tab.virtual?.chat?.kind ?? null;
+
+/** The agent the chat is with: the one running there, or, while another takes its place, the one that left. @param {Tab} tab */
+export const chatKind = tab => shownAgent(tab) ?? chatRuns(tab);
 
 /** Whether the agent running there has reported (store.js runsClaude). @param {Tab} tab */
 export const chatReports = tab => runsClaude(tab) || !!tab.virtual?.chat?.report;

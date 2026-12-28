@@ -374,6 +374,10 @@ interface Tab {
     how?: string;
     /** The conversation handed over, as far as it went then: read_handover reads it. */
     talk?: import('../wwwroot/js/chatsummary.js').Talk & { turns: number } };
+  /** Another agent takes the place of the one here (js/handover.js): both, the conversation that goes along, and what a restart meanwhile brings back. */
+  handing?: { here: string, to: string, talk: import('../wwwroot/js/chatsummary.js').Talk | null, handed: Tab['handed'], env: Tab['env'] } | null;
+  /** The conversations the agents before had in this chat, oldest first, and the session they stand over once it's known (js/chatearlier.js). */
+  handed?: { talks: import('../wwwroot/js/chatearlier.js').HandedTalk[], session: string | null } | null;
   /** The prompts of its chat that went to new agents, oldest first (js/sentprompts.js). */
   sentPrompts?: SentPrompt[];
   /** Whether agents may type into it (js/together.js). */

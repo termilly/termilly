@@ -24,6 +24,5 @@
 .hb-count { flex: none; color: var(--faint); font-variant-numeric: tabular-nums; }
 .hb-line { height: 3px; margin-top: 8px; overflow: hidden; border-radius: 2px; background: var(--border-strong); }
 .hb-line i { display: block; height: 100%; background: var(--accent); transition: width .3s; }
-.cv-stays { margin: -4px 0 12px; color: var(--muted); font-family: var(--ui-font); font-size: var(--body-size); }
 .cv-given[hidden] { display: none; }
 @media (prefers-reduced-motion: reduce) { .hb-line i { transition: none; } }

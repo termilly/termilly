@@ -14,6 +14,15 @@ internal static partial class FromPage
         public static string Type => "compact:watch";
     }
 
+    /// <summary>
+    /// Every line of a session on this computer, once: one an agent had in a chat before its work was handed over (answered
+    /// with compact:sessionlines).
+    /// </summary>
+    internal sealed record CompactSession(string? RequestId = null, string Agent = "", string Session = "") : IPageMessage
+    {
+        public static string Type => "compact:session";
+    }
+
     /// <summary>The files under <see cref="Dir"/> whose path holds <see cref="Text"/>, for the view's @ picker.</summary>
     internal sealed record CompactFiles(string? RequestId = null, string? Dir = null, string? Text = null, string? Id = null) : IPageMessage
     {
@@ -105,6 +114,12 @@ internal static partial class ToPage
     internal sealed record CompactLines(string Id, string Session, IReadOnlyList<CompactLine> Lines, bool Reset) : IHostMessage
     {
         public static string Type => "compact:lines";
+    }
+
+    /// <summary>The session's lines, oldest first; none when its file is gone, or its agent's can't be read.</summary>
+    internal sealed record CompactSessionLines(string? RequestId, IReadOnlyList<CompactLine> Lines) : IHostMessage
+    {
+        public static string Type => "compact:sessionlines";
     }
 
     /// <summary>The files the @ picker asked for, best first, relative to its folder.</summary>

@@ -271,6 +271,19 @@ public sealed class CompactFeedTests : IDisposable
     }
 
     [Fact]
+    public void A_whole_session_is_read_once_for_the_chat_that_goes_on_after_it()
+    {
+        var path = Path.Combine(_dir, "before.jsonl");
+        File.WriteAllText(path, User("u1", "\"First\"") + "\n" + Assistant("a1", """{"type":"text","text":"Second"}""") + "\n");
+
+        var lines = CompactSessions.Lines(new CompactFileSource(session => session == "known" ? path : null, () => new CompactClaude()), "known");
+
+        Assert.Equal(["First", "Second"], lines.Select(l => l.Text));
+        Assert.Empty(CompactSessions.Lines(new CompactFileSource(_ => null, () => new CompactClaude()), "gone"));
+        Assert.Empty(CompactSessions.Lines(null, "unread"));
+    }
+
+    [Fact]
     public void A_session_whose_file_isnt_written_yet_starts_empty_and_is_looked_for_again()
     {
         var path = Path.Combine(_dir, "later.jsonl");

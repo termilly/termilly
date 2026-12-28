@@ -8,7 +8,7 @@ import { targetOf, announce } from './dom.js';
 import { patchHtml } from './patchdom.js';
 import { agentKind } from './agentkinds.js';
 import { isCompact } from './compact.js';
-import { handOverOf, handOverAgain, callOff } from './handover.js';
+import { handOverOf, handOverAgain, callOff, isOwnChat } from './handover.js';
 import { STEP, STEPS, WORDS, balloonWords } from './handoverrules.js';
 
 const BALLOON = 'hb-balloon';
@@ -24,15 +24,17 @@ const balloons = new WeakMap();
 /** @param {string} does @param {string} label */
 const button = (does, label) => `<button class="btn small" ${DO}="${does}">${label}</button>`;
 
-/** @param {import('./handover.js').HandOver} h */
-function balloonHtml({ step, problem, here, pick }) {
+/** @param {Tab} tab @param {import('./handover.js').HandOver} h */
+function balloonHtml(tab, { step, problem, here, pick }) {
   const failed = problem !== null;
   const { title, detail } = balloonWords(step, problem, agentKind(here).short, agentKind(pick.agent).short);
   const at = STEPS.findIndex(s => s === step) + 1;
-  const buttons = failed ? button(DOES.again, WORDS.again) + button(DOES.off, WORDS.close) : button(DOES.off, WORDS.cancel);
+  const stepless = step === STEP.waits || step === STEP.back;
+  const going = step === STEP.back ? '' : button(DOES.off, WORDS.cancel);
+  const buttons = failed ? (isOwnChat(tab) ? button(DOES.again, WORDS.again) : '') + button(DOES.off, WORDS.close) : going;
   return `<div class="hb-top">${badgeHtml({ icon: agentKind(pick.agent).icon })}<span class="hb-says"><b>${escapeHtml(title)}</b><span>${escapeHtml(detail)}</span></span>`
-    + `${failed || step === STEP.waits ? '' : `<span class="hb-count">${at} of ${STEPS.length}</span>`}${buttons}</div>`
-    + (step === STEP.waits ? '' : `<div class="hb-line"><i style="width:${Math.round((at / STEPS.length) * PERCENT)}%"></i></div>`);
+    + `${failed || stepless ? '' : `<span class="hb-count">${at} of ${STEPS.length}</span>`}${buttons}</div>`
+    + (stepless ? '' : `<div class="hb-line"><i style="width:${Math.round((at / STEPS.length) * PERCENT)}%"></i></div>`);
 }
 
 /** @param {Tab} tab */
@@ -63,7 +65,7 @@ function show(tab) {
   const el = known ?? newBalloon(tab);
   el.classList.toggle(FAILED, h.problem !== null);
   if (el.parentElement !== over) over.append(el);
-  patchHtml(el, balloonHtml(h));
+  patchHtml(el, balloonHtml(tab, h));
 }
 
 on(EVENTS.handOver, show);

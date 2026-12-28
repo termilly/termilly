@@ -1,7 +1,7 @@
 // @ts-check
 // Small markup helpers shared by the header, sidebar and search.
 
-import { BADGES, PROFILE_SOURCES, state, tagColor, profileOf, runningAgent, sourceOf, isSsh } from './store.js';
+import { BADGES, PROFILE_SOURCES, state, tagColor, profileOf, shownAgent, sourceOf, isSsh } from './store.js';
 import { DAY_MS, WEEK_DAYS } from './util.js';
 import { BADGE_PICTURES, BADGE_VECTORS } from './badgeicons.js';
 import { PROFILE_ICON } from './constants.js';
@@ -175,7 +175,7 @@ const OVER_SSH_MARK = `<span class="badge-corner"><svg viewBox="0 0 ${OVER_SSH_R
  */
 export function tabBadgeHtml(tab, extraClass = BADGE_SIZE.small) {
   if (tab.virtual?.icon) return badgeHtml({ icon: tab.virtual.icon }, extraClass);
-  const agent = runningAgent(tab);
+  const agent = shownAgent(tab);
   if (!agent) return badgeHtml(profileOf(tab), extraClass);
   const { icon, name } = agentKind(agent);
   return isSsh(tab)

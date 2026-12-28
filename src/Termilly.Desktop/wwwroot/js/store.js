@@ -384,6 +384,8 @@ export const EVENTS = Object.freeze({
   sentPrompts: 'sentPrompts',
   /** A chat's hand-over to another agent began, went on or ended (js/handover.js): the chat's terminal. */
   handOver: 'handOver',
+  /** The lines of the agents before in a chat were read (js/chatearlier.js): the chat's terminal. */
+  chatEarlier: 'chatEarlier',
   /** An agent's chat is asked for, open or closed (a js/inbox.js Note's fields): js/inboxpanel.js goes there or brings it back. */
   openChat: 'openChat',
   /** The saved goals came or changed (js/savedgoals.js). */
@@ -501,7 +503,7 @@ const SHELL_SOURCES = [PROFILE_SOURCE.local, PROFILE_SOURCE.wsl];
  * @param {Tab} tab
  */
 function taskTitle(tab) {
-  const session = tab.agent?.session ?? tab.resumingSession ?? null;
+  const session = tab.agent?.session ?? tab.resumingSession ?? tab.handing?.talk?.session ?? null;
   const task = tab.taskNames?.find(t => t.session === session);
   return task && state.settings.agents.nameByTask && !tab.taskNameOff ? task.name : null;
 }
@@ -523,7 +525,7 @@ export function showsAgentName(tab) {
  */
 function agentTitle(tab) {
   if (tab.virtual || !showsAgentName(tab)) return null;
-  const agent = runningAgent(tab);
+  const agent = shownAgent(tab);
   // A session still to resume (its agent not running yet) goes by its task's name already.
   if (!agent) return tab.resuming || tab.start?.resumeSession ? taskTitle(tab) : null;
   return taskTitle(tab) ?? agentKind(agent).name;
@@ -756,6 +758,13 @@ export const runsClaude = tab => REPORTING.has(tab?.agent?.source);
  * @param {Tab | null | undefined} tab
  */
 export const runningAgent = tab => (runsClaude(tab) ? tab?.agent?.kind ?? AGENT_KIND.claude : agentOfProgram(tab?.interactive));
+
+/**
+ * The agent a terminal is called after and its chat is with: the one running, or, while another takes its place
+ * (js/handover.js), the one that left.
+ * @param {Tab | null | undefined} tab
+ */
+export const shownAgent = tab => runningAgent(tab) ?? tab?.handing?.here ?? null;
 
 /** Those of them that can run with nobody watching. */
 export const unattendedAgents = () => installedAgents().filter(kind => AGENTS[kind].unattended);
@@ -1148,10 +1157,12 @@ function serialize() {
     workspaces: state.workspaces.filter(w => !w.tmux).map(({ id, name, color, cwd, agentsWorkIn, worktreesFrom, reviewWorkers, setAside, focusId, root, note, tasks, tasksRev, snippets, collapsed, view, copyTo, background, ...more }) => ({ ...savedTools(/** @type {Workspace} */ (more)), id, name, color, cwd, agentsWorkIn, worktreesFrom: worktreesFrom || undefined, reviewWorkers: reviewWorkers || undefined, setAside: setAside?.length ? setAside : undefined, focusId, tasks, tasksRev, root: withoutPreview(root), note, snippets, collapsed: collapsed || undefined, view, copyTo, background })),
     // A team member's terminal isn't saved: its run opens it again, resuming its session (Teams/TeamEngine.cs).
     tabs: [...state.tabs.values()].filter(t => !t.virtual && !t.team).map(t => {
-      const { id, wsId, profile, name, tags, noHistory, startCwd, env, startCommand, worktree, note, tasks, tasksRev, agentRead, agentType, openedBy, startedFrom, sentPrompts, agentSessions, promptsClearedAt, stepsClearedAt, compactView, setAside, lineTimes, lineNumbers, alwaysNotify, allowEverything, taskNames, taskNameOff } = t;
+      const { id, wsId, profile, name, tags, noHistory, startCwd, env, startCommand, worktree, note, tasks, tasksRev, agentRead, agentType, openedBy, startedFrom, sentPrompts, handed, agentSessions, promptsClearedAt, stepsClearedAt, compactView, setAside, lineTimes, lineNumbers, alwaysNotify, allowEverything, taskNames, taskNameOff } = t;
       // In a window of its own: it opens in one again after a restart, where it was (windowPlaces).
       const windowed = t.detached || t.windowed || undefined;
-      return { id, wsId, profile, name, tags, noHistory, startCwd, env, startCommand, worktree, note, tasks, tasksRev, agentRead, agentType, openedBy, startedFrom, sentPrompts, agentSessions, promptsClearedAt: promptsClearedAt || undefined, stepsClearedAt: stepsClearedAt && Object.keys(stepsClearedAt).length ? stepsClearedAt : undefined, lastCwd: lastFolderOf(t) ?? undefined, windowed, compactView, setAside: setAside ?? (t.peeked ? Date.now() : undefined), lineTimes, lineNumbers, alwaysNotify, allowEverything, taskNames: taskNames?.length ? taskNames.map(t => ({ session: t.session, name: t.name })) : undefined, taskNameOff };
+      // While another agent takes its place, a restart brings back the one before, as it was.
+      const own = t.handing ?? { handed, env };
+      return { id, wsId, profile, name, tags, noHistory, startCwd, env: own.env, startCommand, worktree, note, tasks, tasksRev, agentRead, agentType, openedBy, startedFrom, sentPrompts, agentSessions, promptsClearedAt: promptsClearedAt || undefined, stepsClearedAt: stepsClearedAt && Object.keys(stepsClearedAt).length ? stepsClearedAt : undefined, lastCwd: lastFolderOf(t) ?? undefined, windowed, compactView, setAside: setAside ?? (t.peeked ? Date.now() : undefined), lineTimes, lineNumbers, alwaysNotify, allowEverything, handed: own.handed ?? undefined, taskNames: taskNames?.length ? taskNames.map(t => ({ session: t.session, name: t.name })) : undefined, taskNameOff };
     }),
   };
 }

@@ -12,12 +12,25 @@ export const HAD_TURN = new Set([AGENT_STATE.working, AGENT_STATE.needsInput, AG
 /** @typedef {{ session: string, kind: string, folder: string | null }} AgentSessionToResume */
 
 /**
+ * The conversation another agent takes over just now (js/handover.js): until it has the work, that one is the terminal's,
+ * whatever the new agent says.
+ * @param {Tab} tab
+ * @returns {KeptAgentSession | null}
+ */
+function handedSessionOf(tab) {
+  const talk = tab.handing?.talk;
+  return talk ? { agentSession: talk.session, agentKind: talk.agent, agentFolder: talk.folder } : null;
+}
+
+/**
  * The session a terminal holds, in a kept entry's fields, or null: its running agent's, a hibernated one's, or one
  * still waiting to resume (its shell hasn't shown a prompt yet).
  * @param {Tab} tab
  * @returns {KeptAgentSession | null}
  */
 export function agentSessionOf(tab) {
+  const handed = handedSessionOf(tab);
+  if (handed) return handed;
   const session = tab.agent?.session ?? tab.hibernated?.session ?? tab.start?.resumeSession;
   if (!session || !SESSION_ID.test(session)) return null;
   // The agent and folder of the session kept, from the same place as the session.
@@ -45,7 +58,7 @@ export function startsUnused(before, report) {
  * What a restart brings back of a terminal's agent session: none for a new one that never had a turn.
  * @param {Tab} tab
  */
-export const restartAgentSessionOf = tab => (tab.agent?.session && tab.agent.unused ? null : agentSessionOf(tab));
+export const restartAgentSessionOf = tab => (!tab.handing?.talk && tab.agent?.session && tab.agent.unused ? null : agentSessionOf(tab));
 
 /**
  * What a closing terminal keeps of its agent's session: none for a new agent that never had a turn, as there's no
@@ -53,7 +66,7 @@ export const restartAgentSessionOf = tab => (tab.agent?.session && tab.agent.unu
  * @param {Tab} tab
  */
 export function closedAgentSessionOf(tab) {
-  if (tab.agent?.session && !tab.agent.hadTurn && tab.agent.session !== tab.resumedSession) return null;
+  if (!tab.handing?.talk && tab.agent?.session && !tab.agent.hadTurn && tab.agent.session !== tab.resumedSession) return null;
   return agentSessionOf(tab);
 }
 

@@ -61,6 +61,12 @@ const FULL_PERCENT = 90;
  */
 const claudeOf = tab => (tab.claude ??= { usage: null, context: null, model: null });
 
+/** Another agent takes the terminal: the figures, model and effort of the one before aren't its. @param {Tab} tab */
+export function forgetUsage(tab) {
+  tab.claude = undefined;
+  emit(EVENTS.claudeUsage, tab);
+}
+
 /**
  * Each model's context window as Claude Code's status line gave it, so a session without those figures yet (just
  * started, or started before the status line was set) isn't measured against the transcript's 200k guess: a model

@@ -185,10 +185,11 @@ const ASKS_AGAIN_MS = 1000;
  * Waits until a new agent can take its prompt: it's ready, and what it asked first is answered.
  * @param {Tab} next
  * @param {number} until
+ * @param {() => boolean} [wanted] whether it's still waited for
  * @returns {Promise<boolean>}
  */
-export async function readyForPrompt(next, until) {
-  while (await terminalReady(next, until)) {
+export async function readyForPrompt(next, until, wanted = () => true) {
+  while (await terminalReady(next, until, wanted) && wanted()) {
     if (!state.tabs.has(next.id) || !runningAgent(next)) return false;
     if (next.agent?.state !== AGENT_STATE.needsInput) return true;
     if (Date.now() >= until) return false;

@@ -11,6 +11,7 @@ import { PAGE, HOST } from './protocol.js';
 import { HOOK_EVENT } from './constants.js';
 import { ICONS } from './ui.js';
 import { agentKind } from './agentkinds.js';
+import { isBrief } from './handoverrules.js';
 
 /** The first words a name starts as, until the agent's name comes. */
 const FIRST_WORDS = 3;
@@ -120,6 +121,12 @@ export function taskNameReport(tab, m) {
   const session = sessionOf(tab);
   const agent = runningAgent(tab);
   const was = taskOf(tab, session);
+  // Its work was handed over: the same task, so the same name.
+  if (isBrief(m.prompt)) {
+    const before = tab.taskNames?.at(-1)?.name;
+    if (!was && before) setTaskName(tab, { session, name: before });
+    return;
+  }
   const name = was?.name ?? firstWords(m.prompt) ?? agentName(agent);
   if (!was) setTaskName(tab, { session, name });
   const at = key(tab, session);

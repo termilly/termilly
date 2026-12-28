@@ -372,16 +372,17 @@ export function cursorRow(tab) {
  * it isn't by `until` (ms since the epoch).
  * @param {Tab} tab
  * @param {number} until
+ * @param {() => boolean} [wanted] whether it's still waited for
  * @returns {Promise<boolean>}
  */
-export function terminalReady(tab, until) {
+export function terminalReady(tab, until, wanted = () => true) {
   let quietSince = Date.now();
   if (isReady(tab, quietSince)) return Promise.resolve(true);
   const writes = tab.view?.term?.onWriteParsed(() => { quietSince = Date.now(); });
   return new Promise(resolve => {
     const look = () => {
       const ready = isReady(tab, quietSince);
-      if (!ready && Date.now() < until) return;
+      if (!ready && Date.now() < until && wanted()) return;
       clearInterval(timer);
       writes?.dispose();
       resolve(ready);

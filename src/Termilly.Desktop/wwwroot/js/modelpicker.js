@@ -81,6 +81,27 @@ export function shownModelName(tab, kind) {
   return pickedModel(tab) ?? (model ? modelName(model) : agentKind(kind).short);
 }
 
+/** Where a picked effort is kept until the agent says its own. @type {Readonly<Record<string, (tab: Tab, level: string) => void>>} */
+const KEEPS_EFFORT = Object.freeze({
+  [AGENT_KIND.claude]: (tab, level) => void pickedEffort.set(tab.id, { level, from: reportedEffort(tab), at: Date.now() }),
+  [AGENT_KIND.codex]: (tab, level) => void codexEffort.set(tab.id, { level, session: null }),
+});
+
+/**
+ * An agent was started in a terminal on a model and an effort: they show until its session says its own, and what was
+ * picked for the one before is forgotten.
+ * @param {Tab} tab
+ * @param {import('./worktreereviewrules.js').AgentPick} pick
+ */
+export function startsOnPick(tab, { agent, model, effort }) {
+  picked.delete(tab.id);
+  pickedEffort.delete(tab.id);
+  codexEffort.delete(tab.id);
+  if (model) picked.set(tab.id, { model, name: modelName(model), from: currentModel(tab) });
+  if (effort) KEEPS_EFFORT[agent]?.(tab, effort);
+  emit(EVENTS.claudeUsage, tab);
+}
+
 /**
  * The effort level just picked in a terminal, and the one its status line said then: until it says another, the
  * status bar and the slider show the pick. If the

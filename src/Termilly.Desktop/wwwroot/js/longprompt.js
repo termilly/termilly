@@ -5,7 +5,7 @@
 
 import { PAGE } from './protocol.js';
 import { send } from './host.js';
-import { state } from './store.js';
+import { state, runningAgent } from './store.js';
 import { typeToAgent } from './agenttyping.js';
 
 /** The screen is still once nothing was drawn for this long, and is waited for this long at most (a spinner never is). */
@@ -18,12 +18,17 @@ const LOOK_MS = 250;
 /** @param {number} ms */
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-/** @param {Tab} tab */
-async function screenStill(tab) {
+/**
+ * Waits until nothing was drawn in a terminal for a while.
+ * @param {Tab} tab
+ * @param {number} still
+ * @param {number} most
+ */
+export async function screenStill(tab, still, most) {
   let drawnAt = Date.now();
-  const until = drawnAt + STILL_MOST_MS;
+  const until = drawnAt + most;
   const writes = tab.view?.term?.onWriteParsed(() => { drawnAt = Date.now(); });
-  while (Date.now() < until && Date.now() - drawnAt < STILL_MS && state.tabs.has(tab.id)) await pause(LOOK_MS);
+  while (Date.now() < until && Date.now() - drawnAt < still && state.tabs.has(tab.id)) await pause(LOOK_MS);
   writes?.dispose();
 }
 
@@ -37,12 +42,16 @@ async function begins(tab) {
  * @param {Tab} tab
  * @param {string} text its first prompt
  * @param {() => boolean} wanted whether it's still to go
+ * @param {() => boolean} asks whether the agent asks something as it starts, which the text would answer
  * @returns {Promise<boolean>} whether it went
  */
-export async function typeFirstLong(tab, text, wanted) {
-  await screenStill(tab);
-  if (!await typeToAgent(tab, text, { settle: true, lines: true, wanted })) return false;
+export async function typeFirstLong(tab, text, wanted, asks) {
+  do await screenStill(tab, STILL_MS, STILL_MOST_MS); while (asks() && wanted() && runningAgent(tab));
+  if (!await typeToAgent(tab, text, { settle: true, lines: true, wanted: () => wanted() && !asks() })) return false;
   // Its Enter only added a line: once more. On an empty line, of an agent that doesn't say its turns, it does nothing.
-  if (!await begins(tab) && state.tabs.has(tab.id) && wanted()) send(PAGE.input, { id: tab.id, data: '\r' });
+  const began = await begins(tab);
+  // It ended meanwhile: its shell is there now.
+  if (!state.tabs.has(tab.id) || !runningAgent(tab)) return false;
+  if (!began && wanted() && !asks()) send(PAGE.input, { id: tab.id, data: '\r' });
   return true;
 }

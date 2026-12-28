@@ -4,11 +4,9 @@
 // again resumes the same conversation (claude --resume <id>, codex resume <id>), so many agents can stay open without
 // all of them holding memory.
 
-import { PAGE } from './protocol.js';
-import { send } from './host.js';
 import { state, on, emit, activityChanged, resumeAgentCommand, EVENTS } from './store.js';
 import { typeAtPrompt, prepareStart } from './terminals.js';
-import { beforeEnter } from './enterwait.js';
+import { typeExit } from './agentexit.js';
 import { agentKind, SESSION_ID } from './agentkinds.js';
 import { AGENT_KIND, AGENT_STATE } from './constants.js';
 import { SECOND_MS, MINUTE_MS } from './util.js';
@@ -16,8 +14,6 @@ import { isLive } from './workerrules.js';
 
 /** How long an agent has to be idle before it may be hibernated, unless a test changes it. */
 const DEFAULT_IDLE_MS = 5 * MINUTE_MS;
-/** How long after the Esc that clears Claude Code's prompt /exit is typed. */
-const EXIT_DELAY_MS = 150;
 /** How often the agents are checked against the limit, besides when workspaces or agents change. */
 const CHECK_EVERY_MS = 30 * SECOND_MS;
 
@@ -32,7 +28,7 @@ export const setIdleFor = ms => { IDLE_FOR = ms; };
  * An agent's session that's running and could be hibernated (its id known, and its agent can end and resume it).
  * @param {Tab} tab
  */
-const live = tab => tab.agent && tab.agent.session && SESSION_ID.test(tab.agent.session) && !tab.hibernated && !tab.exited
+const live = tab => tab.agent && tab.agent.session && SESSION_ID.test(tab.agent.session) && !tab.hibernated && !tab.exited && !tab.handing
   && !!agentKind(tab.agent.kind).exit && !!agentKind(tab.agent.kind).resume;
 // These two are only asked about live terminals (see live), which have an agent.
 /**
@@ -88,15 +84,8 @@ export function markHibernated(tab, session, at = Date.now(), folder = null, kin
 function hibernate(tab) {
   const agent = /** @type {AgentInfo} */ (tab.agent);
   markHibernated(tab, /** @type {string} */ (agent.session), Date.now(), agent.folder, agent.kind);
-  // Esc clears anything half-typed at Claude Code's prompt; /exit ends the session (SessionEnd clears tab.agent). Its
-  // Enter goes after it, as the API types a prompt: Codex takes text and Enter written together for a paste, and the
-  // Enter only makes a new line there.
-  send(PAGE.input, { id: tab.id, data: '\x1b' });
-  setTimeout(async () => {
-    send(PAGE.input, { id: tab.id, data: agentKind(agent.kind).exit ?? '' });
-    await beforeEnter(tab);
-    send(PAGE.input, { id: tab.id, data: '\r' });
-  }, EXIT_DELAY_MS);
+  // Its exit ends the session (SessionEnd clears tab.agent).
+  void typeExit(tab);
   activityChanged(tab, true);
   emit(EVENTS.tab, tab);
 }

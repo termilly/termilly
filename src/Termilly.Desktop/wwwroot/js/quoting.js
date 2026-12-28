@@ -76,6 +76,29 @@ export function commandLine(words, shell) {
 }
 
 /**
+ * A command with a variable set for it, as its shell says that; the command alone for a shell that isn't known.
+ * @param {string} name
+ * @param {string} value
+ * @param {string} command
+ * @param {string} [shell]
+ */
+export function withVariable(name, value, command, shell) {
+  switch (shell) {
+    case PROFILE_ICON.powerShell:
+    case PROFILE_ICON.pwsh:
+      return `$env:${name}=${powerShellQuoted(value)}; ${command}`;
+    case PROFILE_ICON.cmd:
+      return `set "${name}=${value}" & ${command}`;
+    case PROFILE_ICON.bash:
+    case PROFILE_ICON.wsl:
+    case PROFILE_ICON.ssh:
+      return `${name}=${quoteArg(value, shell)} ${command}`;
+    default:
+      return command;
+  }
+}
+
+/**
  * @param {string} word
  * @param {string} [shell]
  */

@@ -6,6 +6,7 @@
 import { AGENT_KIND } from './constants.js';
 
 /** How a chat came from another one: a copy of it, a copy up to one of its prompts, or its work handed over. */
+/** hand: chats an older Termilly opened beside the first one; now the work goes on in the same chat. */
 export const HOW = Object.freeze({ copy: 'copy', earlier: 'earlier', hand: 'hand' });
 
 /** Set in the terminal of an agent that took over: its MCP server offers read_handover (Mcp.HandOver.cs). */
@@ -13,8 +14,8 @@ export const HANDED_ENV = 'TERMILLY_HANDED';
 /** The API's method behind read_handover (C#'s ApiMethods.HandOverRead). */
 export const HANDOVER_METHOD = 'handover_read';
 
-/** A hand-over's steps in order, and what it is at besides: waiting for the turn to end. */
-export const STEP = Object.freeze({ waits: 'waits', writing: 'writing', starting: 'starting', giving: 'giving' });
+/** A hand-over's steps in order, and what it is at besides: waiting for the turn to end, going back to the first agent. */
+export const STEP = Object.freeze({ waits: 'waits', writing: 'writing', starting: 'starting', giving: 'giving', back: 'back' });
 export const STEPS = Object.freeze([STEP.writing, STEP.starting, STEP.giving]);
 
 /** The words (approved 2026-12-27). */
@@ -47,10 +48,8 @@ export const cantCopy = agent => `${agent} can’t copy a conversation`;
 export const backLabel = chat => `Send a summary to “${chat}”`;
 /** @param {string} agent */
 export const goLabel = agent => `Hand over to ${agent}`;
-/** @param {string} agent */
-export const handedTo = agent => `Handed over to ${agent}`;
-/** @param {string} agent */
-export const staysOpen = agent => `${agent}’s chat stays open.`;
+/** What the balloon and the box say meanwhile. @param {string} agent */
+export const handingTo = agent => `Handing over to ${agent}`;
 /** @param {string} copy @param {string} summary */
 export const backText = (copy, summary) => `From the copy “${copy}”:\n${summary}`;
 
@@ -64,10 +63,11 @@ export const backText = (copy, summary) => `From the copy “${copy}”:\n${summ
  */
 export function balloonWords(step, problem, here, to) {
   if (problem !== null) return { title: `Couldn’t hand over to ${to}`, detail: problem };
-  const title = `Handing over to ${to}`;
+  const title = handingTo(to);
   switch (step) {
     case STEP.waits: return { title: `Hands over to ${to} when this turn ends`, detail: `${here} is still working` };
     case STEP.writing: return { title, detail: `${here} is writing the summary` };
+    case STEP.back: return { title: `Going back to ${here}`, detail: `The work stays with ${here}` };
     case STEP.starting: return { title, detail: `Starting ${to}` };
     default: return { title, detail: `Giving ${to} the summary` };
   }
@@ -75,6 +75,8 @@ export function balloonWords(step, problem, here, to) {
 
 /** Why the new agent isn't there to take over. @param {string} agent */
 export const didntStart = agent => `${agent} didn’t start`;
+/** Why the first agent is still there. @param {string} agent */
+export const didntClose = agent => `${agent} didn’t close`;
 
 /** How many of the newest prompts go along whole. */
 export const RECENT_PROMPTS = 6;
@@ -131,9 +133,13 @@ export const taskOnText = (task, talk) => `${task}\n\nThis is the conversation, 
 
 /** How the text a new agent is given starts: its chat shows a line in its place. */
 const BRIEF_START = '[Termilly] Handed over from ';
+const BRIEF_FROM_END = '. ';
 
 /** Whether a prompt is that text. @param {string} text */
 export const isBrief = text => text.startsWith(BRIEF_START);
+
+/** The agent such a text is from, by its short name. @param {string} text */
+export const briefFrom = text => text.slice(BRIEF_START.length).split(BRIEF_FROM_END, 1)[0];
 
 /** The most of a prompt, of the newest reply and of the replies before it that go along word for word. */
 const PROMPT_LENGTH = 3000;
@@ -178,7 +184,7 @@ export function briefText({ agent, summary, turns, files, along, text }) {
   const stays = [...(along.pictures ? [counted(along.pictures, PICTURE)] : []), `${agent}'s private reasoning`,
     ...(along.running ? [`${counted(along.running, 'command')} still running in its terminal`] : [])];
   return [
-    `${BRIEF_START}${agent}. You go on with the work of another coding agent, in the files as they are now. Read them before you change them.`,
+    `${BRIEF_START}${agent}${BRIEF_FROM_END}You go on with the work of another coding agent, in the files as they are now. Read them before you change them.`,
     `Summary, written by ${agent}:\n${summary}`,
     ...(files.length ? [`Files changed so far:\n${files.join('\n')}`] : []),
     `The newest part of the conversation, word for word (${LEFT_OUT} marks what was cut):\n\n${recentText(turns)}`,
