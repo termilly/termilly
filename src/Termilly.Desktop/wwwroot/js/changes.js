@@ -205,7 +205,9 @@ function renderList() {
  */
 export function openChangedFiles(tab = focusedTab(), anchor) {
   if (!tab) return;
-  anchor ??= tab.view?.status?.querySelector('.sb-changes') ?? tab.view?.header;
+  // A status bar that isn't displayed (under a chat in Focus, css/focuschat.css) has no place to open the list from.
+  const button = tab.view?.status?.querySelector('.sb-changes');
+  anchor ??= button?.getClientRects().length ? button : tab.view?.header;
   if (!anchor) return;
   if (isOpen(list) && listTab === tab) return closePopover(list);
   listTab = tab;
