@@ -53,7 +53,7 @@ internal static class NewInstallDefaults
 
     /// <summary>
     /// Workspaces start without colour dots and tree lines, with the full row highlighted and the open one's name in the
-    /// accent colour; panels joined; Minimal's buttons in a floating dock.
+    /// accent colour; panels joined; Minimal's buttons in a floating dock; a window's workspace on its line, and the pen for unsent prompts.
     /// </summary>
     private static InterfaceSettings Interface(InterfaceSettings plain) => plain with
     {
@@ -66,6 +66,8 @@ internal static class NewInstallDefaults
         SidebarMark = SettingValues.SidebarMark.Row,
         WorkspaceMark = SettingValues.WorkspaceMark.Name,
         MinimalButtons = SettingValues.MinimalButtons.Dock,
+        WindowPlaceInline = true,
+        DraftMark = true,
     };
 
     private static BackgroundSettings Background(BackgroundSettings plain) => plain with
