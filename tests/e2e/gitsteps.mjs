@@ -137,11 +137,18 @@ export async function noteAction(app, text) {
   if (!pressed) throw new Error(`The note "${text}" has no button`);
 }
 
-/** Switches the Git window to a tab by its name (Changes, History, Branches, Local history, Issues). */
+/** Switches the Git window to a tab by its name (Changes, History, Branches, Issues). */
 export async function tab(app, name) {
   // Shown once the window knows the repository (a tab it doesn't apply to stays hidden).
   await clickText(app, '[data-gw-tab]:not([hidden])', name);
   await app.waitFor('[data-gw-tab].on', { text: name });
+}
+
+/** Opens Local history from the Git window's menu. */
+export async function localHistory(app) {
+  await app.click('#gw-title .menu-btn');
+  await clickText(app, '.context-menu .menu-row', 'Local history');
+  await app.waitFor('[data-gw-tab].on', { text: 'Local history' });
 }
 
 /**

@@ -748,6 +748,8 @@ internal sealed record UiState
     public string? WhatsNewSeen { get; init; }
     /// <summary>What's new doesn't open by itself after an update (its Show this after updates, unticked).</summary>
     public bool WhatsNewOff { get; init; }
+    /// <summary>The sections folded in the Git window's Changes (js/gitfolds.js).</summary>
+    public IReadOnlyList<string>? GitFolded { get; init; }
 
     public UiState Normalize() => this with
     {

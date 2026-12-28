@@ -11,8 +11,8 @@ import { byId, find, field, resizeByGrip } from './dom.js';
 import { ownWindow } from './ownwindow.js';
 import { CONFLICT, ITEM } from './gitsearch.js';
 import { hostPreview } from './gitagent.js';
-import { gw, ui, GIT_TAB } from './gitwindowstate.js';
-import { showMenu } from './popups.js';
+import { gw, ui, GIT_TAB, hasLocalHistory } from './gitwindowstate.js';
+import { showMenu, SEPARATOR } from './popups.js';
 import { menuButtonHtml, wireTitleMenu } from './titlepins.js';
 import { wireDragOut, dockDrop, systemDrag } from './panes.js';
 import { isDetached } from './windows.js';
@@ -32,6 +32,8 @@ export const SIDE = Object.freeze({ ...DIFF_SIDE, conflict: CONFLICT });
 /** The window's title before (or without) a repository, and with Agent changes alone (outside a repository). */
 export const GIT_TITLE = 'Git';
 export const AGENT_TITLE = 'Agent changes';
+/** What was kept before it could be lost: in the window's menu, and a tab while it shows. */
+const LOCAL_LABEL = 'Local history';
 /** The toolbar's Git button (index.html), which opens the window (main.js) and lends it its icon. */
 export const GIT_BUTTON_ID = 'git-button';
 /** The Git window's own window: its name, and where it was left. */
@@ -73,7 +75,7 @@ layer.innerHTML = `
         <button data-gw-tab="${GIT_TAB.changes}" role="tab">Changes</button>
         <button data-gw-tab="${GIT_TAB.history}" role="tab">History</button>
         <button data-gw-tab="${GIT_TAB.branches}" role="tab">Branches</button>
-        <button data-gw-tab="${GIT_TAB.local}" role="tab" title="Uncommitted work kept before it could be lost, and branch backups">Local history</button>
+        <button data-gw-tab="${GIT_TAB.local}" role="tab" title="Uncommitted work kept before it could be lost, and branch backups" hidden>${LOCAL_LABEL}</button>
         <button data-gw-tab="${GIT_TAB.issues}" role="tab" title="The repository's issues on GitHub" hidden>Issues</button>
         <button data-gw-tab="${GIT_TAB.pulls}" role="tab" title="The repository’s pull requests on GitHub" hidden>Pull requests</button>
       </span>
@@ -131,7 +133,12 @@ const sent = () => ({ kind: TOOL.git });
 const toWorkspace = sendByDrag(TOOL.git, sent);
 const TITLE = '#gw-title';
 const head = /** @type {HTMLElement} */ (box.firstElementChild);
-wireTitleMenu(head, TITLE, at => showMenu(placeEntries(TOOL.git, sent), at));
+/** The window's menu: Local history, and its place in a workspace. @returns {import('./popups.js').MenuEntry[]} */
+export const gitMenu = () => [
+  ...(hasLocalHistory() ? /** @type {import('./popups.js').MenuEntry[]} */ ([{ id: 'localHistory', label: LOCAL_LABEL, icon: ICONS.history, action: () => void ui.switchTab(GIT_TAB.local) }, SEPARATOR]) : []),
+  ...placeEntries(TOOL.git, sent),
+];
+wireTitleMenu(head, TITLE, at => showMenu(gitMenu(), at));
 wireWidth(head, TOOL.git);
 // On a workspace's page its title bar is dragged as a panel's: onto another workspace, or out into a window of its own.
 wireDragOut(head, box, {

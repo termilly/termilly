@@ -9,8 +9,8 @@
 /* The branch as a picker: a chip, as the folder and branch of a new run. */
 .git-win .gw-branch.pick { border-color: transparent; border-radius: 6px; background: var(--chip); }
 .git-win .gw-branch.pick:is(:hover, :focus-visible, .open) { background: var(--chip-hover); }
-/* The tab shown is the bright one. */
-.git-win .seg, .git-win .seg button { box-shadow: none; }
+/* Only the window's tabs keep their line. */
+.git-win .seg:not(.gw-tabs), .git-win .seg:not(.gw-tabs) button { box-shadow: none; }
 .git-win .cw-filter .field { border-color: transparent; background: var(--chip); }
 .git-win .cw-filter .field:focus { border-color: var(--border-strong); }
 .git-win :is(.gw-actions, .gw-history-bar, .gw-commit-facts) .btn { border-color: transparent; background: var(--chip); }

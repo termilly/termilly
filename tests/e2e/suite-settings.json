@@ -274,7 +274,8 @@
     "stopAgentConfirmed": false,
     "skippedVersion": null,
     "whatsNewSeen": null,
-    "whatsNewOff": false
+    "whatsNewOff": false,
+    "gitFolded": null
   },
   "data": {
     "costLedger": null,

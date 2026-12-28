@@ -22,6 +22,7 @@ import { els, isOpen, useRight, showNothing, ROW, SIDE, CHEVRON, CONFLICT_LABEL,
 import { issueContext } from './gitcontexts.js';
 import { showFile } from './gitdiffview.js';
 import { showCommit, showBranch } from './gitdetails.js';
+import { isFolded, toggleFold } from './gitfolds.js';
 import { byFolder, splitPath, startsFolder, folderHtml, fromText } from './gitfolders.js';
 
 /** @typedef {import('./gitwindowstate.js').ListItem} ListItem */
@@ -52,7 +53,7 @@ export function changeItems() {
     const files = gw.repo?.[key] ?? [];
     if (!files.length) continue;
     out.push({ kind: ITEM.section, key, label, count: files.length });
-    if (gw.collapsedSections.has(key)) continue;
+    if (isFolded(key)) continue;
     for (const f of byFolder(files)) out.push({ kind: ITEM.file, side: side === SIDE.conflict ? SIDE.unstaged : side, path: f.path, oldPath: f.oldPath, status: side === SIDE.untracked ? 'U' : f.status, conflict: side === SIDE.conflict });
   }
   return out;
@@ -124,7 +125,7 @@ export function fileRowHtml(item, i) {
   const title = item.conflict ? CONFLICT_LABEL : STATUS_TITLE[item.status] ?? item.status;
   const sel = gw.selection?.kind === ITEM.file && gw.selection.side === item.side && gw.selection.path === item.path;
   const folder = startsFolder(item, /** @type {{ kind: string, path?: string }} */ (gw.items[i - 1])) ? folderHtml(dir) : '';
-  return `${folder}<div class="cw-row gw-file gw-changed${dir ? ' in-folder' : ''}${sel ? ' selected' : ''}" data-i="${i}" role="option" aria-label="${escapeHtml(`${item.path}, ${title}`)}" title="${escapeHtml(item.oldPath ? `${item.oldPath} → ${item.path}` : item.path)}">`
+  return `${folder}<div class="cw-row gw-file gw-changed${dir ? ' in-folder' : ''}${sel ? ' selected' : ''}" data-i="${i}" role="option" aria-label="${escapeHtml([item.path, title, ...(item.oldPath ? [fromText(item.oldPath)] : [])].join(', '))}" title="${escapeHtml(item.oldPath ? `${item.oldPath} → ${item.path}` : item.path)}">`
     + `<span class="cw-name">${escapeHtml(name)}</span>${item.oldPath ? `<span class="gw-dir">${escapeHtml(fromText(item.oldPath))}</span>` : ''}`
     + `<span class="gw-status" data-s="${item.conflict ? SIDE.conflict : item.status}" title="${title}">${escapeHtml(letter)}</span></div>`;
 }
@@ -158,7 +159,7 @@ function rowHtml(item, i) {
   if (item.kind === PULL_ITEM.pull) return pullRowHtml(item.pull, i, sel?.kind === PULL_ITEM.pull && sel.number === item.pull.number, gw.github?.repo ?? '');
   if (item.kind === PULL_ITEM.more) return `<div class="cw-row gw-more" data-i="${i}">Load more pull requests</div>`;
   if (item.kind === ITEM.section) {
-    const open = item.fixed || !gw.collapsedSections.has(item.key);
+    const open = item.fixed || !isFolded(item.key);
     return `<div class="cw-row gw-section${open ? ' open' : ''}" data-i="${i}"><span class="cw-chev">${item.fixed ? '' : CHEVRON}</span><span class="cw-name">${escapeHtml(item.label)}</span><span class="cw-count">${item.count}</span></div>`;
   }
   if (item.kind === ITEM.file) return fileRowHtml(item, i);
@@ -227,8 +228,7 @@ export function cursorOnAgentFile() {
 function listRow(item) {
   if (item.kind === ITEM.section) {
     if (item.fixed) return markCursor(), true;
-    const folded = gw.collapsedSections;
-    folded.has(item.key) ? folded.delete(item.key) : folded.add(item.key);
+    toggleFold(item.key);
     return renderList(), true;
   }
   if (item.kind === ITEM.more) return ui.loadHistory(), true;

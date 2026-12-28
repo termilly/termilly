@@ -35,7 +35,7 @@ import { commitBoxHtml, wireCommitBox, followStaged, headActionsHtml, canOpenPul
 import { onServer, repoOf, workspaceRepo } from './gitstatus.js';
 import { registerTool, lentTool, toolReturned, toolInSight, inUse, showHere, takeOut, isWide } from './workspacetools.js';
 import { TOOL } from './workspacetoolrules.js';
-import { gw, ui, ask, repoNow, changeCount, GIT_TAB } from './gitwindowstate.js';
+import { gw, ui, ask, repoNow, changeCount, isTabShown, GIT_TAB } from './gitwindowstate.js';
 import {
   els, frame, isOpen, showInColumn, showTitle, useRight, showNothing, onGitHub, GIT_TITLE, AGENT_TITLE, GIT_BUTTON_ID, SEARCH_REPO, SEARCH_AGENT, SEARCH_ISSUES, SEARCH_PULLS,
 } from './gitwindowparts.js';
@@ -397,9 +397,9 @@ function renderTabs() {
       ? !agent.tab || (!!repo && !agentCount() && tab !== GIT_TAB.agent)
       : !repo && !!agent.tab;
   }
-  // Issues and Pull requests only where gh can reach the repository's GitHub; Local history is kept on this computer only.
+  // Issues and Pull requests only where gh can reach the repository's GitHub.
   for (const own of [GIT_TAB.issues, GIT_TAB.pulls]) find(box, `[data-gw-tab="${own}"]`).hidden = !onGitHub();
-  find(box, `[data-gw-tab="${GIT_TAB.local}"]`).hidden = !repo || !!gw.server;
+  find(box, `[data-gw-tab="${GIT_TAB.local}"]`).hidden = !isTabShown(GIT_TAB.local);
   const n = agentCount();
   find(box, `[data-gw-tab="${GIT_TAB.agent}"]`).textContent = n ? `${AGENT_TITLE} ${n}` : AGENT_TITLE;
   searchEl.placeholder = tab === GIT_TAB.issues ? SEARCH_ISSUES : tab === GIT_TAB.pulls ? SEARCH_PULLS : repo || !agent.tab ? SEARCH_REPO : SEARCH_AGENT;

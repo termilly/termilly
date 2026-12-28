@@ -72,7 +72,7 @@ export const GIT_TAB = Object.freeze({ agent: 'agent', changes: 'changes', histo
  * @type {{
  *   folder: string | null, server: string | null, repo: RepoStatus | null, tab: string, items: ListItem[], cursor: number,
  *   commits: Commit[], historyDone: boolean, loadingMore: boolean, branches: Branch[],
- *   worktrees: import('./gitcleanup.js').Worktree[], collapsedSections: Set<string>, selection: Selection | null,
+ *   worktrees: import('./gitcleanup.js').Worktree[], selection: Selection | null,
  *   diffState: DiffState | null, currentCommit: CommitDetail | null, github: import('./github.js').GitHubStatus | null,
  *   pullRequest: { number: number, url: string, state: string } | null, pullRequestOf: string | null, opening: number,
  * }}
@@ -89,7 +89,6 @@ export const gw = {
   loadingMore: false, // History's next page is on its way
   branches: [],
   worktrees: [], // the Branches tab's, with them
-  collapsedSections: new Set(),
   selection: null, // what the right side shows
   diffState: null,
   currentCommit: null, // the commit the right side shows
@@ -167,6 +166,11 @@ export const askHere = () => {
   const on = gw.server;
   return (type, payload) => askOn(on, type, payload);
 };
+
+/** Local history: opened from the window's menu, for a repository on this computer, where it's kept. */
+export const hasLocalHistory = () => !!gw.repo && !gw.server;
+/** Whether a tab of a repository's own is among the tabs: Local history only while it's the one shown. @param {string} tab */
+export const isTabShown = tab => tab !== GIT_TAB.local || (hasLocalHistory() && gw.tab === GIT_TAB.local);
 
 /** The repository shown; only called with one in hand. */
 export const repoNow = () => /** @type {RepoStatus} */ (gw.repo);

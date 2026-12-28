@@ -44,9 +44,9 @@ export const folderHtml = dir => `<div class="gw-folder" title="${escapeHtml(dir
 /** What a renamed file's row and head say of where it was. @param {string} oldPath */
 export const fromText = oldPath => `from ${oldPath}`;
 
-/** A diff's file: its name, then its folder, or where it was before a rename. @param {string} path @param {string | null} [oldPath] */
+/** A diff's file: its name, then its folder, and where it was before a rename. @param {string} path @param {string | null} [oldPath] */
 export function diffPathHtml(path, oldPath) {
   const { dir, name } = splitPath(path);
-  const where = oldPath ? fromText(oldPath) : dir;
+  const where = [dir, oldPath && fromText(oldPath)].filter(Boolean).join(', ');
   return `<span class="gw-diff-path" title="${escapeHtml(path)}"><b>${escapeHtml(name)}</b>${where ? `<span class="gw-dir"><bdi>${escapeHtml(where)}</bdi></span>` : ''}</span>`;
 }

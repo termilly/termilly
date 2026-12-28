@@ -432,6 +432,8 @@ interface UiState {
   whatsNewSeen: string | null;
   /** What's new doesn't open by itself after an update (its Show this after updates, unticked). */
   whatsNewOff: boolean;
+  /** The sections folded in the Git window's Changes (js/gitfolds.js). */
+  gitFolded: string[] | null;
 }
 
 /** Data the page keeps in the settings file: the agent cost ledger, and the values last used in snippets. */

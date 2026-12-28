@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { startApp } from './harness.mjs';
 import { makeRepo } from './repo.mjs';
-import { until, openGit, menu, openFile, confirm, noteAction, tab, clickText } from './gitsteps.mjs';
+import { until, openGit, menu, openFile, confirm, noteAction, tab, localHistory, clickText } from './gitsteps.mjs';
 
 let repo;
 let app;
@@ -136,7 +136,7 @@ step('Branches lists the worktrees; removing one with work in it keeps that work
   await confirm(app);
   await until(() => !fs.existsSync(linked), 'the worktree folder gone');
   assert.ok((await repo.git('branch', '--list', 'task')).includes('task'), 'its branch stays');
-  await tab(app, 'Local history');
+  await localHistory(app);
   await app.waitFor('.gw-list .cw-row', { text: 'Before a worktree was removed' });
 });
 
@@ -165,7 +165,7 @@ step('Local history puts a thrown-away file back, and Undo takes it away again',
   await menu(app, '.gw-file.selected', 'Restore');
   await confirm(app);
   await until(() => fs.readFileSync(path.join(repo.path, 'b.txt'), 'utf8') === 'b on main\n', 'b.txt restored');
-  await tab(app, 'Local history');
+  await localHistory(app);
   await clickText(app, '.gw-list .cw-row', 'Before changes were thrown away');
   await app.waitFor('[data-local-restore]');
   await app.click('[data-local-restore]');

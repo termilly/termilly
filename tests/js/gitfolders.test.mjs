@@ -54,6 +54,10 @@ test('over a diff the name comes before its folder, and the whole path on hover'
 test('a renamed file has its new name over its diff, then where it was', () => {
   const text = diffPathHtml('b.js', 'src/a.js').replace(/<[^>]+>/g, '|');
   assert.match(text, /^\|+b\.js\|+from src\/a\.js\|+$/);
+  const moved = diffPathHtml('lib/a.js', 'src/a.js').replace(/<[^>]+>/g, '|');
+  assert.match(moved, /^\|+a\.js\|+lib, from src\/a\.js\|+$/, 'and the folder it went to');
+  const row = fileRowHtml(/** @type {any} */ ({ kind: 'file', side: 'staged', path: 'lib/a.js', oldPath: 'src/a.js', status: 'R' }), 0);
+  assert.match(row, /aria-label="lib\/a\.js, Renamed, from src\/a\.js"/);
 });
 
 test('pressing All changes or Commit keeps the message\'s focus, so the box doesn\'t fold before the click', () => {
