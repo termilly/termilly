@@ -4,6 +4,7 @@
 // Run with: node --test tests/js/focuschat.test.mjs
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { made } from './domstub.mjs';
 
 /** The observers made, so a test can tell one a width. @type {((entries: any[]) => void)[]} */
@@ -68,6 +69,12 @@ beforeEach(() => {
   state.workspaces = [ws];
   state.activeId = 'w';
   setWorkspaceView(ws, WORKSPACE_VIEW.focus);
+});
+
+test('a chat in Focus has no status bar, and goes down over its room so the terminal keeps its size', () => {
+  const css = readFileSync(new URL('../../src/Termilly.Desktop/wwwroot/css/focuschat.css', import.meta.url), 'utf8');
+  assert.ok(css.includes('.focus-body > .pane.compact-on > .pane-body:has(> .compact-view:not(.drawer)) ~ .pane-statusbar { visibility: hidden; }'));
+  assert.ok(css.includes('.focus-body .compact-view:not(.drawer) { bottom: var(--bar-room, 0px); }'));
 });
 
 test('each width needs room for a list at both sides', () => {
