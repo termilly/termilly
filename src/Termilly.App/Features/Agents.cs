@@ -89,7 +89,7 @@ internal sealed class AgentMonitor : IStartable, IDisposable
     {
         // The pipe always listens: the termilly command and MCP server use it too. Agent integration decides whether
         // terminals get the claude shim, and so whether hooks report at all.
-        _hooks ??= new AgentHooks(OnEvent, _host.PipeName, _api.HandleAsync, OnEdit, _allowed, _guides);
+        _hooks ??= new AgentHooks(_sessions.MarkSelfReviewed(OnEvent), _host.PipeName, _api.HandleAsync, OnEdit, _allowed, _guides);
         if (Settings.Agents.Integration && File.Exists(AgentHooks.HookExe))
         {
             WriteClaudeFiles();
