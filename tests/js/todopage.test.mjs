@@ -318,12 +318,13 @@ test('a task in Review has Show terminal while the terminal the work was done in
   assert.doesNotMatch(part('.td-list').innerHTML, /Show terminal/, 'its terminal closed while To do is open');
 });
 
-test('a task’s agent in a terminal: its words lead there, without the terminal’s name', async () => {
-  const plan = { by: 'claude', reviewers: ['codex'], rounds: 3 };
-  state.tabs = new Map([['t1', { id: 't1', wsId: 'A', profile: 'cl', name: 'The task again', tags: [], cwd: 'D:/a' }]]);
-  await setup([task('a', { status: 'progress', terminal: 't1', plan, stage: { what: 'fixing', round: 3, count: 4 } })]);
+test('a task in progress says who has it; the words lead to the terminal, which isn\'t named again', async () => {
+  state.tabs = new Map([['t1', { id: 't1', wsId: 'A', profile: 'cl', tags: [], cwd: 'D:/a', customName: 'my terminal' }]]);
+  const running = { status: 'progress', plan: { by: 'claude', reviewers: ['codex'], rounds: 3 }, stage: { what: 'fixing', round: 3, count: 4 } };
+  await setup([task('a', { ...running, terminal: 't1' })]);
   const html = part('.td-list').innerHTML;
-  assert.match(html, /<button[^>]*data-td="agentTerminal" data-tab="t1"[^>]*>Claude Code is fixing 4 findings from Codex, round 3 of 3<\/button>/);
-  assert.doesNotMatch(html, />in /);
-  state.tabs = new Map();
+  assert.match(html, /<button[^>]*data-td="agentTerminal" data-tab="t1"[^>]*>Claude Code is fixing 4 findings/);
+  assert.doesNotMatch(html, /in my terminal/);
+  await setup([task('a', { ...running, run: 'r1' })]);
+  assert.match(part('.td-list').innerHTML, /<span>Claude Code is fixing 4 findings/, 'out of sight: nowhere to go');
 });

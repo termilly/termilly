@@ -158,7 +158,7 @@ button.td-agent:hover { text-decoration: underline; }
 .td-v.ok { color: var(--ok); }
 .td-v.open { color: var(--attention); }
 .td-earlier { color: var(--muted); font-size: 11.5px; }
-/* Who has a task now (agentHtml): the agent's badge, the words, which lead to its terminal, and Stop. */
+/* Who has a task now (agentHtml): the agent's badge, the words (a click goes to its terminal) and Stop. */
 .td-now { display: flex; align-items: flex-start; width: 100%; color: var(--muted); }
 .td-now > :is(span, .td-agent) { flex: 0 1 auto; min-width: 0; color: var(--text); line-height: 18px; }
 .td-now > .badge, .td-now > .td-stop { flex: none; }
