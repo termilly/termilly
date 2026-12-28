@@ -9,7 +9,7 @@ import { ownPrompts } from './chatprompts.js';
 import { HOST } from './protocol.js';
 import { wireFeedScrollToEnd } from './scrolltoend.js';
 import { onHost } from './host.js';
-import { state, on, emit, wsById, persist, agentChanged, EVENTS } from './store.js';
+import { state, on, emit, wsById, persist, agentChanged, handoverProgress, EVENTS } from './store.js';
 import { AGENT_STATE, AGENT_KIND, COMPACT_KIND, COMPACT_LIMIT, COMPACT_VERB, CLAUDE_TOOL, HOOK_EVENT, SETTING_VALUES } from './constants.js';
 import { agentKind } from './agentkinds.js';
 import { chatAgent, chatKind, chatRuns, chatReports, chatSession, typeInChat, followSession, reachesAgent } from './chatagent.js';
@@ -545,9 +545,12 @@ function readLater(tab) {
 }
 
 /** Whether another agent takes the chat's work, with nothing for the user to do in the terminal. @param {Tab} tab */
-const isHandedCovered = tab => !!tab.handing && staysCovered({
+const isHandedCovered = tab => tab.virtual?.chat?.covered ?? (!!tab.handing && staysCovered({
   to: tab.handing.to, runs: chatRuns(tab), giving: !!tab.handing.giving, asks: !!startQuestion(tab), ownScreen: inSetup(tab) || inSignIn(tab), entered: enteredSinceStart(tab),
-});
+}));
+
+/** @param {Tab} tab */
+const handoverTarget = tab => tab.handing?.to ?? tab.virtual?.chat?.handingTo;
 
 /** The drawer for a screen of the agent's own: all of it but its first row (blank on Codex's), as a list's. */
 const OWN_SCREEN = Object.freeze({ row: 1, menu: true });
@@ -1001,7 +1004,7 @@ function noteStarted(tab) {
  * question of its own. Nor while another agent takes its place: what's typed goes along to that one.
  * @param {Tab} tab
  */
-const canSend = tab => !tab.exited && !tab.handing && reachesAgent(tab) && !!chatRuns(tab) && atPrompt(tab) && !waitsForAnswer(tab);
+const canSend = tab => !tab.exited && !handoverTarget(tab) && reachesAgent(tab) && !!chatRuns(tab) && atPrompt(tab) && !waitsForAnswer(tab);
 
 /**
  * Whether a prompt just typed can have its Enter. One of several lines leaves the agent's mark rows above the cursor,
@@ -2135,8 +2138,7 @@ function workingHtml(tab) {
   if (waitsForAnswer(tab)) return cardOf(tab, name);
   // It waits for an answer to its own question, whose card says so.
   if (waitingIn(tab) || stepRuns(tab)) return '';
-  // One that has just taken over: the balloon over the box says it works (js/handoverballoon.js).
-  if (tab.takingOver) return '';
+  if (handoverProgress(tab) && !startMenu(tab)) return '';
   if (chatAgent(tab)?.state === AGENT_STATE.working) return `<div class="cv-working">${WORKING_DOT}${name} is working</div>`;
   // Started again on a session the feed already shows (a resume): a menu it shows first comes under it, or else the
   // note that what it shows is in the terminal (an update it runs).
@@ -2153,7 +2155,7 @@ const stoppedNote = tab => stoppedHtml(tab, escapeHtml(agentKind(chatKind(tab)).
 function emptyHtml(tab) {
   // An empty chat that changes its agent keeps its note, and so its prompt box where it is.
   const covered = isHandedCovered(tab);
-  const name = escapeHtml(agentKind(covered ? tab.handing?.to : chatKind(tab)).short);
+  const name = escapeHtml(agentKind(covered ? handoverTarget(tab) : chatKind(tab)).short);
   if (!covered && !atPrompt(tab)) return startingHtml(tab, name);
   return `<div class="cv-empty">${compactOf(tab).session ? `Nothing yet. Ask ${name} something below.` : `Ask ${name} something below.`}</div>`;
 }
@@ -2193,9 +2195,10 @@ function updateComposer(tab, el) {
   // What it suggests is for the agent here, not for a new one.
   const suggestion = waiting || starting || tab.exited || away ? null : suggestionOf(tab);
   compactOf(tab).suggestion = suggestion;
-  input.placeholder = tab.handing && !waiting ? handingTo(agentKind(tab.handing.to).short) : waiting ? `${name} is waiting for your answer above` : starting ? `${name} is starting` : away ? placeholderAway(tab) : suggestion ?? (asksFirst(tab) ? `What should ${name} do?` : `Message ${name}`);
+  const target = handoverTarget(tab);
+  input.placeholder = target && !waiting ? handingTo(agentKind(target).short) : waiting ? `${name} is waiting for your answer above` : starting ? `${name} is starting` : away ? placeholderAway(tab) : suggestion ?? (asksFirst(tab) ? `What should ${name} do?` : `Message ${name}`);
   // Read-only, not disabled: its keys still go to the agent (Esc, Up and Down, Enter on a question's choices).
-  input.readOnly = waiting || starting || !!tab.exited || !!tab.handing;
+  input.readOnly = waiting || starting || !!tab.exited || !!target;
   showPictures(el, isCompact(tab) ? picturesOf(pictureLine(tab) ?? '') : []);
   showMode(tab, el);
   showWorksIn(tab, el, hasPrompt(tab));
