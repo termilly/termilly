@@ -89,7 +89,14 @@ export const hasPrompts = tab => (tab.virtual ? !!tab.virtual.prompts : !!tab.ag
 // Another Termilly computer opens Prompt history for one of this PC's terminals: its sessions, for the host to read.
 onHost(HOST.pcSessions, m => {
   const tab = state.tabs.get(m.args?.pane);
-  send(PAGE.apiResult, { requestId: m.requestId, result: { found: !!tab && !tab.virtual, sessions: tab ? sessionsOf(tab) : [] } });
+  const sessions = tab ? sessionsOf(tab) : [];
+  // Only the current conversation inherits earlier lines. A request for a previous session must stand alone.
+  const session = m.args?.session;
+  const earlier = session && tab?.handed && session === (tab.agent?.session ?? tab.start?.resumeSession)
+    && (!tab.handed.session || tab.handed.session === session)
+    ? tab.handed.talks.filter(talk => talk.session !== session && sessions.includes(talk.session))
+      .map(({ agent, session, since }) => ({ agent, session, since })) : [];
+  send(PAGE.apiResult, { requestId: m.requestId, result: { found: !!tab && !tab.virtual, sessions, earlier } });
 });
 
 /** @param {string} s */

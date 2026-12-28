@@ -149,6 +149,23 @@ test('while no agent runs the chat, its name and its conversation stay', async (
   assert.equal(agentSessionOf(tab)?.agentSession, SESSION, 'a restart just now brings the conversation back');
 });
 
+test('a paired view inherits only known sessions of this chat, until it is cleared', async () => {
+  await import(`${js}myprompts.js`);
+  handOver(tab, codex);
+  await pass(60_000, () => !handOverOf(tab));
+  tab.agentSessions = [SESSION];
+  tab.handed.talks.push({ agent: 'claude', session: 'unknown-session' });
+  /** @param {string} session */
+  function earlier(session) {
+    receiveFromHost({ type: 'pc:sessions', requestId: 'pc', args: { pane: tab.id, session } });
+    return sentToHost.at(-1)?.result.earlier;
+  }
+  assert.deepEqual(earlier(NEXT), [{ agent: 'claude', session: SESSION }]);
+  assert.deepEqual(earlier(SESSION), []);
+  tab.agent.session = 'after-a-clear';
+  assert.deepEqual(earlier(tab.agent.session), []);
+});
+
 test('the conversation before stands over the new one, and only over that one', async () => {
   handOver(tab, codex);
   await pass(60_000, () => !handOverOf(tab));

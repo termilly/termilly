@@ -82,6 +82,18 @@ public sealed class PcChatTests
     }
 
     [Fact]
+    public void Only_full_updates_include_the_finished_part_of_the_previous_chat()
+    {
+        var talk = new PcChats.EarlierTalk(Agent, Session, 10);
+        var line = new CompactLine("k", CompactKinds.Tool, "build", Done: false, At: 10);
+        var earlier = PcChats.EarlierLines(talk, [line with { At = null }, line with { At = 9 }, line]).ToList();
+        var update = new ToPage.CompactLines(Pane, "next", [line], true);
+        var all = PcChats.WithEarlier(update, earlier);
+        Assert.Equal([line with { Key = "earlier:s1:k", Done = true }, line], all.Lines);
+        Assert.Single(PcChats.WithEarlier(update with { Reset = false }, earlier).Lines);
+    }
+
+    [Fact]
     public void Lines_read_there_as_they_were_sent()
     {
         var line = new CompactLine("k1", CompactKinds.Tool, "npm test", CompactVerbs.Test, "23 passed");

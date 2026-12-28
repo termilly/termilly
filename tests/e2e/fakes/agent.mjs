@@ -25,7 +25,7 @@ const scripts = process.env.E2E_AGENTS ? JSON.parse(readFileSync(process.env.E2E
 const script = agent === 'codex' && args[0] === 'app-server' ? {} : scripts[agent] ?? {};
 process.stdout.write(typeof script === 'string' ? script : script.stdout ?? `Fake ${agent} started\n`);
 if (script.stderr) process.stderr.write(script.stderr);
-if (!script.prompt) process.exit(script.exitCode ?? 0);
+if (!script.prompt || (script.prompt.exitCommand && !process.env.TERMILLY_PANE_ID)) process.exit(script.exitCode ?? 0);
 
 // A real PTY uses raw mode; pipes let fixture tests exercise the same key parser without a desktop.
 const log = event => {
@@ -37,7 +37,8 @@ const finish = (reason, pick = null) => {
   process.exit(script.exitCode ?? 0);
 };
 
-emitKeypressEvents(process.stdin);
+// Model a TUI that distinguishes Escape from the slash command typed shortly after it.
+emitKeypressEvents(process.stdin, script.prompt.exitCommand ? { escapeCodeTimeout: 50 } : undefined);
 if (process.stdin.isTTY) process.stdin.setRawMode(true);
 // An input line (Codex's "› "), when asked for: what's typed shows after it, and Enter takes it (logged) and empties it.
 const mark = script.prompt.input;
@@ -81,6 +82,7 @@ process.stdin.on('keypress', (text, key) => {
   }
   if (key.name === 'return') {
     log({ event: 'prompt', text: typed });
+    if (script.prompt.exitCommand && typed === script.prompt.exitCommand) finish('command');
     runHooks(typed);
     typed = '';
     // As Codex does: something else on its screen changes first (its status), the input line empties a while after.

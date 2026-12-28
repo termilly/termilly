@@ -24,6 +24,7 @@ internal static class PcChat
         public const string Agent = "agent";
         public const string Lines = "lines";
         public const string Reset = "reset";
+        public const string Earlier = "earlier";
     }
 
     /// <summary>The lines as they go to the other computer.</summary>
@@ -61,11 +62,11 @@ internal sealed class PcChats(PageApi api, ISettingsStore settings, AgentSession
     /// <param name="send">Sends the other computer the lines; the next are read only once they're gone.</param>
     public async Task<IDisposable?> OpenAsync(string pane, string session, string agent, Func<ToPage.CompactLines, Task> send)
     {
-        if (!settings.Current.Phone.SharePrompts || !await HasAsync(pane, session).ConfigureAwait(false))
+        if (!settings.Current.Phone.SharePrompts || await EarlierAsync(pane, session).ConfigureAwait(false) is not { } earlier)
         {
             return null;
         }
-        return Follow(pane, session, agent, lines => settings.Current.Phone.SharePrompts ? send(lines) : Task.CompletedTask,
+        return Follow(pane, session, agent, lines => settings.Current.Phone.SharePrompts ? send(WithEarlier(lines, earlier)) : Task.CompletedTask,
             (id, kind) => CompactFeed.SourceOf(sessions, SshServer.Of(terminals.ProfileOf(id)), kind, programs), work => new TimerRepeating(work));
     }
 
@@ -88,17 +89,36 @@ internal sealed class PcChats(PageApi api, ISettingsStore settings, AgentSession
         return feed;
     }
 
-    /// <summary>Whether the terminal's agent has, or had, this session: the page knows (js/myprompts.js).</summary>
-    private async Task<bool> HasAsync(string pane, string session)
+    internal static ToPage.CompactLines WithEarlier(ToPage.CompactLines lines, IReadOnlyList<CompactLine> earlier) =>
+        !lines.Reset || earlier.Count == 0 ? lines :
+            lines with { Lines = earlier.Concat(lines.Lines).TakeLast(CompactLimits.MaxLines).ToList() };
+
+    internal sealed record EarlierTalk(string Agent, string Session, long? Since);
+
+    /// <summary>Only the owning page names earlier sessions. As in chatearlier.js, skip a copied chat's inherited part.</summary>
+    internal static IEnumerable<CompactLine> EarlierLines(EarlierTalk talk, IReadOnlyList<CompactLine> lines) =>
+        lines.SkipWhile(line => talk.Since is { } since && !(line.At >= since))
+            .Select(line => line with { Key = $"earlier:{talk.Session}:{line.Key}", Done = true });
+
+    /// <summary>Null when this terminal never had the requested session, empty when it has no earlier conversations.</summary>
+    private async Task<List<CompactLine>?> EarlierAsync(string pane, string session)
     {
         try
         {
-            var found = await api.AskPageAsync(ToPage.Calls.PcSessions, new JsonObject { [PageApi.CallFields.Args] = new JsonObject { [PcPrompts.Fields.Pane] = pane } }).ConfigureAwait(false);
-            return found?[PcPrompts.Fields.Found].AsBool() == true && found[PcPrompts.Fields.Sessions] is JsonArray known && known.Any(s => s.AsText() == session);
+            var args = new JsonObject { [PcPrompts.Fields.Pane] = pane, [PcChat.Fields.Session] = session };
+            var found = await api.AskPageAsync(ToPage.Calls.PcSessions, new JsonObject { [PageApi.CallFields.Args] = args }).ConfigureAwait(false);
+            if (found?[PcPrompts.Fields.Found].AsBool() != true || found[PcPrompts.Fields.Sessions] is not JsonArray known || !known.Any(s => s.AsText() == session))
+            {
+                return null;
+            }
+            var talks = found[PcChat.Fields.Earlier]?.Deserialize<List<EarlierTalk>>(PageChannel.Json) ?? [];
+            return talks.Where(t => t.Session != session && known.Any(s => s.AsText() == t.Session))
+                .SelectMany(t => EarlierLines(t, CompactSessions.Lines(sessions.Of(t.Agent)?.Compact, t.Session)))
+                .TakeLast(CompactLimits.MaxLines).ToList();
         }
-        catch (InvalidOperationException)
+        catch (Exception e) when (e is InvalidOperationException or JsonException)
         {
-            return false; // the window didn't answer
+            return null; // the window didn't answer
         }
     }
 }
