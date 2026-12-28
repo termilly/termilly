@@ -139,6 +139,8 @@ export const AGENTS = Object.freeze({
     listsCommands: true,
     // Its events.jsonl is read for the Chat view (CompactCopilot.cs).
     compact: true,
+    // Its line names pictures by file: they're numbered by their place in it (pictureline.js).
+    renumbersPictures: true,
     // Its GitHub theme's, on a dark background and on a light one.
     setsColors: true, fills: [0x141b22, 0xe8e9eb], interrupt: INTERRUPT.ctrlC, status: { idleEndsTurn: false, saysExit: false, recordsSession: false, untitled: null },
   },

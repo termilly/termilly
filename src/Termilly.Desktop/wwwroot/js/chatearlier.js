@@ -26,6 +26,16 @@ function linesOf(tab) {
   return lines;
 }
 
+/**
+ * Where an earlier agent's line comes from: its agent, session and key there; null for a line of the chat's own.
+ * @param {Tab} tab
+ * @param {string} key
+ */
+export function earlierSource(tab, key) {
+  const talk = tab.handed?.talks.find(one => key.startsWith(`${EARLIER}${one.session}:`));
+  return talk ? { agent: talk.agent, session: talk.session, key: key.slice(`${EARLIER}${talk.session}:`.length) } : null;
+}
+
 /** Whether a line is an earlier agent's. @param {CompactLine} line */
 export const isEarlier = line => line.key.startsWith(EARLIER);
 

@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-const { picturesOf, onlyPictures, wordsOf, takenWords, clearWordsKeys, removeKeys, sendParts, withoutPicture, KEYS } =
+const { numberedPictures, picturesOf, onlyPictures, wordsOf, takenWords, clearWordsKeys, removeKeys, sendParts, withoutPicture, KEYS } =
   await import('../../src/Termilly.Desktop/wwwroot/js/pictureline.js');
 
 const { left: L, right: R, backspace: B } = KEYS;
@@ -79,4 +79,11 @@ test('words after a picture get a space before them, unless the agent put one th
   assert.deepEqual(sendParts('[Image #1]', 'compare [Image #1]with'), [
     { keys: times(L, 3) }, { text: 'compare ' }, { keys: R }, { keys: times(R, 2) }, { text: ' with' },
   ]);
+});
+
+test('Copilot names its pictures by file: they are numbered by their place, and a removed one moves the later ones down', () => {
+  const line = numberedPictures('[image: copilot-image-9bf015.png]what is [image: shot.png] and [image: shot.png (2)]');
+  assert.equal(line, '[Image #1]what is [Image #2] and [Image #3]');
+  assert.equal(numberedPictures('[image: \ncopilot-image-9bf015.png] hi'), '[Image #1] hi', 'broken by a narrow terminal');
+  assert.equal(numberedPictures('[Image #4] see [image: of a cat] [file: notes.pdf]'), '[Image #4] see [image: of a cat] [file: notes.pdf]');
 });

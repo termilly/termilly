@@ -36,8 +36,11 @@ internal sealed record SshServer(string Arguments, IReadOnlyDictionary<string, s
 /// connection is opened again after a while, from where the last one stopped.
 /// </summary>
 /// <param name="reader">What reads its lines, a new one for each session.</param>
-internal sealed partial class RemoteClaudeSource(SshServer server, IProgramStarter programs, Func<ICompactReader> reader) : ICompactSource
+/// <param name="runner">Asks the server for a prompt's pictures; without it there are none.</param>
+internal sealed partial class RemoteClaudeSource(SshServer server, IProgramStarter programs, Func<ICompactReader> reader, IProcessRunner? runner = null) : ICompactSource
 {
+    /// <summary>How long the server may take to send a prompt's pictures.</summary>
+    private static readonly TimeSpan PicturesTimeout = TimeSpan.FromSeconds(60);
     /// <summary>A line longer than this (a huge tool result) is passed over, as on this computer.</summary>
     private const int MaxLine = 16 << 20;
     /// <summary>After a connection ends, this many reads (half a second each) pass before the next one.</summary>
@@ -51,6 +54,36 @@ internal sealed partial class RemoteClaudeSource(SshServer server, IProgramStart
 
     public ICompactSession? Open(string session) =>
         SessionId().IsMatch(session) ? new RemoteSession(server, programs, session, reader()) : null;
+
+    /// <summary>The shell command that prints one line of the session's transcript, by its id.</summary>
+    internal static string LineCommand(string session, string key) =>
+        "sh -c " + SshGitRunner.Quote(
+            "d=\"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects\"; " +
+            $"grep -hF -e {SshGitRunner.Quote($"\"uuid\":\"{key}\"")} \"$d\"/*/{session}.jsonl | head -c {MaxLine}");
+
+    public async Task<IReadOnlyList<SessionPicture?>?> PicturesAsync(string session, string key)
+    {
+        if (runner is null || !SessionId().IsMatch(session) || !SessionId().IsMatch(key))
+        {
+            return null;
+        }
+        var search = new ClaudePictures(key);
+        try
+        {
+            var result = await runner.RunAsync(server.Running(LineCommand(session, key)) with { Timeout = PicturesTimeout, MaxOutputBytes = MaxLine }).ConfigureAwait(false);
+            // Each line ends in one: a line cut short is passed over.
+            new LineSplitter(MaxLine).Feed(result.Output, line =>
+            {
+                search.Read(line);
+                return false;
+            });
+        }
+        catch (Exception e) when (e is ProgramMissingException or ProcessTimeoutException or IOException)
+        {
+            return null;
+        }
+        return search.Found;
+    }
 
     /// <summary>
     /// The shell command that waits for the session's transcript and follows it from a byte (tail counts from 1). It runs

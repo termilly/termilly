@@ -19,6 +19,7 @@ import { chapterParts } from './compactchapters.js';
 import { groupParts, isGrouped, stepIcon } from './compactgroups.js';
 import { turnChanges, countsHtml, detailHtml } from './compactchanges.js';
 import { replyHtml } from './replytables.js';
+import { picturesOf } from './pictureline.js';
 
 /** @typedef {import('./protocol.js').Host_compactLines['lines'][number]} CompactLine */
 /** @typedef {import('./compactsteps.js').How} How */
@@ -44,6 +45,10 @@ const copyReplyHtml = line => `<div class="cv-reply-tools"><button class="cv-too
 export const GOTO = Object.freeze({ selector: '.cv-goto', before: -1, after: 1 });
 /** Which of the prompts a prompt is: the first has no prompt before it, the last none after. */
 /** @typedef {{ first: boolean, last: boolean, reply?: CompactLine, order?: number }} PromptPlace reply: the turn's last reply */
+
+/** A sent picture under its prompt (js/chatpictures.js brings it), and one that isn't here yet. */
+export const SHOT = 'cv-shot';
+export const SHOT_WAITS = 'cv-shot-waits';
 
 /** A tool line's state, its class. */
 const STATE = Object.freeze({ running: 'running', failed: 'failed', worked: 'worked' });
@@ -291,6 +296,25 @@ function promptHtml(line, links) {
   return linkedHtml(text, links.paths(line).filter(p => p.end <= text.length), { plainClick: links.plainClick });
 }
 
+/** @param {CompactLine} line @param {How} how @returns {(string | null | undefined)[]} the line's small pictures, as far as they're here */
+const shotsOf = (line, how) => Array.from({ length: line.pictures ?? 0 }, (_, i) => how.pictures?.(line.key, i));
+
+/**
+ * The pictures sent with a prompt, named as its words name them.
+ * @param {CompactLine} line
+ * @param {How} how
+ */
+function shotsHtml(line, how) {
+  const shots = shotsOf(line, how);
+  if (!shots.length) return '';
+  const numbers = picturesOf(line.text);
+  const html = shots.map((url, i) => {
+    const name = `Image #${numbers.length === shots.length ? numbers[i] : i + 1}`;
+    return `<button class="${SHOT}${url === undefined ? ` ${SHOT_WAITS}` : ''}" data-line="${escapeHtml(line.key)}" data-shot="${i}" title="${name}">${url ? `<img src="${url}" alt="${name}">` : ICONS.picture}</button>`;
+  });
+  return `<div class="cv-shots">${html.join('')}</div>`;
+}
+
 /**
  * One line as HTML.
  * @param {CompactLine & { more?: number }} line
@@ -301,7 +325,7 @@ function promptHtml(line, links) {
  */
 function lineHtml(line, turn, links, how, place) {
   switch (line.kind) {
-    case COMPACT_KIND.prompt: return `<div class="cv-prompt">${promptHtml(line, links)}<span class="cv-meta">${timeHtml(line, how)}${gotoHtml(place)}</span></div>${cutHtml(line)}`;
+    case COMPACT_KIND.prompt: return `<div class="cv-prompt">${promptHtml(line, links)}${shotsHtml(line, how)}<span class="cv-meta">${timeHtml(line, how)}${gotoHtml(place)}</span></div>${cutHtml(line)}`;
     case COMPACT_KIND.reply: return `<div class="cv-reply">${replyHtml(line.text, links.paths(line), (text, paths) => wordsHtml(text, paths, links.plainClick))}${timeHtml(line, how)}</div>${line === place.reply ? copyReplyHtml(line) : ''}${cutHtml(line)}`;
     case COMPACT_KIND.thinking: return `<div class="cv-thinking">${escapeHtml(line.text)}</div>`;
     case COMPACT_KIND.tool: return toolHtml(line, links, how, place.order);
@@ -342,7 +366,7 @@ function madeFrom(line, links, how, place) {
     links.paths(line), links.plainClick, how.amount, how.picks?.under, how.picks?.time, !line.done && !!how.live, isGrouped(how),
     prompt && place.first, prompt && place.last, line === place.reply, place.order ?? 0,
     line.at == null ? '' : zoneOf(new Date(line.at)),
-    ...Object.values(TOGGLE).map(what => clicked(how, what, line.key)),
+    ...Object.values(TOGGLE).map(what => clicked(how, what, line.key)), ...shotsOf(line, how),
   ];
 }
 

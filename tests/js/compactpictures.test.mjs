@@ -4,7 +4,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 await import('./domstub.mjs');
-const { wirePictures, pictureCopies } = await import('../../src/Termilly.Desktop/wwwroot/js/compactpictures.js');
+const { wirePictures, pictureCopies, showPictures } = await import('../../src/Termilly.Desktop/wwwroot/js/compactpictures.js');
+
+const { makeThumbnail } = await import('../../src/Termilly.Desktop/wwwroot/js/thumbnail.js');
+
+/** Pictures that load at a size, and a canvas that draws them. */
+function makeImages(naturalWidth, naturalHeight) {
+  globalThis.Image = class { naturalWidth = naturalWidth; naturalHeight = naturalHeight; async decode() {} };
+  globalThis.document.createElement = () => ({ getContext: () => ({ drawImage() {} }), toDataURL: () => 'data:small' });
+}
 
 const listenersOf = () => {
   const on = {};
@@ -55,7 +63,7 @@ test('removing the only picture leaves the agent\'s line empty: that counts as r
   const term = { onWriteParsed: fn => { wrote = fn; return { dispose() {} }; } };
   wirePictures({ el, input, term: () => term, line: () => line, row: () => line, lineShown: () => true,
     canSend: () => true, type: () => { line = null; }, renumbers: () => true, elsewhere: () => false });
-  el.on.click({ target: { closest: () => ({ dataset: { n: '1' } }) } });
+  el.on.click({ target: { closest: part => (part === 'button.cv-pic-open' ? null : { dataset: { n: '1' } }) } });
   await Promise.resolve();
   wrote();
   await new Promise(r => setImmediate(r));
@@ -89,4 +97,24 @@ test('the picture of a paste is kept as a copy, under the number the agent gave 
   wrote();
   await new Promise(r => setImmediate(r));
   assert.equal((await pictureCopies(el).of([3], 0)).pictures.get(3), file);
+});
+
+test('a picture with a copy can be opened, one pasted in the terminal shows as a glyph, and both can be removed', async () => {
+  const row = { innerHTML: '', hidden: true, classList: { toggle() {} } };
+  const el = { querySelector: () => row };
+  const copy = new Blob(['x'], { type: 'image/png' });
+  pictureCopies(el).keep(2, copy);
+  makeImages(256, 192);
+  showPictures(el, [1, 2], 0);
+  assert.equal(row.hidden, false);
+  await makeThumbnail(copy);
+  await new Promise(r => setImmediate(r));
+  const [first, second] = row.innerHTML.split('data-n="2"');
+  assert.doesNotMatch(first, /<img/);
+  assert.match(second, /<button class="cv-pic-open" title="Image #2"><img src="data:small"/);
+  assert.match(first, /title="Remove Image #1"/);
+  assert.match(second, /title="Remove Image #2"/);
+  // Its number may be another picture's by now: no preview of the wrong one.
+  showPictures(el, [2], Date.now() + 1000);
+  assert.doesNotMatch(row.innerHTML, /<img/);
 });

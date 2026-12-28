@@ -98,10 +98,37 @@ internal sealed class PcChats(PageApi api, ISettingsStore settings, AgentSession
     /// <summary>Only the owning page names earlier sessions. As in chatearlier.js, skip a copied chat's inherited part.</summary>
     internal static IEnumerable<CompactLine> EarlierLines(EarlierTalk talk, IReadOnlyList<CompactLine> lines) =>
         lines.SkipWhile(line => talk.Since is { } since && !(line.At >= since))
-            .Select(line => line with { Key = $"earlier:{talk.Session}:{line.Key}", Done = true });
+            .Select(line => line with { Key = EarlierPrefix(talk) + line.Key, Done = true });
+
+    /// <summary>
+    /// A picture of a prompt this terminal's Chat view shows there; null when it isn't allowed, the terminal has no such
+    /// session, or the picture is gone.
+    /// </summary>
+    public async Task<SessionPicture?> PictureAsync(string pane, string session, string agent, string key, int index)
+    {
+        if (!settings.Current.Phone.SharePrompts || await SessionsAsync(pane, session).ConfigureAwait(false) is not { } had)
+        {
+            return null;
+        }
+        // An earlier agent's line says whose it is.
+        var talk = had.Talks.FirstOrDefault(t => key.StartsWith(EarlierPrefix(t), StringComparison.Ordinal)) ?? new EarlierTalk(agent, session, null);
+        var own = talk.Session == session ? key : key[EarlierPrefix(talk).Length..];
+        var source = CompactFeed.SourceOf(sessions, SshServer.Of(terminals.ProfileOf(pane)), talk.Agent, programs);
+        return source is null ? null : (await source.PicturesAsync(talk.Session, own).ConfigureAwait(false))?.ElementAtOrDefault(index);
+    }
+
+    private static string EarlierPrefix(EarlierTalk talk) => $"earlier:{talk.Session}:";
+
+    /// <summary>The lines of the agents before; null when this terminal never had the session.</summary>
+    private async Task<List<CompactLine>?> EarlierAsync(string pane, string session) =>
+        await SessionsAsync(pane, session).ConfigureAwait(false) is not { } had ? null
+            : had.Talks.SelectMany(t => EarlierLines(t, CompactSessions.Lines(sessions.Of(t.Agent)?.Compact, t.Session))).TakeLast(CompactLimits.MaxLines).ToList();
+
+    /// <summary>The conversations a terminal's agents had before its session.</summary>
+    private sealed record Had(IReadOnlyList<EarlierTalk> Talks);
 
     /// <summary>Null when this terminal never had the requested session, empty when it has no earlier conversations.</summary>
-    private async Task<List<CompactLine>?> EarlierAsync(string pane, string session)
+    private async Task<Had?> SessionsAsync(string pane, string session)
     {
         try
         {
@@ -112,9 +139,7 @@ internal sealed class PcChats(PageApi api, ISettingsStore settings, AgentSession
                 return null;
             }
             var talks = found[PcChat.Fields.Earlier]?.Deserialize<List<EarlierTalk>>(PageChannel.Json) ?? [];
-            return talks.Where(t => t.Session != session && known.Any(s => s.AsText() == t.Session))
-                .SelectMany(t => EarlierLines(t, CompactSessions.Lines(sessions.Of(t.Agent)?.Compact, t.Session)))
-                .TakeLast(CompactLimits.MaxLines).ToList();
+            return new Had(talks.Where(t => t.Session != session && known.Any(s => s.AsText() == t.Session)).ToList());
         }
         catch (Exception e) when (e is InvalidOperationException or JsonException)
         {

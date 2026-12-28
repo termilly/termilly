@@ -334,6 +334,9 @@ internal sealed class RemoteWatches(PageChannel page, RemotePcStore store, Remot
         }
     }
 
+    /// <summary>The terminal another computer's terminal here shows, as RemotePcFiles names it; null while it isn't connected.</summary>
+    public string? Shown(string tab) => _watches.TryGetValue(tab, out var watch) ? RemotePcFiles.TerminalId(watch.Pc, watch.Pane) : null;
+
     /// <summary>Typing goes there in pieces a phone may send.</summary>
     private async Task InputAsync(FromPage.PcInput m)
     {

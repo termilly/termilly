@@ -39,6 +39,7 @@ export const PAGE = Object.freeze({
   codexModelPicked: 'codex:model-picked',
   codexModels: 'codex:models',
   compactFiles: 'compact:files',
+  compactPicture: 'compact:picture',
   compactSession: 'compact:session',
   compactWatch: 'compact:watch',
   conversationsClosed: 'conversations:closed',
@@ -318,6 +319,7 @@ export const HOST = Object.freeze({
   codexModels: 'codex:models',
   compactFilesFound: 'compact:filesFound',
   compactLines: 'compact:lines',
+  compactPictureRead: 'compact:pictureRead',
   compactSessionlines: 'compact:sessionlines',
   conversationsChanged: 'conversations:changed',
   conversationsFound: 'conversations:found',
@@ -463,7 +465,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ text?: string, decision?: string, command?: string }} AgentRuleChoice */
 /** @typedef {{ type: string, requestId: string, fields: any }} PageCall */
 /** @typedef {{ id: string, kind: string, text: string, lines: number, chars: number, source: string, at: number, pinned: boolean, width: number, height: number, bytes: number, folder: boolean|null }} ClipView */
-/** @typedef {{ key: string, kind: string, text: string, verb?: string|null, detail?: string|null, failed?: boolean, done?: boolean, questions?: Array<CompactQuestion>|null, body?: string|null, final?: boolean|null, cut?: boolean|null, step?: CompactStep|null, at?: number|null, plan?: Array<CompactPlanStep>|null }} CompactLine */
+/** @typedef {{ key: string, kind: string, text: string, verb?: string|null, detail?: string|null, failed?: boolean, done?: boolean, questions?: Array<CompactQuestion>|null, body?: string|null, final?: boolean|null, cut?: boolean|null, step?: CompactStep|null, at?: number|null, plan?: Array<CompactPlanStep>|null, pictures?: number|null }} CompactLine */
 /** @typedef {{ output?: string|null, diff?: string|null, short?: boolean|null, command?: string|null, took?: string|null, startedAt?: number|null }} CompactStep */
 /** @typedef {{ text: string, done: boolean }} CompactPlanStep */
 /** @typedef {{ question: string, header: string|null, multi: boolean, options: Array<CompactOption> }} CompactQuestion */
@@ -527,6 +529,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ model?: string, effort?: string|null }} Page_codexModelPicked */
 /** @typedef {{  }} Page_codexModels */
 /** @typedef {{ requestId?: string|null, dir?: string|null, text?: string|null, id?: string|null }} Page_compactFiles */
+/** @typedef {{ requestId?: string|null, id?: string, agent?: string, session?: string, key?: string, index?: number }} Page_compactPicture */
 /** @typedef {{ requestId?: string|null, agent?: string, session?: string }} Page_compactSession */
 /** @typedef {{ id?: string, session?: string|null, agent?: string|null }} Page_compactWatch */
 /** @typedef {{ requestId?: string|null, sessions?: Array<any>|null, folders?: Array<string>|null, text?: string }} Page_conversationsClosed */
@@ -805,6 +808,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ models: Array<any>, default: string|null, effort: string|null }} Host_codexModels */
 /** @typedef {{ requestId: string|null, paths: Array<string> }} Host_compactFilesFound */
 /** @typedef {{ id: string, session: string, lines: Array<CompactLine>, reset: boolean }} Host_compactLines */
+/** @typedef {{ requestId: string|null, data?: string|null, mediaType?: string|null }} Host_compactPictureRead */
 /** @typedef {{ requestId: string|null, lines: Array<CompactLine> }} Host_compactSessionlines */
 /** @typedef {{ stillReading?: boolean }} Host_conversationsChanged */
 /** @typedef {{ requestId: string|null, results: any, ready: boolean }} Host_conversationsFound */
@@ -1012,6 +1016,7 @@ export const HOST = Object.freeze({
  *   'codex:model-picked': Page_codexModelPicked,
  *   'codex:models': Page_codexModels,
  *   'compact:files': Page_compactFiles,
+ *   'compact:picture': Page_compactPicture,
  *   'compact:session': Page_compactSession,
  *   'compact:watch': Page_compactWatch,
  *   'conversations:closed': Page_conversationsClosed,
@@ -1291,6 +1296,7 @@ export const HOST = Object.freeze({
  *   'codex:models': Host_codexModels,
  *   'compact:filesFound': Host_compactFilesFound,
  *   'compact:lines': Host_compactLines,
+ *   'compact:pictureRead': Host_compactPictureRead,
  *   'compact:sessionlines': Host_compactSessionlines,
  *   'conversations:changed': Host_conversationsChanged,
  *   'conversations:found': Host_conversationsFound,

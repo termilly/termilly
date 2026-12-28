@@ -28,6 +28,16 @@ internal static partial class FromPage
     {
         public static string Type => "compact:files";
     }
+
+    /// <summary>
+    /// A picture of a prompt in the Chat view: which one (<see cref="Index"/>, from 0) of the line with this
+    /// <see cref="Key"/> in the agent's session. The terminal (<see cref="Id"/>) says where the session is: here, on its
+    /// SSH server, or on the paired computer it shows.
+    /// </summary>
+    internal sealed record CompactPicture(string? RequestId = null, string Id = "", string Agent = "", string Session = "", string Key = "", int Index = 0) : IPageMessage
+    {
+        public static string Type => "compact:picture";
+    }
 }
 
 /// <summary>
@@ -40,9 +50,10 @@ internal static partial class FromPage
 /// the file doesn't say. <see cref="Cut"/> is true when the words were too long to send whole: only their start is here.
 /// A tool's <see cref="Step"/> is what's under its line: what it printed or changed, and how long it took. A prompt or a reply
 /// says <see cref="At"/> when it was written (Unix milliseconds), when the file says. An agent's to do list carries its
-/// steps as <see cref="Plan"/>, as they stood then.
+/// steps as <see cref="Plan"/>, as they stood then. A prompt sent with pictures says how many (<see cref="Pictures"/>); the
+/// view asks for each when it shows it (<see cref="FromPage.CompactPicture"/>).
 /// </summary>
-internal sealed record CompactLine(string Key, string Kind, string Text, string? Verb = null, string? Detail = null, bool Failed = false, bool Done = true, IReadOnlyList<CompactQuestion>? Questions = null, string? Body = null, bool? Final = null, bool? Cut = null, CompactStep? Step = null, long? At = null, IReadOnlyList<CompactPlanStep>? Plan = null);
+internal sealed record CompactLine(string Key, string Kind, string Text, string? Verb = null, string? Detail = null, bool Failed = false, bool Done = true, IReadOnlyList<CompactQuestion>? Questions = null, string? Body = null, bool? Final = null, bool? Cut = null, CompactStep? Step = null, long? At = null, IReadOnlyList<CompactPlanStep>? Plan = null, int? Pictures = null);
 
 /// <summary>
 /// What's under a tool's line. <see cref="Output"/> is the end of what a command printed, plain text; <see cref="Diff"/> what an
@@ -126,5 +137,11 @@ internal static partial class ToPage
     internal sealed record CompactFilesFound(string? RequestId, IReadOnlyList<string> Paths) : IHostMessage
     {
         public static string Type => "compact:filesFound";
+    }
+
+    /// <summary>The picture asked for (<see cref="FromPage.CompactPicture"/>), its bytes in base64; none when it can't be had.</summary>
+    internal sealed record CompactPictureRead(string? RequestId, string? Data = null, string? MediaType = null) : IHostMessage
+    {
+        public static string Type => "compact:pictureRead";
     }
 }

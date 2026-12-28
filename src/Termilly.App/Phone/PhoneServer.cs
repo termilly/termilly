@@ -85,13 +85,13 @@ internal sealed partial class PhoneServer : IDisposable
 
     /// <summary>Another Termilly computer's Copy to (PcFilesApi); null where nothing takes it.</summary>
     private readonly PcFilesApi? _files;
-    /// <summary>Another Termilly computer's Prompt history (PcPromptsApi); null where nothing takes it.</summary>
-    private readonly PcPromptsApi? _prompts;
+    /// <summary>What another Termilly computer asks about an agent here; null where nothing takes it.</summary>
+    private readonly PcAgentApis? _agents;
 
     private PhoneServer(IPAddress address, int port, string webRoot, PhoneStore store, PhoneLive live, X509Certificate2 authority, string pushKey,
-        Func<string, Task> testAlert, PcFilesApi? files, Func<string, string?>? attachedTo, PcPromptsApi? prompts)
+        Func<string, Task> testAlert, PcFilesApi? files, Func<string, string?>? attachedTo, PcAgentApis? agents)
     {
-        (_webRoot, _api, _live, _files, _prompts) = (Path.GetFullPath(webRoot), new PhoneAppApi(store, pushKey, testAlert, BuildOf(webRoot), attachedTo), live, files, prompts);
+        (_webRoot, _api, _live, _files, _agents) = (Path.GetFullPath(webRoot), new PhoneAppApi(store, pushKey, testAlert, BuildOf(webRoot), attachedTo), live, files, agents);
         _certificate = store.ServerCertificate(authority, [address], HostName);
         _authorityFile = PhoneCertificates.AuthorityFile(authority);
         _listener = new TcpListener(address, port);
@@ -111,14 +111,14 @@ internal sealed partial class PhoneServer : IDisposable
         : "";
 
     public static PhoneServer Start(int port, string webRoot, PhoneStore store, PhoneLive live, X509Certificate2 authority, string pushKey, Func<string, Task> testAlert,
-        PcFilesApi? files = null, Func<string, string?>? attachedTo = null, PcPromptsApi? prompts = null)
+        PcFilesApi? files = null, Func<string, string?>? attachedTo = null, PcAgentApis? agents = null)
     {
         var address = Environment.GetEnvironmentVariable("TERMILLY_PHONE_BIND") is { Length: > 0 } bind
             ? IPAddress.Parse(bind)
             : LocalNetworkAddress() ?? throw new IOException("This PC has no network address to listen on.");
         try
         {
-            return new PhoneServer(address, port, webRoot, store, live, authority, pushKey, testAlert, files, attachedTo, prompts);
+            return new PhoneServer(address, port, webRoot, store, live, authority, pushKey, testAlert, files, attachedTo, agents);
         }
         catch (SocketException e)
         {
@@ -349,8 +349,14 @@ internal sealed partial class PhoneServer : IDisposable
         }
         if (request.Path == PcPrompts.Path)
         {
-            return _prompts is not null && request.Method == HttpMethod.Post.Method && _api.DeviceOf(request) is not null
-                ? await _prompts.AnswerAsync(request)
+            return _agents is not null && request.Method == HttpMethod.Post.Method && _api.DeviceOf(request) is not null
+                ? await _agents.Prompts.AnswerAsync(request)
+                : Forbidden;
+        }
+        if (request.Path == PcPictures.Path)
+        {
+            return _agents is not null && request.Method == HttpMethod.Post.Method && _api.DeviceOf(request) is not null
+                ? await _agents.Pictures.AnswerAsync(request)
                 : Forbidden;
         }
         if (request.Path.StartsWith("/api/", StringComparison.Ordinal))

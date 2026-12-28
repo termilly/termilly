@@ -564,7 +564,7 @@ test('pictures pasted from the prompt box show over its text, never as the termi
     input.value = 'what is [Image #2]';
     input.dispatchEvent(new globalThis.Event('input'));
   });
-  await app.click('.cv-pic[data-n="1"]');
+  await app.click('.cv-pic[data-n="1"] .cv-pic-x');
   await until(async () => await glyphs(app) === '1', 'one glyph left');
   await inputLineShows(app, '› [Image #1] ');
   assert.equal(await app.eval(t => t.$('.cv-input').value), 'what is [Image #1]');

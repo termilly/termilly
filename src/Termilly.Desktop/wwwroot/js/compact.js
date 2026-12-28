@@ -83,6 +83,7 @@ import { setup, setupOnScreen, signIn, pickerOnScreen, SETUP_AFTER_MS, SETUP_HAN
 import { setCovered } from './terminalcover.js';
 import { followOnResize } from './feedfollow.js';
 import { showPreview } from './compactpreview.js';
+import { chatPictures, watchPictures, wireChatPictures } from './chatpictures.js';
 import { offersAllowAll, allowAllHtml } from './allowallbutton.js';
 import { followKeys, exactText, forgetDraft, addToDraft, goesAsPaste } from './compacttyped.js';
 import { setPromptBox, PASTE_START, PASTE_END } from './agentbox.js';
@@ -729,6 +730,7 @@ function build(tab) {
   });
   find(el, SEND_BUTTON).addEventListener('click', () => (stopsShown(el) ? passKey(tab, ESCAPE) : sendNow()));
   wireFeedClicks(tab, el);
+  wireChatPictures(tab, find(el, FEED));
   wireTools(tab, el, () => openCommands(tab));
   wireMode(tab, el, data => passKey(tab, data));
   wireWorksIn(tab, el, () => updateComposer(tab, el), () => hasPrompt(tab));
@@ -1138,11 +1140,18 @@ async function submitAway(tab, input, text, remove, send) {
  * @param {boolean} remove
  */
 async function takeAlong(tab, el, numbers, remove) {
+  return carrying(tab, () => takePictures(agentLine(tab), pictureCopies(el), { numbers, since: copiesSince(tab), remove }));
+}
+
+/**
+ * Since when a copy of a picture is still of the one with its number (ms since the epoch): a number is used again after
+ * a prompt; Codex also moves them down when one is removed, in its terminal too.
+ * @param {Tab} tab
+ */
+function copiesSince(tab) {
   const c = compactOf(tab);
-  // A number is used again after a prompt; Codex also moves them down when one is removed, in its terminal too.
   const native = agentKind(chatKind(tab)).renumbersPictures ? c.keys?.typedAt : c.keys?.enteredAt;
-  const since = Math.max(native ?? 0, c.sentAt ?? 0);
-  return carrying(tab, () => takePictures(agentLine(tab), pictureCopies(el), { numbers, since, remove }));
+  return Math.max(native ?? 0, c.sentAt ?? 0);
 }
 
 /**
@@ -1347,7 +1356,7 @@ function drawNow(tab) {
  */
 export const howDrawn = tab => ({
   amount: pickedView(tab), style: styleNow(), toggled: compactOf(tab).toggled, picks: picksOf(tab),
-  groups: groupsNow(), openAll: compactOf(tab).openAll,
+  groups: groupsNow(), openAll: compactOf(tab).openAll, pictures: chatPictures(tab),
   live: waitsForAnswer(tab) || chatAgent(tab)?.state === AGENT_STATE.working,
 });
 
@@ -1390,6 +1399,7 @@ function draw(tab) {
   }
   c.fresh = !parts && isNewChat(tab, feed);
   c.el.classList.toggle(NEW_CHAT_CLASS, c.fresh);
+  watchPictures(tab, feed, () => render(tab));
   countTimes(tab, feed);
   if (following) feed.scrollTop = feed.scrollHeight;
   updateComposer(tab, c.el);
@@ -2196,7 +2206,7 @@ function updateComposer(tab, el) {
   input.placeholder = tab.handing && !waiting ? handingTo(agentKind(tab.handing.to).short) : waiting ? `${name} is waiting for your answer above` : starting ? `${name} is starting` : away ? placeholderAway(tab) : suggestion ?? (asksFirst(tab) ? `What should ${name} do?` : `Message ${name}`);
   // Read-only, not disabled: its keys still go to the agent (Esc, Up and Down, Enter on a question's choices).
   input.readOnly = waiting || starting || !!tab.exited || !!tab.handing;
-  showPictures(el, isCompact(tab) ? picturesOf(pictureLine(tab) ?? '') : []);
+  showPictures(el, isCompact(tab) ? picturesOf(pictureLine(tab) ?? '') : [], copiesSince(tab));
   showMode(tab, el);
   showWorksIn(tab, el, hasPrompt(tab));
   showSendOrStopFollowing(tab, el);
