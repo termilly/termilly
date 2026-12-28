@@ -79,6 +79,17 @@ test('a right click anywhere on a row is its name’s, but not on its +', () => 
   assert.equal(barMenuTarget(/** @type {any} */ ({ target: { closest: () => null } })), null);
 });
 
+test('the arrows show while their row is pointed at or has the keys, and stay while one says something needs the user', async () => {
+  const css = await readFile(new URL(`${root}css/sidebarslider.css`, import.meta.url), 'utf8');
+  assert.match(css, /\.sl-bar:not\(:hover, :focus-within\) \.sl-step:not\(:has\(\.sl-flag\)\) \{ visibility: hidden; \}/);
+});
+
+test('the + on This PC’s row opens New workspace', () => {
+  assert.equal(onSliderClick(clickOn('data-slide-new', 'pc')), true);
+  assert.equal(state.newWorkspace?.front, true);
+  state.newWorkspace = null;
+});
+
 test('a click elsewhere in the list is not the sliders’', () => {
   assert.equal(onSliderClick({ target: { closest: () => null } }), false);
 });
@@ -88,10 +99,10 @@ test('the sliders’ arrows are drawn at the chevron’s own size, so they stay 
   assert.match(css, /\.sl-arrow svg, \.sl-caret svg \{ width: 12px; height: 12px;/);
 });
 
-test('This PC’s row has no +, another computer’s offers a new workspace there', () => {
+test('a computer’s row has a + for a new workspace there, This PC’s too', () => {
   const pc = (/** @type {string} */ id, /** @type {string} */ name) => ({ id, name, icon: '', workspaces: [] });
   const computers = [pc(THIS_PC, 'This PC'), pc('desk', 'Desk')];
-  assert.doesNotMatch(computerBarHtml(computers[0], 0, computers), /sl-new/);
+  assert.match(computerBarHtml(computers[0], 0, computers), /data-slide-new="pc"[^>]*title="New workspace"/);
   assert.match(computerBarHtml(computers[1], 1, computers), /data-slide-new="pc"[^>]*title="New workspace on Desk"/);
 });
 
@@ -138,32 +149,41 @@ test('the Workspaces bar’s first icon, the logo or the switch, starts where th
   // The browser's own padding of a button, which neither button changes; a computer's drawing starts 1px into its box.
   const buttonPadding = 6, computerInset = 1;
   const computer = px(slider, /\n\.sl-bar \{[^}]*padding: 0 calc\([^;]*\) 0 (\d+)px;/) + px(slider, /\n\.sl-picker \{[^}]*padding: 0 (\d+)px;/) + computerInset;
-  const logo = px(slider, /\nbody\[data-toolbar-style="icon"\] \.side-head:has\(\+ \.side-list \.sl-bar\.pc\) \{ padding-left: (\d+)px; \}/)
+  const logo = px(slider, /\nbody\[data-toolbar-style="icon"\] \.side-head:has\(\+ \.side-list > \.sl-sliders\) \{ padding-left: (\d+)px; \}/)
     + px(hover, /\.side-head > \.titlebar-icon \{[^}]*margin: 2px 3px 0 (-\d+)px;/) + buttonPadding;
-  const view = px(slider, /\n\.side-head:has\(\+ \.side-list \.sl-bar\.pc\) \{ padding-left: (\d+)px; \}/)
+  const view = px(slider, /\n\.side-head:has\(\+ \.side-list > \.sl-sliders\) \{ height: 32px; padding-left: (\d+)px; \}/)
     + px(focus, /\n\.view-switch \{[^}]*margin: 0 auto 0 (-\d+)px;/) + buttonPadding;
   assert.deepEqual({ logo, view }, { logo: computer, view: computer });
 });
 
-test('lines under the computer and the workspace, none above Coming up; the other groups keep theirs, also while one is dragged', async () => {
+test('a line under the workspace, none under the computer or above Coming up, Recently closed and Done; one dragged still shows where it lands', async () => {
   const css = async (/** @type {string} */ file) => (await readFile(new URL(`${root}css/${file}`, import.meta.url), 'utf8')).replace(/\r/g, '');
   const [slider, groups] = await Promise.all(['sidebarslider.css', 'sidebargroups.css'].map(css));
-  assert.match(slider, /\n\.sl-bar \{[^}]*height: 30px;[^}]*border-bottom: 1px solid var\(--border\);/);
+  assert.match(slider, /\n\.sl-bar \{[^}]*height: 32px;[^}]*border-bottom: 1px solid var\(--border\);/);
   assert.match(groups, /\n\.side-list > \.sg-group \{[^}]*border-top: 1px solid var\(--border\);/);
+  assert.match(slider, /\n\.sl-bar\.pc \{ border-bottom-color: transparent;/);
+  assert.match(slider, /\n\.sl-sliders ~ \.sg-group:where\(\[data-group="closed"\], \[data-group="done"\]\) \{ border-top-color: transparent; \}/, 'no stronger than the dragged one’s line');
   const without = groups.indexOf('\n.side-list > .sg-group:where([data-group="coming"]) { border-top-color: transparent; }');
   assert.ok(without > 0 && without < groups.indexOf('.sg-group.drop-before {'), 'the line where a dragged group lands still shows');
 });
 
-test('a terminal’s row has 3px above and below its name, in a workspace as in a group', async () => {
+test('in the tree a terminal’s row has 3px above and below its name, as a group’s has; with one workspace shown both have 4px', async () => {
   const sidebar = (await readFile(new URL(`${root}css/sidebar.css`, import.meta.url), 'utf8')).replace(/\r/g, '');
   assert.match(sidebar, /\n\.tab-row \{[^}]*padding: 3px var\(--row-end\) 3px 6px;/);
   assert.doesNotMatch(sidebar, /\.tab-tree \.tab-row \{[^}]*padding-block/);
+  const slider = (await readFile(new URL(`${root}css/sidebarslider.css`, import.meta.url), 'utf8')).replace(/\r/g, '');
+  const end = String.raw`calc\(var\(--row-end\) \+ var\(--arrow-room\)\)`;
+  assert.match(slider, new RegExp(String.raw`\n\.sl-pane \.tab-tree \.tab-row \{[^}]*padding: 4px ${end} 4px `));
+  assert.match(slider, new RegExp(String.raw`\.sg-group \.tab-row\.sg-row \{ padding: 4px ${end} 4px 8px; \}`));
 });
 
-test('with one workspace shown its rows leave room for one arrow, a terminal’s and a team run’s alike', async () => {
+test('with one workspace shown the arrow that folds is at a row’s end, a terminal’s, a team run’s, a window’s and a heading’s alike', async () => {
   const css = async (/** @type {string} */ file) => (await readFile(new URL(`${root}css/${file}`, import.meta.url), 'utf8')).replace(/\r/g, '');
   const [slider, mark] = await Promise.all(['sidebarslider.css', 'sidebarmark.css'].map(css));
-  assert.match(slider, /\n\.sl-pane \{ --edge: 6px; --icon-at: 20px; --arrow-gap: 5px; --child-in: 25px; --name-gap: 3px;/);
+  assert.match(slider, /\n\.sl-pane \{ --edge: 6px; --icon-at: 14px; --child-in: 22px; --name-gap: 5px;/);
+  assert.match(slider, /\.sl-pane \.tab-row :is\(\.run-chev, [^{]*\{ position: absolute; top: 0; bottom: 0; right: var\(--row-end\); width: 12px;/);
+  assert.match(slider, /\.sg-head > \.ws-chev \{ position: absolute; top: 4px; right: calc\(var\(--row-end\) - 3px\); \}/);
+  assert.match(slider, /\.win-fold\.ws-chev \{ right: calc\(var\(--row-end\) - 3px\); left: auto; \}/);
   assert.match(slider, /--logo: 14px; --team-icon: 17px;/);
   assert.match(slider, /\n\.sl-pane \.tab-row > \.badge > \.badge-mark \{ max-width: var\(--logo\); max-height: var\(--logo\); \}/);
   assert.match(slider, /\.sl-pane \.tab-row :is\(\.worker-fold, \.run-chev\) svg \{ width: 12px;[^}]*stroke-width: 1\.2;/);
