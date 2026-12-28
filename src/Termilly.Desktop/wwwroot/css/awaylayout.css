@@ -1,0 +1,44 @@
+/* ---- A workspace whose terminals are all away (js/awaylayout.js): an outline where each goes back to ---- */
+
+.away-slot {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+.away-place { position: relative; display: flex; flex: 1; min-width: 0; }
+.away-go {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px;
+  color: var(--text);
+  font-size: var(--title-size);
+}
+.away-go:hover { background: var(--hover); }
+.away-go:focus-visible { outline-offset: -3px; }
+.away-badge { display: grid; flex: none; }
+.away-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.away-where { flex: none; color: var(--muted); font-size: var(--detail-size); }
+.away-back { position: absolute; top: 6px; right: 6px; }
+
+/* A tab group's terminals: a row each. */
+.away-slot.several { padding: 8px; }
+.away-slot.several .away-place { flex: none; align-items: center; }
+.away-slot.several .away-place:first-child { margin-top: auto; }
+.away-slot.several .away-place:last-child { margin-bottom: auto; }
+.away-slot.several .away-go { flex-direction: row; justify-content: flex-start; height: 32px; padding: 0 36px 0 8px; border-radius: 7px; }
+.away-slot.several .away-back { top: 50%; right: 4px; transform: translateY(-50%); }
+
+/* With no gaps the lines between are the outlines, as they are the panes'. */
+body:is([data-layout="minimal"], [data-panels="joined"]) .away-slot { border: 0; border-radius: 0; }
+:root:is([data-see-through], [data-backdrop]) .away-slot { background: transparent; }
