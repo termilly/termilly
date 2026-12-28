@@ -91,3 +91,15 @@ test('a workspace draws the outlines only while every terminal is away, in Tiles
   /** @type {any} */ (state.tabs.get('one')).detached = false;
   assert.equal(drawnWith({}), 0);
 });
+
+test('a click on an outline has seen what its terminal wanted, and gives it the keyboard', () => {
+  let focused = 0;
+  const from = made.length;
+  drawnWith({});
+  const tab = /** @type {any} */ (state.tabs.get('one'));
+  tab.attention = true;
+  tab.view.term = { focus: () => { focused++; } };
+  made.slice(from).find(el => el.className === 'away-go').click();
+  assert.equal(tab.attention, false);
+  assert.equal(focused, 1);
+});

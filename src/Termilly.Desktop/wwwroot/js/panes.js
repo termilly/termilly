@@ -634,7 +634,7 @@ function rehome(tab) {
  */
 const allAway = root => awayLayout(root, {
   split: (node, a, b) => splitElement(node, a, b, new Set()),
-  toFront: tab => focusWindow(windowKey(tab)),
+  toFront: focusDetached,
   putBack: tab => (tab.setAside ? bringBack(tab) : attachTab(tab)),
   backLabel: ATTACH_LABEL,
 });
