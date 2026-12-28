@@ -1,13 +1,19 @@
-/* ---- A Markdown page in the Notepad (js/notepadpreview.js): its row under the toolbar, with the view switch on its
-   right, and the page as it reads beside the Markdown (Split) or in its place (Preview). ---- */
-.np-mdbar { container-type: inline-size; padding: 3px 6px; border-bottom: 1px solid var(--border); }
+/* ---- Markdown in the Notepad (js/notepadpreview.js): the view switch on the toolbar's right, the Markdown toolbar
+   under it, and the page as it reads beside the Markdown (Split) or in its place (Preview). ---- */
+/* The toolbar's own width decides how the switch in it shows. */
+.np-toolbar { container-type: inline-size; }
+.np-mdbar { padding: 3px 6px; border-bottom: 1px solid var(--border); }
 .np-mdbar[hidden] { display: none; }
-/* The view switch: a small seg (base.css) on the row's right edge, words when there's room, its icons when narrow. */
+/* The view switch: a small seg (base.css) on the row's right edge, words when there's room, its icons when narrow (and the
+   toolbar's buttons closer, so all of it fits the narrowest Notepad). */
 .np-views { flex: none; margin: 0 4px 0 auto; --seg-gap: 12px; }
 .np-views button { display: inline-flex; align-items: center; height: 22px; padding: 0; font-size: 11.5px; }
 .np-views svg { display: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
-@container (max-width: 300px) {
-  .np-views button { padding: 0 3px; }
+@container (max-width: 400px) {
+  .np-views { --seg-gap: 2px; margin-right: 0; }
+  .np-views button { padding: 0 2px; }
+  .np-toolbar > .pane-btn { margin-right: -2px; }
+  .np-toolbar > .np-sep { margin: 0 1px 0 3px; }
   .np-views svg { display: block; }
   .np-view-word { display: none; }
 }

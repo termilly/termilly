@@ -1,6 +1,6 @@
 // @ts-check
-// A Markdown page's formatting tools in the Notepad (js/notepad.js), in its Markdown row before the view switch
-// (js/notepadpreview.js): the heading buttons (H1 to H4) and the formatting buttons; when the row runs out of room the
+// A Markdown page's formatting tools in the Notepad (js/notepad.js), in the Markdown toolbar under the page's
+// own: the heading buttons (H1 to H4) and the formatting buttons; when the row runs out of room the
 // buttons at their end go into More. Its keys: Ctrl+B, Ctrl+I and Ctrl+K, and Enter carrying a list on. The edits are typed into the text box, so its Undo takes each back. In the
 // Rich view (js/notepadrich.js) the same commands run on the page's Markdown at the places its selection maps to.
 
@@ -286,11 +286,12 @@ function onceAFrame(draw) {
 }
 
 /**
- * The formatting tools for the Notepad's text box and its Rich view, at the start of the Markdown row `bar` (its view
- * switch at the end); shown while `on` says the page is Markdown. They edit the Rich view while `richOn` says it shows.
+ * The formatting tools for the Notepad's text box and its Rich view, in the Markdown toolbar `bar`. The buttons show
+ * while `on.toolbar` says so; the text box's keys work while `on.keys` does, and Rich's whenever Rich shows, with the
+ * toolbar hidden too.
  * @param {HTMLTextAreaElement} area
  * @param {Element} bar
- * @param {() => boolean} on
+ * @param {{ toolbar: () => boolean, keys: () => boolean }} on
  * @param {{ target: EditTarget, on: () => boolean }} rich
  */
 export function formatRow(area, bar, on, rich) {
@@ -320,22 +321,22 @@ export function formatRow(area, bar, on, rich) {
     syncPressed();
   });
   area.addEventListener('keydown', e => {
-    const edit = row.hidden ? null : keyEdit(e, area);
+    const edit = on.keys() ? keyEdit(e, area) : null;
     if (!edit) return;
     e.preventDefault();
     e.stopPropagation();
     typeEdit(area, edit);
   });
-  richKeys(rich.target, () => !row.hidden && rich.on(), run);
+  richKeys(rich.target, rich.on, run);
   for (const kind of ['keyup', 'mouseup', 'input', 'focus']) {
     for (const el of [area, rich.target.el]) el.addEventListener(kind, () => { if (!row.hidden) syncPressed(); });
   }
   new ResizeObserver(spill.fit).observe(row);
 
   return {
-    /** Shown on a Markdown page, hidden on a plain one; drawn for the page's caret line. */
+    /** Shown or hidden with the Markdown toolbar; drawn for the page's caret line. */
     refresh() {
-      row.hidden = !on();
+      row.hidden = !on.toolbar();
       if (row.hidden) return;
       syncPressed();
       spill.fit();

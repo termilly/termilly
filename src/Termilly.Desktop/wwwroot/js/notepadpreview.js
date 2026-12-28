@@ -1,5 +1,5 @@
 // @ts-check
-// A Markdown page's views in the Notepad (js/notepad.js): Source (its Markdown in the text box), Split (the Markdown
+// A page's views in the Notepad (js/notepad.js): Source (its Markdown in the text box), Split (the Markdown
 // beside the page as it reads, one over the other when there's no room side by side) and Rich (only the page as it
 // reads, written in there: js/notepadrich.js). The page is drawn with markdownHtml (js/markdown.js) again a moment
 // after typing stops; in Split the two sides scroll roughly together. Links open in the browser on a click, in Rich
@@ -152,24 +152,24 @@ function openLinks(preview, writtenIn, openUrl) {
 }
 
 /**
- * The views around the Notepad's text box. `body` holds the editor and the preview, `bar` the view switch.
- * `markdown` says whether the page shown is Markdown, `view` and `setView` its view, `openUrl` opens a link; `rich`
- * writes in the preview while Rich shows.
+ * The views around the Notepad's text box. `body` holds the editor and the preview, `bar` (the toolbar) the view
+ * switch. `view` and `setView` are the page's view, `openUrl` opens a link; `rich` writes in the preview while Rich
+ * shows.
  * @param {{ body: HTMLElement, area: HTMLTextAreaElement, preview: HTMLElement, bar: HTMLElement,
- *   markdown: () => boolean, view: () => MdView, setView: (view: MdView) => void, openUrl: (url: string) => void,
+ *   view: () => MdView, setView: (view: MdView) => void, openUrl: (url: string) => void,
  *   rich: { show: (text: string, caret: number, page: unknown) => void, off: () => void, focus: () => void },
  *   page: () => unknown }} o
  */
 export function padPreview(o) {
   const { body, area, preview, bar } = o;
-  const shown = () => (o.markdown() ? o.view() : MD_VIEW.source);
+  const shown = o.view;
   const together = scrollTogether(area, preview, () => shown() === MD_VIEW.split);
   // Drawn again, the page may be taller or shorter: Split puts it back in step with the Markdown.
   const drawer = previewDrawer(html => {
     preview.innerHTML = html;
     together.align();
   }, { set: (run, ms) => window.setTimeout(run, ms), clear: handle => window.clearTimeout(/** @type {number} */ (handle)) });
-  // Added at the row's end, leaving what else the row holds (its formatting tools) in place.
+  // Added at the row's end, leaving what else the row holds (the page's buttons) in place.
   bar.insertAdjacentHTML('beforeend', viewSwitchHtml());
   bar.addEventListener('click', e => {
     const button = /** @type {HTMLElement | null} */ (targetOf(e).closest(`[${VIEW_ATTR}]`));
@@ -191,7 +191,6 @@ export function padPreview(o) {
      */
     refresh({ sourceScroll } = {}) {
       const view = shown();
-      bar.hidden = !o.markdown();
       showView(bar, body, view);
       preview.hidden = view === MD_VIEW.source;
       if (view === MD_VIEW.rich) {

@@ -105,8 +105,8 @@ const quickButtons = kinds => kinds.map(kind => ({ kind }));
  * A Notepad page (js/notepad.js): its name, text, the file it was opened from or saved to, and the text as that file
  * holds it (to tell unsaved changes), whether the file has Windows line ends, and where it was left: scrolled to and
  * the caret (or the selection), to come back there after a restart, and its view switches (js/notepad.js: links, word
- * wrap, line numbers, the caret's line marked, Markdown; unset, the Notepad's own or their defaults). Markdown pages
- * keep their Markdown source in text, and show it as Source, Split or Rich (mdView, js/notepadviews.js).
+ * wrap, line numbers, the caret's line marked, the Markdown toolbar; unset, the Notepad's own or their defaults).
+ * Its text is the Markdown source, shown as Source, Split or Rich (mdView, js/notepadviews.js).
  * @typedef {{ id: string, name: string, text: string, path?: string | null, saved?: string | null, crlf?: boolean,
  *   scroll?: number, caret?: number, caretEnd?: number,
  *   links?: boolean, wrap?: boolean, numbers?: boolean, highlight?: boolean, markdown?: boolean, mdView?: string }} NotepadPage
