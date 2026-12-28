@@ -842,7 +842,7 @@ registerTool(TOOL.todo, {
   label: NAME,
   icon: /** @type {Element} */ (button.firstElementChild).outerHTML,
   name: () => NAME,
-  listed: ws => ({ name: ws.name, what: '' }),
+  listed: (ws, _tool, under) => ({ name: under ? NAME : ws.name, what: '' }),
   count: ws => openCount(ws.tasks),
   lend(place, ws) {
     listBefore = current ?? state.todo.list ?? null;

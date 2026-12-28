@@ -92,6 +92,7 @@ body[data-panels="joined"]:not([data-layout="minimal"]) .side-list > .sl-pane { 
 .sl-sliders ~ .sg-group .sg-head { position: relative; padding: 0 calc(var(--row-end) + var(--arrow-room)) 0 28px; }
 .sl-sliders ~ .sg-group .sg-head > .ws-chev { position: absolute; top: 3px; right: calc(var(--row-end) - 3px); }
 .sl-sliders ~ .sg-group .tab-row.sg-row { padding: 3px calc(var(--row-end) + var(--arrow-room)) 3px 8px; }
+.sl-sliders ~ .sg-group .sg-place { padding-left: 8px; }
 .sl-sliders ~ .sg-group .sg-row > :is(.sg-icon, .badge) { width: 16px; margin-right: -1px; }
 .sl-sliders ~ .sg-group .sg-row > .badge > .badge-mark { max-width: 14px; max-height: 14px; }
 .sl-sliders ~ .sg-group .win-fold.ws-chev { right: calc(var(--row-end) - 3px); left: auto; }

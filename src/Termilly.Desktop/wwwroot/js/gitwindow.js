@@ -253,9 +253,9 @@ registerTool(TOOL.git, {
   label: GIT_TITLE,
   icon: /** @type {Element} */ (byId(GIT_BUTTON_ID).firstElementChild).outerHTML,
   name: (ws, tool) => (tool.folder ? branchName(repoShown(ws, tool)) ?? folderName(tool.folder) : GIT_TITLE),
-  listed: (ws, tool) => ({
+  listed: (ws, tool, under) => ({
     name: branchName(repoShown(ws, tool)) ?? (tool.folder ? folderName(tool.folder) : GIT_TITLE),
-    what: tool.folder || repoShown(ws, tool)?.worktree ? `${ws.name}, worktree` : ws.name,
+    what: [...(under ? [] : [ws.name]), ...(tool.folder || repoShown(ws, tool)?.worktree ? ['worktree'] : [])].join(', '),
   }),
   count: (ws, tool) => repoShown(ws, tool)?.changed ?? 0,
   // The worktree shown, where the workspace is in the same repository; else that workspace's own.

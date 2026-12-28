@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-const { GROUP, GROUP_ORDER, GROUP_TITLE, DEFAULT_GROUPS, cleanedGroups, withShown, withFolded, withAllFolded, allFolded, groupsToDraw, withMoved } = await import('../../src/Termilly.Desktop/wwwroot/js/sidebargrouprules.js');
+const { GROUP, GROUP_ORDER, GROUP_TITLE, DEFAULT_GROUPS, cleanedGroups, withShown, withFolded, withAllFolded, allFolded, groupsToDraw, withMoved, withByWorkspace, withAllByWorkspace, allByWorkspace, sectionsOf } = await import('../../src/Termilly.Desktop/wwwroot/js/sidebargrouprules.js');
 
 /** The terminals in a state or of a kind. */
 const TERMINALS = [GROUP.working, GROUP.done, GROUP.agents, GROUP.shells];
@@ -16,7 +16,7 @@ test('twelve groups, each with a title, in the menu\'s order', () => {
 
 test('a saved choice keeps only groups that exist; none saved is the default', () => {
   assert.deepEqual(cleanedGroups(undefined), DEFAULT_GROUPS);
-  assert.deepEqual(cleanedGroups({ shown: [GROUP.ports, 'gone'], folded: ['gone', GROUP.ports], hideEmpty: false }), { shown: [GROUP.ports], folded: [GROUP.ports], hideEmpty: false, order: GROUP_ORDER });
+  assert.deepEqual(cleanedGroups({ shown: [GROUP.ports, 'gone'], folded: ['gone', GROUP.ports], hideEmpty: false }), { shown: [GROUP.ports], folded: [GROUP.ports], hideEmpty: false, order: GROUP_ORDER, byWorkspace: [] });
 });
 
 test('a tick shows a group and another takes it away, kept in the menu\'s order', () => {
@@ -39,6 +39,27 @@ test('Fold all folds every shown group, and opens them all when all are folded',
   assert.equal(allFolded(folded), true);
   assert.deepEqual(withAllFolded(folded).folded, []);
   assert.equal(allFolded({ shown: [], folded: [], hideEmpty: true }), false, 'nothing shown is nothing folded');
+});
+
+test('each group is grouped by workspace on its own, and all that show at once', () => {
+  const some = cleanedGroups({ shown: [GROUP.waiting, GROUP.closed], byWorkspace: ['gone', GROUP.ports] });
+  assert.deepEqual(some.byWorkspace, [GROUP.ports]);
+  const one = withByWorkspace(some, GROUP.closed);
+  assert.deepEqual(one.byWorkspace, [GROUP.ports, GROUP.closed]);
+  assert.equal(allByWorkspace(one), false);
+  const all = withAllByWorkspace(one);
+  assert.equal(allByWorkspace(all), true);
+  assert.deepEqual(all.byWorkspace, [GROUP.waiting, GROUP.ports, GROUP.closed], 'a group that does not show keeps its own');
+  assert.deepEqual(withAllByWorkspace(all).byWorkspace, [GROUP.ports]);
+  assert.equal(allByWorkspace(cleanedGroups({ shown: [] })), false);
+});
+
+test('rows by workspace: those in none first, then each workspace once, in the order its first row comes', () => {
+  const a = { id: 'a', name: 'api' }, b = { id: 'b', name: 'web' };
+  const rows = [{ n: 1, place: b }, { n: 2, place: a }, { n: 3 }, { n: 4, place: b }];
+  const { loose, sections } = sectionsOf(rows);
+  assert.deepEqual(loose.map(r => r.n), [3]);
+  assert.deepEqual(sections.map(s => [s.place.name, s.rows.map(r => r.n)]), [['web', [1, 4]], ['api', [2]]]);
 });
 
 test('the groups drawn: the shown ones in order, an empty one left out while Hide when empty is on', () => {

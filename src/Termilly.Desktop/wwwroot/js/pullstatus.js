@@ -58,8 +58,9 @@ function tabPlace(tab) {
   return inWorktree && root ? { root, branch } : null;
 }
 
-/** @returns {Place[]} */
-const places = () => state.workspaces.flatMap(ws => [workspacePlace(ws), ...tabsOf(ws).map(tabPlace)]).filter(p => p !== null);
+/** A workspace's own folder and its terminals' worktrees. @param {Workspace} ws @returns {Place[]} */
+const placesIn = ws => [workspacePlace(ws), ...tabsOf(ws).map(tabPlace)].filter(p => p !== null);
+const places = () => state.workspaces.flatMap(placesIn);
 const keyOf = (/** @type {Place} */ { root, branch }) => `${root}\n${branch ?? ''}`;
 
 // ---- Asking ----
@@ -189,6 +190,10 @@ export function listedPulls() {
   const mine = [...byRepo.values()].flatMap(r => r.mine.map(n => r.pulls.get(n)).filter(p => p !== undefined));
   return byUrgency([...new Map([...mine, ...state.workspaces.flatMap(pullsIn)].map(p => [p.key, p])).values()]);
 }
+
+/** The workspace a pull request belongs to: the one that shows it from its folder (other clones have it too), else the first in its repository. @param {SidebarPull} pull */
+export const workspaceOfPull = ({ key, root }) => state.workspaces.find(ws => pullsIn(ws).some(p => p.key === key && p.root === root))
+  ?? state.workspaces.find(ws => placesIn(ws).some(place => pullByKey(key, place.root))) ?? null;
 
 /** The pull request of a row, in that row's own folder: other clones have it too. None once the folder is another repository's. @param {string} key @param {string} root @returns {SidebarPull | null} */
 export function pullByKey(key, root) {
