@@ -2,7 +2,7 @@
 // A Markdown file in the Notepad, as a user edits it: opened from disk, formatted with the row's buttons (H1 to H4 among
 // them) and its keys (Ctrl+B, Ctrl+I, Ctrl+K, Enter in a list), seen in Source, Split and Preview (Rich) and written in
 // there, then saved and read back from disk. The same in the Notepad's window of its own. A plain text file stays
-// plain: no Markdown row, its keys left to the text box, saved as it was with its own line ends.
+// plain: no Markdown toolbar, its keys left to the text box, saved as it was with its own line ends.
 // The system's Open dialog can't be driven, so the test reads the file and hands the page what that dialog leads to
 // (t.fromHost); Save writes it through the app (Features/Notepad.cs), as a page with a file needs no dialog.
 // Run with: npm run e2e (on Linux, under Xvfb; see tests/e2e/harness.mjs).
@@ -170,6 +170,9 @@ test('a Markdown file: formatted in Source, seen in Split, written in Preview, s
     await pickView(app, 'rich');
     await app.waitFor('.np-preview.md-editing');
     assert.deepEqual(await shownViews(app), { source: false, preview: true, editable: true, row: true, formatRow: true }, 'Preview alone, written in');
+    await app.click('[data-np="markdown"]');
+    assert.deepEqual(await shownViews(app), { source: false, preview: true, editable: true, row: false, formatRow: false }, 'the Markdown button only hides the toolbar');
+    await app.click('[data-np="markdown"]');
     await formatInRich(app);
     assert.equal(await app.eval(t => t.$('.np-preview a.md-link')?.dataset.href), LINK);
 
@@ -212,7 +215,7 @@ test('a Markdown file in the Notepad\'s own window: formatted, written in Previe
   }
 });
 
-test('a plain text file stays plain: no Markdown row, its keys left to the text box, saved with its own line ends', async () => {
+test('a plain text file stays plain: no Markdown toolbar, its keys left to the text box, saved with its own line ends', async () => {
   const folder = await filesFolder();
   const file = path.join(folder, 'plain.txt');
   const text = 'one **two**\r\n- item\r\n';
@@ -224,7 +227,7 @@ test('a plain text file stays plain: no Markdown row, its keys left to the text 
     await openFile(app, file);
     assert.equal((await shownPage(app)).markdown, false, 'a .txt file opens as plain text');
     assert.deepEqual(await shownViews(app), { source: true, preview: false, editable: false, row: false, formatRow: false });
-    assert.equal(await app.eval(t => t.visible('[data-md-view]')), false, 'no view switch');
+    assert.equal(await app.eval(t => t.visible('[data-md-view]')), true, 'the view switch always shows');
 
     await selectInSource(app, 'one');
     assert.equal(await press(app, '.np-text', 'b'), false, 'Ctrl+B is left to the text box');

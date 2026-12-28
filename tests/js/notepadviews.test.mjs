@@ -1,9 +1,9 @@
 // Tests for the Notepad's view switches (src/Termilly.Desktop/wwwroot/js/notepadviews.js): their defaults, and the
-// Markdown switch a page gets from its file.
+// Markdown toolbar a page gets from its file, and its view.
 // Run with: node --test tests/js/notepadviews.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { VIEW_DEFAULTS, viewOf, isMarkdownFile, markdownForFile, previewWhenMarkdown, mdViewOf, MD_VIEW } from '../../src/Termilly.Desktop/wwwroot/js/notepadviews.js';
+import { VIEW_DEFAULTS, viewOf, isMarkdownFile, isMarkdownPage, markdownForFile, previewWhenMarkdown, mdViewOf, MD_VIEW } from '../../src/Termilly.Desktop/wwwroot/js/notepadviews.js';
 
 test('a page that never set Markdown is plain text', () => {
   assert.equal(VIEW_DEFAULTS.markdown, false);
@@ -33,6 +33,16 @@ test('opening or saving to a Markdown file turns Markdown on; any other file lea
   assert.equal(markdownForFile(false, 'a.markdown'), true);
   assert.equal(markdownForFile(undefined, 'a.txt'), undefined);
   assert.equal(markdownForFile(true, 'a.txt'), true);
+});
+
+test('saving again to the same Markdown file leaves a hidden toolbar hidden; saving to another shows it', () => {
+  assert.equal(markdownForFile(false, 'a.md', 'a.md'), false);
+  assert.equal(markdownForFile(false, 'b.md', 'a.txt'), true);
+});
+
+test('a page is written as Markdown by its toolbar, its view or its file', () => {
+  for (const page of [{ markdown: true }, { markdown: false, mdView: MD_VIEW.rich }, { markdown: false, path: 'a.md' }]) assert.equal(isMarkdownPage(page), true);
+  for (const page of [null, {}, { path: 'a.txt', mdView: MD_VIEW.source }]) assert.equal(isMarkdownPage(page), false);
 });
 
 test('a Markdown page opened from the Files panel shows as Preview; any other page keeps its view', () => {

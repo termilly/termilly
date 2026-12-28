@@ -1,6 +1,6 @@
 // @ts-check
-// A Notepad page's view switches (its toolbar, js/notepad.js): what each is while the page has never set it, and the
-// Markdown switch a page gets from the file it's opened from or saved to.
+// A Notepad page's view switches (its toolbar, js/notepad.js): what each is while the page has never set it, the
+// Markdown toolbar a page gets from the file it's opened from or saved to, and its view (Markdown, Split or Source).
 
 /** @typedef {import('./store.js').NotepadPage} NotepadPage */
 /** @typedef {import('./store.js').NotepadState} NotepadState */
@@ -10,8 +10,8 @@ export const VIEW_DEFAULTS = Object.freeze({ links: true, wrap: true, numbers: f
 /** @typedef {keyof typeof VIEW_DEFAULTS} ViewSwitch */
 
 /**
- * The switch that's the page's own: what the page is, never taken from the Notepad, so a new page is plain text unless
- * its file is Markdown.
+ * The Markdown toolbar's switch, the page's own: never taken from the Notepad, so a new page starts without the toolbar
+ * unless its file is Markdown.
  */
 const MARKDOWN = 'markdown';
 /**
@@ -36,14 +36,16 @@ export const viewOf = (page, notepad, what) =>
 export const isMarkdownFile = path => MARKDOWN_FILE.test(path.split(/[\\/]/).pop() ?? '');
 
 /**
- * A page's Markdown switch once it's opened from or saved to `path`: on for a Markdown file, else as it was.
+ * A page's Markdown toolbar once it's opened from or saved to `path`: on for a Markdown file it wasn't in before, else
+ * as it was, so saving again never brings back a toolbar that was hidden.
  * @param {boolean | undefined} markdown
  * @param {string} path
+ * @param {string | null} [before] the file it was in
  */
-export const markdownForFile = (markdown, path) => isMarkdownFile(path) || markdown;
+export const markdownForFile = (markdown, path, before) => (path !== before && isMarkdownFile(path)) || markdown;
 
 /**
- * How a Markdown page shows: its Markdown (Source), the Markdown beside the page as it reads (Split), or only the page
+ * How a page shows: its Markdown (Source), the Markdown beside the page as it reads (Split), or only the page
  * as it reads (Rich: a preview until the page can be written in there).
  */
 export const MD_VIEW = Object.freeze({ source: 'source', split: 'split', rich: 'rich' });
@@ -51,15 +53,22 @@ export const MD_VIEW = Object.freeze({ source: 'source', split: 'split', rich: '
 const MD_VIEWS = Object.freeze(Object.values(MD_VIEW));
 
 /**
- * A page's Markdown view: as the page set it, else Source; a page that isn't Markdown always shows its text.
+ * A page's view: as the page set it, else Source; the Markdown toolbar shown or hidden doesn't change it.
  * @param {Partial<NotepadPage> | null | undefined} page
  * @returns {MdView}
  */
 export function mdViewOf(page) {
-  if (!page?.markdown) return MD_VIEW.source;
-  const kept = /** @type {MdView} */ (page.mdView);
+  const kept = /** @type {MdView} */ (page?.mdView);
   return MD_VIEWS.includes(kept) ? kept : MD_VIEW.source;
 }
+
+/**
+ * Whether a page is written as Markdown, so the Markdown keys work in it: its toolbar shows, it's shown as it reads, or
+ * its file is Markdown.
+ * @param {Partial<NotepadPage> | null | undefined} page
+ */
+export const isMarkdownPage = page =>
+  !!page && (!!page.markdown || mdViewOf(page) !== MD_VIEW.source || isMarkdownFile(page.path ?? ''));
 
 /**
  * Sets a page's Markdown view (the view switch); anything that isn't a view leaves it as it was.

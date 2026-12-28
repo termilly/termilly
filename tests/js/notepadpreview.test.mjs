@@ -102,7 +102,7 @@ function notepad(page, { stacked = false } = {}) {
   const views = padPreview(/** @type {any} */ ({
     rich, page: () => page,
     ...parts,
-    markdown: () => !!page.markdown, view: () => mdViewOf(page),
+    view: () => mdViewOf(page),
     setView: (/** @type {string} */ view) => { setMdView(page, view); views.refresh(); },
     openUrl: (/** @type {string} */ url) => opened.push(url),
   }));
@@ -116,8 +116,8 @@ test('a Markdown page keeps the view it was set to; unset or unknown, it shows i
   assert.equal(mdViewOf({ markdown: true, mdView: 'wysiwyg' }), MD_VIEW.source);
 });
 
-test('a page that isn\'t Markdown always shows its text, whatever view it kept', () => {
-  assert.equal(mdViewOf({ markdown: false, mdView: MD_VIEW.split }), MD_VIEW.source);
+test('hiding the Markdown toolbar leaves the page in its view; no page shows Source', () => {
+  for (const view of Object.values(MD_VIEW)) assert.equal(mdViewOf({ markdown: false, mdView: view }), view);
   assert.equal(mdViewOf(null), MD_VIEW.source);
 });
 
@@ -164,18 +164,17 @@ test('the other side scrolls as far through as the one scrolled', () => {
 test('Source: the switch shows, the page as it reads doesn\'t and isn\'t drawn', () => {
   const np = notepad({ markdown: true, text: '# Hi' });
   np.views.refresh();
-  assert.equal(np.bar.hidden, false);
   assert.equal(np.preview.hidden, true);
   assert.equal(np.preview.innerHTML, '');
   assert.equal(np.buttons[0].getAttribute('aria-pressed'), 'true');
   assert.ok(np.body.classList.contains('md-source'));
 });
 
-test('a page that isn\'t Markdown has no switch and no preview', () => {
+test('with the Markdown toolbar hidden the switch still shows, and Split stays', () => {
   const np = notepad({ markdown: false, mdView: MD_VIEW.split, text: '# Hi' });
   np.views.refresh();
-  assert.equal(np.bar.hidden, true);
-  assert.equal(np.preview.hidden, true);
+  assert.equal(np.bar.hidden, false);
+  assert.equal(np.preview.hidden, false);
   np.views.focus();
   assert.equal(focused.at(-1), np.area);
 });

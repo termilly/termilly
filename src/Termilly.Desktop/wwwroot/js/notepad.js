@@ -22,7 +22,7 @@ import { NOTEPAD_DOCK, TODO_DOCK } from './sidebardock.js';
 import { padView, NP_FONT, wireSpot } from './notepadview.js';
 import { addToTodoItem } from './todomenu.js';
 import { fileStartItems, workspaceOfPath } from './teamstartentry.js';
-import { VIEW_DEFAULTS, CARRIED_VIEWS, viewOf, markdownForFile, mdViewOf, setMdView, MD_VIEW, previewWhenMarkdown } from './notepadviews.js';
+import { VIEW_DEFAULTS, CARRIED_VIEWS, viewOf, markdownForFile, isMarkdownPage, mdViewOf, setMdView, MD_VIEW, previewWhenMarkdown } from './notepadviews.js';
 import { padPreview } from './notepadpreview.js';
 import { formatRow } from './notepadformat.js';
 import { menuButtonHtml, wireTitleMenu } from './titlepins.js';
@@ -58,7 +58,7 @@ export const NOTEPAD_KEY = Object.freeze({ save: 'KeyS', open: 'KeyO' });
  * The header's tools, 16px at a 1px line on the pixel grid: a page with a +, an open folder, a disk (save), a disk
  * with a pen (save as), a chain (links on or off), a line that wraps (word wrap), numbered
  * lines (line numbers), a marked line between two others (the caret's line) and an M with a down arrow in a frame
- * (Markdown).
+ * (the Markdown toolbar).
  */
 const TOOL_ICONS = Object.freeze({
   newPage: '<svg viewBox="0 0 100 100"><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M24 13L62 13L62 14L63 14L63 15L64 15L64 16L65 16L65 17L66 17L66 18L67 18L67 19L68 19L68 20L69 20L69 21L70 21L70 22L71 22L71 23L72 23L72 24L73 24L73 25L74 25L74 26L75 26L75 27L76 27L76 28L77 28L77 29L78 29L78 30L79 30L79 31L80 31L80 32L81 32L81 45L82 45L82 46L84 46L84 47L86 47L86 48L87 48L87 49L89 49L89 50L90 50L90 51L91 51L91 52L92 52L92 53L93 53L93 54L94 54L94 55L95 55L95 57L96 57L96 58L97 58L97 60L98 60L98 63L99 63L99 67L100 67L100 77L99 77L99 81L98 81L98 83L97 83L97 85L96 85L96 87L95 87L95 88L94 88L94 90L93 90L93 91L92 91L92 92L91 92L91 93L90 93L90 94L88 94L88 95L87 95L87 96L85 96L85 97L83 97L83 98L81 98L81 99L77 99L77 100L67 100L67 99L63 99L63 98L60 98L60 97L58 97L58 96L57 96L57 95L55 95L55 94L54 94L54 93L53 93L53 92L52 92L52 91L51 91L51 90L50 90L50 89L49 89L49 88L28 88L28 87L24 87L24 86L22 86L22 85L21 85L21 83L20 83L20 82L19 82L19 18L20 18L20 16L21 16L21 15L22 15L22 14L24 14ZM26 19L26 20L25 20L25 80L26 80L26 81L45 81L45 78L44 78L44 66L45 66L45 62L46 62L46 60L47 60L47 58L48 58L48 56L49 56L49 55L50 55L50 54L51 54L51 53L52 53L52 52L53 52L53 51L54 51L54 50L55 50L55 49L56 49L56 48L58 48L58 47L60 47L60 46L62 46L62 45L66 45L66 44L75 44L75 38L57 38L57 37L56 37L56 19ZM64 24L63 24L63 31L70 31L70 30L69 30L69 29L68 29L68 28L67 28L67 27L66 27L66 26L65 26L65 25L64 25ZM67 50L67 51L64 51L64 52L62 52L62 53L60 53L60 54L59 54L59 55L57 55L57 56L56 56L56 57L55 57L55 59L54 59L54 60L53 60L53 62L52 62L52 64L51 64L51 67L50 67L50 77L51 77L51 80L52 80L52 82L53 82L53 84L54 84L54 85L55 85L55 86L56 86L56 87L57 87L57 88L58 88L58 89L59 89L59 90L60 90L60 91L62 91L62 92L65 92L65 93L69 93L69 94L75 94L75 93L79 93L79 92L82 92L82 91L83 91L83 90L85 90L85 89L86 89L86 88L87 88L87 87L88 87L88 86L89 86L89 85L90 85L90 83L91 83L91 82L92 82L92 79L93 79L93 75L94 75L94 69L93 69L93 65L92 65L92 62L91 62L91 60L90 60L90 59L89 59L89 58L88 58L88 57L87 57L87 56L86 56L86 55L85 55L85 54L84 54L84 53L82 53L82 52L80 52L80 51L77 51L77 50ZM69 56L75 56L75 69L88 69L88 75L75 75L75 88L69 88L69 75L56 75L56 69L69 69Z"/></svg>',
@@ -108,7 +108,7 @@ panel.innerHTML = `
     <button class="pane-btn np-toggle" data-np="${NOTEPAD_ACTION.numbers}" title="Line numbers">${TOOL_ICONS.numbers}</button>
     <button class="pane-btn np-toggle" data-np="${NOTEPAD_ACTION.highlight}" title="Highlight the caret's line">${TOOL_ICONS.highlight}</button>
     <span class="np-sep"></span>
-    <button class="pane-btn np-toggle" data-np="${NOTEPAD_ACTION.markdown}" title="Markdown">${TOOL_ICONS.markdown}</button>
+    <button class="pane-btn np-toggle" data-np="${NOTEPAD_ACTION.markdown}" title="Markdown toolbar">${TOOL_ICONS.markdown}</button>
   </div>
   <div class="np-mdbar files-tools" hidden></div>
   <div class="np-body"><div class="np-editor"><textarea class="np-text" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off"></textarea>
@@ -132,7 +132,7 @@ const editor = find(panel, '.np-editor');
 const toolbar = find(panel, '.np-toolbar');
 toolbar.before(tabBar);
 /**
- * One of the page's view switches (links, word wrap, line numbers, the caret's line, Markdown): as the page set it,
+ * One of the page's view switches (links, word wrap, line numbers, the caret's line, the Markdown toolbar): as the page set it,
  * else as the Notepad had it (js/notepadviews.js), else its default.
  * @param {ViewSwitch} what
  */
@@ -146,7 +146,7 @@ const view = padView(area, find(panel, '.np-status'), {
   numbers: () => viewOn(NOTEPAD_ACTION.numbers),
   highlight: () => viewOn(NOTEPAD_ACTION.highlight),
 });
-/** A Markdown page's row under the toolbar: its formatting tools, then its view switch. */
+/** The Markdown toolbar, under the page's own: the formatting tools. */
 const mdBar = find(panel, '.np-mdbar');
 const previewEl = find(panel, '.np-preview');
 wireSpot(previewEl, false);
@@ -161,8 +161,8 @@ const rich = new RichEditor(previewEl, {
   now: () => performance.now(),
 });
 const preview = padPreview({
-  body: find(panel, '.np-body'), area, preview: previewEl, bar: mdBar, rich,
-  markdown: () => !!activePage() && viewOn(NOTEPAD_ACTION.markdown), page: () => activePage(),
+  body: find(panel, '.np-body'), area, preview: previewEl, bar: toolbar, rich,
+  page: () => activePage(),
   view: () => mdViewOf(activePage()),
   setView: mdView => {
     const page = activePage();
@@ -180,9 +180,9 @@ const preview = padPreview({
 });
 /** The caret into the page shown: its text box, or the page as it reads when only that shows. */
 const focusPage = () => preview.focus();
-/** A Markdown page's formatting tools, at the start of its row (the view switch is at its end): for its Markdown, or
- * for the page as it reads in Rich. */
-const format = formatRow(area, mdBar, () => !!activePage() && viewOn(NOTEPAD_ACTION.markdown), { target: rich, on: () => rich.active });
+const mdBarOn = () => !!activePage() && viewOn(NOTEPAD_ACTION.markdown);
+/** The formatting tools in the Markdown toolbar: for the page's Markdown, or for the page as it reads in Rich. */
+const format = formatRow(area, mdBar, { toolbar: mdBarOn, keys: () => isMarkdownPage(activePage()) }, { target: rich, on: () => rich.active });
 
 /**
  * A page's caret at a place in its text (from Rich), in the text box too.
@@ -258,6 +258,8 @@ function applyView() {
   for (const what of /** @type {ViewSwitch[]} */ (Object.keys(VIEW_DEFAULTS))) {
     find(panel, `[data-np="${what}"]`).setAttribute('aria-pressed', String(viewOn(what)));
   }
+  // Before the views are laid out, so the room they get is what they'll keep.
+  mdBar.hidden = !mdBarOn();
   links.refresh();
   view.refresh();
   // Where the page was left, put back before Split follows it (the text box hidden in Preview kept no place of its own).
@@ -420,11 +422,11 @@ onHost(HOST.notepadSaved, m => {
   if (m.error) return showToast({ text: `Not saved: ${m.error}`, state: TOAST.failed });
   const page = pages().find(p => p.id === sent?.id);
   if (!page || !m.path || !sent) return;
+  page.markdown = markdownForFile(page.markdown, m.path, page.path);
   if (page.path !== m.path) page.crlf = platform === PLATFORM.windows;
   page.path = m.path;
   page.name = fileName(m.path);
   page.saved = sent.text;
-  page.markdown = markdownForFile(page.markdown, m.path);
   persist();
   renderTabs();
   if (page === activePage()) applyView();
