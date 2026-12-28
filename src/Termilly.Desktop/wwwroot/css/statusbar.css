@@ -2,8 +2,9 @@
 
 /* A terminal's status bar (js/statusbar.js), Notepad's height (.np-status: 4px + its text, the same size, + 4px, and its line):
    the agent's session on the left, the files it changed, the repository and the branch on the right. */
+:root { --statusbar-height: 23px; }
 .pane-statusbar {
-  display: flex; flex: none; align-items: center; gap: 1px; height: 23px; padding: 0 4px; overflow: hidden;
+  display: flex; flex: none; align-items: center; gap: 1px; height: var(--statusbar-height); padding: 0 4px; overflow: hidden;
   border-top: 1px solid var(--border); background: var(--header); color: var(--muted);
   font-size: var(--detail-size); font-variant-numeric: tabular-nums; white-space: nowrap;
 }

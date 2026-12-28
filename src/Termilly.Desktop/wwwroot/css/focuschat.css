@@ -28,6 +28,15 @@ body .focus-view.on-page > .focus-body > .pane.compact-on:not([data-activity="ne
 }
 .focus-view .pane[data-palette] { --page-box: var(--surface); --chip: var(--hover); }
 
+/* No status bar under a chat: the chat goes down over its room, which stays, so changing between Chat and Native doesn't
+   resize the terminal. With a task's viewer beside or below, or at another device's size, the room goes too. The
+   terminal open under the chat has its bar. */
+.focus-body > .pane.compact-on:not(.task-open):has(> .pane-statusbar:not([hidden])) > .pane-body:not(.phone-sized) { --bar-room: calc(-1 * var(--statusbar-height)); }
+.focus-body .compact-view:not(.drawer) { bottom: var(--bar-room, 0px); }
+.focus-body > .pane.compact-on > .pane-body:has(> .compact-view:not(.drawer)) ~ .pane-statusbar { visibility: hidden; }
+.focus-body > .pane.compact-on.task-open > .pane-body:has(> .compact-view:not(.drawer)) ~ .pane-statusbar,
+.focus-body > .pane.compact-on > .pane-body.phone-sized:has(> .compact-view:not(.drawer)) ~ .pane-statusbar { display: none; }
+
 /* The strip, over the column. */
 .focus-view.on-page > .focus-strip { padding-inline: var(--focus-side); }
 .focus-view.on-page .focus-tab:not(.needs) { border-color: transparent; }
@@ -67,7 +76,7 @@ body .focus-view.on-page > .focus-body > .pane.compact-on:not([data-activity="ne
 
 .focus-beside { display: none; }
 .focus-view.with-lists .pane.compact-on .compact-view:not(.drawer) ~ .focus-beside,
-.focus-view.with-marks .pane.compact-on .compact-view:not(.drawer) ~ .focus-beside.left { position: absolute; top: 14px; bottom: 16px; z-index: 5; display: block; width: 200px; overflow: hidden auto; }
+.focus-view.with-marks .pane.compact-on .compact-view:not(.drawer) ~ .focus-beside.left { position: absolute; top: 14px; bottom: calc(16px + var(--bar-room, 0px)); z-index: 5; display: block; width: 200px; overflow: hidden auto; }
 .focus-beside.left { right: calc(50% + var(--focus-col, 820px) / 2 + 28px); }
 .focus-beside.right { left: calc(50% + var(--focus-col, 820px) / 2 + 28px); }
 .focus-beside .ew-cap { margin: 0; }
