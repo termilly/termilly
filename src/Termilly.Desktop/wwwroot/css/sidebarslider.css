@@ -1,19 +1,18 @@
 /* One workspace at a time (js/sidebarslider.js, research/mockups/workspace-slider B): a row of arrows between computers,
    one between that computer's workspaces, and the open workspace's terminals under them. The rows stay put while the
-   terminals scroll, and run edge to edge as the header does. Icons, headings and bars start 14px in, every arrow that
-   folds is at the right, under the header's + (research/mockups/sidebar-lines). */
+   terminals scroll, and run edge to edge as the header does. The bars start 11px in, a terminal's icon 10px,
+   and every arrow that folds is at the right, under the header's + (research/mockups/sidebar-lines). */
 /* Rows end 7px from the sidebar's edge, the header's buttons with them. */
 .side-open:has(> .side-list > .sl-sliders) { --row-end: 5px; }
 .sl-sliders { position: sticky; top: 0; z-index: 2; margin: 0 0 0 -6px; width: calc(var(--sidebar-width) - 2px); background: var(--surface); }
 /* Joined panels have no border, so the rows take its 2px too. */
 body[data-panels="joined"]:not([data-layout="minimal"]) .sl-sliders { width: var(--sidebar-width); }
-.sl-bar { display: flex; align-items: center; gap: 2px; height: var(--bar-height); padding: 0 calc(var(--side-right) + var(--row-end) - 5px) 0 10px; border-bottom: 1px solid var(--border); } /* its + under the header's */
-/* The header's colour sets it apart, with no line under it. */
-.sl-bar.pc { border-bottom-color: transparent; background: var(--header); }
-/* The header's first icon, the Tiles / Focus switch or the logo, starts where the computer's does.
+.sl-bar { display: flex; align-items: center; gap: 2px; height: var(--bar-height); padding: 0 calc(var(--side-right) + var(--row-end) - 5px) 0 7px; border-bottom: 1px solid var(--border); } /* its + under the header's */
+.sl-bar.pc { background: var(--header); }
+/* The header's first icon, the Tiles / Focus switch or the logo, starts 1px after the computer's.
    Each is drawn 6px into its button. */
-.side-head:has(+ .side-list > .sl-sliders) { padding-left: 13px; }
-body[data-toolbar-style="icon"] .side-head:has(+ .side-list > .sl-sliders) { padding-left: 14px; }
+.side-head:has(+ .side-list > .sl-sliders) { padding-left: 11px; }
+body[data-toolbar-style="icon"] .side-head:has(+ .side-list > .sl-sliders) { padding-left: 12px; }
 .side-list:has(> .sl-sliders) ~ .qb-row { padding-inline: 7px; }
 .sl-arrow { position: relative; flex: none; width: 18px; padding: 0; }
 .sl-arrow:disabled { opacity: 0.35; pointer-events: none; }
@@ -48,7 +47,7 @@ body[data-panels="joined"]:not([data-layout="minimal"]) .side-list > .sl-pane { 
    arrow's at a row's end, kept on every row, so marks and counts stay in one column.
    Its icons (research/mockups/sidebar-icon-sizes): solid logos 2px smaller than the 16px line icons, a team's 17px. */
 .side-list:has(> .sl-sliders) { --arrow-room: 16px; }
-.sl-pane { --edge: 6px; --icon-at: 14px; --child-in: 22px; --name-gap: 5px; --logo: 14px; --team-icon: 17px;
+.sl-pane { --edge: 6px; --icon-at: 10px; --child-in: 22px; --name-gap: 5px; --logo: 14px; --team-icon: 17px;
   --icon-in: calc(var(--icon-at) - var(--edge)); --name-in: calc(var(--icon-in) + 17px + var(--name-gap));
   --child-icon-in: calc(var(--icon-in) + var(--child-in)); --child-name-in: calc(var(--child-icon-in) + var(--logo) + var(--name-gap)); }
 .sl-pane :is(.tab-tree, .run-members) { margin: 0; padding: 0; border: 0; }
@@ -87,11 +86,11 @@ body[data-panels="joined"]:not([data-layout="minimal"]) .side-list > .sl-pane { 
 /* An environment's line (css/notes.css) clear of the icon. */
 .sl-pane .tab-tree > .tab-row.env::before { left: -4px; }
 .sl-pane .worker-tree > .tab-row.env::before { left: calc(var(--child-icon-in) - 17px); }
-/* The groups under it: headings and icons start where the terminals' icons do, names where theirs do, arrows at the right.
-   Logos are as wide as the line icons. */
+/* The groups under it: icons start 14px in, headings 34px, near their rows' names, arrows at the right. Logos are
+   as wide as the line icons. */
 .sl-sliders ~ .sg-group:where([data-group="closed"], [data-group="done"]) { border-top-color: transparent; }
-.sl-sliders ~ .sg-group .sg-head { position: relative; height: 26px; padding: 0 calc(var(--row-end) + var(--arrow-room)) 0 8px; }
-.sl-sliders ~ .sg-group .sg-head > .ws-chev { position: absolute; top: 4px; right: calc(var(--row-end) - 3px); }
+.sl-sliders ~ .sg-group .sg-head { position: relative; padding: 0 calc(var(--row-end) + var(--arrow-room)) 0 28px; }
+.sl-sliders ~ .sg-group .sg-head > .ws-chev { position: absolute; top: 3px; right: calc(var(--row-end) - 3px); }
 .sl-sliders ~ .sg-group .tab-row.sg-row { padding: 3px calc(var(--row-end) + var(--arrow-room)) 3px 8px; }
 .sl-sliders ~ .sg-group .sg-row > :is(.sg-icon, .badge) { width: 16px; margin-right: -1px; }
 .sl-sliders ~ .sg-group .sg-row > .badge > .badge-mark { max-width: 14px; max-height: 14px; }

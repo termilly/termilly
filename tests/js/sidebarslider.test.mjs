@@ -142,7 +142,7 @@ test('the sidebar’s list adds no row of its own for it while the sliders are o
   assert.doesNotMatch(js, /slidersHtml\(SLIDER_LOOK\) \+ newWorkspaceDraftHtml/);
 });
 
-test('the Workspaces bar’s first icon, the logo or the switch, starts where the computer’s icon under it does', async () => {
+test('the Workspaces bar’s first icon, the logo or the switch, starts 1px after the computer’s icon under it', async () => {
   const css = async (/** @type {string} */ file) => (await readFile(new URL(`${root}css/${file}`, import.meta.url), 'utf8')).replace(/\r/g, '');
   const [slider, hover, focus] = await Promise.all(['sidebarslider.css', 'titlebarhover.css', 'focusview.css'].map(css));
   const px = (/** @type {string} */ text, /** @type {RegExp} */ pattern) => Number(pattern.exec(text)?.[1]);
@@ -153,15 +153,15 @@ test('the Workspaces bar’s first icon, the logo or the switch, starts where th
     + px(hover, /\.side-head > \.titlebar-icon \{[^}]*margin: 2px 3px 0 (-\d+)px;/) + buttonPadding;
   const view = px(slider, /\n\.side-head:has\(\+ \.side-list > \.sl-sliders\) \{ padding-left: (\d+)px; \}/)
     + px(focus, /\n\.view-switch \{[^}]*margin: 0 auto 0 (-\d+)px;/) + buttonPadding;
-  assert.deepEqual({ logo, view }, { logo: computer, view: computer });
+  assert.deepEqual({ logo, view }, { logo: computer + 1, view: computer + 1 });
 });
 
-test('a line under the workspace, none under the computer or above Coming up, Recently closed and Done; one dragged still shows where it lands', async () => {
+test('lines under the computer and the workspace, none above Coming up, Recently closed and Done; one dragged still shows where it lands', async () => {
   const css = async (/** @type {string} */ file) => (await readFile(new URL(`${root}css/${file}`, import.meta.url), 'utf8')).replace(/\r/g, '');
   const [slider, groups] = await Promise.all(['sidebarslider.css', 'sidebargroups.css'].map(css));
   assert.match(slider, /\n\.sl-bar \{[^}]*height: var\(--bar-height\);[^}]*border-bottom: 1px solid var\(--border\);/);
   assert.match(groups, /\n\.side-list > \.sg-group \{[^}]*border-top: 1px solid var\(--border\);/);
-  assert.match(slider, /\n\.sl-bar\.pc \{ border-bottom-color: transparent;/);
+  assert.doesNotMatch(slider, /\n\.sl-bar\.pc \{[^}]*border/, 'the computer’s row keeps the line all bars have');
   assert.match(slider, /\n\.sl-sliders ~ \.sg-group:where\(\[data-group="closed"\], \[data-group="done"\]\) \{ border-top-color: transparent; \}/, 'no stronger than the dragged one’s line');
   const without = groups.indexOf('\n.side-list > .sg-group:where([data-group="coming"]) { border-top-color: transparent; }');
   assert.ok(without > 0 && without < groups.indexOf('.sg-group.drop-before {'), 'the line where a dragged group lands still shows');
@@ -190,9 +190,9 @@ test('in the tree a terminal’s row has 3px above and below its name, as a grou
 test('with one workspace shown the arrow that folds is at a row’s end, a terminal’s, a team run’s, a window’s and a heading’s alike', async () => {
   const css = async (/** @type {string} */ file) => (await readFile(new URL(`${root}css/${file}`, import.meta.url), 'utf8')).replace(/\r/g, '');
   const [slider, mark] = await Promise.all(['sidebarslider.css', 'sidebarmark.css'].map(css));
-  assert.match(slider, /\n\.sl-pane \{ --edge: 6px; --icon-at: 14px; --child-in: 22px; --name-gap: 5px;/);
+  assert.match(slider, /\n\.sl-pane \{ --edge: 6px; --icon-at: 10px; --child-in: 22px; --name-gap: 5px;/);
   assert.match(slider, /\.sl-pane \.tab-row :is\(\.run-chev, [^{]*\{ position: absolute; top: 0; bottom: 0; right: var\(--row-end\); width: 12px;/);
-  assert.match(slider, /\.sg-head > \.ws-chev \{ position: absolute; top: 4px; right: calc\(var\(--row-end\) - 3px\); \}/);
+  assert.match(slider, /\.sg-head > \.ws-chev \{ position: absolute; top: 3px; right: calc\(var\(--row-end\) - 3px\); \}/);
   assert.match(slider, /\.win-fold\.ws-chev \{ right: calc\(var\(--row-end\) - 3px\); left: auto; \}/);
   assert.match(slider, /--logo: 14px; --team-icon: 17px;/);
   assert.match(slider, /\{ --row-end: 5px; \}/, 'rows end 7px from the edge, with the sidebar’s own 2px');
