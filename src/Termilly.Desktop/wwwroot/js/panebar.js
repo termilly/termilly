@@ -6,14 +6,13 @@ import { state, persist, GROUPS } from './store.js';
 import { SEPARATOR } from './popups.js';
 import { updateSettings } from './preferences.js';
 import { SETTING_VALUES } from './constants.js';
+import { PANE_HEADER } from './panegrip.js';
 
 /** @typedef {import('./popups.js').MenuEntry} MenuEntry */
 /** @typedef {import('./popups.js').MenuItem} MenuItem */
 
 /** The class that leaves a part out of the line (app.css hides it in Minimal only). */
 const OFF = 'bar-off';
-/** A terminal's header: its name line or bar in Minimal (js/header.js). */
-export const PANE_HEADER = '.pane-header';
 const { paneNames, layout } = SETTING_VALUES;
 
 /** The layout's setting, by its path (Settings › Appearance › Layout, the Quick bar's layout switch). */

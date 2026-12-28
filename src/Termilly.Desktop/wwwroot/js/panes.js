@@ -4,6 +4,7 @@
 
 import { PAGE } from './protocol.js';
 import { movedOut, takeFocus } from './dragout.js';
+import { PANE_HEADER, DRAG_HANDLE, isOffGrip, wireOffGrip } from './panegrip.js';
 import { keepElementScroll } from './scrollkeep.js';
 import { SETTING_VALUES } from './constants.js';
 import { send, request, platform, PLATFORM, mac } from './host.js';
@@ -241,7 +242,10 @@ export function createView(tab, { draggable = true } = {}) {
     if (opensMenu(e, mac)) keepingSelectionIn(el, () => focusTab(tab));
     else focusTab(tab);
   }, true);
-  if (draggable) wireDrag(tab, tab.view.header);
+  if (draggable) {
+    wireDrag(tab, tab.view.header);
+    wireOffGrip(tab, tab.view.header, () => focusTab(tab));
+  }
 }
 
 /**
@@ -1508,10 +1512,6 @@ if (systemDrag) document.documentElement.dataset.tabDrag = SYSTEM_DRAG;
  * windows WebKitGTK doesn't pass a type of its own along.
  */
 const TAB_TYPE = 'application/x-termilly-tab';
-/** A detached terminal's handle in its window: its icon and name (the rest of its title bar moves the window). */
-export const DRAG_HANDLE = '.pane-title';
-/** A pane's title bar. */
-const PANE_HEADER = '.pane-header';
 /** The drag's picture (app.css), and where the pointer holds it. */
 const DRAG_CHIP = 'drag-chip';
 const CHIP_GRIP = Object.freeze({ x: 18, y: 15 });
@@ -1563,7 +1563,7 @@ function wireSystemDrag(tab, header) {
     const own = header.classList.contains(STRIP_TAB) && targetOf(e).closest(PANE_HEADER); // the title bar's own drag
     if (own) return;
     const at = pressed ?? targetOf(e);
-    if (at.closest('button, input') || (tab.detached && !at.closest(DRAG_HANDLE)) || !e.dataTransfer) return void e.preventDefault();
+    if (at.closest('button, input') || (tab.detached && !at.closest(DRAG_HANDLE)) || isOffGrip(at) || !e.dataTransfer) return void e.preventDefault();
     e.stopPropagation();
     // Only a type of its own (no text: the desktop would take that as a file).
     e.dataTransfer.setData(TAB_TYPE, tab.id);
@@ -1787,6 +1787,7 @@ function wireDrag(tab, header) {
     if (e.button !== 0 || tab.detached || targetOf(e).closest('button, input')) return;
     // A tab holding its terminal's title bar: the title bar's own handler takes the drag.
     if (header.classList.contains(STRIP_TAB) && targetOf(e).closest(PANE_HEADER)) return;
+    if (isOffGrip(targetOf(e))) return;
     e.preventDefault();
     focusTab(tab);
     trackDrag(tab, header, e);
