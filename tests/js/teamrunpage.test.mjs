@@ -97,7 +97,12 @@ test('a redraw of the Summary keeps the keyboard on a switch or a place for the 
   showSummary(run.id);
   drawRun(p.main, run, { all: false });
   const view = p.main.querySelector('.tm-view');
-  for (const [focused, again] of [[{ dataset: { tmFin: 'saveSummary' }, type: 'checkbox', value: 'on' }, '[data-tm-fin="saveSummary"]'], [{ dataset: { tmFin: 'changes' }, type: 'radio', value: 'keep' }, '[data-tm-fin="changes"][value="keep"]']]) {
+  for (const [focused, again] of [
+    [{ dataset: { tmFin: 'saveSummary' }, type: 'checkbox', value: 'on' }, '[data-tm-fin="saveSummary"]'],
+    [{ dataset: { tmFin: 'changes' }, type: 'radio', value: 'keep' }, '[data-tm-fin="changes"][value="keep"]'],
+    [{ dataset: { tm: 'openFile', path: 'second' } }, '[data-tm="openFile"][data-path="second"]'],
+    [{ dataset: { tm: 'addTodo', text: 'another' } }, '[data-tm="addTodo"][data-text="another"]'],
+  ]) {
     const columns = /** @type {Record<string, any>} */ ({ '.tm-sum-main': { scrollTop: 40 }, '.tm-sum-side': { scrollTop: 70 } });
     let got = 0;
     view.querySelector = (/** @type {string} */ s) => (s.endsWith(':focus') ? focused : s === again ? { focus: () => { got++; } } : columns[s] ? { get scrollTop() { return columns[s].scrollTop; }, set scrollTop(v) { columns[s].set = v; } } : null);

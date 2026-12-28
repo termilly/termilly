@@ -219,7 +219,10 @@ function drawSummary(el, run) {
 /** Finds a button, a switch or a place for the changes again in the summary drawn anew. @param {HTMLInputElement} el */
 function sameInSummary({ dataset, type, value }) {
   if (dataset.tmFin) return `[data-tm-fin="${dataset.tmFin}"]${type === 'radio' ? `[value="${value}"]` : ''}`;
-  return `[data-tm="${dataset.tm}"]${dataset.filter ? `[data-filter="${dataset.filter}"]` : ''}`;
+  const action = `[data-tm="${dataset.tm}"]`;
+  if (dataset.path !== undefined) return `${action}[data-path="${CSS.escape(dataset.path)}"]`;
+  if (dataset.text !== undefined) return `${action}[data-text="${CSS.escape(dataset.text)}"]`;
+  return dataset.filter ? `${action}[data-filter="${dataset.filter}"]` : action;
 }
 
 /**

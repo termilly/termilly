@@ -1242,9 +1242,18 @@ test('a redraw leaves the keyboard and the caret where you type', () => {
 test('a redraw keeps the page scrolled where it was and the goal as tall as you made it', () => {
   freshForm();
   typed('check', 'npm test'); // a typed check is not asked of the host
-  let parts = { '.tm-start': { scrollTop: 90 }, '.tm-goal-box': { style: { height: '200px' } } };
-  drawStart({ set innerHTML(html) { parts = { '.tm-start': { scrollTop: 0 }, '.tm-goal-box': { style: { height: '' } } }; }, querySelector: s => parts[s] ?? null }, ws);
-  assert.deepEqual([parts['.tm-start'].scrollTop, parts['.tm-goal-box'].style.height], [90, '200px']);
+  let box = { style: { height: '200px' }, scrollTop: 35 };
+  let top = 90;
+  const page = {
+    get scrollTop() { return top; },
+    // The browser clamps scrolling until the enlarged goal makes the page tall enough.
+    set scrollTop(value) { top = Math.min(value, box.style.height ? 100 : 0); },
+  };
+  drawStart({
+    set innerHTML(html) { top = 0; box = { style: { height: '' }, scrollTop: 0 }; },
+    querySelector: s => ({ '.tm-start': page, '.tm-goal-box': box })[s] ?? null,
+  }, ws);
+  assert.deepEqual([top, box.style.height, box.scrollTop], [90, '200px', 35]);
 });
 
 // Allow everything on the start page: members run every command without asking.

@@ -123,14 +123,19 @@ function keepingPlace(main, draw) {
   const place = at && main.contains(at) ? placeOf(at) : '';
   const [start, end] = [at?.selectionStart ?? null, at?.selectionEnd ?? null];
   const scrolled = main.querySelector(PAGE)?.scrollTop ?? 0;
-  const height = /** @type {HTMLElement | null} */ (main.querySelector(`.${GOAL_BOX}`))?.style?.height ?? '';
+  const goal = () => /** @type {HTMLElement | null} */ (main.querySelector(`.${GOAL_BOX}`));
+  const before = goal();
+  const height = before?.style?.height ?? '';
+  const goalScroll = before?.scrollTop ?? 0;
   draw();
-  const [page, box] = [main.querySelector(PAGE), /** @type {HTMLElement | null} */ (main.querySelector(`.${GOAL_BOX}`))];
-  if (page) page.scrollTop = scrolled;
+  const box = goal();
   if (box?.style && height) box.style.height = height;
   const again = place ? /** @type {HTMLInputElement | null} */ (main.querySelector(place)) : null;
   again?.focus({ preventScroll: true });
   if (again && start !== null) again.setSelectionRange(start, end);
+  if (box) box.scrollTop = goalScroll;
+  const page = main.querySelector(PAGE);
+  if (page) page.scrollTop = scrolled;
 }
 
 /** Puts the form's check in its field, unless it's there already. @param {HTMLElement} main */
