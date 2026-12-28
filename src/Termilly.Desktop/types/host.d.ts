@@ -147,6 +147,8 @@ interface InterfaceSettings {
   windowsUnderTerminals: boolean;
   /** In the sidebar's Windows group, the workspace something belongs to stands after its name; off, on a line under it. */
   windowPlaceInline: boolean;
+  /** In Focus, a pen after a terminal's name while its Chat's prompt box has text not sent yet (js/draftmark.js). */
+  draftMark: boolean;
   /** How the sidebar marks the terminal you're in (). */
   sidebarMark: string;
   /** How the sidebar marks the open workspace (). */

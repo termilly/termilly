@@ -18,6 +18,7 @@ import { GIT_TAB } from './gitwindowstate.js';
 import { FOCUS_TAB } from './focuslayer.js';
 import { familyLists, planOf, totalOf, marksShown } from './focuschatrules.js';
 import { FORM, SIDE_ITEM } from './focussiderules.js';
+import { draftMarkHtml } from './draftmark.js';
 import { nameHtml, limitedHtml } from './focussiderows.js';
 
 /** @typedef {import('./chatprompts.js').OwnPrompt} OwnPrompt */
@@ -74,7 +75,7 @@ export const contentsHtml = ({ prompts, at, parts, form }) => (form === FORM.mar
 /** @param {Tab} tab @param {import('./store.js').Activity | null} activity what shows of it */
 function terminalHtml(tab, activity) {
   return `<button class="beside-row${activity?.kind === ACTIVITY.needs ? ' needs' : ''}" ${FOCUS_TAB}="${escapeHtml(tab.id)}" title="${escapeHtml(tabTitle(tab))}">`
-    + `${tabBadgeHtml(tab)}${nameHtml(tabTitle(tab))}${tab.attention ? '<span class="attn"></span>' : ''}${activityHtml(activity)}</button>`;
+    + `${tabBadgeHtml(tab)}${nameHtml(tabTitle(tab))}${draftMarkHtml(tab)}${tab.attention ? '<span class="attn"></span>' : ''}${activityHtml(activity)}</button>`;
 }
 
 /**

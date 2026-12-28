@@ -318,6 +318,8 @@ export const EVENTS = Object.freeze({
   chatSides: 'chatSides',
   // Minimal's dock moved to another edge from its menu, or hides or not (js/toolbarmenu.js).
   dock: 'dock',
+  /** A terminal's prompt box got its first words, or lost its last (its tab): js/draftmark.js. */
+  draft: 'draft',
   focus: 'focus',
   /** A workspace in Focus shows another terminal, or has another width (the workspace): js/focuschat.js. */
   focusShown: 'focusShown',

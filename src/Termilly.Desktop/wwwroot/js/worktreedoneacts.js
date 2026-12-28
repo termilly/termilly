@@ -54,15 +54,15 @@ export function mergeSteps(into, after = state.settings.agents.afterMerge) {
  * shown: told each step (MERGE_STEP) as it starts, for the card.
  * @param {Tab} tab
  * @param {Worktree} wt
- * @param {{ into: string, kind: string, after?: string | null, left?: number, stash?: boolean }} how left: how many files
- *   aren't committed; stash: the repository's uncommitted files in its way are stashed for it and put back after
+ * @param {{ into: string, kind: string, after?: string | null, left?: number, stash?: boolean, commit?: boolean }} how left: how many files
+ *   aren't committed; stash: the repository's uncommitted files in its way are stashed for it and put back after; commit: they are committed first
  * @param {Document} doc
  * @param {(step: number) => void} [shown]
  * @param {Failed} [failed]
  */
-export async function merge(tab, wt, { into, kind, after = state.settings.agents.afterMerge, left, stash = false }, doc, shown, failed = toastIn(doc)) {
+export async function merge(tab, wt, { into, kind, after = state.settings.agents.afterMerge, left, stash = false, commit = false }, doc, shown, failed = toastIn(doc)) {
   shown?.(MERGE_STEP.merge);
-  const merged = await request(PAGE.worktreeMerge, { repo: wt.repo, path: wt.path, branch: wt.branch, into, kind, message: tabTitle(tab), stash });
+  const merged = await request(PAGE.worktreeMerge, { repo: wt.repo, path: wt.path, branch: wt.branch, into, kind, message: tabTitle(tab), stash, ...(commit ? { commit: `Changes before merging ${wt.branch}` } : {}) });
   if (!merged.ok) return void (merged.inTheWay?.length ? failed(merged.message, { files: merged.inTheWay, canStash: !!merged.canStash }) : failed(merged.message));
   // Before the terminal may close: a task in its own list goes with it.
   const tasks = finishTasks(wt, doc);

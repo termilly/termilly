@@ -53,6 +53,7 @@ import { unclear } from './tasklist.js';
 import { TASK_KEY_ATTR } from './taskkeys.js';
 import { workspaceLetters } from './workspaceletters.js';
 import { lockOnRow } from './allowmark.js';
+import { draftMarkHtml } from './draftmark.js';
 import { listActivityOf } from './listactivity.js';
 import { toolRowsHtml, onToolClick, onToolMenu, TOOL_ROW } from './workspacetoolrows.js';
 import { leaveTools } from './workspacetools.js';
@@ -178,7 +179,7 @@ function tabRowHtml(tab, ws, child = false, folded = [], fold = '', childBadge =
   // Shown on hover in the spinner's place, in the same slot of the chips, so the row's other marks stay still (css/agents.css).
   const stop = isAgentWorking(tab) ? `<span class="agent-stop" data-stop="${escapeHtml(tab.id)}" title="${stopTitle(tab)}" role="button"></span>` : '';
   return `<button class="tab-row${focused ? ' focused' : ''}${isUnread(tab) ? ' unread' : ''}${env ? ' env' : ''}${tab.setAside ? ' hidden-tab' : ''}${child ? ' worker-row' : ''}" data-tab="${escapeHtml(tab.id)}"${tip ? ` title="${escapeHtml(tip)}"` : ''}${env ? ` style="--env:${cssColor(env.color)}"` : ''}>
-    ${tabBadgeHtml(tab, child ? childBadge : BADGE_SIZE.small)}<span class="name">${escapeHtml(shownName(tab))}</span>${lock.afterName}${markedList(tab) ? markHtml('data-note-tab', tab.id, tabHover(tab), tab.tasks) : ''}
+    ${tabBadgeHtml(tab, child ? childBadge : BADGE_SIZE.small)}<span class="name">${escapeHtml(shownName(tab))}</span>${lock.afterName}${draftMarkHtml(tab)}${markedList(tab) ? markHtml('data-note-tab', tab.id, tabHover(tab), tab.tasks) : ''}
     <span class="chips">${fold}${tabProjectHtml(tab)}${tab.tags.map(t => tagChipHtml(t, { mini: true })).join('')}${tab.tags.length > 1
       ? `<span class="tag mini more-tags" data-more-tags title="Show all tags">+${tab.tags.length - 1}</span>` : ''}${costText(costOf(tab)) ? `<span class="cost-chip" title="${escapeHtml(costTitle(costOf(tab), tab))}">${escapeHtml(costText(costOf(tab)))}</span>` : ''}${[tab, ...folded].some(t => t.attention) ? '<span class="attn"></span>' : ''}${backgroundMarkHtml(tab)}${tabPullChip(tab) || worktreeMarkHtml(tab)}${activity}${stop}${lock.atEnd}</span>
     ${tab.setAside ? `<span class="tab-eye">${ICONS.setAside}</span>` : ''}
@@ -348,7 +349,7 @@ const renderSoon = () => {
   frame = requestAnimationFrame(render);
 };
 // The sidebar's own event: its groups changed. The schedules: the Coming up group names the next ones.
-for (const event of [EVENTS.workspaces, EVENTS.tab, EVENTS.tags, EVENTS.focus, EVENTS.teams, EVENTS.teamPage, EVENTS.newWorkspacePage, EVENTS.machines, EVENTS.computers, EVENTS.sidebar, EVENTS.schedules, EVENTS.scheduleClock]) on(event, renderSoon);
+for (const event of [EVENTS.workspaces, EVENTS.tab, EVENTS.tags, EVENTS.focus, EVENTS.teams, EVENTS.teamPage, EVENTS.newWorkspacePage, EVENTS.machines, EVENTS.computers, EVENTS.sidebar, EVENTS.schedules, EVENTS.scheduleClock, EVENTS.draft]) on(event, renderSoon);
 
 /**
  * The settings the rows show, as one value to compare: agent cost, the activity line, background tasks, the spinner,
@@ -356,7 +357,7 @@ for (const event of [EVENTS.workspaces, EVENTS.tab, EVENTS.tags, EVENTS.focus, E
  */
 const shownSettings = () => {
   const { agents, interface: ui, terminal, safety } = state.settings;
-  return JSON.stringify([costMode(), agents.line, agents.tasksInSidebar, ui.showActivity, ui.workspaceSlider, ui.sidebarPulls, ui.recentlyClosedRows, ui.windowsUnderTerminals, ui.windowPlaceInline, terminal.ports, safety.environments]);
+  return JSON.stringify([costMode(), agents.line, agents.tasksInSidebar, ui.showActivity, ui.workspaceSlider, ui.sidebarPulls, ui.recentlyClosedRows, ui.windowsUnderTerminals, ui.windowPlaceInline, ui.draftMark, terminal.ports, safety.environments]);
 };
 // Settings change often in the background (saves of the window's state, the cost ledger): drawn again only when one the
 // rows show did, so focus, a click under way and a menu's row stay as they are otherwise.

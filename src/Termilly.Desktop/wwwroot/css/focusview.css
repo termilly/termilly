@@ -29,6 +29,11 @@ body:is([data-panels="joined"], [data-layout="minimal"]) .focus-strip { padding:
 .focus-tab:first-child { margin-right: 6px; }
 .focus-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+/* The pen after the name of one with text not sent yet (js/draftmark.js). */
+.draft-mark { display: grid; flex: none; margin-left: 6px; color: var(--muted); }
+/* Here the row's own gap parts them. */
+:is(.focus-tab, .beside-row) > .draft-mark { margin-left: 0; }
+
 /* The switch. In the Workspaces bar there isn't room for the heading too, so it takes the heading's place. */
 .view-switch { display: inline-flex; flex: none; gap: 2px; align-self: center; margin: 0 auto 0 -4px; }
 .view-switch button { display: grid; width: 20px; height: 18px; border-radius: 5px; color: var(--muted); place-items: center; }

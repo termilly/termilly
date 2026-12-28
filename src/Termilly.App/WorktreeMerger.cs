@@ -101,6 +101,23 @@ internal sealed class WorktreeMerger(LocalGit git)
         return new MergedWork(commit, into, commits, before, place, git.Text(repo, GitCommands.RevParse, Heads(branch)));
     }
 
+    /// <summary>
+    /// The merge, once the uncommitted changes in its way are committed as <paramref name="commit"/>. They stay
+    /// committed when it can't be made after all, and the reason says so.
+    /// </summary>
+    public MergedWork CommitAndMerge(string repo, string path, string branch, string into, string kind, string? message, string commit)
+    {
+        var committed = CommitFirst.Make(git, repo, into, branch, commit);
+        try
+        {
+            return Merge(repo, path, branch, into, kind, message);
+        }
+        catch (IOException e) when (committed)
+        {
+            throw new IOException($"Your changes are committed. {e.Message}", e);
+        }
+    }
+
     /// <summary>Whether a folder has a merge, rebase or cherry-pick of its own going: nothing is started over it.</summary>
     private bool InTheMiddle(string folder) =>
         Worktrees.InMerge(git, folder) || HasUnmerged(folder) || new[] { CherryPickHead, RevertHead }.Any(h => Has(folder, h))

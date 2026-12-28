@@ -53,7 +53,7 @@ function pickPanel(el) {
   return taken;
 }
 
-/** The focus to what the workspace shows with no terminal on screen: Show them, when they're hidden or in other windows. */
+/** The focus to what the workspace shows with no terminal on screen: the first one's place, when they're hidden or in other windows. */
 function focusEmpty() {
   const ws = activeWs();
   if (ws && tabsOf(ws).length) /** @type {HTMLElement | null} */ (emptyPlace().querySelector('button'))?.focus();

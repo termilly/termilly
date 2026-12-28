@@ -85,6 +85,7 @@ import { followOnResize } from './feedfollow.js';
 import { showPreview } from './compactpreview.js';
 import { chatPictures, watchPictures, wireChatPictures } from './chatpictures.js';
 import { offersAllowAll, allowAllHtml } from './allowallbutton.js';
+import { noteDraft } from './draftmark.js';
 import { followKeys, exactText, forgetDraft, addToDraft, goesAsPaste } from './compacttyped.js';
 import { setPromptBox, PASTE_START, PASTE_END } from './agentbox.js';
 import { pickSame } from './printedline.js';
@@ -311,7 +312,15 @@ function giveTyped(tab) {
   typeText(tab, text);
   addToDraft(c.keys, text);
   input.value = '';
+  noteBox(tab, input);
 }
+
+/**
+ * Notes whether the prompt box has text not sent yet; one whose agent left is out of reach, and has none.
+ * @param {Tab} tab
+ * @param {HTMLTextAreaElement} input
+ */
+const noteBox = (tab, input) => noteDraft(tab, chatRuns(tab) ? input.value : '');
 
 /**
  * Types text into the agent's input line: after the pictures there, or around the ones its marks name (pictureline.js).
@@ -409,6 +418,8 @@ function apply(tab) {
   if (!shown) c.mentions?.close();
   // Shown again: its prompt box takes the height its text needs at the pane's size now.
   if (showing && c.el) refitInput(c.el);
+  // Its agent left, or is back: the box went or came with it.
+  if (c.el) noteBox(tab, /** @type {HTMLTextAreaElement} */ (find(c.el, INPUT)));
   // The terminal took the keyboard as it opened, before the agent showed: the prompt box takes it now.
   const paneHasKeyboard = view.body.contains(view.body.ownerDocument.activeElement);
   if (takesKeyboardOnShow({ appearing, paneHasKeyboard, drawerOpen: !!c.drawer })) focusInput(tab);
@@ -763,6 +774,7 @@ function build(tab) {
  * @param {() => void} sendNow
  */
 function wireBox(tab, el, input, sendNow) {
+  input.addEventListener('input', () => noteBox(tab, input));
   compactOf(tab).mentions = wireInput(tab, el, {
     submit: sendNow,
     passKey: data => passKey(tab, data),
@@ -1053,6 +1065,7 @@ function submit(tab, input) {
   if (!command && startsInWorktree(tab, hasPrompt(tab))) return void submitToWorktree(tab, input, text);
   if (!command && goesAway(tab, hasPrompt(tab))) return void submitToNewAgent(tab, input, text);
   input.value = '';
+  noteBox(tab, input);
   if (c.el) fitInput(input, find(c.el, FEED));
   // An agent whose commands are screens of its own (Copilot) shows them, and what they print, in its terminal.
   if (command && tab.view?.term && agentKind(chatKind(tab)).listsCommands) showCommands(tab, tab.view.term, Date.now, true);
@@ -1120,9 +1133,13 @@ async function submitAway(tab, input, text, remove, send) {
   const line = pictureLine(tab);
   const numbers = line ? picturesOf(line) : c.el ? shownPictures(c.el) : [];
   input.value = '';
+  noteBox(tab, input);
   if (c.el) fitInput(input, find(c.el, FEED));
   // Back in the box, before anything typed meanwhile.
-  const back = (/** @type {string} */ words) => { input.value = [words, input.value].filter(Boolean).join('\n'); };
+  const back = (/** @type {string} */ words) => {
+    input.value = [words, input.value].filter(Boolean).join('\n');
+    noteBox(tab, input);
+  };
   // Nothing awaited without pictures: a second Send right after finds the first one on its way.
   const taken = c.el && (numbers.length || pictureCopies(c.el).arriving) ? await takeAlong(tab, c.el, numbers, remove) : nothingTaken();
   if (taken.problem) {

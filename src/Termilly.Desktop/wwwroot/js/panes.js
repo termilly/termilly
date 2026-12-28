@@ -33,6 +33,7 @@ import { moveLayout, finishMoves } from './layoutmotion.js';
 import { leavingOf } from './terminalleaving.js';
 import { isFocusView, WORKSPACE_VIEW } from './workspaceview.js';
 import { focusLayer, showInFocus } from './focuslayer.js';
+import { awayLayout } from './awaylayout.js';
 import { backFrom } from './focusviewrules.js';
 import { frontTool, toolCovers, toolsFill } from './workspacetoolrules.js';
 
@@ -627,25 +628,16 @@ function rehome(tab) {
 }
 
 /**
- * What a workspace shows while all its terminals are away (in windows of their own, or set aside): a button that brings
- * them back.
- * @param {Workspace} ws
+ * What a workspace shows while all its terminals are away (in windows of their own, or set aside): its layout as
+ * outlines, each terminal's place in it (js/awaylayout.js).
+ * @param {LayoutNode} root
  */
-function allAwayNote(ws) {
-  const el = document.createElement('div');
-  el.className = 'empty';
-  const tabs = tabsOf(ws);
-  const where = tabs.every(t => t.setAside) ? 'are hidden'
-    : tabs.some(t => t.setAside) ? 'are hidden or in windows of their own' : 'are in windows of their own';
-  el.innerHTML = `<p>This workspace’s terminals ${where}</p><button>Show them</button>`;
-  find(el, 'button').addEventListener('click', () => {
-    for (const tab of tabsOf(ws)) {
-      if (tab.setAside) bringBack(tab, false); else attachTab(tab);
-    }
-    focusTab(state.tabs.get(/** @type {string} */ (ws.focusId)) ?? tabsOf(ws)[0]);
-  });
-  return el;
-}
+const allAway = root => awayLayout(root, {
+  split: (node, a, b) => splitElement(node, a, b, new Set()),
+  toFront: focusDetached,
+  putBack: tab => (tab.setAside ? bringBack(tab) : attachTab(tab)),
+  backLabel: ATTACH_LABEL,
+});
 
 // ---- Hide (set aside) ----
 
@@ -1050,7 +1042,7 @@ export function renderWorkspace(ws) {
   // Taken off the page and put back, everything in the panes that scrolls (an agent view's feed) would be at its top.
   const scrolled = scrolledIn(layer);
   const typing = typingInTool(layer);
-  const terminals = ws.root ? (isFocusView(ws) ? renderFocus(ws) : renderNode(ws.root)) ?? allAwayNote(ws) : null;
+  const terminals = ws.root ? (isFocusView(ws) ? renderFocus(ws) : renderNode(ws.root)) ?? allAway(ws.root) : null;
   layer.replaceChildren(...[tools.around(ws, terminals, splitElement)].filter(el => !!el));
   rescroll(scrolled);
   drawing = null;
