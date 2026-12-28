@@ -207,8 +207,6 @@ button:is(.mc-row, .mc-ws, .nw-row) { width: 100%; text-align: left; }
   white-space: nowrap;
   transition: background 0.12s, color 0.12s;
 }
-/* In a workspace a row has more air than in a group under the list. */
-.tab-tree .tab-row { padding-block: 4px; }
 /* A terminal's icon reads 1px too far left under its workspace's name: it moves right, its name stays. */
 .tab-tree > .tab-row > .badge:first-child { margin: 0 -1px 0 1px; }
 .tab-row:hover { background: var(--hover); color: var(--text); }

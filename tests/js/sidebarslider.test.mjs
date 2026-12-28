@@ -153,9 +153,10 @@ test('lines under the computer and the workspace, none above Coming up; the othe
   assert.ok(without > 0 && without < groups.indexOf('.sg-group.drop-before {'), 'the line where a dragged group lands still shows');
 });
 
-test('a terminal’s row has 4px above and below its name', async () => {
+test('a terminal’s row has 3px above and below its name, in a workspace as in a group', async () => {
   const sidebar = (await readFile(new URL(`${root}css/sidebar.css`, import.meta.url), 'utf8')).replace(/\r/g, '');
-  assert.match(sidebar, /\n\.tab-tree \.tab-row \{ padding-block: 4px; \}/);
+  assert.match(sidebar, /\n\.tab-row \{[^}]*padding: 3px var\(--row-end\) 3px 6px;/);
+  assert.doesNotMatch(sidebar, /\.tab-tree \.tab-row \{[^}]*padding-block/);
 });
 
 test('with one workspace shown its rows leave room for one arrow, a terminal’s and a team run’s alike', async () => {
