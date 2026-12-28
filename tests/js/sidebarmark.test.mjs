@@ -85,7 +85,7 @@ test('a workspace’s name is in the text shade over grey terminals, bright whil
 test('the first row meets the Workspaces heading: no room between them for its highlight to leave', async () => {
   const sidebar = await readFile(new URL(`${root}css/sidebar.css`, import.meta.url), 'utf8');
   const head = /\n\.side-head \{([^}]*)\}/.exec(sidebar)?.[1] ?? '';
-  assert.ok(head.includes('height: 30px;'), 'the heading rule');
+  assert.ok(head.includes('height: var(--bar-height);'), 'the heading rule');
   assert.doesNotMatch(head, /margin/);
   assert.match(sidebar, /\n\.side-list \{ [^}]*padding: 0 0 6px 6px;/);
 });

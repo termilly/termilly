@@ -59,6 +59,8 @@
   /* A line's width: a 1px border's on this display, in CSS pixels (js/hairline.js sets it for the window's scale).
      Lines drawn as boxes, gaps and shadows use it, so they stay one device pixel at 125% or 150%, as borders do. */
   --hairline: 1px;
+  /* A terminal's title bar, and the sidebar's bars beside it: their lines meet. */
+  --bar-height: 30px;
   --gap: 6px;
   --mono: Consolas, "Cascadia Mono", "DejaVu Sans Mono", monospace;
   /* The app's own text; Settings › Appearance › App font puts a chosen family in front (settings.js). */
