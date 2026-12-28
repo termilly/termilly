@@ -655,12 +655,16 @@ export const activityOf = tab => activityIn(tab, state.settings.interface.showAc
  */
 export const workOf = tab => activityIn(tab, true);
 
+/** The hand-over progress bar owns status until the incoming agent answers. @param {Tab} tab */
+export const handoverProgress = tab => !!(tab.handing || tab.takingOver);
+
 /**
  * @param {Tab} tab
  * @param {boolean} spins whether work shows too
  * @returns {Activity | null}
  */
 function activityIn(tab, spins) {
+  if (handoverProgress(tab) && !tab.startAsks && tab.agent?.state !== AGENT_STATE.needsInput) return null;
   if (tab.hibernated) return { kind: ACTIVITY.hibernated, title: `Asleep to save memory. ${tab.setAside ? 'Show' : 'Open'} it to continue the conversation.` };
   const agent = agentActivity(tab, spins);
   if (agent) return agent;
@@ -1161,7 +1165,7 @@ function serialize() {
       // In a window of its own: it opens in one again after a restart, where it was (windowPlaces).
       const windowed = t.detached || t.windowed || undefined;
       // While another agent takes its place, a restart brings back the one before, as it was.
-      const own = t.handing ?? { handed, env };
+      const own = t.handing ?? t.handoverRecovery ?? { handed, env };
       return { id, wsId, profile, name, tags, noHistory, startCwd, env: own.env, startCommand, worktree, note, tasks, tasksRev, agentRead, agentType, openedBy, startedFrom, sentPrompts, agentSessions, promptsClearedAt: promptsClearedAt || undefined, stepsClearedAt: stepsClearedAt && Object.keys(stepsClearedAt).length ? stepsClearedAt : undefined, lastCwd: lastFolderOf(t) ?? undefined, windowed, compactView, setAside: setAside ?? (t.peeked ? Date.now() : undefined), lineTimes, lineNumbers, alwaysNotify, allowEverything, handed: own.handed ?? undefined, taskNames: taskNames?.length ? taskNames.map(t => ({ session: t.session, name: t.name })) : undefined, taskNameOff };
     }),
   };
