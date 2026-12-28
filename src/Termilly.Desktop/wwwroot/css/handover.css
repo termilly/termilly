@@ -22,7 +22,10 @@
 .hb-says { display: grid; flex: 1; gap: 2px; min-width: 0; color: var(--muted); overflow-wrap: anywhere; }
 .hb-says b { color: var(--text-strong); font-weight: var(--weight-strong); }
 .hb-count { flex: none; color: var(--faint); font-variant-numeric: tabular-nums; }
-.hb-line { height: 3px; margin-top: 8px; overflow: hidden; border-radius: 2px; background: var(--border-strong); }
-.hb-line i { display: block; height: 100%; background: var(--accent); transition: width .3s; }
+/* The steps that are over, then the one under way, which pulses: how long it takes isn't known. */
+.hb-line { display: flex; height: 3px; margin-top: 8px; overflow: hidden; border-radius: 2px; background: var(--border-strong); }
+.hb-line i { flex: none; height: 100%; background: var(--accent); transition: width .3s; }
+.hb-line .hb-now { opacity: .5; animation: hb-now 1.4s infinite; }
+@keyframes hb-now { 50% { opacity: .15; } }
 .cv-given[hidden] { display: none; }
-@media (prefers-reduced-motion: reduce) { .hb-line i { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .hb-line i { transition: none; } .hb-line .hb-now { animation: none; } }

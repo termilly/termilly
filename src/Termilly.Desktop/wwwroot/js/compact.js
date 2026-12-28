@@ -61,7 +61,7 @@ import { firstGuides, typesGuides } from './guides.js';
 import { typedWithGuides, isAgentCommand } from './guiderules.js';
 import { linkTasks } from './worktreetasks.js';
 import { earlierLines, isEarlier } from './chatearlier.js';
-import { handingTo } from './handoverrules.js';
+import { handingTo, staysCovered } from './handoverrules.js';
 import { startPromptTasks } from './prompttasks.js';
 import { withTasksNote } from './todomention.js';
 import { workersHtml, wireWorkers } from './workercards.js';
@@ -79,7 +79,7 @@ import { liveRow, typedPrompt, inputLine, inputRow, inputShown, suggestedPrompt,
 import { showCommands, commandsShown, emptyInputBox } from './nativecommands.js';
 import { BOX_KEY } from './compactkeyrules.js';
 import { settling } from './sizesettling.js';
-import { setup, setupOnScreen, signIn, pickerOnScreen } from './compactsetup.js';
+import { setup, setupOnScreen, signIn, pickerOnScreen, SETUP_AFTER_MS, SETUP_HANDED_MS } from './compactsetup.js';
 import { setCovered } from './terminalcover.js';
 import { followOnResize } from './feedfollow.js';
 import { showPreview } from './compactpreview.js';
@@ -489,13 +489,14 @@ function placeDrawer(tab) {
   // line: the prompt box would stay hidden behind them.
   // Not for a menu as the agent starts (Codex's update offer): that's the feed's card, which an open drawer gives way to.
   const card = !!startMenu(tab);
-  const stays = !!c.drawer && !c.drawerMenu && !card && view.term.element?.contains(view.body.ownerDocument.activeElement) && !tab.exited
+  const covered = isHandedCovered(tab);
+  const stays = !!c.drawer && !c.drawerMenu && !card && !covered && view.term.element?.contains(view.body.ownerDocument.activeElement) && !tab.exited
     && chatAgent(tab)?.state !== AGENT_STATE.working && chatAgent(tab)?.state !== AGENT_STATE.needsInput
     && drawerHolds(view.term, c.drawerRow ?? -1);
   // The agent's "/" commands, screens of its own: its whole terminal till the user is done (nativecommands.js).
   const own = isCompact(tab) && commandsShown(tab, inputEmpty(view.term) || emptyInputBox(screenRows(view.term)), Date.now);
   const live = own ? WHOLE_SCREEN : isCompact(tab) && !c.sendingNow && !card ? liveRow(tab, isStarting(tab)) : NO_DRAWER;
-  const read = live.row < 0 && showsOwnScreen(tab) ? OWN_SCREEN : live;
+  const read = covered ? NO_DRAWER : live.row < 0 && showsOwnScreen(tab) ? OWN_SCREEN : live;
   // While the size settles the drawer stays as it is, open or closed: what the screen says then isn't to be trusted.
   const changes = (read.row >= 0) !== !!c.drawer;
   const found = changes && readLater(tab) ? (c.drawer ? { row: c.drawerRow ?? -1, menu: !!c.drawerMenu } : NO_DRAWER) : read;
@@ -543,6 +544,11 @@ function readLater(tab) {
   return wait > 0;
 }
 
+/** Whether another agent takes the chat's work, with nothing for the user to do in the terminal. @param {Tab} tab */
+const isHandedCovered = tab => !!tab.handing && staysCovered({
+  to: tab.handing.to, runs: chatRuns(tab), asks: !!startQuestion(tab), ownScreen: inSetup(tab) || inSignIn(tab), entered: enteredSinceStart(tab),
+});
+
 /** The drawer for a screen of the agent's own: all of it but its first row (blank on Codex's), as a list's. */
 const OWN_SCREEN = Object.freeze({ row: 1, menu: true });
 /** The drawer over all of the terminal. */
@@ -572,7 +578,7 @@ function inSetup(tab) {
   const { hookAtStart, inputMark } = agentKind(chatKind(tab));
   // Codex's input line showed: past its setup (showsOwnScreen has its screens from then on).
   const before = !!term && isCompact(tab) && !!chatRuns(tab) && !c.sendingNow && !tab.exited && !chatReports(tab) && (hookAtStart || !c.started) && !startMenu(tab);
-  const left = setup.msLeft(tab, before && setupOnScreen(term, { running: tab.running, fullScreenOnly: !hookAtStart, mark: inputMark }));
+  const left = setup.msLeft(tab, before && setupOnScreen(term, { running: tab.running, fullScreenOnly: !hookAtStart, mark: inputMark }), tab.handing ? SETUP_HANDED_MS : SETUP_AFTER_MS);
   if (left && !c.setupTimer) {
     c.setupTimer = window.setTimeout(() => {
       c.setupTimer = 0;
@@ -1006,6 +1012,9 @@ const hasPrompt = tab => compactOf(tab).lines.length > 0 || !!tab.startedFrom?.h
  * @param {string} session
  */
 export const chatLines = (tab, session) => (tab.compact?.session === session && tab.compact.answered ? tab.compact.lines : null);
+
+/** Whether the agent here has said or done anything in its session yet, as the chat has it. @param {Tab} tab */
+export const hasAnswer = tab => compactOf(tab).lines.some(line => !isEarlier(line) && line.kind !== COMPACT_KIND.prompt);
 
 /** Another agent is about to start where the last one left: how that one started says nothing of it. @param {Tab} tab */
 export const startsAnew = tab => void Object.assign(compactOf(tab), { started: false, runningSince: 0 });
@@ -2117,6 +2126,8 @@ function workingHtml(tab) {
   if (waitsForAnswer(tab)) return cardOf(tab, name);
   // It waits for an answer to its own question, whose card says so.
   if (waitingIn(tab) || stepRuns(tab)) return '';
+  // One that has just taken over: the balloon over the box says it works (js/handoverballoon.js).
+  if (tab.takingOver) return '';
   if (chatAgent(tab)?.state === AGENT_STATE.working) return `<div class="cv-working">${WORKING_DOT}${name} is working</div>`;
   // Started again on a session the feed already shows (a resume): a menu it shows first comes under it, or else the
   // note that what it shows is in the terminal (an update it runs).
@@ -2131,8 +2142,10 @@ const stoppedNote = tab => stoppedHtml(tab, escapeHtml(agentKind(chatKind(tab)).
  * @param {Tab} tab
  */
 function emptyHtml(tab) {
-  const name = escapeHtml(agentKind(chatKind(tab)).short);
-  if (!atPrompt(tab)) return startingHtml(tab, name);
+  // An empty chat that changes its agent keeps its note, and so its prompt box where it is.
+  const covered = isHandedCovered(tab);
+  const name = escapeHtml(agentKind(covered ? tab.handing?.to : chatKind(tab)).short);
+  if (!covered && !atPrompt(tab)) return startingHtml(tab, name);
   return `<div class="cv-empty">${compactOf(tab).session ? `Nothing yet. Ask ${name} something below.` : `Ask ${name} something below.`}</div>`;
 }
 
@@ -2145,6 +2158,8 @@ function emptyHtml(tab) {
 function startingHtml(tab, name) {
   const menu = startMenu(tab);
   if (menu) return cardHtml(menu, name, CARD_BUTTONS);
+  // The balloon says it starts.
+  if (isHandedCovered(tab)) return '';
   // A screen of its own the drawer shows whole: nothing to say above it.
   if (showsOwnScreen(tab)) return '';
   // A list the user asked for before the agent's first report is the drawer's: nothing to say above it.
@@ -2305,8 +2320,8 @@ on(EVENTS.chatEarlier, tab => {
   c.lines = [...earlierLines(tab, c.session), ...c.lines.filter((/** @type {CompactLine} */ line) => !isEarlier(line))].slice(-COMPACT_LIMIT.maxLines);
   render(tab);
 });
-// Its work goes to another agent: the box says so.
-on(EVENTS.handOver, tab => { if (tab.compact?.el) render(tab); });
+// Its work goes to another agent: the box says so, and the chat goes over to that one's session once it has it.
+on(EVENTS.handOver, tab => { if (tab.compact?.el) apply(tab); });
 // A prompt it sent to a new agent, or that agent, changed (js/sentprompts.js).
 on(EVENTS.sentPrompts, tab => { if (tab.compact?.el) render(tab); });
 on(EVENTS.settings, () => {

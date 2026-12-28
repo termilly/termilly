@@ -24,10 +24,11 @@ export const chatReports = tab => runsClaude(tab) || !!tab.virtual?.chat?.report
 
 /**
  * The session the view follows: the one the agent reported, or else the one Termilly resumed in it (Codex reports
- * nothing before its first prompt, so a session restored at start would show nothing until then).
+ * nothing before its first prompt, so a session restored at start would show nothing until then). While another agent
+ * takes over, the one whose work it is: the chat changes once, when that agent has it.
  * @param {Tab} tab
  */
-export const chatSession = tab => tab.agent?.session ?? tab.start?.resumeSession ?? tab.virtual?.chat?.session ?? null;
+export const chatSession = tab => tab.handing?.talk?.session ?? tab.agent?.session ?? tab.start?.resumeSession ?? tab.virtual?.chat?.session ?? null;
 
 /** Whether what's typed reaches the agent: not while a paired computer's terminal has lost its connection. @param {Tab} tab */
 export const reachesAgent = tab => !tab.virtual?.lost;

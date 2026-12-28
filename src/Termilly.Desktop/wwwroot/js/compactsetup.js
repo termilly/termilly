@@ -12,6 +12,8 @@ import { readMenu } from './compactcard.js';
  * starts as usual draws its input line, and reports, sooner after its first words than that.
  */
 export const SETUP_AFTER_MS = 1000;
+/** The same while the agent takes over another one's chat: a slow start mustn't uncover the terminal. */
+export const SETUP_HANDED_MS = 4000;
 /** The type of xterm's buffer a full-screen program draws in. */
 const ALTERNATE = 'alternate';
 
@@ -59,13 +61,14 @@ export function setupWatch(now) {
      * A blank screen leaves it as it was, so the drawer doesn't close between two screens.
      * @param {object} tab
      * @param {boolean | null} shows setupOnScreen's answer
+     * @param {number} [after] how long it has to stay
      * @returns {number | null}
      */
-    msLeft(tab, shows) {
+    msLeft(tab, shows, after = SETUP_AFTER_MS) {
       if (shows === false) since.delete(tab);
       else if (shows && !since.has(tab)) since.set(tab, now());
       const at = since.get(tab);
-      return at === undefined ? null : Math.max(0, at + SETUP_AFTER_MS - now());
+      return at === undefined ? null : Math.max(0, at + after - now());
     },
   };
 }

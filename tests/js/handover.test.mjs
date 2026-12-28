@@ -24,14 +24,14 @@ const js = '../../src/Termilly.Desktop/wwwroot/js/';
 const { state, tabTitle, agentChanged, runningAgent } = await import(`${js}store.js`);
 const { receiveFromHost } = await import(`${js}host.js`);
 const { handOver, handOverOf, callOff, isHandingOver } = await import(`${js}handover.js`);
-const { chatKind } = await import(`${js}chatagent.js`);
+const { chatKind, chatSession } = await import(`${js}chatagent.js`);
 const { shownModelName } = await import(`${js}modelpicker.js`);
 const { earlierLines, keepEarlier } = await import(`${js}chatearlier.js`);
 const { typeExit } = await import(`${js}agentexit.js`);
 const { agentSessionOf, restartAgentSessionOf, closedAgentSessionOf } = await import(`${js}agentsession.js`);
 const { tabBadgeHtml } = await import(`${js}ui.js`);
 const { withVariable } = await import(`${js}quoting.js`);
-const { isBrief, briefFrom, briefText } = await import(`${js}handoverrules.js`);
+const { isBrief, briefFrom, briefText, staysCovered, stepsFor, progressOf, STEP } = await import(`${js}handoverrules.js`);
 const { withSentPrompts } = await import(`${js}sentlines.js`);
 
 const SESSION = '11112222-aaaa-bbbb-cccc-333344445555';
@@ -43,6 +43,10 @@ const PROGRAM_NEVER_MS = 61_000;
 const listens = () => ({ dispose() {} });
 const SCREEN = { focus() {}, scrollToBottom() {}, onWriteParsed: listens, onData: listens, onResize: listens, onKey: listens, onScroll: listens, cols: 80, rows: 24, buffer: { active: { viewportY: 0, baseY: 0, cursorY: 0, length: 0, getLine: () => null } } };
 
+// The stand-in page has no frames: nothing is drawn, and what draws asks for one.
+/** @type {any} */ (globalThis).requestAnimationFrame ??= () => 0;
+/** @type {any} */ (globalThis).window.requestAnimationFrame ??= () => 0;
+
 // The page's clock goes with its timers.
 let clock = Date.now();
 Date.now = () => clock;
@@ -51,8 +55,15 @@ Date.now = () => clock;
 /** Each test's terminal has an id of its own: one left midway goes on typing. */
 let count = 0;
 /** @type {boolean} */ let codexStarts;
+/** Whether its first turn ends at once. @type {boolean} */ let codexAnswers;
 /** What was typed into the terminal, without the paste's marks. */
 const typed = () => sentToHost.filter(m => m.type === 'input' && m.id === tab.id).map(m => m.data.replace(/\x1b\[20[01]~/g, ''));
+
+/** The new agent's turn ends. */
+function turnEnds() {
+  tab.agent = { ...tab.agent, state: 'done' };
+  agentChanged(tab);
+}
 
 /** The terminal: its agents leave at /exit, and start at their commands. @param {any} m */
 function terminal(m) {
@@ -70,6 +81,7 @@ function terminal(m) {
   } else if (line.includes('Handed over from')) {
     tab.agent = { state: 'working', kind: 'codex', source: 'hooks', session: NEXT, hadTurn: true };
     agentChanged(tab);
+    if (codexAnswers) turnEnds();
   } else if (/claude --resume/.test(line)) {
     tab.interactive = 'claude';
   }
@@ -88,6 +100,7 @@ async function pass(ms, until = () => false) {
 beforeEach(() => {
   sentToHost.length = 0;
   codexStarts = true;
+  codexAnswers = true;
   state.tabs.clear();
   const el = () => globalThis.document.createElement('div');
   tab = {
@@ -147,6 +160,57 @@ test('while no agent runs the chat, its name and its conversation stay', async (
   assert.equal(chatKind(tab), 'claude');
   assert.equal(tabTitle(tab), 'Gift cards');
   assert.equal(agentSessionOf(tab)?.agentSession, SESSION, 'a restart just now brings the conversation back');
+});
+
+test('the chat stays on its conversation until the other agent has the work', async () => {
+  /** @type {(string | null)[]} */
+  const seen = [];
+  tab.start.resumeSession = 'an-older-one';
+  handOver(tab, codex);
+  await pass(60_000, () => {
+    if (tab.handing?.talk) seen.push(chatSession(tab));
+    return !handOverOf(tab);
+  });
+  assert.deepEqual([...new Set(seen)], [SESSION]);
+  assert.equal(chatSession(tab), NEXT);
+});
+
+test('it goes on until the new agent answers, with the chat already its own', async () => {
+  codexAnswers = false;
+  tab.compactView = 'compact';
+  handOver(tab, codex);
+  await pass(60_000, () => handOverOf(tab)?.step === STEP.working);
+  await pass(5000);
+  assert.equal(handOverOf(tab)?.step, STEP.working);
+  assert.equal(tab.handing, null, 'the work is the new agent’s: a restart brings that one back');
+  assert.equal(tab.takingOver, true);
+  receiveFromHost({ type: 'compact:lines', id: tab.id, session: NEXT, reset: true, lines: [{ key: 'b', kind: 'prompt', text: 'Handed over', done: true }] });
+  await pass(1000);
+  assert.ok(handOverOf(tab), 'what it was given is no answer');
+  receiveFromHost({ type: 'compact:lines', id: tab.id, session: NEXT, reset: false, lines: [{ key: 'r', kind: 'reply', text: 'I’ll read the files', done: true }] });
+  agentChanged(tab);
+  await pass(STEP_MS);
+  assert.equal(handOverOf(tab), null);
+  assert.equal(tab.takingOver, false);
+});
+
+test('the line counts only the steps that are over', () => {
+  const steps = stepsFor({ talk: true, text: false });
+  assert.deepEqual(steps, [STEP.writing, STEP.starting, STEP.giving, STEP.working]);
+  assert.deepEqual(progressOf(steps, STEP.writing), { at: 1, of: 4, done: 0 });
+  assert.deepEqual(progressOf(steps, STEP.working), { at: 4, of: 4, done: 0.75 });
+  assert.equal(progressOf(steps, STEP.back), null);
+  assert.deepEqual(stepsFor({ talk: false, text: false }), [STEP.starting], 'an empty chat has nothing to sum up or give');
+});
+
+test('the terminal stays covered while Termilly types into it, except for what the new agent asks', () => {
+  const quiet = { to: 'codex', runs: 'claude', asks: false, ownScreen: false, entered: false };
+  assert.ok(staysCovered({ ...quiet, entered: true }), 'the first agent’s /exit');
+  assert.ok(staysCovered({ ...quiet, runs: null }), 'the shell’s command');
+  assert.ok(staysCovered({ ...quiet, runs: 'codex' }), 'the brief');
+  assert.ok(!staysCovered({ ...quiet, runs: 'codex', asks: true }));
+  assert.ok(!staysCovered({ ...quiet, runs: 'codex', ownScreen: true }));
+  assert.ok(!staysCovered({ ...quiet, runs: 'codex', entered: true }), 'the user works in it');
 });
 
 test('a paired view inherits only known sessions of this chat, until it is cleared', async () => {

@@ -13,6 +13,7 @@ import { agentKind } from './agentkinds.js';
 import { isRemoteAgent } from './planchoice.js';
 import { isAgentWorking } from './agentline.js';
 import { typeFirstLong } from './longprompt.js';
+import { AGENT_STATE } from './constants.js';
 import { KNOWS } from './nextpromptrules.js';
 import { readyForPrompt } from './sentprompts.js';
 import { START_WAIT_MS } from './worktreemake.js';
@@ -21,27 +22,27 @@ import { typedWithGuides } from './guiderules.js';
 import { takeChatText, putBackChatText } from './chattext.js';
 import { alongOf } from './chatalong.js';
 import { talkOf, writeSummary } from './chatsummary.js';
-import { chatLines, startQuestion } from './compact.js';
+import { chatLines, startQuestion, isCompact, hasAnswer } from './compact.js';
 import { keepEarlier, passEarlierOn, noteHandedSession } from './chatearlier.js';
 import { endAgent } from './agentexit.js';
 import { startOther, bringAgentBack } from './agentswitch.js';
-import { STEP, HANDED_ENV, HANDOVER_METHOD, HANDOVER_TASK, RECENT_PROMPTS, briefText, didntStart, didntClose } from './handoverrules.js';
+import { STEP, HANDED_ENV, HANDOVER_METHOD, HANDOVER_TASK, RECENT_PROMPTS, stepsFor, briefText, didntStart, didntClose } from './handoverrules.js';
 
 /** @typedef {import('./worktreereviewrules.js').AgentPick} AgentPick */
 /** @typedef {import('./chatsummary.js').Talk} Talk */
 /** @typedef {import('./handoverrules.js').Along} Along */
 
 /**
- * A hand-over under way: from whom and to whom, what the user typed for it, how far it is, why it stopped (null while it
+ * A hand-over under way: from whom and to whom, what the user typed for it, its steps, how far it is, why it stopped (null while it
  * goes on), what stops the summary, whether it was called off, and whether the agent here has made place already, with
  * what the chat had handed over before.
- * @typedef {{ pick: AgentPick, here: string, text: string, step: string, problem: string | null, stop: (() => void) | null,
+ * @typedef {{ pick: AgentPick, here: string, text: string, steps: string[], step: string, problem: string | null, stop: (() => void) | null,
  *   off: boolean, left: boolean, before: Tab['handed'], beforeEnv: Tab['env'] }} HandOver
  */
 
 /** @type {Map<Tab, HandOver>} */
 const under = new Map();
-/** Hand-overs that wait for a turn to end look again at each of these. @type {Set<() => void>} */
+/** Hand-overs that wait for a turn to end, or for a first answer, look again at each of these. @type {Set<() => void>} */
 const waiting = new Set();
 
 /** The hand-over under way in a chat; null for none. @param {Tab} tab */
@@ -66,7 +67,14 @@ export function handOver(tab, pick) {
   if (!here || isHandingOver(tab)) return;
   // One that failed gives its text back first: it goes along with this one.
   callOff(tab);
-  void begin(tab, { pick, here, text: takeChatText(tab), step: STEP.writing, problem: null, stop: null, off: false, left: false, before: tab.handed, beforeEnv: tab.env });
+  const text = takeChatText(tab);
+  void begin(tab, { pick, here, text, ...firstStep(tab, text), problem: null, stop: null, off: false, left: false, before: tab.handed, beforeEnv: tab.env });
+}
+
+/** Its steps, and the first of them. @param {Tab} tab @param {string} text */
+function firstStep(tab, text) {
+  const steps = stepsFor({ talk: !!talkOf(tab), text: !!text });
+  return { steps, step: steps[0] };
 }
 
 /** Tries one that failed again, from the start: the chat may have gone on. @param {Tab} tab */
@@ -75,17 +83,17 @@ export function handOverAgain(tab) {
   if (!failed?.problem || !isOwnChat(tab)) return;
   // To the agent that is there now: only the user knows whom they want then.
   if (runningAgent(tab) === failed.pick.agent) return callOff(tab);
-  void begin(tab, { ...failed, here: runningAgent(tab) ?? failed.here, step: STEP.writing, problem: null, stop: null, left: false, before: tab.handed, beforeEnv: tab.env });
+  void begin(tab, { ...failed, here: runningAgent(tab) ?? failed.here, ...firstStep(tab, failed.text), problem: null, stop: null, left: false, before: tab.handed, beforeEnv: tab.env });
 }
 
 /**
- * Calls a hand-over off, at any step, or clears one that failed: the agent that was here goes on, and the text is back in
+ * Calls a hand-over off, until the new agent has the work, or clears one that failed: the agent that was here goes on, and the text is back in
  * the box.
  * @param {Tab} tab
  */
 export function callOff(tab) {
   const h = under.get(tab);
-  if (!h || h.off) return;
+  if (!h || h.off || tab.takingOver) return;
   h.off = true;
   h.stop?.();
   // The agent here made place already: it comes back first (begin).
@@ -124,11 +132,27 @@ async function begin(tab, h) {
   tab.handing = null;
   if (stopped) h.problem = problem;
   else {
-    under.delete(tab);
     noteHandedSession(tab);
+    if (h.step === STEP.giving) await firstAnswer(tab, h);
+    under.delete(tab);
   }
   persist();
   emit(EVENTS.handOver, tab);
+}
+
+/**
+ * The work is the new agent's now; the balloon stays until that one says or does something, or its turn is over.
+ * @param {Tab} tab
+ * @param {HandOver} h
+ */
+async function firstAnswer(tab, h) {
+  tab.takingOver = true;
+  persist();
+  reach(tab, h, STEP.working);
+  // In the Native view its own screen says how far it is.
+  const loads = () => state.tabs.has(tab.id) && !!runningAgent(tab) && tab.agent?.state === AGENT_STATE.working && isCompact(tab) && !hasAnswer(tab);
+  while (loads()) await look();
+  tab.takingOver = false;
 }
 
 /**
@@ -152,7 +176,7 @@ async function pass(tab, h) {
   if (h.off) return null;
   if (!await startOther(tab, h.pick, talk ? HANDED_ENV : null, wanted) || !await readyForPrompt(tab, Date.now() + START_WAIT_MS, wanted)) return didntStart(agent);
   if (h.off) return null;
-  reach(tab, h, STEP.giving);
+  if (h.steps.includes(STEP.giving)) reach(tab, h, STEP.giving);
   return await give(tab, h, said, along) ? null : didntStart(agent);
 }
 
@@ -201,7 +225,9 @@ async function sumUp(tab, h) {
     const talk = talkOf(tab);
     if (h.off || !runningAgent(tab)) return { said: null, talk, problem: h.off ? null : didntStart(agentKind(h.pick.agent).short) };
     tab.handing = { here: h.here, to: h.pick.agent, talk, handed: h.before, env: h.beforeEnv };
-    reach(tab, h, STEP.writing);
+    // The turn it waited for may have been the chat's first.
+    h.steps = stepsFor({ talk: !!talk, text: !!h.text });
+    reach(tab, h, h.steps[0]);
     const { said, problem } = talk ? await saidIn(h, talk) : { said: null, problem: null };
     if (h.off || problem || !isAgentWorking(tab)) return { said, talk, problem: h.off ? null : problem };
     tab.handing = null;
@@ -210,16 +236,20 @@ async function sumUp(tab, h) {
 
 /** @param {Tab} tab @param {HandOver} h @returns {Promise<void>} */
 async function turnEnded(tab, h) {
-  while (!h.off && isAgentWorking(tab)) await new Promise(resolve => { waiting.add(() => resolve(undefined)); });
+  while (!h.off && isAgentWorking(tab)) await look();
 }
 
-/** Those waiting for a turn to end look at it again. */
+/** Until there may be something new to see. @returns {Promise<void>} */
+const look = () => new Promise(resolve => { waiting.add(resolve); });
+
+/** Those waiting for a turn to end, or for a first answer, look again. */
 function lookAgain() {
   const all = [...waiting];
   waiting.clear();
   for (const look of all) look();
 }
 on(EVENTS.agent, lookAgain);
+on(EVENTS.chatDrawn, (/** @type {Tab | undefined} */ tab) => { if (tab?.takingOver) lookAgain(); });
 // Codex says its session with its first prompt, which may be after the work went.
 on(EVENTS.agent, tab => { if (tab?.handed && !tab.handing) noteHandedSession(tab); });
 
@@ -260,7 +290,10 @@ async function give(tab, h, said, along) {
 }
 
 // The chat was closed: nothing goes on for it.
-on(EVENTS.tabClosed, (/** @type {Tab} */ tab) => { if (under.has(tab)) callOff(tab); });
+on(EVENTS.tabClosed, (/** @type {Tab} */ tab) => {
+  if (tab.takingOver) lookAgain();
+  else if (under.has(tab)) callOff(tab);
+});
 
 /** The conversation a terminal's agent took over last; or, in one an older Termilly opened for it, the first chat's. @param {string | null | undefined} id */
 function talkGiven(id) {

@@ -15,8 +15,32 @@ export const HANDED_ENV = 'TERMILLY_HANDED';
 export const HANDOVER_METHOD = 'handover_read';
 
 /** A hand-over's steps in order, and what it is at besides: waiting for the turn to end, going back to the first agent. */
-export const STEP = Object.freeze({ waits: 'waits', writing: 'writing', starting: 'starting', giving: 'giving', back: 'back' });
-export const STEPS = Object.freeze([STEP.writing, STEP.starting, STEP.giving]);
+export const STEP = Object.freeze({ waits: 'waits', writing: 'writing', starting: 'starting', giving: 'giving', working: 'working', back: 'back' });
+
+/**
+ * The steps one goes through: without a conversation there's nothing to sum up, and without typed text either, nothing to give.
+ * @param {{ talk: boolean, text: boolean }} has
+ * @returns {string[]}
+ */
+export const stepsFor = ({ talk, text }) => [...(talk ? [STEP.writing] : []), STEP.starting, ...(talk || text ? [STEP.giving, STEP.working] : [])];
+
+/**
+ * How far it is: which step of how many, and the part of them that is over; null for what isn't one of them.
+ * @param {string[]} steps
+ * @param {string} step
+ */
+export function progressOf(steps, step) {
+  const over = steps.indexOf(step);
+  return over < 0 ? null : { at: over + 1, of: steps.length, done: over / steps.length };
+}
+
+/**
+ * Whether the chat keeps the terminal covered while another agent takes it: what Termilly types there isn't the user's.
+ * Not once the new agent asks something or shows a screen of its own, nor once the user has pressed Enter in it.
+ * @param {{ to: string, runs: string | null, asks: boolean, ownScreen: boolean, entered: boolean }} now to: the agent
+ *   taking over; runs: the one running now
+ */
+export const staysCovered = ({ to, runs, asks, ownScreen, entered }) => !asks && (runs !== to || (!ownScreen && !entered));
 
 /** The words (approved 2026-12-27). */
 export const WORDS = Object.freeze({
@@ -69,6 +93,7 @@ export function balloonWords(step, problem, here, to) {
     case STEP.writing: return { title, detail: `${here} is writing the summary` };
     case STEP.back: return { title: `Going back to ${here}`, detail: `The work stays with ${here}` };
     case STEP.starting: return { title, detail: `Starting ${to}` };
+    case STEP.working: return { title, detail: `${to} is working` };
     default: return { title, detail: `Giving ${to} the summary` };
   }
 }

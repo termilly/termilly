@@ -1,6 +1,6 @@
 // @ts-check
 // How far a hand-over is, in a balloon over the prompt box (research/mockups/copy-hand-over, bar B): one line that grows
-// with each step, and Cancel. Where the Chat view doesn't show, it stands over the terminal's foot.
+// with each step that is over, and Cancel until the other agent has the work. Where the Chat view doesn't show, it stands over the terminal's foot.
 
 import { on, EVENTS } from './store.js';
 import { badgeHtml, escapeHtml } from './ui.js';
@@ -9,7 +9,7 @@ import { patchHtml } from './patchdom.js';
 import { agentKind } from './agentkinds.js';
 import { isCompact } from './compact.js';
 import { handOverOf, handOverAgain, callOff, isOwnChat } from './handover.js';
-import { STEP, STEPS, WORDS, balloonWords } from './handoverrules.js';
+import { STEP, WORDS, balloonWords, progressOf } from './handoverrules.js';
 
 const BALLOON = 'hb-balloon';
 const FAILED = 'failed';
@@ -25,16 +25,15 @@ const balloons = new WeakMap();
 const button = (does, label) => `<button class="btn small" ${DO}="${does}">${label}</button>`;
 
 /** @param {Tab} tab @param {import('./handover.js').HandOver} h */
-function balloonHtml(tab, { step, problem, here, pick }) {
+function balloonHtml(tab, { steps, step, problem, here, pick }) {
   const failed = problem !== null;
   const { title, detail } = balloonWords(step, problem, agentKind(here).short, agentKind(pick.agent).short);
-  const at = STEPS.findIndex(s => s === step) + 1;
-  const stepless = step === STEP.waits || step === STEP.back;
-  const going = step === STEP.back ? '' : button(DOES.off, WORDS.cancel);
+  const progress = progressOf(steps, step);
+  const going = step === STEP.back || step === STEP.working ? '' : button(DOES.off, WORDS.cancel);
   const buttons = failed ? (isOwnChat(tab) ? button(DOES.again, WORDS.again) : '') + button(DOES.off, WORDS.close) : going;
   return `<div class="hb-top">${badgeHtml({ icon: agentKind(pick.agent).icon })}<span class="hb-says"><b>${escapeHtml(title)}</b><span>${escapeHtml(detail)}</span></span>`
-    + `${failed || stepless ? '' : `<span class="hb-count">${at} of ${STEPS.length}</span>`}${buttons}</div>`
-    + (stepless ? '' : `<div class="hb-line"><i style="width:${Math.round((at / STEPS.length) * PERCENT)}%"></i></div>`);
+    + `${failed || !progress ? '' : `<span class="hb-count">${progress.at} of ${progress.of}</span>`}${buttons}</div>`
+    + (progress ? `<div class="hb-line"><i style="width:${Math.round(progress.done * PERCENT)}%"></i>${failed ? '' : `<i class="hb-now" style="width:${Math.round(PERCENT / progress.of)}%"></i>`}</div>` : '');
 }
 
 /** @param {Tab} tab */
