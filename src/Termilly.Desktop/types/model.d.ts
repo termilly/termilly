@@ -378,6 +378,8 @@ interface Tab {
   handing?: { here: string, to: string, giving?: boolean, talk: import('../wwwroot/js/chatsummary.js').Talk | null, handed: Tab['handed'], env: Tab['env'] } | null;
   /** The agent here was just given another one's work, and hasn't answered yet (js/handover.js). */
   takingOver?: boolean;
+  /** Only for saving until the receiving agent has a resumable conversation. */
+  handoverRecovery?: Tab['handing'];
   /** The conversations the agents before had in this chat, oldest first, and the session they stand over once it's known (js/chatearlier.js). */
   handed?: { talks: import('../wwwroot/js/chatearlier.js').HandedTalk[], session: string | null } | null;
   /** The prompts of its chat that went to new agents, oldest first (js/sentprompts.js). */

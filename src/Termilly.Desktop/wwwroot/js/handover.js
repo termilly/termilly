@@ -7,9 +7,9 @@
 
 import { PAGE } from './protocol.js';
 import { request } from './host.js';
-import { state, on, emit, persist, runningAgent, isRemote, EVENTS } from './store.js';
+import { state, on, emit, persist, runningAgent, activityChanged, isRemote, EVENTS } from './store.js';
 import { addApiMethods } from './api.js';
-import { agentKind } from './agentkinds.js';
+import { agentKind, SESSION_ID } from './agentkinds.js';
 import { isRemoteAgent } from './planchoice.js';
 import { isAgentWorking } from './agentline.js';
 import { typeFirstLong } from './longprompt.js';
@@ -45,6 +45,8 @@ const REPORTS_MS = 30_000;
 
 /** @type {Map<Tab, HandOver>} */
 const under = new Map();
+// Status can disappear or return without a new agent report.
+on(EVENTS.handOver, tab => activityChanged(tab, true));
 /** Hand-overs that wait for a turn to end, or for a first answer, look again at each of these. @type {Set<() => void>} */
 const waiting = new Set();
 
@@ -132,10 +134,11 @@ async function begin(tab, h) {
   if (stopped && h.left && state.tabs.has(tab.id)) await goBack(tab, h);
   if (under.get(tab) !== h) return;
   if (h.off) return release(tab, h);
+  if (!stopped && tab.handing?.talk) tab.handoverRecovery = tab.handing;
   tab.handing = null;
   if (stopped) h.problem = problem;
   else {
-    noteHandedSession(tab);
+    updateRecovery(tab);
     if (h.step === STEP.giving) await firstAnswer(tab, h);
     under.delete(tab);
   }
@@ -260,7 +263,18 @@ function lookAgain() {
 on(EVENTS.agent, lookAgain);
 on(EVENTS.chatDrawn, (/** @type {Tab | undefined} */ tab) => { if (tab?.takingOver) lookAgain(); });
 // Codex says its session with its first prompt, which may be after the work went.
-on(EVENTS.agent, tab => { if (tab?.handed && !tab.handing) noteHandedSession(tab); });
+on(EVENTS.agent, tab => { if (tab?.handed && !tab.handing) updateRecovery(tab); });
+
+/** A startup hook can name a fresh session before there's anything to resume. @param {Tab} tab */
+function updateRecovery(tab) {
+  const pending = tab.handoverRecovery;
+  if (pending) {
+    if (runningAgent(tab) === pending.to && (!tab.agent?.hadTurn || !tab.agent.session || !SESSION_ID.test(tab.agent.session))) return;
+    tab.handoverRecovery = null;
+    persist();
+  }
+  noteHandedSession(tab);
+}
 
 /**
  * The summary, and the newest turns word for word, or why they couldn't be had.

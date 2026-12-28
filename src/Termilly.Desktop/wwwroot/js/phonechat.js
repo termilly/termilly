@@ -8,7 +8,7 @@ import { agentKind } from './agentkinds.js';
 
 /**
  * @typedef {Pick<AgentInfo, 'state' | 'event' | 'tool' | 'target' | 'message' | 'reason' | 'asked' | 'askedAt'>} ChatReport
- * @typedef {{ kind: string, session: string | null, report: ChatReport | null }} ChatAgent
+ * @typedef {{ kind: string, session: string | null, report: ChatReport | null, handingTo?: string, covered?: boolean }} ChatAgent
  */
 
 /** @param {AgentInfo} a @returns {ChatReport} */
@@ -24,5 +24,6 @@ export function chatForComputers(tab) {
   const changes = !!tab.handing && runningAgent(tab) !== tab.handing.here;
   const kind = talk ? talk.agent : shownAgent(tab);
   if (!kind || !agentKind(kind).compact || !state.settings.phone?.sharePrompts) return null;
-  return { kind, session: talk?.session ?? tab.agent?.session ?? tab.start?.resumeSession ?? null, report: !changes && runsClaude(tab) && tab.agent ? reportOf(tab.agent) : null };
+  const switchInfo = tab.handing ? { handingTo: tab.handing.to, covered: !tab.compact?.drawer } : {};
+  return { kind, ...switchInfo, session: talk?.session ?? tab.agent?.session ?? tab.start?.resumeSession ?? null, report: !changes && runsClaude(tab) && tab.agent ? reportOf(tab.agent) : null };
 }
