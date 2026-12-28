@@ -14,8 +14,8 @@
  * @property {string} icon markup, 16px
  * @property {(ws: Workspace, tool: WorkspaceTool) => string} name what its row says
  * @property {(ws: Workspace, tool: WorkspaceTool) => number} [count] what its row counts
- * @property {(ws: Workspace, tool: WorkspaceTool) => { name: string, what: string }} [listed] its name and what it belongs to in the
- *   sidebar's Windows (none: its row's name, and the workspace)
+ * @property {(ws: Workspace, tool: WorkspaceTool, under: boolean) => { name: string, what: string }} [listed] its name and what it belongs to in the
+ *   sidebar's Windows, or with `under` below its workspace's name there (none: its row's name, and the workspace)
  * @property {(tool: WorkspaceTool, ws: Workspace) => WorkspaceTool} [forWorkspace] what of it a workspace it's sent to takes
  * @property {(place: HTMLElement, ws: Workspace, tool: WorkspaceTool) => void} lend shows itself in a workspace's place for it
  * @property {() => void} giveBack back to where it was: docked, or put away

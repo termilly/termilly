@@ -1,6 +1,6 @@
 // @ts-check
 // The groups under the workspace list (after the last workspace and "Add a computer"): which there are, which show,
-// which are folded. Rules only: their rows are js/sidebargrouprows.js, the list and the menu js/sidebargroups.js.
+// which are folded, which list their rows by workspace. Rules only: their rows are js/sidebargrouprows.js, the list and the menu js/sidebargroups.js.
 
 import { movedBefore } from './listorder.js';
 
@@ -18,11 +18,15 @@ export const GROUP_TITLE = Object.freeze({
   [GROUP.ports]: 'Open ports', [GROUP.changes]: 'Not committed', [GROUP.closed]: 'Recently closed Agents', [GROUP.windows]: 'Windows',
 });
 
-/** Which groups show, which of them are folded to their heading, whether one with nothing in it is left out, and their order. */
-/** @typedef {{ shown: string[], folded: string[], hideEmpty: boolean, order: string[] }} SidebarGroups */
+/**
+ * Which groups show, which of them are folded to their heading, whether one with nothing in it is left out, their order,
+ * and which list their rows under their workspaces' names.
+ * @typedef {{ shown: string[], folded: string[], hideEmpty: boolean, order: string[], byWorkspace: string[] }} SidebarGroups
+ */
+/** A workspace as a group names it: what tells it from others, and its name. @typedef {{ id: string, name: string }} Place */
 
 /** A new install: what needs you, the team runs and the pull requests, and only while there are any. @type {SidebarGroups} */
-export const DEFAULT_GROUPS = Object.freeze({ shown: [GROUP.waiting, GROUP.runs, GROUP.pulls], folded: [], hideEmpty: true, order: [...GROUP_ORDER] });
+export const DEFAULT_GROUPS = Object.freeze({ shown: [GROUP.waiting, GROUP.runs, GROUP.pulls], folded: [], hideEmpty: true, order: [...GROUP_ORDER], byWorkspace: [] });
 
 /**
  * Every group once, in the order given: groups that no longer exist left out, any it misses (one new since) at the end.
@@ -43,9 +47,9 @@ const known = (ids, order) => cleanedOrder(order).filter(id => Array.isArray(ids
  * @returns {SidebarGroups}
  */
 export function cleanedGroups(saved) {
-  if (!saved || typeof saved !== 'object') return { ...DEFAULT_GROUPS, shown: [...DEFAULT_GROUPS.shown], folded: [], order: [...GROUP_ORDER] };
-  const { shown, folded, hideEmpty, order } = /** @type {Partial<SidebarGroups>} */ (saved);
-  return { shown: known(shown, order), folded: known(folded, order), hideEmpty: hideEmpty !== false, order: cleanedOrder(order) };
+  if (!saved || typeof saved !== 'object') return { ...DEFAULT_GROUPS, shown: [...DEFAULT_GROUPS.shown], folded: [], order: [...GROUP_ORDER], byWorkspace: [] };
+  const { shown, folded, hideEmpty, order, byWorkspace } = /** @type {Partial<SidebarGroups>} */ (saved);
+  return { shown: known(shown, order), folded: known(folded, order), hideEmpty: hideEmpty !== false, order: cleanedOrder(order), byWorkspace: known(byWorkspace, order) };
 }
 
 /** @param {SidebarGroups} groups @param {string[]} ids @param {string} id */
@@ -74,6 +78,37 @@ export const allFolded = groups => groups.shown.length > 0 && groups.shown.every
 
 /** Fold all: every shown group folds; with all folded, they open. @param {SidebarGroups} groups @returns {SidebarGroups} */
 export const withAllFolded = groups => ({ ...groups, folded: allFolded(groups) ? [] : [...groups.shown] });
+
+/** Group by workspace in a group's menu: its rows stand under their workspaces' names, or no longer. @param {SidebarGroups} groups @param {string} id @returns {SidebarGroups} */
+export const withByWorkspace = (groups, id) => ({ ...groups, byWorkspace: toggled(groups, groups.byWorkspace, id) });
+
+/** Whether every shown group is grouped by workspace (Group all by workspace is ticked). @param {SidebarGroups} groups */
+export const allByWorkspace = groups => groups.shown.length > 0 && groups.shown.every(id => groups.byWorkspace.includes(id));
+
+/** Group all by workspace: every shown group; with all of them so, none. One that doesn't show stays as it is. @param {SidebarGroups} groups @returns {SidebarGroups} */
+export function withAllByWorkspace(groups) {
+  const others = groups.byWorkspace.filter(id => !groups.shown.includes(id));
+  return { ...groups, byWorkspace: known(allByWorkspace(groups) ? others : [...others, ...groups.shown], groups.order) };
+}
+
+/**
+ * A group's rows by workspace: those in none, then each workspace with its own, in the order its first row comes.
+ * @template {{ place?: Place | null }} T
+ * @param {T[]} rows
+ * @returns {{ loose: T[], sections: { place: Place, rows: T[] }[] }}
+ */
+export function sectionsOf(rows) {
+  /** @type {T[]} */
+  const loose = [];
+  /** @type {Map<string, { place: Place, rows: T[] }>} */
+  const sections = new Map();
+  for (const row of rows) {
+    if (!row.place) loose.push(row);
+    else if (sections.has(row.place.id)) sections.get(row.place.id)?.rows.push(row);
+    else sections.set(row.place.id, { place: row.place, rows: [row] });
+  }
+  return { loose, sections: [...sections.values()] };
+}
 
 /**
  * The groups to draw, in order, each with how many rows it has and whether they show.

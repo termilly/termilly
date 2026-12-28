@@ -2,7 +2,8 @@
 // The sidebar's Windows group (research/mockups/sidebar-windows, E): the Notepad, Git, To do and Schedules while they're
 // open, and under each what of it is in a workspace (js/workspacetools.js): Notepad pages, and Git per branch or
 // worktree. A click on a window opens it, its arrow folds what's under it, and the x closes a window or takes a page out
-// of its workspace. A window that's closed stays, quieter, while a workspace has something of it.
+// of its workspace. A window that's closed stays, quieter, while a workspace has something of it. Grouped by workspace, the
+// open windows come first, then each workspace's name with what it has.
 
 import { state, persist, emit, getSetting, EVENTS } from './store.js';
 import { escapeHtml, ICONS } from './ui.js';
@@ -13,6 +14,7 @@ import { REMOVE_LABEL } from './workspacetoolmenu.js';
 import { toolsOf, toolKey } from './workspacetoolrules.js';
 import { toolAt, toolAttributes, isToolHere } from './workspacetoolrows.js';
 import { GROUP, cleanedGroups } from './sidebargrouprules.js';
+import { byWorkspaceHtml, placeOfWorkspace } from './sidebargroupplaces.js';
 
 /** @typedef {import('./workspacetooltypes.js').WorkspaceTool} WorkspaceTool */
 /** @typedef {{ ws: Workspace, tool: WorkspaceTool }} Kid what a workspace has of a window */
@@ -42,12 +44,12 @@ const iconHtml = (/** @type {string} */ svg) => `<span class="sg-icon">${svg}</s
 const endHtml = (/** @type {number} */ count) => (count ? `<span class="sg-end">${count}</span>` : '');
 const closeHtml = (/** @type {string} */ title) => `<span class="win-close" ${CLOSE} role="button" title="${title}">${ICONS.cross}</span>`;
 
-/** @param {Kid} kid @param {boolean} covered */
-function kidHtml({ ws, tool }, covered) {
-  const host = hostOf(tool.kind), { name, what } = host.listed?.(ws, tool) ?? { name: host.name(ws, tool), what: ws.name };
+/** @param {Kid} kid @param {boolean} covered @param {boolean} under its workspace's name is over it, not its window */
+function kidHtml({ ws, tool }, covered, under) {
+  const host = hostOf(tool.kind), { name, what } = host.listed?.(ws, tool, under) ?? { name: host.name(ws, tool), what: under ? '' : ws.name };
   const nameHtml = `<span class="name">${escapeHtml(name)}</span>`, whatHtml = what ? `<span class="sg-what">${escapeHtml(what)}</span>` : '';
-  return `<button class="tab-row sg-row win-kid${isToolHere(ws, tool, covered) ? ' focused' : ''}" ${toolAttributes(ws, tool)}>${iconHtml(host.icon)}`
-    + `${getSetting(INLINE_SETTING) ? nameHtml + whatHtml : `<span class="win-text">${nameHtml}${whatHtml}</span>`}`
+  return `<button class="tab-row sg-row${under ? '' : ' win-kid'}${isToolHere(ws, tool, covered) ? ' focused' : ''}" ${toolAttributes(ws, tool)}>${iconHtml(host.icon)}`
+    + `${under || getSetting(INLINE_SETTING) ? nameHtml + whatHtml : `<span class="win-text">${nameHtml}${whatHtml}</span>`}`
     + `${endHtml(host.count?.(ws, tool) ?? 0)}${closeHtml(REMOVE_LABEL)}</button>`;
 }
 
@@ -57,11 +59,22 @@ function rootHtml({ kind, window, open, kids }, covered) {
   const arrow = kids.length ? `<span class="ws-chev win-fold" ${FOLD}="${kind}" role="button" aria-expanded="${shown}">${ICONS.rowChevron}</span>` : '';
   return `<button class="tab-row sg-row win-root${shown ? ' open' : ''}${open ? '' : ' shut'}" ${ROOT}="${kind}">${arrow}${iconHtml(window.icon)}<span class="name">${escapeHtml(window.label)}</span>`
     + `${endHtml(window.count?.() || (shown ? 0 : kids.length))}${open ? closeHtml(CLOSE_LABEL) : ''}</button>`
-    + (shown ? kids.map(kid => kidHtml(kid, covered)).join('') : '');
+    + (shown ? kids.map(kid => kidHtml(kid, covered, false)).join('') : '');
 }
 
-/** The group's rows. @param {boolean} covered a page covers the workspace, so none of them is where the user is */
-export const windowRowsHtml = covered => roots().map(root => rootHtml(root, covered)).join('');
+/** The rows by workspace: the open windows, then what each workspace has. @param {boolean} covered */
+function placedRowsHtml(covered) {
+  const all = roots();
+  const kids = state.workspaces.flatMap(ws => all.flatMap(root => root.kids.filter(kid => kid.ws === ws))).map(kid => ({ ...kid, place: placeOfWorkspace(kid.ws) }));
+  return all.filter(root => root.open).map(root => rootHtml({ ...root, kids: [] }, covered)).join('') + byWorkspaceHtml(kids, kid => kidHtml(kid, covered, true));
+}
+
+/**
+ * The group's rows.
+ * @param {boolean} covered a page covers the workspace, so none of them is where the user is
+ * @param {boolean} [byWorkspace]
+ */
+export const windowRowsHtml = (covered, byWorkspace = false) => (byWorkspace ? placedRowsHtml(covered) : roots().map(root => rootHtml(root, covered)).join(''));
 
 /** @param {string} kind */
 function fold(kind) {

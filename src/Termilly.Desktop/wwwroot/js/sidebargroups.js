@@ -1,8 +1,8 @@
 // @ts-check
 // The groups under the workspace list, after the last workspace and "Add a computer": each under a line, with a
 // heading that folds it and says how many it has. Which show is picked in the menu of the groups button in the
-// Workspaces bar, which a right-click on a heading opens too, and saved with the sidebar. Rules: js/sidebargrouprules.js;
-// rows: js/sidebargrouprows.js.
+// Workspaces bar, which a right-click on a heading opens too, with that group's own Group by workspace over it, and saved
+// with the sidebar. Rules: js/sidebargrouprules.js; rows: js/sidebargrouprows.js.
 
 import { state, persist, emit, getSetting, EVENTS } from './store.js';
 import { escapeHtml, ICONS } from './ui.js';
@@ -17,8 +17,9 @@ import { reopen, openPalette, PALETTE_VIEW } from './palette.js';
 import { closedTerminal, closedTerminalUsed } from './closedterminals.js';
 import { watchQuestions } from './questions.js';
 import { rowsOf, GO } from './sidebargrouprows.js';
+import { byWorkspaceHtml, PLACE_HEAD } from './sidebargroupplaces.js';
 import { windowCount, windowRowsHtml, windowMenuItems } from './sidebarwindows.js';
-import { GROUP, GROUP_TITLE, cleanedGroups, withShown, withFolded, withMoved, withAllFolded, allFolded, groupsToDraw } from './sidebargrouprules.js';
+import { GROUP, GROUP_TITLE, cleanedGroups, withShown, withFolded, withMoved, withAllFolded, allFolded, withByWorkspace, withAllByWorkspace, allByWorkspace, groupsToDraw } from './sidebargrouprules.js';
 
 /** @typedef {import('./sidebargrouprules.js').SidebarGroups} SidebarGroups */
 /** @typedef {import('./sidebargrouprows.js').GroupRow} GroupRow */
@@ -66,9 +67,15 @@ export function moveGroup(id, beforeId) {
   if (next !== now) setGroups(next);
 }
 
-/** @param {GroupRow} r */
-const rowHtml = r => `<button class="tab-row sg-row" ${r.go}="${escapeHtml(r.id)}"${r.more ? ` ${r.more}` : ''}>${r.icon}<span class="name">${escapeHtml(r.name)}</span>`
-  + `<span class="sg-what">${escapeHtml(r.what ?? '')}</span>${r.end ?? ''}</button>`;
+/** @param {GroupRow} r @param {{ name: string, what: string }} text */
+const rowHtml = (r, { name, what }) => `<button class="tab-row sg-row" ${r.go}="${escapeHtml(r.id)}"${r.more ? ` ${r.more}` : ''}>${r.icon}<span class="name">${escapeHtml(name)}</span>`
+  + `<span class="sg-what">${escapeHtml(what)}</span>${r.end ?? ''}</button>`;
+
+/** A row that says its workspace. @param {GroupRow} r */
+const placedRowHtml = r => rowHtml(r, { name: r.name, what: r.what ?? '' });
+
+/** A row under its workspace's name; one in no workspace says what it did. @param {GroupRow} r */
+const underPlaceHtml = r => (r.place ? rowHtml(r, { name: r.under ?? r.name, what: '' }) : placedRowHtml(r));
 
 /** How many a group has. @param {string} id */
 const countOf = id => (id === GROUP.windows ? windowCount() : rowsOf(id).length);
@@ -78,17 +85,22 @@ const countOf = id => (id === GROUP.windows ? windowCount() : rowsOf(id).length)
  * @param {boolean} [covered] a page covers the workspace, so none of the windows listed is where the user is
  */
 export function groupsHtml(covered = false) {
+  const now = groups();
   /** @type {Map<string, GroupRow[]>} */
-  const rows = new Map(groups().shown.filter(id => id !== GROUP.windows).map(id => [id, rowsOf(id)]));
-  const bodyHtml = (/** @type {string} */ id, /** @type {number} */ count) => (id === GROUP.windows ? windowRowsHtml(covered)
-    : /** @type {GroupRow[]} */ (rows.get(id)).slice(0, rowsShown(id)).map(rowHtml).join('') + showAllHtml(id, count));
-  return groupsToDraw(groups(), id => rows.get(id)?.length ?? countOf(id)).map(g => `<div class="sg-group" ${GROUP_ATTRIBUTE}="${g.id}">`
+  const rows = new Map(now.shown.filter(id => id !== GROUP.windows).map(id => [id, rowsOf(id)]));
+  const bodyHtml = (/** @type {string} */ id, /** @type {number} */ count) => {
+    const byWorkspace = now.byWorkspace.includes(id);
+    if (id === GROUP.windows) return windowRowsHtml(covered, byWorkspace);
+    const listed = /** @type {GroupRow[]} */ (rows.get(id)).slice(0, rowsShown(id));
+    return (byWorkspace ? byWorkspaceHtml(listed, underPlaceHtml) : listed.map(placedRowHtml).join('')) + showAllHtml(id, count);
+  };
+  return groupsToDraw(now, id => rows.get(id)?.length ?? countOf(id)).map(g => `<div class="sg-group" ${GROUP_ATTRIBUTE}="${g.id}">`
     + `<button class="sg-head${g.open ? ' open' : ''}" ${FOLD}="${g.id}" aria-expanded="${g.open}" draggable="true"><span class="ws-chev">${ICONS.rowChevron}</span><span>${GROUP_TITLE[g.id]}</span><i>${g.count}</i></button>`
     + `${g.open ? bodyHtml(g.id, g.count) : ''}</div>`).join('');
 }
 
 /**
- * The groups button's menu, and a heading's: a tick per group with how many it has, then Fold all and Hide when empty.
+ * The groups button's menu: a tick per group with how many it has, then Fold all, Group all by workspace and Hide when empty.
  * @returns {import('./popups.js').MenuEntry[]}
  */
 export function groupsMenuItems() {
@@ -98,9 +110,22 @@ export function groupsMenuItems() {
     ...now.order.map(id => ({ label: GROUP_TITLE[id], hint: String(countOf(id)), checked: now.shown.includes(id), action: () => setGroups(withShown(groups(), id)) })),
     SEPARATOR,
     { label: 'Fold all', checked: allFolded(now), disabled: !now.shown.length, action: () => setGroups(withAllFolded(groups())) },
+    { label: 'Group all by workspace', checked: allByWorkspace(now), disabled: !now.shown.length, action: () => setGroups(withAllByWorkspace(groups())) },
     { label: 'Hide when empty', checked: now.hideEmpty, action: () => setGroups({ ...groups(), hideEmpty: !groups().hideEmpty }) },
   ];
 }
+
+/**
+ * A heading's menu: whether its group is grouped by workspace, then the groups button's.
+ * @param {string} id the group's
+ * @returns {import('./popups.js').MenuEntry[]}
+ */
+export const headingMenuItems = id => [
+  { label: GROUP_TITLE[id], heading: true },
+  { label: 'Group by workspace', checked: groups().byWorkspace.includes(id), action: () => setGroups(withByWorkspace(groups(), id)) },
+  SEPARATOR,
+  ...groupsMenuItems(),
+];
 
 /** @param {HTMLElement} from @param {string} attribute */
 const valueOf = (from, attribute) => /** @type {HTMLElement | null} */ (from.closest(`[${attribute}]`))?.getAttribute(attribute) ?? null;
@@ -143,13 +168,14 @@ export function onGroupClick(e) {
 export const scheduleMenuItems = id => [{ label: 'Run now', icon: ICONS.play, action: () => runNow(id) }];
 
 /**
- * A right-click in a group: on its heading the groups button's menu, on a Coming up row its own; true when it was one.
+ * A right-click in a group: on its heading or a workspace's name in it the group's menu, on a Coming up row its own; true when it was one.
  * @param {MouseEvent} e
  */
 export function onGroupMenu(e) {
   const target = targetOf(e), at = { x: e.clientX, y: e.clientY };
   const schedule = valueOf(target, GO.schedule), window = windowMenuItems(e);
-  if (valueOf(target, FOLD)) showStayingMenu(groupsMenuItems, at);
+  const heading = valueOf(target, FOLD) ?? (target.closest(`[${PLACE_HEAD}]`) && valueOf(target, GROUP_ATTRIBUTE));
+  if (heading) showStayingMenu(() => headingMenuItems(heading), at);
   else if (schedule) showMenu(scheduleMenuItems(schedule), at);
   else if (window) showMenu(window, at);
   else return false;

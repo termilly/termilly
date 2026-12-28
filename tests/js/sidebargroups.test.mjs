@@ -11,7 +11,8 @@ globalThis.window.external.receiveMessage = /** @type {any} */ ((/** @type {type
 const { state, agentChanged } = await import(`${js}/store.js`);
 const { AGENT_STATE } = await import(`${js}/constants.js`);
 const { HOST } = await import(`${js}/protocol.js`);
-const { groupsHtml, groupsMenuItems, onGroupClick, onGroupMenu, scheduleMenuItems, moveGroup } = await import(`${js}/sidebargroups.js`);
+const { groupsHtml, groupsMenuItems, headingMenuItems, onGroupClick, onGroupMenu, scheduleMenuItems, moveGroup } = await import(`${js}/sidebargroups.js`);
+const { newSchedule } = await import(`${js}/schedulerules.js`);
 const { GROUP } = await import(`${js}/sidebargrouprules.js`);
 
 const leaf = (/** @type {string} */ tabId) => ({ kind: 'leaf', tabId });
@@ -88,7 +89,7 @@ test('a folded group is its heading alone, and a click on the heading folds and 
 
 test('the groups menu ticks what shows, counts each group, and its ticks change what shows', () => {
   state.sidebar.groups = { shown: [GROUP.waiting], folded: [], hideEmpty: true };
-  assert.deepEqual(labels(groupsMenuItems()), ['Waiting for you:1:true', 'Working:1:false', 'Done:0:false', 'Agents:2:false', 'Shells:1:false', 'Windows:0:false', 'Coming up:0:false', 'Team runs:0:false', 'Pull requests:0:false', 'Open ports:0:false', 'Not committed:0:false', 'Recently closed Agents:0:false', 'Fold all::false', 'Hide when empty::true']);
+  assert.deepEqual(labels(groupsMenuItems()), ['Waiting for you:1:true', 'Working:1:false', 'Done:0:false', 'Agents:2:false', 'Shells:1:false', 'Windows:0:false', 'Coming up:0:false', 'Team runs:0:false', 'Pull requests:0:false', 'Open ports:0:false', 'Not committed:0:false', 'Recently closed Agents:0:false', 'Fold all::false', 'Group all by workspace::false', 'Hide when empty::true']);
   const pick = (/** @type {string} */ label) => /** @type {any} */ (groupsMenuItems().find(i => typeof i === 'object' && i.label === label)).action();
   pick('Open ports');
   assert.deepEqual(state.sidebar.groups?.shown, [GROUP.waiting, GROUP.ports]);
@@ -140,13 +141,76 @@ test('a Coming up row\'s menu runs its schedule now', () => {
   assert.equal(onGroupMenu(/** @type {any} */ (on(null))), false, 'a right-click elsewhere is not a Coming up row\'s');
 });
 
-test('a right-click on a group\'s heading opens the groups button\'s menu', () => {
+test('a right-click on a group\'s heading opens its own Group by workspace, then the groups button\'s menu', () => {
   closeMenus();
   state.sidebar.groups = { shown: [GROUP.waiting], folded: [], hideEmpty: true, order: [] };
   const heading = { '[data-group-fold]': { getAttribute: () => GROUP.waiting } };
   assert.equal(onGroupMenu(/** @type {any} */ (rightClick(heading))), true);
-  assert.deepEqual(menuShape(), groupsMenuItems().filter(i => typeof i !== 'object' || !i.heading).map(i => (typeof i === 'object' ? `${i.checked ? '*' : ''}${i.label}` : '-')));
+  assert.deepEqual(menuShape().slice(0, 2), ['Group by workspace', '-']);
+  assert.deepEqual(menuShape().slice(2), groupsMenuItems().filter(i => typeof i !== 'object' || !i.heading).map(i => (typeof i === 'object' ? `${i.checked ? '*' : ''}${i.label}` : '-')));
   assert.deepEqual(state.sidebar.groups?.folded, [], 'it does not fold the group');
+  /** @type {any} */ (headingMenuItems(GROUP.waiting)[1]).action();
+  assert.deepEqual(state.sidebar.groups?.byWorkspace, [GROUP.waiting]);
+  assert.equal(/** @type {any} */ (headingMenuItems(GROUP.waiting)[1]).checked, true);
+  closeMenus();
+});
+
+/** A group's text by workspace: its headings in brackets, each row's name and what it says after it. @param {string} id */
+function byWorkspace(id) {
+  state.sidebar.groups = { shown: [id], folded: [], hideEmpty: true, order: [], byWorkspace: [id] };
+  return [...groupsHtml().matchAll(/data-group-workspace[^>]*>([^<]*)<|<span class="name">([^<]*)<\/span><span class="sg-what">([^<]*)</g)]
+    .map(([, head, name, what]) => (head === undefined ? name + (what && ` / ${what}`) : `[${head}]`));
+}
+
+test('by workspace, a group\'s rows stand under their workspace\'s name and no longer say it', () => {
+  terminal('other', { wsId: 'w2' });
+  state.workspaces.push(/** @type {any} */ ({ id: 'w2', name: 'site <2>', color: '#fff', cwd: 'W:/site', root: leaf('other') }));
+  laptop([{ id: 'p1', ws: 'l1', title: 'logs', activity: null, icon: 'bash' }]);
+  assert.deepEqual(byWorkspace(GROUP.shells), ['[acme-api]', 'shell', '[site &lt;2&gt;]', 'other', '[laptop · app]', 'logs']);
+  assert.deepEqual(byWorkspace(GROUP.agents), ['[acme-api]', 'asks', 'works']);
+});
+
+test('Not committed by workspace names the branch, as its workspace is over it', () => {
+  hear(JSON.stringify({ type: HOST.gitStatus, states: [{ folder: 'W:/acme', state: { root: 'W:/acme', branch: 'main', changed: 2 } }] }));
+  assert.deepEqual(byWorkspace(GROUP.changes), ['[acme-api]', 'main']);
+});
+
+test('Recently closed Agents by workspace: the rows Settings lists, under the workspace\'s name now, or the one it had when it is gone', () => {
+  /** @type {any} */ (state.settings.interface).recentlyClosedRows = 5;
+  const closed = (/** @type {string} */ id, /** @type {number} */ closedAt, /** @type {object} */ more) => ({ id, name: id, profile: 'pwsh', closedAt, agentKind: 'claude', agentSession: `session-${id}`, ...more });
+  hear(JSON.stringify({ type: HOST.history, entries: [closed('a', 9, { wsId: 'w1', wsName: 'old name' }), closed('b', 8, { wsId: 'x1', wsName: 'gone' }), closed('c', 7, { wsId: 'x2', wsName: 'gone' }),
+    closed('d', 6, { wsId: 'x3', wsName: 'acme-api' }), closed('e', 5, {}), closed('f', 4, { wsId: 'w1' })] }));
+  assert.deepEqual(byWorkspace(GROUP.closed), ['e', '[acme-api]', 'a', 'd', '[gone]', 'b', 'c']);
+  assert.match(groupsHtml(), /Show all 6/);
+});
+
+test('Coming up by workspace: the one a schedule opens in, else the one with its folder; others come first', () => {
+  const later = { on: true, nextAt: Date.now() + 1000 };
+  state.schedules.list = /** @type {any} */ ([{ ...newSchedule(), ...later, id: 's1', name: 'nightly', where: 'new', wsId: 'w1' },
+    { ...newSchedule(), ...later, id: 's2', name: 'tests', cwd: 'W:/acme' }, { ...newSchedule(), ...later, id: 's3', name: 'backup' }]);
+  const listed = byWorkspace(GROUP.coming);
+  state.schedules.list = [];
+  assert.deepEqual(listed, ['backup', '[acme-api]', 'nightly', 'tests']);
+});
+
+test('Coming up by workspace: a folder inside a workspace\'s is the closest one\'s, a terminal\'s is where the free one is, and a closed one\'s is where it opens', () => {
+  const at = { on: true, nextAt: Date.now() + 1000, where: 'terminal' };
+  Object.assign(terminal('busy', { tags: ['build'] }), { running: { command: 'x' } });
+  terminal('free', { wsId: 'w2', tags: ['build'] });
+  state.workspaces.push(/** @type {any} */ ({ id: 'w2', name: 'scripts', color: '#fff', cwd: 'W:/acme/scripts', root: leaf('free') }));
+  state.schedules.list = /** @type {any} */ ([{ ...newSchedule(), ...at, id: 's1', name: 'tagged', terminal: '#build' },
+    { ...newSchedule(), ...at, id: 's2', name: 'closed', terminal: 'gone', wsId: 'w1' },
+    { ...newSchedule(), ...at, id: 's3', name: 'inside', where: 'hidden', cwd: 'W:/acme/scripts/nightly' }]);
+  const listed = byWorkspace(GROUP.coming);
+  state.schedules.list = [];
+  assert.deepEqual(listed, ['[scripts]', 'tagged', 'inside', '[acme-api]', 'closed']);
+});
+
+test('a right-click on a workspace\'s name in a group is its heading\'s', () => {
+  closeMenus();
+  const name = { '[data-group-workspace]': {}, '[data-group]': { getAttribute: () => GROUP.shells } };
+  assert.equal(onGroupMenu(/** @type {any} */ (rightClick(name))), true);
+  assert.equal(menuShape()[0], '*Group by workspace'.slice(state.sidebar.groups?.byWorkspace?.includes(GROUP.shells) ? 0 : 1));
   closeMenus();
 });
 

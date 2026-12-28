@@ -79,6 +79,17 @@ test('Notepad pages, and Git per branch and worktree, stand under theirs with th
   assert.match(windowRowsHtml(false), /<\/span><span class="name">main<\/span><span class="sg-what">Builder<\/span>/);
 });
 
+test('by workspace, the open windows come first, then what each workspace has, without its name', () => {
+  for (const tool of [page, git, tree]) addTool(one, tool);
+  addTool(two, git);
+  state.sidebar.groups = /** @type {any} */ ({ ...state.sidebar.groups, byWorkspace: [GROUP.windows] });
+  const html = groupsHtml();
+  assert.deepEqual([...html.matchAll(/data-group-workspace[^>]*>([^<]*)<|<span class="name">([^<]*)</g)].map(m => m[2] ?? `[${m[1]}]`),
+    ['notepad', 'schedules', '[Builder]', '1.11.0 &lt;status&gt;', 'main', 'agent/task-3', '[Website]', 'live']);
+  assert.deepEqual([...html.matchAll(/class="sg-what">([^<]*)</g)].map(m => m[1]), ['worktree']);
+  assert.doesNotMatch(html, /data-window-fold/, 'nothing is under a window');
+});
+
 test('the arrow only folds, and it is kept; a click on the row opens the window', () => {
   addTool(one, page);
   const root = { 'data-window': WINDOW.notepad };
