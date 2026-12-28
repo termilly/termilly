@@ -47,11 +47,12 @@ export const NOT_REMOVED = 'The picture is still there. Open the terminal to rem
 /**
  * @typedef {{ el: HTMLElement, input: HTMLTextAreaElement, term: () => any, line: () => string | null,
  *   row: () => string | null, lineShown: () => boolean, canSend: () => boolean, type: (data: string) => void,
- *   renumbers: () => boolean, elsewhere: () => boolean }} PictureHooks
+ *   renumbers: () => boolean, elsewhere: () => boolean, since?: () => number }} PictureHooks
  *   el: the view; line: the agent's input line as the screen shows it; row: the same when it fits on one row, the
  *   only time its steps are known for a removal; lineShown: whether the agent shows its input line, empty or not (line
  *   is null for an empty one too); canSend: whether the agent takes keys for its
- *   line now; type: sends keys to the agent; renumbers: whether it numbers its pictures again after a removal; elsewhere: whether it runs on a paired computer
+ *   line now; type: sends keys to the agent; renumbers: whether it numbers its pictures again after a removal; elsewhere: whether it runs on a paired computer;
+ *   since: how new a copy must be to be of the picture with its number (ms since the epoch)
  */
 
 /** The views a removal is under way in: one at a time. @type {WeakSet<HTMLElement>} */
@@ -67,6 +68,8 @@ export function pictureCopies(el) {
   return copies;
 }
 
+/** Since when each view's copies hold, as its owner says (wirePictures). @type {WeakMap<HTMLElement, () => number>} */
+const sinceIn = new WeakMap();
 /** What each view's row shows. @type {WeakMap<HTMLElement, { pictures: number[], since: number }>} */
 const drawn = new WeakMap();
 
@@ -89,9 +92,9 @@ function pictureHtml(el, n, since) {
  * Draws the pictures in the agent's line; none, and no row, without any, so the box looks as it did.
  * @param {HTMLElement} el the view
  * @param {number[]} [pictures] their numbers, in order; the ones it shows by default
- * @param {number} [since] a copy from before may be of another picture by now (ms since the epoch); as before by default
+ * @param {number} [since] a copy from before may be of another picture by now (ms since the epoch); as the view's owner says by default
  */
-export function showPictures(el, pictures = drawn.get(el)?.pictures ?? [], since = drawn.get(el)?.since ?? 0) {
+export function showPictures(el, pictures = drawn.get(el)?.pictures ?? [], since = sinceIn.get(el)?.() ?? 0) {
   const row = /** @type {HTMLElement | null} */ (el.querySelector(ROW));
   if (!row) return;
   drawn.set(el, { pictures, since });
@@ -118,6 +121,7 @@ export const removingPicture = el => removing.has(el);
  * @param {PictureHooks} h
  */
 export function wirePictures(h) {
+  if (h.since) sinceIn.set(h.el, h.since);
   h.input.addEventListener('paste', e => {
     const data = e.clipboardData;
     const picture = [...(data?.items ?? [])].find(item => item.kind === FILE_ITEM && item.type.startsWith(IMAGE_TYPE));

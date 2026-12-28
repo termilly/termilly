@@ -785,6 +785,7 @@ function wireBox(tab, el, input, sendNow) {
     canSend: () => canSend(tab) && !compactOf(tab).sendingNow && !compactOf(tab).carrying && !isMoving(tab),
     elsewhere: () => !!tab.virtual,
     renumbers: () => agentKind(chatKind(tab)).renumbersPictures,
+    since: () => copiesSince(tab),
   });
 }
 
@@ -2206,7 +2207,7 @@ function updateComposer(tab, el) {
   input.placeholder = tab.handing && !waiting ? handingTo(agentKind(tab.handing.to).short) : waiting ? `${name} is waiting for your answer above` : starting ? `${name} is starting` : away ? placeholderAway(tab) : suggestion ?? (asksFirst(tab) ? `What should ${name} do?` : `Message ${name}`);
   // Read-only, not disabled: its keys still go to the agent (Esc, Up and Down, Enter on a question's choices).
   input.readOnly = waiting || starting || !!tab.exited || !!tab.handing;
-  showPictures(el, isCompact(tab) ? picturesOf(pictureLine(tab) ?? '') : [], copiesSince(tab));
+  showPictures(el, isCompact(tab) ? picturesOf(pictureLine(tab) ?? '') : []);
   showMode(tab, el);
   showWorksIn(tab, el, hasPrompt(tab));
   showSendOrStopFollowing(tab, el);
