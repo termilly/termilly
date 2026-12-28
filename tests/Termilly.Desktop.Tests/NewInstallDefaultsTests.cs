@@ -35,6 +35,13 @@ public sealed class NewInstallDefaultsTests : IDisposable
     }
 
     [Fact]
+    public void The_sidebar_starts_with_the_pen_for_unsent_prompts_and_a_windows_workspace_on_its_line()
+    {
+        var look = SettingsFile.Load(SettingsPath).Interface;
+        Assert.Equal((true, true), (look.DraftMark, look.WindowPlaceInline));
+    }
+
+    [Fact]
     public void A_background_starts_behind_the_window_dimmed_and_blurred()
     {
         var background = SettingsFile.Load(SettingsPath).Background;
