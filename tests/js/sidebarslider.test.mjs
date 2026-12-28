@@ -57,6 +57,7 @@ test('a row is the name with its caret, then the arrows round the count', async 
   const css = await readFile(new URL(`${root}css/sidebarslider.css`, import.meta.url), 'utf8');
   assert.match(css, /\.sl-picker \{[^}]*flex: 0 1 auto;/, 'the name’s button is only as wide as the name, so the caret follows it');
   assert.match(css, /\.sl-step \{[^}]*margin-left: auto;/, 'the arrows and the count go to the right');
+  assert.match(css, /\.sl-picker \{[^}]*white-space: nowrap;/, 'a long name is cut short, never wrapped');
 });
 
 test('the workspace’s row has a + at its end, shown while pointed at, for a new terminal there', async () => {
