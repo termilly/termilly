@@ -19,6 +19,9 @@ internal sealed record AgentSessions(AgentDefinition Agent)
     /// <summary>How its background commands go.</summary>
     public ITaskOutput? Tasks { get; init; }
 
+    /// <summary>Whether its own reviewer, not the user, answers what a session asks a permission for now.</summary>
+    public Func<string, bool>? DecidesItself { get; init; }
+
     /// <summary>Its sessions' token use.</summary>
     public AgentUsage? Usage { get; init; }
 }
@@ -37,6 +40,15 @@ internal sealed class AgentSessionReaders(IReadOnlyList<AgentSessions> all)
     /// <summary>The agent's, by its id (AgentKinds); null for one whose sessions aren't read.</summary>
     public AgentSessions? Of(string agent) => All.FirstOrDefault(a => a.Agent.Id == agent);
 
+    /// <summary>
+    /// Hands <paramref name="next"/> each hook event, a permission request marked when the agent's own reviewer answers it.
+    /// Should the agent ask the user after all, its prompt is read off the screen (ScreenApprovals).
+    /// </summary>
+    public Func<AgentEvent, HookReply> MarkSelfReviewed(Func<AgentEvent, HookReply> next) => e => next(e with { SelfReviewed = IsSelfReviewed(e) });
+
+    private bool IsSelfReviewed(AgentEvent e) =>
+        e is { Event: HookEvents.PermissionRequest, Session: { Length: > 0 } session } && Of(e.Agent)?.DecidesItself?.Invoke(session) == true;
+
     /// <summary>The app's own: Claude Code's transcripts and task files, Codex's rollouts, Copilot's events, OpenCode's exports.</summary>
     public static AgentSessionReaders ForThisUser(ClaudeTaskOutput claudeTasks, IProcessRunner runner, IInstalledAgents installed) => new(
     [
@@ -51,6 +63,7 @@ internal sealed class AgentSessionReaders(IReadOnlyList<AgentSessions> all)
         {
             Compact = new CompactFileSource(session => CodexFiles.FindRollout(CodexFiles.SessionsDirectory(), session), () => new CompactCodex()),
             Tasks = new CodexTaskOutput(),
+            DecidesItself = session => CodexReviewer.Decides(CodexFiles.FindRollout(CodexFiles.SessionsDirectory(), session)),
             Usage = new AgentUsage(s => s.CodexUsage, limits => CodexFiles.Source(CodexFiles.SessionsDirectory(), limits),
                 (page, limits) => page.Post(new ToPage.CodexLimitsReport(limits.FiveHour, limits.SevenDay))),
         },

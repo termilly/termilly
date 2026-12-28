@@ -17,11 +17,13 @@ namespace Termilly.Desktop;
 /// (AgentKinds). For Account (a server's): the <see cref="Account"/> its session runs on.
 /// For PermissionRequest of a shell tool: the <see cref="Command"/> it asks the user to allow, exactly. <see cref="Allowed"/>:
 /// a PermissionRequest the hook answers allow, as the terminal allows everything, so nobody is asked.
+/// <see cref="SelfReviewed"/>: one the agent's own reviewer answers (AgentSessions.DecidesItself), so nobody is asked either.
 /// </summary>
 internal sealed record AgentEvent(string Pane, string Event, string? Session, string? Tool, string? Message, string? Reason,
     string? File = null, string? Cwd = null, IReadOnlyList<string>? Dirs = null, string? Target = null, Subagent? Subagent = null,
     StatusReport? Status = null, string? Folder = null, string? Prompt = null, string Agent = AgentKinds.Claude, ShellTask? Task = null,
-    string? Source = null, ClaudeAccount? Account = null, string? Command = null, bool Allowed = false, string? Reply = null);
+    string? Source = null, ClaudeAccount? Account = null, string? Command = null, bool Allowed = false, string? Reply = null,
+    bool SelfReviewed = false);
 
 /// <summary>
 /// A shell command an agent runs in the background: its call (ToolUseId), what it runs and why, and once started the
@@ -159,8 +161,8 @@ internal sealed class AgentHooks : IDisposable
         HookEvents.SessionStart or HookEvents.Interrupt => AgentStates.Idle,
         HookEvents.PreToolUse when e.Tool is { } tool && tool == AgentDefinitions.Named(e.Agent)?.QuestionTool => AgentStates.NeedsInput,
         HookEvents.UserPromptSubmit or HookEvents.PreToolUse or HookEvents.PostToolUse or HookEvents.PreCompact => AgentStates.Working,
-        // Answered allow by the hook: the agent works on, nobody is asked.
-        HookEvents.PermissionRequest when e.Allowed => null,
+        // Answered allow by the hook, or by the agent's own reviewer: the agent works on, nobody is asked.
+        HookEvents.PermissionRequest when e.Allowed || e.SelfReviewed => null,
         HookEvents.PermissionRequest => AgentStates.NeedsInput,
         HookEvents.Stop => AgentStates.Done,
         HookEvents.StopFailure => AgentStates.Error,
