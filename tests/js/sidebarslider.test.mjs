@@ -151,7 +151,7 @@ test('the Workspaces bar’s first icon, the logo or the switch, starts where th
   const computer = px(slider, /\n\.sl-bar \{[^}]*padding: 0 calc\([^;]*\) 0 (\d+)px;/) + px(slider, /\n\.sl-picker \{[^}]*padding: 0 (\d+)px;/) + computerInset;
   const logo = px(slider, /\nbody\[data-toolbar-style="icon"\] \.side-head:has\(\+ \.side-list > \.sl-sliders\) \{ padding-left: (\d+)px; \}/)
     + px(hover, /\.side-head > \.titlebar-icon \{[^}]*margin: 2px 3px 0 (-\d+)px;/) + buttonPadding;
-  const view = px(slider, /\n\.side-head:has\(\+ \.side-list > \.sl-sliders\) \{ height: 32px; padding-left: (\d+)px; \}/)
+  const view = px(slider, /\n\.side-head:has\(\+ \.side-list > \.sl-sliders\) \{ padding-left: (\d+)px; \}/)
     + px(focus, /\n\.view-switch \{[^}]*margin: 0 auto 0 (-\d+)px;/) + buttonPadding;
   assert.deepEqual({ logo, view }, { logo: computer, view: computer });
 });
@@ -159,12 +159,22 @@ test('the Workspaces bar’s first icon, the logo or the switch, starts where th
 test('a line under the workspace, none under the computer or above Coming up, Recently closed and Done; one dragged still shows where it lands', async () => {
   const css = async (/** @type {string} */ file) => (await readFile(new URL(`${root}css/${file}`, import.meta.url), 'utf8')).replace(/\r/g, '');
   const [slider, groups] = await Promise.all(['sidebarslider.css', 'sidebargroups.css'].map(css));
-  assert.match(slider, /\n\.sl-bar \{[^}]*height: 32px;[^}]*border-bottom: 1px solid var\(--border\);/);
+  assert.match(slider, /\n\.sl-bar \{[^}]*height: var\(--bar-height\);[^}]*border-bottom: 1px solid var\(--border\);/);
   assert.match(groups, /\n\.side-list > \.sg-group \{[^}]*border-top: 1px solid var\(--border\);/);
   assert.match(slider, /\n\.sl-bar\.pc \{ border-bottom-color: transparent;/);
   assert.match(slider, /\n\.sl-sliders ~ \.sg-group:where\(\[data-group="closed"\], \[data-group="done"\]\) \{ border-top-color: transparent; \}/, 'no stronger than the dragged one’s line');
   const without = groups.indexOf('\n.side-list > .sg-group:where([data-group="coming"]) { border-top-color: transparent; }');
   assert.ok(without > 0 && without < groups.indexOf('.sg-group.drop-before {'), 'the line where a dragged group lands still shows');
+});
+
+test('the sidebar’s bars are as high as a terminal’s title bar, and the first terminal comes right under them', async () => {
+  const css = async (/** @type {string} */ file) => (await readFile(new URL(`${root}css/${file}`, import.meta.url), 'utf8')).replace(/\r/g, '');
+  const [slider, sidebar, panes] = await Promise.all(['sidebarslider.css', 'sidebar.css', 'panes.css'].map(css));
+  assert.match(panes, /\n\.pane-header \{[^}]*height: var\(--bar-height\);/);
+  assert.match(sidebar, /\n\.side-head \{[^}]*height: var\(--bar-height\);/);
+  assert.match(slider, /\n\.sl-bar \{[^}]*height: var\(--bar-height\);/);
+  assert.doesNotMatch(slider, /\.side-head[^{]*\{[^}]*height:/, 'no height of its own with one workspace shown');
+  assert.doesNotMatch(slider, /\n\.sl-pane \{[^}]*padding-top/);
 });
 
 test('in the tree a terminal’s row has 3px above and below its name, as a group’s has; with one workspace shown both have 4px', async () => {

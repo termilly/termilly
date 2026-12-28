@@ -7,14 +7,13 @@
 .sl-sliders { position: sticky; top: 0; z-index: 2; margin: 0 0 0 -6px; width: calc(var(--sidebar-width) - 2px); background: var(--surface); }
 /* Joined panels have no border, so the rows take its 2px too. */
 body[data-panels="joined"]:not([data-layout="minimal"]) .sl-sliders { width: var(--sidebar-width); }
-.sl-bar { display: flex; align-items: center; gap: 2px; height: 32px; padding: 0 calc(var(--side-right) + var(--row-end) - 5px) 0 10px; border-bottom: 1px solid var(--border); } /* its + under the header's */
+.sl-bar { display: flex; align-items: center; gap: 2px; height: var(--bar-height); padding: 0 calc(var(--side-right) + var(--row-end) - 5px) 0 10px; border-bottom: 1px solid var(--border); } /* its + under the header's */
 /* The header's colour sets it apart, with no line under it. */
 .sl-bar.pc { border-bottom-color: transparent; background: var(--header); }
-/* The header is as high, and its first icon, the Tiles / Focus switch or the logo, starts where the computer's does.
+/* The header's first icon, the Tiles / Focus switch or the logo, starts where the computer's does.
    Each is drawn 6px into its button. */
-.side-head:has(+ .side-list > .sl-sliders) { height: 32px; padding-left: 13px; }
+.side-head:has(+ .side-list > .sl-sliders) { padding-left: 13px; }
 body[data-toolbar-style="icon"] .side-head:has(+ .side-list > .sl-sliders) { padding-left: 14px; }
-.side-head:has(+ .side-list > .sl-sliders) > .titlebar-icon { margin-top: 3px; } /* the middle of its 31px */
 .side-list:has(> .sl-sliders) ~ .qb-row { padding-inline: 7px; }
 .sl-arrow { position: relative; flex: none; width: 18px; padding: 0; }
 .sl-arrow:disabled { opacity: 0.35; pointer-events: none; }
@@ -51,7 +50,7 @@ body[data-panels="joined"]:not([data-layout="minimal"]) .side-list > .sl-pane { 
 .side-list:has(> .sl-sliders) { --arrow-room: 16px; }
 .sl-pane { --edge: 6px; --icon-at: 14px; --child-in: 22px; --name-gap: 5px; --logo: 14px; --team-icon: 17px;
   --icon-in: calc(var(--icon-at) - var(--edge)); --name-in: calc(var(--icon-in) + 17px + var(--name-gap));
-  --child-icon-in: calc(var(--icon-in) + var(--child-in)); --child-name-in: calc(var(--child-icon-in) + var(--logo) + var(--name-gap)); padding-top: 4px; }
+  --child-icon-in: calc(var(--icon-in) + var(--child-in)); --child-name-in: calc(var(--child-icon-in) + var(--logo) + var(--name-gap)); }
 .sl-pane :is(.tab-tree, .run-members) { margin: 0; padding: 0; border: 0; }
 .sl-pane .tab-tree .tab-row { position: relative; padding: 4px calc(var(--row-end) + var(--arrow-room)) 4px calc(var(--icon-in) - 1px); }
 /* What a terminal started and a team's members: their logos with no box around them. */
