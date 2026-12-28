@@ -155,3 +155,10 @@ test('a filter saved by an older version is not kept', async () => {
   restore({ sidebar: { open: true, filter: { show: 'needs', kind: 'any' } } });
   assert.equal('filter' in state.sidebar, false);
 });
+
+test('the icons of Recently closed Agents are grey, and no other group\'s', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const css = await readFile(new URL('../../src/Termilly.Desktop/wwwroot/css/sidebargroups.css', import.meta.url), 'utf8');
+  const grey = [...css.matchAll(/^(.+) \{[^}]*grayscale\(1\)/gm)].map(m => m[1]);
+  assert.deepEqual(grey, ['.sg-row[data-group-closed] > .badge']);
+});

@@ -17,6 +17,8 @@ body[data-panels="joined"]:not([data-layout="minimal"]) .side-list > .sg-group {
 .side-list > .sg-group.drop-after::after { content: ""; display: block; margin-top: calc(-1 * var(--hairline)); border-top: var(--hairline) solid var(--accent); }
 .sg-head i { margin-left: auto; color: var(--faint); font-style: normal; font-variant-numeric: tabular-nums; }
 .tab-row.sg-row { padding-left: 25px; }
+/* Recently closed Agents: nothing runs there, so their icons have no colour. */
+.sg-row[data-group-closed] > .badge { opacity: 0.6; filter: grayscale(1); }
 /* Recently closed Agents' Show all: quieter than the rows above it. */
 .sg-all .name { color: var(--muted); }
 .sg-all:hover .name { color: var(--text); }
