@@ -20,6 +20,7 @@ export const LOOK_SWITCH = Object.freeze({
   animation: ['interface.workspaceAnimation', 'Workspace switching'],
   windowsUnder: ['interface.windowsUnderTerminals', 'Windows also under terminals'],
   windowPlace: ['interface.windowPlaceInline', 'Windows: workspace on the same line'],
+  draft: ['interface.draftMark', 'Pen for unsent prompts'],
 });
 
 /** The Agent activity line's name. */

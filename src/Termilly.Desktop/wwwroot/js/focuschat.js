@@ -291,7 +291,7 @@ function drawSoon() {
   });
 }
 
-for (const event of [EVENTS.chatDrawn, EVENTS.changes]) on(event, drawFor);
+for (const event of [EVENTS.chatDrawn, EVENTS.changes, EVENTS.draft]) on(event, drawFor);
 on(EVENTS.claudeUsage, (/** @type {Tab} */ tab) => {
   const ws = wsById(tab.wsId);
   if (ws && sideOf(chatSides(), SIDE_ITEM.usage) && chatOf(ws)?.tab === tab) drawSoon();
