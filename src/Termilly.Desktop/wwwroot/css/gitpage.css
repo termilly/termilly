@@ -1,43 +1,23 @@
-/* The Git window on the page (css/pagelook.css): the repository is its title and the branch stands under it, the list at
-   the left and the changes at the right. What it shares with a workspace's page is css/gitlook.css. Only the window: on
-   a workspace's page it keeps that page's own title bar and width (css/workspacetools.css). */
+/* The Git window's own title bar: the tabs at its left, then Refresh, its menu, the branch (whose tooltip has the
+   repository) and what's next for it. What it shares with a workspace's page is css/gitlook.css; there it keeps that
+   page's title bar and width (css/workspacetools.css). */
 
 :is(.modal-layer, .detached-window) > .git-win { background: var(--page); }
-
-/* ---- Its head ---- */
-
-:is(.modal-layer, .detached-window) > .git-win > .set-head { gap: 10px; height: auto; min-height: 56px; padding: 12px 16px 4px 24px; border-bottom-color: transparent; background: none; }
-:is(.modal-layer, .detached-window) > .git-win > .set-head > .gw-icon { display: none; }
-:is(.modal-layer, .detached-window) > .git-win .gw-names { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
-:is(.modal-layer, .detached-window) > .git-win .gw-title { max-width: 100%; }
-/* "Git" only where there's no repository to name. */
-:is(.modal-layer, .detached-window) > .git-win .gw-word:has(~ .gw-repo:not(:empty)) { display: none; }
-:is(.modal-layer, .detached-window) > .git-win .gw-title > .menu-btn { order: 1; margin-left: 0; }
+:is(.modal-layer, .detached-window) > .git-win > .set-head { gap: 8px; height: auto; min-height: 52px; padding: 6px 12px 0 16px; border-bottom-color: transparent; background: none; }
+/* Its name is still what a screen reader calls it. */
+:is(.modal-layer, .detached-window) > .git-win > .set-head :is(.gw-icon, .gw-word, .gw-repo) { display: none; }
+:is(.modal-layer, .detached-window) > .git-win .gw-title { flex: none; }
+:is(.modal-layer, .detached-window) > .git-win > .set-head :is(.gw-refresh, .gw-title > .menu-btn) { flex: none; width: 28px; height: 28px; margin: 0; opacity: 1; }
+:is(.modal-layer, .detached-window) > .git-win .gw-title > .menu-btn svg { width: 16px; height: 16px; }
+/* The branch gives way before the tabs do; then they take more rows, so the buttons stay in the window. */
+:is(.modal-layer, .detached-window) > .git-win .gw-tabbar { flex: 0 1 auto; min-width: 0; }
+:is(.modal-layer, .detached-window) > .git-win .gw-branch { flex: 0 999 auto; box-sizing: border-box; min-width: 60px; height: 28px; padding: 0 10px; border: 0; border-radius: 6px; background: var(--chip); color: var(--text); font-size: var(--title-size); }
 :is(.modal-layer, .detached-window) > .git-win .gw-branch:empty { display: none; }
-:is(.modal-layer, .detached-window) > .git-win .gw-branch.pick { margin: 2px 0 0 -8px; }
-:is(.modal-layer, .detached-window) > .git-win > .set-head > .gw-actions > .btn.small { height: 28px; padding: 0 12px; font-size: var(--title-size); }
-:is(.modal-layer, .detached-window) > .git-win .gw-tabbar { padding: 4px 8px 8px; }
-:is(.modal-layer, .detached-window) > .git-win > .gw-merge-bar { margin: 0 24px 8px; }
-
-/* ---- The list ---- */
-
-:is(.modal-layer, .detached-window) > .git-win > .cw-main { padding: 0 24px 0 16px; }
-/* The gap between the two sides is the grip. */
-:is(.modal-layer, .detached-window) > .git-win .cw-grip { width: 11px; margin: 0 0 0 9px; }
-:is(.modal-layer, .detached-window) > .git-win .cw-filter { padding: 4px 8px 8px; }
-:is(.modal-layer, .detached-window) > .git-win :is(.gw-filters, .gw-issue-bar, .gw-history-bar) { padding-inline: 8px; }
-:is(.modal-layer, .detached-window) > .git-win .gw-commitbox { margin: 6px 8px 16px; padding: 10px 12px; }
-
-/* ---- What's picked ---- */
-
-:is(.modal-layer, .detached-window) > .git-win :is(.gw-right, .gw-preview) { margin-bottom: 16px; }
-:is(.modal-layer, .detached-window) > .git-win .gw-diff-head { padding: 0 4px 4px; }
-:is(.modal-layer, .detached-window) > .git-win .gw-pick-bar { margin-bottom: 6px; }
-:is(.modal-layer, .detached-window) > .git-win .gw-commit-info { padding: 6px 4px 8px; }
-:is(.modal-layer, .detached-window) > .git-win :is(.gw-commit-files, .gw-checks) { padding-inline: 0; }
-:is(.modal-layer, .detached-window) > .git-win .gh-issue-head { padding: 4px 4px 12px; }
-:is(.modal-layer, .detached-window) > .git-win .gh-pull-bar { padding: 4px 4px 8px; }
-:is(.modal-layer, .detached-window) > .git-win .gh-thread { padding: 8px 4px 20px; }
-:is(.modal-layer, .detached-window) > .git-win .gh-compose { padding: 10px 4px 0; }
+:is(.modal-layer, .detached-window) > .git-win .gw-branch-name { text-overflow: ellipsis; }
+.gw-branch-icon { display: none; flex: none; }
+:is(.modal-layer, .detached-window) > .git-win .gw-branch-icon { display: grid; }
+.gw-branch-icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+:is(.modal-layer, .detached-window) > .git-win > .set-head > .gw-actions > .btn.small { height: 28px; padding: 0 10px; border-radius: 6px; font-size: var(--title-size); }
+:is(.modal-layer, .detached-window) > .git-win > .gw-merge-bar { margin: 4px 16px 4px; }
 :is(.modal-layer, .detached-window) > .git-win :is(.gh-post, .gh-checks) { background: var(--page-box); }
 :is(.modal-layer, .detached-window) > .git-win .gh-post-head { background: none; }

@@ -10,7 +10,7 @@ import { escapeHtml, ICONS, tabBadgeHtml } from './ui.js';
 import { showMenu, HINT_CHECK } from './popups.js';
 import { liveRuns } from './teamstate.js';
 import { gw, ui, ask } from './gitwindowstate.js';
-import { els } from './gitwindowparts.js';
+import { els, MENU_LOOK } from './gitwindowparts.js';
 import { offersPicker, pickGroups, rowHint, stateWord } from './gitworktreepick.js';
 
 /** @typedef {import('./gitsearch.js').RepoStatus} RepoStatus */
@@ -18,7 +18,7 @@ import { offersPicker, pickGroups, rowHint, stateWord } from './gitworktreepick.
 
 /** The title's branch while it's the picker's button, and the picker's menu. */
 const PICKER = 'pick';
-const MENU_LOOK = { className: 'git-menu gw-worktree-menu' };
+const PICKER_LOOK = { className: `${MENU_LOOK.className} gw-worktree-menu` };
 const { branchEl } = els;
 
 /**
@@ -99,11 +99,12 @@ export function drawBranch(repo) {
   const picks = offersPicker(worktreesOf(repo));
   const shown = picks ? groupsOf(repo).flatMap(g => g.rows).find(r => r.current) : null;
   const tab = shown?.terminal ? state.tabs.get(shown.terminal) : null;
-  branchEl.innerHTML = (tab ? `${tabBadgeHtml(tab)}<span class="gw-pick-name">${escapeHtml(shown?.label ?? '')}</span>` : '')
+  branchEl.innerHTML = (tab ? `${tabBadgeHtml(tab)}<span class="gw-pick-name">${escapeHtml(shown?.label ?? '')}</span>` : `<span class="gw-branch-icon">${ICONS.git}</span>`)
     + `<span class="gw-branch-name">${escapeHtml(name ?? '')}</span>${ab ? `<span class="gw-ab">${ab}</span>` : ''}`
     + (picks ? `<span class="gw-pick-caret">${ICONS.caret}</span>` : '');
-  const tracking = repo.upstream ? `Tracking ${repo.upstream}` : 'No upstream';
-  branchEl.title = picks ? `${tracking}. Show another worktree` : tracking;
+  // The window says the repository nowhere else (css/gitpage.css).
+  const about = `${repo.name}, ${repo.upstream ? `tracking ${repo.upstream}` : 'no upstream'}\n${repo.root}`;
+  branchEl.title = picks ? `${about}\nShow another worktree` : about;
   asButton(picks);
 }
 
@@ -152,7 +153,7 @@ async function openPicker() {
   const { repo } = gw;
   // The window moved on or closed while git was asked: the click was for what it showed then.
   if (asked !== gw.opening || !repo || !offersPicker(worktreesOf(repo))) return;
-  showMenu(entries(repo), branchEl, { ...MENU_LOOK, refocus: () => branchEl.focus() });
+  showMenu(entries(repo), branchEl, { ...PICKER_LOOK, refocus: () => branchEl.focus() });
 }
 
 branchEl.addEventListener('click', openPicker);

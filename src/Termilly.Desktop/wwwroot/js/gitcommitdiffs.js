@@ -1,5 +1,5 @@
 // @ts-check
-// A commit's (or a pull request's) files under its list of them, in one scroll: from a file's diff straight into the
+// A commit's (or a pull request's) files under its list of them, all in the page's one scroll: from a file's diff straight into the
 // next one's, the list marking the file at the top; a click on one goes to it. Only the files near what's in view are
 // asked for and drawn, and the ones far from it are let go of, so a commit with hundreds of files scrolls as well as
 // a small one. What's in view stays where it is while the files over it load.
@@ -10,7 +10,7 @@ import { targetOf } from './dom.js';
 import { els, SIDE, isOpen, detailScroller } from './gitwindowparts.js';
 import { gw, ask, repoNow } from './gitwindowstate.js';
 import { searching } from './gitsearch.js';
-import { diffPathHtml } from './gitfolders.js';
+import { fileBarHtml, barClicked, foldBar, FOLD } from './gitfilebar.js';
 import { drawDiff } from './gitdiffview.js';
 
 /** @typedef {import('./gitwindowstate.js').CommitDetail} CommitDetail */
@@ -18,7 +18,8 @@ import { drawDiff } from './gitdiffview.js';
 /** @typedef {import('./gitwindowstate.js').DiffState} DiffState */
 /** A file's place in the view: from the view's top. @typedef {{ top: number, bottom: number }} Place */
 
-/** The part of the right side the files' diffs scroll in. */
+/** What scrolls: a commit's page (its message, its files, their diffs); and the part of it with the diffs. */
+export const COMMIT_PAGE = '.gw-commit-page';
 export const FILE_DIFFS = '.gw-commit-diff';
 /** A file is loaded this many views before it's reached, and let go of this many away. */
 const LOAD_VIEWS = 1;
@@ -34,14 +35,15 @@ const GUESS_MAX_ROWS = 400;
 const NEAR_PX = 1;
 
 /**
- * A file's place, its diff while it's drawn, how tall it was last, and the folds opened in it.
- * @typedef {{ el: HTMLElement, file: CommitFile, state: DiffState | null, asked: boolean, tall: number,
+ * A file's place, its diff while it's drawn, how tall it was last, whether it's folded, and the folds opened in it.
+ * @typedef {{ el: HTMLElement, file: CommitFile, state: DiffState | null, asked: boolean, tall: number, folded: boolean,
  *   expanded: Set<string> }} FileDiff
  */
 /**
  * What's shown; `picked` is the file clicked, `aim` what is kept in place for it until the user scrolls, `scrolledTo`
- * where it was scrolled from here (null once the user scrolls), and `down` which way the user went.
- * @type {{ slot: HTMLElement, list: HTMLElement, commit: CommitDetail, files: FileDiff[], picked: number,
+ * where it was scrolled from here (null once the user scrolls), `down` which way the user went, and `over` how much of
+ * the page (whose scroll it is) stands over the files.
+ * @type {{ slot: HTMLElement, page: HTMLElement, over: number, list: HTMLElement, commit: CommitDetail, files: FileDiff[], picked: number,
  *   aim: (() => void) | null, scrolledTo: number | null, down: boolean, last: number, asking: number, queued: boolean } | null}
  */
 let shown = null;
@@ -93,7 +95,12 @@ export function grownAbove(top, heights) {
 
 /** Whether it's on the screen: folded away in a column, or left for something else, it has no places. */
 const isShown = () => !!shown?.files.length && shown.slot.isConnected && shown.slot.getClientRects().length > 0;
-const scroller = () => detailScroller(/** @type {NonNullable<typeof shown>} */ (shown).slot);
+const scroller = () => detailScroller(/** @type {NonNullable<typeof shown>} */ (shown).page);
+/** How much of the page stands over the files: the commit's message, its checks once they're in, the list. */
+function heightOver() {
+  const { page, slot } = /** @type {NonNullable<typeof shown>} */ (shown);
+  return slot.getBoundingClientRect().top - /** @type {Element} */ (page.firstElementChild).getBoundingClientRect().top;
+}
 
 /** @returns {Place[]} */
 function places() {
@@ -105,17 +112,11 @@ function places() {
   });
 }
 
-/** Marks a file in the list over the diffs, scrolling only that list to it. @param {number} i */
+/** Marks a file in the list over the diffs. @param {number} i */
 function markFile(i) {
   const { list } = /** @type {NonNullable<typeof shown>} */ (shown);
   for (const row of /** @type {NodeListOf<HTMLElement>} */ (list.querySelectorAll('[data-commit-file]'))) {
-    const picked = Number(row.dataset.commitFile) === i;
-    if (picked === row.classList.contains('selected')) continue;
-    row.classList.toggle('selected', picked);
-    if (!picked) continue;
-    const r = row.getBoundingClientRect(), box = list.getBoundingClientRect();
-    if (r.top < box.top) list.scrollTop -= box.top - r.top;
-    else if (r.bottom > box.bottom) list.scrollTop += r.bottom - box.bottom;
+    row.classList.toggle('selected', Number(row.dataset.commitFile) === i);
   }
 }
 
@@ -150,18 +151,45 @@ const heightOf = f => f.el.getBoundingClientRect().height;
 /** Draws a file, and what a search found in it marked: the first mark. @param {FileDiff} f @returns {Element | null} */
 function draw(f) {
   f.el.style.height = '';
+  const { activeElement } = f.el.ownerDocument;
+  const hadKeys = !!activeElement?.matches(FOLD) && f.el.contains(activeElement);
   const mark = drawDiff(/** @type {DiffState} */ (f.state));
+  // Folded with the keyboard while its lines were on their way: the button drawn again is still the one in use.
+  if (hadKeys) /** @type {HTMLElement | null} */ (f.el.querySelector(FOLD))?.focus({ preventScroll: true });
   f.tall = heightOf(f);
   return mark;
 }
 
-/** A file not drawn, its diff let go of: its head, as tall as it was or is likely to be. @param {FileDiff} f @param {number} height */
+/** A file not drawn, its diff let go of: its bar, and unless it's folded as tall as it was or is likely to be. @param {FileDiff} f @param {number} height */
 function putAway(f, height) {
   f.state = null;
   f.asked = false;
-  f.tall = height;
-  f.el.style.height = `${height}px`;
-  f.el.innerHTML = `<div class="gw-diff-head">${diffPathHtml(f.file.path, f.file.oldPath)}</div>`;
+  f.el.innerHTML = fileBarHtml({ ...f.file, folded: f.folded });
+  holdHeight(f, height);
+}
+
+/** @param {FileDiff} f @param {number} height while it's open and not drawn */
+function holdHeight(f, height) {
+  const held = !f.folded && !f.state;
+  f.el.style.height = held ? `${height}px` : '';
+  // Measured only where it isn't known: a commit's hundreds of files are put in at once.
+  f.tall = held ? height : heightOf(f);
+}
+
+/**
+ * Folds a file under its bar, or opens it; one whose bar stood at the top over its lines starts there then.
+ * @param {number} i
+ * @param {Element} bar
+ */
+function fold(i, bar) {
+  const now = /** @type {NonNullable<typeof shown>} */ (shown), f = now.files[i], { top } = places()[i];
+  f.folded = !f.folded;
+  if (f.state) f.state.folded = f.folded;
+  foldBar(bar, f.folded);
+  holdHeight(f, guessHeight(f.file));
+  now.aim = null;
+  scrollHere(() => { scroller().scrollTop += places()[i].top - Math.max(top, 0); });
+  fillSoon();
 }
 
 /** A file's diff is in: drawn with what's in view staying there, or the file picked staying at the top. @param {number} i */
@@ -197,7 +225,7 @@ async function load(i) {
   }
   now.asking--;
   if (shown !== now || !now.slot.isConnected) return;
-  f.state = { request, data, expanded: f.expanded, target: f.el, label: null, find: searching() ? { line: 0, wholeFile: false } : null };
+  f.state = { request, data, expanded: f.expanded, target: f.el, label: null, folded: f.folded, find: searching() ? { line: 0, wholeFile: false } : null };
   drawLoaded(i);
   fillSoon();
 }
@@ -239,10 +267,17 @@ function scrolled(e) {
   fillSoon();
 }
 
+/** What's in view stays there from here on, not the file gone to: the page over the files is about to change. */
+export function stayHere() {
+  if (shown) shown.aim = null;
+}
+
 /** Goes to a file in the list, or to what a search found in it. @param {number} i */
 export function goToFile(i) {
   if (!shown?.files[i]) return;
-  const { state, el } = shown.files[i];
+  const { state, el, folded } = shown.files[i];
+  const bar = folded && el.firstElementChild;
+  if (bar) fold(i, bar);
   shown.picked = i;
   shown.aim = () => toFile(i);
   markFile(i);
@@ -263,7 +298,10 @@ const resized = new ResizeObserver(() => {
   }
   if (!shown || !isShown()) return;
   const heights = shown.files.map(f => ({ was: f.tall, is: heightOf(f) }));
-  const grown = grownAbove(places()[0].top, heights);
+  const { top } = places()[0], over = heightOver();
+  // Of the page over the files too, once it's scrolled past: a commit's checks come in later.
+  const grown = grownAbove(top, heights) + (top < 0 ? over - shown.over : 0);
+  shown.over = over;
   shown.files.forEach((f, i) => { f.tall = heights[i].is; });
   if (shown.aim) scrollHere(shown.aim);
   else if (grown) scrollHere(() => { scroller().scrollTop += grown; });
@@ -279,26 +317,31 @@ const resized = new ResizeObserver(() => {
  */
 export function showFileDiffs(slot, list, commit, path) {
   gw.diffState = null; // the one file of Changes, whose lines can be staged
+  const page = /** @type {HTMLElement} */ (slot.closest(COMMIT_PAGE));
   slot.innerHTML = commit.files.map((_, i) => `<section class="gw-file-diff" data-file-diff="${i}"></section>`).join('');
-  const files = /** @type {HTMLElement[]} */ ([...slot.children]).map((el, i) => ({ el, file: commit.files[i], state: null, asked: false, tall: 0, expanded: new Set() }));
+  const files = /** @type {HTMLElement[]} */ ([...slot.children]).map((el, i) => ({ el, file: commit.files[i], state: null, asked: false, tall: 0, folded: false, expanded: new Set() }));
   for (const f of files) putAway(f, guessHeight(f.file));
-  shown = { slot, list, commit, files, picked: 0, aim: null, scrolledTo: detailScroller(slot).scrollTop, down: true, last: 0, asking: 0, queued: false };
+  shown = { slot, page, list, commit, files, over: 0, picked: 0, aim: null, scrolledTo: detailScroller(page).scrollTop, down: true, last: 0, asking: 0, queued: false };
+  shown.over = heightOver();
   resized.disconnect();
-  for (const el of [slot, ...files.map(f => f.el)]) resized.observe(el);
-  slot.addEventListener('click', openFold);
+  for (const el of [...page.children, ...files.map(f => f.el)]) resized.observe(el);
+  slot.addEventListener('click', clicked);
   const at = commit.files.findIndex(f => f.path === path);
-  if (at >= 0 || searching()) goToFile(Math.max(0, at));
+  // Opened for one of its files; else at its top, where its message is (and what a search found in it).
+  if (at >= 0) goToFile(at);
   else markFile(0);
   fillSoon();
 }
 
-/** A folded run of unchanged lines opens on a click. @param {MouseEvent} e */
-function openFold(e) {
-  const fold = /** @type {HTMLElement | null} */ (targetOf(e).closest('.pv-fold, .pv-delmark'));
-  const i = Number(/** @type {HTMLElement | null} */ (fold?.closest('[data-file-diff]'))?.dataset.fileDiff ?? -1);
-  const f = shown?.files[i];
-  if (!fold || !f?.state || !shown) return;
-  f.state.expanded.add(/** @type {string} */ (fold.dataset.key));
+/** A click on a file's bar folds it or opens it; one on a folded run of unchanged lines opens that. @param {MouseEvent} e */
+function clicked(e) {
+  const i = Number(/** @type {HTMLElement | null} */ (targetOf(e).closest('[data-file-diff]'))?.dataset.fileDiff ?? -1);
+  const f = shown?.files[i], bar = barClicked(e);
+  if (!f || !shown) return;
+  if (bar) return void fold(i, bar);
+  const lines = /** @type {HTMLElement | null} */ (targetOf(e).closest('.pv-fold, .pv-delmark'));
+  if (!lines || !f.state) return;
+  f.state.expanded.add(/** @type {string} */ (lines.dataset.key));
   shown.aim = null;
   inPlace(i, () => draw(f));
   fillSoon();

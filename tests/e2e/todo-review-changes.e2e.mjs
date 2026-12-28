@@ -77,7 +77,8 @@ step('a task in Review keeps where Implement worked, and shows Git changes', asy
 
 step('Git changes opens the Git window on the folder, with the changed file', async () => {
   await app.click(`${row(withPlace)} [data-td="changes"]`);
-  await app.waitFor('.git-win .gw-repo', { text: path.basename(repo.path) });
+  await app.waitFor('.git-win .gw-branch-name');
+  assert.ok((await app.eval(t => t.$('.git-win .gw-branch').title)).includes(path.basename(repo.path)), 'the branch says its repository on hover');
   await app.waitFor('.git-win .gw-file', { text: 'a.txt' });
   await app.screenshot('git-changes');
 });

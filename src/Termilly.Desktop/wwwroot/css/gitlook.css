@@ -1,50 +1,61 @@
-/* The Git window's quiet look, in its window and on a workspace's page: one colour, and only the lines between the
-   list and what's picked, and between that one's upper and lower part. */
+/* The Git window's look, in its window and on a workspace's page: one colour and no lines, only room and soft fills.
+   What a page starts with (the search, the list's rows, a file's bar, a title) is one height and stands level. */
+
+.git-win { --bar: 32px; --bar-radius: 8px; container: git-window / inline-size; }
 
 /* ---- Lines and boxes ---- */
 
-.git-win :is(.gw-tabbar, .cw-filter, .gw-filters, .gw-issue-bar, .gw-history-bar, .gw-issue-pager, .gw-diff-head, .gw-commit-info, .gw-commit-files, .gw-checks, .gh-issue-head[data-pull-head], .gh-pull-commit, .gh-compose, .pv-note, .preview-pane .pv-head) { border-color: transparent; }
-.git-win :is(.cw-side, .gw-diff-head, .preview-pane .pv-head) { background: none; }
-/* What's picked: its upper part, a line, its lower one. Under a commit's files the line is dragged (js/gitsplit.js). */
-.git-win :is(.gw-commit-info:has(+ :is(.gw-branch-log, .gw-local-files)), .gh-issue-head:not([data-pull-head]), .gh-pull-bar) { border-color: var(--border); }
-.git-win .gw-commit-files { flex-shrink: 1; min-height: 0; max-height: var(--gw-files, 28%); border-bottom: 0; }
-.git-win .gw-commit-diff { display: block; position: relative; flex: 1 0 120px; overflow: auto; overflow-anchor: none; }
-/* Its files' diffs in one scroll (js/gitcommitdiffs.js): only sideways each scrolls on its own. */
-.gw-file-diff > .gw-diff { overflow: auto hidden; }
-.gw-file-diff .pv-rows { will-change: auto; }
-/* A file's name and line numbers (three digits) start in line with the letters in the list over them. */
-.git-win .gw-file-diff { --letters: 12px; }
-.git-win.gw-column .gw-file-diff, .tool-pane .gw-file-diff { --letters: 16px; }
-.git-win .gw-file-diff > .gw-diff-head { padding-left: var(--letters); }
-.gw-file-diff .pv-row { padding-left: calc(var(--letters) - .5ch); }
-.gw-file-diff .pv-row:is(.pv-fold, .pv-delmark) { padding-left: calc(var(--letters) + 5.5ch); }
-:root:not([data-see-through], [data-backdrop], [data-window-backdrop]) .gw-file-diff > .gw-diff-head { position: sticky; z-index: 1; top: 0; background: var(--page); }
-.git-win .gw-file-diff { padding-bottom: 10px; }
-/* In a column the list they stand in scrolls (up to the padding over its rows), and they're on a box of their own. */
-.git-win.gw-column .gw-commit-diff { overflow: visible; }
-:root .git-win.gw-column .gw-file-diff > .gw-diff-head { top: -4px; background: var(--page-box); }
-.gw-split { flex: none; height: 7px; margin-top: 5px; border-top: 1px solid var(--border); cursor: ns-resize; }
-.gw-split:hover { border-top-color: var(--accent); }
+.git-win :is(.gw-tabbar, .gw-filters, .gw-issue-bar, .gw-history-bar, .gw-issue-pager, .gw-diff-head, .gw-commit-info, .gw-commit-files, .gw-checks, .gh-issue-head, .gh-pull-bar, .gh-pull-commit, .gh-compose, .pv-note, .preview-pane .pv-head) { border-color: transparent; }
+.git-win .cw-side { background: none; }
+.git-win .seg, .git-win .seg button { box-shadow: none; }
+.git-win :is(.gw-actions, .gw-history-bar, .gw-commit-facts, .gw-hunk-bar) .btn:not(.primary) { border-color: transparent; background: var(--chip); }
+.git-win :is(.gw-actions, .gw-history-bar, .gw-commit-facts, .gw-hunk-bar) .btn:not(.primary):hover:not(:disabled) { background: var(--chip-hover); }
+.git-win :is(.gw-merge-bar, .gw-pick-bar) { border: 0; border-radius: var(--bar-radius); background: var(--chip); }
+.git-win .gw-pick-bar { margin-bottom: 6px; }
 /* The branch as a picker: a chip, as the folder and branch of a new run. */
 .git-win .gw-branch.pick { border-color: transparent; border-radius: 6px; background: var(--chip); }
 .git-win .gw-branch.pick:is(:hover, :focus-visible, .open) { background: var(--chip-hover); }
-/* Only the window's tabs keep their line. */
-.git-win .seg:not(.gw-tabs), .git-win .seg:not(.gw-tabs) button { box-shadow: none; }
-.git-win .cw-filter .field { border-color: transparent; background: var(--chip); }
-.git-win .cw-filter .field:focus { border-color: var(--border-strong); }
-.git-win :is(.gw-actions, .gw-history-bar, .gw-commit-facts) .btn { border-color: transparent; background: var(--chip); }
-.git-win :is(.gw-actions, .gw-history-bar, .gw-commit-facts) .btn:hover:not(:disabled) { background: var(--chip-hover); }
-.git-win :is(.gw-merge-bar, .gw-pick-bar) { border: 0; border-radius: 8px; background: var(--chip); }
 /* Code on the page itself. Its colours are the app theme's, so its plain text is too, not the terminals'. */
 .git-win :is(.gw-diff, .gw-preview .pv-scroll) { background: none; color: var(--text); }
 .git-win .pv-fold { background: none; color: var(--faint); }
 .git-win .pv-fold:hover { color: var(--text); }
 
-/* The tabs stand over the list, and what's picked starts in line with them. A narrow list has them in two rows. */
-.git-win .gw-tabs { flex-wrap: wrap; }
+/* ---- The tabs: a soft chip marks the open one ---- */
+
+.git-win .gw-tabbar { padding: 0; border: 0; }
+.git-win .gw-tabs { display: flex; flex-wrap: wrap; gap: 2px; min-width: 0; }
+.git-win .gw-tabs button { display: flex; gap: 6px; align-items: center; height: 28px; padding: 0 10px; border-radius: 6px; color: var(--muted); font-size: var(--title-size); white-space: nowrap; }
+.git-win .gw-tabs button[hidden] { display: none; }
+.git-win .gw-tabs button:hover { color: var(--text); }
+.git-win .gw-tabs button.on { background: var(--chip); color: var(--text-strong); }
+.git-win .gw-tabs svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+.gw-tab-count { color: var(--faint); font-style: normal; font-variant-numeric: tabular-nums; }
+.gw-tab-count:empty { display: none; }
+
+/* ---- The search ---- */
+
+/* The list's scrollbar stands beside its rows, so they're as wide as the search over them, scrolled or not. */
+.gw-search { display: flex; flex: none; gap: 6px; padding: 4px var(--scroll-width) 10px 0; }
+.gw-find { display: flex; flex: 1; gap: 8px; align-items: center; box-sizing: border-box; min-width: 0; height: var(--bar); padding: 0 10px; border-radius: var(--bar-radius); background: var(--chip); color: var(--faint); cursor: text; }
+.gw-find:focus-within { background: var(--chip-hover); }
+.gw-find > svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+.gw-find > input { flex: 1; min-width: 0; padding: 0; border: 0; outline: 0; background: none; color: var(--text); font: inherit; font-size: var(--title-size); }
+.gw-find > input::placeholder { color: var(--faint); }
+.gw-find > kbd { flex: none; padding: 0; border: 0; background: none; box-shadow: none; color: var(--faint); font: inherit; font-size: var(--body-size); }
+.gw-scope { display: grid; flex: none; place-items: center; width: var(--bar); height: var(--bar); padding: 0; border-radius: var(--bar-radius); background: var(--chip); color: var(--muted); }
+.gw-scope[hidden] { display: none; }
+.gw-scope:is(:hover, .open) { background: var(--chip-hover); color: var(--text); }
+.gw-scope.all-branches { background: var(--accent-fill); color: var(--accent); }
+.gw-scope svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
 
 /* ---- The list ---- */
 
+.git-win :is(.gw-filters, .gw-issue-bar, .gw-history-bar) { padding: 0 var(--scroll-width) 10px 0; }
+.git-win .gw-issue-pager { padding: 8px var(--scroll-width) 12px 0; }
+.git-win .gw-list { padding: 0 0 12px; overflow: hidden scroll; }
+.git-win .cw-row { border-radius: 6px; }
+.git-win .gw-graph-row { padding-left: 8px; }
+.git-win .gw-graph circle.head { fill: var(--page); }
 .git-win .cw-row.selected { background: var(--chip); }
 /* The keyboard's place shows once it's used (js/gitwindowkeys.js). */
 .git-win .gw-list:not(.by-keys) .cw-row.cursor { box-shadow: none; }
@@ -61,19 +72,104 @@
 .gw-changed > .gw-status { margin-left: auto; }
 .gw-changed > .gw-status[data-s="M"] { visibility: hidden; }
 
-/* ---- A diff's file: its name, then its folder ---- */
+/* ---- What's picked: its title, and one line about it ---- */
 
+.git-win .gw-right { padding-right: var(--scroll-width); }
+/* What stands still over what scrolls ends where that does, before the scrollbar. */
+.git-win:not(.gw-column) .gw-right > :is(.gw-diff-head, .gw-pick-bar, .pv-note, .mc-grid, .gw-commit-info, .gh-issue-head, .gh-pull-bar, .gh-compose) { margin-right: var(--scroll-width); }
+.git-win :is(.gw-commit-info, .gh-issue-head) { padding: 0 8px 10px; }
+.git-win :is(.gw-commit-subject, .gh-issue-title) { padding: 4px 0; color: var(--text-strong); font-weight: var(--weight-strong); line-height: 24px; text-wrap: pretty; overflow-wrap: anywhere; }
+.git-win .gw-commit-facts { min-height: var(--bar); margin-top: 4px; font-size: var(--title-size); }
+.gw-commit-facts > b { color: var(--text); font-weight: var(--weight-strong); }
+/* A long message is read in the page's scroll, as the rest of it. */
+.git-win .gw-commit-body { max-height: none; }
+.gw-copied-hash { display: inline-flex; gap: 2px; align-items: center; }
+.gw-commit-facts .gw-hash { color: var(--text); font-size: var(--body-size); }
+.gw-copied-hash svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+.git-win .gw-commit-facts .btn.small { height: var(--bar); padding: 0 10px; font-size: var(--title-size); }
+.gw-undo { margin-left: auto; }
+.git-win :is(.gw-branch-log, .gw-local-files) { padding: 0 0 32px; overflow: hidden scroll; }
+.git-win .gh-issue-sub { margin-top: 4px; }
+.git-win .gh-pull-bar { padding: 0 8px 8px; }
+.git-win .gh-thread { padding: 8px 8px 32px; overflow: hidden scroll; }
+.git-win .gh-pull-commit { padding: 0 8px 8px; }
+.git-win .gh-compose { padding: 10px 8px 16px; }
+
+/* ---- A commit: all of it in one scroll ---- */
+
+.gw-commit-page { flex: 1; min-height: 0; padding-bottom: 32px; overflow: hidden scroll; overflow-anchor: none; }
+.git-win .gw-checks { padding: 0 8px 10px; }
+.gw-fold-arrow { display: block; flex: none; width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1; color: var(--muted); transform: rotate(90deg); }
+.shut > .gw-fold-arrow, .shut > .gw-fold > .gw-fold-arrow { transform: none; }
+.gw-files-head { display: flex; gap: 8px; align-items: center; width: 100%; height: var(--bar); padding: 0 8px; border-radius: var(--bar-radius); color: var(--text-strong); font-size: var(--title-size); font-weight: var(--weight-strong); text-align: left; }
+.gw-files-head > .gw-counts { margin-left: auto; }
+.git-win .gw-commit-files { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 8px; max-height: none; padding: 0; overflow: visible; }
+.git-win .gw-files-head.shut + .gw-commit-files { display: none; }
+.gw-commit-files > .gw-empty { grid-column: 1 / -1; padding: 8px; }
+.git-win .gw-commit-files .gw-file { gap: 8px; box-sizing: border-box; height: var(--bar); font-size: var(--title-size); }
+.git-win .gw-commit-files .cw-name { flex: 0 1 auto; direction: ltr; }
+.git-win .gw-commit-files .gw-dir { flex: 1 999 0; font-size: inherit; }
+.git-win .gw-commit-files .gw-status { width: 10px; font-size: var(--body-size); }
+.git-win .gw-counts { font-size: var(--body-size); }
+.git-win .gw-commit-diff { display: block; margin-top: 14px; }
+/* Its files' diffs (js/gitcommitdiffs.js): only sideways each scrolls on its own. */
+.git-win .gw-file-diff { --letters: 12px; padding-bottom: 16px; }
+.gw-file-diff > .gw-diff { overflow: auto hidden; }
+.gw-file-diff .pv-rows { will-change: auto; }
+.gw-file-diff .pv-row { padding-left: calc(var(--letters) - .5ch); }
+.gw-file-diff .pv-row:is(.pv-fold, .pv-delmark) { padding-left: calc(var(--letters) + 5.5ch); }
+
+/* ---- A file's bar over its diff: as high as the search (js/gitfilebar.js) ---- */
+
+.git-win .gw-diff-head { position: relative; isolation: isolate; box-sizing: border-box; height: var(--bar); min-height: 0; padding: 0 8px; background: none; }
+.git-win .gw-diff-head::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: var(--bar-radius); background: var(--chip); }
+.gw-diff-head:has(> .gw-fold) { cursor: pointer; }
+.gw-diff-head.shut ~ * { display: none; }
+.gw-fold { display: grid; flex: none; place-items: center; width: 12px; height: 20px; padding: 0; }
+.git-win .gw-diff-head .pv-seg button { padding: 0; line-height: 20px; }
 .git-win .gw-diff-path { display: flex; gap: 8px; align-items: baseline; direction: ltr; font: var(--weight-text) var(--title-size) var(--ui-font); }
 .gw-diff-path > b { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--text-strong); font-weight: var(--weight-strong); text-overflow: ellipsis; }
+/* It stays at the top while its file goes by; the page's colour behind it keeps the code out of its round corners. */
+:root:not([data-see-through], [data-backdrop], [data-window-backdrop]) .gw-file-diff > .gw-diff-head { position: sticky; z-index: 1; top: 0; background: var(--page); }
+:root:not([data-see-through], [data-backdrop], [data-window-backdrop]) .gw-column .gw-file-diff > .gw-diff-head { background: var(--page-box); }
+.git-win .gw-diff { padding-top: 4px; }
+.git-win:not(.gw-column) .gw-right > .gw-diff { overflow: auto scroll; }
+.git-win .preview-pane .pv-head { box-sizing: border-box; height: var(--bar); min-height: 0; padding: 0 8px; border-radius: var(--bar-radius); background: var(--chip); }
+/* Lines of whole pixels: a bar that starts between two is drawn a pixel short by WebKit. The conflict's boxes measure
+   their own. */
+@supports (line-height: round(up, 1.5em, 1px)) {
+  .git-win .gw-diff .pv-row:not(.mc-pane *) { min-height: round(up, 1.5em, 1px); line-height: round(up, 1.5em, 1px); }
+}
 
 /* ---- The commit message: one line until it's typed in ---- */
 
+.git-win .gw-commitbox { margin: 6px var(--scroll-width) 16px 0; padding: 10px 12px; }
 .git-win .gw-commitbox:not(:focus-within) { border-color: transparent; }
 /* It grows with what's typed; where it can't, its corner is dragged. */
 @supports (field-sizing: content) {
   .git-win .gw-commit-msg { max-height: 40vh; resize: none; field-sizing: content; }
 }
 .git-win .gw-commitbox:has(.gw-commit-msg:placeholder-shown) .btn.primary { border-color: transparent; background: var(--chip); color: var(--muted); }
-.git-win .gw-commitbox:not(:focus-within):has(.gw-commit-msg:placeholder-shown) { flex-direction: row; align-items: center; margin-bottom: 12px; padding: 5px 6px 5px 12px; }
+.git-win .gw-commitbox:not(:focus-within):has(.gw-commit-msg:placeholder-shown) { flex-direction: row; align-items: center; padding: 5px 6px 5px 12px; }
 .git-win .gw-commitbox:not(:focus-within):has(.gw-commit-msg:placeholder-shown) .gw-commit-msg { flex: 1; height: 22px; min-height: 22px; padding-block: 2px; overflow: hidden; resize: none; }
 .git-win .gw-commitbox:not(:focus-within):has(.gw-commit-msg:placeholder-shown) .gw-commit-all { display: none; }
+
+/* ---- The two sides ---- */
+
+.git-win > .cw-main { padding-left: 16px; }
+.git-win .gw-side { width: 376px; }
+/* The gap between them is the grip. */
+.git-win .cw-grip { width: 22px; margin: 0; border-left: 0; }
+.git-win:not(.gw-column) :is(.gw-right, .gw-preview) { margin-top: 4px; }
+
+/* A narrow window: a narrower list (unless it was dragged), one column of files, and the tabs' names alone. */
+@container git-window (max-width: 1240px) {
+  .git-win .gw-side { width: 296px; }
+  .git-win .gw-commit-files { grid-template-columns: minmax(0, 1fr); }
+  .git-win .gw-tabs svg { display: none; }
+}
+@container git-window (max-width: 1060px) {
+  .git-win .gw-side { width: 256px; }
+  .git-win .gw-tabs button { padding: 0 7px; }
+  .gw-find > kbd { display: none; }
+}

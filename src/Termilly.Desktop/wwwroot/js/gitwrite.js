@@ -193,7 +193,7 @@ export const canOpenPullRequest = ctx => !!ctx.github?.available && !!ctx.repo.u
  * @param {{ number: number, url: string, state: string } | null} pr the branch's pull request, if it has one
  */
 export function headActionsHtml(ctx, pr) {
-  if (canPush(ctx.repo)) return `<button class="btn small" data-gw="${WRITE_BUTTON.push}" title="Push this branch">${PUSH_LABEL}${ctx.repo.ahead ? ` ${ctx.repo.ahead}` : ''}</button>`;
+  if (canPush(ctx.repo)) return `<button class="btn small primary" data-gw="${WRITE_BUTTON.push}" title="Push this branch">${PUSH_LABEL}${ctx.repo.ahead ? ` ${ctx.repo.ahead}` : ''}</button>`;
   // gh lists merged and closed ones too: only an open one stands in for Create pull request.
   if (pr?.state.toLowerCase() === PR_OPEN) return `<button class="btn small" data-gw="${WRITE_BUTTON.openPr}" data-url="${escapeHtml(pr.url)}" title="Open it on GitHub">Pull request #${pr.number}</button>`;
   return canOpenPullRequest(ctx) ? `<button class="btn small" data-gw="${WRITE_BUTTON.pr}">${CREATE_PR_LABEL}</button>` : '';

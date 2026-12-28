@@ -78,9 +78,13 @@ step('History shows the checked-out branch, and All branches adds the others wit
   // The merge draws a second lane for the side branch.
   const lanes = await app.eval(t => new Set(t.$$('.gw-graph circle').map(c => c.getAttribute('cx'))).size);
   assert.ok(lanes >= 2, 'a merge shows two lanes');
-  await app.click('[data-history-all]');
+  const list = async (/** @type {string} */ whose) => {
+    await app.click('.gw-scope');
+    await clickText(app, '.context-menu .menu-row', whose);
+  };
+  await list('All branches');
   await until(async () => (await subjects()).includes('Work in progress'), 'wip\'s commit with All branches on');
-  await app.click('[data-history-all]');
+  await list('Current branch');
   await until(async () => !(await subjects()).includes('Work in progress'), 'back to the checked-out branch');
 });
 

@@ -106,7 +106,6 @@
 .gw-lane-7 { color: var(--lane-7); }
 .gw-history-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 10px; border-bottom: 1px solid var(--border); font-size: var(--body-size); }
 .gw-history-bar[hidden] { display: none; }
-.gw-history-bar .gw-all { margin: 0; }
 .gw-history-path { min-width: 0; overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
 .gw-ref { flex: none; max-width: 140px; overflow: hidden; padding: 0 5px; border-radius: 4px; background: var(--hover); color: var(--muted); font-size: var(--detail-size); line-height: 16px; text-overflow: ellipsis; }
 .gw-ref.head { background: color-mix(in srgb, var(--accent) 22%, transparent); color: var(--text-strong); }
@@ -148,7 +147,7 @@
 .gw-image figcaption { color: var(--muted); font-size: var(--body-size); text-align: center; }
 .gw-image figcaption b { color: var(--text); font-weight: var(--weight-strong); }
 .gw-commit-info { flex: none; padding: 12px 14px 10px; border-bottom: 1px solid var(--border); }
-.gw-commit-subject { color: var(--text-strong); font-size: 14px; font-weight: var(--weight-strong); line-height: 1.4; }
+.gw-commit-subject { color: var(--text-strong); font-size: 18px; font-weight: var(--weight-strong); line-height: 1.4; }
 .gw-commit-body { max-height: 140px; margin: 8px 0 0; overflow: auto; color: var(--text); font: var(--weight-text) 12px/1.5 var(--mono); white-space: pre-wrap; }
 .gw-commit-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-top: 8px; color: var(--muted); font-size: var(--body-size); }
 .gw-commit-facts .btn.small { padding: 1px 8px; }

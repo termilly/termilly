@@ -44,13 +44,13 @@ function graphOf(commits) {
 export const isHead = refs => !!refs?.some(r => r === HEAD_REF || r.startsWith(HEAD_PREFIX));
 
 /**
- * Branch and tag chips on a commit: HEAD's branch first and marked.
+ * Branch and tag chips on a commit: HEAD first and marked; its branch's name is in the title bar already.
  * @param {string[] | null | undefined} refs
  */
 export function refChips(refs) {
   if (!refs?.length) return '';
   return refs.map(r => {
-    if (r.startsWith(HEAD_PREFIX)) return `<span class="gw-ref head" title="The checked-out branch">${escapeHtml(r.slice(HEAD_PREFIX.length))}</span>`;
+    if (r.startsWith(HEAD_PREFIX)) return `<span class="gw-ref head" title="The checked-out branch, ${escapeHtml(r.slice(HEAD_PREFIX.length))}">${HEAD_REF}</span>`;
     if (r === HEAD_REF) return '<span class="gw-ref head">HEAD</span>';
     if (r.startsWith('tag: ')) return `<span class="gw-ref is-tag">${escapeHtml(r.slice(5))}</span>`;
     if (r.startsWith('remote: ')) return `<span class="gw-ref remote">${escapeHtml(r.slice(8))}</span>`;
@@ -77,10 +77,15 @@ export function historyRowHtml(commits, at, i, selected, extra = '') {
     + `<span class="gw-commit-meta"><span class="gw-hash">${escapeHtml(c.short)}</span><span>${escapeHtml(c.author)}</span><span>${ago(c.date)}</span></span></span></div>`;
 }
 
-/** What History's bar says: the switch for every branch, and the path whose history it shows, with a way back. */
-export function historyBarHtml() {
-  const path = history.path
-    ? `<span class="gw-history-path" title="${escapeHtml(history.path)}">History of ${escapeHtml(history.path)}</span><button class="link-btn" data-history-whole>Whole repository</button>`
-    : '';
-  return `<label class="dialog-check gw-all"><input type="checkbox" data-history-all${history.all ? ' checked' : ''}> All branches</label>${path}`;
-}
+/** Which commits History lists: what its button's menu says (js/gitloaders.js), and its value of `all`. */
+export const HISTORY_SCOPES = Object.freeze([
+  Object.freeze({ label: 'Current branch', all: false }),
+  Object.freeze({ label: 'All branches', all: true }),
+]);
+/** The choice made. */
+export const historyScope = () => /** @type {typeof HISTORY_SCOPES[number]} */ (HISTORY_SCOPES.find(s => s.all === history.all));
+
+/** What History's bar says, when it's one path's history: which one, and the way back. */
+export const historyBarHtml = () => (history.path
+  ? `<span class="gw-history-path" title="${escapeHtml(history.path)}">History of ${escapeHtml(history.path)}</span><button class="link-btn" data-history-whole>Whole repository</button>`
+  : '');

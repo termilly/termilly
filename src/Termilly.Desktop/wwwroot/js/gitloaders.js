@@ -6,7 +6,10 @@
 import { PAGE } from './protocol.js';
 import { escapeHtml } from './ui.js';
 import { targetOf } from './dom.js';
-import { history } from './githistory.js';
+import { history, HISTORY_SCOPES } from './githistory.js';
+import { showMenu, closeAll } from './popups.js';
+import { searching } from './gitsearch.js';
+import { endSearch } from './gitsearchui.js';
 import { ISSUE_ITEM, issues, loadIssues, cantLoadIssues, issueBarHtml, issuePagerHtml, stateClicked, pageClicked, pickedIssues, clearPickedIssues, ISSUE_ACT } from './gitissues.js';
 import { openImplementIssues } from './implementwindow.js';
 import { addRowsToTodo } from './gitissuetodo.js';
@@ -17,7 +20,7 @@ import { WORKTREE_ITEM, worktreeClicked } from './gitcleanup.js';
 import { openPrune } from './gitprune.js';
 import { gw, ui, ask, repoNow, GIT_TAB } from './gitwindowstate.js';
 import { drawBranch } from './gitworktrees.js';
-import { els, isOpen, showNothing } from './gitwindowparts.js';
+import { els, isOpen, showNothing, MENU_LOOK } from './gitwindowparts.js';
 import { issueContext, localContext } from './gitcontexts.js';
 import { renderList, openItem, selectFirst, reopen } from './gitlist.js';
 
@@ -25,7 +28,7 @@ import { renderList, openItem, selectFirst, reopen } from './gitlist.js';
 const HISTORY_PAGE = 100;
 /** How near the side list's end (in pixels) History's scroll gets before its next page loads. */
 const LOAD_MORE_PX = 200;
-const { listEl, rightEl, historyBarEl, issueBarEl, issuePagerEl } = els;
+const { listEl, rightEl, historyBarEl, historyScopeEl, issueBarEl, issuePagerEl } = els;
 
 /** History's next page; the first one opens its newest commit. */
 export async function loadHistory() {
@@ -66,11 +69,17 @@ export function showPathHistory(path) {
   reloadHistory();
 }
 
-historyBarEl.addEventListener('change', e => {
-  const box = /** @type {HTMLInputElement} */ (e.target);
-  if (!box.matches('[data-history-all]')) return;
-  history.all = box.checked;
+/** Which commits History lists. @param {boolean} all every branch's */
+function showCommitsOf(all) {
+  if (searching()) endSearch(); // its rows aren't History's
+  else if (all === history.all) return;
+  history.all = all;
   reloadHistory();
+}
+
+historyScopeEl.addEventListener('click', () => {
+  if (historyScopeEl.classList.contains('open')) return closeAll();
+  showMenu(HISTORY_SCOPES.map(({ label, all }) => ({ label, picked: all === history.all, action: () => showCommitsOf(all) })), historyScopeEl, MENU_LOOK);
 });
 
 historyBarEl.addEventListener('click', e => {

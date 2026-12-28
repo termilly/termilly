@@ -13,13 +13,13 @@ import { CONFLICT, ITEM } from './gitsearch.js';
 import { hostPreview } from './gitagent.js';
 import { gw, ui, GIT_TAB, hasLocalHistory } from './gitwindowstate.js';
 import { showMenu, SEPARATOR } from './popups.js';
-import { menuButtonHtml, wireTitleMenu } from './titlepins.js';
+import { menuButtonHtml, wireTitleMenu, MENU_BUTTON } from './titlepins.js';
 import { wireDragOut, dockDrop, systemDrag } from './panes.js';
 import { isDetached } from './windows.js';
 import { lentTool, openOut } from './workspacetools.js';
 import { placeEntries, sendByDrag, wireWidth, WIDTH_HTML } from './workspacetoolmenu.js';
 import { TOOL } from './workspacetoolrules.js';
-import { wireSplit } from './gitsplit.js';
+import { PULL_ICON } from './gitpulls.js';
 
 export const CHEVRON = '<svg viewBox="0 0 12 12"><path d="M4.5 3L7.5 6 4.5 9"/></svg>';
 const REFRESH = '<svg viewBox="0 0 16 16"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3"/></svg>';
@@ -47,11 +47,32 @@ const GRIP = '.cw-grip';
 /** How narrow and how wide the file list can be dragged. */
 const SIDE_MIN_PX = 240;
 const SIDE_MAX_PX = 720;
-/** What the search box says it looks through: a repository, or (outside one) only Claude's changes, or issues. */
-export const SEARCH_REPO = 'Search changes, commits, code, branches and tags';
+/** What the search box says it looks through outside a repository: only Claude's changes. */
 export const SEARCH_AGENT = 'Search the files Claude changed';
-export const SEARCH_ISSUES = 'Search issues on GitHub';
-export const SEARCH_PULLS = 'Search pull requests on GitHub';
+const SEARCH_REPO = 'Search changes, commits, code, branches and tags';
+/** And on each tab in a repository: what's looked for there first (its tooltip has the rest). @type {Readonly<Record<string, string>>} */
+export const SEARCH_ON_TAB = Object.freeze({
+  [GIT_TAB.agent]: SEARCH_REPO, [GIT_TAB.changes]: 'Search changes', [GIT_TAB.history]: 'Search history', [GIT_TAB.branches]: 'Search branches',
+  [GIT_TAB.local]: SEARCH_REPO, [GIT_TAB.issues]: 'Search issues on GitHub', [GIT_TAB.pulls]: 'Search pull requests on GitHub',
+});
+/** Lines that get shorter: which commits History lists. */
+const SCOPE_ICON = '<svg viewBox="0 0 16 16"><path d="M2 4.5h12M4 8.5h8M6 12.5h4"/></svg>';
+
+/** The tabs, in their order: each one's icon, name and tooltip; those with away show only where they have something. */
+const TABS = [
+  { tab: GIT_TAB.agent, icon: ICONS.agents, name: AGENT_TITLE, title: 'The files Claude changed in this terminal', away: true },
+  { tab: GIT_TAB.changes, icon: ICONS.file, name: 'Changes' },
+  { tab: GIT_TAB.history, icon: ICONS.clock, name: 'History' },
+  { tab: GIT_TAB.branches, icon: ICONS.git, name: 'Branches' },
+  { tab: GIT_TAB.local, icon: ICONS.history, name: LOCAL_LABEL, title: 'Uncommitted work kept before it could be lost, and branch backups', away: true },
+  { tab: GIT_TAB.issues, icon: ICONS.issue, name: 'Issues', title: 'The repository’s issues on GitHub', away: true },
+  { tab: GIT_TAB.pulls, icon: PULL_ICON, name: 'Pull requests', title: 'The repository’s pull requests on GitHub', away: true },
+];
+const tabHtml = (/** @type {typeof TABS[number]} */ { tab, icon, name, title, away }) =>
+  `<button data-gw-tab="${tab}" role="tab"${title ? ` title="${title}"` : ''}${away ? ' hidden' : ''}>${icon}<span>${name}</span><i class="gw-tab-count"></i></button>`;
+
+/** The window's menus stand over it, also where it's over the main window (css/menus.css). */
+export const MENU_LOOK = Object.freeze({ className: 'git-menu' });
 
 export const layer = document.createElement('div');
 layer.className = 'modal-layer settings-layer changes-layer git-layer';
@@ -70,24 +91,15 @@ layer.innerHTML = `
       <button class="pane-btn gw-refresh" data-gw="${HEAD_BUTTON.refresh}" title="Refresh (F5)">${REFRESH}</button>
       <button class="set-close" data-gw="${HEAD_BUTTON.close}" title="Close (Esc)">${ICONS.closeWindow}</button>
     </div>
+    <div class="gw-tabbar"><span class="gw-tabs" role="tablist">${TABS.map(tabHtml).join('')}</span></div>
     <div class="gw-merge-bar" hidden></div>
     <div class="cw-main">
       <div class="cw-side gw-side">
-        <div class="gw-tabbar">
-          <span class="seg gw-tabs" role="tablist">
-            <button data-gw-tab="${GIT_TAB.agent}" role="tab" title="The files Claude changed in this terminal" hidden>${AGENT_TITLE}</button>
-            <button data-gw-tab="${GIT_TAB.changes}" role="tab">Changes</button>
-            <button data-gw-tab="${GIT_TAB.history}" role="tab">History</button>
-            <button data-gw-tab="${GIT_TAB.branches}" role="tab">Branches</button>
-            <button data-gw-tab="${GIT_TAB.local}" role="tab" title="Uncommitted work kept before it could be lost, and branch backups" hidden>${LOCAL_LABEL}</button>
-            <button data-gw-tab="${GIT_TAB.issues}" role="tab" title="The repository's issues on GitHub" hidden>Issues</button>
-            <button data-gw-tab="${GIT_TAB.pulls}" role="tab" title="The repository’s pull requests on GitHub" hidden>Pull requests</button>
-          </span>
-        </div>
-        <div class="cw-filter gw-search">
-          <input class="field" placeholder="${SEARCH_REPO}" aria-label="Search the repository"
+        <div class="gw-search">
+          <label class="gw-find">${ICONS.search}<input aria-label="Search the repository"
             title="Finds text in the files Claude changed here, changed files, commit messages, hashes and authors, the lines commits changed, and branch and tag names (Ctrl+F)"
-            spellcheck="false" autocomplete="off">
+            spellcheck="false" autocomplete="off"><kbd aria-hidden="true">Ctrl+F</kbd></label>
+          <button class="gw-scope" aria-haspopup="menu" hidden>${SCOPE_ICON}</button>
         </div>
         <div class="pal-filters gw-filters" hidden></div>
         <div class="gw-issue-bar" hidden></div>
@@ -105,7 +117,8 @@ document.body.append(layer);
 
 const box = find(layer, '.git-win');
 // Its title bar starts with its toolbar button's icon, as the other windows of their own do.
-find(box, '.gw-icon').innerHTML = /** @type {Element} */ (byId(GIT_BUTTON_ID).firstElementChild).outerHTML;
+const iconEl = find(box, '.gw-icon');
+iconEl.innerHTML = /** @type {Element} */ (byId(GIT_BUTTON_ID).firstElementChild).outerHTML;
 
 /** The elements the window's parts draw into. */
 export const els = Object.freeze({
@@ -122,29 +135,31 @@ export const els = Object.freeze({
   issueBarEl: find(layer, '.gw-issue-bar'),
   issuePagerEl: find(layer, '.gw-issue-pager'),
   historyBarEl: find(layer, '.gw-history-bar'),
+  historyScopeEl: find(layer, '.gw-scope'),
   commitBoxEl: find(layer, '.gw-commitbox'),
   mergeBarEl: find(layer, '.gw-merge-bar'),
 });
 
 resizeByGrip(find(box, GRIP), els.sideEl, SIDE_MIN_PX, SIDE_MAX_PX);
-wireSplit(box, els.rightEl);
 onTitlePress(/** @type {HTMLElement} */ (box.firstElementChild), box);
 
 /** Git as it goes to a workspace: that workspace's repository, on the worktree shown if it's one of its own (gitwindow.js forWorkspace). */
 const sent = () => ({ kind: TOOL.git, ...(gw.repo && !gw.server ? { folder: gw.repo.root } : {}) });
 const toWorkspace = sendByDrag(TOOL.git, sent);
 const TITLE = '#gw-title';
+/** What drags the window onto a workspace, where the title bar itself moves it (Linux). */
+const HANDLE = `${TITLE}, .gw-branch`;
 const head = /** @type {HTMLElement} */ (box.firstElementChild);
 /** The window's menu: Local history, and its place in a workspace. @returns {import('./popups.js').MenuEntry[]} */
 export const gitMenu = () => [
   ...(hasLocalHistory() ? /** @type {import('./popups.js').MenuEntry[]} */ ([{ id: 'localHistory', label: LOCAL_LABEL, icon: ICONS.history, action: () => void ui.switchTab(GIT_TAB.local) }, SEPARATOR]) : []),
   ...placeEntries(TOOL.git, sent),
 ];
-wireTitleMenu(head, TITLE, at => showMenu(gitMenu(), at));
+wireTitleMenu(head, TITLE, at => showMenu(gitMenu(), at, MENU_LOOK));
 wireWidth(head, TOOL.git);
 // On a workspace's page its title bar is dragged as a panel's: onto another workspace, or out into a window of its own.
 wireDragOut(head, box, {
-  name: GIT_TITLE, icon: /** @type {Element} */ (byId(GIT_BUTTON_ID).firstElementChild).outerHTML, handle: TITLE,
+  name: GIT_TITLE, icon: /** @type {Element} */ (byId(GIT_BUTTON_ID).firstElementChild).outerHTML, handle: HANDLE,
   detach: () => {
     const at = lentTool(TOOL.git);
     if (at) openOut(at.ws, at.tool);
@@ -153,6 +168,28 @@ wireDragOut(head, box, {
   isDetached: () => isDetached(WINDOW_KEY), side: () => '', dockAt: toWorkspace.at, dockTo: toWorkspace.to,
   still: () => !frame.isLent() && !isDetached(WINDOW_KEY),
 });
+
+/**
+ * A window's title bar starts with the tabs, and its menu and branch stand by its buttons: the repository's name is in the
+ * branch's tooltip. On a workspace's page the bar names the page and drags it, and the tabs stand under it.
+ * @param {boolean} onPage
+ */
+export function placeTabs(onPage) {
+  const part = (/** @type {string} */ selector) => find(box, selector);
+  const tabs = part('.gw-tabbar'), spacer = part('.set-head > .spacer'), refresh = part('.gw-refresh'), names = part('.gw-names');
+  find(names, MENU_BUTTON).innerHTML = onPage ? ICONS.caret : ICONS.more;
+  if (onPage) {
+    iconEl.after(names, spacer, els.actionsEl);
+    part('.set-close').before(refresh);
+    els.mergeBarEl.before(tabs);
+  } else {
+    iconEl.after(tabs, spacer, refresh, names, els.actionsEl);
+  }
+}
+placeTabs(false);
+
+/** How many of something a tab has, after its name. @param {string} tab @param {number} n */
+export const showTabCount = (tab, n) => { find(box, `[data-gw-tab="${tab}"] .gw-tab-count`).textContent = n ? ` ${n}` : ''; };
 
 /** What the list shows under the row picked, on a page as narrow as a chat: what's on the right of the window. */
 const COLUMN = 'gw-column';
@@ -193,13 +230,13 @@ export const frame = ownWindow({
   },
   onGone: () => ui.closed(),
   onDragged: dockDrop(toWorkspace.at, toWorkspace.to),
-  dragHandle: systemDrag ? TITLE : undefined,
+  dragHandle: systemDrag ? HANDLE : undefined,
 });
 export const isOpen = frame.isOpen;
 
 /**
- * What the title bar says: the repository's name (after Git on a workspace's page), or what it shows without
- * one; the window's own title (the taskbar's) starts with it.
+ * What a workspace's page says after Git: the repository's name, or what it shows without one; the window's own title
+ * (the taskbar's) starts with it.
  * @param {string} text
  */
 export function showTitle(text) {

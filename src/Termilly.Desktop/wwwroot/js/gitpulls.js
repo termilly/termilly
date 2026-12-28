@@ -33,7 +33,7 @@ const FILTERS = [
 ];
 /** GitHub's icons for a pull request and a merged one, and a check's three, drawn on the pixel grid at 16 px. */
 const svg = (/** @type {string} */ body) => `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
-const PULL_ICON = svg('<circle cx="4" cy="3.5" r="1.5"/><circle cx="4" cy="12.5" r="1.5"/><circle cx="12" cy="12.5" r="1.5"/><path d="M4 5v6M12 11V6.5a2 2 0 0 0-2-2H7.5M9.5 2.5l-2 2 2 2"/>');
+export const PULL_ICON = svg('<circle cx="4" cy="3.5" r="1.5"/><circle cx="4" cy="12.5" r="1.5"/><circle cx="12" cy="12.5" r="1.5"/><path d="M4 5v6M12 11V6.5a2 2 0 0 0-2-2H7.5M9.5 2.5l-2 2 2 2"/>');
 const MERGED_ICON = svg('<circle cx="4" cy="3.5" r="1.5"/><circle cx="4" cy="12.5" r="1.5"/><circle cx="12" cy="8.5" r="1.5"/><path d="M4 5v6M4 5c0 2.5 2 3.5 6.5 3.5"/>');
 /** @type {Readonly<Record<string, string>>} */
 const CHECK_ICON = Object.freeze({

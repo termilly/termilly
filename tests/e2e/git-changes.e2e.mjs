@@ -50,7 +50,8 @@ after(async () => {
 
 step('the Git button opens the Git window in a window of its own, on the repository', async () => {
   await openGit(app);
-  await app.waitFor('.git-win .gw-repo', { text: path.basename(repo.path) });
+  await app.waitFor('.git-win .gw-branch-name');
+  assert.ok((await app.eval(t => t.$('.git-win .gw-branch').title)).includes(path.basename(repo.path)), 'the branch says its repository on hover');
   const own = await app.eval(t => t.$('.git-win').ownerDocument !== t.$('.xterm').ownerDocument);
   assert.equal(own, true, 'the Git window should be in its own window');
 });

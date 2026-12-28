@@ -18,9 +18,9 @@ import { closeAll } from './popups.js';
 import { escapeHtml } from './ui.js';
 import { remoteGit } from './remotehost.js';
 import { DIFF_SCROLL } from './diffrows.js';
-import { FILE_DIFFS } from './gitcommitdiffs.js';
+import { COMMIT_PAGE } from './gitcommitdiffs.js';
 import { byId, find } from './dom.js';
-import { history, historyBarHtml } from './githistory.js';
+import { history, historyBarHtml, historyScope } from './githistory.js';
 import { resetLocal } from './gitlocal.js';
 import { checks, loadChecks, resetChecks } from './gitchecks.js';
 import { ITEM, found, searching, clearSearch, runSearch } from './gitsearch.js';
@@ -39,7 +39,7 @@ import { TOOL, toolsOf } from './workspacetoolrules.js';
 import { registerWindow, WINDOW } from './windowlist.js';
 import { gw, ui, ask, repoNow, changeCount, isTabShown, GIT_TAB } from './gitwindowstate.js';
 import {
-  els, frame, isOpen, showInColumn, showTitle, useRight, showNothing, onGitHub, GIT_TITLE, AGENT_TITLE, GIT_BUTTON_ID, SEARCH_REPO, SEARCH_AGENT, SEARCH_ISSUES, SEARCH_PULLS,
+  els, frame, isOpen, placeTabs, showTabCount, showInColumn, showTitle, useRight, showNothing, onGitHub, GIT_TITLE, AGENT_TITLE, GIT_BUTTON_ID, SEARCH_AGENT, SEARCH_ON_TAB,
 } from './gitwindowparts.js';
 import { writeContext } from './gitcontexts.js';
 import { showFile } from './gitdiffview.js';
@@ -64,13 +64,15 @@ export { GIT_BUTTON_ID } from './gitwindowparts.js';
 
 /** The Branches tab's bar: tidying branches up. */
 const PRUNE_BUTTON = '<button class="btn small" data-prune title="Delete branches whose work is done, with Undo">Clean up branches</button>';
+/** On History's choice of commits while it lists every branch's (css/gitlook.css). */
+const ALL_BRANCHES = 'all-branches';
 /** How long after a command ends (or the window comes back) the working tree is read again. */
 const REFRESH_DELAY = 600;
 /** What the side list is called, by tab, for screen readers. */
 const LIST_LABEL = Object.freeze({ agent: 'Files Claude changed', changes: 'Changed files', history: 'Commits', branches: 'Branches', local: 'Local history', issues: 'Issues', pulls: 'Pull requests' });
 /** The tabs whose lists come from GitHub: their search box and their bar are the list's own. @param {string} tab */
 const fromGitHub = tab => tab === GIT_TAB.issues || tab === GIT_TAB.pulls;
-const { box, repoEl, searchEl, listEl, rightEl, actionsEl, issueBarEl, issuePagerEl, historyBarEl, commitBoxEl } = els;
+const { box, repoEl, searchEl, listEl, rightEl, actionsEl, issueBarEl, issuePagerEl, historyBarEl, historyScopeEl, commitBoxEl } = els;
 
 /**
  * Asks, beside git and without holding it up, whether the repository is on GitHub (once a window opening) and
@@ -259,6 +261,7 @@ registerTool(TOOL.git, {
   // The worktree shown, where the workspace is in the same repository; else that workspace's own.
   forWorkspace: (tool, ws) => (tool.folder && isWorktreeShown(tool.folder) && isWorktreeShown(repoOf(ws.cwd)?.root ?? ws.cwd) ? toolOn(ws, tool.folder) : { kind: TOOL.git }),
   lend(place, ws, tool) {
+    placeTabs(true);
     frame.lend(place);
     showInColumn(!isWide(TOOL.git));
     if (gw.repo && onPage?.ws === ws.id && onPage.cwd === folderOf(ws, tool)) return void refresh();
@@ -266,6 +269,7 @@ registerTool(TOOL.git, {
   },
   giveBack() {
     showInColumn(false);
+    placeTabs(false);
     frame.giveBack();
   },
   resized: () => showInColumn(!isWide(TOOL.git)),
@@ -280,7 +284,7 @@ registerTool(TOOL.git, {
     void openGitWindow(folderOf(ws, tool));
     return true;
   },
-  scrollers: () => [listEl, ...rightEl.querySelectorAll(`${DIFF_SCROLL}, ${FILE_DIFFS}`)],
+  scrollers: () => [listEl, ...rightEl.querySelectorAll(`${DIFF_SCROLL}, ${COMMIT_PAGE}`)],
 });
 
 registerWindow(WINDOW.git, {
@@ -431,8 +435,7 @@ function renderHead() {
   showTitle(repo.name);
   repoEl.title = repo.root;
   drawBranch(repo);
-  const n = changeCount();
-  find(box, `[data-gw-tab="${GIT_TAB.changes}"]`).textContent = n ? `Changes ${n}` : 'Changes';
+  showTabCount(GIT_TAB.changes, changeCount());
   const ctx = writeContext();
   actionsEl.innerHTML = ctx ? headActionsHtml(ctx, gw.pullRequest) : '';
 }
@@ -452,17 +455,26 @@ function renderTabs() {
   // Issues and Pull requests only where gh can reach the repository's GitHub.
   for (const own of [GIT_TAB.issues, GIT_TAB.pulls]) find(box, `[data-gw-tab="${own}"]`).hidden = !onGitHub();
   find(box, `[data-gw-tab="${GIT_TAB.local}"]`).hidden = !isTabShown(GIT_TAB.local);
-  const n = agentCount();
-  find(box, `[data-gw-tab="${GIT_TAB.agent}"]`).textContent = n ? `${AGENT_TITLE} ${n}` : AGENT_TITLE;
-  searchEl.placeholder = tab === GIT_TAB.issues ? SEARCH_ISSUES : tab === GIT_TAB.pulls ? SEARCH_PULLS : repo || !agent.tab ? SEARCH_REPO : SEARCH_AGENT;
+  showTabCount(GIT_TAB.agent, agentCount());
+  searchEl.placeholder = repo || !agent.tab ? SEARCH_ON_TAB[tab] : SEARCH_AGENT;
   listEl.setAttribute('aria-label', /** @type {Record<string, string>} */ (LIST_LABEL)[tab]);
   issueBarEl.hidden = !fromGitHub(tab);
   issuePagerEl.hidden = !fromGitHub(tab);
-  // History's switches, and Branches' Clean up (its backups are kept on this computer only).
-  historyBarEl.hidden = searching() || !(tab === GIT_TAB.history || (tab === GIT_TAB.branches && !gw.server));
-  if (!historyBarEl.hidden) historyBarEl.innerHTML = tab === GIT_TAB.history ? historyBarHtml() : PRUNE_BUTTON;
+  showHistoryTools();
   showCommitBox();
   showMergeBar();
+}
+
+/** History's choice of commits beside the search, and under it the path it's of; or Branches' Clean up (its backups are kept on this computer only). */
+function showHistoryTools() {
+  const { tab } = gw, { label, all } = historyScope();
+  historyScopeEl.hidden = tab !== GIT_TAB.history;
+  historyScopeEl.classList.toggle(ALL_BRANCHES, all);
+  historyScopeEl.title = label;
+  historyScopeEl.setAttribute('aria-label', `Commits of: ${label}`);
+  const bar = searching() ? '' : tab === GIT_TAB.history ? historyBarHtml() : tab === GIT_TAB.branches && !gw.server ? PRUNE_BUTTON : '';
+  historyBarEl.innerHTML = bar;
+  historyBarEl.hidden = !bar;
 }
 
 /**

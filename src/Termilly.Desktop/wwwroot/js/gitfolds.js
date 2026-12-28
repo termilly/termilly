@@ -1,6 +1,6 @@
 // @ts-check
-// Which sections of the Git window's Changes are folded (Staged, Changes, Untracked, Conflicts): the same in every
-// repository, and kept over a restart.
+// Which sections of the Git window's Changes are folded (Staged, Changes, Untracked, Conflicts), and whether a
+// commit's list of files is: the same in every repository, and kept over a restart.
 
 import { state, GROUPS } from './store.js';
 import { saveSoon } from './preferences.js';

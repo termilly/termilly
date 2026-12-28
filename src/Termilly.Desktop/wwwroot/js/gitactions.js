@@ -14,7 +14,7 @@ import { undoDiscard } from './gitsafety.js';
 import { toastHere, TOAST, UNDO } from './toasts.js';
 import { UNSTAGE_LABEL } from './gitstage.js';
 import { gw, ui, ask, askHere, repoNow } from './gitwindowstate.js';
-import { els, ROW, SIDE, showGitError, onDetail } from './gitwindowparts.js';
+import { els, ROW, SIDE, showGitError, onDetail, MENU_LOOK } from './gitwindowparts.js';
 import { switchLabel } from './gitdetails.js';
 import { openItem } from './gitlist.js';
 import { showPathHistory } from './gitloaders.js';
@@ -26,9 +26,6 @@ import { openImplementIssues } from './implementwindow.js';
 import { addRowsToTodo } from './gitissuetodo.js';
 import { issueMenuItems } from './teamstartentry.js';
 import { send } from './host.js';
-
-/** What the Git window's right-click menus look like. */
-const MENU_LOOK = { className: 'git-menu' };
 
 /** @typedef {import('./gitwindowstate.js').FileItem} FileItem */
 /** @typedef {import('./gitwindowstate.js').Branch} Branch */

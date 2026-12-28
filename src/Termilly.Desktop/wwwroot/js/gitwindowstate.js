@@ -55,9 +55,10 @@ import { request } from './host.js';
  */
 /**
  * The diff shown: what was asked, the answer, the folds opened, and where it's drawn; for a search's hit, the whole
- * file (to show a line that didn't change) and what it found marked; its rows, when parts of it can be staged.
+ * file (to show a line that didn't change) and what it found marked; whether it's folded under its bar; its rows, when
+ * parts of it can be staged.
  * @typedef {{ request: import('./protocol.js').Page_gitviewDiff, data: GitDiff, expanded: Set<string>,
- *   target: Element, label: string | null, find: Find | null, rows?: import('./diffrows.js').DiffRow[] | null }} DiffState
+ *   target: Element, label: string | null, find: Find | null, folded?: boolean, rows?: import('./diffrows.js').DiffRow[] | null }} DiffState
  */
 /**
  * A search's hit in a diff: the line to show (the file's, 0 for the first match), and whether the whole file shows.

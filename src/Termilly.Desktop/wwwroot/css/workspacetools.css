@@ -66,24 +66,23 @@ body .tool-over > .tool-pane.pane::after { content: none; }
 
 /* ---- Git ---- */
 
-.tool-pane .gw-tabbar { padding-inline: var(--tool-side); }
-:root:not([data-see-through], [data-backdrop]) .tool-pane .gw-tabbar { position: sticky; z-index: 1; top: 0; background: var(--page); }
-.tool-pane .gw-commit-info { padding-top: 10px; }
-.tool-pane .gh-issue-head { padding-top: 8px; }
-.tool-pane .gw-commitbox { margin: 6px 14px 16px; padding: 10px 12px; }
+.tool-pane > .git-win > .gw-tabbar { padding: 4px var(--tool-side); }
+.tool-pane .git-win:not(.gw-column) > .cw-main { padding-left: var(--tool-side); }
 .tool-pane .gw-merge-bar { margin: 0 var(--tool-side) 8px; }
-.tool-pane .gw-pick-bar { margin-bottom: 6px; }
 /* A low tile scrolls as a whole rather than squeezing the list away under the message. */
 .tool-pane .cw-side { overflow-y: auto; }
 .tool-pane .gw-list { flex-basis: auto; min-height: 90px; }
 .tool-pane .gw-commitbox { flex: none; }
-/* In a column the list goes the page's whole width, its rows in the middle, and what's picked stands under its row. */
+/* In a column the list goes the page's whole width, its rows in the middle, and what's picked stands under its row. Its
+   scrollbar is at the page's edge. */
+.tool-pane .gw-column > .cw-main { padding-left: 0; }
 .gw-column .cw-side { flex: 1; width: 100% !important; min-width: 0; }
 .gw-column .cw-grip { display: none; }
-.gw-column .gw-search, .gw-column .gw-filters, .gw-column .gw-issue-bar, .gw-column .gw-history-bar, .gw-column .gw-issue-pager { padding-inline: var(--tool-side); }
-.gw-column .gw-list { padding-inline: calc(var(--tool-side) - 8px); }
-.gw-column .gw-commitbox { margin-inline: var(--tool-side); }
-.gw-column .gw-right { display: block; margin: 4px 0 10px; overflow: hidden; overflow: clip; border-radius: 8px; background: var(--page-box); }
+.tool-pane .gw-column :is(.gw-search, .gw-filters, .gw-issue-bar, .gw-history-bar, .gw-issue-pager) { padding-inline: var(--tool-side); }
+.tool-pane .gw-column .gw-list { padding-inline: var(--tool-side) calc(var(--tool-side) - var(--scroll-width)); }
+.tool-pane .gw-column .gw-commitbox { margin-inline: var(--tool-side); }
+.gw-column .gw-commit-page { padding: 8px 0 0; overflow: visible; }
+.tool-pane .gw-column .gw-right { display: block; padding: 0; margin: 4px 0 10px; overflow: hidden; overflow: clip; border-radius: 8px; background: var(--page-box); }
 .gw-column .gw-right:is([hidden], .folded, .row-away, :empty) { display: none; }
 /* The merge conflict resolver's panes scroll on their own: they need a height. */
 .gw-column .gw-right:has(.mc-pane) { display: flex; height: 70vh; }
