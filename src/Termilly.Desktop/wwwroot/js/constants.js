@@ -799,6 +799,7 @@ export const QUIT_ANSWER = Object.freeze({
 /** C#: DetachedWindowNames (Messaging/Window.cs). */
 export const DETACHED_WINDOW = Object.freeze({
   namePrefix: 'termilly-',
+  menus: 'termilly-menus',
 });
 
 /** C#: UpdateStates (UpdateInstall.cs). */

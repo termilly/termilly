@@ -136,6 +136,9 @@ internal sealed class DetachedWindow : Window
             Math.Max(0, ActualWidth - (2 * FrameWidth)), Math.Max(0, ActualHeight - (2 * FrameWidth))));
     }
 
+    /// <summary>What it shows, for a menu placed over it (MenuWindow).</summary>
+    public WebView2 Page => _web;
+
     /// <summary>The whole app's size (Settings' zoom; 1 is as designed), as the main window's.</summary>
     public void Zoom(double factor) => _web.ZoomFactor = factor;
 

@@ -81,6 +81,17 @@ internal abstract class PhotinoPlatform(Action<string> send, string? startFolder
     {
     }
 
+    /// <summary>No window of their own for menus yet: one too tall for its window scrolls in it.</summary>
+    public ScreenRoom? MakeMenuRoom(string? over) => null;
+
+    public void ShapeMenus(IReadOnlyList<MenuArea> areas)
+    {
+    }
+
+    public void HideMenus()
+    {
+    }
+
     /// <summary>
     /// A picture of the page for a terminal dragged out (WebKitGTK's snapshot, PageSnapshot); none on macOS yet, where
     /// it shows its outline alone.

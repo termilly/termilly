@@ -49,6 +49,12 @@ public partial class MainWindow
             return;
         }
         using var deferral = e.GetDeferral();
+        if (e.Name == DetachedWindowNames.Menus)
+        {
+            e.NewWindow = await OpenMenusAsync();
+            e.Handled = true;
+            return;
+        }
         var window = new DetachedWindow(e.Name, _theme.Palette, Settings.Background, e.WindowFeatures);
         _detached.Add(window);
         window.Closed += (_, _) => _detached.Remove(window);

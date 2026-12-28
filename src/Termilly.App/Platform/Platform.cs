@@ -51,6 +51,17 @@ internal interface IAppWindow
     /// </summary>
     void ShowDragPicture(FromPage.DragPicture picture);
 
+    /// <summary>
+    /// The menus' window, still out of sight, over the whole screen <paramref name="over"/> is on (a detached window's
+    /// name, else the main one). Null where the system has none (Linux and macOS for now: there a menu stays in its window).
+    /// </summary>
+    ScreenRoom? MakeMenuRoom(string? over);
+
+    /// <summary>Shows the menus' window where its menus are, and nothing around them.</summary>
+    void ShapeMenus(IReadOnlyList<MenuArea> areas);
+
+    void HideMenus();
+
     /// <summary>What the menu bar's items can do now (macOS; nothing where the window has no menu bar).</summary>
     void ShowMenuState(FromPage.MenuState state);
 }

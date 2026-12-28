@@ -132,6 +132,22 @@ internal static class WindowPlacement
     }
 
     /// <summary>
+    /// Puts <paramref name="window"/> over the work area of the monitor <paramref name="over"/> is on, without activating
+    /// it. Answers that area and its scale.
+    /// </summary>
+    public static (Int32Rect Work, double Scale) CoverScreenOf(Window window, Window over)
+    {
+        var (work, scale) = Monitor(MonitorFromWindow(new WindowInteropHelper(over).Handle, MONITOR_DEFAULTTONEAREST));
+        var hwnd = new WindowInteropHelper(window).Handle;
+        // Twice: moved to a monitor with another scale, Windows resizes it for that, though the place was in its pixels.
+        for (var i = 0; i < 2; i++)
+        {
+            SetWindowPos(hwnd, IntPtr.Zero, work.X, work.Y, work.Width, work.Height, SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+        return (work, scale);
+    }
+
+    /// <summary>
     /// A place <paramref name="by"/> taller within the work area, both in screen pixels (WindowGrowth): its top stays,
     /// unless the bottom would pass the work area's.
     /// </summary>
@@ -273,6 +289,9 @@ internal static class WindowPlacement
 
     [DllImport("user32.dll")]
     private static extern IntPtr MonitorFromRect(ref RECT rect, int flags);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr MonitorFromWindow(IntPtr hwnd, int flags);
 
     [DllImport("user32.dll")]
     private static extern IntPtr MonitorFromPoint(POINT point, int flags);

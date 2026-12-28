@@ -118,6 +118,7 @@ public partial class MainWindow : Window
             window.Recolor(_theme.Palette, Settings.Background);
             window.Zoom(Zoom);
         }
+        _menus?.Zoom(Zoom);
         UpdateGlobalHotkeys();
     }
 
@@ -262,7 +263,7 @@ public partial class MainWindow : Window
     }
 
     private void PostWindowState() => _channel.Post(new ToPage.WindowState(
-        WindowState == WindowState.Maximized, WindowState == WindowState.Minimized, IsActive && WindowState != WindowState.Minimized));
+        WindowState == WindowState.Maximized, WindowState == WindowState.Minimized, (IsActive || _menus?.IsActiveOver(this) == true) && WindowState != WindowState.Minimized));
 
     /// <summary>
     /// Registers or drops the system-wide "next terminal that needs me" shortcut. It brings Termilly forward and
@@ -353,6 +354,7 @@ public partial class MainWindow : Window
         {
             window.CloseNow();
         }
+        _menus?.CloseNow();
         WindowPlacement.Save(this);
         _hotkeys?.Dispose();
         _tray?.Dispose();

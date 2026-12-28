@@ -136,6 +136,9 @@ export const PAGE = Object.freeze({
   membersDelete: 'members:delete',
   membersSave: 'members:save',
   memoryMeasure: 'memory:measure',
+  menuHide: 'menu:hide',
+  menuRoom: 'menu:room',
+  menuShape: 'menu:shape',
   menuState: 'menu:state',
   notepadOpen: 'notepad:open',
   notepadSave: 'notepad:save',
@@ -364,6 +367,7 @@ export const HOST = Object.freeze({
   layoutFound: 'layout:found',
   memory: 'memory',
   menuCommand: 'menu:command',
+  menuRoom: 'menu:room',
   notepadOpened: 'notepad:opened',
   notepadSaved: 'notepad:saved',
   output: 'output',
@@ -494,6 +498,8 @@ export const HOST = Object.freeze({
 /** @typedef {{ part: string, memory: number }} AppPartUse */
 /** @typedef {{ id: string, cpu: number, memory: number, processes: Array<ProcessUse> }} TerminalUse */
 /** @typedef {{ pid: number, name: string, cpu: number, memory: number, started: number, shell: boolean }} ProcessUse */
+/** @typedef {{ x: number, y: number, w: number, h: number }} ScreenRoom */
+/** @typedef {{ x?: number, y?: number, w?: number, h?: number, radius?: number }} MenuArea */
 
 /** @typedef {{  }} Page_actionDefaults */
 /** @typedef {{ id?: string|null, selection?: string|null, folder?: string|null, port?: number|null, image?: string|null }} Page_actionRun */
@@ -626,6 +632,9 @@ export const HOST = Object.freeze({
 /** @typedef {{ id?: string, requestId?: string }} Page_membersDelete */
 /** @typedef {{ member?: any|null, requestId?: string }} Page_membersSave */
 /** @typedef {{  }} Page_memoryMeasure */
+/** @typedef {{  }} Page_menuHide */
+/** @typedef {{ requestId?: string|null, over?: string|null }} Page_menuRoom */
+/** @typedef {{ areas?: Array<MenuArea>|null }} Page_menuShape */
 /** @typedef {{ canChange?: boolean, canSplit?: boolean, canSelect?: boolean }} Page_menuState */
 /** @typedef {{ requestId?: string|null, path?: string|null }} Page_notepadOpen */
 /** @typedef {{ requestId?: string|null, path?: string|null, name?: string|null, text?: string, ask?: boolean }} Page_notepadSave */
@@ -862,6 +871,7 @@ export const HOST = Object.freeze({
 /** @typedef {Host_layoutFound_0|Host_layoutFound_1} Host_layoutFound */
 /** @typedef {{ sessions: Object<string, number>, app: number, webView: number }} Host_memory */
 /** @typedef {{ id: string }} Host_menuCommand */
+/** @typedef {{ requestId: string|null, room: ScreenRoom|null }} Host_menuRoom */
 /** @typedef {{ requestId: string|null, path: string|null, text?: string|null, error?: string|null }} Host_notepadOpened */
 /** @typedef {{ requestId: string|null, path: string|null, error?: string|null }} Host_notepadSaved */
 /** @typedef {{ id: string, data: string, sequence: number }} Host_output */
@@ -1113,6 +1123,9 @@ export const HOST = Object.freeze({
  *   'members:delete': Page_membersDelete,
  *   'members:save': Page_membersSave,
  *   'memory:measure': Page_memoryMeasure,
+ *   'menu:hide': Page_menuHide,
+ *   'menu:room': Page_menuRoom,
+ *   'menu:shape': Page_menuShape,
  *   'menu:state': Page_menuState,
  *   'notepad:open': Page_notepadOpen,
  *   'notepad:save': Page_notepadSave,
@@ -1341,6 +1354,7 @@ export const HOST = Object.freeze({
  *   'layout:found': Host_layoutFound,
  *   'memory': Host_memory,
  *   'menu:command': Host_menuCommand,
+ *   'menu:room': Host_menuRoom,
  *   'notepad:opened': Host_notepadOpened,
  *   'notepad:saved': Host_notepadSaved,
  *   'output': Host_output,

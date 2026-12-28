@@ -241,6 +241,13 @@ internal static class WindowInterop
         _ = SetWindowLong(hwnd, GWL_EXSTYLE, GetWindowLong(hwnd, GWL_EXSTYLE) | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW);
     }
 
+    /// <summary>A window not in Alt+Tab (the menus', MenuWindow). Call once it has a handle.</summary>
+    public static void KeepOutOfAltTab(Window window)
+    {
+        var hwnd = new WindowInteropHelper(window).Handle;
+        _ = SetWindowLong(hwnd, GWL_EXSTYLE, GetWindowLong(hwnd, GWL_EXSTYLE) | WS_EX_TOOLWINDOW);
+    }
+
     private const int GWL_EXSTYLE = -20;
     private const int WS_EX_LAYERED = 0x80000;
     private const int WS_EX_TRANSPARENT = 0x20;

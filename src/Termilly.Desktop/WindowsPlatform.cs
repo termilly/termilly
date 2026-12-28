@@ -61,6 +61,12 @@ internal sealed class WindowsPlatform(MainWindow window) :
 
     public void ShowDragPicture(FromPage.DragPicture picture) => window.Dispatcher.Invoke(() => window.ShowDragPicture(picture));
 
+    public ScreenRoom? MakeMenuRoom(string? over) => window.Dispatcher.Invoke(() => window.MakeMenuRoom(over));
+
+    public void ShapeMenus(IReadOnlyList<MenuArea> areas) => window.Dispatcher.Invoke(() => window.ShapeMenus(areas));
+
+    public void HideMenus() => window.Dispatcher.Invoke(window.HideMenus);
+
     /// <summary>No menu bar on Windows.</summary>
     public void ShowMenuState(FromPage.MenuState state)
     {

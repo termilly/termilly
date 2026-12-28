@@ -51,7 +51,18 @@ internal static class WindowActions
 internal static class DetachedWindowNames
 {
     public const string NamePrefix = "termilly-";
+    /// <summary>The one a menu too tall for its window opens in, past that window's edges (js/menuwindow.js; Windows).</summary>
+    public const string Menus = "termilly-menus";
 }
+
+/// <summary>
+/// A screen without its taskbar, as a page on it sees it: where it starts from the page's top left corner, and its size,
+/// in the page's pixels.
+/// </summary>
+internal sealed record ScreenRoom(double X, double Y, double W, double H);
+
+/// <summary>A menu's place in the menus' window and its corners' radius, in the page's pixels.</summary>
+internal sealed record MenuArea(double X = 0, double Y = 0, double W = 0, double H = 0, double Radius = 0);
 
 /// <summary>The page's answer when the host asks whether it may quit (QuitGate): quit, stay, or it's asking the user.</summary>
 internal static class QuitAnswers
@@ -112,6 +123,27 @@ internal static partial class FromPage
     internal sealed record DragPicture(string? Image = null, double X = 0, double Y = 0, double Width = 0, double Height = 0) : IPageMessage
     {
         public static string Type => "window:dragPicture";
+    }
+
+    /// <summary>
+    /// A menu is about to open in the menus' window (js/menuwindow.js): over the window named so (none: the main one).
+    /// Answered with <see cref="ToPage.MenuRoom"/>.
+    /// </summary>
+    internal sealed record MenuRoomAsk(string? RequestId = null, string? Over = null) : IPageMessage
+    {
+        public static string Type => "menu:room";
+    }
+
+    /// <summary>What shows of the menus' window: the menus in it, and nothing around them. The first shows the window.</summary>
+    internal sealed record MenuShape(IReadOnlyList<MenuArea>? Areas = null) : IPageMessage
+    {
+        public static string Type => "menu:shape";
+    }
+
+    /// <summary>The menus in their window closed: it goes, and the window it was over has the keys again.</summary>
+    internal sealed record MenuHide : IPageMessage
+    {
+        public static string Type => "menu:hide";
     }
 
     /// <summary>The page is up: its first terminal is on screen.</summary>
@@ -223,6 +255,12 @@ internal static partial class ToPage
     internal sealed record WindowPlaced(string Name, double X, double Y, double W, double H) : IHostMessage
     {
         public static string Type => "window:placed";
+    }
+
+    /// <summary>The menus' window is ready at <paramref name="Room"/>; none where the system has no such window.</summary>
+    internal sealed record MenuRoom(string? RequestId, ScreenRoom? Room) : IHostMessage
+    {
+        public static string Type => "menu:room";
     }
 
     /// <summary>The page's picture (a JPEG, base64, at the screen's pixels); null where the system can't take one.</summary>

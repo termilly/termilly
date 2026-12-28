@@ -150,6 +150,9 @@ internal static class WindowBackdrop
         window.ContentRendered += (_, _) => window.Dispatcher.BeginInvoke(DispatcherPriority.Background, () => Dwm.Cloak(hwnd, false));
     }
 
+    /// <summary>Keeps a window with a handle off the screen while it draws as if it showed, or lets it show.</summary>
+    public static void Cloak(Window window, bool cloaked) => Dwm.Cloak(new WindowInteropHelper(window).Handle, cloaked);
+
     /// <summary>The windows made see-through, with the colour WPF cleared them to before (theirs again when solid).</summary>
     private static readonly Dictionary<IntPtr, Color> SolidAgain = [];
 

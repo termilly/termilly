@@ -157,7 +157,7 @@ const quickButtons = kinds => kinds.map(kind => ({ kind }));
 
 /**
  * What Minimal shows on a terminal's name line or bar (js/panebar.js): the parts the user turned off.
- * @typedef {{ hidden?: string[], pins?: { terminal?: string[], todo?: string[] } }} PaneBarState
+ * @typedef {{ hidden?: string[], pins?: { terminal?: string[], todo?: string[] }, menuFolded?: boolean }} PaneBarState
  */
 
 /**

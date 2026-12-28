@@ -46,6 +46,8 @@ const NAME_PREFIX = DETACHED_WINDOW.namePrefix;
 /** A dragged thing's picture (DragPictureWindow, Windows) goes: its window is where it was. */
 const takePictureAway = () => send(PAGE.windowDragPicture, {});
 
+/** window.open's word for a window of its own, not a tab. */
+export const POPUP = 'popup';
 /** The main page's stylesheets, which each window takes too. */
 const STYLES = ['lib/xterm.css', 'app.css'];
 /** The narrowest a window opens: its header, with the window's buttons added, shows its name and tools. */
@@ -159,7 +161,7 @@ export function detach(key, options) {
   const width = place ? r.width : last ? last.w : Math.max(r.width, minWidth);
   const height = place ? r.height : last ? last.h : r.height;
   const features = [
-    'popup', `width=${Math.round(width)}`, `height=${Math.round(height)}`, `left=${Math.round(left)}`, `top=${Math.round(top)}`,
+    POPUP, `width=${Math.round(width)}`, `height=${Math.round(height)}`, `left=${Math.round(left)}`, `top=${Math.round(top)}`,
   ].join(',');
   const win = window.open('', NAME_PREFIX + key, features);
   if (!win) {
@@ -173,7 +175,7 @@ export function detach(key, options) {
   watch ||= window.setInterval(checkClosed, WATCH_MS);
   if (!themeWatch) {
     themeWatch = new MutationObserver(() => {
-      for (const d of open.values()) if (d.ready) mirror(d.win.document.documentElement);
+      for (const d of open.values()) if (d.ready) copyLook(d.win.document.documentElement);
     });
     themeWatch.observe(document.documentElement, { attributes: true });
   }
@@ -271,19 +273,34 @@ export function setWindowTitle(key, title) {
  */
 function build(win) {
   const doc = win.document;
-  doc.body.className = WINDOW_BODY;
-  mirror(doc.documentElement);
-  const links = STYLES.map(href => `<link rel="stylesheet" href="${new URL(href, location.href).href}">`);
-  doc.head.insertAdjacentHTML('beforeend', links.join(''));
-  const loaded = [...doc.head.children].map(link => new Promise(done => {
-    /** @type {HTMLLinkElement} */ (link).onload = /** @type {HTMLLinkElement} */ (link).onerror = done;
-  }));
+  const loaded = styleWindow(win, WINDOW_BODY);
   // The host runs this when the window is closed (Alt+F4, the taskbar): the owner decides.
   Object.assign(win, { termillyClose: () => askClose(win.name) });
   // Shown while its styles load, before the page's own listeners are in (ready): no browser menu meanwhile either.
   doc.addEventListener('contextmenu', e => { if (!entryOf(win)?.ready) e.preventDefault(); });
   showScrollbarsWhileScrolling(doc);
-  Promise.all(loaded).then(() => ready(win));
+  loaded.then(() => ready(win));
+}
+
+/**
+ * Gives a window's empty page Termilly's stylesheets and the main page's theme. Resolves once they're in.
+ * @param {Window} win
+ * @param {string} bodyClass
+ */
+export function styleWindow(win, bodyClass) {
+  const doc = win.document;
+  doc.body.className = bodyClass;
+  copyLook(doc.documentElement);
+  const links = STYLES.map(href => `<link rel="stylesheet" href="${new URL(href, location.href).href}">`);
+  doc.head.insertAdjacentHTML('beforeend', links.join(''));
+  return Promise.all([...doc.head.children].map(link => new Promise(done => {
+    /** @type {HTMLLinkElement} */ (link).onload = /** @type {HTMLLinkElement} */ (link).onerror = done;
+  })));
+}
+
+/** Adds what every window listens for (inEachDocument) to a window's page. @param {Document} doc */
+export function installIn(doc) {
+  for (const install of installers) install(doc);
 }
 
 /**
@@ -302,9 +319,9 @@ function ready(win) {
   const doc = win.document;
   d.ready = true;
   doc.title = d.title;
-  mirror(doc.documentElement);
+  copyLook(doc.documentElement);
   doc.body.append(d.el);
-  for (const install of installers) install(doc);
+  installIn(doc);
   addChrome(d, doc);
   markActive(d, doc);
   win.addEventListener('focus', () => keysAreIn(doc));
@@ -574,7 +591,7 @@ export function whenHostCloses(run) {
  * The main page's root attributes (theme, fonts, colours) on a window's root, kept the same as they change.
  * @param {HTMLElement} root
  */
-function mirror(root) {
+export function copyLook(root) {
   for (const { name } of [...root.attributes]) if (!document.documentElement.hasAttribute(name)) root.removeAttribute(name);
   for (const { name, value } of document.documentElement.attributes) root.setAttribute(name, value);
 }

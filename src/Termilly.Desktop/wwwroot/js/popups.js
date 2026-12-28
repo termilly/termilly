@@ -6,6 +6,7 @@
 import { hereDoc, inEachDocument } from './windows.js';
 import { barSideOf, DOCK_SIDE, SIDE, TOOLS_LIST } from './dom.js';
 import { SETTING_VALUES } from './constants.js';
+import { hasMenuWindow, inMenuWindow, menusClosed, moveToMenuWindow, whenLeft } from './menuwindow.js';
 import { followsBar, hangAsTab, onBarMoved, unhangTab, watchMenuSize, WINDOW_EDGE } from './menutab.js';
 
 /**
@@ -21,12 +22,15 @@ import { followsBar, hangAsTab, onBarMoved, unhangTab, watchMenuSize, WINDOW_EDG
  * its hint). `more` is what a right-click on it offers, in a menu of its own over this one. `detail` is a line under its
  * label, in smaller text (up to two lines). `id` names an entry that can be pinned to a title bar (js/titlepins.js), and `pin`
  * is that pin, at the row's end; pinned, its action gets the button it was run from. `heading` makes it a small title over the entries after it, not a choice.
+ * `folds` makes it the line that shows or hides the entries after it (true while they're hidden), in a menu given `again`.
  * @typedef {{ label: string, icon?: string, hint?: string, checked?: boolean, picked?: boolean, pickHint?: string, danger?: boolean, disabled?: boolean, heading?: boolean,
- *   title?: string, id?: string, pin?: RowPin, action?: (from?: HTMLElement) => unknown, submenu?: () => MenuEntry[], panel?: (row: HTMLElement, options: BesideOptions) => void, key?: string, more?: () => MenuEntry[], detail?: string }} MenuItem
+ *   title?: string, id?: string, pin?: RowPin, action?: (from?: HTMLElement) => unknown, submenu?: () => MenuEntry[], panel?: (row: HTMLElement, options: BesideOptions) => void, key?: string, more?: () => MenuEntry[], detail?: string, folds?: boolean }} MenuItem
  * @typedef {{ icon: string, isOn: () => boolean, label: () => string, toggle: () => void }} RowPin a row's pin: whether it's on, what it does now, and doing it
  * @typedef {MenuItem | typeof SEPARATOR} MenuEntry
  * @typedef {{ side: 'right' | 'left', nested: true, onClose: () => void }} BesideOptions how a popover opens beside a menu's row (openPopover)
  */
+
+/** @typedef {import('./menuwindow.js').ScreenRoom} ScreenRoom */
 
 /** A menu entry that draws a line between groups of entries. */
 export const SEPARATOR = 'separator';
@@ -46,7 +50,7 @@ const AWAY_FROM_BAR = Object.freeze({
   [DOCK_SIDE.top]: SIDE.below, [DOCK_SIDE.left]: SIDE.right, [DOCK_SIDE.right]: SIDE.left, [DOCK_SIDE.bottom]: SIDE.above,
 });
 
-/** @type {Array<{ el: HTMLElement, anchorEl: Element | null, onClose?: () => void, dynamic: boolean, refocus?: () => void, side?: string, unwatch?: () => void }>} */
+/** @type {Array<{ el: HTMLElement, anchorEl: Element | null, onClose?: () => void, dynamic: boolean, refocus?: () => void, side?: string, unwatch?: () => void, room?: ScreenRoom }>} room: the screen's, for a menu in the menus' window */
 const stack = [];
 let restoreFocus = () => {};
 /** @type {(anchor: Element) => void} */
@@ -116,8 +120,7 @@ export function openPopover(el, anchor, { side = SIDE.below, nested = false, onC
     standIn = null;
   }
   if (!nested) closeAll();
-  // Not instanceof: an element made in a detached window is of that window's Element.
-  const anchorEl = 'nodeType' in anchor ? /** @type {Element} */ (anchor) : null;
+  const anchorEl = elementOf(anchor);
   if (dynamic && !el.isConnected) (anchorEl?.ownerDocument ?? hereDoc()).body.append(el);
   el.hidden = false;
   anchorEl?.classList.add('open');
@@ -130,6 +133,12 @@ export function openPopover(el, anchor, { side = SIDE.below, nested = false, onC
   const unwatch = followsBar(anchorEl) ? watchMenuSize(el, () => placeAgain(el)) : undefined;
   stack.push({ el, anchorEl, onClose, dynamic, refocus: refocus ?? focusBackIn(el.ownerDocument), side: where, unwatch });
 }
+
+/**
+ * An anchor's element, if it's one. Not instanceof: an element made in a detached window is of that window's Element.
+ * @param {Anchor} anchor
+ */
+const elementOf = anchor => ('nodeType' in anchor ? /** @type {Element} */ (anchor) : null);
 
 /**
  * In a detached window, where the focus goes back to when a popover there closes: what had it in that window (its
@@ -219,6 +228,9 @@ export function closeAnchoredIn(container) {
   if (lost >= 0) closeFrom(lost);
 }
 
+/** While the window the last closed menu was over is getting the keys back (js/menuwindow.js). @type {Promise<void> | null} */
+let keysBack = null;
+
 /** @param {number} index */
 function closeFrom(index) {
   if (index >= stack.length) return;
@@ -231,6 +243,7 @@ function closeFrom(index) {
     if (entry.dynamic) entry.el.remove();
     entry.onClose?.();
   }
+  keysBack = menusClosed();
   // The bottom popover says where the focus goes back to; the terminal unless it says otherwise.
   if (!stack.length) (closing[closing.length - 1].refocus ?? restoreFocus)();
 }
@@ -239,12 +252,12 @@ function closeFrom(index) {
  * @param {HTMLElement} el
  * @param {DOMRect | { x: number, y: number }} rect
  * @param {string} side one of SIDE; where there's no room on that side, the opposite one
+ * @param {{ innerWidth: number, innerHeight: number }} [view] the room there is
  */
-function place(el, rect, side) {
+function place(el, rect, side, { innerWidth, innerHeight } = viewOf(el)) {
   const r = RECT_EDGE in rect ? rect : { left: rect.x, right: rect.x, top: rect.y, bottom: rect.y };
   const w = el.offsetWidth;
   const h = el.offsetHeight;
-  const { innerWidth, innerHeight } = viewOf(el);
   let left;
   let top;
   if (side === SIDE.right || side === SIDE.left) {
@@ -284,6 +297,8 @@ function followBar(doc) {
     inList ||= !!anchorEl?.closest(TOOLS_LIST);
   }
 }
+
+whenLeft(() => { if (stack.some(entry => inMenuWindow(entry.el))) closeAll(); });
 
 inEachDocument(doc => {
   onBarMoved(doc, () => followBar(doc));
@@ -357,13 +372,15 @@ function menuLayout(items) {
  * keyboard focus where it is (a text box keeps showing its selection), and refocus says where it goes on closing. alone: picking
  * from it closes only it, not the popover it was opened over (a card it picks for stays put instead of closing and opening again).
  * onClose runs as it closes. footer goes under the rows: a control of its own (the model picker's effort slider);
- * header above them (the agent picker's tabs).
+ * header above them (the agent picker's tabs). beyond: too tall for its window, it runs past that window's edges, where
+ * the system has a window for it (js/menuwindow.js). again: its entries as they are now, for one that folds some.
  * @param {MenuEntry[]} items
  * @param {Anchor} anchor
- * @param {{ side?: 'below' | 'right' | 'left' | 'above', nested?: boolean, alone?: boolean, className?: string, keepFocus?: boolean, refocus?: () => void, onClose?: () => void, footer?: HTMLElement, header?: HTMLElement }} [options]
+ * @param {{ side?: 'below' | 'right' | 'left' | 'above', nested?: boolean, alone?: boolean, className?: string, keepFocus?: boolean, refocus?: () => void, onClose?: () => void, footer?: HTMLElement, header?: HTMLElement, beyond?: boolean, again?: () => MenuEntry[] }} [options]
  */
-export function showMenu(items, anchor, { side = SIDE.below, nested = false, alone = false, className = '', keepFocus = false, refocus, onClose, footer, header } = {}) {
+export function showMenu(items, anchor, { side = SIDE.below, nested = false, alone = false, className = '', keepFocus = false, refocus, onClose, footer, header, beyond = false, again } = {}) {
   const menu = document.createElement('div');
+  if (again) foldingMenus.set(menu, { again, beyond });
   if (alone) menu.dataset.alone = '1';
   const { noIcons, ticksAtEnd } = menuLayout(items);
   menu.className = `popover menu context-menu ${className}${noIcons ? ` ${NO_ICONS}` : ''}`;
@@ -378,26 +395,145 @@ export function showMenu(items, anchor, { side = SIDE.below, nested = false, alo
   // and end, before the pick (Paste, Select all) could act on it.
   if (keepFocus) menu.addEventListener('mousedown', e => e.preventDefault());
 
-  menu.addEventListener('keydown', e => {
-    const rows = [.../** @type {NodeListOf<HTMLButtonElement>} */ (menu.querySelectorAll(':scope > .menu-row:not(:disabled)'))];
-    const i = rows.indexOf(/** @type {HTMLButtonElement} */ (menu.ownerDocument.activeElement));
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      e.preventDefault();
-      const step = e.key === 'ArrowDown' ? 1 : -1;
-      rows[(i + step + rows.length) % rows.length]?.focus();
-    } else if (e.key === 'ArrowLeft' && nested) {
-      e.preventDefault();
-      closePopover(menu);
-    } else if (!e.ctrlKey && !e.altKey && !e.metaKey) {
-      const keyed = rows.find(r => r.dataset.key === e.key);
-      if (keyed) { e.preventDefault(); keyed.click(); }
-    }
-  });
+  menu.addEventListener('keydown', e => menuKey(menu, e, nested));
 
   openPopover(menu, anchor, { side, nested, dynamic: true, refocus, onClose });
+  const focusFirst = () => { if (!keepFocus) /** @type {HTMLButtonElement | null} */ (menu.querySelector('.menu-row:not(:disabled)'))?.focus(); };
+  if (beyond && isTooTall(menu)) {
+    const r = elementOf(anchor)?.getBoundingClientRect() ?? /** @type {DOMRect | { x: number, y: number }} */ (anchor);
+    leaveWindow(menu, room => place(menu, asSeenIn(room, r), side, sizeOf(room)), focusFirst);
+    return menu;
+  }
   fitAndScroll(menu);
-  if (!keepFocus) /** @type {HTMLButtonElement | null} */ (menu.querySelector('.menu-row:not(:disabled)'))?.focus();
+  focusFirst();
   return menu;
+}
+
+/** What the arrow keys stop at in a menu. */
+const STOPS = ':scope > :is(.menu-row:not(:disabled), .menu-fold)';
+
+/**
+ * The keys in a menu: up and down move, left leaves a submenu, and a row's own key picks it.
+ * @param {HTMLElement} menu
+ * @param {KeyboardEvent} e
+ * @param {boolean} nested
+ */
+function menuKey(menu, e, nested) {
+  const rows = [.../** @type {NodeListOf<HTMLButtonElement>} */ (menu.querySelectorAll(STOPS))];
+  const i = rows.indexOf(/** @type {HTMLButtonElement} */ (menu.ownerDocument.activeElement));
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault();
+    const step = e.key === 'ArrowDown' ? 1 : -1;
+    rows[(i + step + rows.length) % rows.length]?.focus();
+  } else if (e.key === 'ArrowLeft' && nested) {
+    e.preventDefault();
+    closePopover(menu);
+  } else if (!e.ctrlKey && !e.altKey && !e.metaKey) {
+    const keyed = rows.find(r => r.dataset.key === e.key);
+    if (keyed) { e.preventDefault(); keyed.click(); }
+  }
+}
+
+// ---- Past the window's edges ----
+
+/** Whether a menu is taller than its window, and there's a window it can go to. @param {HTMLElement} menu */
+const isTooTall = menu => hasMenuWindow() && !inMenuWindow(menu) && menu.offsetHeight > viewOf(menu).innerHeight - 2 * EDGE;
+
+/** @param {ScreenRoom} room */
+const sizeOf = room => ({ innerWidth: room.w, innerHeight: room.h });
+
+/**
+ * A place in a window's page, as the menus' window over that screen has it.
+ * @param {ScreenRoom} room
+ * @param {DOMRect | { x: number, y: number }} at
+ */
+const asSeenIn = (room, at) => (RECT_EDGE in at
+  ? new DOMRect(at.x - room.x, at.y - room.y, at.width, at.height)
+  : { x: at.x - room.x, y: at.y - room.y });
+
+/**
+ * Moves a menu to the menus' window, out of sight until it's there; where that can't be, it stays and scrolls.
+ * @param {HTMLElement} menu
+ * @param {(room: ScreenRoom) => void} put places it there
+ * @param {() => void} done
+ */
+async function leaveWindow(menu, put, done) {
+  menu.style.visibility = 'hidden';
+  const room = await moveToMenuWindow(menu, () => isOpen(menu));
+  const entry = stack.find(e => e.el === menu);
+  if (!entry) return;
+  if (room) {
+    entry.room = room;
+    put(room);
+  }
+  fitAndScroll(menu);
+  menu.style.visibility = '';
+  done();
+}
+
+// ---- A line that folds ----
+
+/** The menus with a line that folds: their entries as they are now, and whether they may leave their window. @type {WeakMap<HTMLElement, { again: () => MenuEntry[], beyond: boolean }>} */
+const foldingMenus = new WeakMap();
+
+/**
+ * The line that shows or hides the entries after it. The menu stays open.
+ * @param {HTMLElement} menu
+ * @param {MenuItem} item
+ */
+function foldRow(menu, item) {
+  const button = document.createElement('button');
+  button.className = 'menu-fold';
+  button.setAttribute('aria-expanded', String(!item.folds));
+  button.innerHTML = `<span><span class="menu-label"></span>${item.icon ?? ''}</span>`;
+  /** @type {HTMLElement} */ (button.querySelector(MENU_LABEL)).textContent = item.label;
+  button.addEventListener('mouseenter', () => closeAnchoredIn(menu));
+  button.addEventListener('click', () => {
+    const folding = foldingMenus.get(menu);
+    if (!folding) return;
+    closeAnchoredIn(menu);
+    item.action?.();
+    // As wide as it was: its widest row may be one that goes.
+    menu.style.minWidth = `${menu.offsetWidth}px`;
+    const scrolled = menu.scrollTop;
+    noScroll(menu);
+    redrawEntries(menu, folding.again(), button);
+    fitAgain(menu, folding.beyond);
+    menu.scrollTop = scrolled;
+  });
+  return button;
+}
+
+/**
+ * A menu whose entries changed keeps its place, moved up as far as its new height needs.
+ * @param {HTMLElement} menu
+ * @param {boolean} beyond
+ */
+function fitAgain(menu, beyond) {
+  const { x, y } = menu.getBoundingClientRect();
+  if (beyond && isTooTall(menu)) {
+    const focused = /** @type {HTMLElement | null} */ (menu.ownerDocument.activeElement);
+    leaveWindow(menu, room => keepIn(menu, { x: x - room.x, y: y - room.y }, sizeOf(room)), () => focused?.focus({ preventScroll: true }));
+    return;
+  }
+  keepIn(menu, { x, y }, roomOf(menu));
+  fitAndScroll(menu);
+}
+
+/**
+ * @param {HTMLElement} menu
+ * @param {{ x: number, y: number }} at
+ * @param {{ innerWidth: number, innerHeight: number }} view the room there is
+ */
+function keepIn(menu, at, { innerWidth, innerHeight }) {
+  menu.style.left = `${Math.round(Math.max(EDGE, Math.min(at.x, innerWidth - menu.offsetWidth - EDGE)))}px`;
+  menu.style.top = `${Math.round(Math.max(EDGE, Math.min(at.y, innerHeight - menu.offsetHeight - EDGE)))}px`;
+}
+
+/** The room a menu has: its window's, or the screen's. @param {HTMLElement} menu */
+function roomOf(menu) {
+  const room = stack.find(e => e.el === menu)?.room;
+  return room ? sizeOf(room) : viewOf(menu);
 }
 
 /**
@@ -437,6 +573,8 @@ const SCROLL_STEP = Object.freeze({ px: 6, ms: 16 });
 export const CHEVRON_DOWN = '<svg viewBox="0 0 12 12"><path d="M3 4.5L6 7.5 9 4.5"/></svg>';
 const CHEVRON_UP = '<svg viewBox="0 0 12 12"><path d="M3 7.5L6 4.5 9 7.5"/></svg>';
 /** Where a scroll arrow sits, and its icon. */
+/** The class of a menu that scrolls (menus.css). */
+const SCROLLS = 'scrolls';
 /** A scroll arrow at its end (nothing more that way): faded. */
 const ARROW_END = 'off';
 const SCROLL_ARROW = Object.freeze({ up: { cls: 'up', icon: CHEVRON_UP, dir: -1 }, down: { cls: 'down', icon: CHEVRON_DOWN, dir: 1 } });
@@ -447,9 +585,9 @@ const SCROLL_ARROW = Object.freeze({ up: { cls: 'up', icon: CHEVRON_UP, dir: -1 
  * @param {HTMLElement} menu
  */
 function fitAndScroll(menu) {
-  const room = viewOf(menu).innerHeight - 2 * EDGE;
+  const room = roomOf(menu).innerHeight - 2 * EDGE;
   if (menu.offsetHeight <= room) return;
-  menu.classList.add('scrolls');
+  menu.classList.add(SCROLLS);
   menu.style.maxHeight = `${room}px`;
   menu.style.top = `${EDGE}px`;
   const arrows = [SCROLL_ARROW.up, SCROLL_ARROW.down].map(a => {
@@ -471,12 +609,20 @@ function fitAndScroll(menu) {
     arrows[0].classList.toggle(ARROW_END, menu.scrollTop <= 0);
     arrows[1].classList.toggle(ARROW_END, menu.scrollTop + menu.clientHeight >= menu.scrollHeight - 1);
   };
-  menu.addEventListener('scroll', ends);
+  menu.onscroll = ends;
   ends();
 }
 
+/** Takes a menu's scrolling off again (fitAndScroll). @param {HTMLElement} menu */
+function noScroll(menu) {
+  menu.classList.remove(SCROLLS);
+  menu.style.maxHeight = '';
+  menu.onscroll = null;
+  for (const arrow of menu.querySelectorAll(':scope > .menu-scroll')) arrow.remove();
+}
+
 /** What menuEntries makes, among a menu's other children (its scroll arrows, its footer). */
-const ENTRIES = ':scope > :is(.menu-row, .menu-group, .menu-separator)';
+const ENTRIES = ':scope > :is(.menu-row, .menu-fold, .menu-group, .menu-separator)';
 
 /**
  * A menu's entries, drawn: rows, headings and the lines between groups.
@@ -487,6 +633,7 @@ const ENTRIES = ':scope > :is(.menu-row, .menu-group, .menu-separator)';
  */
 const menuEntries = (menu, items, ticksAtEnd) => items.map(item => {
   if (item === SEPARATOR) return separatorLine();
+  if (item.folds !== undefined) return foldRow(menu, item);
   return item.heading ? headingRow(item.label) : menuRow(menu, item, ticksAtEnd);
 });
 
@@ -594,6 +741,8 @@ function pickRow(menu, row, item) {
   if (!itemsNow) {
     if (menu.dataset.alone) closePopover(menu);
     else closeAll();
+    // The window it was over has the keys again first: a rename or the clipboard needs them.
+    if (keysBack) return void keysBack.then(() => item.action?.());
   }
   item.action?.();
   if (itemsNow && isOpen(menu)) redrawEntries(menu, itemsNow(), row);

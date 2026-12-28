@@ -84,3 +84,8 @@ body:is([data-layout="minimal"], [data-panels="joined"]) main:has(> :is(.notepad
 .snippets-win > .set-head > .pane-btn > svg:not([viewBox="0 0 12 12"]) { width: 16px; height: 16px; stroke-width: 1; }
 .snippets-win { background: var(--surface); }
 .detached-controls svg[viewBox="0 0 16 16"] { width: 16px; height: 16px; stroke-width: 1; }
+
+/* The menus' own window (js/menuwindow.js), cut to its menus: no shadow would show, and nothing fades in under the cut.
+   Behind a menu's round corner lies its border's colour, so the cut's edge is clean. */
+body.menus-window { background: var(--border-strong); }
+.menus-window > .popover { box-shadow: none; animation: none; }

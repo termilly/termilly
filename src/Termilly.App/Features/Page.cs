@@ -305,6 +305,9 @@ internal sealed class WindowHandler : IMessageHandler
         router.On<FromPage.Ready>(_ => Ready());
         router.On<FromPage.WindowCapture>(async m => _page.Post(new ToPage.WindowCaptured(m.RequestId, await _window.CapturePageAsync())));
         router.On<FromPage.DragPicture>(_window.ShowDragPicture);
+        router.On<FromPage.MenuRoomAsk>(m => _page.Post(new ToPage.MenuRoom(m.RequestId, _window.MakeMenuRoom(m.Over))));
+        router.On<FromPage.MenuShape>(m => _window.ShapeMenus(m.Areas ?? []));
+        router.On<FromPage.MenuHide>(_ => _window.HideMenus());
         router.On<FromPage.QuitAnswer>(m =>
         {
             // The page asks the user what to do: the window has to be on screen for it (it may be in the tray).

@@ -1,0 +1,6 @@
+/* A menu's line that shows or hides the entries under it (js/popups.js foldRow): More or Less in the middle of it. */
+.menu-fold { display: flex; align-items: center; gap: 8px; width: 100%; height: 20px; padding: 0 4px; border-radius: 7px; outline: none; color: var(--muted); font-size: var(--detail-size); }
+.menu-fold:hover, .menu-fold:focus-visible { background: var(--hover); color: var(--text); }
+.menu-fold::before, .menu-fold::after { content: ""; flex: 1; height: var(--hairline); background: var(--border); }
+.menu-fold > span { display: flex; align-items: center; gap: 2px; }
+.menu-fold svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }

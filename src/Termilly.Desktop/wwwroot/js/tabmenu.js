@@ -73,7 +73,10 @@ const swatch = (color, kind = '') => `<span class="ws-swatch ${kind}" style="bac
  * @param {import('./popups.js').Anchor} at
  * @param {string} [from] RENAME_IN: where it was opened, where Rename edits the name
  */
-export const openTabMenu = (tab, at, from = RENAME_IN.header) => void showMenu(withPins(PIN_PLACE.terminal, tabMenuEntries(tab, from)), at);
+export function openTabMenu(tab, at, from = RENAME_IN.header) {
+  const now = () => withPins(PIN_PLACE.terminal, foldedEntries(tab, from));
+  showMenu(now(), at, { beyond: true, again: now });
+}
 
 /**
  * What a terminal's menu has now; its title bar's pinned buttons are among them.
@@ -81,12 +84,48 @@ export const openTabMenu = (tab, at, from = RENAME_IN.header) => void showMenu(w
  * @param {string} [from] RENAME_IN: where Rename edits the name
  * @returns {MenuEntry[]}
  */
-export function tabMenuEntries(tab, from = RENAME_IN.header) {
+export const tabMenuEntries = (tab, from = RENAME_IN.header) => [...firstItems(tab, from), ...moreItems(tab), SEPARATOR, ...endItems(tab)];
+
+/** What the line over a terminal menu's middle says. */
+const FOLD_LABEL = Object.freeze({ more: 'More', less: 'Less' });
+
+/**
+ * Its entries with the line that shows or hides the middle ones, for every terminal (state.paneBar.menuFolded).
+ * @param {Tab} tab
+ * @param {string} from
+ * @returns {MenuEntry[]}
+ */
+function foldedEntries(tab, from) {
+  const first = firstItems(tab, from);
+  // The fold is the line there: an agent's own entries end with one.
+  if (first.at(-1) === SEPARATOR) first.pop();
+  const folds = !!state.paneBar.menuFolded;
+  /** @type {MenuEntry} */
+  const fold = {
+    label: folds ? FOLD_LABEL.more : FOLD_LABEL.less, icon: folds ? ICONS.chevronDown : ICONS.chevronUp, folds,
+    action: () => {
+      state.paneBar = { ...state.paneBar, menuFolded: !folds || undefined };
+      persist();
+    },
+  };
+  return [...first, fold, ...(folds ? [] : /** @type {MenuEntry[]} */ ([...moreItems(tab), SEPARATOR])), ...endItems(tab)];
+}
+
+/**
+ * Its name, how its agent shows, and its chat.
+ * @param {Tab} tab
+ * @param {string} from
+ * @returns {MenuEntry[]}
+ */
+const firstItems = (tab, from) => [...nameItems(tab, from), ...viewEntries(tab), ...promptItems(tab), ...chatMenuItems(tab)];
+
+/**
+ * What More shows.
+ * @param {Tab} tab
+ * @returns {MenuEntry[]}
+ */
+function moreItems(tab) {
   return [
-    ...nameItems(tab, from),
-    ...viewEntries(tab),
-    ...promptItems(tab),
-    ...chatMenuItems(tab),
     moveItem(tab),
     tab.detached
       ? { id: 'attach', label: ATTACH_LABEL, icon: ICONS.attach, action: () => attachTab(tab) }
@@ -113,7 +152,16 @@ export function tabMenuEntries(tab, from = RENAME_IN.header) {
     },
     // Minimal's name line or bar picks its parts here (a terminal in a window of its own keeps the Normal header).
     ...(isMinimal() && !tab.detached ? [paneBarItem()] : []),
-    SEPARATOR,
+  ];
+}
+
+/**
+ * Starting it over, hiding and closing it.
+ * @param {Tab} tab
+ * @returns {MenuEntry[]}
+ */
+function endItems(tab) {
+  return [
     // A session that stalled with its connection up (a frozen btop): the same profile again, here (issue #114).
     ...(canStartOver(tab) ? [{ id: 'startOver', label: startOverLabel(tab), title: 'End what runs here and start it again, the output kept', action: () => startOver(tab) }] : []),
     { id: 'hide', label: SET_ASIDE_LABEL, icon: ICONS.setAside, title: SET_ASIDE_TITLE, action: () => setAsideTab(tab) },
