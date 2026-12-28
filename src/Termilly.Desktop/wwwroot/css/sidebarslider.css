@@ -4,7 +4,7 @@
 .sl-sliders { position: sticky; top: 0; z-index: 2; margin: 0 0 0 -6px; width: calc(var(--sidebar-width) - 2px); background: var(--surface); }
 /* Joined panels have no border, so the rows take its 2px too. */
 body[data-panels="joined"]:not([data-layout="minimal"]) .sl-sliders { width: var(--sidebar-width); }
-.sl-bar { display: flex; align-items: center; gap: 2px; height: 30px; padding: 0 calc(var(--row-end) - 1px) 0 4px; border-bottom: 1px solid var(--border); } /* the next arrow under the header's + */
+.sl-bar { display: flex; align-items: center; gap: 2px; height: 30px; padding: 0 calc(var(--side-right) + var(--row-end) - 5px) 0 4px; border-bottom: 1px solid var(--border); } /* its + under the header's */
 .sl-bar.pc { background: var(--header); }
 /* With a computer in the first row, the first icon over it, the Tiles / Focus switch or the logo, starts where the
    computer's does, 9px in. Each is drawn 6px into its button. */
@@ -24,12 +24,13 @@ body[data-toolbar-style="icon"] .side-head:has(+ .side-list .sl-bar.pc) { paddin
 .sl-picker:has(.rename-input) { flex: 1; }
 .sl-picker .rename-input { flex: 1; min-width: 0; }
 .sl-caret { display: grid; flex: none; place-items: center; margin-left: -2px; color: var(--faint); transform: rotate(90deg); }
-/* The row's +, shown while it's pointed at (research/mockups/workspace-bar-hover D), at its 13px grid. */
-.sl-new { display: none; flex: none; }
+/* The row's +, shown while it's pointed at, the header's + in size and place. Its room is kept, so the arrows stay put. */
+.sl-new { flex: none; width: 23px; height: 23px; visibility: hidden; }
 .sl-new svg { width: 13px; height: 13px; }
-.sl-bar:hover .sl-new, .sl-new.open { display: grid; }
-/* The arrows round the count, one group at the row's end. */
+.sl-bar:hover .sl-new, .sl-new.open { visibility: visible; }
+/* The arrows round the count, one group before the +. A row with no + keeps its room (23px and the gap), so both rows' arrows line up. */
 .sl-step { display: flex; flex: none; align-items: center; margin-left: auto; }
+.sl-step:last-child { margin-right: 25px; }
 .sl-count { flex: none; padding: 0 2px; color: var(--faint); font-size: var(--detail-size); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .side-list > .sl-pane { width: calc(var(--sidebar-width) - 8px - var(--side-right)); }
 body[data-panels="joined"]:not([data-layout="minimal"]) .side-list > .sl-pane { width: calc(var(--sidebar-width) - 6px - var(--side-right)); }

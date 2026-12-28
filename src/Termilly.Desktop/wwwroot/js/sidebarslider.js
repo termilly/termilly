@@ -88,17 +88,17 @@ const anyNeeds = list => list.some(x => x.needs);
 const arrowHtml = (attr, dir, noun, flagged, alone) => `<button class="side-btn sl-arrow${dir === BACK ? ' back' : ''}" ${attr}="${dir}" title="${dir === BACK ? 'Previous' : 'Next'} ${noun}"${alone ? ' disabled' : ''}>${ICONS.rowChevron}${flagged ? '<span class="sl-flag"></span>' : ''}</button>`;
 
 /**
- * A slider's row: the name that opens its list, its caret right after it, a + shown while pointed at (none without adds)
- * (research/mockups/workspace-bar-hover D), then at the row's end where it is in the list between the two arrows
- * (research/mockups/workspace-slider-stepper A), so stepping keeps the pointer in one place.
+ * A slider's row: the name that opens its list, its caret right after it, where it is in the list between the two arrows
+ * (research/mockups/workspace-slider-stepper A), so stepping keeps the pointer in one place, then at the row's end a +
+ * shown while pointed at (none without adds).
  * @param {{ attr: string, noun: string, name: string, menu: string, data: string, title: string, adds: string, at: number, list: { needs: boolean }[] }} row
  */
 function barHtml({ attr, noun, name, menu, data, title, adds, at, list }) {
   const alone = list.length < 2;
   return `<div class="sl-bar${menu === MENU.computer ? ' pc' : ''}">
     <button class="sl-picker" ${ATTR.menu}="${menu}" ${data} title="${escapeHtml(title)}">${name}<span class="sl-caret">${ICONS.rowChevron}</span></button>
-    ${adds ? `<button class="side-btn sl-new" ${ATTR.add}="${menu}" title="${escapeHtml(adds)}">${ICONS.rowPlus}</button>` : ''}
-    <span class="sl-step">${arrowHtml(attr, BACK, noun, anyNeeds(list.slice(0, at)), alone)}<span class="sl-count">${at + 1} / ${list.length}</span>${arrowHtml(attr, FORTH, noun, anyNeeds(list.slice(at + 1)), alone)}</span></div>`;
+    <span class="sl-step">${arrowHtml(attr, BACK, noun, anyNeeds(list.slice(0, at)), alone)}<span class="sl-count">${at + 1} / ${list.length}</span>${arrowHtml(attr, FORTH, noun, anyNeeds(list.slice(at + 1)), alone)}</span>
+    ${adds ? `<button class="side-btn sl-new" ${ATTR.add}="${menu}" title="${escapeHtml(adds)}">${ICONS.rowPlus}</button>` : ''}</div>`;
 }
 
 /** The computers' row: another computer's + adds a workspace there; This PC's row has none. @param {SliderComputer} c @param {number} at @param {SliderComputer[]} computers */

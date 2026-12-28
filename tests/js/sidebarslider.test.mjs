@@ -49,23 +49,23 @@ test('the arrows go to the next and previous workspace, round the end, and the t
   assert.match(slidersHtml(look), /sl-pane from-left/);
 });
 
-test('a row is the name with its caret, then the arrows round the count at its end', async () => {
+test('a row is the name with its caret, then the arrows round the count', async () => {
   const bar = /** @type {string} */ (/<div class="sl-bar[^"]*">([\s\S]*?)<\/div>/.exec(slidersHtml(look))?.[1]);
   const order = [...bar.matchAll(/class="(sl-picker|sl-step|side-btn sl-arrow back|sl-count|side-btn sl-arrow)"/g)].map(m => m[1]);
   assert.deepEqual(order, ['sl-picker', 'sl-step', 'side-btn sl-arrow back', 'sl-count', 'side-btn sl-arrow']);
   assert.match(bar, /<span class="sl-caret">[\s\S]*?<\/span><\/button>/, 'the caret ends the name’s button');
   const css = await readFile(new URL(`${root}css/sidebarslider.css`, import.meta.url), 'utf8');
   assert.match(css, /\.sl-picker \{[^}]*flex: 0 1 auto;/, 'the name’s button is only as wide as the name, so the caret follows it');
-  assert.match(css, /\.sl-step \{[^}]*margin-left: auto;/, 'the arrows and the count go to the row’s end');
+  assert.match(css, /\.sl-step \{[^}]*margin-left: auto;/, 'the arrows and the count go to the right');
 });
 
-test('the workspace’s row has a + after its name, shown while pointed at, for a new terminal there', async () => {
+test('the workspace’s row has a + at its end, shown while pointed at, for a new terminal there', async () => {
   const bar = /** @type {string} */ (/<div class="sl-bar[^"]*">([\s\S]*?)<\/div>/.exec(slidersHtml(look))?.[1]);
   const order = [...bar.matchAll(/class="(sl-picker|side-btn sl-new|sl-step)"/g)].map(m => m[1]);
-  assert.deepEqual(order, ['sl-picker', 'side-btn sl-new', 'sl-step']);
+  assert.deepEqual(order, ['sl-picker', 'sl-step', 'side-btn sl-new']);
   assert.match(bar, /data-slide-new="ws"[^>]*title="New terminal, agent or team run here"/);
   const css = await readFile(new URL(`${root}css/sidebarslider.css`, import.meta.url), 'utf8');
-  assert.match(css, /\.sl-new \{[^}]*display: none;/);
+  assert.match(css, /\.sl-new \{[^}]*visibility: hidden;/, 'its room is kept, so the arrows stay put');
   assert.match(css, /\.sl-bar:hover \.sl-new/);
 });
 
