@@ -1,13 +1,13 @@
 // @ts-check
-// What stands beside a chat in Focus from the rest of Termilly (js/focussideitems.js puts them with the others): the files
-// the user sent, usage, agents elsewhere that wait, tasks, a Notepad page, the repository's snippets, the next schedules.
+// What stands beside a chat in Focus from the rest of Termilly (js/focussideitems.js puts them with the others): usage,
+// agents elsewhere that wait, tasks, a Notepad page, the repository's snippets, the next schedules.
 // An item with nothing in it is ''.
 
 import { state, emit, wsById, EVENTS } from './store.js';
 import { escapeHtml, ICONS } from './ui.js';
-import { clockOf } from './compactlines.js';
-import { pathsKnown } from './compactlinks.js';
-import { picturesOf } from './pictureline.js';
+import { openResolved } from './changes.js';
+import { showPicture } from './chatpictures.js';
+import { PICTURE, FILE } from './focusattachments.js';
 import { contextFigures, windowOf, sessionKind, openUsage } from './claudeusage.js';
 import { PLAN_WINDOW } from './plan.js';
 import { level, FULL } from './usagerules.js';
@@ -27,7 +27,6 @@ import { isPrompt } from './snippetkinds.js';
 import { runAny, RUN_MODE } from './taskrun.js';
 import { scheduleById } from './schedules.js';
 import { runsInWorkspace } from './scheduleterminal.js';
-import { PROMPT } from './focussides.js';
 import { SIDE_ITEM } from './focussiderules.js';
 import { nameHtml, limitedHtml } from './focussiderows.js';
 
@@ -43,29 +42,6 @@ const USAGE = 'data-beside-usage';
 /** What of a Notepad page stands there. */
 const NOTE_LINES = 6;
 const NOTE_CHARS = 400;
-
-// ---- Files you sent ----
-
-/** @typedef {{ icon: string, name: string, title: string }} Sent */
-/** What each prompt came with, by the paths known of it then: a working agent's chat is drawn many times a second. @type {WeakMap<object, { paths: object, sent: Sent[] }>} */
-const sentKnown = new WeakMap();
-
-/** What a prompt came with: its pictures by the numbers it names them by, and the files its words lead to. @param {Tab} tab @param {import('./compactlines.js').CompactLine} line */
-function sentWith(tab, line) {
-  const paths = pathsKnown(tab, line.text), known = sentKnown.get(line);
-  if (known?.paths === paths) return known.sent;
-  const files = new Set(paths.filter(link => !link.folder).map(link => link.text.replace(/^["'@]+|["']+$/g, '')));
-  const sent = [
-    ...picturesOf(line.text).map(n => ({ icon: ICONS.picture, name: `Image #${n}`, title: `Image #${n}` })),
-    ...[...files].map(path => ({ icon: ICONS.file, name: path.split(/[\\/]/).at(-1) ?? path, title: path })),
-  ];
-  sentKnown.set(line, { paths, sent });
-  return sent;
-}
-
-/** @param {SideContext} c */
-export const sentHtml = ({ tab, prompts, all }) => limitedHtml(SIDE_ITEM.sent, prompts.flatMap(({ line, at }) => sentWith(tab, line).map(sent => ({ sent, line, at }))),
-  ({ sent: { icon, name, title }, line, at }) => `<button class="beside-row" ${PROMPT}="${at}" title="${escapeHtml(title)}">${icon}${nameHtml(name)}${line.at == null ? '' : `<small>${escapeHtml(clockOf(line.at))}</small>`}</button>`, { all, last: true });
 
 // ---- Usage ----
 
@@ -165,6 +141,8 @@ const ACTS = {
     // A command in the agent's own terminal would be a prompt to it.
     if (snippet) void runAny(snippet, RUN_MODE.newTerminal);
   },
+  [PICTURE]: ({ tab }, _, row) => showPicture(tab, row),
+  [FILE]: ({ tab }, path) => openResolved(tab, { requestId: null, path, line: null, error: null }),
   [GO.tab]: (_, id) => focusTab(state.tabs.get(id)),
   [GO.question]: (_, id) => emit(EVENTS.openInbox, { question: id }),
   [GO.run]: (_, id) => emit(EVENTS.openRun, id),

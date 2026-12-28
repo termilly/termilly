@@ -8,7 +8,7 @@ import { movedBefore } from './listorder.js';
 
 const { focusChatSides } = SETTING_VALUES;
 
-/** The items, by what they hold. */
+/** The items, by what they hold; sent: Attachments, under the name the user's sides are saved with. */
 export const SIDE_ITEM = Object.freeze({
   contents: 'contents', plan: 'plan', changes: 'changes', sent: 'sent', terminals: 'terminals', branch: 'branch', usage: 'usage',
   waiting: 'waiting', todo: 'todo', notepad: 'notepad', snippets: 'snippets', schedules: 'schedules',
@@ -17,7 +17,7 @@ export const SIDE_ITEM = Object.freeze({
 export const SIDE_ITEMS = Object.freeze(Object.values(SIDE_ITEM));
 /** @type {Readonly<Record<string, string>>} */
 export const SIDE_NAME = Object.freeze({
-  [SIDE_ITEM.contents]: 'Contents', [SIDE_ITEM.plan]: 'Plan', [SIDE_ITEM.changes]: 'Changes', [SIDE_ITEM.sent]: 'Files you sent', [SIDE_ITEM.terminals]: 'Terminals', [SIDE_ITEM.branch]: 'Branch', [SIDE_ITEM.usage]: 'Usage',
+  [SIDE_ITEM.contents]: 'Contents', [SIDE_ITEM.plan]: 'Plan', [SIDE_ITEM.changes]: 'Changes', [SIDE_ITEM.sent]: 'Attachments', [SIDE_ITEM.terminals]: 'Terminals', [SIDE_ITEM.branch]: 'Branch', [SIDE_ITEM.usage]: 'Usage',
   [SIDE_ITEM.waiting]: 'Waiting for you', [SIDE_ITEM.todo]: 'To do', [SIDE_ITEM.notepad]: 'Notepad', [SIDE_ITEM.snippets]: 'Snippets', [SIDE_ITEM.schedules]: 'Schedules',
 });
 export const CHAT_SIDE = Object.freeze({ left: /** @type {const} */ ('left'), right: /** @type {const} */ ('right') });

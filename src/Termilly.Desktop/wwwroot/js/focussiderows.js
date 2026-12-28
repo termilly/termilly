@@ -6,12 +6,14 @@ import { escapeHtml } from './ui.js';
 /**
  * What an item is drawn from: the chat's terminal and its workspace, the terminal's family (js/focusviewrules.js), the
  * user's prompts with the one the feed is at and the parts of its answer, that prompt's lines, how the item shows, the
- * Notepad page picked, and whether its long list is open.
+ * Notepad page picked, whether its long list is open, those open (an item's groups
+ * have their own), and what draws the sides again once more is known.
  * @typedef {{ tab: Tab, ws: Workspace, family: Tab[], prompts: import('./chatprompts.js').OwnPrompt[], at: number, parts: import('./chatparts.js').ChatPart[],
- *   turn: () => import('./compactsteps.js').CompactLine[], form: string, page?: string, all: boolean }} SideContext
+ *   turn: () => import('./compactsteps.js').CompactLine[], form: string, page?: string, all: boolean,
+ *   open?: ReadonlySet<string>, redraw: () => void }} SideContext
  */
 
-/** Opens or closes an item's long list: the item. */
+/** Opens or closes a long list: its item, or a group of one. */
 export const SHOW_ALL = 'data-beside-all';
 /** A list longer than this ends with "Show all": a chat's other items stay in sight. */
 export const MAX_ROWS = 6;

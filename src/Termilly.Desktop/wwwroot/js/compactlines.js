@@ -299,17 +299,23 @@ function promptHtml(line, links) {
 /** @param {CompactLine} line @param {How} how @returns {(string | null | undefined)[]} the line's small pictures, as far as they're here */
 const shotsOf = (line, how) => Array.from({ length: line.pictures ?? 0 }, (_, i) => how.pictures?.(line.key, i));
 
+/** The names of the pictures sent with a prompt, as its words name them. @param {CompactLine} line */
+export function pictureNames(line) {
+  const count = line.pictures ?? 0, numbers = picturesOf(line.text);
+  return Array.from({ length: count }, (_, i) => `Image #${numbers.length === count ? numbers[i] : i + 1}`);
+}
+
 /**
- * The pictures sent with a prompt, named as its words name them.
+ * The pictures sent with a prompt.
  * @param {CompactLine} line
  * @param {How} how
  */
 function shotsHtml(line, how) {
   const shots = shotsOf(line, how);
   if (!shots.length) return '';
-  const numbers = picturesOf(line.text);
+  const names = pictureNames(line);
   const html = shots.map((url, i) => {
-    const name = `Image #${numbers.length === shots.length ? numbers[i] : i + 1}`;
+    const name = names[i];
     return `<button class="${SHOT}${url === undefined ? ` ${SHOT_WAITS}` : ''}" data-line="${escapeHtml(line.key)}" data-shot="${i}" title="${name}">${url ? `<img src="${url}" alt="${name}">` : ICONS.picture}</button>`;
   });
   return `<div class="cv-shots">${html.join('')}</div>`;

@@ -119,12 +119,16 @@ export function watchPictures(tab, feed, drawAgain) {
   for (const el of waiting) watch.sight.observe(el);
 }
 
+/** Shows a picture whole. @param {Tab} tab @param {HTMLElement} el what stands for it: its line, its place in it and its name */
+export function showPicture(tab, el) {
+  const { key, index } = placeOf(el);
+  void previewPicture(read(tab, key, index), el.title);
+}
+
 /** A click on a picture in the chat shows it whole. @param {Tab} tab @param {HTMLElement} feed */
 export function wireChatPictures(tab, feed) {
   feed.addEventListener('click', e => {
     const shot = /** @type {HTMLElement | null} */ (/** @type {Element} */ (e.target).closest?.(`.${SHOT}`));
-    if (!shot) return;
-    const { key, index } = placeOf(shot);
-    void previewPicture(read(tab, key, index), shot.title);
+    if (shot) showPicture(tab, shot);
   });
 }

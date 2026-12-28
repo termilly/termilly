@@ -40,7 +40,7 @@ const found = new WeakMap();
  * Where the agent's paths are found from: the folder it works in, then the terminal's.
  * @param {Tab} tab
  */
-const placeOf = tab => ({ id: tab.id, cwd: tab.agent?.folder ?? tab.cwd ?? null, wsCwd: wsById(tab.wsId)?.cwd ?? null, remote: isRemote(tab) || !!tab.virtual });
+export const placeOf = tab => ({ id: tab.id, cwd: tab.agent?.folder ?? tab.cwd ?? null, wsCwd: wsById(tab.wsId)?.cwd ?? null, remote: isRemote(tab) || !!tab.virtual });
 
 /** Path links are on as in the terminal (Settings › Change preview). */
 const pathsOn = () => state.settings.changes.enabled && state.settings.changes.links;
@@ -73,8 +73,7 @@ export function lineLinks(tab, lines, redraw) {
   let known = found.get(tab);
   if (!known || known.size > MAX_KNOWN) found.set(tab, (known = new Map()));
   const map = known;
-  // A paired computer's files aren't here: a path of its could name another file on this one.
-  const on = pathsOn() && !tab.virtual;
+  const on = findsPaths(tab);
   const newest = new Set(lines.slice(-MAX_LINKED).filter(l => LINKED_KINDS.has(l.kind)).map(l => l.text));
   return {
     plainClick: plainClick(),
@@ -92,8 +91,8 @@ export function lineLinks(tab, lines, redraw) {
   };
 }
 
-/** The paths in a chat's text that lead somewhere, as far as the drawn feed found them. @param {Tab} tab @param {string} text */
-export const pathsKnown = (tab, text) => found.get(tab)?.get(text) ?? NO_PATHS;
+/** Whether a chat's paths are looked for: a paired computer's files aren't here, a path of its could name another file on this one. @param {Tab} tab */
+export const findsPaths = tab => pathsOn() && !tab.virtual;
 
 /**
  * Opens a link clicked in the view, as the terminal would: a web address in the browser, a path's file in the change

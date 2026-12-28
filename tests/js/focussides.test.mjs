@@ -13,6 +13,7 @@ const { startOf, sidesFrom, sideOf, formOf, withHidden, withPlaced, withForm, wi
 const { chatSides, setChatSides, resetChatSides, sidesChanged } = await import(`${js}focussidelayout.js`);
 const { itemHtml, sideHtml } = await import(`${js}focussideitems.js`);
 const { sideItemEntries, addEntries } = await import(`${js}focussidesmenu.js`);
+const { attachmentsIn } = await import(`${js}focusattachments.js`);
 const { clickMore } = await import(`${js}focussidesmore.js`);
 const { landsBefore } = await import(`${js}focussidesdrag.js`);
 const { turnChanges, changedFiles } = await import(`${js}compactchanges.js`);
@@ -134,12 +135,40 @@ test('changes by prompt are the files its steps changed, each once', () => {
 });
 
 test('pictures sent are listed with the prompt they went with, the newest of many', () => {
-  const prompts = [line(COMPACT_KIND.prompt, 'Look at [Image #1] and [Image #2]'), line(COMPACT_KIND.prompt, 'No picture')].map((l, at) => ({ line: l, at }));
+  const prompts = [line(COMPACT_KIND.prompt, 'Look at [Image #1] and [Image #2]', { pictures: 2 }), line(COMPACT_KIND.prompt, 'No picture')].map((l, at) => ({ line: l, at }));
   const html = says('sent', { prompts });
   assert.deepEqual([names(html), /data-beside-prompt="0"/.test(html)], [['Image #1', 'Image #2'], true]);
-  const many = Array.from({ length: 9 }, (_, i) => ({ line: line(COMPACT_KIND.prompt, `[Image #${i + 1}]`), at: i }));
+  const many = Array.from({ length: 9 }, (_, i) => ({ line: line(COMPACT_KIND.prompt, `[Image #${i + 1}]`, { pictures: 1 }), at: i }));
   assert.deepEqual(names(says('sent', { prompts: many })), ['Image #4', 'Image #5', 'Image #6', 'Image #7', 'Image #8', 'Image #9', 'Show all 9']);
-  assert.deepEqual(names(itemHtml('sent', chatSides(), chat({ prompts: many }), new Set(['sent']))).slice(-2), ['Image #9', 'Show fewer']);
+  assert.deepEqual(names(itemHtml('sent', chatSides(), chat({ prompts: many }), new Set(['sent-images']))).slice(-2), ['Image #9', 'Show fewer']);
+});
+
+test('attachments are in groups, each only with something in it', () => {
+  const heads = (/** @type {string} */ html) => [...html.matchAll(/class="beside-sub">([^<]*)</g)].map(m => m[1]);
+  assert.equal(SIDE_NAME.sent, 'Attachments');
+  assert.equal(says('sent', { prompts: [{ line: line(COMPACT_KIND.prompt, 'Nothing with it'), at: 0 }] }), '');
+  assert.deepEqual(heads(says('sent', { prompts: [{ line: line(COMPACT_KIND.prompt, 'Look', { pictures: 1 }), at: 0 }] })), ['Images']);
+  assert.equal(says('sent', { prompts: [{ line: line(COMPACT_KIND.prompt, 'What is [Image #1] in a chat?'), at: 0 }] }), '', 'words alone are no picture');
+});
+
+test('a picture sent without its number in the words is listed, opens, and its time leads to the prompt', () => {
+  const html = says('sent', { prompts: [{ line: line(COMPACT_KIND.prompt, 'Look "here"', { key: 'k1', pictures: 2, at: 1000 }), at: 3 }] });
+  assert.deepEqual(names(html), ['Image #1', 'Image #2']);
+  assert.match(html, /data-beside-picture data-line="k1" data-shot="1" title="Image #2"/);
+  assert.match(html, /data-beside-prompt="3" title="Go to the prompt">\d/);
+});
+
+test('a file named in several prompts is listed once, at the last of them; image files go with the images', () => {
+  const paths = [['D:\\shop\\src\\total.ts'], ['D:\\my shots\\cart.PNG', '/home/a/notes.md'], ['D:\\shop\\src\\total.ts']];
+  const prompts = paths.map((_, at) => ({ line: line(COMPACT_KIND.prompt, String(at)), at }));
+  const { images, files } = attachmentsIn(prompts, (/** @type {any} */ l) => paths[Number(l.text)].map(path => ({ path })));
+  assert.deepEqual(images.map((/** @type {any} */ f) => [f.name, f.title, f.at]), [['cart.PNG', 'D:\\my shots\\cart.PNG', 1]]);
+  assert.deepEqual(files.map((/** @type {any} */ f) => [f.name, f.at]), [['notes.md', 1], ['total.ts', 2]]);
+});
+
+test('each group of attachments opens on its own', () => {
+  const prompts = Array.from({ length: 9 }, (_, i) => ({ line: line(COMPACT_KIND.prompt, `[Image #${i + 1}]`, { pictures: 1 }), at: i }));
+  assert.match(says('sent', { prompts }), /data-beside-all="sent-images"/);
 });
 
 test('usage has the context once it\'s known, and nothing before', () => {

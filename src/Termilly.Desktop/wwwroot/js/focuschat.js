@@ -201,7 +201,7 @@ function showReading(beside) {
 /** What the items beside a chat are drawn from; null once its workspace is gone. @param {Tab} tab @param {Beside} beside */
 function contextOf(tab, beside) {
   const ws = wsById(tab.wsId);
-  return ws ? { tab, ws, family: familyOf(tabsOf(ws), tab.id), prompts: beside.prompts, at: beside.at, parts: beside.parts, turn: () => turnRead(tab, beside).turn } : null;
+  return ws ? { tab, ws, family: familyOf(tabsOf(ws), tab.id), prompts: beside.prompts, at: beside.at, parts: beside.parts, turn: () => turnRead(tab, beside).turn, redraw: drawSoon } : null;
 }
 
 /** Both sides, or only the marks at the window's edge. @param {Tab} tab @param {Beside} beside */

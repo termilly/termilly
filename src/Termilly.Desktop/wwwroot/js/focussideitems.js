@@ -5,7 +5,8 @@
 import { escapeHtml, ICONS } from './ui.js';
 import { SIDE_ITEM, SIDE_NAME, formOf } from './focussiderules.js';
 import { contentsHtml, planHtml, planCount, changesHtml, terminalsHtml, branchHtml } from './focussides.js';
-import { sentHtml, usageHtml, waitingHtml, todoHtml, notepadHtml, snippetsHtml, schedulesHtml } from './focussidesmore.js';
+import { attachmentsHtml } from './focusattachments.js';
+import { usageHtml, waitingHtml, todoHtml, notepadHtml, snippetsHtml, schedulesHtml } from './focussidesmore.js';
 
 /** @typedef {import('./focussiderows.js').SideContext} SideContext */
 
@@ -17,7 +18,7 @@ export const HANDLE = 'beside-handle';
 
 /** @type {Readonly<Record<string, (c: SideContext) => string>>} */
 const DRAWN = Object.freeze({
-  [SIDE_ITEM.contents]: contentsHtml, [SIDE_ITEM.plan]: planHtml, [SIDE_ITEM.changes]: changesHtml, [SIDE_ITEM.sent]: sentHtml, [SIDE_ITEM.terminals]: terminalsHtml, [SIDE_ITEM.branch]: branchHtml, [SIDE_ITEM.usage]: usageHtml,
+  [SIDE_ITEM.contents]: contentsHtml, [SIDE_ITEM.plan]: planHtml, [SIDE_ITEM.changes]: changesHtml, [SIDE_ITEM.sent]: attachmentsHtml, [SIDE_ITEM.terminals]: terminalsHtml, [SIDE_ITEM.branch]: branchHtml, [SIDE_ITEM.usage]: usageHtml,
   [SIDE_ITEM.waiting]: waitingHtml, [SIDE_ITEM.todo]: todoHtml, [SIDE_ITEM.notepad]: notepadHtml, [SIDE_ITEM.snippets]: snippetsHtml, [SIDE_ITEM.schedules]: schedulesHtml,
 });
 
@@ -26,9 +27,9 @@ const DRAWN = Object.freeze({
  * @param {string} id
  * @param {ChatSides} sides
  * @param {Omit<SideContext, 'form' | 'all'>} chat
- * @param {ReadonlySet<string>} [open] the items whose long list is open
+ * @param {ReadonlySet<string>} [open] the items, and the groups of one, whose long list is open
  */
-export const itemHtml = (id, sides, chat, open) => DRAWN[id]({ ...chat, form: formOf(sides, id), page: sides.page, all: !!open?.has(id) });
+export const itemHtml = (id, sides, chat, open) => DRAWN[id]({ ...chat, form: formOf(sides, id), page: sides.page, all: !!open?.has(id), open });
 
 /** @param {string} id @param {string} html @param {Omit<SideContext, 'form' | 'all'>} chat */
 function sectionHtml(id, html, chat) {

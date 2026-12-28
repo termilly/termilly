@@ -107,6 +107,11 @@ body .focus-view.on-page > .focus-body > .pane.compact-on:not([data-activity="ne
 .beside-row small { flex: none; font-size: var(--detail-size); font-variant-numeric: tabular-nums; }
 .beside-row > svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
 .beside-row small.beside-pull { color: var(--pull); }
+/* An attachment: its name opens it, its time goes to its prompt. */
+.beside-attachment { display: flex; align-items: center; }
+.beside-attachment .beside-row { flex: 1; min-width: 0; }
+.beside-when { flex: none; min-height: 26px; padding: 3px 8px; border-radius: 6px; color: var(--muted); font-size: var(--detail-size); font-variant-numeric: tabular-nums; }
+.beside-when:hover { background: var(--chip); color: var(--text); }
 /* A task: its box marks it done, its name opens it. */
 .beside-task { display: flex; align-items: center; }
 .beside-task .beside-row { flex: 1; min-width: 0; padding-left: 4px; }
