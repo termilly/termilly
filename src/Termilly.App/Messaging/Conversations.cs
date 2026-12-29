@@ -38,6 +38,15 @@ internal static partial class FromPage
         public static string Type => "conversations:stepsread";
     }
 
+    /// <summary>
+    /// A closed agent in short, for the popup beside its row (answered with conversations:preview). <paramref name="Repo"/>: a
+    /// folder of the repository it worked in, where its commits are looked up.
+    /// </summary>
+    internal sealed record ConversationPreviewRead(string? RequestId = null, StepsRequest? Of = null, string? Repo = null) : IPageMessage
+    {
+        public static string Type => "conversations:previewread";
+    }
+
     /// <summary>A session Termilly started (a team member's, a worker's): not one of the user's own conversations.</summary>
     internal sealed record ConversationOwn(string Agent = "", string Session = "") : IPageMessage
     {
@@ -75,6 +84,12 @@ internal static partial class ToPage
     internal sealed record ConversationStepsFound(string? RequestId, StepsFound? Found) : IHostMessage
     {
         public static string Type => "conversations:steps";
+    }
+
+    /// <summary>The closed agent asked for; null when its conversation isn't on this computer.</summary>
+    internal sealed record ConversationPreviewFound(string? RequestId, ConversationPreview? Found) : IHostMessage
+    {
+        public static string Type => "conversations:preview";
     }
 
     /// <summary>

@@ -17,6 +17,7 @@ import { GIT_TAB } from './gitwindowstate.js';
 import { reopen, openPalette, PALETTE_VIEW } from './palette.js';
 import { closedTerminal, closedTerminalUsed } from './closedterminals.js';
 import { foldSteps, STEPS_FOLD, REOPEN, REOPEN_LABEL } from './closedsteps.js';
+import { togglePreview, PREVIEW, PREVIEWED } from './closedpreview.js';
 import { watchQuestions } from './questions.js';
 import { rowsOf, GO } from './sidebargrouprows.js';
 import { agentFamilies, agentFamilyHtml } from './sidebargroupfamilies.js';
@@ -79,7 +80,7 @@ export function moveGroup(id, beforeId) {
 }
 
 /** @param {GroupRow} r @param {{ name: string, what: string }} text @param {Nested} [nested] */
-const rowHtml = (r, { name, what }, nested) => `<button class="tab-row sg-row${nested?.child ? ' worker-row' : ''}${r.steps ? ` closed-row${r.steps.open ? ' open' : ''}` : ''}" ${r.go}="${escapeHtml(r.id)}"${r.more ? ` ${r.more}` : ''}>${r.icon}<span class="name">${escapeHtml(name)}</span>`
+const rowHtml = (r, { name, what }, nested) => `<button class="tab-row sg-row${nested?.child ? ' worker-row' : ''}${r.steps ? ` closed-row${r.steps.open ? ' open' : ''}${r.steps.previewed ? ` ${PREVIEWED}` : ''}` : ''}" ${r.go}="${escapeHtml(r.id)}"${r.more ? ` ${r.more}` : ''}>${r.icon}<span class="name">${escapeHtml(name)}</span>`
   + `<span class="sg-what">${escapeHtml(what)}</span>${nested?.fold ? `<span class="chips">${nested.fold}${r.end ?? ''}</span>` : r.end ?? ''}</button>${r.steps?.html ?? ''}`;
 
 /** A row that says its workspace. @param {GroupRow} r @param {Nested} [nested] */
@@ -169,8 +170,10 @@ function openClosed(id) {
 export function onGroupClick(e) {
   const target = targetOf(e);
   const fold = valueOf(target, FOLD), tab = valueOf(target, GO.tab), question = valueOf(target, GO.question), schedule = valueOf(target, GO.schedule), repo = valueOf(target, GO.repo);
-  const steps = valueOf(target, STEPS_FOLD), closed = valueOf(target, REOPEN);
+  const steps = valueOf(target, STEPS_FOLD), closed = valueOf(target, REOPEN), preview = valueOf(target, PREVIEW);
   if (fold) setGroups(withFolded(groups(), fold));
+  // Inside the row, so before what a click on that does.
+  else if (preview) togglePreview(preview, target, openClosed);
   else if (steps) foldSteps(steps);
   else if (tab) {
     focusTab(state.tabs.get(tab));

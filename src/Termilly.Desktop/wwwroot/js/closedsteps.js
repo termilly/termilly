@@ -61,16 +61,30 @@ export function foldSteps(row) {
   return true;
 }
 
+/**
+ * How the host finds a closed agent's conversation, and which part of it is its own (C#: StepsRequest).
+ * @param {HistoryEntry} entry
+ * @param {import('./agentsession.js').AgentSessionToResume} saved
+ */
+export const conversationOf = (entry, saved) => ({
+  agent: saved.kind, session: saved.session, folder: saved.folder ?? entry.worktree?.path ?? entry.cwd ?? null,
+  // An entry from before who started it was kept: a chat that began in another folder is taken for a copy.
+  worktree: entry.startedBy === undefined ? entry.worktree?.path ?? null : null,
+  since: entry.startedBy?.since ?? null, opened: entry.startedAt ?? null,
+});
+
+/** How a closed agent ended, and that in words. @param {HistoryEntry} entry */
+export function endOf(entry) {
+  const kind = entry.ended && Object.hasOwn(END_TEXT, entry.ended) ? entry.ended : CLOSED;
+  return { kind, text: END_TEXT[kind] };
+}
+
 /** Asks for an entry's steps, unless they're here: a closed agent has no new ones. @param {HistoryEntry} entry */
 async function ask(entry) {
   const saved = savedAgentSession(entry);
   if (!saved || onServer(entry) || read.get(entry.id)) return;
   read.delete(entry.id);
-  const of = { agent: saved.kind, session: saved.session, folder: saved.folder ?? entry.worktree?.path ?? entry.cwd ?? null,
-    // An entry from before who started it was kept: a chat that began in another folder is taken for a copy.
-    worktree: entry.startedBy === undefined ? entry.worktree?.path ?? null : null,
-    since: entry.startedBy?.since ?? null, opened: entry.startedAt ?? null };
-  const answer = await request(PAGE.conversationsStepsread, { of });
+  const answer = await request(PAGE.conversationsStepsread, { of: conversationOf(entry, saved) });
   read.set(entry.id, answer.found ?? null);
   emit(EVENTS.sidebar);
 }
@@ -124,10 +138,10 @@ function middleHtml(entry, row) {
 /** An entry's steps, for under its row; empty while they're hidden. @param {HistoryEntry} entry @param {string} [row] its own, under the agent that started it @returns {string} */
 export function stepsHtml(entry, row = entry.id) {
   if (!open.has(row)) return '';
-  const ended = entry.ended && Object.hasOwn(END_TEXT, entry.ended) ? entry.ended : CLOSED;
+  const ended = endOf(entry);
   // Under the agent that started it, that needs no saying.
   const from = entry.startedBy && row === entry.id ? stepHtml({ kind: FROM, text: `Split from ${entry.startedBy.name}` }) : '';
   return `<div class="closed-steps">${from}${middleHtml(entry, row)}`
-    + `${stepHtml({ kind: END, text: END_TEXT[ended], at: entry.closedAt, dot: ended })}`
+    + `${stepHtml({ kind: END, text: ended.text, at: entry.closedAt, dot: ended.kind })}`
     + `<button class="closed-step reopen" ${REOPEN}="${escapeHtml(entry.id)}"><span class="closed-step-text">${REOPEN_LABEL}</span></button></div>`;
 }
