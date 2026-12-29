@@ -7,7 +7,7 @@ import { NEWS, MOST_NEWS, STANDS, newsBetween, withNews, standsIn, newsRows, row
 
 const MINUTE = 60_000;
 /** @param {string} tab @param {string} kind @param {number} minute */
-const news = (tab, kind, minute) => ({ tab, chat: 'chat', kind, at: minute * MINUTE, name: tab, profile: 'claude' });
+const news = (tab, kind, minute) => ({ tab, chat: 'chat', kind, at: minute * MINUTE, profile: 'claude' });
 const stood = (/** @type {string | null} */ state, /** @type {string | null} */ merged = null) => ({ state, merged });
 
 test('what becomes of an agent is news once', () => {

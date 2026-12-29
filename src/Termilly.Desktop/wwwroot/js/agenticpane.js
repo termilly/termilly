@@ -4,7 +4,7 @@
 // what it did, there and in the time line; Look inside goes to it. A workspace with more chats lists them all, and shows
 // this for the one in front. The rows are the list's own (js/sidebar.js), the looks css/agentic.css.
 
-import { state, emit, tabsOf, workOf, runningAgent, tabTitle, counted, ACTIVITY, COUNTED, EVENTS } from './store.js';
+import { state, emit, tabsOf, workOf, runningAgent, tabTitle, counted, DEFAULT_TAB_TITLE, ACTIVITY, COUNTED, EVENTS } from './store.js';
 import { escapeHtml, badgeHtml, formatTime, formatWhen, BADGE_SIZE, ICONS } from './ui.js';
 import { targetOf } from './dom.js';
 import { focusTab } from './panes.js';
@@ -13,7 +13,8 @@ import { countCircleHtml, COUNT_KIND } from './countcircles.js';
 import { startedFamilies, familyInFront } from './focusviewrules.js';
 import { listActivityOf } from './listactivity.js';
 import { isLive, WORKER_STATE } from './workerrules.js';
-import { terminalsOf } from './closedorigin.js';
+import { terminalsOf, keptTerminals } from './closedorigin.js';
+import { closedTerminals } from './closedterminals.js';
 import { shortLine } from './promptlines.js';
 import { menuOf, pick, isCompact, chatPrompts, promptsIn, scrollToPrompt } from './compact.js';
 import { menuKey } from './compactcard.js';
@@ -96,7 +97,13 @@ function ownWords(shown, one) {
 }
 
 /** @param {News} one */
-const nameOf = one => { const tab = state.tabs.get(one.tab); return tab ? tabTitle(tab) : one.name; };
+function nameOf(one) {
+  const tab = state.tabs.get(one.tab);
+  if (tab) return tabTitle(tab);
+  // Closed since: as History has it, and once that is cleared only what it ran.
+  const entry = closedTerminals().find(e => e.id === one.tab || keptTerminals(e).includes(one.tab));
+  return entry?.customName ?? entry?.name ?? state.profiles.find(p => p.id === one.profile)?.name ?? DEFAULT_TAB_TITLE;
+}
 
 /**
  * One piece of news as a row.
@@ -190,12 +197,13 @@ function groupsHtml(shown, kids) {
 }
 
 /**
- * The news of a chat and what it started, also by the terminals it was before it was reopened.
- * @param {Workspace} ws @param {Tab} chat @param {Tab[]} kids
+ * The news of a chat and what it started, also by the terminals they were before they were reopened, and from the
+ * workspace one was moved from.
+ * @param {Tab} chat @param {Tab[]} kids
  */
-function newsOf(ws, chat, kids) {
-  const own = new Set(terminalsOf(chat)), here = new Set(kids.map(t => t.id));
-  const noted = (ws.news ?? []).filter(one => own.has(one.chat) || own.has(one.tab) || here.has(one.tab)).map(one => (own.has(one.tab) ? { ...one, tab: chat.id } : one));
+function newsOf(chat, kids) {
+  const own = new Set(terminalsOf(chat)), nowIn = new Map([chat, ...kids].flatMap(t => terminalsOf(t).map(id => [id, t.id])));
+  const noted = state.workspaces.flatMap(w => w.news ?? []).filter(one => own.has(one.chat) || nowIn.has(one.tab)).map(one => ({ ...one, tab: nowIn.get(one.tab) ?? one.tab }));
   return [...noted, ...[chat, ...kids].flatMap(stepsOf)];
 }
 
@@ -210,7 +218,7 @@ export function agenticHtml(ws, rowHtml) {
     if (tab.id !== front?.tab.id) return rowHtml(tab, false, children, '');
     const only = onlyIn.get(ws.id) ?? null;
     /** @type {Shown} */
-    const shown = { ws, chat: tab, news: newsOf(ws, tab, children), only: children.some(t => t.id === only) ? only : null, rowHtml };
+    const shown = { ws, chat: tab, news: newsOf(tab, children), only: children.some(t => t.id === only) ? only : null, rowHtml };
     return `${rowHtml(tab, false, [], '')}<div class="ag-tree">${groupsHtml(shown, children)}${timeLineHtml(shown)}</div>`;
   }).join('');
 }
@@ -241,15 +249,13 @@ function toggleKid(ws, id) {
   if (open) onlyIn.set(ws.id, id); else if (onlyIn.get(ws.id) === id) onlyIn.delete(ws.id);
 }
 
-/** What a row has with a click of its own. */
-const ROW_OWN = '[data-port], [data-stop], [data-row-pin]';
-
 /**
  * A click on what Agentic draws; true when it was. The rest is the list's: the chat's row goes to the chat.
  * @param {MouseEvent} e
  * @param {() => void} render draws the list again
+ * @param {string} controls what a row has with a click of its own
  */
-export function onAgenticClick(e, render) {
+export function onAgenticClick(e, render, controls) {
   const target = targetOf(e);
   const at = (/** @type {string} */ attr) => /** @type {HTMLElement | null} */ (target.closest(`[${attr}]`));
   const ws = state.workspaces.find(w => w.id === /** @type {HTMLElement | null} */ (target.closest('[data-ws]'))?.dataset.ws);
@@ -264,7 +270,7 @@ export function onAgenticClick(e, render) {
   if (changes) return emit(EVENTS.openGit, { folder: state.tabs.get(changes.getAttribute(ATTR.changes) ?? '')?.worktree?.path }), true;
   if (at(ATTR.all)) onlyIn.delete(ws.id);
   else if (fold) folds.set(foldKey(ws.id, fold.getAttribute(ATTR.fold) ?? ''), fold.getAttribute('aria-expanded') !== String(true));
-  else if (kid && target.closest('.tab-row, .agent-line') && !target.closest(ROW_OWN)) toggleKid(ws, kid.getAttribute(ATTR.kid) ?? '');
+  else if (kid && target.closest('.tab-row, .agent-line') && !target.closest(controls)) toggleKid(ws, kid.getAttribute(ATTR.kid) ?? '');
   else return false;
   render();
   return true;

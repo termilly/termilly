@@ -1,9 +1,9 @@
 // @ts-check
 // Tests for a workspace's item in Agentic (js/agenticpane.js) and what is noted for its time line (js/workspacenews.js).
 // Run with: node --test tests/js/agenticpane.test.mjs
-import { test, beforeEach } from 'node:test';
+import { test, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
-import './domstub.mjs';
+import { sentToHost } from './domstub.mjs';
 
 const js = '../../src/Termilly.Desktop/wwwroot/js';
 const { state, emit, agentChanged, EVENTS } = await import(`${js}/store.js`);
@@ -39,7 +39,7 @@ const click = (attrs, cls = '') => onAgenticClick(/** @type {any} */ ({ target: 
   const el = { getAttribute: (/** @type {string} */ name) => attrs[name] ?? null, dataset: { ws: 'w' } };
   if (sel === '[data-ws]' || sel === '.ag-tree' || (cls && sel.includes(cls))) return el;
   return Object.keys(attrs).some(name => sel === `[${name}]`) ? el : null;
-} } }), () => {});
+} } }), () => {}, '[data-stop]');
 
 beforeEach(() => { state.profiles = /** @type {any} */ ([{ id: 'claude', name: 'Claude', icon: 'claude', startCommand: 'claude' }]); });
 
@@ -81,7 +81,7 @@ test('a row’s own buttons stay the list’s', () => {
   open(tab('chat'), tab('g', { openedBy: 'chat' }));
   const target = { closest: (/** @type {string} */ sel) => (sel === '.ag-kid' || sel.includes('.ag-event') ? null : { getAttribute: () => 'g', dataset: { ws: 'w' } }) };
   target.closest = (/** @type {string} */ sel) => (['[data-ws]', '.ag-tree', '[data-ag-kid]'].includes(sel) || /tab-row|data-stop/.test(sel) ? /** @type {any} */ ({ getAttribute: () => 'g', dataset: { ws: 'w' } }) : null);
-  assert.equal(onAgenticClick(/** @type {any} */ ({ target }), () => {}), false);
+  assert.equal(onAgenticClick(/** @type {any} */ ({ target }), () => {}, '[data-stop]'), false);
 });
 
 test('with more chats, the one in front shows its agents and only their news', () => {
@@ -99,7 +99,7 @@ test('one closed since stays in its chat’s time line, and leads nowhere withou
   state.tabs.delete('a');
   ws.root = row(['chat', 'two']);
   emit(EVENTS.tabClosed, closed);
-  assert.deepEqual(timeLine(), ['closed: a closed', 'start: a started']);
+  assert.deepEqual(timeLine(), ['closed: Claude closed', 'start: Claude started']);
   assert.match(html(), /class="ag-event closed"[^>]* disabled/);
   ws.focusId = 'two';
   assert.deepEqual(timeLine(), []);
@@ -124,4 +124,71 @@ test('the chat in front is the one an agent’s terminal was started from', () =
   assert.equal(familyInFront(tabs, 'b')?.tab.id, 'chat');
   assert.equal(familyInFront(tabs, null)?.tab.id, 'one');
   assert.equal(familyInFront([], null), null);
+});
+
+/** @param {any} t */
+function close(t) {
+  state.tabs.delete(t.id);
+  ws.root = row(['chat']);
+  emit(EVENTS.tabClosed, t);
+}
+
+test('one merged and closed at once is merged, then closed', () => {
+  open(tab('chat'), tab('a', { openedBy: 'chat', worktree: { repo: '/r', path: '/a', branch: 'a' } }));
+  agent('a', 'working');
+  const a = state.tabs.get('a');
+  a.worktree.merged = { commit: 'c1', base: 'main', commits: 1 };
+  close(a);
+  assert.deepEqual(ws.news.map((/** @type {any} */ n) => n.kind), ['start', 'merged', 'closed']);
+});
+
+test('a finish held back for background work is news once that ends', () => {
+  open(tab('chat'), tab('a', { openedBy: 'chat' }));
+  agent('a', 'working');
+  const a = state.tabs.get('a');
+  a.agent = { ...a.agent, state: 'done', heldDone: true };
+  emit(EVENTS.tab, a);
+  assert.deepEqual(timeLine(), ['start: a started']);
+  a.agent.heldDone = false;
+  emit(EVENTS.agent, a);
+  assert.deepEqual(timeLine().toSorted(), ['done: a done', 'start: a started']);
+});
+
+test('a reopened agent has what it did before, and doesn’t start again', () => {
+  open(tab('chat'), tab('a', { openedBy: 'chat' }));
+  const { news } = ws;
+  open(tab('chat'), tab('a2', { startedAt: 9000, wasTerminals: ['a'], startedFrom: { parent: 'chat', name: 'chat', branch: '', at: 1000, knows: 'prompt' } }));
+  assert.equal(ws.news, undefined);
+  ws.news = news;
+  assert.deepEqual(timeLine(), ['start: a2 started']);
+});
+
+test('one moved to another workspace has what it did in the first', () => {
+  open(tab('chat'), tab('a', { openedBy: 'chat' }));
+  const first = ws;
+  first.root = row(['chat']);
+  state.tabs.get('a').wsId = 'v';
+  ws = { ...first, id: 'v', focusId: 'a', root: row(['a']), news: undefined };
+  state.workspaces = [first, ws];
+  assert.deepEqual(timeLine(), ['start: Started']);
+});
+
+test('conversations are read only of agents here that keep a history', () => {
+  const asked = () => sentToHost.filter((/** @type {any} */ m) => m.type === 'conversations:stepsread').length;
+  const has = { state: 'idle', kind: 'claude', session: '11111111-1111-4111-8111-111111111111' };
+  sentToHost.length = 0;
+  open(tab('chat', { noHistory: true, agent: has }), tab('a', { openedBy: 'chat', agent: { ...has, remote: true } }));
+  html();
+  mock.timers.tick(20);
+  assert.equal(asked(), 0);
+  state.tabs.get('chat').noHistory = false;
+  html();
+  html();
+  mock.timers.tick(20);
+  assert.equal(asked(), 1);
+});
+
+test('no name is saved: an agent can have made it from a prompt', () => {
+  open(tab('chat'), tab('a', { openedBy: 'chat', name: 'secret plan' }));
+  assert.doesNotMatch(JSON.stringify(ws.news), /secret/);
 });

@@ -8,7 +8,7 @@ import { AGENT_STATE } from './constants.js';
 export const NEWS = Object.freeze({
   start: 'start', ask: 'ask', answer: 'answer', done: 'done', error: 'error', merged: 'merged', closed: 'closed', prompt: 'prompt', commit: 'commit',
 });
-/** A piece of news. tab: whose; chat: the one it all started from; name and profile: theirs then, for once it's closed; text: a prompt's or a commit's. @typedef {{ kind: string, at: number, tab: string, chat: string, name: string, profile: string, text?: string }} News */
+/** A piece of news. tab: whose; chat: the one it all started from; profile: its then, for once it's closed (its name isn't kept: it can hold words of a prompt); text: a prompt's or a commit's. @typedef {{ kind: string, at: number, tab: string, chat: string, profile: string, text?: string }} News */
 
 /** A workspace keeps this many, the newest. */
 export const MOST_NEWS = 100;
