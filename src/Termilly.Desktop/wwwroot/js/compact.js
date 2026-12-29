@@ -38,7 +38,8 @@ import { linesParts, OPEN_TERMINAL, GOTO, CHANGES_BUTTON, COPY_REPLY, showsAgent
 import { picturesOf, takenWords, sendParts, markOf } from './pictureline.js';
 import { wirePictures, showPictures, shownPictures, removingPicture, pictureCopies } from './compactpictures.js';
 import { takePictures, nothingTaken, typeCarried } from './picturecarry.js';
-import { lineLinks, clickLink, wireCtrl } from './compactlinks.js';
+import { lineLinks, clickLink } from './compactlinks.js';
+import { writtenText } from './chatlinktext.js';
 import { collect, paged, wholeDialog, asksYes } from './copilotdialog.js';
 import { copilotForm } from './copilotform.js';
 import { takenStep, TAKEN } from './commandtaken.js';
@@ -750,7 +751,6 @@ function build(tab) {
   wireSentPrompts(tab, el, SENT_ASKS);
   wireCards(tab, el);
   wireTypedAnswer(el, (key, text, menu) => answerTyped(tab, key, text, menu));
-  wireCtrl(el);
   // Copy-on-select is the terminal's (termclipboard.js); the right-click menu is the terminal's too, with the view's
   // selection and links, and pasting into the prompt box.
   el.addEventListener('mouseup', e => e.stopPropagation());
@@ -1532,7 +1532,7 @@ export function showTerminalScreen(tab) {
 }
 
 /** A line's words as the view's search reads them: a tool's whole text is in its title, a worker's message has its own. @param {HTMLElement} el */
-const shownText = el => flat(el.dataset.said ?? (el.matches(TITLED) ? el.title : el.textContent) ?? '');
+const shownText = el => flat(el.dataset.said ?? (el.matches(TITLED) ? el.title : writtenText(el)));
 
 /**
  * The line picked from the view's findable ones. A closed group's steps aren't drawn: every group is open for the look,

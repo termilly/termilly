@@ -9,7 +9,8 @@ globalThis.window = /** @type {any} */ ({ addEventListener() {}, external: { rec
 globalThis.document = /** @type {any} */ ({ documentElement: { dataset: {} }, addEventListener() {}, querySelector: () => null, querySelectorAll: () => [] });
 globalThis.localStorage = /** @type {any} */ ({ getItem: () => null, setItem() {} });
 globalThis.addEventListener = () => {};
-const { foldLines, turnChanges, wordsHtml, showsAgentChanges, linesHtml: drawLines } = await import('../../src/Termilly.Desktop/wwwroot/js/compactlines.js');
+const { foldLines, turnChanges, showsAgentChanges, linesHtml: drawLines } = await import('../../src/Termilly.Desktop/wwwroot/js/compactlines.js');
+const { wordsHtml } = await import('../../src/Termilly.Desktop/wwwroot/js/chatlinktext.js');
 /** The lines without each prompt's buttons to the prompts around it and the span holding them with its time, and
  * without each turn's copy button, which only their own tests look at. */
 const linesHtml = (/** @type {Parameters<typeof drawLines>} */ ...args) => drawLines(...args)
@@ -107,39 +108,35 @@ test('a turn shows its prompt, its steps and a footer with its time and changes'
 
 test('web addresses in a reply are links, with what a sentence puts after them left out, inside code too', () => {
   const html = wordsHtml('Open http://localhost:5173/. Or `https://a.b/c?x=1&y=2`');
-  assert.match(html, /<span class="cv-link" data-link="http:\/\/localhost:5173\/" data-web title="[^"]*Ctrl\+click[^"]*">http:\/\/localhost:5173\/<\/span>\. Or /);
-  assert.match(html, /<code><span class="cv-link" data-link="https:\/\/a\.b\/c\?x=1&amp;y=2" data-web/);
-});
-
-test('a plain click opens web addresses when the setting says so', () => {
-  assert.match(wordsHtml('see https://a.b', [], true), /data-web data-plain title="https:\/\/a\.b\nClick to open/);
+  assert.match(html, /<span class="cv-link" data-link="http:\/\/localhost:5173\/" data-web title="[^"]*Click to open[^"]*" data-written="[^"]*"><span class="cv-link-tie"><svg.*?<\/svg>loc<\/span>alhost:5173<\/span>\. Or /);
+  assert.match(html, /Or <span class="cv-link" data-link="https:\/\/a\.b\/c\?x=1&amp;y=2" data-web/);
 });
 
 test('a web address in bold is a bold link without the asterisks (#77)', () => {
   const html = wordsHtml('Open **http://192.168.0.108:8790/mockups/git-github/** now');
   assert.match(html, /^Open <b><span class="cv-link" data-link="http:\/\/192\.168\.0\.108:8790\/mockups\/git-github\/" data-web /);
-  assert.match(html, />http:\/\/192\.168\.0\.108:8790\/mockups\/git-github\/<\/span><\/b> now$/);
+  assert.match(html, /<span class="cv-link-tie"><svg.*?<\/svg>192<\/span>\.168\.0\.108:8790 \/ git-github<\/span><\/b> now$/);
 });
 
 test('paths found in a line are links; a path inside a web address is left to the address', () => {
   const text = 'Wrote src/a.js, see https://x.y/src/a.js';
   const paths = [{ start: 6, end: 14, text: 'src/a.js', title: 'Ctrl+click' }, { start: 32, end: 40, text: 'src/a.js' }];
-  const html = linesHtml([{ key: '1', kind: 'reply', text }], { paths: () => paths, plainClick: false });
+  const html = linesHtml([{ key: '1', kind: 'reply', text }], { paths: () => paths });
   assert.equal((html.match(/class="cv-link"/g) ?? []).length, 2);
-  assert.match(html, /Wrote <span class="cv-link" data-link="src\/a\.js" title="Ctrl\+click">src\/a\.js<\/span>, see <span class="cv-link" data-link="https:\/\/x\.y\/src\/a\.js" data-web/);
+  assert.match(html, /Wrote <span class="cv-link" data-link="src\/a\.js" title="Ctrl\+click" data-written="src\/a\.js"><span class="cv-link-tie"><svg.*?<\/svg>a\.j<\/span>s<\/span>, see <span class="cv-link" data-link="https:\/\/x\.y\/src\/a\.js" data-web/);
 });
 
 test('a tool line links its subject and a prompt its web address', () => {
   const html = linesHtml([
     { key: '1', kind: 'prompt', text: 'check https://e.x/a' },
     tool('2', 'Read', 'src/a <b>.js', '3 lines'),
-  ], { paths: l => (l.kind === 'tool' ? [{ start: 0, end: 12, text: l.text }] : []), plainClick: false });
+  ], { paths: l => (l.kind === 'tool' ? [{ start: 0, end: 12, text: l.text }] : []) });
   assert.match(html, /check <span class="cv-link" data-link="https:\/\/e\.x\/a" data-web/);
   assert.match(html, /<span class="cv-subject"><span class="cv-link" data-link="src\/a &lt;b&gt;\.js"[^>]*>src\/a &lt;b&gt;\.js<\/span><\/span>/);
 });
 
 const line = (key, kind, text = '', extra = {}) => ({ key, kind, text, failed: false, done: true, ...extra });
-const NONE = { paths: () => [], plainClick: false };
+const NONE = { paths: () => [] };
 
 test('the minimal view shows each prompt and the final answer after the last tool, with the footer still summing every change', () => {
   const html = linesHtml([

@@ -8,8 +8,8 @@
 
 import { withoutSettingTurns } from './settingturns.js';
 import { escapeHtml, ICONS } from './ui.js';
-import { findWebLinks } from './webaddress.js';
-import { mentionsIn, withoutTasksNote } from './todomention.js';
+import { linkedHtml, wordsHtml } from './chatlinktext.js';
+import { withoutTasksNote } from './todomention.js';
 import { withoutMergedNote } from './nextpromptrules.js';
 import { COMPACT_KIND, COMPACT_VERB, SETTING_VALUES } from './constants.js';
 import { showsSteps } from './agentview.js';
@@ -24,6 +24,8 @@ import { workersSaid, saidHtml } from './workersaid.js';
 
 /** @typedef {import('./protocol.js').Host_compactLines['lines'][number]} CompactLine */
 /** @typedef {import('./compactsteps.js').How} How */
+/** @typedef {import('./chatlinktext.js').TextLink} TextLink */
+/** The paths found in a line so far. @typedef {{ paths: (line: CompactLine) => TextLink[] }} LineLinks */
 
 const { agentView, agentStyle } = SETTING_VALUES;
 export { turnChanges };
@@ -58,6 +60,8 @@ const STATE = Object.freeze({ running: 'running', failed: 'failed', worked: 'wor
  * words too long to send whole.
  */
 export const OPEN_TERMINAL = '.cv-open-terminal';
+/** No links to files: the paths aren't known. */
+const NO_LINKS = Object.freeze({ paths: () => [] });
 /** A count at the start of a result: "412 lines". */
 const COUNT = /^(\d+)\s+(\S+)$/;
 
@@ -96,87 +100,6 @@ function sumCounts(a, b) {
 }
 
 /**
- * A link in a line's text, by character offset: a web address, a To do task (task: its id), or a path that leads
- * somewhere (js/compactlinks.js finds those), with its tooltip. plain: a plain click opens it, whatever Settings say.
- * @typedef {{ start: number, end: number, text: string, title?: string, folder?: boolean, web?: boolean, task?: string, plain?: boolean }} TextLink
- */
-/**
- * What the lines' links are: the paths found in a line so far, and how a web address is opened.
- * @typedef {{ paths: (line: CompactLine) => TextLink[], plainClick: boolean }} LineLinks
- */
-
-export const LINK_CLASS = 'cv-link';
-/** A link's attribute when it's a web address. */
-export const WEB_ATTR = 'data-web';
-/** A link's attribute when it's a To do task: its id. */
-export const TASK_ATTR = 'data-task';
-/** A link's attribute when a plain click opens it. */
-export const PLAIN_ATTR = 'data-plain';
-const TASK_TITLE = 'Click to open it in To do';
-/** Stands in a text for its link while the rest is escaped and marked up: a character no text holds. */
-const HOLDER = '';
-const HOLDERS = new RegExp(`${HOLDER}(\\d+)${HOLDER}`, 'g');
-/** No links: the paths aren't known, and web addresses open on Ctrl+click. */
-const NO_LINKS = Object.freeze({ paths: () => [], plainClick: false });
-
-/**
- * A text's links: its web addresses, and the paths that don't overlap one, in the text's order.
- * @param {string} text
- * @param {TextLink[]} paths
- * @returns {TextLink[]}
- */
-function linksIn(text, paths) {
-  const web = findWebLinks(text).map(w => ({ ...w, web: true }));
-  const tasks = mentionsIn(text).map(m => ({ start: m.start, end: m.end, text: text.slice(m.start, m.end), task: m.id, title: TASK_TITLE }));
-  const found = [...web, ...tasks];
-  return [...found, ...paths.filter(p => !found.some(w => p.start < w.end && p.end > w.start))].sort((a, b) => a.start - b.start);
-}
-
-/**
- * A link as HTML: its text, what it opens, and whether a plain click opens it.
- * @param {string} shown
- * @param {TextLink} link
- * @param {boolean} plainClick
- */
-function linkHtml(shown, link, plainClick) {
-  const plain = link.plain || (link.web && plainClick);
-  const title = link.title ?? `${link.text}\n${plain ? 'Click' : 'Ctrl+click'} to open in your browser`;
-  return `<span class="${LINK_CLASS}" data-link="${escapeHtml(link.text)}"${link.task ? ` ${TASK_ATTR}="${escapeHtml(link.task)}"` : ''}${link.web ? ` ${WEB_ATTR}` : ''}${plain ? ` ${PLAIN_ATTR}` : ''}`
-    + ` title="${escapeHtml(title)}">${escapeHtml(shown)}</span>`;
-}
-
-/**
- * A text as HTML with its links marked; a reply's with **bold** and `code` drawn as such too (the rest of Markdown is
- * left as written).
- * @param {string} text
- * @param {TextLink[]} paths
- * @param {{ words?: boolean, plainClick?: boolean }} [how]
- */
-export function linkedHtml(text, paths, how = {}) {
-  const links = linksIn(text, paths);
-  let held = '';
-  let at = 0;
-  links.forEach((l, i) => {
-    held += `${text.slice(at, l.start)}${HOLDER}${i}${HOLDER}`;
-    at = l.end;
-  });
-  let html = escapeHtml(held + text.slice(at));
-  if (how.words) html = html.replace(/`([^`\n]+)`/g, '<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>');
-  return html.replace(HOLDERS, (whole, i) => {
-    const l = links[Number(i)];
-    return l ? linkHtml(text.slice(l.start, l.end), l, !!how.plainClick) : whole;
-  });
-}
-
-/**
- * A reply's words, escaped, with **bold** and `code` drawn as such and its web addresses linked.
- * @param {string} text
- * @param {TextLink[]} [paths]
- * @param {boolean} [plainClick]
- */
-export const wordsHtml = (text, paths = [], plainClick = false) => linkedHtml(text, paths, { words: true, plainClick });
-
-/**
  * A step's state, its class.
  * @param {CompactLine} line
  */
@@ -209,7 +132,7 @@ function toolHtml(line, links, how, order = 0) {
   const more = line.more ? ` <i>+${line.more} file${line.more === 1 ? '' : 's'}</i>` : '';
   const detail = line.done ? overHtml(line, under.open) : runningHtml(line, how);
   const toggle = under.has ? toggleAttrs(TOGGLE.step, line.key, under.open) : '';
-  const subject = linkedHtml(line.text, links.paths(line), { plainClick: links.plainClick });
+  const subject = linkedHtml(line.text, links.paths(line), { quiet: true });
   const number = order ? ` data-order="${order}"` : '';
   if (isGrouped(how)) {
     return `<div class="cv-act ${state}"><div class="cv-act-row"${toggle} title="${escapeHtml(line.text)}"><span class="cv-act-icon"${number}>${stepIcon(line)}</span><span class="cv-act-verb">${escapeHtml(line.verb ?? '')}</span>`
@@ -296,7 +219,7 @@ const gotoHtml = place => `<span class="cv-gotos">`
  */
 function promptWords(line, links) {
   const text = withoutMergedNote(withoutTasksNote(line.text));
-  return linkedHtml(text, links.paths(line).filter(p => p.end <= text.length), { plainClick: links.plainClick });
+  return linkedHtml(text, links.paths(line).filter(p => p.end <= text.length));
 }
 
 /** @param {CompactLine} line @param {How} how @returns {(string | null | undefined)[]} the line's small pictures, as far as they're here */
@@ -338,7 +261,7 @@ function promptHtml(line, links, how, place) {
   const paths = links.paths(line);
   // A path is known by where it is in the whole line.
   const wordsOf = (/** @type {string} */ words, /** @type {number} */ at) => wordsHtml(words,
-    paths.filter(p => p.start >= at && p.end <= at + words.length).map(p => ({ ...p, start: p.start - at, end: p.end - at })), links.plainClick);
+    paths.filter(p => p.start >= at && p.end <= at + words.length).map(p => ({ ...p, start: p.start - at, end: p.end - at })));
   return saidHtml({ line, said, meta, open: isOpen(how, TOGGLE.said, line.key, false), wordsOf }) + cutHtml(line);
 }
 
@@ -353,7 +276,7 @@ function promptHtml(line, links, how, place) {
 function lineHtml(line, turn, links, how, place) {
   switch (line.kind) {
     case COMPACT_KIND.prompt: return promptHtml(line, links, how, place);
-    case COMPACT_KIND.reply: return `<div class="cv-reply">${replyHtml(line.text, links.paths(line), (text, paths) => wordsHtml(text, paths, links.plainClick))}${timeHtml(line, how)}</div>${line === place.reply ? copyReplyHtml(line) : ''}${cutHtml(line)}`;
+    case COMPACT_KIND.reply: return `<div class="cv-reply">${replyHtml(line.text, links.paths(line), wordsHtml)}${timeHtml(line, how)}</div>${line === place.reply ? copyReplyHtml(line) : ''}${cutHtml(line)}`;
     case COMPACT_KIND.thinking: return `<div class="cv-thinking">${escapeHtml(line.text)}</div>`;
     case COMPACT_KIND.tool: return toolHtml(line, links, how, place.order);
     case COMPACT_KIND.end: return endHtml(line, turn);
@@ -390,7 +313,7 @@ function turnsOf(lines) {
 function madeFrom(line, links, how, place) {
   const prompt = line.kind === COMPACT_KIND.prompt;
   return [
-    links.paths(line), links.plainClick, how.amount, how.picks?.under, how.picks?.time, !line.done && !!how.live, isGrouped(how),
+    links.paths(line), how.amount, how.picks?.under, how.picks?.time, !line.done && !!how.live, isGrouped(how),
     prompt && place.first, prompt && place.last, line === place.reply, place.order ?? 0,
     line.at == null ? '' : zoneOf(new Date(line.at)),
     ...Object.values(TOGGLE).map(what => clicked(how, what, line.key)), ...shotsOf(line, how),
@@ -401,7 +324,7 @@ function madeFrom(line, links, how, place) {
  * Every line as HTML, oldest first: the ones the view shows (compactshown.js). A turn's footer still sums up all it
  * changed.
  * @param {CompactLine[]} lines
- * @param {LineLinks} [links] the paths found in them, and how web addresses open
+ * @param {LineLinks} [links] the paths found in them
  * @param {How} [how]
  */
 export const linesHtml = (lines, links, how) => linesParts(lines, links, how).map(part => part.html).join('');

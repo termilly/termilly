@@ -69,14 +69,14 @@ test('the chat shows a report as a balloon: closed one line, open all of it', ()
 test('links in an open report are where they are in the whole line', () => {
   const text = reportLine(w, 'See src/a.js');
   const start = text.indexOf('src/a.js');
-  const links = { paths: () => [{ start, end: text.length, text: 'src/a.js' }], plainClick: false };
-  assert.match(linesHtml([prompt(text)], links, { toggled: new Map([['said:p1', true]]) }), /See <span class="cv-link" data-link="src\/a\.js"[^>]*>src\/a\.js<\/span>/);
+  const links = { paths: () => [{ start, end: text.length, text: 'src/a.js' }] };
+  assert.match(linesHtml([prompt(text)], links, { toggled: new Map([['said:p1', true]]) }), /See <span class="cv-link" data-link="src\/a\.js"[^>]*data-written="src\/a\.js"><span class="cv-link-tie"><svg.*?<\/svg>a\.j<\/span>s<\/span>/);
 });
 
 test('links in a review’s notes are kept', () => {
   const text = reportLine(w, 'Done', 'Claude still has 1 note, not fixed: src/a.js');
   const start = text.indexOf('src/a.js');
-  const links = { paths: () => [{ start, end: start + 'src/a.js'.length, text: 'src/a.js' }], plainClick: false };
+  const links = { paths: () => [{ start, end: start + 'src/a.js'.length, text: 'src/a.js' }] };
   assert.match(linesHtml([prompt(text)], links, { toggled: new Map([['said:p1', true]]) }), /cv-said-review">Claude still[^<]*<span class="cv-link" data-link="src\/a\.js"/);
 });
 

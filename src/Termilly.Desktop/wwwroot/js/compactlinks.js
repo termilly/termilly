@@ -1,8 +1,8 @@
 // @ts-check
-// Links in the compact view (js/compact.js), as in the terminal: web addresses open in the browser (Ctrl+click, or a
-// plain click as Settings › Terminal says). A text file opens in Notepad, on a page of the chat's workspace; other paths
-// open with Ctrl+click as one printed in the terminal does (the change preview, the file manager). Which paths are real is the host's to say, so a
-// line's paths are asked for once, and the view draws again when they're known.
+// Links in the compact view (js/compact.js), drawn by js/chatlinktext.js: a click opens a web address in the browser, a
+// text file in Notepad, on a page of the chat's workspace, and other paths where one printed in the terminal opens (the
+// change preview, the file manager). Which paths are real is the host's to say, so a line's paths are asked for once,
+// and the view draws again when they're known.
 
 import { PAGE } from './protocol.js';
 import { send } from './host.js';
@@ -10,14 +10,12 @@ import { state, wsById, isRemote, emit, EVENTS } from './store.js';
 import { findTask } from './todo.js';
 import { COMPACT_KIND } from './constants.js';
 import { resolveIn, realPathsBy, openResolved } from './changes.js';
-import { plainClick } from './weblinks.js';
-import { COPY_HINT } from './termlinks.js';
 import { linesOf } from './util.js';
-import { LINK_CLASS, WEB_ATTR, TASK_ATTR, PLAIN_ATTR } from './compactlines.js';
+import { LINK_CLASS, WEB_ATTR, TASK_ATTR, namedPaths } from './chatlinktext.js';
 import { opensInNotepad } from './fileicons.js';
 
 /** @typedef {import('./compactlines.js').CompactLine} CompactLine */
-/** @typedef {import('./compactlines.js').TextLink} TextLink */
+/** @typedef {import('./chatlinktext.js').TextLink} TextLink */
 /** @typedef {import('./compactlines.js').LineLinks} LineLinks */
 
 /** Only the newest lines are looked through for paths: each candidate is a question to the host. */
@@ -28,9 +26,7 @@ const MAX_KNOWN = 3000;
 const NO_PATHS = [];
 /** The lines that may hold paths. */
 const LINKED_KINDS = new Set(/** @type {string[]} */ ([COMPACT_KIND.prompt, COMPACT_KIND.reply, COMPACT_KIND.tool]));
-const NOTEPAD_TITLE = 'Click to open it in Notepad';
-/** The view's class while Ctrl is held: a link under the mouse shows it opens. */
-export const CTRL_CLASS = 'cv-ctrl';
+const NOTEPAD_DOES = 'open it in Notepad';
 
 /**
  * The paths found in each text, per terminal; null while they're asked for.
@@ -55,7 +51,7 @@ const forNotepad = (tab, { path, folder }) => !!path && !folder && !isRemote(tab
 const pathsOn = () => state.settings.changes.enabled && state.settings.changes.links;
 
 /**
- * The paths in a text that lead somewhere, line by line, with their tooltips (no Ctrl+C here).
+ * The paths in a text that lead somewhere, line by line, with their tooltips.
  * @param {Tab} tab
  * @param {string} text
  * @returns {Promise<TextLink[]>}
@@ -64,16 +60,16 @@ async function findPaths(tab, text) {
   const place = placeOf(tab);
   const lines = linesOf(text).filter(l => l.line.trim());
   const each = await Promise.all(lines.map(async ({ line, from }) =>
-    (await realPathsBy(t => resolveIn(place, t), line)).map(p => ({
+    (await realPathsBy(t => resolveIn(place, t), line, namedPaths(line))).map(p => ({
       start: from + p.start, end: from + p.end, text: p.text, folder: p.folder,
-      ...(forNotepad(tab, p) ? { plain: true, title: `${p.text}\n${NOTEPAD_TITLE}` } : { title: `${p.text}\n${(p.title ?? '').replace(`\n${COPY_HINT}`, '')}` }),
+      title: `${p.text}\nClick to ${forNotepad(tab, p) ? NOTEPAD_DOES : p.does}`,
     }))));
   return each.flat();
 }
 
 /**
  * The lines' links for drawing them: the paths known so far (the rest are asked for, and redraw is called once some
- * are found), and how web addresses open.
+ * are found).
  * @param {Tab} tab
  * @param {CompactLine[]} lines
  * @param {() => void} redraw
@@ -86,7 +82,6 @@ export function lineLinks(tab, lines, redraw) {
   const on = findsPaths(tab);
   const newest = new Set(lines.slice(-MAX_LINKED).filter(l => LINKED_KINDS.has(l.kind)).map(l => l.text));
   return {
-    plainClick: plainClick(),
     paths: line => {
       if (!on || !newest.has(line.text)) return NO_PATHS;
       const have = map.get(line.text);
@@ -105,9 +100,9 @@ export function lineLinks(tab, lines, redraw) {
 export const findsPaths = tab => pathsOn() && !tab.virtual;
 
 /**
- * Opens a link clicked in the view, as the terminal would: a web address in the browser, a path's file in the change
- * preview, a folder in the file manager, a web page in the browser; with a plain click too, a To do task in To do and a
- * text file in Notepad. A click that ended a selection opens nothing.
+ * Opens a link clicked in the view: a web address in the browser, a To do task in To do, a text file in Notepad, another
+ * file in the change preview, a folder in the file manager, a web page in the browser. A click that ended a selection
+ * opens nothing.
  * @param {Tab} tab
  * @param {MouseEvent} e
  * @returns {boolean} whether the click was on a link
@@ -124,11 +119,8 @@ export function clickLink(tab, e) {
     if (found) emit(EVENTS.openTodo, { ref: found.ref, taskId: task });
     return true;
   }
-  if (link.hasAttribute(WEB_ATTR)) {
-    if (e.ctrlKey || plainClick()) send(PAGE.openUrl, { url: text });
-    return true;
-  }
-  if (e.ctrlKey || link.hasAttribute(PLAIN_ATTR)) void openPath(tab, text);
+  if (link.hasAttribute(WEB_ATTR)) send(PAGE.openUrl, { url: text });
+  else void openPath(tab, text);
   return true;
 }
 
@@ -142,17 +134,4 @@ async function openPath(tab, text) {
   const instead = () => openResolved(tab, reply);
   if (ws && forNotepad(tab, reply)) emit(EVENTS.openFilePage, { path: reply.path, ws, line: reply.line ?? null, instead });
   else instead();
-}
-
-/**
- * Shows, while Ctrl is held over the view, that its links open.
- * @param {HTMLElement} el the view
- */
-export function wireCtrl(el) {
-  /** @param {KeyboardEvent | MouseEvent} e */
-  const set = e => el.classList.toggle(CTRL_CLASS, e.ctrlKey);
-  el.addEventListener('mousemove', set);
-  el.addEventListener('keydown', set);
-  el.addEventListener('keyup', set);
-  el.addEventListener('mouseleave', () => el.classList.remove(CTRL_CLASS));
 }
