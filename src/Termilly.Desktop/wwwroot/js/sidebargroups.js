@@ -23,7 +23,11 @@ import { rowsOf, GO } from './sidebargrouprows.js';
 import { agentFamilies, agentFamilyHtml } from './sidebargroupfamilies.js';
 import { byWorkspaceHtml, PLACE_HEAD } from './sidebargroupplaces.js';
 import { windowCount, windowRowsHtml, windowMenuItems } from './sidebarwindows.js';
-import { GROUP, GROUP_TITLE, cleanedGroups, withShown, withFolded, withMoved, withAllFolded, allFolded, withByWorkspace, withAllByWorkspace, allByWorkspace, groupsToDraw } from './sidebargrouprules.js';
+import { isOwnId } from './owngrouprules.js';
+import { ownGroup, sidebarGroups as groups } from './owngroups.js';
+import { ownHeadHtml, ownFreshHtml, ownRowsHtml } from './owngrouprows.js';
+import { onOwnClick, ownDraft, ownHeadingItems, ownItemMenu, newGroupItem } from './owngroupclicks.js';
+import { GROUP, GROUP_TITLE, withShown, withFolded, withMoved, withAllFolded, allFolded, withByWorkspace, withAllByWorkspace, allByWorkspace, groupsToDraw } from './sidebargrouprules.js';
 
 /** @typedef {import('./sidebargrouprules.js').SidebarGroups} SidebarGroups */
 /** @typedef {import('./sidebargrouprows.js').GroupRow} GroupRow */
@@ -51,14 +55,15 @@ const FOLD = 'data-group-fold';
 /** A group, by which its heading is dragged to another place (js/sidebargroupdrag.js). */
 export const GROUP_ATTRIBUTE = 'data-group';
 
-const groups = () => cleanedGroups(state.sidebar.groups);
+/** A group's name: the user's own have the one they gave. @param {string} id */
+const titleOf = id => ownGroup(id)?.name ?? GROUP_TITLE[id];
 
 // An agent asked something or got its answer: Waiting for you lists the questions.
 watchQuestions(() => emit(EVENTS.sidebar));
-/** Recently closed Agents say how long ago each was closed: drawn again as time passes, while they show. */
+/** Recently closed Agents and the user's own groups say how long ago each row is from: drawn again as time passes, while they show. */
 function keepAges() {
   const { shown, folded } = groups();
-  if (!document.hidden && shown.includes(GROUP.closed) && !folded.includes(GROUP.closed)) emit(EVENTS.sidebar);
+  if (!document.hidden && shown.some(id => (id === GROUP.closed || isOwnId(id)) && !folded.includes(id))) emit(EVENTS.sidebar);
 }
 setInterval(keepAges, MINUTE_MS);
 document.addEventListener('visibilitychange', keepAges);
@@ -101,7 +106,14 @@ function listedHtml(id, rows, byWorkspace, childBadge) {
 }
 
 /** How many a group has. @param {string} id */
-const countOf = id => (id === GROUP.windows ? windowCount() : rowsOf(id).length);
+const countOf = id => (id === GROUP.windows ? windowCount() : isOwnId(id) ? ownGroup(id)?.items.length ?? 0 : rowsOf(id).length);
+
+/** A group's heading: a click folds it. @param {{ id: string, count: number, open: boolean }} group */
+function headHtml({ id, count, open }) {
+  const own = ownGroup(id);
+  const html = `<button class="sg-head${open ? ' open' : ''}" ${FOLD}="${id}" aria-expanded="${open}" draggable="true"><span class="ws-chev">${ICONS.rowChevron}</span><span>${escapeHtml(titleOf(id))}</span>${own ? ownFreshHtml(own, open) : ''}<i>${count}</i></button>`;
+  return own ? ownHeadHtml(own, html) : html;
+}
 
 /**
  * The groups that show, for the end of the list.
@@ -111,16 +123,16 @@ const countOf = id => (id === GROUP.windows ? windowCount() : rowsOf(id).length)
 export function groupsHtml(covered = false, childBadge = BADGE_SIZE.tiny) {
   const now = groups();
   /** @type {Map<string, GroupRow[]>} */
-  const rows = new Map(now.shown.filter(id => id !== GROUP.windows).map(id => [id, rowsOf(id)]));
+  const rows = new Map(now.shown.filter(id => id !== GROUP.windows && !isOwnId(id)).map(id => [id, rowsOf(id)]));
   const bodyHtml = (/** @type {string} */ id, /** @type {number} */ count) => {
-    const byWorkspace = now.byWorkspace.includes(id);
+    const byWorkspace = now.byWorkspace.includes(id), own = ownGroup(id);
+    if (own) return ownRowsHtml(own, ownDraft());
     if (id === GROUP.windows) return windowRowsHtml(covered, byWorkspace);
     const listed = /** @type {GroupRow[]} */ (rows.get(id)).slice(0, rowsShown(id));
     return listedHtml(id, listed, byWorkspace, childBadge) + showAllHtml(id, count);
   };
   return groupsToDraw(now, id => rows.get(id)?.length ?? countOf(id)).map(g => `<div class="sg-group" ${GROUP_ATTRIBUTE}="${g.id}">`
-    + `<button class="sg-head${g.open ? ' open' : ''}" ${FOLD}="${g.id}" aria-expanded="${g.open}" draggable="true"><span class="ws-chev">${ICONS.rowChevron}</span><span>${GROUP_TITLE[g.id]}</span><i>${g.count}</i></button>`
-    + `${g.open ? bodyHtml(g.id, g.count) : ''}</div>`).join('');
+    + `${headHtml(g)}${g.open ? bodyHtml(g.id, g.count) : ''}</div>`).join('');
 }
 
 /**
@@ -131,22 +143,24 @@ export function groupsMenuItems() {
   const now = groups();
   return [
     { label: 'Show under the list', heading: true },
-    ...now.order.map(id => ({ label: GROUP_TITLE[id], hint: String(countOf(id)), checked: now.shown.includes(id), action: () => setGroups(withShown(groups(), id)) })),
+    ...now.order.map(id => ({ label: titleOf(id), hint: String(countOf(id)), checked: now.shown.includes(id), action: () => setGroups(withShown(groups(), id)) })),
     SEPARATOR,
     { label: 'Fold all', checked: allFolded(now), disabled: !now.shown.length, action: () => setGroups(withAllFolded(groups())) },
     { label: 'Group all by workspace', checked: allByWorkspace(now), disabled: !now.shown.length, action: () => setGroups(withAllByWorkspace(groups())) },
     { label: 'Hide when empty', checked: now.hideEmpty, action: () => setGroups({ ...groups(), hideEmpty: !groups().hideEmpty }) },
+    SEPARATOR,
+    newGroupItem(),
   ];
 }
 
 /**
- * A heading's menu: whether its group is grouped by workspace, then the groups button's.
+ * A heading's menu: whether its group is grouped by workspace, or what the user can do with one of their own, then the groups button's.
  * @param {string} id the group's
  * @returns {import('./popups.js').MenuEntry[]}
  */
 export const headingMenuItems = id => [
-  { label: GROUP_TITLE[id], heading: true },
-  { label: 'Group by workspace', checked: groups().byWorkspace.includes(id), action: () => setGroups(withByWorkspace(groups(), id)) },
+  { label: titleOf(id), heading: true },
+  ...(isOwnId(id) ? ownHeadingItems(id) : [{ label: 'Group by workspace', checked: groups().byWorkspace.includes(id), action: () => setGroups(withByWorkspace(groups(), id)) }]),
   SEPARATOR,
   ...groupsMenuItems(),
 ];
@@ -168,6 +182,7 @@ function openClosed(id) {
  * @param {MouseEvent} e
  */
 export function onGroupClick(e) {
+  if (onOwnClick(e)) return true;
   const target = targetOf(e);
   const fold = valueOf(target, FOLD), tab = valueOf(target, GO.tab), question = valueOf(target, GO.question), schedule = valueOf(target, GO.schedule), repo = valueOf(target, GO.repo);
   const steps = valueOf(target, STEPS_FOLD), closed = valueOf(target, REOPEN), preview = valueOf(target, PREVIEW);
@@ -208,12 +223,13 @@ export const closedMenuItems = id => [{ label: REOPEN_LABEL, icon: ICONS.history
  */
 export function onGroupMenu(e) {
   const target = targetOf(e), at = { x: e.clientX, y: e.clientY };
-  const schedule = valueOf(target, GO.schedule), closed = valueOf(target, GO.closed), window = windowMenuItems(e);
+  const schedule = valueOf(target, GO.schedule), closed = valueOf(target, GO.closed), window = windowMenuItems(e), own = ownItemMenu(e);
   const heading = valueOf(target, FOLD) ?? (target.closest(`[${PLACE_HEAD}]`) && valueOf(target, GROUP_ATTRIBUTE));
   if (heading) showStayingMenu(() => headingMenuItems(heading), at);
   else if (schedule) showMenu(scheduleMenuItems(schedule), at);
   else if (closed) showMenu(closedMenuItems(closed), at);
   else if (window) showMenu(window, at);
+  else if (own) showMenu(own, at);
   else return false;
   return true;
 }

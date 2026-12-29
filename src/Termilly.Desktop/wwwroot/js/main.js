@@ -77,6 +77,7 @@ import './agentask.js';
 import './workers.js';
 import './handoverballoon.js';
 import './guidesatstart.js';
+import './owngroupsagent.js';
 import './codexrestart.js';
 import { askClaudeModels } from './claudemodels.js';
 import { openAgentRules } from './agentrules.js';

@@ -56,7 +56,7 @@ export const guideText = ({ kind, edit, repo }) => keysOut(repo?.trim() || (edit
  * shortcut): a repository's guide is anyone's text. Its lines stay lines.
  * @param {string} text
  */
-const keysOut = text => text.replace(/\r\n/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ');
+export const keysOut = text => text.replace(/\r\n/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ');
 
 /**
  * What Settings keeps of the user's text: nothing when it's ours (so a later default reaches them), else the text with
