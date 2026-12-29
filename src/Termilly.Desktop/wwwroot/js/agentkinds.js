@@ -172,6 +172,9 @@ const unknownAgent = kind => ({ ...BASICS, name: kind, short: kind, icon: PROFIL
  */
 export const agentKind = kind => AGENTS[kind || AGENT_KIND.claude] ?? unknownAgent(/** @type {string} */ (kind));
 
+/** The kind of the agent with this short name; undefined for one Termilly doesn't know. @param {string} short */
+export const kindNamed = short => Object.keys(AGENTS).find(kind => AGENTS[kind].short === short);
+
 /**
  * The agent whose saved session can be resumed, or null: Claude Code when it isn't said.
  * @param {string | null | undefined} kind

@@ -4,6 +4,7 @@
 // than the prompt does.
 
 import { fenceAfter } from './replytables.js';
+import { PROMPT } from './workersaid.js';
 
 /** @typedef {import('./compactlines.js').CompactLine} CompactLine */
 /** A heading: its name, its line as the feed draws it, and how many lines of its reply that read the same come before it. */
@@ -19,7 +20,6 @@ const CODE = /`([^`\n]+)`/g;
 const BOLD = /\*\*([^*\n]+)\*\*/g;
 const MIN_PARTS = 2;
 const MAX_PARTS = 12;
-const PROMPT = '.cv-prompt';
 const REPLY = '.cv-reply';
 /** What stands on lines of its own in a reply, with no line break in the text around it. */
 const APART = 'table';

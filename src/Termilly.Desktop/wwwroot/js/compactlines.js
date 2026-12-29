@@ -14,12 +14,13 @@ import { withoutMergedNote } from './nextpromptrules.js';
 import { COMPACT_KIND, COMPACT_VERB, SETTING_VALUES } from './constants.js';
 import { showsSteps } from './agentview.js';
 import { shownLines } from './compactshown.js';
-import { underOf, resultOf, toggleAttrs, clicked, TOGGLE } from './compactsteps.js';
+import { underOf, resultOf, toggleAttrs, isOpen, clicked, TOGGLE } from './compactsteps.js';
 import { chapterParts } from './compactchapters.js';
 import { groupParts, isGrouped, stepIcon } from './compactgroups.js';
 import { turnChanges, countsHtml, detailHtml } from './compactchanges.js';
 import { replyHtml } from './replytables.js';
 import { picturesOf } from './pictureline.js';
+import { workersSaid, saidHtml } from './workersaid.js';
 
 /** @typedef {import('./protocol.js').Host_compactLines['lines'][number]} CompactLine */
 /** @typedef {import('./compactsteps.js').How} How */
@@ -293,7 +294,7 @@ const gotoHtml = place => `<span class="cv-gotos">`
  * @param {CompactLine} line
  * @param {LineLinks} links
  */
-function promptHtml(line, links) {
+function promptWords(line, links) {
   const text = withoutMergedNote(withoutTasksNote(line.text));
   return linkedHtml(text, links.paths(line).filter(p => p.end <= text.length), { plainClick: links.plainClick });
 }
@@ -324,6 +325,24 @@ function shotsHtml(line, how) {
 }
 
 /**
+ * A prompt: the user's, or what the agent's workers told it (js/workersaid.js).
+ * @param {CompactLine} line
+ * @param {LineLinks} links
+ * @param {How} how
+ * @param {PromptPlace} place
+ */
+function promptHtml(line, links, how, place) {
+  const meta = `<span class="cv-meta">${timeHtml(line, how)}${gotoHtml(place)}</span>`;
+  const said = workersSaid(withoutMergedNote(withoutTasksNote(line.text)));
+  if (!said) return `<div class="cv-prompt">${promptWords(line, links)}${shotsHtml(line, how)}${meta}</div>${cutHtml(line)}`;
+  const paths = links.paths(line);
+  // A path is known by where it is in the whole line.
+  const wordsOf = (/** @type {string} */ words, /** @type {number} */ at) => wordsHtml(words,
+    paths.filter(p => p.start >= at && p.end <= at + words.length).map(p => ({ ...p, start: p.start - at, end: p.end - at })), links.plainClick);
+  return saidHtml({ line, said, meta, open: isOpen(how, TOGGLE.said, line.key, false), wordsOf }) + cutHtml(line);
+}
+
+/**
  * One line as HTML.
  * @param {CompactLine & { more?: number }} line
  * @param {CompactLine[]} turn the lines of its turn before it, for a footer, which sums them up
@@ -333,7 +352,7 @@ function shotsHtml(line, how) {
  */
 function lineHtml(line, turn, links, how, place) {
   switch (line.kind) {
-    case COMPACT_KIND.prompt: return `<div class="cv-prompt">${promptHtml(line, links)}${shotsHtml(line, how)}<span class="cv-meta">${timeHtml(line, how)}${gotoHtml(place)}</span></div>${cutHtml(line)}`;
+    case COMPACT_KIND.prompt: return promptHtml(line, links, how, place);
     case COMPACT_KIND.reply: return `<div class="cv-reply">${replyHtml(line.text, links.paths(line), (text, paths) => wordsHtml(text, paths, links.plainClick))}${timeHtml(line, how)}</div>${line === place.reply ? copyReplyHtml(line) : ''}${cutHtml(line)}`;
     case COMPACT_KIND.thinking: return `<div class="cv-thinking">${escapeHtml(line.text)}</div>`;
     case COMPACT_KIND.tool: return toolHtml(line, links, how, place.order);

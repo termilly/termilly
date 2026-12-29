@@ -1,0 +1,23 @@
+/* What an agent's workers told it, in its chat (js/workersaid.js): a balloon from the left, as it isn't the user's prompt:
+   who responded, one line of its message, and all of it on a click. The same in every chat style. */
+.cv-said { position: relative; width: fit-content; max-width: 92%; margin: 14px 0 10px; border: 1px solid var(--border-strong); border-radius: 3px 12px 12px; background: var(--raised); color: var(--text); font-family: var(--ui-font); font-size: var(--body-size); line-height: 1.5; scroll-margin-block: calc(var(--cv-side) + var(--term-scroll-width, 8px)); }
+.cv-said:first-child { margin-top: 2px; }
+.cv-said-head { display: grid; gap: 2px; width: 100%; padding: 8px 12px; border-radius: inherit; color: inherit; font: inherit; text-align: left; }
+button.cv-said-head { cursor: pointer; }
+.cv-said-top { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.cv-said-who { flex: none; color: var(--text-strong); font-weight: var(--weight-strong); }
+.cv-said-job { flex: 1; min-width: 0; overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+.cv-said-top > svg { flex: none; width: 12px; height: 12px; fill: none; stroke: var(--muted); stroke-width: 1; }
+.cv-said-head:hover .cv-said-top > svg { stroke: var(--text); }
+.cv-said-head[aria-expanded="true"] .cv-said-top > svg { transform: rotate(90deg); }
+.cv-said-line { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cv-said-review { padding: 0 12px 6px; color: var(--muted); overflow-wrap: anywhere; }
+.cv-said-text { padding: 0 12px 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* Its time and arrows, under its left end. */
+.cv-said { margin-bottom: calc(10px + 1.5em); }
+.compact-view .cv-said .cv-meta { position: absolute; top: calc(100% + 1px); right: auto; left: 2px; display: flex; flex-direction: row; gap: 4px; align-items: center; padding-top: 2px; white-space: nowrap; }
+.compact-view .cv-said .cv-time { position: static; width: auto; margin: 0; }
+.compact-view .cv-said .cv-gotos { position: static; background: none; }
+.cv-said:is(:hover, :focus-within) .cv-gotos { opacity: 1; pointer-events: auto; }
+.cv-said.cv-reached { animation: cv-reached 1.4s ease-out; }
+@media (prefers-reduced-motion: reduce) { .cv-said.cv-reached { animation-duration: .01s; } }

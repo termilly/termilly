@@ -46,6 +46,7 @@ import { readMenu, copilotMenu, cardHtml, menuKey, stillAsks, keyedByWhatShows, 
 import { questionMenu } from './compactaskmenu.js';
 import { wireInput } from './compactinput.js';
 import { typedByTermilly } from './typedbytermilly.js';
+import { PROMPT, CLOSED } from './workersaid.js';
 import { COMPOSER_HTML, INPUT, SEND_BUTTON, showSendOrStop, stopsShown, takesKeyboardOnShow, wireClickToBox } from './compactcomposer.js';
 import { wireTools } from './compacttools.js';
 import { wireMode, showMode } from './compactmode.js';
@@ -99,7 +100,7 @@ import { isFocusView } from './workspaceview.js';
 /** The feed's lines a jump from My prompts can land on (a tool's whole text is its title). */
 /** Who copied a reply, as Clipboard shows it. */
 const REPLY_SOURCE = 'Chat';
-const FINDABLE = '.cv-prompt, .cv-reply, .cv-tool, .cv-act-row, .cv-thinking';
+const FINDABLE = `${PROMPT}, .cv-reply, .cv-tool, .cv-act-row, .cv-thinking`;
 const TITLED = '.cv-tool, .cv-act-row';
 /** How many of its first characters a line is matched by, and how long the one found stays marked (ms). */
 const FIND_CHARS = 60;
@@ -144,8 +145,6 @@ const FEED_WRAP = '.cv-feed-wrap';
 const EMPTY_NOTE = '.cv-empty';
 /** The view of a new chat: in Focus its prompt box is in the middle (css/focuschat.css). */
 const NEW_CHAT_CLASS = 'new-chat';
-/** The user's prompts in the feed. */
-const PROMPT = '.cv-prompt';
 /** What a sent prompt's line needs of the question its agent asks (js/sentlines.js). */
 const SENT_ASKS = Object.freeze({ menuOf: (/** @type {Tab} */ tab) => menuOf(tab), pick: (/** @type {Tab} */ tab, /** @type {string} */ key, /** @type {string} */ menu) => pick(tab, key, menu) });
 /** A card's button that shows all its question says. */
@@ -1458,7 +1457,7 @@ function countTimes(tab, feed) {
 }
 
 /**
- * Shows or hides what's under a clicked step, the rest of its lines, or a chapter's or a group's steps. A click that ended a selection
+ * Shows or hides what's under a clicked step, the rest of its lines, a chapter's or a group's steps, or a worker's whole message. A click that ended a selection
  * does nothing.
  * @param {Tab} tab
  * @param {Element} target
@@ -1532,8 +1531,8 @@ export function showTerminalScreen(tab) {
   return true;
 }
 
-/** A line's words as the view's search reads them: a tool's whole text is in its title. @param {HTMLElement} el */
-const shownText = el => flat((el.matches(TITLED) ? el.title : el.textContent) ?? '');
+/** A line's words as the view's search reads them: a tool's whole text is in its title, a worker's message has its own. @param {HTMLElement} el */
+const shownText = el => flat(el.dataset.said ?? (el.matches(TITLED) ? el.title : el.textContent) ?? '');
 
 /**
  * The line picked from the view's findable ones. A closed group's steps aren't drawn: every group is open for the look,
@@ -1569,8 +1568,8 @@ function revealPicked(tab, pick) {
   drawNow(tab);
   const hit = pickLine(tab, c.el, pick);
   if (!hit) return false;
-  // In a folded chapter: opened first, then found again in what's drawn.
-  const folded = /** @type {HTMLElement | null | undefined} */ (hit.closest(FOLDED_STEPS)?.previousElementSibling);
+  // In a folded chapter, or a worker's message showing one line: opened first, then found again in what's drawn.
+  const folded = /** @type {HTMLElement | null | undefined} */ (hit.closest(FOLDED_STEPS)?.previousElementSibling ?? hit.querySelector(CLOSED));
   if (folded?.dataset.toggle) {
     (c.toggled ??= new Map()).set(folded.dataset.toggle, true);
     return revealPicked(tab, pick);
