@@ -6,6 +6,7 @@
 
 import { state, tabsOf, runningAgent, ACTIVITY, DEFAULT_TAB_TITLE } from './store.js';
 import { tabBadgeHtml, badgeHtml, escapeHtml, activityHtml, formatWhen, ICONS, MINI_ACTIVITY } from './ui.js';
+import { timeAgo } from './util.js';
 import { shownName } from './rename.js';
 import { schedules } from './schedules.js';
 import { describeAt } from './schedulerules.js';
@@ -46,7 +47,7 @@ export const GO = Object.freeze({
 
 const NEEDS_HTML = activityHtml({ kind: ACTIVITY.needs, title: 'Needs you' }, MINI_ACTIVITY);
 const iconHtml = (/** @type {string} */ svg) => `<span class="sg-icon">${svg}</span>`;
-const endHtml = (/** @type {string} */ text) => `<span class="sg-end">${escapeHtml(text)}</span>`;
+const endHtml = (/** @type {string} */ text, title = '') => `<span class="sg-end"${title ? ` title="${escapeHtml(title)}"` : ''}>${escapeHtml(text)}</span>`;
 
 /** This PC's terminals with their workspace, in the list's order. */
 const listedTabs = () => state.workspaces.flatMap(ws => tabsOf(ws).map(tab => ({ ws, tab })));
@@ -133,7 +134,7 @@ function changeRows() {
 /** @returns {GroupRow[]} */
 const closedRows = () => closedTerminals().filter(isAgentEntry).map(e => ({
   go: GO.closed, id: e.id, more: stepsFoldAttributes(e), icon: badgeHtml(state.profiles.find(p => p.id === e.profile) ?? null),
-  name: e.customName ?? e.name ?? DEFAULT_TAB_TITLE, what: stepsShown(e) ? '' : e.wsName ?? '', end: endHtml(formatWhen(e.closedAt)), place: placeOfClosed(e),
+  name: e.customName ?? e.name ?? DEFAULT_TAB_TITLE, what: stepsShown(e) ? '' : e.wsName ?? '', end: endHtml(timeAgo(e.closedAt, { dates: false }), formatWhen(e.closedAt)), place: placeOfClosed(e),
   steps: { open: stepsShown(e), html: stepsHtml(e) },
 }));
 

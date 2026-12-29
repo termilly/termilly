@@ -8,6 +8,7 @@ import { state, persist, emit, getSetting, EVENTS } from './store.js';
 import { escapeHtml, ICONS, BADGE_SIZE } from './ui.js';
 import { SEPARATOR, showMenu, showStayingMenu } from './popups.js';
 import { targetOf } from './dom.js';
+import { MINUTE_MS } from './util.js';
 import { focusTab } from './panes.js';
 import { flashPickedTab } from './arrived.js';
 import { openSchedules } from './scheduleswindow.js';
@@ -53,6 +54,13 @@ const groups = () => cleanedGroups(state.sidebar.groups);
 
 // An agent asked something or got its answer: Waiting for you lists the questions.
 watchQuestions(() => emit(EVENTS.sidebar));
+/** Recently closed Agents say how long ago each was closed: drawn again as time passes, while they show. */
+function keepAges() {
+  const { shown, folded } = groups();
+  if (!document.hidden && shown.includes(GROUP.closed) && !folded.includes(GROUP.closed)) emit(EVENTS.sidebar);
+}
+setInterval(keepAges, MINUTE_MS);
+document.addEventListener('visibilitychange', keepAges);
 
 /** @param {SidebarGroups} next */
 function setGroups(next) {
