@@ -1,10 +1,10 @@
 // @ts-check
 // Going to a terminal from news that it needs the user (a desktop notification, the inbox, Minimal's "needs you"):
-// its pane flashes once, so the eye finds it in a busy layout. A terminal's row in the sidebar does it too, and what
+// its pane flashes once, so the eye finds it in a busy layout, and what the news is about is scrolled to. A terminal's row in the sidebar does it too, and what
 // Alt+arrows go to, when the setting is on.
 
 import { focusTab } from './panes.js';
-import { state, wsById } from './store.js';
+import { state, wsById, emit, EVENTS } from './store.js';
 import { isFocusView } from './workspaceview.js';
 
 /** The flash laid over the pane (panes.css). */
@@ -15,12 +15,14 @@ const ARRIVED_MS = 300;
 const arrivedTimers = new WeakMap();
 
 /**
- * Focuses the terminal and flashes its pane.
+ * Focuses the terminal, flashes its pane and shows what its news is about (js/newsplace.js).
  * @param {Tab} tab
+ * @param {import('./newsplace.js').NewsAbout} [about]
  */
-export function arriveAt(tab) {
+export function arriveAt(tab, about = {}) {
   focusTab(tab);
   flashPane(tab);
+  emit(EVENTS.arrived, { tab, about });
 }
 
 /**

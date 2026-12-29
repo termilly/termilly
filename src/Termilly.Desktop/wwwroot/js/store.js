@@ -310,6 +310,8 @@ export const EVENTS = Object.freeze({
   allowed: 'allowed',
   /** Allow or Deny pressed on a Chat card's permission prompt ({ tab, allow, doc }): js/agentanswer.js answers it. */
   answerPermission: 'answerPermission',
+  /** The user came to a terminal from its news: { tab, about } (js/arrived.js). Its Chat scrolls to it (js/compact.js). */
+  arrived: 'arrived',
   /** The window's background changed whether the terminals draw one of their own (js/backgrounds.js). */
   backdrop: 'backdrop',
   changes: 'changes',
