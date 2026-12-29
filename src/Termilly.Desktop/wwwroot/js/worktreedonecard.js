@@ -1,11 +1,12 @@
 // @ts-check
 // How the done card of an agent's worktree looks (research/mockups/worktrees-finish, B): what the branch holds, the
-// files (folded, or all by folder with a filter), where the work goes as a list of ways, and the picked way's button (a merge's two). Markup only:
+// files (one line, which opens them; many by folder with a filter), where the work goes as a list of ways, and the picked way's button (a merge's two). Markup only:
 // worktreedone.js keeps the state and does what the buttons say.
 
 import { escapeHtml, ICONS } from './ui.js';
 import { thousands } from './util.js';
 import { CHEVRON_DOWN } from './popups.js';
+import { plainWordsHtml } from './markdown.js';
 import { DONE, summary, stateWord, labelOf, behindLine, count, placeOf, DO } from './worktreedonerules.js';
 import { ROUTE, KIND_WORD, rowOf, buttonOf, closeButtonOf, foldFiles, filesByFolder } from './worktreeroutes.js';
 
@@ -21,18 +22,18 @@ export const CARD = Object.freeze({
   route: 'data-done-route',
   /** A field that opens a menu: which one. */
   pick: 'data-done-pick',
-  /** A folder of Show all's list that folds. */
+  /** A folder of the open list that folds. */
   folder: 'data-done-folder',
   /** A file, opened in the Git window: its path. */
   file: 'data-done-file',
-  /** The filter of Show all's list. */
+  /** The filter of the open list. */
   filter: 'data-done-filter',
-  /** Show all's list, drawn again as the filter changes. */
+  /** The open list by folder, drawn again as the filter changes. */
   list: 'cv-done-list',
 });
 
 /** The card's own buttons, beside the ways'. */
-export const CARD_DO = Object.freeze({ go: 'go', goClose: 'go-close', allFiles: 'all-files', fewerFiles: 'fewer-files', lookAgain: 'look-again', openRepo: 'open-repo', stashMerge: 'stash-merge', commitMerge: 'commit-merge', updateFirst: 'update-first', mergeAsIs: 'merge-as-is' });
+export const CARD_DO = Object.freeze({ go: 'go', goClose: 'go-close', files: 'files', lookAgain: 'look-again', openRepo: 'open-repo', stashMerge: 'stash-merge', commitMerge: 'commit-merge', updateFirst: 'update-first', mergeAsIs: 'merge-as-is' });
 /** What opens the Git window says so. */
 const OPEN_IN_GIT = 'Open in Git';
 /** The fields that open a menu. */
@@ -40,11 +41,11 @@ export const PICK = Object.freeze({ into: 'into', kind: 'kind', reviewer: 'revie
 
 
 /**
- * What the card is drawn from. route: the way picked; allFiles: Show all is open, with its filter and the folders
- * folded; into, kind: the merge's target and kind; behind: how far the base moved on, for Update the branch; reviewer:
+ * What the card is drawn from. route: the way picked; filesOpen: the files show, with the filter and the folders
+ * folded; summary: what a child terminal did, in its parent's chat; into, kind: the merge's target and kind; behind: how far the base moved on, for Update the branch; reviewer:
  * the reviewer picked, in words; id: the card's own, as one terminal's may be in two chats; asksUpdate: Merge was pressed and the base has moved on, so it asks what to do first.
  * @typedef {{ id?: string, state: string, work: Work, branch: string, agent: string, acting: boolean, warn: string, behind?: string, failed?: string | null, inTheWay?: InTheWay | null, asksUpdate?: boolean,
- *   routes: string[], route: string, allFiles: boolean, filter: string, folded: Set<string>, into: string, kind: string, reviewer: string }} CardView
+ *   routes: string[], route: string, summary?: string, filesOpen: boolean, filter: string, folded: Set<string>, into: string, kind: string, reviewer: string }} CardView
  */
 
 /**
@@ -116,20 +117,11 @@ const fileLink = (f, name = f.path) => `<button class="cv-done-file" ${CARD.file
 /** Every file's changes in the Git window, beside the list. */
 const OPEN_ALL = `<button class="link-btn" ${CARD.action}="${DO.see}">${OPEN_IN_GIT}</button>`;
 
-/**
- * The files folded: up to six, then the rest counted with the totals, and Show all.
- * @param {WorkFile[]} files
- */
-function foldedHtml(files) {
-  const { shown, more, added, removed } = foldFiles(files);
-  const rest = more ? `<div class="cv-done-more"><span>and ${more} more file${more === 1 ? '' : 's'}</span>`
-    + `<span class="cv-done-lines"><span class="cv-done-add">+${thousands(added)}</span>${removed ? ` <span class="cv-done-del">-${thousands(removed)}</span>` : ''} in all</span>`
-    + `<button class="link-btn" ${CARD.action}="${CARD_DO.allFiles}">Show all</button>${OPEN_ALL}</div>` : '';
-  return `<div class="cv-done-files">${shown.map(f => fileLink(f)).join('')}</div>${rest}`;
-}
+/** The lines of every file together. @param {{ added: number, removed: number }} totals */
+const totalsHtml = ({ added, removed }) => `<span class="cv-done-lines"><span class="cv-done-add">+${thousands(added)}</span>${removed ? ` <span class="cv-done-del">-${thousands(removed)}</span>` : ''}</span>`;
 
 /**
- * Show all's list: by folder, a folder folds; only the files whose path has the filter.
+ * The open list by folder, a folder folds; only the files whose path has the filter.
  * @param {WorkFile[]} files
  * @param {string} filter
  * @param {Set<string>} folded
@@ -146,12 +138,20 @@ export function allFilesListHtml(files, filter, folded) {
 }
 
 /**
- * Show all: the filter and Show fewer, then the list, which scrolls inside the card.
+ * The branch's files: a line with how many and the Git window beside it, which opens the list. A long one has a filter,
+ * and scrolls inside the card.
  * @param {CardView} v
  */
-const allHtml = v => `<div class="cv-done-filterbar"><input class="field small" ${CARD.filter} value="${escapeHtml(v.filter)}" placeholder="Filter files" spellcheck="false" aria-label="Filter files">`
-  + `<button class="link-btn" ${CARD.action}="${CARD_DO.fewerFiles}">Show fewer</button>${OPEN_ALL}</div>`
-  + `<div class="${CARD.list}">${allFilesListHtml(v.work.files, v.filter, v.folded)}</div>`;
+function filesHtml({ work: { files }, filesOpen, filter, folded }) {
+  if (!files.length) return '';
+  const { more, ...totals } = foldFiles(files);
+  const head = `<div class="cv-done-changed"><button class="cv-done-toggle" ${CARD.action}="${CARD_DO.files}" aria-expanded="${filesOpen}">${ICONS.rowChevron}<span>${count(files.length, 'changed file')}</span></button>`
+    + `${totalsHtml(totals)}${OPEN_ALL}</div>`;
+  if (!filesOpen) return head;
+  if (!more) return `${head}<div class="cv-done-files in">${files.map(f => fileLink(f)).join('')}</div>`;
+  return `${head}<input class="field small" ${CARD.filter} value="${escapeHtml(filter)}" placeholder="Filter files" spellcheck="false" aria-label="Filter files">`
+    + `<div class="${CARD.list}">${allFilesListHtml(files, filter, folded)}</div>`;
+}
 
 /**
  * A field that opens a menu, in the app's dropdown look.
@@ -224,7 +224,7 @@ export function lostHtml(branch, message, acting) {
  */
 export function askingHtml(v) {
   const top = topHtml(ICONS.git, v.branch, summary(v.work), stateWord(v.state));
-  const files = !v.work.files.length ? '' : v.allFiles ? allHtml(v) : foldedHtml(v.work.files);
+  const said = v.summary ? `<div class="cv-done-summary">${plainWordsHtml(v.summary)}</div>` : '';
   const link = (/** @type {string} */ action) => `<button class="link-btn" ${CARD.action}="${action}"${v.acting ? ' disabled' : ''}>`
     + `${escapeHtml(labelOf(action, { state: v.state, base: v.into, agent: v.agent }))}</button>`;
   // A merge that would conflict: Resolve in Git starts it in the worktree, for the Git window's resolver.
@@ -233,5 +233,5 @@ export function askingHtml(v) {
   const asks = v.asksUpdate ? asksUpdateHtml(v.work, v.acting) : '';
   const behind = v.behind && !asks ? `<div class="cv-done-behind">${escapeHtml(v.behind)}${link(DO.updateBranch)}</div>` : '';
   const routes = v.routes.length ? `<div class="cv-done-ask">Where does the work go?</div><div class="cv-routes">${v.routes.map(r => routeHtml(v, r)).join('')}</div>` : '';
-  return `<div class="cv-done ${v.state}">${top}${files}${warn}${behind}${routes}${asks}${failedHtml(v.failed, v.inTheWay, v.acting)}${buttonsHtml(v)}</div>`;
+  return `<div class="cv-done ${v.state}">${top}${said}${filesHtml(v)}${warn}${behind}${routes}${asks}${failedHtml(v.failed, v.inTheWay, v.acting)}${buttonsHtml(v)}</div>`;
 }

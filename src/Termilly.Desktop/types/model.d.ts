@@ -365,7 +365,9 @@ interface Tab {
     unnamed?: boolean;
     /** The To do tasks its prompts were given with {{todo}}: a merge finishes them (js/worktreetasks.js). */
     tasks?: string[]; merged?: import('../wwwroot/js/worktreedonerules.js').Merged | null; requestEnd?: import('../wwwroot/js/worktreerequestrules.js').RequestEnd | null;
-    ask?: import('../wwwroot/js/worktreeaskrules.js').WorkAsk | null } | null;
+    ask?: import('../wwwroot/js/worktreeaskrules.js').WorkAsk | null;
+    /** What its agent said last, in short (js/childsummary.js). */
+    said?: string } | null;
   /** Termilly starts its next agent on a prompt of its own, so that one gets no guides besides; its session once it asked. */
   briefed?: boolean | string | null;
   /** Whether agents had Termilly's hooks when its shell started. */

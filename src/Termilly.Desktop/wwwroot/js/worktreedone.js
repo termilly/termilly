@@ -40,6 +40,7 @@ import { tellStarter } from './workerwake.js';
 import { readGuides } from './guides.js';
 import { rowOf, afterMergeOf } from './worktreeroutes.js';
 import { sawWork } from './workseen.js';
+import { childSummary, keepSaid } from './childsummary.js';
 import { SETTING_VALUES } from './constants.js';
 
 /** @typedef {import('./worktreedonerules.js').Work} Work */
@@ -48,7 +49,7 @@ import { SETTING_VALUES } from './constants.js';
 /**
  * What is known of a terminal's worktree. asked: a look is under way; again: something changed meanwhile, so another
  * follows; acting: a button's work is under way, and the buttons wait. github: the repository is on GitHub. What the
- * user set on the card: route, the way picked (null: the suggested one); allFiles, filter, folded: Show all, its
+ * user set on the card: route, the way picked (null: the suggested one); filesOpen, filter, folded: its files show, the
  * filter and folded folders; into, kind: the merge's target and kind (null: the base, the setting's); resting: Keep
  * working folded the card into a line, until the branch holds more than restingOn did. unpushed: the branch's commits its pull request doesn't have yet; poll: the
  * next look while a request is open (its checks and review change on GitHub). progress: a merge under way, its steps
@@ -59,7 +60,7 @@ import { SETTING_VALUES } from './constants.js';
  * inTheWay: it was a merge, over these uncommitted files in the repository's folder; asksUpdate: Merge was pressed and
  * the base has moved on; ways: what each button of a merge that stopped (CARD_DO) goes on with.
  * @typedef {{ work: Work | null, pr: PullRequest | null, asked: boolean, again: boolean, acting: boolean, github: boolean,
- *   route: string | null, allFiles: boolean, filter: string, folded: Set<string>, into: string | null, kind: string | null, resting: boolean, restingOn: Work | null,
+ *   route: string | null, filesOpen: boolean, filter: string, folded: Set<string>, into: string | null, kind: string | null, resting: boolean, restingOn: Work | null,
  *   unpushed: number, poll: ReturnType<typeof setTimeout> | null, progress: { steps: string[], at: number } | null, failed: string | null, inTheWay: import('./worktreedoneacts.js').InTheWay | null, asksUpdate: boolean, ways: Record<string, () => Promise<void>>,
  *   ended: import('./worktreeaskrules.js').TurnEnd | null, turns: number,
  *   passed: import('./worktreeaskrules.js').TurnEnd | null, waitsSince: number | null, inTurn: boolean, tries: number, lost: string | null, restingBlind: boolean }} Known
@@ -91,7 +92,7 @@ const NOTHING_STOPPED = Object.freeze({ inTheWay: null, asksUpdate: false, ways:
 const knownOf = tab => {
   let k = known.get(tab);
   if (!k) {
-    k = { work: null, pr: null, asked: false, again: false, acting: false, github: false, route: null, allFiles: false, filter: '', folded: new Set(), into: null, kind: null, resting: false, restingOn: null, unpushed: 0, poll: null, progress: null, failed: null, ...NOTHING_STOPPED, ended: null, turns: 0, passed: null, waitsSince: null, inTurn: false, tries: 0, lost: null, restingBlind: false };
+    k = { work: null, pr: null, asked: false, again: false, acting: false, github: false, route: null, filesOpen: false, filter: '', folded: new Set(), into: null, kind: null, resting: false, restingOn: null, unpushed: 0, poll: null, progress: null, failed: null, ...NOTHING_STOPPED, ended: null, turns: 0, passed: null, waitsSince: null, inTurn: false, tries: 0, lost: null, restingBlind: false };
     known.set(tab, k);
   }
   return k;
@@ -292,6 +293,7 @@ function followTurn(tab) {
   } else if (ended) {
     k.ended = ended;
     k.turns = turns;
+    keepSaid(tab);
   }
   return ended;
 }
@@ -546,7 +548,7 @@ function cardHtml(tab, chat = tab) {
     id: `${chat.id}-${tab.id}`,
     state: now, work, branch: tab.worktree?.branch ?? '', agent: agentKind(runningAgent(tab) ?? '').short, acting: k.acting, failed: k.failed, inTheWay: k.inTheWay, warn: warning(now, work),
     behind: now === DONE.conflicts ? '' : behindLine(work), asksUpdate: k.asksUpdate && now !== DONE.conflicts && !!work.behind,
-    routes, route: routeOf(tab, routes), allFiles: k.allFiles, filter: k.filter, folded: k.folded, into: k.into ?? work.base, kind: k.kind ?? state.settings.agents.mergeKind,
+    routes, route: routeOf(tab, routes), summary: chat === tab ? '' : childSummary(tab), filesOpen: k.filesOpen, filter: k.filter, folded: k.folded, into: k.into ?? work.base, kind: k.kind ?? state.settings.agents.mergeKind,
     reviewer: pickLabel(reviewerOf(tab)),
   });
 }
@@ -728,9 +730,9 @@ async function act(tab, action, chat) {
   const k = knownOf(tab);
   if (!wt || k.acting || reviewAct(tab, action, text => typerOf(tab)(text))) return;
   const doc = chat.view?.el.ownerDocument ?? document;
-  if (action === CARD_DO.allFiles || action === CARD_DO.fewerFiles || action === UNFOLD) {
+  if (action === CARD_DO.files || action === UNFOLD) {
     if (action === UNFOLD) k.resting = false;
-    else k.allFiles = action === CARD_DO.allFiles;
+    else k.filesOpen = !k.filesOpen;
     return void redrawOf(tab)();
   }
   // Why the merge was refused, and what to do, stay on the card meanwhile.
@@ -808,7 +810,7 @@ async function openPick(tab, pick, field) {
 }
 
 /**
- * Draws Show all's list again, as its filter or a folder changed: only the list, so the filter keeps the keyboard.
+ * Draws the open list of files again, as its filter or a folder changed: only the list, so the filter keeps the keyboard.
  * @param {Tab} tab
  * @param {HTMLElement} el
  * @param {Tab} chat the chat it changed in; another one with the card is drawn whole
@@ -840,7 +842,7 @@ function ownerOf(tab, el, target) {
 }
 
 /**
- * A click on a card: its own menu, a field's, a file (in the Git window), a folder of Show all's list, or a button.
+ * A click on a card: its own menu, a field's, a file (in the Git window), a folder of the open list, or a button.
  * @param {Tab} owner
  * @param {HTMLElement} scope
  * @param {Element} target
