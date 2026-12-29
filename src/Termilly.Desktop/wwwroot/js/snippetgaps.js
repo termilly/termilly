@@ -7,6 +7,7 @@
 import { escapeHtml } from './ui.js';
 import { targetOf } from './dom.js';
 import { dropdowns } from './dialogs.js';
+import { closeAnchoredIn } from './popups.js';
 import { TODO } from './snippetknown.js';
 import { taskChoices } from './snippettasks.js';
 import { commandParts, lastValues, okLabelOf, ownValue, rememberValues, startValue, withTask } from './snippets.js';
@@ -158,6 +159,13 @@ const answerIn = (strip, { options }) => ({
   where: /** @type {HTMLSelectElement | null} */ (strip.querySelector(`[${WHERE}]`))?.value ?? options[0]?.[0] ?? '',
 });
 
+/** Empties the strip, and closes a dropdown still open from it. @param {HTMLElement} strip */
+function clear(strip) {
+  closeAnchoredIn(strip);
+  strip.hidden = true;
+  strip.innerHTML = '';
+}
+
 /** Fills in the strip and shows it. @param {HTMLElement} strip @param {Needs} needs */
 function draw(strip, needs) {
   strip.innerHTML = askHtml(needs);
@@ -178,8 +186,7 @@ export function gapsIn(strip, { close, changed }) {
   function end(answer) {
     const settle = now.run?.settle, shown = !!now.needs;
     Object.assign(now, { run: null, needs: null });
-    strip.hidden = true;
-    strip.innerHTML = '';
+    clear(strip);
     if (shown) changed(false);
     // Closed first, so the terminal has the keyboard back before anything is typed in it.
     if (answer) close();

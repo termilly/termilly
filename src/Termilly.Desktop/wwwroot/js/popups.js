@@ -910,6 +910,9 @@ export function dropdownItems(select, more = []) {
   return more.length ? [...options, SEPARATOR, ...more] : options;
 }
 
+/** Whether something on a page has the keyboard: a menu that closed with it leaves it to the body. @param {Document} doc */
+const focusedIn = doc => !!doc.activeElement && doc.activeElement !== doc.body;
+
 /**
  * A dropdown's menu: the select's options (a section per optgroup), the chosen one ticked and in view. In a popover it
  * opens over it, and closes alone.
@@ -920,7 +923,7 @@ function openDropdown(select, button) {
   if (button.classList.contains('open')) return closePopoverAt(button);
   const lookOf = looks.get(select);
   const under = stack.find(entry => entry.el.contains(button))?.el;
-  const over = under && { nested: true, alone: true, onClose: () => { if (isOpen(under)) button.focus(); } };
+  const over = under && { nested: true, alone: true, onClose: () => { if (isOpen(under) && !focusedIn(button.ownerDocument)) button.focus(); } };
   const menu = showMenu(dropdownItems(select, extras.get(select)), button, { className: DROPDOWN_MENU, ...over });
   menu.style.minWidth = `${button.offsetWidth}px`;
   // Details wrap within the button's width; the menu would otherwise widen to fit each on one line.

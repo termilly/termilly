@@ -140,7 +140,7 @@ button.sb-item:hover, button.sb-item.open { background: var(--hover); color: var
 .sp-gap { box-sizing: border-box; width: calc(var(--gap-length) * 1ch + 16px); max-width: 100%; height: 22px; padding: 0 6px; border: 1px solid var(--field-border); border-radius: 5px; outline: 0; background: var(--surface); color: var(--text); font: var(--weight-text) var(--title-size) var(--term-font); }
 .sp-gap:focus { border-color: var(--accent); }
 .sp-gap::placeholder { color: var(--faint); }
-.sp-ask-cmd .sp-gap-pick { display: inline-flex; width: auto; height: 24px; vertical-align: middle; }
+.sp-ask-cmd .sp-gap-pick:not([hidden]) { display: inline-flex; width: auto; height: 24px; vertical-align: middle; }
 .sp-ask-why { margin-bottom: 8px; color: var(--muted); font-size: var(--body-size); }
 .sp-ask-foot { display: flex; gap: 8px; align-items: center; }
 .sp-ask-foot .field { width: auto; min-width: 0; max-width: 240px; }
