@@ -547,7 +547,7 @@ function cardHtml(tab, chat = tab) {
   return askingHtml({
     id: `${chat.id}-${tab.id}`,
     state: now, work, branch: tab.worktree?.branch ?? '', agent: agentKind(runningAgent(tab) ?? '').short, acting: k.acting, failed: k.failed, inTheWay: k.inTheWay, warn: warning(now, work),
-    behind: now === DONE.conflicts ? '' : behindLine(work), asksUpdate: k.asksUpdate && now !== DONE.conflicts && !!work.behind,
+    behind: now === DONE.conflicts ? '' : behindLine(work), asksUpdate: k.asksUpdate && now !== DONE.conflicts && !!work.behind, alwaysUpdate: state.settings.agents.updateBeforeMerge,
     routes, route: routeOf(tab, routes), summary: chat === tab ? '' : childSummary(tab), filesOpen: k.filesOpen, filter: k.filter, folded: k.folded, into: k.into ?? work.base, kind: k.kind ?? state.settings.agents.mergeKind,
     reviewer: pickLabel(reviewerOf(tab)),
   });
@@ -609,18 +609,21 @@ async function movedOn(tab, wt, into) {
 }
 
 /**
- * The target's new commits brought into the branch; when they conflict, the agent is asked to.
+ * The target's new commits brought into the branch; when they conflict, the agent is asked to. Whether they are in now.
  * @param {Tab} tab
  * @param {NonNullable<Tab['worktree']>} wt
  * @param {string} into
  * @param {Document} doc
  */
 async function updated(tab, wt, into, doc) {
-  if (!(await updateBranch(wt, into, doc, failedOn(tab)))) await typerOf(tab)(PROMPT.update(into));
+  const clean = await updateBranch(wt, into, doc, failedOn(tab));
+  if (!clean) await typerOf(tab)(PROMPT.update(into));
+  return clean && !knownOf(tab).failed;
 }
 
 /**
- * A merge into `into`; when that branch has moved on, the card first asks whether to update the agent's. One that would
+ * A merge into `into`; when that branch has moved on, the card first asks whether to update the agent's, or it is updated without asking (Settings › Agents ›
+ * Always update the branch first). One that would
  * conflict by now isn't tried: the card says so, with its ways.
  * @param {Tab} tab
  * @param {NonNullable<Tab['worktree']>} wt
@@ -636,8 +639,12 @@ async function mergeAsking(tab, wt, into, doc, { close, then } = {}) {
   };
   if (!(await movedOn(tab, wt, into))) return merging();
   if (k.work?.conflicts?.length) return;
+  if (state.settings.agents.updateBeforeMerge) {
+    if (await updated(tab, wt, into, doc)) await merging();
+    return;
+  }
   k.asksUpdate = true;
-  k.ways = { [CARD_DO.mergeAsIs]: merging, [CARD_DO.updateFirst]: () => updated(tab, wt, into, doc) };
+  k.ways = { [CARD_DO.mergeAsIs]: merging, [CARD_DO.updateFirst]: async () => { await updated(tab, wt, into, doc); } };
 }
 
 /**
@@ -882,7 +889,8 @@ export function wireDone(tab, el, draw, type) {
     if (of) clicked(of.owner, of.scope, target, tab);
   });
   el.addEventListener('change', e => {
-    const target = /** @type {HTMLElement} */ (e.target);
+    const target = /** @type {HTMLInputElement} */ (e.target);
+    if (target.hasAttribute?.(CARD.always)) return void updateSettings(GROUPS.agents, { updateBeforeMerge: target.checked });
     const route = target.getAttribute?.(CARD.route);
     if (!route) return;
     const of = ownerOf(tab, el, target);

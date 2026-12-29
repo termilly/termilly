@@ -42,6 +42,7 @@ public class WorktreeSettingsTests
         Assert.Equal(SettingValues.MergeKind.Merge, settings.MergeKind);
         Assert.Equal(SettingValues.FinishSuggest.Last, settings.FinishSuggest);
         Assert.False(settings.DraftPullRequests);
+        Assert.False(settings.UpdateBeforeMerge);
         Assert.Equal(SettingValues.AgentWorktreeLimit.Default, settings.WorktreeLimit);
     }
 
