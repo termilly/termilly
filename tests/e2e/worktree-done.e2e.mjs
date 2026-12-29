@@ -197,13 +197,19 @@ step('files that are not committed hold it back: the agent is asked to commit th
   await until(async () => (await card()).card?.state === 'ready', 'the card, ready again');
 });
 
-step('See the changes opens the Git window on the worktree, with everything on the branch', async () => {
+step('See the changes opens Git on a page of the workspace, on the worktree, with everything on the branch', async () => {
   await press('See the changes');
-  await app.waitFor('.git-win .gw-branch', { text: 'agent/add-a-readme' });
-  await app.waitFor('.git-win', { text: 'README.md' });
+  await app.waitFor('.tool-pane .gw-branch', { text: 'agent/add-a-readme' });
+  await app.waitFor('.tool-pane .gw-commit-info', { text: 'On agent/add-a-readme' });
+  await app.waitFor('.tool-pane', { text: 'README.md' });
   await new Promise(r => setTimeout(r, 400));
   await app.screenshot('done-git-window');
-  await app.eval(async t => (await t.import('gitwindow.js')).closeGitWindow());
+  await app.eval(async t => {
+    const { state, wsById } = await t.import('store.js');
+    const ws = wsById(state.activeId);
+    (await t.import('workspacetools.js')).removeTool(ws, ws.toolFront);
+  });
+  await app.waitFor('.pane.focused .cv-done');
 });
 
 step('a pull request needs GitHub: without it the card says why', async () => {

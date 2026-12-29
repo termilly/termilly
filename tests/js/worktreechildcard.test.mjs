@@ -14,7 +14,7 @@ const { PAGE, HOST } = await import(`${js}protocol.js`);
 const { SETTING_VALUES } = await import(`${js}constants.js`);
 const { wireDone, doneHtml } = await import(`${js}worktreedone.js`);
 const { workersHtml } = await import(`${js}workercards.js`);
-const { workNotes, askIn } = await import(`${js}worktreeasks.js`);
+const { workNotes, askIn, heldWork } = await import(`${js}worktreeasks.js`);
 const { placeOf } = await import(`${js}worktreedonerules.js`);
 const { childCardItems } = await import(`${js}childcardmenu.js`);
 await import(`${js}notify.js`);
@@ -125,7 +125,80 @@ test('the parent’s chat has it once the child is done', async () => {
   const both = await family(WHERE.both);
   both.child.tab.agent = { ...both.child.tab.agent, state: 'working' };
   assert.equal(workersHtml(both.parent.tab), '');
-  assert.notEqual(doneHtml(both.child.tab), '');
+  assert.equal(doneHtml(both.child.tab), '', 'nor its own, while it works');
+});
+
+/** What a terminal's agent reports; prompted: the user's next prompt started it. @param {any} tab @param {string} says @param {boolean} [prompted] */
+async function reports(tab, says, prompted = false) {
+  if (prompted) tab.agentTurns++;
+  tab.agent = { ...tab.agent, state: says, at: tab.agent.at + 1 };
+  emit(EVENTS.agent, tab);
+  await settled();
+}
+
+test('a prompt puts the card away until its turn ends, each time, until the user answers the card', async () => {
+  const { child } = await family(WHERE.child);
+  for (let prompts = 0; prompts < 2; prompts++) {
+    assert.match(doneHtml(child.tab), QUESTION);
+    await reports(child.tab, 'working', true);
+    assert.equal(doneHtml(child.tab), '');
+    await reports(child.tab, 'needs-input');
+    assert.equal(doneHtml(child.tab), '', 'the agent asks something meanwhile: still away');
+    await reports(child.tab, 'done');
+  }
+  assert.match(doneHtml(child.tab), QUESTION);
+  await child.press({ 'data-done': 'keep' });
+  await reports(child.tab, 'working', true);
+  assert.match(doneHtml(child.tab), /resting/, 'answered: its line stays');
+  await reports(child.tab, 'done');
+  assert.match(doneHtml(child.tab), /resting/);
+});
+
+test('a prompt in the parent\'s chat puts the child\'s card there away, with its Needs you row, until that turn ends', async () => {
+  const both = await family(WHERE.parent);
+  await reports(both.parent.tab, 'working', true);
+  assert.deepEqual(shows(both), { parent: false, child: false });
+  assert.deepEqual(workNotes(), []);
+  assert.equal(heldWork().length, 1, 'known, so it does not alert again');
+  await reports(both.parent.tab, 'done');
+  assert.deepEqual(shows(both), { parent: true, child: false });
+  assert.equal(workNotes().length, 1);
+});
+
+test('a turn stopped with no report of it (interrupted, or its terminal starts over) brings the cards back too', async () => {
+  for (const left of [{ state: 'idle' }, null]) {
+    const both = await family(WHERE.parent);
+    await reports(both.parent.tab, 'working', true);
+    assert.deepEqual(shows(both), { parent: false, child: false });
+    const { agent } = both.parent.tab, drawn = both.parent.drawn.times;
+    both.parent.tab.agent = left && { ...agent, ...left };
+    emit(EVENTS.tab, both.parent.tab);
+    await settled();
+    if (left) assert.ok(both.parent.drawn.times > drawn); // else its Chat is gone until the agent is back
+    both.parent.tab.agent = { ...agent, state: 'idle' };
+    assert.deepEqual(shows(both), { parent: true, child: false });
+    assert.equal(workNotes().length, 1);
+  }
+  const { child } = await family(WHERE.child);
+  await reports(child.tab, 'working', true);
+  const drawn = child.drawn.times;
+  child.tab.agent = { ...child.tab.agent, state: 'idle' };
+  emit(EVENTS.tab, child.tab);
+  await settled();
+  assert.ok(child.drawn.times > drawn, 'its own chat is drawn again');
+  assert.match(doneHtml(child.tab), QUESTION);
+});
+
+test('a card in its own chat too stays there while the parent works; one that comes during that turn shows', async () => {
+  const both = await family(WHERE.both);
+  await reports(both.parent.tab, 'working', true);
+  assert.deepEqual(shows(both), { parent: false, child: true });
+  assert.equal(workNotes().length, 1);
+  await reports(both.parent.tab, 'done');
+  await reports(both.child.tab, 'working', true);
+  await reports(both.parent.tab, 'working', true);
+  await reports(both.child.tab, 'done');
+  assert.deepEqual(shows(both), { parent: true, child: true });
 });
 
 test('what is pressed in one chat shows in the other, and closing either end redraws', async () => {
@@ -148,7 +221,7 @@ test('the ways of two cards on one page are picked apart', async () => {
   assert.notEqual(nameOf(workersHtml(both.parent.tab)), nameOf(doneHtml(both.child.tab)));
 });
 
-test('a file opens in the Git window at its changes, and the list as a whole does too', async () => {
+test('a file opens in Git at its changes, in the workspace of the chat clicked in, and the list as a whole does too', async () => {
   const { parent, child } = await family(WHERE.both);
   const opened = /** @type {any[]} */ ([]);
   on(EVENTS.openGit, (/** @type {any} */ at) => opened.push(at));
@@ -159,9 +232,9 @@ test('a file opens in the Git window at its changes, and the list as a whole doe
   assert.match(doneHtml(child.tab), /data-done="see">Open in Git/);
   await parent.press({ 'data-done-file': 'a.js' }, 'child');
   const commit = { hash: 'h1', since: 'a1', title: 'On agent/x' };
-  assert.deepEqual(opened, [{ folder: '/x', show: 'history', commit: { ...commit, path: 'a.js' } }]);
+  assert.deepEqual(opened, [{ folder: '/x', show: 'history', commit: { ...commit, path: 'a.js' }, pageOf: parent.tab }]);
   await child.press({ 'data-done': 'see' });
-  assert.deepEqual(opened[1].commit, commit);
+  assert.deepEqual([opened[1].commit, opened[1].pageOf], [commit, child.tab]);
 });
 
 test('a moved file is looked for where it is now', () => {

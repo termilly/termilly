@@ -343,19 +343,23 @@ function closed() {
  * Git on a page of a terminal's workspace, the one it has for that repository or a new one. False where it can't be one:
  * the terminal is on a server, or the workspace is a tmux window or another computer's, which has no pages.
  * @param {string} folder
- * @param {Tab | null | undefined} tab
+ * @param {Tab} tab
+ * @param {{ show?: string, commit?: ShownChange }} asked what to show there; without either, a page already there stays as it was left
  */
-function openGitPage(folder, tab) {
-  const ws = state.workspaces.find(w => w.id === tab?.wsId);
+function openGitPage(folder, tab, { show, commit }) {
+  const ws = state.workspaces.find(w => w.id === tab.wsId);
   if (!ws || ws.tmux || onServer(tab)) return false;
   closeAll();
   const there = toolsOf(ws).find(t => t.kind === TOOL.git && sameRepository(folderOf(ws, t), folder));
   placeTool(there ?? toolOn(ws, rootOf(folder)), ws);
+  const at = lentTool(TOOL.git);
+  if ((show || commit) && at?.ws === ws) void load(folderOf(ws, at.tool), { show, commit });
   return true;
 }
 
-on(EVENTS.openGit, ({ folder: f, show, remote, agent: forAgent, commit, pull, onPage: asPage } = {}) => {
-  if (!asPage || !openGitPage(f, forAgent)) void openGitWindow(f, { show, remote, agent: forAgent, commit, pull });
+// pageOf: the terminal whose workspace gets it as a page, where it can have one; own: in its window, page or not.
+on(EVENTS.openGit, ({ folder: f, show, remote, agent: forAgent, commit, pull, pageOf, own } = {}) => {
+  if (!pageOf || !openGitPage(f, pageOf, { show, commit })) void openGitWindow(f, { show, remote, agent: forAgent, commit, pull, own });
 });
 
 /**

@@ -40,7 +40,7 @@ const NOTEPAD_PIN = smallPixelIconOfRows([
  * @type {Readonly<Record<string, { icon: string, has: (tab: Tab) => boolean, open: (tab: Tab) => void }>>}
  */
 const PINNABLE = Object.freeze({
-  [TOOL.git]: { icon: ICONS.gitLogo, has: tab => !!gitPlaceOf(tab), open: tab => emit(EVENTS.openGit, { ...gitPlaceOf(tab), onPage: true }) },
+  [TOOL.git]: { icon: ICONS.gitLogo, has: tab => !!gitPlaceOf(tab), open: tab => emit(EVENTS.openGit, { ...gitPlaceOf(tab), pageOf: tab }) },
   // A row with tasks or a note has To do's mark already, which opens the same list.
   [TOOL.todo]: { icon: TODO_PIN, has: tab => !markedList(tab), open: tab => openTodo(terminalList(tab)) },
   [TOOL.notepad]: { icon: NOTEPAD_PIN, has: () => true, open: () => emit(EVENTS.toggleNotepad) },
