@@ -96,8 +96,8 @@ function sumCounts(a, b) {
 
 /**
  * A link in a line's text, by character offset: a web address, a To do task (task: its id), or a path that leads
- * somewhere (js/compactlinks.js finds those), with its tooltip.
- * @typedef {{ start: number, end: number, text: string, title?: string, folder?: boolean, web?: boolean, task?: string }} TextLink
+ * somewhere (js/compactlinks.js finds those), with its tooltip. plain: a plain click opens it, whatever Settings say.
+ * @typedef {{ start: number, end: number, text: string, title?: string, folder?: boolean, web?: boolean, task?: string, plain?: boolean }} TextLink
  */
 /**
  * What the lines' links are: the paths found in a line so far, and how a web address is opened.
@@ -109,6 +109,8 @@ export const LINK_CLASS = 'cv-link';
 export const WEB_ATTR = 'data-web';
 /** A link's attribute when it's a To do task: its id. */
 export const TASK_ATTR = 'data-task';
+/** A link's attribute when a plain click opens it. */
+export const PLAIN_ATTR = 'data-plain';
 const TASK_TITLE = 'Click to open it in To do';
 /** Stands in a text for its link while the rest is escaped and marked up: a character no text holds. */
 const HOLDER = '';
@@ -136,9 +138,9 @@ function linksIn(text, paths) {
  * @param {boolean} plainClick
  */
 function linkHtml(shown, link, plainClick) {
-  const plain = link.web && plainClick;
+  const plain = link.plain || (link.web && plainClick);
   const title = link.title ?? `${link.text}\n${plain ? 'Click' : 'Ctrl+click'} to open in your browser`;
-  return `<span class="${LINK_CLASS}" data-link="${escapeHtml(link.text)}"${link.task ? ` ${TASK_ATTR}="${escapeHtml(link.task)}"` : ''}${link.web ? ` ${WEB_ATTR}` : ''}${plain ? ' data-plain' : ''}`
+  return `<span class="${LINK_CLASS}" data-link="${escapeHtml(link.text)}"${link.task ? ` ${TASK_ATTR}="${escapeHtml(link.task)}"` : ''}${link.web ? ` ${WEB_ATTR}` : ''}${plain ? ` ${PLAIN_ATTR}` : ''}`
     + ` title="${escapeHtml(title)}">${escapeHtml(shown)}</span>`;
 }
 
