@@ -45,7 +45,8 @@ import { addComputer } from './addcomputer.js';
 import { THIS_PC, thisKind, machineIcon, kindMenu } from './machines.js';
 import { families } from './workerrules.js';
 import { starterOf, startedFamilies } from './focusviewrules.js';
-import { isFocusView, WORKSPACE_VIEW } from './workspaceview.js';
+import { isFocusView, isAgenticView, viewOf, viewsFor, WORKSPACE_VIEW_LABEL } from './workspaceview.js';
+import { agenticHtml, onAgenticClick } from './agenticpane.js';
 import { familyHtml, workerLineHtml, onWorkerFoldClick, WORKER_FOLD_ATTR } from './workerrows.js';
 import { openTaskViewer } from './taskviewer.js';
 import { countCircleHtml, COUNT_KIND } from './countcircles.js';
@@ -206,6 +207,16 @@ function treeHtml(ws, childBadge, withTools = toolsUnderTerminals()) {
   return listed.map(f => familyHtml(f, (tab, child, folded, fold) => tabRowHtml(tab, ws, child, inFocus ? folded : [], fold, childBadge))).join('') + (withTools ? toolRowsHtml(ws, pageInFront()) : '');
 }
 
+/**
+ * A workspace's rows as its view has them: in Agentic its chat, that chat's agents and what they did (js/agenticpane.js).
+ * @param {Workspace} ws
+ * @param {string} [childBadge]
+ */
+function rowsHtml(ws, childBadge) {
+  if (!isAgenticView(ws) || !tabsOf(ws).length) return treeHtml(ws, childBadge);
+  return agenticHtml(ws, (tab, child, folded, end) => tabRowHtml(tab, ws, child, folded, end, childBadge)) + (toolsUnderTerminals() ? toolRowsHtml(ws, pageInFront()) : '');
+}
+
 /** A tab name keeps at least this much room before its tags collapse to the first one and "+N". */
 const MIN_NAME_WIDTH = 72;
 
@@ -304,7 +315,7 @@ function workspaceHtml(ws, i) {
         ${workspacePullChip(ws, open)}${!open && hasAttention(ws) ? '<span class="attn"></span>' : ''}${!open ? wsActivityHtml(ws) : ''}${waiting ? countCircleHtml(COUNT_KIND.needs, waiting, `${waiting} in its team runs need${waiting === 1 ? 's' : ''} you`) : ''}
         <button class="ws-new" data-new-in="${escapeHtml(ws.id)}" title="New terminal, agent or team run here" tabindex="-1">${ICONS.rowPlus}</button></span>
       </div>
-      ${workspacePullLine(ws, open)}${open ? `<div class="tab-tree">${treeHtml(ws)}${runRowsHtml(ws)}</div>` : ''}
+      ${workspacePullLine(ws, open)}${open ? `<div class="tab-tree">${rowsHtml(ws)}${runRowsHtml(ws)}</div>` : ''}
     </div>`;
 }
 
@@ -312,8 +323,8 @@ function workspaceHtml(ws, i) {
 const SLIDER_CHILD_BADGE = BADGE_SIZE.small;
 /** This PC's workspaces in the sliders (js/sidebarslider.js): the mark after a name, a workspace's rows as the list has them. */
 const SLIDER_LOOK = {
-  mark: (/** @type {Workspace} */ ws) => workspacePullChip(ws, true) + wsActivityHtml(ws),
-  pane: (/** @type {Workspace} */ ws) => workspacePullLine(ws, true) + treeHtml(ws, SLIDER_CHILD_BADGE) + runRowsHtml(ws),
+  mark: (/** @type {Workspace} */ ws) => workspacePullChip(ws, true) + (isAgenticView(ws) ? '' : wsActivityHtml(ws)),
+  pane: (/** @type {Workspace} */ ws) => workspacePullLine(ws, true) + rowsHtml(ws, SLIDER_CHILD_BADGE) + runRowsHtml(ws),
 };
 
 /** The rail: each workspace's two letters, then New workspace. */
@@ -423,7 +434,7 @@ export function workspaceMenuItems(ws) {
     ...(repoOf(ws.cwd) ? [{ label: GIT_LABEL, icon: ICONS.gitLogo, hint: '<kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>G</kbd>', action: () => emit(EVENTS.openGit, { folder: ws.cwd }) }] : []),
     { label: 'Export layout', icon: ICONS.move, disabled: !tabsOf(ws).length, title: tabsOf(ws).length ? '' : 'No terminals to export', action: () => exportLayout(ws) },
     ...(tabsOf(ws).some(isAgentWorking) ? [{ label: 'Stop all agents here', icon: ICONS.stop, action: () => stopAllAgents(ws) }] : []),
-    { label: isFocusView(ws) ? 'Show in Tiles' : 'Show in Focus', icon: ICONS.tabs, action: () => setWorkspaceView(ws, isFocusView(ws) ? WORKSPACE_VIEW.tiles : WORKSPACE_VIEW.focus) },
+    ...viewsFor(ws).filter(view => view !== viewOf(ws)).map(view => ({ label: `Show in ${WORKSPACE_VIEW_LABEL[view]}`, icon: ICONS.tabs, action: () => setWorkspaceView(ws, view) })),
     { label: 'Move terminals to tabs', icon: ICONS.tabs, disabled: tabsOf(ws).length < 2 || allInTabs(ws), title: tabsOf(ws).length < 2 ? 'Only one terminal here' : allInTabs(ws) ? 'They are all tabs already' : '', action: () => moveAllToTabs(ws) },
     {
       label: 'Colour', icon: ICONS.palette,
@@ -533,7 +544,7 @@ list.addEventListener('click', e => {
   }
   const newIn = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-new-in]'));
   if (newIn) return openNewMenu(newIn, newIn.dataset.newIn);
-  if (onBackgroundMarkClick(e, render) || onWorkerFoldClick(e, render) || onGroupClick(e) || onRunClick(e) || onNoteClick(e) || onMoreTagsClick(e) || onTabClick(e)) return;
+  if (onBackgroundMarkClick(e, render) || onWorkerFoldClick(e, render) || onGroupClick(e) || onRunClick(e) || onNoteClick(e) || onMoreTagsClick(e) || onAgenticClick(e, render) || onTabClick(e)) return;
   const row = /** @type {HTMLElement | null} */ (targetOf(e).closest(WS_ROW));
   if (row && !targetOf(e).closest('input')) goToWorkspace(/** @type {string} */ (row.dataset.ws));
 });

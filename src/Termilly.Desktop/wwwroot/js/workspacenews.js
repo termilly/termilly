@@ -1,0 +1,110 @@
+// @ts-check
+// What happened in a workspace, for Agentic's time line (js/agenticpane.js): when a chat's agents started, asked, got an
+// answer, finished, were merged and closed. Noted as it happens in every workspace, so one switched to Agentic has its
+// time line, and saved with the workspace: never what was said. Prompts and commits come from the agents' own files,
+// read only for the agents Agentic shows.
+
+import { state, on, emit, persist, wsById, tabTitle, EVENTS } from './store.js';
+import { request } from './host.js';
+import { PAGE } from './protocol.js';
+import { CONVERSATION_STEP } from './constants.js';
+import { NEWS, newsBetween, withNews } from './agenticrules.js';
+import { starterOf } from './focusviewrules.js';
+import { agentSessionOf, savedAgentSession } from './agentsession.js';
+import { startedByOf } from './closedorigin.js';
+import { conversationOf } from './closedsteps.js';
+
+/** @typedef {import('./agenticrules.js').News} News */
+/** @typedef {import('./agenticrules.js').Standing} Standing */
+
+/** How each terminal stood when last looked at. @type {WeakMap<Tab, Standing>} */
+const stood = new WeakMap();
+/** The started terminals whose start is noted. @type {WeakSet<Tab>} */
+const begun = new WeakSet();
+
+/** The terminal it all started from: its own when nobody started it. @param {Tab} tab */
+function chatOf(tab) {
+  const seen = new Set([tab.id]);
+  for (let at = starterOf(tab); at && !seen.has(at); at = starterOf(state.tabs.get(at) ?? {})) seen.add(at);
+  return [...seen].at(-1) ?? tab.id;
+}
+
+/** @param {Tab} tab @param {string} kind @param {number} [at] */
+function note(tab, kind, at = Date.now()) {
+  const ws = wsById(tab.wsId);
+  // A team run has a page of its own, and nothing is kept of a terminal without history.
+  if (!ws || ws.remote || tab.team || tab.virtual || tab.noHistory) return;
+  ws.news = withNews(ws.news, { kind, at, tab: tab.id, chat: chatOf(tab), name: tabTitle(tab), profile: tab.profile });
+  persist();
+  emit(EVENTS.sidebar);
+}
+
+/** A terminal another one started: its start is news once. Brought back at Termilly's start, it was then. @param {Tab} tab */
+function noteStart(tab) {
+  if (begun.has(tab) || !starterOf(tab)) return;
+  begun.add(tab);
+  if (!tab.restored) note(tab, NEWS.start, tab.startedFrom?.at ?? tab.startedAt);
+}
+
+/** @param {Tab | undefined} tab */
+function look(tab) {
+  if (!tab || !state.tabs.has(tab.id)) return;
+  noteStart(tab);
+  /** @type {Standing} */
+  const now = { state: tab.agent?.state ?? null, merged: tab.worktree?.merged?.commit ?? null };
+  const before = stood.get(tab) ?? { state: null, merged: now.merged };
+  stood.set(tab, now);
+  const kind = newsBetween(before, now);
+  if (kind) note(tab, kind);
+  // A prompt goes in as a turn starts, its commits come until it ends.
+  if (before.state !== now.state) moved.set(tab, (moved.get(tab) ?? 0) + 1);
+}
+
+on(EVENTS.agent, look);
+on(EVENTS.tab, look);
+on(EVENTS.workspaces, () => { for (const tab of state.tabs.values()) noteStart(tab); });
+on(EVENTS.tabClosed, (/** @type {Tab | undefined} */ tab) => { if (tab && starterOf(tab)) note(tab, NEWS.closed); });
+
+// ---- Prompts and commits, from the agents' files ----
+
+/** The agent has written down its prompt by then; it also keeps the reads of a busy agent apart. */
+const READ_AFTER_MS = 1500;
+/** How often each terminal's agent began or ended something. @type {WeakMap<Tab, number>} */
+const moved = new WeakMap();
+/** What was read of each: what for, and whether a read is on its way. @type {WeakMap<Tab, { mark: string, reading: boolean, steps: import('./closedsteps.js').Step[] }>} */
+const read = new WeakMap();
+
+/** The conversation of an agent on this computer, or null. @param {Tab} tab */
+const savedOf = tab => (tab.agent?.remote ? null : savedAgentSession(agentSessionOf(tab) ?? {}));
+
+/** Reads a terminal's prompts and commits unless they're as new as its agent. @param {Tab} tab */
+function readSoon(tab) {
+  const saved = savedOf(tab);
+  if (!saved) return;
+  const mark = `${saved.session} ${moved.get(tab) ?? 0}`;
+  const had = read.get(tab);
+  if (had?.reading || had?.mark === mark) return;
+  const now = { mark, reading: true, steps: had?.steps ?? [] };
+  read.set(tab, now);
+  setTimeout(async () => {
+    const entry = /** @type {import('./searchresults.js').HistoryEntry} */ (/** @type {unknown} */ ({ worktree: tab.worktree, cwd: tab.cwd, startedAt: tab.startedAt, startedBy: startedByOf(tab) }));
+    const answer = await request(PAGE.conversationsStepsread, { of: conversationOf(entry, saved) });
+    now.reading = false;
+    now.steps = answer.found?.steps ?? [];
+    emit(EVENTS.sidebar);
+  }, had ? READ_AFTER_MS : 0);
+}
+
+/** The steps the time line shows: a stop is no news. @type {Readonly<Record<string, string>>} */
+const STEP_NEWS = Object.freeze({ [CONVERSATION_STEP.prompt]: NEWS.prompt, [CONVERSATION_STEP.commit]: NEWS.commit });
+
+/**
+ * The prompts and commits of a terminal's agent as last read; newer ones are read meanwhile.
+ * @param {Tab} tab
+ * @returns {News[]}
+ */
+export function stepsOf(tab) {
+  readSoon(tab);
+  return (read.get(tab)?.steps ?? []).flatMap(({ kind, text, at }) =>
+    (at !== null && STEP_NEWS[kind] ? [{ kind: STEP_NEWS[kind], at, text, tab: tab.id, chat: chatOf(tab), name: tabTitle(tab), profile: tab.profile }] : []));
+}

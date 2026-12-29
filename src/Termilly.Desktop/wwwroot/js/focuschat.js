@@ -14,7 +14,7 @@ import { ownPrompts } from './chatprompts.js';
 import { partsOf } from './chatparts.js';
 import { typedByTermilly } from './typedbytermilly.js';
 import { subHtml } from './emptyworkspace.js';
-import { isFocusView } from './workspaceview.js';
+import { isFocusView, isAgenticView } from './workspaceview.js';
 import { familyOf, shownInFocus } from './focusviewrules.js';
 import { chatWidth, sidesShown, promptAt } from './focuschatrules.js';
 import { marksHtml, openBeside, PROMPT, PART, READING } from './focussides.js';
@@ -249,7 +249,7 @@ function draw(ws) {
   room.el.classList.toggle(ON_PAGE, !!shown);
   room.el.classList.toggle(WITH_LISTS, lists);
   room.el.classList.toggle(WITH_MARKS, marks);
-  room.el.classList.toggle(STRIP_BESIDE, lists && !!sideOf(chatSides(), SIDE_ITEM.terminals));
+  room.el.classList.toggle(STRIP_BESIDE, lists && !isAgenticView(ws) && !!sideOf(chatSides(), SIDE_ITEM.terminals));
   if (!shown) return;
   const { tab, chat } = shown;
   const beside = besides.get(tab) ?? build(tab, chat);
