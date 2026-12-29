@@ -41,8 +41,7 @@ test('the menu: View (Termilly, Native), then Show (Minimal, Full, Custom), Modi
 test('every style shows its picture from Settings', () => {
   const picked = [];
   const styles = menuOf(agentView.minimal, agentView.minimal, picked).find(i => i.label?.startsWith('Style')).submenu();
-  assert.deepEqual(styles.map(s => s.label), ['Margin', 'Thread', 'Chapters', 'Small terminals', 'Bubbles', 'Terminal',
-    'Timeline', 'Team thread', 'Inline review', 'Change ledger', 'Newsprint', 'Sticky notes', 'Workflow', 'Correspondence']);
+  assert.deepEqual(styles.map(s => s.label), ['Margin', 'Thread', 'Chapters', 'Small terminals']);
   for (const s of styles) s.action();
   assert.deepEqual(picked.splice(0), agentStyle.all);
   for (const s of styles) assert.match(s.icon, /class="style-pic"><svg viewBox="0 0 96 48"/);

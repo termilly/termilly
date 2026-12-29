@@ -12,7 +12,6 @@ import { find, targetOf, setHtmlIfChanged } from '../dom.js';
 import { linesHtml } from '../compactlines.js';
 import { styleNow, groupsNow } from '../agentview.js';
 import { isGrouped, GROUPED_CLASS } from '../compactgroups.js';
-import { applyChatPalette } from './agentstyles.js';
 import { PICK, UNDER, PRESETS, ALL_AGENTS, picksFor, isApart, setApart, withPick, withPicks } from '../customview.js';
 import { SAMPLE_TURN } from './customviewsample.js';
 
@@ -89,7 +88,6 @@ function show(root) {
   for (const button of /** @type {NodeListOf<HTMLButtonElement>} */ (root.querySelectorAll(`${PART.under}, ${PART.from}`))) button.disabled = follows;
   const preview = find(root, PART.view);
   Object.assign(preview.dataset, { style: styleNow(), under: picks.under });
-  applyChatPalette(preview, styleNow(), state.settings.agents.chatColors);
   // Its groups are open: the preview shows each step picked, and what's under it.
   const how = { amount: agentView.custom, picks, style: styleNow(), groups: groupsNow(), openAll: true };
   preview.classList.toggle(GROUPED_CLASS, isGrouped(how));

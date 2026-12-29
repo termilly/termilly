@@ -137,7 +137,7 @@ test('what\'s under a step is there once its group is open', () => {
   }
 });
 
-test('every style draws the groups, chapters fold themselves, and Workflow numbers a step', () => {
+test('every style draws the groups, and chapters fold themselves', () => {
   for (const style of STYLE.all) {
     for (const groups of GROUPS.all) {
       const html = linesHtml(TURN, undefined, { amount: VIEW.full, groups, style, openAll: true });
@@ -146,7 +146,6 @@ test('every style draws the groups, chapters fold themselves, and Workflow numbe
     }
   }
   assert.equal(isGrouped({ style: STYLE.chapters, groups: GROUPS.between }), false);
-  assert.match(htmlOf(drawn(GROUPS.between, TURN, { openAll: true, style: STYLE.workflow }), 's1'), /cv-act-icon" data-order="3"/);
 });
 
 test('without the setting, and in Minimal, the lines are as they were', () => {

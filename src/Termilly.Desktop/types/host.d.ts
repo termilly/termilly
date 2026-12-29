@@ -388,8 +388,6 @@ interface AgentSettings {
   viewStyle: string;
   /** How it groups them (). */
   stepGroups: string;
-  /** Use a chat template's own palette or the active theme. */
-  chatColors: string;
   /** The Chat view's font (js/agentfont.js); null: the terminals'. */
   font: string | null;
   /** The Chat view's text size in pixels; null: the terminals'. */

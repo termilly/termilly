@@ -37,19 +37,8 @@ internal static partial class SettingValues
         public const string Thread = "thread";
         public const string Chapters = "chapters";
         public const string Terminals = "terminals";
-        public const string Bubbles = "bubbles";
-        public const string Terminal = "terminal";
-        public const string Timeline = "timeline";
-        public const string TeamThread = "team-thread";
-        public const string InlineReview = "inline-review";
-        public const string Ledger = "ledger";
-        public const string Newsprint = "newsprint";
-        public const string StickyNotes = "sticky-notes";
-        public const string Workflow = "workflow";
-        public const string Correspondence = "correspondence";
         public const string Default = Margin;
-        public static readonly IReadOnlyList<string> All = [Margin, Thread, Chapters, Terminals, Bubbles, Terminal,
-            Timeline, TeamThread, InlineReview, Ledger, Newsprint, StickyNotes, Workflow, Correspondence];
+        public static readonly IReadOnlyList<string> All = [Margin, Thread, Chapters, Terminals];
     }
 
     /// <summary>How the Chat view draws the steps it shows (js/compactgroups.js).</summary>
@@ -64,15 +53,6 @@ internal static partial class SettingValues
         public const string Default = Between;
         public static readonly IReadOnlyList<string> All = [Between, Kinds, Counts];
     }
-
-    public static class ChatColors
-    {
-        public const string Original = "original";
-        public const string Theme = "theme";
-        public const string Default = Original;
-        public static readonly IReadOnlyList<string> All = [Original, Theme];
-    }
-
 
     /// <summary>
     /// The agent guides (js/guiderules.js): what Termilly tells the agents it starts, as text the user can edit, for this
