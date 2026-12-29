@@ -18,7 +18,7 @@ export const placeOfWorkspace = ws => (ws ? { id: ws.id, name: ws.name } : null)
 
 /**
  * Where a closed terminal was: its workspace, by its name when that was made again, or only the name it had.
- * @param {import('./palette.js').HistoryEntry} entry
+ * @param {import('./searchresults.js').HistoryEntry} entry
  * @returns {Place | null}
  */
 export function placeOfClosed({ wsId, wsName }) {

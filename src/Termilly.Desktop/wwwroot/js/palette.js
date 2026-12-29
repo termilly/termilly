@@ -31,6 +31,11 @@ import { typingPause } from './typingpause.js';
 import { savedAgentSession } from './agentsession.js';
 import { resumeWhenReopened } from './snapshot.js';
 import { isAgentEntry } from './closedagents.js';
+import { KIND } from './searchkinds.js';
+import { groupsOf } from './searchgrouprules.js';
+import { groupsShown, rowsShown, headHtml, moreHtml, byButtonHtml, showByMenu, drawSide, SEARCH_SIDE, onGroupClick, onSidePick, onJoinedChange, resetGroups, joinedToTiles, groupedBy, BY_BUTTON } from './searchgroups.js';
+import { SETTING_VALUES } from './constants.js';
+import { BAR_BUTTON } from './windowgrip.js';
 import {
   conversationsFound, conversationRowHtml, conversationPreviewHtml, resumeConversation, resumeCommand, forgetConversations, keepTurnsScrolled,
   showOwnConversations, showsOwnConversations, conversationsLoading, conversationsTotal, conversationsCurrent, conversationsSearching, conversationsBusy, sameConversation, whenAnswered,
@@ -38,65 +43,22 @@ import {
 } from './paletteconversations.js';
 import { askClosedChats, closedChatOf, closedChatLineHtml, closedChatHtml, promptsText, closedChatsSearching, forgetClosedChats, missingChat, hasOutput } from './closedchats.js';
 
-/**
- * A closed terminal the host keeps (Host_history's entries), as panes.js recordHistory sent it.
- * @typedef {{ id: string, name: string, customName?: string | null, profile: string, tags?: string[] | null,
- *   note?: Note | null, wsId?: string | null, wsName?: string | null, cwd?: string | null, closedAt: number, closedBy?: string | null, noHistory?: boolean,
- *   outputCount?: number, lines?: string[] | null, earlier?: string | null, tasks?: TodoTask[], agentSession?: string, agentKind?: string,
- *   agentFolder?: string | null, worktree?: import('./worksinrules.js').SavedWorktree | null }} HistoryEntry
- */
-/**
- * A command a terminal ran (Host_historyCommands' entries), as commands.js sent it; host is the PC it ran on, when
- * it came from another one.
- * @typedef {{ command: string, exitCode?: number | null, durationMs?: number | null, at: number, cwd?: string | null,
- *   terminal?: string | null, workspace?: string | null, host?: string | null }} RanEntry
- */
-/**
- * An app command the palette can run (setCommands).
- * @typedef {{ label: string, hint?: string, keywords?: string, icon?: string, run: () => unknown }} PaletteCommand
- */
-/**
- * A search: the free text and the tag:, ws: and shell: filters (all lower-case).
- * @typedef {{ text: string, tag: string | null, ws: string | null, shell: string | null }} Query
- */
-/**
- * A terminal's output lines; rows[i] is the buffer row line i starts on (open terminals only, see bufferLines).
- * @typedef {string[] & { rows?: number[] }} Lines
- */
-/**
- * The output lines a search matched: their indexes, the one shown (at) and its index (line).
- * @typedef {{ hits: number[], at: number, line: number, count: number, inOutput: true }} OutputHit
- */
-/** @typedef {{ hits?: undefined, at?: undefined, line?: undefined, count?: undefined, inOutput?: undefined }} NoHit */
-/**
- * How a terminal matched: its rank (lower is better), what matched, and the output lines that did.
- * @typedef {{ rank: number, on?: string } & (OutputHit | NoHit)} TextMatch
- */
-/** A terminal's row; hit marks the row of one of its matching lines, listed under it. */
-/** @typedef {{ kind: 'open', tab: Tab, ws: Workspace, lines: Lines, match: TextMatch, rank: number, hit?: boolean }} OpenResult */
-/**
- * @typedef {{ kind: 'closed', entry: HistoryEntry, profile: SessionProfile | undefined, lines: Lines,
- *   match: TextMatch, rank: number, hit?: boolean, chat?: import('./closedchats.js').ClosedChat | null }} ClosedResult
- *   chat: its agent's conversation, when it kept one
- */
-/** @typedef {{ kind: 'workspaces', ws: Workspace }} WorkspaceResult */
-/** @typedef {{ kind: 'commands', cmd: PaletteCommand }} CommandResult */
-/** @typedef {{ kind: 'ran', entry: RanEntry, words: string[] }} RanResult */
-/**
- * A place "Go to" offers: a workspace, a recent folder, an SSH host or a closed terminal.
- * @typedef {{ label: string, sub: string } & ({ type: 'workspace', ws: Workspace } | { type: 'folder', dir: string }
- *   | { type: 'ssh', profile: SessionProfile } | { type: 'closed', entry: HistoryEntry })} Place
- */
-/**
- * A "Go to" row: a place, scored, with its label's matched characters; or the row that makes a new workspace.
- * @typedef {{ kind: 'go', positions: number[], score?: number }
- *   & (Place | { type: 'new', label: string, sub: string })} GoResult
- */
-/**
- * A row the palette shows.
- * @typedef {OpenResult | ClosedResult | WorkspaceResult | CommandResult | RanResult | GoResult | import('./palettefiles.js').FileResult
- *   | import('./paletteconversations.js').ConversationResult} PaletteResult
- */
+/** @typedef {import('./searchresults.js').HistoryEntry} HistoryEntry */
+/** @typedef {import('./searchresults.js').RanEntry} RanEntry */
+/** @typedef {import('./searchresults.js').PaletteCommand} PaletteCommand */
+/** @typedef {import('./searchresults.js').Query} Query */
+/** @typedef {import('./searchresults.js').Lines} Lines */
+/** @typedef {import('./searchresults.js').OutputHit} OutputHit */
+/** @typedef {import('./searchresults.js').NoHit} NoHit */
+/** @typedef {import('./searchresults.js').TextMatch} TextMatch */
+/** @typedef {import('./searchresults.js').OpenResult} OpenResult */
+/** @typedef {import('./searchresults.js').ClosedResult} ClosedResult */
+/** @typedef {import('./searchresults.js').WorkspaceResult} WorkspaceResult */
+/** @typedef {import('./searchresults.js').CommandResult} CommandResult */
+/** @typedef {import('./searchresults.js').RanResult} RanResult */
+/** @typedef {import('./searchresults.js').Place} Place */
+/** @typedef {import('./searchresults.js').GoResult} GoResult */
+/** @typedef {import('./searchresults.js').PaletteResult} PaletteResult */
 
 const layer = searchLayer;
 /** The title bar's search box, or the search window's own field (js/searchfield.js). */
@@ -113,8 +75,6 @@ const filtersEl = byId('pal-filters');
 const resultsEl = byId('pal-results');
 const previewEl = byId('pal-preview');
 
-/** The kinds of result, in the order the palette lists their groups. */
-const KIND = Object.freeze({ files: 'files', open: 'open', closed: 'closed', conversations: 'conversations', workspaces: 'workspaces', commands: 'commands', go: 'go', ran: 'ran' });
 /** The palette's views (its filter chips): everything, or one kind of result; or the closed terminals that ran an agent. */
 export const PALETTE_VIEW = Object.freeze({ all: 'all', closedAgents: 'closedAgents', ...KIND });
 /** The kinds of place "Go to" offers, and its row that makes a new workspace. */
@@ -144,8 +104,11 @@ const FILTERS = [
   [PALETTE_VIEW.all, 'All'], [PALETTE_VIEW.open, 'Open'], [PALETTE_VIEW.closed, 'Recently closed'],
   [PALETTE_VIEW.conversations, 'Conversations'], [PALETTE_VIEW.workspaces, 'Workspaces'], [PALETTE_VIEW.files, 'Files'],
 ];
-/** @type {Record<string, string>} */
-const GROUP_TITLES = { open: 'Open terminals', closed: 'Recently closed', workspaces: 'Workspaces', commands: 'Commands', go: 'Go to', ran: 'Commands run', files: 'Files, folders and web addresses', conversations: 'Past conversations' };
+/** The views whose results have a workspace, an agent and a day to be listed under. */
+const GROUPED = new Set(/** @type {string[]} */ ([PALETTE_VIEW.all, PALETTE_VIEW.open, PALETTE_VIEW.closed, PALETTE_VIEW.closedAgents, PALETTE_VIEW.conversations, PALETTE_VIEW.files]));
+const BY = SETTING_VALUES.searchGroups;
+/** What the view's results are listed under. */
+const listedBy = () => (GROUPED.has(filter) ? groupedBy() : BY.status);
 /** The views opened by their own keys, named where the chips are (they have no chip). */
 const OWN_VIEWS = { [PALETTE_VIEW.ran]: 'Command history', [PALETTE_VIEW.go]: 'Go to', [PALETTE_VIEW.closedAgents]: 'Recently closed Agents' };
 /** @type {Record<string, number>} */
@@ -253,6 +216,7 @@ export const openCommandHistory = () => openPalette({ filter: PALETTE_VIEW.ran }
 export function openPalette({ filter: initialFilter = PALETTE_VIEW.all, query = '' } = {}) {
   closeAll();
   filter = initialFilter;
+  resetGroups();
   openSearchField();
   // Typed in the box, it's there already: set again, it would break off a letter being composed.
   if (input.value !== query) input.value = query;
@@ -720,7 +684,7 @@ function terminalRowHtml(r, q) {
       <div class="res-main">
         <div class="res-line1"><span class="res-title">${highlight(title, r.match.on === MATCHED_ON.name ? q.text : '')}</span>
           ${tags.slice(0, 3).map(t => tagChipHtml(t, { mini: true })).join('')}
-          <span class="res-where">· ${escapeHtml(wsName ?? '')}</span></div>
+          ${listedBy() === BY.workspace ? '' : `<span class="res-where">· ${escapeHtml(wsName ?? '')}</span>`}</div>
         <div class="res-line2">${detail}</div>
       </div>
       <div class="res-right">${right}</div>`;
@@ -855,9 +819,66 @@ const limitOf = kind => (kind === KIND.files && filter === PALETTE_VIEW.all ? FI
   : kind === KIND.conversations && filter === PALETTE_VIEW.all ? CONVERSATIONS_IN_ALL
   : filter === PALETTE_VIEW.closedAgents ? Infinity : LIMITS[kind]);
 
-/** Whether two rows are the same conversation, or the same closed terminal: what stays selected as answers come. @param {PaletteResult} a @param {PaletteResult} b */
+/** Whether two terminals' rows are the same line of them, or both the terminal's own. @param {OpenResult | ClosedResult} a @param {OpenResult | ClosedResult} b */
+const sameLine = (a, b) => a.hit === b.hit && (!a.hit || a.match.line === b.match.line);
+
+/** Whether two rows are the same conversation, terminal or file: what stays selected as answers come and groups fold. @param {PaletteResult} a @param {PaletteResult} b */
 const sameResult = (a, b) => (a.kind === KIND.conversations && b.kind === KIND.conversations && sameConversation(a, b))
-  || (a.kind === KIND.closed && b.kind === KIND.closed && a.entry.id === b.entry.id && a.hit === b.hit && (!a.hit || a.match.line === b.match.line));
+  || (a.kind === KIND.closed && b.kind === KIND.closed && a.entry.id === b.entry.id && sameLine(a, b))
+  || (a.kind === KIND.open && b.kind === KIND.open && a.tab === b.tab && sameLine(a, b))
+  || (a.kind === KIND.workspaces && b.kind === KIND.workspaces && a.ws === b.ws)
+  || (a.kind === KIND.commands && b.kind === KIND.commands && a.cmd.label === b.cmd.label)
+  || (a.kind === KIND.files && b.kind === KIND.files && a.tab.id === b.tab.id && a.text === b.text);
+
+/**
+ * The rows of some results, which go into results, each terminal's matching lines under it.
+ * @param {PaletteResult[]} shown
+ * @param {Query} q
+ */
+function rowsHtml(shown, q) {
+  let html = '';
+  for (const r of shown) {
+    html += rowHtml(r, results.length, q);
+    results.push(r);
+    if (r.kind === KIND.open || r.kind === KIND.closed) html += hitRowsHtml(r, q, results);
+  }
+  return html;
+}
+
+/** A view of one kind of thing that has no groups (Go to, Command history, Workspaces). @param {import('./searchgrouprules.js').Group} group @param {Query} q */
+const plainGroupHtml = (group, q) => `<div class="res-group">${escapeHtml(group.title)}<span>${group.count}</span></div>${rowsHtml(group.rows.slice(0, limitOf(group.kind ?? '')), q)}`;
+
+/**
+ * The results under their headings; each one listed goes into results.
+ * @param {import('./searchgrouprules.js').Group[]} groups
+ * @param {Query} q
+ * @param {PaletteResult} [picked] the one selected so far
+ */
+function groupsHtml(groups, q, picked) {
+  if (!GROUPED.has(filter)) return groups.map(group => plainGroupHtml(group, q)).join('');
+  const keeps = picked && ((/** @type {PaletteResult} */ r) => sameResult(r, 'hit' in picked ? { ...picked, hit: undefined } : picked));
+  let html = '';
+  for (const group of groupsShown(groups)) {
+    const shown = rowsShown(group, { first: group.kind ? limitOf(group.kind) : filter === PALETTE_VIEW.closedAgents ? Infinity : undefined, keeps });
+    html += headHtml(group) + rowsHtml(shown, q) + moreHtml(group, shown.length);
+  }
+  return html;
+}
+
+/**
+ * The filters over the list, each with how many it has, and what the list is by.
+ * @param {Record<string, PaletteResult[]>} groups
+ */
+function filtersHtml(groups) {
+  /** @type {Record<string, number>} */
+  const counts = {};
+  for (const [kind, list] of Object.entries(groups)) counts[kind] = countOf(kind, list);
+  counts.all = Object.values(counts).reduce((n, count) => n + count, 0);
+  const ownView = /** @type {Record<string, string>} */ (OWN_VIEWS)[filter];
+  return (ownView ? `<span class="fview">${ownView}</span>` : '') + FILTERS.map(([id, label]) =>
+    `<button class="fchip${id === filter ? ' on' : ''}" data-filter="${id}">${label}${id === filter || counts[id] ? ` <span>${counts[id] ?? 0}</span>` : ''}</button>`).join('')
+    + (filter === PALETTE_VIEW.conversations ? ownSwitchHtml() : '') + (GROUPED.has(filter) ? byButtonHtml() : '');
+}
 
 function run() {
   input.placeholder = PLACEHOLDERS[filter] ?? PLACEHOLDERS.default;
@@ -876,18 +897,10 @@ function run() {
   narrowEl.innerHTML = filter === PALETTE_VIEW.conversations ? CONVERSATION_WORDS : TERMINAL_WORDS;
   let html = looking ? `<div class="res-total">Looking up ${looking} path${looking === 1 ? '' : 's'} the terminals printed</div>`
     : reading ? '<div class="res-total">Reading the agents’ conversations…</div>' : q.text ? totalHtml(groups) : '';
-  for (const kind of Object.values(KIND)) {
-    const list = groups[kind] ?? [];
-    if (!list.length) continue;
-    const shown = list.slice(0, limitOf(kind));
-    html += `<div class="res-group">${GROUP_TITLES[kind]}<span>${countOf(kind, list)}</span></div>`;
-    for (const r of shown) {
-      html += rowHtml(r, results.length, q);
-      results.push(r);
-      if (kind === KIND.open || kind === KIND.closed) html += hitRowsHtml(/** @type {OpenResult | ClosedResult} */ (r), q, results);
-    }
-  }
-  if (!results.length) {
+  const listed = groupsOf(groups, { by: listedBy(), kinds: Object.values(KIND), searching: !!input.value.trim(), countOf });
+  html += groupsHtml(listed, q, wasSelected);
+  drawSide(GROUPED.has(filter) ? listed : null);
+  if (!groupsShown(listed).length) {
     html += `<div class="res-empty">${looking || reading || waiting ? '' : input.value.trim() ? 'Nothing matches' : 'Nothing here yet'}</div>`;
   }
   // More conversations came for the same search (a first read lists them as it goes): the one selected stays selected,
@@ -897,14 +910,7 @@ function run() {
   resultsEl.innerHTML = html;
   markSelected();
 
-  /** @type {Record<string, number>} */
-  const counts = { [PALETTE_VIEW.all]: 0 };
-  for (const [kind, list] of Object.entries(groups)) counts[kind] = countOf(kind, list);
-  counts.all = Object.entries(groups).reduce((n, [kind, list]) => n + countOf(kind, list), 0);
-  const ownView = /** @type {Record<string, string>} */ (OWN_VIEWS)[filter];
-  filtersEl.innerHTML = (ownView ? `<span class="fview">${ownView}</span>` : '') + FILTERS.map(([id, label]) =>
-    `<button class="fchip${id === filter ? ' on' : ''}" data-filter="${id}">${label}${id === filter || counts[id] ? ` <span>${counts[id] ?? 0}</span>` : ''}</button>`).join('')
-    + (filter === PALETTE_VIEW.conversations ? ownSwitchHtml() : '');
+  filtersEl.innerHTML = filtersHtml(groups);
   renderPreview(q);
 }
 
@@ -1257,6 +1263,7 @@ input.addEventListener('keydown', e => {
     e.preventDefault();
     const i = FILTERS.findIndex(([id]) => id === filter);
     filter = FILTERS[(i + (e.shiftKey ? -1 : 1) + FILTERS.length) % FILTERS.length][0];
+    resetGroups();
     selected = 0;
     pause.runNow();
   }
@@ -1269,9 +1276,12 @@ filtersEl.addEventListener('click', e => {
     pause.runNow();
     return;
   }
+  const by = /** @type {HTMLElement | null} */ (targetOf(e).closest(`[${BY_BUTTON}]`));
+  if (by) return showByMenu(by, () => { selected = 0; pause.runNow(); }, () => input.focus());
   const chip = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-filter]'));
-  if (chip) filter = /** @type {string} */ (chip.dataset.filter);
-  else return;
+  if (!chip) return;
+  filter = /** @type {string} */ (chip.dataset.filter);
+  resetGroups();
   selected = 0;
   pause.runNow();
 });
@@ -1287,7 +1297,13 @@ function selectPressed(e) {
 
 resultsEl.addEventListener('mousedown', e => e.preventDefault());
 // A click shows the row in the preview; a double-click opens it, as Enter does.
-resultsEl.addEventListener('click', selectPressed);
+resultsEl.addEventListener('click', e => (onGroupClick(e) ? run() : selectPressed(e)));
+onJoinedChange(drawAgain);
+onSidePick(() => {
+  selected = 0;
+  run();
+  input.focus();
+});
 // A right-click on a file, folder or web address selects it, as a click does, and shows what can be done with it.
 resultsEl.addEventListener('contextmenu', e => {
   const row = /** @type {HTMLElement | null} */ (targetOf(e).closest(RESULT_ROW));
@@ -1340,8 +1356,11 @@ searchBox.addEventListener('click', () => {
   if (layer.hidden) openPalette();
 });
 // Under the title bar, a press elsewhere in the bar closes it too, and does what it does there.
+// Joined to the tiles, their empty room and the list of groups are the search's own: the keyboard stays in the box.
 for (const place of [byId(TITLEBAR_ID), formIcon]) place.addEventListener('mousedown', e => {
-  if (searchesInBar() && !searchBox.contains(targetOf(e))) closePalette();
+  if (!searchesInBar() || searchBox.contains(targetOf(e))) return;
+  if (place !== formIcon && joinedToTiles() && (targetOf(e).closest(SEARCH_SIDE) || !targetOf(e).closest(BAR_BUTTON))) e.preventDefault();
+  else closePalette();
 }, true);
 
 // A click in it takes the focus from the search box: it goes back, so the arrows, Enter and typing go on working. Not

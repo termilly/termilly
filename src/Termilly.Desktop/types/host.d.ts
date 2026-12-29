@@ -129,6 +129,8 @@ interface InterfaceSettings {
   toolbarForm: string;
   /** The colours of that logo, in the sidebar only (). */
   workspaceLogo: string;
+  /** What search's results are listed under (). */
+  searchGroups: string;
   /** How wide a chat is in Focus (). */
   focusChatWidth: string;
   /** What stands left and right of a chat in Focus (). */

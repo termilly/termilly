@@ -5,6 +5,7 @@
 // turn by turn, and resumed in a new terminal. Sessions Termilly started (team members, workers, reviews) are left out
 // unless the user asks for them.
 
+import { KIND } from './searchkinds.js';
 import { PAGE, HOST } from './protocol.js';
 import { request, onHost, platform, PLATFORM, mac } from './host.js';
 import { state, wsById, resumeAgentCommand, isSshProfile, defaultProfile } from './store.js';
@@ -167,7 +168,7 @@ export function conversationsFound(text, limit, drawAgain) {
     const number = ++asked;
     request(PAGE.conversationsSearch, { query }).then(m => {
       if (number !== asked) return;
-      found = (m.results?.hits ?? []).map((/** @type {any} */ h) => ({ kind: 'conversations', info: h.info, snippets: h.snippets ?? [], matches: h.matches ?? 0 }));
+      found = (m.results?.hits ?? []).map((/** @type {any} */ h) => ({ kind: KIND.conversations, info: h.info, snippets: h.snippets ?? [], matches: h.matches ?? 0 }));
       foundTotal = m.results?.total ?? found.length;
       ready = !!m.ready;
       answered = number;

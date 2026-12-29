@@ -6,7 +6,7 @@ import { on, emit, EVENTS } from './store.js';
 import { send, onHost } from './host.js';
 import { PAGE, HOST } from './protocol.js';
 
-/** @typedef {import('./palette.js').HistoryEntry} HistoryEntry */
+/** @typedef {import('./searchresults.js').HistoryEntry} HistoryEntry */
 
 /** @type {HistoryEntry[]} */
 let entries = [];
