@@ -64,18 +64,21 @@ export function debounce(fn, ms) {
 
 /**
  * How long ago a time was, in words: "just now", "3 min ago", "2 h ago", then "yesterday" and "4 days ago" (unless
- * `days` is false), then the date ("12 Mar", "12 Mar 2024" for another year).
+ * `days` is false), then the date ("12 Mar", "12 Mar 2024" for another year). With `dates` false it stays in days:
+ * "1 day ago", "40 days ago".
  * @param {number} at milliseconds since 1970
- * @param {{ days?: boolean }} [options]
+ * @param {{ days?: boolean, dates?: boolean }} [options]
  */
-export function timeAgo(at, { days = true } = {}) {
+export function timeAgo(at, { days = true, dates = true } = {}) {
   const s = (Date.now() - at) / MS_PER_SECOND;
   if (s < MINUTE_S) return 'just now';
   if (s < HOUR_S) return `${Math.round(s / MINUTE_S)} min ago`;
   if (s < DAY_S) return `${Math.round(s / HOUR_S)} h ago`;
   if (!days) return new Date(at).toLocaleDateString();
+  const past = Math.round(s / DAY_S);
+  if (!dates) return `${past} day${past === 1 ? '' : 's'} ago`;
   if (s < 2 * DAY_S) return 'yesterday';
-  if (s < WEEK_DAYS * DAY_S) return `${Math.round(s / DAY_S)} days ago`;
+  if (s < WEEK_DAYS * DAY_S) return `${past} days ago`;
   return dayText(at);
 }
 
