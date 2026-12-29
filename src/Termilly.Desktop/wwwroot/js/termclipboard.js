@@ -12,6 +12,7 @@ import { typeInto, selectionInside } from './dom.js';
 import { systemClipboard, readClipboardText } from './sysclipboard.js';
 import { selectWhole, SELECT_ALL_LABEL } from './termselect.js';
 import { keysOf, KEY_ID } from './keymap.js';
+import { PROMPT } from './workersaid.js';
 
 /** The word for pasting, on the menu and on the production question (terminals.js). */
 export const PASTE_LABEL = 'Paste';
@@ -20,8 +21,6 @@ export const COPY_LABEL = 'Copy';
 /** A terminal's pane, and where it names its terminal (js/panes.js createView). */
 const PANE = '.pane';
 const PANE_TAB = 'data-tab';
-/** A prompt of the user's in the Chat view (js/compactlines.js). */
-const PROMPT = '.cv-prompt';
 export const MENU_KEYS = Object.freeze({ copy: 'Ctrl+C', paste: 'Ctrl+V' });
 
 /** xterm's mouse mode while no program asks for the mouse; otherwise a right-click is the program's. */

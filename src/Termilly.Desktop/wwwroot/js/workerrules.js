@@ -189,8 +189,12 @@ const oneLine = text => text.trim().replace(/\s*\r?\n\s*/g, ' ');
 
 /** @typedef {{ agentName: string, job: string, pane: string }} WorkerName */
 
+/** How a line to a worker's starter begins, and what the worker did (js/workersaid.js reads them back for the chat). */
+export const SAID_START = '[Termilly] Your worker ';
+export const SAID = Object.freeze({ reports: 'reports', asks: 'asks', stopped: 'stopped without a report' });
+
 /** @param {WorkerName} w */
-const named = w => `[Termilly] Your worker ${w.agentName} (${w.job}, terminal ${w.pane})`;
+const named = w => `${SAID_START}${w.agentName} (${w.job}, terminal ${w.pane})`;
 
 /**
  * What a worker's starter is woken with when it reports.
@@ -198,7 +202,7 @@ const named = w => `[Termilly] Your worker ${w.agentName} (${w.job}, terminal ${
  * @param {string} report
  * @param {string} [reviewed] what its branch's review found, when it had one
  */
-export const reportLine = (w, report, reviewed) => `${named(w)} reports${reviewed ? ` (${reviewed})` : ''}: ${oneLine(report)}`;
+export const reportLine = (w, report, reviewed) => `${named(w)} ${SAID.reports}${reviewed ? ` (${reviewed})` : ''}: ${oneLine(report)}`;
 
 /** The most of a review's open notes a starter is told; the review's terminal has them all. */
 const OPEN_NOTES_LENGTH = 1500;
@@ -211,18 +215,21 @@ const OPEN_NOTES_LENGTH = 1500;
 export const openNotesLine = (name, { count, text }) =>
   `${name} still has ${count === null ? 'notes' : `${count} note${count === 1 ? '' : 's'}`}, not fixed: ${oneLine(text).slice(0, OPEN_NOTES_LENGTH)}`;
 
+/** How a starter answers a worker's question. @param {string} pane the worker's terminal */
+export const answerHow = pane => ` Answer it with send_to_terminal to terminal ${pane}, with enter.`;
+
 /**
  * What a worker's starter is woken with when the worker asks it something.
  * @param {WorkerName} w
  * @param {string} question
  */
-export const askLine = (w, question) => `${named(w)} asks: ${oneLine(question)} Answer it with send_to_terminal to terminal ${w.pane}, with enter.`;
+export const askLine = (w, question) => `${named(w)} ${SAID.asks}: ${oneLine(question)}${answerHow(w.pane)}`;
 
 /**
  * What a worker's starter is woken with when the worker's turn ended with no report.
  * @param {WorkerName} w
  */
-export const stoppedLine = w => `${named(w)} stopped without a report. read_terminal_output shows where it got to.`;
+export const stoppedLine = w => `${named(w)} ${SAID.stopped}. read_terminal_output shows where it got to.`;
 
 /**
  * What a worker's starter is told when the user picked a way for the worker's branch on its card.

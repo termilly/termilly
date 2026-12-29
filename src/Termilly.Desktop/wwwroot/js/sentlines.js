@@ -8,7 +8,7 @@ import { state, emit, runningAgent, EVENTS } from './store.js';
 import { escapeHtml, badgeHtml } from './ui.js';
 import { targetOf } from './dom.js';
 import { focusTab } from './panes.js';
-import { agentKind, AGENTS } from './agentkinds.js';
+import { agentKind, kindNamed } from './agentkinds.js';
 import { clockOf, timeHtml } from './compactlines.js';
 import { menuKey } from './compactcard.js';
 import { chapterKey } from './compactchapters.js';
@@ -101,7 +101,7 @@ function fromHtml(from) {
  */
 function handedPart(tab, line, drawn) {
   const agent = briefFrom(line.text);
-  const kind = Object.keys(AGENTS).find(known => agentKind(known).short === agent);
+  const kind = kindNamed(agent);
   const open = !!givenShown.get(tab)?.has(line.key);
   const time = line.at ? `at ${clockOf(line.at)}` : '';
   const show = `<button class="btn small" ${GIVEN}="${escapeHtml(line.key)}" aria-expanded="${open}">${WORDS.show}</button>`;

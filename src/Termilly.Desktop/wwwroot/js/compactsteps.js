@@ -31,8 +31,8 @@ const REMOVED = '-';
 /** How a diff starts what it says of a file's end, which is no line of it. */
 const NO_NEWLINE = '\\';
 
-/** What a click shows or hides (data-toggle): a step's own part, the rest of one of its parts, or a chapter's or a group's steps. */
-export const TOGGLE = Object.freeze({ step: 'step', output: 'output', diff: 'diff', command: 'command', chapter: 'chapter', group: 'group' });
+/** What a click shows or hides (data-toggle): a step's own part, the rest of one of its parts, a chapter's or a group's steps, or a worker's whole message. */
+export const TOGGLE = Object.freeze({ step: 'step', output: 'output', diff: 'diff', command: 'command', chapter: 'chapter', group: 'group', said: 'said' });
 
 /**
  * The attributes of what a click shows or hides, and how it is now.
