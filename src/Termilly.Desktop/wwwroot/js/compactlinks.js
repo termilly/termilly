@@ -11,7 +11,7 @@ import { findTask } from './todo.js';
 import { COMPACT_KIND } from './constants.js';
 import { resolveIn, realPathsBy, openResolved } from './changes.js';
 import { linesOf } from './util.js';
-import { LINK_CLASS, WEB_ATTR, TASK_ATTR, namedPaths } from './chatlinktext.js';
+import { LINK_CLASS, WEB_ATTR, TASK_ATTR, PATH_ATTR, FOLDER_ATTR, namedPaths } from './chatlinktext.js';
 import { opensInNotepad } from './fileicons.js';
 
 /** @typedef {import('./compactlines.js').CompactLine} CompactLine */
@@ -61,7 +61,7 @@ async function findPaths(tab, text) {
   const lines = linesOf(text).filter(l => l.line.trim());
   const each = await Promise.all(lines.map(async ({ line, from }) =>
     (await realPathsBy(t => resolveIn(place, t), line, namedPaths(line))).map(p => ({
-      start: from + p.start, end: from + p.end, text: p.text, folder: p.folder,
+      start: from + p.start, end: from + p.end, text: p.text, path: p.path, folder: p.folder,
       title: `${p.text}\nClick to ${forNotepad(tab, p) ? NOTEPAD_DOES : p.does}`,
     }))));
   return each.flat();
@@ -122,6 +122,21 @@ export function clickLink(tab, e) {
   if (link.hasAttribute(WEB_ATTR)) send(PAGE.openUrl, { url: text });
   else void openPath(tab, text);
   return true;
+}
+
+/**
+ * The file or folder a link in the chat or its prompt box leads to, for the right-click menu; null on anything else.
+ * @param {Tab} tab
+ * @param {Element} target
+ * @returns {import('./filelinkmenu.js').LinkedFile | null}
+ */
+export function linkedFile(tab, target) {
+  const link = /** @type {HTMLElement | null} */ (target.closest?.(`[${PATH_ATTR}]`) ?? null);
+  if (!link) return null;
+  return {
+    path: link.getAttribute(PATH_ATTR) ?? '', folder: link.hasAttribute(FOLDER_ATTR), elsewhere: isRemote(tab),
+    open: () => void openPath(tab, link.dataset.link ?? ''),
+  };
 }
 
 /**

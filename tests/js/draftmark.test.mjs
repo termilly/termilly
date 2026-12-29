@@ -67,7 +67,7 @@ test('in the sidebar it is right after the name', () => {
 
 test('every place that empties or fills the prompt box in code tells it', () => {
   const lines = readFileSync(new URL(`${js}compact.js`, import.meta.url), 'utf8').split(/\r?\n/);
-  const sets = lines.flatMap((line, i) => (/\binput\.value = /.test(line) ? [i] : []));
+  const sets = lines.flatMap((line, i) => (/\binput\.value = |^\s+(?:takeBoxText|putBackBoxText)\(input/.test(line) ? [i] : []));
   assert.ok(sets.length >= 5);
   for (const i of sets) assert.match(lines.slice(i + 1, i + 4).join('\n'), /noteBox\(tab, input\)|new Event\('input'\)/, `line ${i + 1}`);
 });
