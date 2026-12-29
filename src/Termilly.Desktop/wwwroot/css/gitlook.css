@@ -1,7 +1,14 @@
 /* The Git window's look, in its window and on a workspace's page: one colour and no lines, only room and soft fills.
    What a page starts with (the search, the list's rows, a file's bar, a title) is one height and stands level. */
 
-.git-win { --bar: 32px; --bar-radius: 8px; container: git-window / inline-size; }
+.git-win { --bar: 32px; --bar-radius: 4px; --tag-radius: 3px; container: git-window / inline-size; }
+
+/* ---- Corners: one small radius for bars, rows and buttons, a smaller one for the tags in them ---- */
+
+.git-win :is(.btn, .pane-btn, .menu-btn, .set-head > .set-close, .gw-commitbox, .gw-page, .gh-post, .gh-checks) { border-radius: var(--bar-radius); }
+.git-win .gh-post-head { border-radius: var(--bar-radius) var(--bar-radius) 0 0; }
+.git-win .gh-post-head:last-child { border-radius: var(--bar-radius); }
+.git-win :is(.pv-badge, .cw-count, .gw-ref, .gw-side-label, .gh-label, .gh-badge) { border-radius: var(--tag-radius); }
 
 /* ---- Lines and boxes ---- */
 
@@ -13,21 +20,23 @@
 .git-win :is(.gw-merge-bar, .gw-pick-bar) { border: 0; border-radius: var(--bar-radius); background: var(--chip); }
 .git-win .gw-pick-bar { margin-bottom: 6px; }
 /* The branch as a picker: a chip, as the folder and branch of a new run. */
-.git-win .gw-branch.pick { border-color: transparent; border-radius: 6px; background: var(--chip); }
+.git-win .gw-branch.pick { border-color: transparent; border-radius: var(--bar-radius); background: var(--chip); }
 .git-win .gw-branch.pick:is(:hover, :focus-visible, .open) { background: var(--chip-hover); }
 /* Code on the page itself. Its colours are the app theme's, so its plain text is too, not the terminals'. */
 .git-win :is(.gw-diff, .gw-preview .pv-scroll) { background: none; color: var(--text); }
 .git-win .pv-fold { background: none; color: var(--faint); }
 .git-win .pv-fold:hover { color: var(--text); }
 
-/* ---- The tabs: a soft chip marks the open one ---- */
+/* ---- The tabs: an accent line under the open one's words, as the choices have (base.css .seg) ---- */
 
 .git-win .gw-tabbar { padding: 0; border: 0; }
-.git-win .gw-tabs { display: flex; flex-wrap: wrap; gap: 2px; min-width: 0; }
-.git-win .gw-tabs button { display: flex; gap: 6px; align-items: center; height: 28px; padding: 0 10px; border-radius: 6px; color: var(--muted); font-size: var(--title-size); white-space: nowrap; }
+/* Their words, not their room, start level with the search. */
+.git-win .gw-tabs { --tab-pad: 10px; display: flex; flex-wrap: wrap; gap: 2px; min-width: 0; margin-left: calc(-1 * var(--tab-pad)); }
+.git-win .gw-tabs button { position: relative; display: flex; gap: 6px; align-items: center; height: 28px; padding: 0 var(--tab-pad); border-radius: var(--bar-radius); color: var(--muted); font-size: var(--title-size); white-space: nowrap; }
 .git-win .gw-tabs button[hidden] { display: none; }
 .git-win .gw-tabs button:hover { color: var(--text); }
-.git-win .gw-tabs button.on { background: var(--chip); color: var(--text-strong); }
+.git-win .gw-tabs button.on { color: var(--text-strong); }
+.git-win .gw-tabs button.on::after { content: ""; position: absolute; inset: auto var(--tab-pad) 0; height: 2px; background: var(--accent); }
 .git-win .gw-tabs svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
 .gw-tab-count { color: var(--faint); font-style: normal; font-variant-numeric: tabular-nums; }
 .gw-tab-count:empty { display: none; }
@@ -53,7 +62,7 @@
 .git-win :is(.gw-filters, .gw-issue-bar, .gw-history-bar) { padding: 0 var(--scroll-width) 10px 0; }
 .git-win .gw-issue-pager { padding: 8px var(--scroll-width) 12px 0; }
 .git-win .gw-list { padding: 0 0 12px; overflow: hidden scroll; }
-.git-win .cw-row { border-radius: 6px; }
+.git-win .cw-row { border-radius: var(--bar-radius); }
 .git-win .gw-graph-row { padding-left: 8px; }
 .git-win .gw-graph circle.head { fill: var(--page); }
 .git-win .cw-row.selected { background: var(--chip); }
@@ -170,6 +179,6 @@
 }
 @container git-window (max-width: 1060px) {
   .git-win .gw-side { width: 256px; }
-  .git-win .gw-tabs button { padding: 0 7px; }
+  .git-win .gw-tabs { --tab-pad: 7px; }
   .gw-find > kbd { display: none; }
 }
