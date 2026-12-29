@@ -57,6 +57,8 @@ export const SEARCH_ON_TAB = Object.freeze({
 });
 /** Lines that get shorter: which commits History lists. */
 const SCOPE_ICON = '<svg viewBox="0 0 16 16"><path d="M2 4.5h12M4 8.5h8M6 12.5h4"/></svg>';
+/** A broom: Clean up branches. */
+const PRUNE_ICON = '<svg viewBox="0 0 16 16"><path d="M8.5 1.5v6M4.5 10.5v-1a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v1zM4.5 10.5l-1 4h10l-1-4M6.5 14.5v-2M10.5 14.5v-2"/></svg>';
 
 /** The tabs, in their order: each one's icon, name and tooltip; those with away show only where they have something. */
 const TABS = [
@@ -100,6 +102,7 @@ layer.innerHTML = `
             title="Finds text in the files Claude changed here, changed files, commit messages, hashes and authors, the lines commits changed, and branch and tag names (Ctrl+F)"
             spellcheck="false" autocomplete="off"><kbd aria-hidden="true">Ctrl+F</kbd></label>
           <button class="gw-scope" aria-haspopup="menu" hidden>${SCOPE_ICON}</button>
+          <button class="gw-scope" data-prune aria-label="Clean up branches" title="Clean up branches: delete those whose work is done, with Undo" hidden>${PRUNE_ICON}</button>
         </div>
         <div class="pal-filters gw-filters" hidden></div>
         <div class="gw-issue-bar" hidden></div>
@@ -136,6 +139,7 @@ export const els = Object.freeze({
   issuePagerEl: find(layer, '.gw-issue-pager'),
   historyBarEl: find(layer, '.gw-history-bar'),
   historyScopeEl: find(layer, '.gw-scope'),
+  pruneEl: find(layer, '[data-prune]'),
   commitBoxEl: find(layer, '.gw-commitbox'),
   mergeBarEl: find(layer, '.gw-merge-bar'),
 });

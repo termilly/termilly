@@ -28,7 +28,7 @@ import { renderList, openItem, selectFirst, reopen } from './gitlist.js';
 const HISTORY_PAGE = 100;
 /** How near the side list's end (in pixels) History's scroll gets before its next page loads. */
 const LOAD_MORE_PX = 200;
-const { listEl, rightEl, historyBarEl, historyScopeEl, issueBarEl, issuePagerEl } = els;
+const { listEl, rightEl, historyBarEl, historyScopeEl, pruneEl, issueBarEl, issuePagerEl } = els;
 
 /** History's next page; the first one opens its newest commit. */
 export async function loadHistory() {
@@ -82,8 +82,9 @@ historyScopeEl.addEventListener('click', () => {
   showMenu(HISTORY_SCOPES.map(({ label, all }) => ({ label, picked: all === history.all, action: () => showCommitsOf(all) })), historyScopeEl, MENU_LOOK);
 });
 
+pruneEl.addEventListener('click', () => void openPrune(localContext()));
+
 historyBarEl.addEventListener('click', e => {
-  if (targetOf(e).closest('[data-prune]')) return void openPrune(localContext());
   if (!targetOf(e).closest('[data-history-whole]')) return;
   history.path = null;
   reloadHistory();
