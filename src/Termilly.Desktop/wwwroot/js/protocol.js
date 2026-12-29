@@ -44,6 +44,7 @@ export const PAGE = Object.freeze({
   compactWatch: 'compact:watch',
   conversationsClosed: 'conversations:closed',
   conversationsOwn: 'conversations:own',
+  conversationsPreviewread: 'conversations:previewread',
   conversationsRead: 'conversations:read',
   conversationsSearch: 'conversations:search',
   conversationsStepsread: 'conversations:stepsread',
@@ -329,6 +330,7 @@ export const HOST = Object.freeze({
   conversationsChanged: 'conversations:changed',
   conversationsFound: 'conversations:found',
   conversationsOfclosed: 'conversations:ofclosed',
+  conversationsPreview: 'conversations:preview',
   conversationsSteps: 'conversations:steps',
   conversationsTurns: 'conversations:turns',
   copilotModels: 'copilot:models',
@@ -544,6 +546,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ id?: string, session?: string|null, agent?: string|null }} Page_compactWatch */
 /** @typedef {{ requestId?: string|null, sessions?: Array<any>|null, folders?: Array<string>|null, text?: string }} Page_conversationsClosed */
 /** @typedef {{ agent?: string, session?: string }} Page_conversationsOwn */
+/** @typedef {{ requestId?: string|null, of?: any|null, repo?: string|null }} Page_conversationsPreviewread */
 /** @typedef {{ requestId?: string|null, agent?: string, session?: string, from?: number, count?: number }} Page_conversationsRead */
 /** @typedef {{ requestId?: string|null, query?: any|null }} Page_conversationsSearch */
 /** @typedef {{ requestId?: string|null, of?: any|null }} Page_conversationsStepsread */
@@ -828,6 +831,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ stillReading?: boolean }} Host_conversationsChanged */
 /** @typedef {{ requestId: string|null, results: any, ready: boolean }} Host_conversationsFound */
 /** @typedef {{ requestId: string|null, found: Array<any>, ready: boolean }} Host_conversationsOfclosed */
+/** @typedef {{ requestId: string|null, found: any|null }} Host_conversationsPreview */
 /** @typedef {{ requestId: string|null, found: any|null }} Host_conversationsSteps */
 /** @typedef {{ requestId: string|null, turns: Array<any>|null, from: number, total: number }} Host_conversationsTurns */
 /** @typedef {{ models: Array<string> }} Host_copilotModels */
@@ -1039,6 +1043,7 @@ export const HOST = Object.freeze({
  *   'compact:watch': Page_compactWatch,
  *   'conversations:closed': Page_conversationsClosed,
  *   'conversations:own': Page_conversationsOwn,
+ *   'conversations:previewread': Page_conversationsPreviewread,
  *   'conversations:read': Page_conversationsRead,
  *   'conversations:search': Page_conversationsSearch,
  *   'conversations:stepsread': Page_conversationsStepsread,
@@ -1324,6 +1329,7 @@ export const HOST = Object.freeze({
  *   'conversations:changed': Host_conversationsChanged,
  *   'conversations:found': Host_conversationsFound,
  *   'conversations:ofclosed': Host_conversationsOfclosed,
+ *   'conversations:preview': Host_conversationsPreview,
  *   'conversations:steps': Host_conversationsSteps,
  *   'conversations:turns': Host_conversationsTurns,
  *   'copilot:models': Host_copilotModels,

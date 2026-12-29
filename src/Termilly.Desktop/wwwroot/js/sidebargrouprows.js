@@ -19,6 +19,7 @@ import { remoteTerminalsByComputer, activityOfRemote } from './remotepc.js';
 import { closedTerminals } from './closedterminals.js';
 import { isAgentEntry } from './closedagents.js';
 import { stepsShown, stepsFoldAttributes, stepsHtml, CLOSED_ROW } from './closedsteps.js';
+import { previewIconHtml, previewShown } from './closedpreview.js';
 import { waitingQuestions } from './questions.js';
 import { GROUP } from './sidebargrouprules.js';
 import { listedPulls, workspaceOfPull } from './pullstatus.js';
@@ -29,9 +30,10 @@ import { placeOfClosed, placeOfSchedule, placeOfWorkspace } from './sidebargroup
 /**
  * A group's row: what a click does (an attribute and its value, more of them in `more`), its icon, its name, what it
  * belongs to in grey, and what stands at its end. By workspace it stands under `place` instead, by the name `under` when
- * its own is the workspace's. steps: a closed agent's, which a click on its row shows; it's open while they do.
+ * its own is the workspace's. steps: a closed agent's, which a click on its row shows; it's open while they do, and
+ * previewed while its popup is open.
  * @typedef {{ go: string, id: string, more?: string, icon: string, name: string, what?: string, end?: string,
- *   place?: import('./sidebargrouprules.js').Place | null, under?: string, steps?: { open: boolean, html: string } }} GroupRow
+ *   place?: import('./sidebargrouprules.js').Place | null, under?: string, steps?: { open: boolean, previewed: boolean, html: string } }} GroupRow
  */
 
 /** What a click on a row does, by the attribute it carries. Some are the list's own: its handlers take those rows. */
@@ -134,8 +136,8 @@ function changeRows() {
 /** @returns {GroupRow[]} */
 const closedRows = () => closedTerminals().filter(isAgentEntry).map(e => ({
   go: GO.closed, id: e.id, more: stepsFoldAttributes(e), icon: badgeHtml(state.profiles.find(p => p.id === e.profile) ?? null),
-  name: e.customName ?? e.name ?? DEFAULT_TAB_TITLE, what: stepsShown(e) ? '' : e.wsName ?? '', end: endHtml(timeAgo(e.closedAt, { dates: false }), formatWhen(e.closedAt)), place: placeOfClosed(e),
-  steps: { open: stepsShown(e), html: stepsHtml(e) },
+  name: e.customName ?? e.name ?? DEFAULT_TAB_TITLE, what: stepsShown(e) ? '' : e.wsName ?? '', end: endHtml(timeAgo(e.closedAt, { dates: false }), formatWhen(e.closedAt)) + previewIconHtml(e), place: placeOfClosed(e),
+  steps: { open: stepsShown(e), previewed: previewShown(e), html: stepsHtml(e) },
 }));
 
 /** @type {Record<string, () => GroupRow[]>} */

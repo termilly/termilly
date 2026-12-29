@@ -33,6 +33,9 @@ const NOT_FOUND = Object.freeze({ row: 'conversation not found on this computer'
 /** @type {Missing} */
 const NOT_KEPT = Object.freeze({ row: 'conversation not kept', note: 'This conversation wasn’t kept.' });
 
+/** The same in a sentence. @param {HistoryEntry} entry */
+export const missingNote = entry => (onServer(entry) ? ON_SERVER : NOT_FOUND).note;
+
 /** Why a closed terminal's conversation can't be read here. @param {HistoryEntry} entry */
 export const missingHere = entry => (onServer(entry) ? ON_SERVER : NOT_FOUND).row;
 

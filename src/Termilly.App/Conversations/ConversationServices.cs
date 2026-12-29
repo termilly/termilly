@@ -16,6 +16,9 @@ internal static class ConversationServices
         .AddSingleton<ICurrentConversations>(p => new CurrentConversations(() => Sources(p)))
         // The steps under a closed agent in the sidebar.
         .AddSingleton<IConversationSteps>(p => new ConversationSteps(() => Sources(p)))
+        // The popup beside its row.
+        .AddSingleton<ICommitLines, CommitLines>()
+        .AddSingleton<IConversationPreviews>(p => new ConversationPreviews(() => Sources(p), p.GetRequiredService<ICommitLines>()))
         .AddSingleton<IConversationCopier>(_ => new ClaudeCopier(UsageTracker.ProjectsDirectory()))
         .AddSingleton<IConversationCopier>(p => new CodexCopier(CodexFiles.SessionsDirectory(), p.GetRequiredService<IProcessRunner>(), p.GetRequiredService<IInstalledAgents>()))
         .AddSingleton<IConversationCopier>(p => new OpenCodeCopier(p.GetRequiredService<IProcessRunner>(), p.GetRequiredService<IInstalledAgents>()));

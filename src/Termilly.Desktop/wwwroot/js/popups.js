@@ -155,11 +155,13 @@ function focusBackIn(doc) {
 
 /**
  * Places an open popover against its element again, after what's in it changed size: one that opens upwards would
- * otherwise grow down past the window's edge.
+ * otherwise grow down past the window's edge. One opened at a place, not an element, says it again.
  * @param {HTMLElement} el
+ * @param {DOMRect} [at]
  */
-export function placeAgain(el) {
+export function placeAgain(el, at) {
   const entry = stack.find(e => e.el === el);
+  if (entry && at) return place(el, at, entry.side ?? SIDE.below);
   if (!entry?.anchorEl?.isConnected) return;
   const side = entry.side ?? SIDE.below;
   if (!hangAsTab(el, entry.anchorEl, side)) place(el, entry.anchorEl.getBoundingClientRect(), side);

@@ -1,0 +1,54 @@
+/* The popup beside a row of Recently closed Agents, and the icon in the row that opens it (js/closedpreview.js). */
+
+/* The icon takes the time's place while the row is pointed at or its popup is open; the time keeps its room, so the name doesn't move. */
+.closed-row { position: relative; }
+.closed-see { position: absolute; top: 2px; right: calc(var(--row-end) + var(--arrow-room, 0px) - 3px); display: grid; place-items: center; width: 20px; height: 20px; border-radius: 5px; color: var(--muted); opacity: 0; }
+.closed-see svg { display: block; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+.closed-see:hover { background: var(--hover); color: var(--text); }
+.closed-row:is(:hover, :focus-visible, .previewed) > .closed-see { opacity: 1; }
+.closed-row:is(:hover, :focus-visible, .previewed) > .sg-end { visibility: hidden; }
+.closed-row.previewed > .closed-see { color: var(--accent); }
+
+.popover.closed-preview { width: min(700px, calc(100vw - 16px)); max-height: calc(100vh - 16px); padding: 0; overflow-y: auto; font-size: var(--title-size); line-height: 1.5; }
+.closed-preview p { margin: 0; }
+.cp-head { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 1px 8px; align-items: center; padding: 12px 14px 10px; }
+.cp-head b { overflow: hidden; color: var(--text-strong); font-size: var(--title-size); font-weight: var(--weight-strong); text-overflow: ellipsis; white-space: nowrap; }
+.cp-end { color: var(--muted); font-size: var(--detail-size); }
+.cp-end.merged { color: var(--ok); }
+.cp-facts { grid-column: 2 / -1; color: var(--muted); font-size: var(--detail-size); }
+.cp-facts > span + span::before { content: "·"; margin: 0 5px; color: var(--faint); }
+
+.cp-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); border-top: 1px solid var(--border); }
+.cp-cols.one { grid-template-columns: minmax(0, 1fr); }
+.cp-cols > div + div { border-left: 1px solid var(--border); }
+.cp-part { padding: 9px 14px; border-top: 1px solid var(--border); }
+.cp-cols .cp-part:first-child { border-top: 0; }
+.cp-cap { display: flex; justify-content: space-between; margin-bottom: 2px; color: var(--muted); font-size: var(--detail-size); font-variant-numeric: tabular-nums; }
+.cp-note { color: var(--muted); }
+
+.cp-fold { -webkit-user-select: text; user-select: text; }
+.cp-clamp { display: -webkit-box; overflow: hidden; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.cp-fold.open > .cp-clamp { display: block; white-space: pre-wrap; }
+.cp-you { color: var(--text-strong); }
+.cp-whole.gh-md { display: none; padding: 0; font-size: inherit; line-height: inherit; }
+.cp-fold.has-whole.open > .cp-clamp { display: none; }
+.cp-fold.open > .cp-whole { display: block; }
+.cp-more { padding: 0; color: var(--accent); font-size: var(--detail-size); }
+.cp-more:hover { text-decoration: underline; }
+.cp-more[hidden] { display: none; }
+
+.cp-line { display: flex; gap: 8px; align-items: baseline; padding: 2px 0; }
+.cp-words { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.cp-file { color: var(--muted); font-size: var(--body-size); }
+.cp-file .cp-words { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp-files:not(.cp-all) > .cp-rest { display: none; }
+.cp-files.cp-all > .cp-more { display: none; }
+.cp-nums { flex: none; font-size: var(--detail-size); font-variant-numeric: tabular-nums; }
+.cp-added { color: var(--ok); }
+.cp-removed { color: var(--danger); }
+.cp-bar { display: flex; flex: none; align-self: center; width: 60px; height: 4px; background: var(--hover); }
+.cp-bar i { height: 4px; background: var(--ok); }
+.cp-bar i + i { background: var(--danger); }
+
+.cp-foot { display: flex; gap: 6px; align-items: center; padding: 10px 14px; border-top: 1px solid var(--border); }
+.cp-from { overflow: hidden; max-width: 45%; margin-left: auto; color: var(--muted); font-size: var(--detail-size); text-overflow: ellipsis; white-space: nowrap; }
