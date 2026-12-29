@@ -22,7 +22,7 @@ import { watchQuestions } from './questions.js';
 import { rowsOf, GO } from './sidebargrouprows.js';
 import { agentFamilies, agentFamilyHtml } from './sidebargroupfamilies.js';
 import { byWorkspaceHtml, PLACE_HEAD } from './sidebargroupplaces.js';
-import { windowCount, windowRowsHtml, windowMenuItems } from './sidebarwindows.js';
+import { windowCount, openPageCount, windowRowsHtml, pageRowsHtml, windowMenuItems } from './sidebarwindows.js';
 import { isOwnId } from './owngrouprules.js';
 import { ownGroup, sidebarGroups as groups } from './owngroups.js';
 import { ownHeadHtml, ownFreshHtml, ownRowsHtml } from './owngrouprows.js';
@@ -121,17 +121,20 @@ function headHtml({ id, count, open }) {
  * @param {string} [childBadge] the badge's size of what an agent started, as in the workspaces over it
  */
 export function groupsHtml(covered = false, childBadge = BADGE_SIZE.tiny) {
-  const now = groups();
+  const chosen = groups();
+  // Off, the Windows group still has the way back to a page that's open.
+  const pagesOnly = !chosen.shown.includes(GROUP.windows) && openPageCount() > 0;
+  const now = pagesOnly ? withShown(chosen, GROUP.windows) : chosen;
   /** @type {Map<string, GroupRow[]>} */
   const rows = new Map(now.shown.filter(id => id !== GROUP.windows && !isOwnId(id)).map(id => [id, rowsOf(id)]));
   const bodyHtml = (/** @type {string} */ id, /** @type {number} */ count) => {
     const byWorkspace = now.byWorkspace.includes(id), own = ownGroup(id);
     if (own) return ownRowsHtml(own, ownDraft());
-    if (id === GROUP.windows) return windowRowsHtml(covered, byWorkspace);
+    if (id === GROUP.windows) return pagesOnly ? pageRowsHtml(covered) : windowRowsHtml(covered, byWorkspace);
     const listed = /** @type {GroupRow[]} */ (rows.get(id)).slice(0, rowsShown(id));
     return listedHtml(id, listed, byWorkspace, childBadge) + showAllHtml(id, count);
   };
-  return groupsToDraw(now, id => rows.get(id)?.length ?? countOf(id)).map(g => `<div class="sg-group" ${GROUP_ATTRIBUTE}="${g.id}">`
+  return groupsToDraw(now, id => rows.get(id)?.length ?? (pagesOnly && id === GROUP.windows ? openPageCount() : countOf(id))).map(g => `<div class="sg-group" ${GROUP_ATTRIBUTE}="${g.id}">`
     + `${headHtml(g)}${g.open ? bodyHtml(g.id, g.count) : ''}</div>`).join('');
 }
 

@@ -17,7 +17,7 @@ import { frontDoc, inEachDocument } from './windows.js';
 /** The commands that split a terminal: greyed out where there's none to split, though their keys open one there. */
 const SPLITS = /** @type {readonly string[]} */ ([MENU_COMMAND.splitRight, MENU_COMMAND.splitDown]);
 /** What can change which terminal has the keys, or whether it may be changed. */
-const CHANGES = [EVENTS.focus, EVENTS.workspaces, EVENTS.tabClosed, EVENTS.teamPage, EVENTS.newWorkspacePage];
+const CHANGES = [EVENTS.focus, EVENTS.workspaces, EVENTS.tabClosed, EVENTS.teamPage, EVENTS.newWorkspacePage, EVENTS.settingsPage];
 const FOCUS_MOVES = ['focusin', 'focusout', 'visibilitychange'];
 
 /**

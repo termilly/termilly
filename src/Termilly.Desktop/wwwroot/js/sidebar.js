@@ -3,7 +3,7 @@
 
 import {
   state, on, emit, persist, wsById, tabsOf, tagColor, WORKSPACE_COLORS, mostUrgentActivity,
-  isUnread, newWorkspaceInFront, EVENTS, ACTIVITY,
+  isUnread, newWorkspaceInFront, settingsInFront, EVENTS, ACTIVITY,
 } from './store.js';
 import { showMenu, SEPARATOR } from './popups.js';
 import { tabBadgeHtml, tagChipHtml, escapeHtml, cssColor, ICONS, activityHtml, MINI_ACTIVITY, BADGE_SIZE } from './ui.js';
@@ -72,6 +72,7 @@ import { addPanel, keepingFocus } from './panelplaces.js';
 import { sidebarKey, firstRow } from './sidebarkeys.js';
 import { onPullClick } from './pullcard.js';
 import { rowPinsHtml, onRowPinClick } from './rowpins.js';
+import { SETTINGS_NAME } from './windowlist.js';
 import { slidersOn, slidersHtml, slidersHeight, onSliderClick, onSliderMenu, barMenuTarget } from './sidebarslider.js';
 
 /** The + on a workspace's row: drawn at its own 13px, an odd size, so its lines are on whole pixels and in the middle. */
@@ -343,10 +344,10 @@ function renderCrumb() {
   const ws = wsById(state.activeId);
   if (ws) {
     find(crumb, '.crumb-dot').style.background = ws.color;
-    const run = runInFront();
-    find(crumb, '.crumb-name').textContent = run?.name ?? (newWorkspaceInFront() ? NEW_WORKSPACE : ws.name);
+    const run = runInFront(), page = newWorkspaceInFront() ? NEW_WORKSPACE : settingsInFront() ? SETTINGS_NAME : '';
+    find(crumb, '.crumb-name').textContent = run?.name ?? (page || ws.name);
     const n = tabsOf(ws).length;
-    find(crumb, '.crumb-count').textContent = run ? 'Team run' : newWorkspaceInFront() ? '' : `${n} tab${n === 1 ? '' : 's'}`;
+    find(crumb, '.crumb-count').textContent = run ? 'Team run' : page ? '' : `${n} tab${n === 1 ? '' : 's'}`;
   }
 }
 
@@ -364,7 +365,7 @@ const renderSoon = () => {
   frame = requestAnimationFrame(render);
 };
 // The sidebar's own event: its groups changed. The schedules: the Coming up group names the next ones.
-for (const event of [EVENTS.workspaces, EVENTS.tab, EVENTS.tags, EVENTS.focus, EVENTS.teams, EVENTS.teamPage, EVENTS.newWorkspacePage, EVENTS.machines, EVENTS.computers, EVENTS.sidebar, EVENTS.schedules, EVENTS.scheduleClock, EVENTS.draft]) on(event, renderSoon);
+for (const event of [EVENTS.workspaces, EVENTS.tab, EVENTS.tags, EVENTS.focus, EVENTS.teams, EVENTS.teamPage, EVENTS.newWorkspacePage, EVENTS.settingsPage, EVENTS.machines, EVENTS.computers, EVENTS.sidebar, EVENTS.schedules, EVENTS.scheduleClock, EVENTS.draft]) on(event, renderSoon);
 // Without a terminal: what's pinned to the rows changed (one terminal's is its title bar's).
 on(EVENTS.titlePins, (/** @type {Tab | undefined} */ tab) => { if (!tab) renderSoon(); });
 

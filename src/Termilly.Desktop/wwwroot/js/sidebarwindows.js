@@ -1,6 +1,6 @@
 // @ts-check
-// The sidebar's Windows group (research/mockups/sidebar-windows, E): the Notepad, Git, To do and Schedules while they're
-// open, and under each what of it is in a workspace (js/workspacetools.js): Notepad pages, and Git per branch or
+// The sidebar's Windows group (research/mockups/sidebar-windows, E): the Notepad, Git, To do, Schedules and Settings while
+// they're open, and under each what of it is in a workspace (js/workspacetools.js): Notepad pages, and Git per branch or
 // worktree. A click on a window opens it, its arrow folds what's under it, and the x closes a window or takes a page out
 // of its workspace. A window that's closed stays, quieter, while a workspace has something of it. Grouped by workspace, the
 // open windows come first, then each workspace's name with what it has.
@@ -33,6 +33,12 @@ const roots = () => appWindows()
   .map(({ kind, window }) => ({ kind, window, open: window.isOpen(), kids: state.workspaces.flatMap(ws => toolsOf(ws).filter(tool => tool.kind === kind).map(tool => ({ ws, tool }))) }))
   .filter(root => root.open || root.kids.length);
 
+/** The pages over the terminals that are open (Settings): their row is the way back to them. */
+const openPages = () => roots().filter(root => root.open && root.window.inFront);
+
+/** How many of them there are: they're listed while the user has the Windows group off too. */
+export const openPageCount = () => openPages().length;
+
 /** How many are open: the windows, and what workspaces have of them. */
 export const windowCount = () => roots().reduce((sum, root) => sum + Number(root.open) + root.kids.length, 0);
 
@@ -57,7 +63,9 @@ function kidHtml({ ws, tool }, covered, under) {
 function rootHtml({ kind, window, open, kids }, covered) {
   const shown = kids.length > 0 && !folded().includes(kind);
   const arrow = kids.length ? `<span class="ws-chev win-fold" ${FOLD}="${kind}" role="button" aria-expanded="${shown}">${ICONS.foldArrow}</span>` : '';
-  return `<button class="tab-row sg-row win-root${shown ? ' open' : ''}${open ? '' : ' shut'}" ${ROOT}="${kind}">${arrow}${iconHtml(window.icon)}<span class="name">${escapeHtml(window.label)}</span>`
+  const what = window.what?.() ?? '';
+  return `<button class="tab-row sg-row win-root${shown ? ' open' : ''}${open ? '' : ' shut'}${window.inFront?.() ? ' focused' : ''}" ${ROOT}="${kind}">${arrow}${iconHtml(window.icon)}<span class="name">${escapeHtml(window.label)}</span>`
+    + `${what ? `<span class="sg-what">${escapeHtml(what)}</span>` : ''}`
     + `${endHtml(window.count?.() || (shown ? 0 : kids.length))}${open ? closeHtml(CLOSE_LABEL) : ''}</button>`
     + (shown ? kids.map(kid => kidHtml(kid, covered, false)).join('') : '');
 }
@@ -75,6 +83,9 @@ function placedRowsHtml(covered) {
  * @param {boolean} [byWorkspace]
  */
 export const windowRowsHtml = (covered, byWorkspace = false) => (byWorkspace ? placedRowsHtml(covered) : roots().map(root => rootHtml(root, covered)).join(''));
+
+/** Only the open pages' rows, for when the user has the group off. @param {boolean} covered */
+export const pageRowsHtml = covered => openPages().map(root => rootHtml(root, covered)).join('');
 
 /** @param {string} kind */
 function fold(kind) {

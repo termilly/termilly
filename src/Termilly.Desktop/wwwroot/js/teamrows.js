@@ -4,7 +4,7 @@
 // listed under it with what each does now, so several runs can be watched without opening them. A click opens the run's
 // page (js/teampage.js).
 
-import { state, on, emit, persist, newWorkspaceInFront, EVENTS, ACTIVITY } from './store.js';
+import { state, on, emit, persist, newWorkspaceInFront, settingsInFront, EVENTS, ACTIVITY } from './store.js';
 import { escapeHtml, activityHtml, ICONS, MINI_ACTIVITY } from './ui.js';
 import { showMenu, SEPARATOR } from './popups.js';
 import { confirmDialog } from './dialogs.js';
@@ -34,8 +34,8 @@ const NEW_RUN = 'New team run';
 /** Whether the team page covers the terminals now (not while it's out in a window of its own). */
 const teamPageInFront = () => !!state.teamPage && !state.teamPage.away;
 
-/** Whether a page covers the terminals now: the team page or New workspace. */
-export const pageInFront = () => teamPageInFront() || newWorkspaceInFront();
+/** Whether a page covers the terminals now: the team page, New workspace or Settings. */
+export const pageInFront = () => teamPageInFront() || newWorkspaceInFront() || settingsInFront();
 
 /** The run whose page covers the terminals now, if one does: Minimal names it where it names the workspace. */
 export const runInFront = () => (teamPageInFront() && state.teamPage?.run ? runById(state.teamPage.run) : null);

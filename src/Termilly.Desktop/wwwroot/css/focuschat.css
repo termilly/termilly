@@ -3,9 +3,9 @@
 
 /* The page is what an empty workspace shows behind its own: the window's, or the lines' (Settings › Appearance ›
    Layout › Page colour, js/panelgaps.js; always in Minimal). The strip's height is what the chat takes over while the lists show in its place. */
-:is(.focus-view, .nw-page) { --page: var(--bg); --page-box: var(--surface); }
+:is(.focus-view, .nw-page, .set-page) { --page: var(--bg); --page-box: var(--surface); }
 .focus-view { --focus-strip: calc(26px + var(--gap)); --focus-side: max(14px, calc((100% - var(--focus-col, 820px)) / 2)); }
-:is(:root[data-page-color="lines"], body[data-layout="minimal"]) :is(.focus-view, .nw-page) { --page: var(--border); }
+:is(:root[data-page-color="lines"], body[data-layout="minimal"]) :is(.focus-view, .nw-page, .set-page) { --page: var(--border); }
 body:is([data-panels="joined"], [data-layout="minimal"]) .focus-view { --focus-strip: 34px; }
 
 /* ---- The page ---- */

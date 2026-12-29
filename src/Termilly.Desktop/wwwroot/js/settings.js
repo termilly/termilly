@@ -2,20 +2,23 @@
 // The Settings page: the nav, the search, and the controls every section shares. Each section is a module of its
 // own (js/settings/). Every change applies at once and is saved by the host (settings.json, debounced).
 
-import { state, on, emit, getSetting, GROUPS, EVENTS } from './store.js';
+import { state, on, emit, getSetting, settingsInFront, GROUPS, EVENTS } from './store.js';
 import { closeAll, dropdown } from './popups.js';
+import { registerWindow, WINDOW, SETTINGS_NAME } from './windowlist.js';
+import { addPanel } from './panelplaces.js';
+import { focusMainWindow, hereDoc } from './windows.js';
 import { applyTerminalSettings, isLight, onSystemThemeChange } from './terminals.js';
 import { THEME_VARIABLES, currentTheme, TERM_FONT_VAR } from './themes.js';
 import { applyTextBrightness, MAC_TEXT_STEP } from './textbrightness.js';
 import { applyTextWeight } from './textweight.js';
-import { cssString, escapeHtml } from './ui.js';
+import { cssString, escapeHtml, ICONS } from './ui.js';
 import { compileTriggers } from './triggers.js';
 import { applyBackdrop } from './backgrounds.js';
 import { zoomOf } from './zoomrules.js';
 
 import { applyCountCentre, watchCountCircles } from './countcircles.js';
 import { updateSettings, setSetting, saveSoon, onApply } from './preferences.js';
-import { layer, body, button, page, setRedraw, closeSettings } from './settings/page.js';
+import { layer, body, button, page, setRedraw, closeSettings, showInFront, comeBack, focusSettings, OPEN_ITEM } from './settings/page.js';
 import { SECTIONS } from './settings/sections.js';
 import { syncBound, greyByNeeds, boundClick, boundInput } from './settings/bound.js';
 import { SETTING_VALUES, PRODUCT } from './constants.js';
@@ -186,6 +189,7 @@ function showSection(id) {
   const section = SECTIONS[id];
   if (id !== page.current) section.refresh?.();
   page.current = id;
+  if (state.settingsPage) emit(EVENTS.settingsPage);
   searchQuery = '';
   searchBox.value = '';
   renderNav();
@@ -415,10 +419,15 @@ export function settingEntries() {
  * @param {string} name
  */
 export function openSetting(section, name) {
-  closeAll();
-  layer.hidden = false;
-  button.classList.add('open');
+  toFront();
   revealSetting(section, name);
+}
+
+/** The page in front, in the main window: it may have been asked for in another one. */
+function toFront() {
+  closeAll();
+  if (hereDoc() !== document) focusMainWindow();
+  showInFront();
 }
 
 /** Reflects the current settings in the visible controls. */
@@ -438,16 +447,28 @@ function syncControls() {
 }
 
 export function openSettings(id = page.current) {
-  closeAll();
-  layer.hidden = false;
-  button.classList.add('open');
+  toFront();
   showSection(id);
   SECTIONS[id].opened?.();
-  /** @type {HTMLElement | null} */ (nav.querySelector('.set-nav-item.on'))?.focus();
+  /** @type {HTMLElement | null} */ (nav.querySelector(OPEN_ITEM))?.focus();
 }
 
-export const toggleSettings = () => (layer.hidden ? openSettings() : closeSettings());
+/** Back to the page as the user left it. */
+function returnToSettings() {
+  closeAll();
+  if (!settingsInFront() && !comeBack()) syncControls();
+  focusSettings();
+}
+
+/** Closed it opens, behind a terminal it comes back, in front it closes. */
+export const toggleSettings = () => (settingsInFront() ? closeSettings() : state.settingsPage ? returnToSettings() : openSettings());
 on(EVENTS.openSettings, id => openSettings(id));
+registerWindow(WINDOW.settings, {
+  label: SETTINGS_NAME, icon: ICONS.settings, isOpen: () => !!state.settingsPage, open: returnToSettings, close: closeSettings,
+  inFront: settingsInFront,
+  what: () => SECTIONS[SECTIONS[page.current].parent ?? page.current].label,
+});
+addPanel({ el: layer, focusFirst: focusSettings });
 
 /** Re-renders the open section, keeping the scroll position. */
 function rerender() {
@@ -505,12 +526,21 @@ body.addEventListener('change', e => {
   }
 });
 
-// Keys typed in the page must not reach app shortcuts or the terminal; Escape closes it. Dialogs opened
-// from the page (confirm, recovery code) handle their own keys.
+/** A window or dialog over the page: with nothing focused, the keys are its. */
+const OVER_PAGE = '.modal-layer:not([hidden])';
+
+/**
+ * Whether a key is the page's: pressed in it, or with nothing focused and nothing over it. The target may be the
+ * document itself, which has no closest().
+ * @param {KeyboardEvent} e
+ */
+const isPagesKey = e => !layer.hidden && (!!/** @type {HTMLElement} */ (e.target).closest?.('#settings-layer')
+  || e.target === document.body && !document.querySelectorAll(OVER_PAGE).length);
+
+// Escape closes the page. What's typed in it doesn't reach the app; the app's shortcuts work, as on the other pages.
+// Dialogs opened from the page (confirm, recovery code) handle their own keys.
 document.addEventListener('keydown', e => {
-  // The target may be the document itself, which has no closest().
-  if (layer.hidden
-    || !/** @type {HTMLElement} */ (e.target).closest?.('#settings-layer') && e.target !== document.body) return;
+  if (!isPagesKey(e)) return;
   if (e.key === 'Escape') {
     e.preventDefault();
     // A search clears first; Escape again closes.
@@ -528,11 +558,8 @@ document.addEventListener('keydown', e => {
     searchBox.focus();
     searchBox.select();
   }
-  e.stopPropagation();
+  if (e.defaultPrevented || !(e.ctrlKey || e.altKey || e.metaKey)) e.stopPropagation();
 }, true);
-layer.addEventListener('mousedown', e => {
-  if (e.target === layer) closeSettings();
-});
 byId('set-close').addEventListener('click', closeSettings);
 tools.addEventListener('click', e => {
   const tab = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-section]'));

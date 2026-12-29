@@ -1,0 +1,34 @@
+/* Settings as a page over the terminals (js/settings/page.js; research/mockups/settings-page A): the empty workspace's
+   page, with no window, lines or boxes round it. The sections are at its left; the open one is a column in the middle of the
+   rest. What a section shows is css/settings.css's, as is .settings, which the Git, Schedules and Snippets windows share. */
+
+.set-page { --measure: 742px; --side: max(24px, calc((100% - var(--measure)) / 2)); container: settings-page / inline-size; }
+.set-page[hidden] { display: none; }
+.set-page > .settings { flex: 1; width: auto; min-width: 0; height: auto; border: 0; border-radius: 0; background: none; box-shadow: none; animation: none; --raised: var(--page); }
+
+.set-page .set-nav { width: 200px; padding: 26px 8px 14px 14px; border: 0; background: none; }
+.set-page .set-nav-head { display: none; }
+.set-page .set-search { margin-bottom: 10px; }
+.set-page .set-nav-item { padding-block: 6px; }
+/* The page has the room settings.css's rule for a narrow window takes away. */
+.set-page .set-nav-item span { display: block; }
+.set-page .set-nav-item.on { background: var(--hover); }
+
+/* Close is in the page's corner; Help keeps clear of it where the column reaches that far. */
+.set-page .set-head { height: auto; padding: 26px max(48px, var(--side)) 6px var(--side); border: 0; }
+.set-page #set-close { position: absolute; top: 10px; right: 10px; margin: 0; }
+.set-page .set-tools { padding: 6px var(--side) 0; border: 0; }
+/* The scrollbar's room is taken from the side, so every right edge meets. */
+.set-page .set-body { padding: var(--set-body-top) calc(var(--side) - var(--set-scrollbar)) 24px var(--side); }
+.set-page .set-group + .set-group { border: 0; }
+.set-page .set-row + .set-row { border-top-color: color-mix(in srgb, var(--text) 7%, transparent); }
+.set-page .set-group h4 { font-weight: var(--weight-text); letter-spacing: 0.04em; }
+
+/* Little room between the sidebars: a row's control goes under its words, and then the sections are their icons. */
+@container settings-page (max-width: 640px) {
+  .set-page .set-row { flex-direction: column; align-items: stretch; gap: 10px; }
+}
+@container settings-page (max-width: 560px) {
+  .set-page .set-nav { width: 64px; }
+  .set-page .set-nav-item span { display: none; }
+}

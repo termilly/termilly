@@ -6,7 +6,7 @@ import { made, sentToHost } from './domstub.mjs';
 
 const js = '../../src/Termilly.Desktop/wwwroot/js/';
 const { default: ACTIONS } = await import(`${js}settings/actions.js`);
-const { layer, setRedraw, closeSettings } = await import(`${js}settings/page.js`);
+const { layer, setRedraw, closeSettings, showInFront } = await import(`${js}settings/page.js`);
 const { state } = await import(`${js}store.js`);
 const { receiveFromHost } = await import(`${js}host.js`);
 
@@ -44,12 +44,12 @@ const dialogText = () => made.findLast(e => e.className === 'modal-layer')?.inne
 
 beforeEach(async () => {
   // What an earlier test left unsaved goes.
-  layer.hidden = false;
+  showInFront();
   const closing = closeSettings();
   await settle();
   if (!layer.hidden) await answer('[data-discard]');
   await closing;
-  layer.hidden = false;
+  showInFront();
   for (const e of made.filter(m => m.className === 'modal-layer')) e.className = '';
   state.settings.commands = { ...state.settings.commands, actions: [
     { id: 'web', name: 'Search online', target: 'https://example.com?q={selection}', menu: true },
