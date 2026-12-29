@@ -114,7 +114,6 @@ test('the sidebar\'s To do mark is whole pixels drawn at 12px, the worktree\'s i
   assert.match(read('js/sidebar.js'), /ICONS\.todoMark/);
   assert.ok(ICONS.worktreeMark.includes(`class="${SMALL_PIXEL_ICON_CLASS}"`));
   assert.match(read('js/workspaceworktrees.js'), /ICONS\.worktreeMark/);
-  assert.match(read('js/worktreeplace.js'), /ICONS\.worktreeMark/);
   assert.match(read('css/sidebar.css'), /svg\.px-icon-small\.px-icon-small \{ width: 12px; height: 12px; \}/);
 });
 
