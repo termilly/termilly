@@ -9,6 +9,7 @@ import { clockOf } from './compactlines.js';
 import { countsHtml, changedFiles } from './compactchanges.js';
 import { withoutTasksNote } from './todomention.js';
 import { withoutMergedNote } from './nextpromptrules.js';
+import { earlierSource } from './chatearlier.js';
 import { shortLine } from './promptlines.js';
 import { gitPlaceOf } from './gitstatus.js';
 import { listActivityOf } from './listactivity.js';
@@ -42,8 +43,12 @@ const isGoing = tab => RUNS.includes(workOf(tab)?.kind ?? '') || listActivityOf(
 
 // ---- The prompts ----
 
-/** Who may be asked for a chat's short lines: not a server's agent, a team's, or one whose terminal keeps no history. @param {Tab} tab */
-const shortenerOf = tab => (tab.agent?.remote || tab.virtual || tab.team || tab.noHistory ? null : runningAgent(tab));
+/**
+ * Who may be asked for a prompt's short line: the agent it went to, but not a server's, a team's, or one whose terminal keeps no history.
+ * @param {Tab} tab
+ * @param {string} key its line's
+ */
+const shortenerOf = (tab, key) => (tab.agent?.remote || tab.virtual || tab.team || tab.noHistory ? null : earlierSource(tab, key)?.agent ?? runningAgent(tab));
 
 /**
  * The prompts as rows, with the parts of the one being read under it.
@@ -56,7 +61,7 @@ const promptRows = (tab, prompts, reading, parts = []) => prompts.map(({ line, a
   const text = withoutMergedNote(withoutTasksNote(line.text));
   const under = i === reading && parts.length
     ? `<div class="beside-parts">${parts.map(({ name }, n) => `<button class="beside-row" ${PART}="${n}" title="${escapeHtml(name)}">${nameHtml(name)}</button>`).join('')}</div>` : '';
-  return `<button class="beside-row${i === reading ? ` ${READING}` : ''}" ${PROMPT}="${at}" title="${escapeHtml(text.slice(0, TITLE_CHARS))}">${nameHtml(shortLine(text, shortenerOf(tab)))}`
+  return `<button class="beside-row${i === reading ? ` ${READING}` : ''}" ${PROMPT}="${at}" title="${escapeHtml(text.slice(0, TITLE_CHARS))}">${nameHtml(shortLine(text, shortenerOf(tab, line.key)))}`
     + `${line.at == null ? '' : `<small>${escapeHtml(clockOf(line.at))}</small>`}</button>${under}`;
 }).join('');
 

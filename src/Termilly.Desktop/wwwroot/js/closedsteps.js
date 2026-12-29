@@ -14,7 +14,7 @@ import { missingHere, onServer } from './closedchats.js';
 import { closedTerminal, closedTerminals } from './closedterminals.js';
 import { isAgentEntry } from './closedagents.js';
 import { shortLine } from './promptlines.js';
-import { ENDED } from './closedorigin.js';
+import { ENDED, keptTerminals } from './closedorigin.js';
 
 /** @typedef {import('./searchresults.js').HistoryEntry} HistoryEntry */
 /** @typedef {{ kind: string, text: string, at: number | null }} Step */
@@ -88,12 +88,9 @@ function readHtml(entry, step) {
 }
 const noteHtml = (/** @type {string} */ text) => `<div class="closed-step note"><span class="closed-step-text">${escapeHtml(text)}</span></div>`;
 
-/**
- * The closed agents an entry's terminal started. An entry from before its terminals were kept has one by its earlier output.
- * @param {HistoryEntry} entry
- */
+/** The closed agents an entry's terminal started. @param {HistoryEntry} entry */
 function startedFrom(entry) {
-  const terminals = entry.terminals ?? (entry.earlier ? [entry.earlier] : []);
+  const terminals = keptTerminals(entry);
   return terminals.length ? closedTerminals().filter(e => e.id !== entry.id && e.startedBy && terminals.includes(e.startedBy.id) && isAgentEntry(e)) : [];
 }
 

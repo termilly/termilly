@@ -54,6 +54,21 @@ test('a short prompt, one of an agent that isn’t asked, and any with the setti
   answer([null]);
 });
 
+test('turned off while some wait for their turn, those are asked for once it is on again', async () => {
+  const texts = Array.from({ length: 22 }, (_, i) => `waiting ${i} while the setting is switched off`);
+  const draw = () => { for (const text of texts) shortLine(text, 'claude'); };
+  draw();
+  await settle();
+  state.settings.agents.nameByTask = false;
+  answer([]);
+  assert.equal(asked().length, 1);
+  state.settings.agents.nameByTask = true;
+  draw();
+  await settle();
+  assert.deepEqual(asked().map(m => m.prompts.length), [20, 2]);
+  answer([]);
+});
+
 test('many are asked for one question after the other, and one that got no line isn’t asked for again', async () => {
   const texts = Array.from({ length: 25 }, (_, i) => `number ${i} of the many long prompts in here`);
   for (const text of texts) shortLine(text, 'codex');

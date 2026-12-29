@@ -22,7 +22,7 @@ body[data-panels="joined"]:not([data-layout="minimal"]) .side-list > .sg-group {
 /* A workspace's name over its rows, in a group that's grouped by workspace (js/sidebargroupplaces.js). */
 .sg-place { overflow: hidden; padding: 6px var(--row-end) 2px 25px; color: var(--muted); font-size: var(--detail-size); line-height: 16px; white-space: nowrap; text-overflow: ellipsis; }
 /* Recently closed Agents: nothing runs there, so their icons have no colour. */
-.sg-row[data-group-closed] > .badge { opacity: 0.6; filter: grayscale(1); }
+:is(.sg-row, .closed-step)[data-group-closed] > .badge { opacity: 0.6; filter: grayscale(1); }
 /* A closed agent's steps, under its row (js/closedsteps.js): a line under the middle of its icon, a dot on it for each, words under its name. */
 .closed-steps { --step-line: 33px; --step-text: 50px; --step-in: 17px; }
 .closed-step { position: relative; display: flex; gap: 8px; align-items: center; height: 22px; padding: 0 var(--row-end) 0 var(--step-text); color: var(--muted); font-size: var(--detail-size); }
@@ -40,7 +40,7 @@ body[data-panels="joined"]:not([data-layout="minimal"]) .side-list > .sg-group {
 /* An agent it started: its icon on the line, its own steps further in, and the line of the one over it going on beside them. */
 .closed-step.member { width: 100%; color: var(--text-name); text-align: left; }
 .closed-step.member:hover { background: var(--hover); color: var(--text); }
-.closed-step.member > .badge { position: absolute; left: calc(var(--step-line) - 7px); width: 14px; background: var(--surface); opacity: 0.6; filter: grayscale(1); }
+.closed-step.member > .badge { position: absolute; left: calc(var(--step-line) - 7px); width: 14px; background: var(--surface); }
 .closed-step.member > .closed-step-text { flex: 0 1 auto; }
 .closed-step.member > .win-fold.ws-chev { position: static; flex: none; margin-right: auto; }
 .closed-step.member.open > .win-fold { transform: rotate(90deg); }

@@ -15,8 +15,6 @@ const MAX_PROMPT = 200;
 const SHORT_ENOUGH = 24;
 /** At most this many in one question (Features/PromptLines.cs). */
 const MAX_ASKED = 20;
-/** The prompts remembered here; past it the oldest go, and are asked of the host again. */
-const MAX_REMEMBERED = 2000;
 /** A prompt with no words of its own. */
 const PICTURE = 'A picture';
 /** What stands for a picture or around pasted text, and isn't the user's words. */
@@ -25,7 +23,7 @@ const MARKS = /\[Image #\d+\]|\[Image: source: [^\]]*\]|<\/?pasted_content[^>]*>
 const ASKED = [AGENT_KIND.claude, AGENT_KIND.codex, AGENT_KIND.copilot];
 
 /** A prompt's line, and whether it's final: made shorter, asked for already, or short enough. @typedef {{ line: string, settled: boolean }} Known */
-/** @type {Map<string, Known>} */
+/** Each is a line at most, and one forgotten would be asked for again: they stay until Termilly closes. @type {Map<string, Known>} */
 const known = new Map();
 /** The prompts to ask for, with the agent each went to. @type {Map<string, string>} */
 const wanted = new Map();
@@ -46,7 +44,6 @@ function ownWords(line) {
 /** @param {string} prompt @param {Known} what */
 function remember(prompt, what) {
   known.set(prompt, what);
-  if (known.size > MAX_REMEMBERED) known.delete(/** @type {string} */ (known.keys().next().value));
   return what;
 }
 
@@ -79,6 +76,12 @@ function want(prompt, agent, now) {
 
 function askNext() {
   if (asking || !wanted.size) return;
+  if (!state.settings.agents.nameByTask) {
+    // Turned off meanwhile: asked for when a list shows them with it on again.
+    for (const prompt of wanted.keys()) known.delete(prompt);
+    wanted.clear();
+    return;
+  }
   const agent = /** @type {string} */ (wanted.values().next().value);
   const prompts = [...wanted].filter(([, of]) => of === agent).slice(0, MAX_ASKED).map(([prompt]) => prompt);
   for (const prompt of prompts) wanted.delete(prompt);

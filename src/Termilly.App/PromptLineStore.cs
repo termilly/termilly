@@ -21,10 +21,13 @@ internal sealed class PromptLineStore(Vault vault)
     private readonly Lock _lock = new();
     private Dictionary<string, StoredPromptLine>? _lines;
 
+    /// <summary>How often they were cleared: a line asked for before that isn't kept after it.</summary>
+    public int Clears { get; private set; }
+
     private string FilePath => vault.PathOf(FileName);
 
-    /// <summary>The line of each prompt, null for one that has none (or while history is locked).</summary>
-    public IReadOnlyList<string?> Of(IReadOnlyList<string> prompts)
+    /// <summary>The line of each prompt, null for one that has none, or an older one than history keeps (or while history is locked).</summary>
+    public IReadOnlyList<string?> Of(IReadOnlyList<string> prompts, int retentionDays)
     {
         if (vault.IsLocked)
         {
@@ -33,24 +36,32 @@ internal sealed class PromptLineStore(Vault vault)
         lock (_lock)
         {
             var lines = Load();
+            if (Expire(lines, retentionDays))
+            {
+                Save();
+            }
             return prompts.Select(p => lines.GetValueOrDefault(HashOf(p))?.Line).ToArray();
         }
     }
 
-    /// <summary>Keeps prompts' lines (not while history is locked); older ones than history keeps, and the oldest past the limit, go.</summary>
-    public void Add(IReadOnlyList<(string Prompt, string Line)> made, int retentionDays, DateTimeOffset? at = null)
+    /// <summary>Keeps prompts' lines (not while history is locked, or when it was cleared since <paramref name="clears"/> was read); older ones than history keeps, and the oldest past the limit, go.</summary>
+    public void Add(IReadOnlyList<(string Prompt, string Line)> made, int retentionDays, int clears, DateTimeOffset? at = null)
     {
         if (vault.IsLocked || made.Count == 0)
         {
             return;
         }
         var now = (at ?? DateTimeOffset.UtcNow).ToUnixTimeMilliseconds();
-        var cutoff = Retention.CutoffMs(retentionDays);
         lock (_lock)
         {
+            if (clears != Clears)
+            {
+                return;
+            }
             var added = made.Select(m => new StoredPromptLine(HashOf(m.Prompt), m.Line, now));
-            _lines = Load().Values.Concat(added).Where(l => l.At >= cutoff).GroupBy(l => l.Prompt).Select(g => g.Last())
+            _lines = Load().Values.Concat(added).GroupBy(l => l.Prompt).Select(g => g.Last())
                 .OrderBy(l => l.At).TakeLast(MaxKept).ToDictionary(l => l.Prompt);
+            Expire(_lines, retentionDays);
             Save();
         }
     }
@@ -60,9 +71,22 @@ internal sealed class PromptLineStore(Vault vault)
     {
         lock (_lock)
         {
+            Clears++;
             _lines = [];
             Save();
         }
+    }
+
+    /// <summary>Drops what's older than history keeps; whether any was.</summary>
+    private static bool Expire(Dictionary<string, StoredPromptLine> lines, int retentionDays)
+    {
+        var cutoff = Retention.CutoffMs(retentionDays);
+        var old = lines.Values.Where(l => l.At < cutoff).Select(l => l.Prompt).ToArray();
+        foreach (var prompt in old)
+        {
+            lines.Remove(prompt);
+        }
+        return old.Length > 0;
     }
 
     private static string HashOf(string prompt) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(prompt)));

@@ -39,7 +39,8 @@ internal sealed class PromptLinesHandler(PageChannel page, IPromptShortener shor
 
     private async Task<string?[]> LinesAsync(FromPage.PromptLinesAsk m, string[] prompts)
     {
-        var lines = kept.Of(prompts).ToArray();
+        var clears = kept.Clears;
+        var lines = kept.Of(prompts, settings.Current.Session.HistoryDays).ToArray();
         var missing = Enumerable.Range(0, prompts.Length).Where(i => lines[i] is null).ToArray();
         if (missing.Length == 0)
         {
@@ -55,7 +56,7 @@ internal sealed class PromptLinesHandler(PageChannel page, IPromptShortener shor
         {
             lines[i] = line is null || !session.RedactSecrets ? line : SecretRedactor.Redact(line);
         }
-        Storage.Try(() => kept.Add(missing.Where(i => lines[i] is not null).Select(i => (prompts[i], lines[i]!)).ToArray(), session.HistoryDays));
+        Storage.Try(() => kept.Add(missing.Where(i => lines[i] is not null).Select(i => (prompts[i], lines[i]!)).ToArray(), session.HistoryDays, clears));
         return lines;
     }
 }

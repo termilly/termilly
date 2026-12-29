@@ -4,10 +4,11 @@
 // Run with: node --test tests/js/focussides.test.mjs
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import './domstub.mjs';
+import { sentToHost } from './domstub.mjs';
 
 const js = '../../src/Termilly.Desktop/wwwroot/js/';
 const { state, restore } = await import(`${js}store.js`);
+const { PAGE } = await import(`${js}protocol.js`);
 const { SETTING_VALUES, AGENT_KIND, AGENT_STATE, COMPACT_KIND, COMPACT_VERB } = await import(`${js}constants.js`);
 const { startOf, sidesFrom, sideOf, formOf, withHidden, withPlaced, withForm, withStep, SIDE_ITEMS, SIDE_NAME } = await import(`${js}focussiderules.js`);
 const { chatSides, setChatSides, resetChatSides, sidesChanged } = await import(`${js}focussidelayout.js`);
@@ -43,6 +44,19 @@ beforeEach(() => {
   state.schedules = { ...state.schedules, list: [] };
   state.settings.interface = { ...state.settings.interface, focusChatSides: START.contents, showActivity: true };
   state.settings.changes = { ...state.settings.changes, enabled: true };
+});
+
+test('a prompt an earlier agent of the chat got is shortened by that one, and none of a terminal that keeps no history', async () => {
+  state.settings.agents = { ...state.settings.agents, nameByTask: true };
+  const asked = () => sentToHost.filter(m => m.type === PAGE.promptlinesAsk).map(m => [m.agent, ...m.prompts]);
+  const prompt = (/** @type {string} */ key, /** @type {string} */ text) => ({ line: line(COMPACT_KIND.prompt, text, { key }), at: 0 });
+  tab.noHistory = true;
+  says('contents', { prompts: [prompt('a', 'a private prompt that must stay in here')] });
+  tab.noHistory = false;
+  tab.handed = { talks: [{ agent: AGENT_KIND.codex, session: 's0' }], session: null };
+  says('contents', { prompts: [prompt('earlier:s0:p1', 'the prompt that the first agent was given')] });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(asked(), [[AGENT_KIND.codex, 'the prompt that the first agent was given']]);
 });
 
 test('each choice in Settings starts with the items it had', () => {

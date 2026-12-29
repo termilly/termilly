@@ -31,6 +31,7 @@ import { typingPause } from './typingpause.js';
 import { savedAgentSession } from './agentsession.js';
 import { resumeWhenReopened } from './snapshot.js';
 import { isAgentEntry } from './closedagents.js';
+import { keptTerminals } from './closedorigin.js';
 import { KIND } from './searchkinds.js';
 import { groupsOf } from './searchgrouprules.js';
 import { groupsShown, rowsShown, headHtml, moreHtml, byButtonHtml, showByMenu, drawSide, SEARCH_SIDE, onGroupClick, onSidePick, onJoinedChange, resetGroups, joinedToTiles, groupedBy, BY_BUTTON } from './searchgroups.js';
@@ -1180,7 +1181,7 @@ export async function reopen(entry) {
     restore: entry.lines?.length ? { lines: entry.lines, closedAt: entry.closedAt } : undefined,
     setUp: agent ? t => {
       t.startedBy = entry.startedBy ?? null;
-      t.wasTerminals = entry.terminals;
+      t.wasTerminals = keptTerminals(entry);
       resumeWhenReopened(t, agent);
     } : undefined,
     reopened: agent ? { agent: agent.kind, worktree: entry.worktree ?? null } : undefined,

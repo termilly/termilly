@@ -19,7 +19,7 @@ const generalRows = () => row('Agent integration', 'Claude Code and Codex report
   + row(LOOK_PICK.cost.label, 'In the sidebar and the status bar.', LOOK_PICK.cost.control(), { keywords: 'agent claude cost price dollars tokens spend usage budget' })
   + row(AGENT_LINE_LABEL, 'What the agent is doing, under its row in the sidebar.',
     seg(AGENT_LINE_SETTING, [[agentLine.on, 'On'], [agentLine.off, OFF_LABEL]]), { keywords: 'agent claude activity status line sidebar' })
-  + row('Context aware terminal naming', 'Its agent names the first prompt in up to five words, until you name one. Its prompts get short lines in Contents and Recently closed Agents.',
+  + row('Context aware terminal naming', 'Its agent names the terminal, until you name one, and shortens its prompts in lists.',
     toggle('agents.nameByTask'), { keywords: 'agent claude codex terminal name title task rename automatic context aware' })
   + row('Live agents', 'Above this many, idle agents in other workspaces sleep.',
     seg('agents.limit', choices(agentLimit.all, limit => (limit ? String(limit) : 'No limit'))));

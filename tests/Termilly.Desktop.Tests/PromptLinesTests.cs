@@ -46,7 +46,7 @@ public sealed class PromptLinesTests : IDisposable
     public async Task A_prompt_is_asked_for_once_and_kept_over_a_restart()
     {
         await Handler(new Quiet("1. Remove toolbar tooltips")).AnswerAsync(new(1, AgentKinds.Claude, [Long]));
-        Assert.Equal(["Remove toolbar tooltips"], new PromptLineStore(_vault).Of([Long]));
+        Assert.Equal(["Remove toolbar tooltips"], new PromptLineStore(_vault).Of([Long], Days));
 
         var quiet = new Quiet("1. Five merge cards");
         await Handler(quiet).AnswerAsync(new(2, AgentKinds.Claude, [Long, Other]));
@@ -76,7 +76,7 @@ public sealed class PromptLinesTests : IDisposable
         await Handler(new Quiet(null, fails: true)).AnswerAsync(new(2, AgentKinds.Claude, [Long]));
         Assert.All(_sink.Sent, sent => Assert.Contains("[null],\"done\":true", sent, StringComparison.Ordinal));
         Assert.Equal(2, _sink.Sent.Count);
-        Assert.Equal([null], _kept.Of([Long]));
+        Assert.Equal([null], _kept.Of([Long], Days));
     }
 
     [Fact]
@@ -86,20 +86,40 @@ public sealed class PromptLinesTests : IDisposable
     [Fact]
     public void The_kept_lines_go_with_history()
     {
-        _kept.Add([("old", "Old")], Days, DateTimeOffset.UtcNow.AddDays(-Days - 1));
-        _kept.Add([("new", "New")], Days);
-        Assert.Equal([null, "New"], _kept.Of(["old", "new"]));
+        _kept.Add([("new", "New")], Days, _kept.Clears);
+        _kept.Add([("old", "Old")], Days * 2, _kept.Clears, DateTimeOffset.UtcNow.AddDays(-Days - 1));
+        Assert.Equal(["Old", "New"], _kept.Of(["old", "new"], Days * 2));
+        Assert.Equal([null, "New"], _kept.Of(["old", "new"], Days));
         _kept.Clear();
-        Assert.Equal([null], new PromptLineStore(_vault).Of(["new"]));
+        Assert.Equal([null], new PromptLineStore(_vault).Of(["new"], Days));
     }
 
-    private sealed class Quiet(string? answer, bool fails = false) : IQuietAgent
+    [Fact]
+    public async Task History_cleared_while_the_agent_answers_keeps_nothing()
+    {
+        await Handler(new Quiet("1. Remove toolbar tooltips", meanwhile: _kept.Clear)).AnswerAsync(new(1, AgentKinds.Claude, [Long]));
+        Assert.Equal([null], _kept.Of([Long], Days));
+    }
+
+    /// <summary>Settings' Clear takes closed terminals by a plan: what their prompts were said in short goes too, but not on a dry run.</summary>
+    [Fact]
+    public void Clearing_closed_terminals_takes_the_lines_too()
+    {
+        _kept.Add([("p", "P")], Days, _kept.Clears);
+        Assert.False(HistoryManageHandler.TakesPromptLines(new HistoryPlan { Kinds = [HistoryManager.Kinds.Closed] }, dryRun: true));
+        Assert.False(HistoryManageHandler.TakesPromptLines(new HistoryPlan { Kinds = [HistoryManager.Kinds.Commands] }, dryRun: false));
+        Assert.True(HistoryManageHandler.TakesPromptLines(new HistoryPlan { Kinds = [HistoryManager.Kinds.Closed] }, dryRun: false));
+        Assert.True(HistoryManageHandler.TakesPromptLines(new HistoryPlan { Ids = ["h1"] }, dryRun: false));
+    }
+
+    private sealed class Quiet(string? answer, bool fails = false, Action? meanwhile = null) : IQuietAgent
     {
         public List<string> Asked { get; } = [];
 
         public Task<string?> AskAsync(string agent, string question)
         {
             Asked.Add(question);
+            meanwhile?.Invoke();
             return fails ? throw new ProcessTimeoutException(agent) : Task.FromResult(answer);
         }
     }
