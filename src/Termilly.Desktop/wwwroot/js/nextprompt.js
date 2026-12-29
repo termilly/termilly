@@ -7,6 +7,8 @@
 import { state, runningAgent, isRemote, GROUPS } from './store.js';
 import { ICONS, escapeHtml } from './ui.js';
 import { find } from './dom.js';
+import { chordHtml } from './keymap.js';
+import { WORKTREE_KEYS } from './compactkeyrules.js';
 import { showMenu, SIDE, HINT_CHECK, SEPARATOR } from './popups.js';
 import { agentKind } from './agentkinds.js';
 import { agentSessionOf } from './agentsession.js';
@@ -61,8 +63,13 @@ const canCopy = tab => !!agentKind(runningAgent(tab)).fork && !!agentSessionOf(t
 /** Whether New worktree is picked, also while it can't be offered (its repository isn't seen now). @param {Tab} tab */
 export const picksAway = tab => !!picks.get(tab)?.away;
 
-/** Whether the next prompt goes to a new agent. @param {Tab} tab @param {boolean} prompted */
-export const goesAway = (tab, prompted) => picksAway(tab) && nextOffered(tab, prompted);
+/**
+ * Whether the next prompt goes to a new agent: New worktree is picked, or its keys ask for it.
+ * @param {Tab} tab
+ * @param {boolean} prompted
+ * @param {boolean} [asked] sent with Ctrl+Enter
+ */
+export const goesAway = (tab, prompted, asked = false) => (asked || picksAway(tab)) && nextOffered(tab, prompted);
 
 /** Whether the uncommitted files go along: one choice for every chat, kept in settings. */
 const copiesFiles = () => state.settings.agents.copyUncommitted;
@@ -94,8 +101,13 @@ export function wentAway(tab) {
   else backHere(tab);
 }
 
-/** A prompt couldn't go: why shows over the text, which is back in the box. @param {Tab} tab @param {string | null} problem */
-export const couldntGo = (tab, problem) => { pickOf(tab).problem = problem; };
+/**
+ * A prompt couldn't go: why shows over the text, which is back in the box. New worktree is picked then, also for one sent
+ * with Ctrl+Enter: sent again it goes there, not to the agent here.
+ * @param {Tab} tab
+ * @param {string | null} problem null when the user took it back
+ */
+export const couldntGo = (tab, problem) => { Object.assign(pickOf(tab), problem ? { problem, away: true } : { problem }); };
 
 /**
  * Shows the button, while the choice is offered, and why the last prompt couldn't go.
@@ -175,7 +187,7 @@ function nextMenu(tab, changed) {
   return [
     { label: 'Next prompt goes to', heading: true },
     { label: WORKS_IN_LABEL[WORKS_IN.folder], detail: `The agent here, on ${fromBranch(branch)}`, icon: ICONS.folder, picked: !pick.away, pickHint: HINT_CHECK, action: () => set({ away: false }) },
-    { label: NEW_WORKTREE, detail: full ?? 'A new agent on a branch of its own', icon: ICONS.worktreeRight, disabled: !!full, picked: pick.away, pickHint: HINT_CHECK, action: () => set({ away: true }) },
+    { label: NEW_WORKTREE, detail: full ?? 'A new agent on a branch of its own', icon: ICONS.worktreeRight, disabled: !!full, hint: chordHtml(WORKTREE_KEYS), picked: pick.away, pickHint: HINT_CHECK, action: () => set({ away: true }) },
     SEPARATOR,
     { label: 'The new agent knows', heading: true },
     known(KNOWS.conversation, 'This conversation', copies ? 'All of it so far' : `${agent} can’t copy it to a new agent`, !copies),

@@ -2,7 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 const js = '../../src/Termilly.Desktop/wwwroot/js';
-const { BOX_KEY, typedKey, roomAbove, mention, withMentions } = await import(`${js}/compactkeyrules.js`);
+const { BOX_KEY, typedKey, roomAbove, mention, withMentions, asksWorktree } = await import(`${js}/compactkeyrules.js`);
+
+test('Ctrl+Enter asks for a new worktree; Enter, Shift+Enter and AltGr+Enter don\'t', () => {
+  const key = { key: 'Enter', ctrlKey: true, shiftKey: false, altKey: false, metaKey: false };
+  assert.equal(asksWorktree(key), true);
+  for (const other of [{ ctrlKey: false }, { shiftKey: true }, { altKey: true }, { metaKey: true }, { key: 'a' }]) assert.equal(asksWorktree({ ...key, ...other }), false);
+});
 
 test('the / button starts a command in an empty box only', () => {
   assert.deepEqual(typedKey('', 0, BOX_KEY.command), { text: '/', caret: 1 });

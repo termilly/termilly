@@ -16,6 +16,7 @@ const { state, emit, EVENTS } = await import(`${js}store.js`);
 const { receiveFromHost } = await import(`${js}host.js`);
 const { nextOffered, goesAway, picksAway, takesAlong, openNextMenu, backHere, wentAway, couldntGo, placeholderAway, showNext } = await import(`${js}nextprompt.js`);
 const { sendToNewAgent, mergesToTell, toldMerges, isStartingOn } = await import(`${js}sentprompts.js`);
+const { startsInWorktree } = await import(`${js}worksin.js`);
 const { withSentPrompts, wireSentPrompts } = await import(`${js}sentlines.js`);
 const { KNOWS } = await import(`${js}nextpromptrules.js`);
 
@@ -61,6 +62,28 @@ beforeEach(() => {
 const sendAway = async (prompt = 'Add gift cards', type = async () => true) => { const r = await sendToNewAgent(lead, prompt, takesAlong(lead), type); await settled(); return r; };
 const child = () => [...state.tabs.values()].find((/** @type {any} */ t) => t.id !== 'lead');
 const htmlOf = (/** @type {any} */ tab, /** @type {any[]} */ lines = [], asks = NO_ASKS) => withSentPrompts(tab, lines, lines.map(l => ({ key: l.key, html: l.key })), asks, {});
+
+test('Ctrl+Enter sends one prompt to a new agent, and what is picked for the next stays', () => {
+  assert.equal(goesAway(lead, true, true), true);
+  assert.equal(goesAway(lead, false, true), false, 'the first prompt places the agent itself');
+  assert.equal(goesAway({ ...lead, worker: { parent: 'x' } }, true, true), false, 'only where the choice is offered');
+  for (const after of ['stay', 'keep']) {
+    state.settings.agents.afterSending = after;
+    wentAway(lead);
+    assert.equal(picksAway(lead), false, after);
+  }
+  couldntGo(lead, null);
+  assert.equal(picksAway(lead), false, 'taken back by the user');
+  couldntGo(lead, 'No room.');
+  assert.equal(picksAway(lead), true, 'sent again it goes there too, not to the agent here');
+});
+
+test('Ctrl+Enter starts a first prompt in a new worktree, though This folder is picked', () => {
+  assert.equal(startsInWorktree(lead, false), false);
+  assert.equal(startsInWorktree(lead, false, true), true);
+  assert.equal(startsInWorktree(lead, true, true), false, 'a later prompt goes to a new agent instead');
+  assert.equal(startsInWorktree({ ...lead, worktree: { branch: 'agent/x' } }, false, true), false, 'it has one');
+});
 
 test('the menu says where the next prompt goes, what the new agent knows and what happens after', () => {
   assert.equal(nextOffered(lead, true), true);
