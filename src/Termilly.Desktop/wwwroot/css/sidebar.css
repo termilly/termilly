@@ -12,9 +12,9 @@
 /* ---- Sidebar (open, or the icon rail) ---- */
 
 /* Rows end this near the sidebar's right edge: its scrollbar is drawn over them (js/overlayscroll.js). Each row keeps
-   --row-end after its last icon. On :root, as the rail's flyout shows the same rows.
+   --row-end after its last icon, the Workspaces bar --bar-end. On :root, as the rail's flyout shows the same rows.
    The marks at a terminal row's end are all --mark wide, --mark-gap apart (research/mockups/row-end-icons E). */
-:root { --side-right: 2px; --row-end: 13px; --mark: 12px; --mark-gap: 8px; }
+:root { --side-right: 2px; --row-end: 13px; --bar-end: 7px; --mark: 12px; --mark-gap: 8px; }
 
 #sidebar {
   --sidebar-width: 236px;
@@ -71,7 +71,7 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
   justify-content: space-between;
   flex: none;
   height: var(--bar-height);
-  padding: 0 calc(var(--side-right) + var(--row-end) - 5px) 0 12px; /* the + over the rows' icons */
+  padding: 0 calc(var(--side-right) + var(--bar-end) - 5px) 0 12px; /* the same however the workspaces are listed */
   border-bottom: 1px solid var(--border);
   background: var(--header);
   color: var(--muted);

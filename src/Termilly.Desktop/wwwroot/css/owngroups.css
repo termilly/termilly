@@ -11,26 +11,26 @@
 .own-item:hover { background: var(--hover); }
 .own-item button { padding: 0; }
 /* The title starts under the heading's. */
-.own-item > .ws-chev { flex: none; height: 20px; margin-right: 6px; }
+.own-item > .ws-chev { flex: none; height: 18px; margin-right: 6px; }
 .own-item.open > .ws-chev { transform: rotate(90deg); }
 .own-in { flex: 1; min-width: 0; }
 .own-top { display: flex; gap: 6px; align-items: flex-start; }
-.own-name { display: -webkit-box; flex: 1; min-width: 0; overflow: hidden; color: var(--text-name); line-height: 20px; text-align: left; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.own-name { display: -webkit-box; flex: 1; min-width: 0; overflow: hidden; color: var(--text-name); line-height: 18px; text-align: left; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
 .own-item.open .own-name { display: block; }
 .own-item.fresh .own-name { color: var(--text-strong); }
-.own-top > .own-fresh { margin-top: 7px; }
-.own-top > .sg-end { line-height: 20px; }
-.own-top > .win-close { margin: 1px -3px 1px 0; }
+.own-top > .own-fresh { margin-top: 6px; }
+.own-top > .sg-end { line-height: 18px; }
+.own-top > .win-close { margin: 0 -3px 0 0; }
 .own-item:is(:hover, :focus-within) .win-close { display: grid; }
 .own-item:is(:hover, :focus-within) .sg-end { display: none; }
-.own-link { display: flex; gap: 6px; align-items: center; max-width: 100%; height: 22px; color: var(--accent); font-size: var(--detail-size); text-align: left; }
+.own-link { display: flex; gap: 6px; align-items: center; max-width: 100%; height: 18px; color: var(--accent); font-size: var(--detail-size); text-align: left; }
 .own-link > .sg-icon { color: inherit; }
 .own-link:hover > .own-link-text { text-decoration: underline; }
 .own-link-text { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .own-link > small { flex: none; color: var(--faint); font-size: inherit; }
 .own-link.gone { color: var(--muted); }
 .own-link.dead > .own-link-text { text-decoration: line-through; }
-.own-text { display: block; box-sizing: border-box; width: 100%; min-height: 60px; max-height: 320px; margin: 5px 0; line-height: 1.5; resize: vertical; field-sizing: content; }
+.own-text { display: block; box-sizing: border-box; width: 100%; min-height: 60px; max-height: 320px; margin: 1px 0 3px; line-height: 1.5; resize: vertical; field-sizing: content; }
 .own-none { padding: 4px var(--row-end) 6px 28px; color: var(--faint); font-size: var(--detail-size); }
 .own-form { display: grid; gap: 6px; padding: 4px var(--row-end) 10px 28px; }
 .own-form > .field { box-sizing: border-box; width: 100%; min-width: 0; resize: vertical; }
