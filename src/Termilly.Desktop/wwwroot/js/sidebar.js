@@ -25,7 +25,7 @@ import { showsLine, isAgentWorking, stopAgent, stopTitle, stopAllAgents } from '
 import { backgroundMarkHtml, backgroundRowsHtml, onBackgroundMarkClick, BACKGROUND_MARK_ATTR } from './backgroundmark.js';
 import { costOf, costText, costTitle, workspaceCost, dollars, costMode } from './cost.js';
 import { tabProjectHtml, openPort, repoOf } from './gitstatus.js';
-import { worktreeMarkHtml } from './worktreeplace.js';
+import { worktreeCorner } from './worktreeplace.js';
 import { workspaceWorktreeMarkHtml, worktreeMenuItems } from './workspaceworktrees.js';
 import { asideMenuItems } from './worktreeaside.js';
 import { openNewWorkspace } from './newworkspace.js';
@@ -183,9 +183,9 @@ function tabRowHtml(tab, ws, child = false, folded = [], fold = '', childBadge =
   // Shown on hover in the spinner's place, in the same slot of the chips, so the row's other marks stay still (css/agents.css).
   const stop = isAgentWorking(tab) ? `<span class="agent-stop" data-stop="${escapeHtml(tab.id)}" title="${stopTitle(tab)}" role="button"></span>` : '';
   return `<button class="tab-row${focused ? ' focused' : ''}${isUnread(tab) ? ' unread' : ''}${env ? ' env' : ''}${tab.setAside ? ' hidden-tab' : ''}${child ? ' worker-row' : ''}" data-tab="${escapeHtml(tab.id)}"${tip ? ` title="${escapeHtml(tip)}"` : ''}${env ? ` style="--env:${cssColor(env.color)}"` : ''}>
-    ${tabBadgeHtml(tab, child ? childBadge : BADGE_SIZE.small)}<span class="name">${escapeHtml(shownName(tab))}</span>${lock.afterName}${draftMarkHtml(tab)}${markedList(tab) ? markHtml('data-note-tab', tab.id, tabHover(tab), tab.tasks) : ''}
+    ${tabBadgeHtml(tab, child ? childBadge : BADGE_SIZE.small, worktreeCorner(tab))}<span class="name">${escapeHtml(shownName(tab))}</span>${lock.afterName}${draftMarkHtml(tab)}${markedList(tab) ? markHtml('data-note-tab', tab.id, tabHover(tab), tab.tasks) : ''}
     <span class="chips">${rowPinsHtml(tab)}${fold}${tabProjectHtml(tab)}${tab.tags.map(t => tagChipHtml(t, { mini: true })).join('')}${tab.tags.length > 1
-      ? `<span class="tag mini more-tags" data-more-tags title="Show all tags">+${tab.tags.length - 1}</span>` : ''}${costText(costOf(tab)) ? `<span class="cost-chip" title="${escapeHtml(costTitle(costOf(tab), tab))}">${escapeHtml(costText(costOf(tab)))}</span>` : ''}${[tab, ...folded].some(t => t.attention) ? '<span class="attn"></span>' : ''}${backgroundMarkHtml(tab)}${tabPullChip(tab) || worktreeMarkHtml(tab)}${activity}${stop}${lock.atEnd}</span>
+      ? `<span class="tag mini more-tags" data-more-tags title="Show all tags">+${tab.tags.length - 1}</span>` : ''}${costText(costOf(tab)) ? `<span class="cost-chip" title="${escapeHtml(costTitle(costOf(tab), tab))}">${escapeHtml(costText(costOf(tab)))}</span>` : ''}${[tab, ...folded].some(t => t.attention) ? '<span class="attn"></span>' : ''}${backgroundMarkHtml(tab)}${tabPullChip(tab)}${activity}${stop}${lock.atEnd}</span>
     ${tab.setAside ? `<span class="tab-eye">${ICONS.setAside}</span>` : ''}
   </button>${tabPullLine(tab)}${ownLine || !showsLine(tab) ? ownLine : `<div class="agent-line ${escapeHtml(/** @type {AgentInfo} */ (tab.agent).state)}" data-tab="${escapeHtml(tab.id)}" title="${escapeHtml(/** @type {AgentInfo} */ (tab.agent).line)}">${escapeHtml(/** @type {AgentInfo} */ (tab.agent).line)}</div>`}${backgroundRowsHtml(tab)}`;
 }

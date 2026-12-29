@@ -32,9 +32,22 @@ test('Next prompt goes to has the worktree with its arrows to the right, in its 
   assert.doesNotMatch(ICONS.worktreeRight, /rotate/);
 });
 
-test('a terminal in a worktree has the worktree\'s mark on its row, another has none', async () => {
-  const { worktreeMarkHtml } = await import(new URL('js/worktreeplace.js', root).href);
+test('a terminal in a worktree has the worktree\'s mark on its icon\'s corner, another has none', async () => {
+  const { worktreeCorner } = await import(new URL('js/worktreeplace.js', root).href);
   const tab = /** @type {any} */ ({ id: 't', wsId: 'w', tags: [], profile: 'claude', cwd: 'D:\\code\\away' });
-  assert.equal(worktreeMarkHtml(tab), '');
-  assert.ok(worktreeMarkHtml({ ...tab, worktree: { repo: 'D:\\code\\app', path: tab.cwd, branch: 'agent/icons' } }).includes(ICONS.worktreeMark));
+  const { tabBadgeHtml } = await import(new URL('js/ui.js', root).href);
+  assert.equal(worktreeCorner(tab), null);
+  assert.doesNotMatch(tabBadgeHtml(tab), /wt-corner|title=/);
+  const inWorktree = { ...tab, worktree: { repo: 'D:\\code\\app', path: tab.cwd, branch: 'agent/icons' } };
+  const html = tabBadgeHtml(inWorktree, undefined, worktreeCorner(inWorktree));
+  assert.ok(html.includes(`<span class="wt-corner">${ICONS.worktreeCorner}</span></span>`));
+  assert.match(html, /title="Works in a worktree of its own, on agent\/icons"/);
+});
+
+test('the mark is on the terminal\'s icon in the sidebar, no longer at the row\'s end, in whole pixels', () => {
+  const sidebar = readFileSync(new URL('js/sidebar.js', root), 'utf8');
+  assert.match(sidebar, /tabBadgeHtml\(tab, [^)]*, worktreeCorner\(tab\)\)/);
+  assert.doesNotMatch(sidebar, /tabPullChip\(tab\) \|\|/);
+  assert.match(ICONS.worktreeCorner, /viewBox="0 0 8 7" width="8" height="7"/);
+  assert.doesNotMatch(ICONS.worktreeCorner, /\d\.\d/);
 });

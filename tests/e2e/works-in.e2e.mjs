@@ -52,7 +52,7 @@ const terminals = () => app.eval(async t => {
 });
 
 /**
- * Where the page says the terminal in use works: its row's mark and what its hover says, its title bar's branch,
+ * Where the page says the terminal in use works: what the hover of its icon in the sidebar says of the worktree, its title bar's branch,
  * and the window's status bar.
  */
 const place = () => app.eval(async t => {
@@ -62,7 +62,7 @@ const place = () => app.eval(async t => {
   const text = (/** @type {string} */ sel) => doc.querySelector(sel)?.textContent ?? null;
   const title = doc.querySelector('.pane.focused .pane-worktree');
   return {
-    mark: row?.querySelector('.wt-mark')?.getAttribute('title') ?? null, title: title && !title.hidden ? title.textContent : null,
+    mark: row?.querySelector('.badge:has(> .wt-corner)')?.getAttribute('title').split('\n').filter(line => !line.endsWith(' here')).join('\n') ?? null, title: title && !title.hidden ? title.textContent : null,
     bar: [text('#window-statusbar .sb-worktree'), text('#window-statusbar .sb-branch-name')],
   };
 });

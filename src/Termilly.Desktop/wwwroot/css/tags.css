@@ -49,6 +49,17 @@
 .badge[data-icon="cmd"] { --tint: #c8c8c8; }
 .badge[data-icon="bash"] { --tint: #f1724f; }
 .badge[data-icon="wsl"] { --tint: #f2a33a; }
+/* A terminal in a worktree: the worktree's mark on its icon's lower right corner (js/worktreeplace.js), green once its
+   work is ready. Placed from the middle of the icon's box, as the icon is, so it meets every size alike; the icon ends a
+   pixel before it, so the row's colour, whichever it is, shows between them. */
+.badge:has(> .wt-corner) { position: relative; }
+.wt-corner { position: absolute; top: calc(50% + 2px); left: calc(50% + 2px); color: var(--muted); }
+.wt-corner.ready { color: var(--ok, #7ee787); }
+.badge > .wt-corner > svg { display: block; width: 8px; height: 7px; }
+.badge:has(> .wt-corner) > .badge-mark { clip-path: polygon(0 0, 100% 0, 100% calc(50% + 1px), calc(50% + 1px) calc(50% + 1px), calc(50% + 1px) 100%, 0 100%); }
+/* The SSH tag has that corner (css/settings.css): the worktree goes to the one above it. */
+.badge > .badge-corner + .wt-corner { top: calc(50% - 9px); }
+.badge:has(> .badge-corner + .wt-corner) > .badge-mark { clip-path: polygon(0 0, calc(50% + 1px) 0, calc(50% + 1px) calc(50% - 1px), 100% calc(50% - 1px), 100% 100%, 0 100%); }
 /* The agents on the roadmap (badgeicons.js ROADMAP_ICON), ready for when they come. */
 .badge[data-icon="anthropic"] { --tint: #e3c6a8; }
 .badge[data-icon="gemini"] { --tint: #8ab4ff; }

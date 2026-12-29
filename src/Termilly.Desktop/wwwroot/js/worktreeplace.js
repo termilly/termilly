@@ -1,11 +1,11 @@
 // @ts-check
 // Which terminal is on which branch (research/mockups/worktrees, See A): a terminal in a worktree has the worktree's
-// mark at its row's end, whose hover names the branch; its title bar names it too, and the window's
+// mark on its icon's corner in the sidebar, whose hover names the branch; its title bar names it too, and the window's
 // status bar follows the terminal in use into its worktree. The rules are worktreeplacerules.js.
 
 import { state, isRemote, wsById } from './store.js';
 import { tabRepo, workspaceRepo } from './gitstatus.js';
-import { escapeHtml, ICONS } from './ui.js';
+import { ICONS } from './ui.js';
 import { doneOnRow } from './worktreedone.js';
 import { shortBranch, newsLine, sameFolder } from './worktreeplacerules.js';
 import { branchStart } from './worksinrules.js';
@@ -33,16 +33,17 @@ const NO_BRANCH = 'Works in a worktree of its own';
 const hover = branch => `Works in a worktree of its own, on ${branch}`;
 
 /**
- * The worktree's mark at a row's end, green once its work is ready; nothing for a terminal that is in none. Its hover
- * names the branch, then says that it is ready (or merged), else what is new on it.
+ * The worktree's mark for the corner of a terminal's icon, green once its work is ready; null for a terminal that is in
+ * none. The hover names the branch, then says that it is ready (or merged), else what is new on it.
  * @param {Tab} tab
+ * @returns {import('./ui.js').BadgeMark | null}
  */
-export function worktreeMarkHtml(tab) {
+export function worktreeCorner(tab) {
   const { repo, inWorktree, branch } = placeOf(tab);
-  if (!inWorktree) return '';
+  if (!inWorktree) return null;
   const done = doneOnRow(tab);
   const says = [branch ? hover(branch) : NO_BRANCH, done?.line ?? newsLine({ changed: repo?.changed, ahead: repo?.ahead })].filter(Boolean).join('\n');
-  return `<span class="wt-mark${done?.ready ? ' ready' : ''}" title="${escapeHtml(says)}">${ICONS.worktreeMark}</span>`;
+  return { html: `<span class="wt-corner${done?.ready ? ' ready' : ''}">${ICONS.worktreeCorner}</span>`, says };
 }
 
 /** What Termilly's branches start with, as Settings name them: a title bar leaves it out. */
