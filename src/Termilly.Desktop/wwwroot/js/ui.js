@@ -169,21 +169,23 @@ const vectorPicture = (vector, px) => `<svg class="badge-mark" viewBox="${vector
 const OVER_SSH_ROWS = ['.............', '.............', '.###.###.#.#.', '.#...#...#.#.', '.###.###.###.', '...#...#.#.#.', '.###.###.#.#.', '.............', '.............'];
 const OVER_SSH_MARK = `<span class="badge-corner"><svg viewBox="0 0 ${OVER_SSH_ROWS[0].length} ${OVER_SSH_ROWS.length}" shape-rendering="crispEdges"><path d="${pixelsPath(OVER_SSH_ROWS, PIXEL.full)}"/></svg></span>`;
 
+/** A small mark on a badge's corner, and what the badge's hover says of it first. @typedef {{ html: string, says: string }} BadgeMark */
+
 /**
  * A terminal's badge: its shell's, or the agent's while one runs in it, whatever terminal it started in (back to the
  * shell's when it exits). One another terminal started shows its agent from the start. Another computer's terminal shows
  * what that computer says runs in it.
  * @param {Tab} tab
  * @param {string} [extraClass]
+ * @param {BadgeMark | null} [mark] on its lower right corner
  */
-export function tabBadgeHtml(tab, extraClass = BADGE_SIZE.small) {
+export function tabBadgeHtml(tab, extraClass = BADGE_SIZE.small, mark = null) {
   if (tab.virtual?.icon) return badgeHtml({ icon: tab.virtual.icon }, extraClass);
   const here = shownAgent(tab), agent = here ?? comingAgent(tab);
-  if (!agent) return badgeHtml(profileOf(tab), extraClass);
+  if (!agent) return badgeHtml(profileOf(tab), extraClass, mark?.says, mark?.html);
   const { icon, name } = agentKind(agent), does = here ? 'running' : 'starting';
-  return isSsh(tab)
-    ? badgeHtml({ icon }, extraClass, `${name} is ${does} over SSH`, OVER_SSH_MARK)
-    : badgeHtml({ icon }, extraClass, `${name} is ${does} here`);
+  const overSsh = isSsh(tab), says = `${name} is ${does} ${overSsh ? 'over SSH' : 'here'}`;
+  return badgeHtml({ icon }, extraClass, mark ? `${mark.says}\n${says}` : says, `${overSsh ? OVER_SSH_MARK : ''}${mark?.html ?? ''}`);
 }
 
 /**

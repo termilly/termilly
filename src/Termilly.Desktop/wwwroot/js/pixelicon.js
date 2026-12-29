@@ -26,6 +26,10 @@ export const pixelIcon = (/** @type {string[]} */ ...lists) =>
 const boxesOfRows = (/** @type {string[]} */ rows) =>
   rows.flatMap((row, y) => [...row].map((p, x) => (p === ROW_PIXEL ? `${x} ${y} 1 1` : ''))).filter(Boolean).join(',');
 
+/** A mark on another icon's corner, as large as its picture is: a pixel for each '#', at 100%. */
+export const cornerIconOfRows = (/** @type {string[]} */ rows) =>
+  `<svg viewBox="0 0 ${rows[0].length} ${rows.length}" width="${rows[0].length}" height="${rows.length}"><path d="${boxes(boxesOfRows(rows))}" fill="currentColor" stroke="none"/></svg>`;
+
 /** The icon of a picture written as rows of text, '#' a pixel (js/badgeicons.js), so a badge and an icon share one drawing. */
 export const pixelIconOfRows = (/** @type {string[]} */ rows) => pixelIcon(boxesOfRows(rows));
 

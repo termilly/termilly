@@ -50,7 +50,7 @@ const AWAY_FROM_BAR = Object.freeze({
   [DOCK_SIDE.top]: SIDE.below, [DOCK_SIDE.left]: SIDE.right, [DOCK_SIDE.right]: SIDE.left, [DOCK_SIDE.bottom]: SIDE.above,
 });
 
-/** @type {Array<{ el: HTMLElement, anchorEl: Element | null, onClose?: () => void, dynamic: boolean, refocus?: () => void, side?: string, unwatch?: () => void, room?: ScreenRoom }>} room: the screen's, for a menu in the menus' window */
+/** @type {Array<{ el: HTMLElement, anchorEl: Element | null, onClose?: () => void, dynamic: boolean, refocus?: () => void, back?: () => boolean, side?: string, unwatch?: () => void, room?: ScreenRoom }>} room: the screen's, for a menu in the menus' window */
 const stack = [];
 let restoreFocus = () => {};
 /** @type {(anchor: Element) => void} */
@@ -109,12 +109,13 @@ export function openFrom(button, by, side, act) {
 /**
  * Shows `el` (position: fixed) next to `anchor`: an element, a DOMRect, or a point { x, y }.
  * Options: side ('below' | 'right'), nested (keep the popovers under it open), onClose, dynamic (remove on close),
- * refocus (where the keyboard focus goes when it closes, instead of the terminal).
+ * refocus (where the keyboard focus goes when it closes, instead of the terminal), back (what Escape does first: true
+ * when it went a step back in the popover, which then stays open).
  * @param {HTMLElement} el
  * @param {Anchor} anchor
- * @param {{ side?: 'below' | 'right' | 'left' | 'above', nested?: boolean, onClose?: () => void, dynamic?: boolean, refocus?: () => void }} [options]
+ * @param {{ side?: 'below' | 'right' | 'left' | 'above', nested?: boolean, onClose?: () => void, dynamic?: boolean, refocus?: () => void, back?: () => boolean }} [options]
  */
-export function openPopover(el, anchor, { side = SIDE.below, nested = false, onClose, dynamic = false, refocus } = {}) {
+export function openPopover(el, anchor, { side = SIDE.below, nested = false, onClose, dynamic = false, refocus, back } = {}) {
   if (standIn && anchor === standIn.button) {
     ({ by: anchor, side } = standIn);
     standIn = null;
@@ -131,7 +132,7 @@ export function openPopover(el, anchor, { side = SIDE.below, nested = false, onC
   if (!hangAsTab(el, anchorEl, where)) place(el, anchorEl ? anchorEl.getBoundingClientRect() : /** @type {DOMRect | { x: number, y: number }} */ (anchor), where);
   // It stays against its button as what's in it changes size (js/menutab.js).
   const unwatch = followsBar(anchorEl) ? watchMenuSize(el, () => placeAgain(el)) : undefined;
-  stack.push({ el, anchorEl, onClose, dynamic, refocus: refocus ?? focusBackIn(el.ownerDocument), side: where, unwatch });
+  stack.push({ el, anchorEl, onClose, dynamic, refocus: refocus ?? focusBackIn(el.ownerDocument), side: where, unwatch, back });
 }
 
 /**
@@ -316,7 +317,7 @@ inEachDocument(doc => {
     if (e.key !== 'Escape' || !stack.length) return;
     e.preventDefault();
     e.stopImmediatePropagation(); // a dialog under the menu stays open
-    closeFrom(stack.length - 1);
+    if (!stack[stack.length - 1].back?.()) closeFrom(stack.length - 1);
   }, true);
 });
 
@@ -909,15 +910,21 @@ export function dropdownItems(select, more = []) {
   return more.length ? [...options, SEPARATOR, ...more] : options;
 }
 
+/** Whether something on a page has the keyboard: a menu that closed with it leaves it to the body. @param {Document} doc */
+const focusedIn = doc => !!doc.activeElement && doc.activeElement !== doc.body;
+
 /**
- * A dropdown's menu: the select's options (a section per optgroup), the chosen one ticked and in view.
+ * A dropdown's menu: the select's options (a section per optgroup), the chosen one ticked and in view. In a popover it
+ * opens over it, and closes alone.
  * @param {HTMLSelectElement} select
  * @param {HTMLButtonElement} button
  */
 function openDropdown(select, button) {
-  if (button.classList.contains('open')) return closeAll();
+  if (button.classList.contains('open')) return closePopoverAt(button);
   const lookOf = looks.get(select);
-  const menu = showMenu(dropdownItems(select, extras.get(select)), button, { className: DROPDOWN_MENU });
+  const under = stack.find(entry => entry.el.contains(button))?.el;
+  const over = under && { nested: true, alone: true, onClose: () => { if (isOpen(under) && !focusedIn(button.ownerDocument)) button.focus(); } };
+  const menu = showMenu(dropdownItems(select, extras.get(select)), button, { className: DROPDOWN_MENU, ...over });
   menu.style.minWidth = `${button.offsetWidth}px`;
   // Details wrap within the button's width; the menu would otherwise widen to fit each on one line.
   if (lookOf) menu.style.width = `${button.offsetWidth}px`;

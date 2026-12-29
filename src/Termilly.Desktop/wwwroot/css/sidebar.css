@@ -271,12 +271,9 @@ button:is(.mc-row, .mc-ws, .nw-row) { width: 100%; text-align: left; }
 /* With no activity mark on the row it stands in that mark's place: what its 16px box is wider, it takes from
    both sides. */
 .tab-row .chips > .allow-lock.at-end { margin: 0 calc((var(--mark) - 16px) / 2); }
-/* A terminal in a worktree: the branch mark at its row's end (js/worktreeplace.js), green once its work is ready. The
-   mark of what works in its background (js/backgroundmark.js) comes before it, and stands in its place on a row with
-   no branch. */
+/* The worktree's mark on a workspace's row, and the mark of what works in a terminal's background (js/backgroundmark.js). */
 .wt-mark, .tasks-mark { flex: none; color: var(--faint); }
 .wt-mark { display: grid; }
-.wt-mark.ready { color: var(--ok, #7ee787); }
 .tasks-mark { display: flex; align-items: center; height: 18px; padding: 0 2px 0 1px; border-radius: 4px; cursor: pointer; }
 .tasks-mark.running { color: var(--accent); }
 .tasks-mark.failed { color: var(--danger, #ff7b72); }
@@ -288,9 +285,7 @@ button:is(.mc-row, .mc-ws, .nw-row) { width: 100%; text-align: left; }
 .tasks-mark:is(:hover, [aria-expanded="true"]) .tasks-chev { display: grid; }
 .tasks-mark[aria-expanded="true"] .tasks-chev { transform: rotate(90deg); }
 /* Before the spinner, so the spinner keeps the row's end; spaced by the chips' own gap, from what is drawn: the
-   background mark's padding and the room around its 12px drawing are inside it. The branch mark stands in the
-   activity mark's place on a row with none. */
-.tab-row .chips > .wt-mark { margin: 0; }
+   background mark's padding and the room around its 12px drawing are inside it. */
 .tab-row .chips > .tasks-mark { margin: 0 -2px 0 -3px; }
 /* With no activity mark after it, the background mark keeps that mark's room, so the marks of all rows stay in one column. */
 .tab-row .chips > .tasks-mark:last-child { margin-right: calc(var(--mark) + var(--mark-gap) - 2px); }

@@ -75,7 +75,7 @@ const card = () => app.eval(async t => {
       note: text('.cv-done-note'), files: [...el.querySelectorAll('.cv-done-toggle, .cv-done-changed > .cv-done-lines')].map(s => s.textContent.trim()),
       ways: [...el.querySelectorAll('.cv-route-title')].map(w => w.textContent.trim()), picked: el.querySelector('.cv-route.on .cv-route-title')?.textContent.trim() ?? '',
       buttons: [...el.querySelectorAll('.cv-done-acts button')].map(b => b.textContent) } : null,
-    line: doc.querySelector(`.tab-row[data-tab="${id}"] .wt-mark`)?.getAttribute('title')?.split('\n')[1] ?? null,
+    line: doc.querySelector(`.tab-row[data-tab="${id}"] .badge:has(> .wt-corner)`)?.getAttribute('title')?.split('\n')[1] ?? null,
   };
 });
 
