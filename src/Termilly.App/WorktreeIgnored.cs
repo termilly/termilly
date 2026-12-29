@@ -16,8 +16,6 @@ internal static class WorktreeIgnored
     /// <summary>ls-files names a wholly ignored folder once, with a "/" at its end, not its files.</summary>
     private const string AsFolders = "--directory";
     private const char GitSeparator = '/';
-    /// <summary>How much of two files is compared at a time.</summary>
-    private const int CompareChunk = 64 * 1024;
     /// <summary>Counting stops here: the question needs to know there are files, not how many thousands.</summary>
     public const int MostCounted = 1000;
 
@@ -31,12 +29,12 @@ internal static class WorktreeIgnored
     /// <summary>How many of the worktree's ignored files are someone's, up to <see cref="MostCounted"/>.</summary>
     public static int Count(LocalGit git, string worktree, string repo)
     {
-        var buffers = new Buffers(new byte[CompareChunk], new byte[CompareChunk]);
+        var compare = new FileCompare();
         var listed = git.Text(worktree, GitCommands.ListFiles, Others, Worktrees.IgnoredToo, StandardIgnores, AsFolders, GitCommands.Options.NulTerminated)
             .Split('\0', StringSplitOptions.RemoveEmptyEntries);
         var folders = IgnoredFolders(listed);
         return listed.Where(p => !p.EndsWith(GitSeparator)).Concat(folders.SelectMany(f => FilesIn(worktree, f.TrimEnd(GitSeparator))))
-            .Where(p => !SameFile(Path.Combine(worktree, p), Path.Combine(repo, p), buffers))
+            .Where(p => !compare.Same(Path.Combine(worktree, p), Path.Combine(repo, p)))
             .Take(MostCounted).Count();
     }
 
@@ -61,7 +59,7 @@ internal static class WorktreeIgnored
             yield break;
         }
         var path = Path.Combine(worktree, folder);
-        var entries = IsLink(path) ? null : Entries(path);
+        var entries = FileCompare.IsLink(path) ? null : Entries(path);
         if (entries is null)
         {
             yield return folder;
@@ -70,7 +68,7 @@ internal static class WorktreeIgnored
         foreach (var entry in entries)
         {
             var relative = folder + GitSeparator + Path.GetFileName(entry);
-            var inner = Directory.Exists(entry) && !IsLink(entry) ? FilesIn(worktree, relative) : [relative];
+            var inner = Directory.Exists(entry) && !FileCompare.IsLink(entry) ? FilesIn(worktree, relative) : [relative];
             foreach (var file in inner)
             {
                 yield return file;
@@ -89,46 +87,5 @@ internal static class WorktreeIgnored
         {
             return null;
         }
-    }
-
-    private static bool IsLink(string path) => File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint);
-
-    /// <summary>The two buffers a comparison reads into, made once for all the files.</summary>
-    private sealed record Buffers(byte[] One, byte[] Other);
-
-    /// <summary>
-    /// Whether a file holds the same bytes as the other, both plain files; a link, a folder, or one missing or unreadable
-    /// counts as different (so it's kept).
-    /// </summary>
-    private static bool SameFile(string one, string other, Buffers buffers)
-    {
-        try
-        {
-            if (IsLink(one) || IsLink(other) || !File.Exists(one))
-            {
-                return false;
-            }
-            using var a = File.OpenRead(one);
-            using var b = File.OpenRead(other);
-            return a.Length == b.Length && SameBytes(a, b, buffers);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            return false;
-        }
-    }
-
-    private static bool SameBytes(Stream a, Stream b, Buffers buffers)
-    {
-        int read;
-        while ((read = a.ReadAtLeast(buffers.One, CompareChunk, throwOnEndOfStream: false)) > 0)
-        {
-            if (b.ReadAtLeast(buffers.Other, read, throwOnEndOfStream: false) != read
-                || !buffers.One.AsSpan(0, read).SequenceEqual(buffers.Other.AsSpan(0, read)))
-            {
-                return false;
-            }
-        }
-        return true;
     }
 }

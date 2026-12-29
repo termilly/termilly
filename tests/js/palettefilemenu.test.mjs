@@ -8,7 +8,7 @@ import { sentToHost, copied, menuShape, clickMenuRow, closeMenus, rightClick, ro
 
 const js = '../../src/Termilly.Desktop/wwwroot/js';
 const { HOST, PAGE } = await import(`${js}/protocol.js`);
-const { state } = await import(`${js}/store.js`);
+const { state, on, EVENTS } = await import(`${js}/store.js`);
 const { receiveFromHost } = await import(`${js}/host.js`);
 const { openPalette, closePalette, isPaletteOpen, PALETTE_VIEW } = await import(`${js}/palette.js`);
 
@@ -44,6 +44,15 @@ test('a file opens, shows in its folder, and its path is copied with the search 
   await rightClickOn(FILE);
   clickMenuRow('Open its folder');
   assert.deepEqual([openedPaths().at(-1), isPaletteOpen()], [FILE, false]);
+});
+
+test('Open the file closes the search and opens a text file in Notepad', async () => {
+  /** @type {string[]} */
+  const opened = [];
+  on(EVENTS.openFilePage, (/** @type {any} */ file) => opened.push(file.path));
+  await rightClickOn(FILE);
+  clickMenuRow('Open the file');
+  assert.deepEqual([opened, isPaletteOpen()], [[FILE], false]);
 });
 
 test('a folder opens itself', async () => {

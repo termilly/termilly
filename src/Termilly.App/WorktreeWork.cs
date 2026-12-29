@@ -9,7 +9,7 @@ internal sealed record WorkFile(string Path, int Added, int Removed);
 
 /// <summary>
 /// What an agent's worktree holds: its branch and the one it came from, the commits and files on it, the files not
-/// committed (and the ignored ones that are someone's, see <see cref="WorktreeIgnored"/>), and the files a merge would conflict in (null when this git can't say). From and Head are the commits
+/// committed (but for copies of the repository's own, see <see cref="WorktreeCopies"/>, and the ignored ones that are someone's, see <see cref="WorktreeIgnored"/>), and the files a merge would conflict in (null when this git can't say). From and Head are the commits
 /// the branch parted at and stands at: between them is what the branch did.
 /// </summary>
 /// <summary>One of the agent's commits, for the pull request dialog's list.</summary>
@@ -101,7 +101,7 @@ internal sealed partial class WorktreeWork(LocalGit git)
         var files = git.Text(repo, Diff, NumStat, after is null ? i + SinceParting + b : after + GitCommands.Range + b)
             .Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(FileOf).ToList();
         var exists = Directory.Exists(path);
-        var uncommitted = exists ? git.Text(path, GitCommands.Status, GitCommands.Options.Porcelain).Split('\n', StringSplitOptions.RemoveEmptyEntries).Length : 0;
+        var uncommitted = exists ? WorktreeCopies.CountOthers(git, path, repo) : 0;
         var from = after ?? git.Text(repo, GitCommands.MergeBase, i, b);
         var head = git.Text(repo, GitCommands.RevParse, b);
         var behind = int.Parse(git.Text(repo, GitCommands.RevList, Count, b + GitCommands.Range + i), CultureInfo.InvariantCulture);

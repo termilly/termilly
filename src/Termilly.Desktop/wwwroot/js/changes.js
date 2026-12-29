@@ -19,7 +19,7 @@ import { findSpacedPaths } from './spacedpaths.js';
 import { findLinks } from './pathlinks.js';
 
 /** A web page on this machine: Ctrl+click opens it in the browser (Features/Page.cs WebPages), not the File Explorer. */
-const WEB_PAGE = /\.html?$/i;
+export const WEB_PAGE = /\.html?$/i;
 
 /**
  * A file Claude changed, as the host lists it (Changes.cs): its path, how to show it (relative to Claude's folder,
