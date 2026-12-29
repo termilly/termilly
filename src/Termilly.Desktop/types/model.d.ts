@@ -376,6 +376,8 @@ interface Tab {
     talk?: import('../wwwroot/js/chatsummary.js').Talk & { turns: number } };
   /** Reopened from Recently closed: who started it the first time (js/closedorigin.js). */
   startedBy?: import('../wwwroot/js/closedorigin.js').StartedBy | null;
+  /** The same: the terminals it was before (js/closedorigin.js terminalsOf). */
+  wasTerminals?: string[];
   /** Another agent takes the place of the one here (js/handover.js): both, whether that one is being told of the work, the conversation that goes along, and what a restart meanwhile brings back. */
   handing?: { here: string, to: string, giving?: boolean, talk: import('../wwwroot/js/chatsummary.js').Talk | null, handed: Tab['handed'], env: Tab['env'] } | null;
   /** The agent here was just given another one's work, and hasn't answered yet (js/handover.js). */

@@ -93,7 +93,7 @@ internal sealed class SettingsHandler(
 /// <summary>What the page keeps and the host stores: workspaces, the snapshot of the terminals, closed terminals and commands.</summary>
 internal sealed class HistoryHandler(
     PageChannel page, ISettingsStore settings, Vault vault, WorkspaceStore workspaces, SessionSnapshot snapshot, HistoryStore history,
-    CommandHistory commands, PromptHistory prompts, SyncHandler sync, LastSnapshot last, TodoLists todo) : IMessageHandler
+    CommandHistory commands, PromptHistory prompts, PromptLineStore promptLines, SyncHandler sync, LastSnapshot last, TodoLists todo) : IMessageHandler
 {
     private const string NoEntries = "[]";
 
@@ -141,6 +141,7 @@ internal sealed class HistoryHandler(
             Storage.Try(history.Clear);
             Storage.Try(commands.Clear);
             Storage.Try(prompts.Clear);
+            Storage.Try(promptLines.Clear);
             SendHistory();
         });
     }

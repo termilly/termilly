@@ -272,5 +272,5 @@ test('the icons of Recently closed Agents are grey, and no other group\'s', asyn
   const { readFile } = await import('node:fs/promises');
   const css = await readFile(new URL('../../src/Termilly.Desktop/wwwroot/css/sidebargroups.css', import.meta.url), 'utf8');
   const grey = [...css.matchAll(/^(.+) \{[^}]*grayscale\(1\)/gm)].map(m => m[1]);
-  assert.deepEqual(grey, ['.sg-row[data-group-closed] > .badge']);
+  assert.deepEqual(grey, [':is(.sg-row, .closed-step)[data-group-closed] > .badge']);
 });

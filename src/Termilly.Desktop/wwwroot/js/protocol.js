@@ -175,6 +175,7 @@ export const PAGE = Object.freeze({
   previewWatch: 'preview:watch',
   profilesRefresh: 'profiles:refresh',
   promptAdd: 'prompt:add',
+  promptlinesAsk: 'promptlines:ask',
   promptsList: 'prompts:list',
   quitAnswer: 'quit:answer',
   ready: 'ready',
@@ -397,6 +398,7 @@ export const HOST = Object.freeze({
   portsTerminals: 'ports:terminals',
   previewFileChanged: 'preview:fileChanged',
   profiles: 'profiles',
+  promptlinesFound: 'promptlines:found',
   promptsListed: 'prompts:listed',
   quitAsk: 'quit:ask',
   remoteInstall: 'remote:install',
@@ -673,6 +675,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ paths?: Array<string>|null }} Page_previewWatch */
 /** @typedef {{  }} Page_profilesRefresh */
 /** @typedef {{ id?: string, session?: string|null, text?: string|null }} Page_promptAdd */
+/** @typedef {{ request?: number, agent?: string, prompts?: Array<string>|null }} Page_promptlinesAsk */
 /** @typedef {{ requestId?: string|null, id?: string|null, sessions?: Array<string>|null }} Page_promptsList */
 /** @typedef {{ answer?: string|null }} Page_quitAnswer */
 /** @typedef {{  }} Page_ready */
@@ -903,6 +906,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ ports: Object<string, Array<number>> }} Host_portsTerminals */
 /** @typedef {{ path: string, exists: boolean }} Host_previewFileChanged */
 /** @typedef {{ profiles: Array<ProfileSummary> }} Host_profiles */
+/** @typedef {{ request: number, lines: Array<string|null>, done: boolean }} Host_promptlinesFound */
 /** @typedef {{ requestId: string|null, prompts: Array<AgentPrompt>, error?: string|null, steps?: Array<AgentStep>|null }} Host_promptsListed */
 /** @typedef {{  }} Host_quitAsk */
 /** @typedef {{ id: string, command: string, payload: string }} Host_remoteInstall_0 */
@@ -1166,6 +1170,7 @@ export const HOST = Object.freeze({
  *   'preview:watch': Page_previewWatch,
  *   'profiles:refresh': Page_profilesRefresh,
  *   'prompt:add': Page_promptAdd,
+ *   'promptlines:ask': Page_promptlinesAsk,
  *   'prompts:list': Page_promptsList,
  *   'quit:answer': Page_quitAnswer,
  *   'ready': Page_ready,
@@ -1388,6 +1393,7 @@ export const HOST = Object.freeze({
  *   'ports:terminals': Host_portsTerminals,
  *   'preview:fileChanged': Host_previewFileChanged,
  *   'profiles': Host_profiles,
+ *   'promptlines:found': Host_promptlinesFound,
  *   'prompts:listed': Host_promptsListed,
  *   'quit:ask': Host_quitAsk,
  *   'remote:install': Host_remoteInstall,

@@ -161,9 +161,9 @@ function openClosed(id) {
 export function onGroupClick(e) {
   const target = targetOf(e);
   const fold = valueOf(target, FOLD), tab = valueOf(target, GO.tab), question = valueOf(target, GO.question), schedule = valueOf(target, GO.schedule), repo = valueOf(target, GO.repo), closed = valueOf(target, GO.closed);
-  const steps = closedTerminal(valueOf(target, STEPS_FOLD) ?? '');
+  const steps = valueOf(target, STEPS_FOLD);
   if (fold) setGroups(withFolded(groups(), fold));
-  else if (steps) foldSteps(steps);
+  else if (steps && foldSteps(steps)) return true;
   else if (tab) {
     focusTab(state.tabs.get(tab));
     flashPickedTab(state.tabs.get(tab));

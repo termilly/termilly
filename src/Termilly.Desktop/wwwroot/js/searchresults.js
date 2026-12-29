@@ -7,7 +7,7 @@
  *   note?: Note | null, wsId?: string | null, wsName?: string | null, cwd?: string | null, closedAt: number, closedBy?: string | null, noHistory?: boolean,
  *   outputCount?: number, lines?: string[] | null, earlier?: string | null, tasks?: TodoTask[], agentSession?: string, agentKind?: string,
  *   agentFolder?: string | null, worktree?: import('./worksinrules.js').SavedWorktree | null,
- *   startedAt?: number, startedBy?: import('./closedorigin.js').StartedBy | null, ended?: string | null }} HistoryEntry
+ *   startedAt?: number, startedBy?: import('./closedorigin.js').StartedBy | null, terminals?: string[], ended?: string | null }} HistoryEntry
  */
 /**
  * A command a terminal ran (Host_historyCommands' entries), as commands.js sent it; host is the PC it ran on, when

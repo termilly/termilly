@@ -48,14 +48,19 @@ export function shortName(text, most = MAX_WORDS) {
   return words.join(' ').slice(0, MAX_LENGTH) || null;
 }
 
+/** A prompt's words from the first that says something of its task; none when none does. @param {string[]} words */
+export function pastFiller(words) {
+  const start = words.findIndex(w => !FILLER.has(w.toLowerCase().replaceAll('’', "'").replace(EDGES, '')));
+  return start < 0 ? [] : words.slice(start);
+}
+
 /**
  * A prompt's first words that say something, as a name ("Fix the login" from "please fix the login page"), or null.
  * @param {string} prompt
  */
 export function firstWords(prompt) {
-  const words = (prompt.trim().split(/\r?\n/)[0] ?? '').split(/\s+/);
-  const start = words.findIndex(w => !FILLER.has(w.toLowerCase().replaceAll('’', "'").replace(EDGES, '')));
-  const name = start < 0 ? null : shortName(words.slice(start).join(' '), FIRST_WORDS);
+  const words = pastFiller((prompt.trim().split(/\r?\n/)[0] ?? '').split(/\s+/));
+  const name = shortName(words.join(' '), FIRST_WORDS);
   return name && name[0].toUpperCase() + name.slice(1);
 }
 

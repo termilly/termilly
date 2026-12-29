@@ -7,9 +7,16 @@ using Termilly.Desktop.Services;
 namespace Termilly.Desktop.Features;
 
 /// <summary>Settings › Privacy › History: the summary, clearing part of history and exporting it (HistoryManager).</summary>
-internal sealed class HistoryManageHandler(PageChannel page, Vault vault, HistoryManager history, IFileDialogs dialogs, HistoryWatch watch) : IMessageHandler
+internal sealed class HistoryManageHandler(PageChannel page, Vault vault, HistoryManager history, IFileDialogs dialogs, HistoryWatch watch, PromptLineStore promptLines) : IMessageHandler
 {
     private const string Locked = "History is locked.";
+
+    /// <summary>
+    /// Whether what a plan cleared takes the prompts' short lines too: whose they are isn't kept with them, so all go once any closed
+    /// terminal does. Those still listed are asked for again.
+    /// </summary>
+    internal static bool TakesPromptLines(HistoryPlan plan, HistoryRemoval removed) =>
+        removed.Closed > 0 && (!plan.OutputOnly || plan.Ids is { Length: > 0 });
 
     public void Register(MessageRouter router)
     {
@@ -23,6 +30,10 @@ internal sealed class HistoryManageHandler(PageChannel page, Vault vault, Histor
         {
             HistoryRemoval? result = null;
             Storage.Try(() => result = vault.IsLocked || m.Plan is null ? null : history.Remove(m.Plan, m.DryRun));
+            if (!m.DryRun && m.Plan is { } plan && result is not null && TakesPromptLines(plan, result))
+            {
+                Storage.Try(promptLines.Clear);
+            }
             page.Post(new ToPage.HistoryRemoved(m.RequestId, result, m.DryRun));
             if (!m.DryRun)
             {

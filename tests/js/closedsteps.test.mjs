@@ -13,7 +13,7 @@ const { HOST, PAGE } = await import(`${js}/protocol.js`);
 const { AGENT_STATE } = await import(`${js}/constants.js`);
 const { groupsHtml, onGroupClick } = await import(`${js}/sidebargroups.js`);
 const { GROUP } = await import(`${js}/sidebargrouprules.js`);
-const { startedByOf, endedAs, ENDED } = await import(`${js}/closedorigin.js`);
+const { startedByOf, terminalsOf, endedAs, ENDED } = await import(`${js}/closedorigin.js`);
 
 let made = 0;
 /** One closed agent in the list, under an id of its own. @param {object} [more] */
@@ -49,7 +49,7 @@ test('a closed agent\'s arrow shows where it came from, its prompts, commits and
   assert.deepEqual(steps(), ['from: Split from Main &lt;Builder&gt;', '-: Loading…', 'merged: Merged']);
   assert.deepEqual(asked()[0].of, { agent: 'claude', session: `session-${id}`, folder: '/r.worktrees/a', worktree: null, since: 900, opened: 1000 });
   await answer([{ kind: 'prompt', text: 'add a <menu>', at: 1000 }, { kind: 'commit', text: 'Search: a menu', at: 2000 }, { kind: 'stopped', text: '', at: 3000 }, { kind: 'prompt', text: '', at: 3500 }]);
-  assert.deepEqual(steps(), ['from: Split from Main &lt;Builder&gt;', 'prompt: add a &lt;menu&gt;', 'commit: Search: a menu', 'stopped: You stopped it', 'prompt: A picture', 'merged: Merged']);
+  assert.deepEqual(steps(), ['from: Split from Main &lt;Builder&gt;', 'prompt: Add a &lt;menu&gt;', 'commit: Search: a menu', 'stopped: You stopped it', 'prompt: A picture', 'merged: Merged']);
   assert.match(groupsHtml(), /closed-row open/);
   assert.doesNotMatch(groupsHtml(), /acme-api/, 'its name has the room while it is open');
 
@@ -78,8 +78,8 @@ test('a click on the arrow doesn\'t reopen the agent', () => {
 test('a long one lists its newest steps, and how many came before', async () => {
   clickArrow(closed());
   await answer(Array.from({ length: 23 }, (_, i) => ({ kind: 'prompt', text: `p${i}`, at: i })));
-  assert.deepEqual(steps().slice(0, 2), ['-: 3 earlier', 'prompt: p3']);
-  assert.deepEqual(steps().slice(-2), ['prompt: p22', 'closed: Closed']);
+  assert.deepEqual(steps().slice(0, 2), ['-: 3 earlier', 'prompt: P3']);
+  assert.deepEqual(steps().slice(-2), ['prompt: P22', 'closed: Closed']);
   clickArrow(closed());
   await answer(Array.from({ length: 200 }, (_, i) => ({ kind: 'prompt', text: `p${i}`, at: i })), 250);
   assert.equal(steps()[0], '-: 230 earlier', 'those the host left out count too');
@@ -96,6 +96,48 @@ test('one that isn\'t on this computer says so, and is looked for again when ope
   clickArrow(closed({ profile: 'box' }));
   assert.deepEqual(steps(), ['-: conversation is on the server', 'closed: Closed']);
   assert.equal(asked().length, 2);
+});
+
+test('the agents a closed one started are under it by time, each with an arrow of its own; its own row isn’t opened by it', async () => {
+  groupsHtml();
+  const kept = (/** @type {string} */ id, /** @type {object} */ more) => ({ id, name: id, profile: 'pwsh', closedAt: 9000, startedAt: 1000, agentKind: 'claude', agentSession: `session-${id}`, ...more });
+  hear(JSON.stringify({ type: HOST.history, entries: [
+    kept('lead', { terminals: ['t0', 't1'] }),
+    kept('second', { startedAt: 3000, startedBy: { id: 't1', name: 'lead' }, terminals: ['t2'], ended: ENDED.merged }),
+    kept('first', { startedAt: 2000, startedBy: { id: 't0', name: 'lead' }, terminals: ['t3'] }),
+    kept('deep', { startedBy: { id: 't2', name: 'second' }, terminals: ['t4'] }),
+    kept('shell', { agentSession: undefined, startedBy: { id: 't1', name: 'lead' } }),
+    kept('other', { startedBy: { id: 't9', name: 'gone' } })] }));
+  const under = () => [...groupsHtml().matchAll(/class="closed-step member( open)?" data-group-closed="(\w+)"/g)].map(m => m[2] + (m[1] ?? ''));
+  assert.deepEqual(under(), []);
+  clickArrow('lead');
+  await answer([{ kind: 'prompt', text: 'before', at: 1500 }, { kind: 'prompt', text: 'between', at: 2500 }]);
+  assert.deepEqual(under(), ['first', 'second']);
+  const html = groupsHtml(), at = ['Before', 'member" data-group-closed="first', 'Between', 'member" data-group-closed="second'].map(s => html.indexOf(s));
+  assert.deepEqual(at, [...at].sort((a, b) => a - b));
+
+  clickArrow('lead>second');
+  await answer([{ kind: 'prompt', text: 'its own', at: 3100 }]);
+  assert.deepEqual(under(), ['first', 'second open', 'deep']);
+  assert.match(groupsHtml(), /Its own/);
+  assert.doesNotMatch(groupsHtml(), /Split from/, 'under the one that started it');
+  assert.equal((groupsHtml().match(/closed-row open/g) ?? []).length, 1, 'only the lead’s row');
+  clickArrow('lead');
+  assert.deepEqual(under(), []);
+});
+
+test('an agent that started one it came from itself doesn’t go round', () => {
+  groupsHtml();
+  const kept = (/** @type {string} */ id, /** @type {string} */ own, /** @type {string} */ from) => ({ id, name: id, profile: 'pwsh', closedAt: 9000, startedAt: 1000, agentKind: 'claude', agentSession: `session-${id}`, earlier: own, startedBy: { id: from, name: 'x' } });
+  hear(JSON.stringify({ type: HOST.history, entries: [kept('ring1', 'a', 'b'), kept('ring2', 'b', 'a')] }));
+  clickArrow('ring1');
+  clickArrow('ring1>ring2');
+  assert.equal((groupsHtml().match(/closed-step member/g) ?? []).length, 1);
+});
+
+test('a closing terminal keeps which terminals it was, for what it started then', () => {
+  assert.deepEqual(terminalsOf(/** @type {any} */ ({ id: 'now' })), ['now']);
+  assert.deepEqual(terminalsOf(/** @type {any} */ ({ id: 'now', wasTerminals: ['then'] })), ['then', 'now']);
 });
 
 test('what a closing terminal keeps: who started it, with when its own chat began for a copy', () => {

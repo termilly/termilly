@@ -26,7 +26,7 @@ import { detach, closeWindow, focusWindow, setWindowTitle, OFFSET_PX, MIN_WIDTH_
 import { followGpu } from './gpu.js';
 import { openingView } from './agentview.js';
 import { closedAgentSessionOf } from './agentsession.js';
-import { startedByOf, endedAs } from './closedorigin.js';
+import { startedByOf, terminalsOf, endedAs } from './closedorigin.js';
 import { workSeen } from './workseen.js';
 import { savedWorktreeOf } from './worksinrules.js';
 import { WS_LAYER, ACTIVE_LAYER, PAGE_IN_FRONT, TAB_HIDDEN, TAB_LIST, TOOL_PANE, bringToFront, stopLeaving } from './workspacelayer.js';
@@ -483,6 +483,7 @@ function recordHistory(tab, notify) {
       ...closedAgentSessionOf(tab),
       worktree: savedWorktreeOf(tab),
       startedBy: startedByOf(tab),
+      terminals: terminalsOf(tab),
       ended: endedAs(tab, workSeen(tab)),
     },
   });
