@@ -24,7 +24,7 @@ export const isOwnId = id => typeof id === 'string' && id.startsWith(OWN_PREFIX)
  * @typedef {{ kind: string, to: string, name?: string, chat?: import('./agentsession.js').KeptAgentSession | null, profile?: string | null }} OwnLink
  */
 /** @typedef {{ title: string, text: string, links: OwnLink[] }} OwnContent */
-/** @typedef {OwnContent & { id: string, at: number, fresh: boolean }} OwnItem fresh: an agent added it and it wasn't looked at yet */
+/** @typedef {OwnContent & { id: string, at: number, fresh: boolean, edited?: boolean }} OwnItem fresh: an agent added it and it wasn't looked at yet; edited: the user changed its text */
 /** @typedef {{ id: string, name: string, tell: string, asks: boolean, items: OwnItem[] }} OwnGroup asks: agents add to it only when the user asks */
 
 /** The most each may hold: the state file is written whole at each change, and the list is for a look, not for reading. */
@@ -35,7 +35,7 @@ const list = (/** @type {unknown} */ value) => (Array.isArray(value) ? value : [
 
 /** @param {any} item @returns {OwnItem} */
 const cleanedItem = item => ({
-  id: item.id, title: text(item.title), text: text(item.text), at: Number(item.at) || 0, fresh: item.fresh === true,
+  id: item.id, title: text(item.title), text: text(item.text), at: Number(item.at) || 0, fresh: item.fresh === true, ...(item.edited === true ? { edited: true } : {}),
   links: list(item.links).filter(l => LINK_KINDS.has(l?.kind) && typeof l.to === 'string'),
 });
 
@@ -67,15 +67,29 @@ export function nameError(others, name) {
 /** The last parts of a path a row shows. */
 const PATH_PARTS = 2;
 
-/** An address as a row shows it: a web page without its computer, a path's last parts, a page's or terminal's name. @param {OwnLink} link */
+/** A web address's computer when it's the user's own or on their network: only another site has to be named, so a link can't pass for one elsewhere. */
+const NEARBY = /^(?:localhost|[^.:]+|[^:]+\.local|127(?:\.\d+){3}|10(?:\.\d+){3}|192\.168(?:\.\d+){2}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d+){2}|\[::1\])$/i;
+
+/** @param {string} to */
+function shortWeb(to) {
+  const { host, hostname, pathname, search, hash } = new URL(to);
+  const path = `${pathname}${search}${hash}`.slice(1).replace(/\/$/, '');
+  if (!path) return host;
+  return NEARBY.test(hostname) ? path : `${host}/${path}`;
+}
+
+/** An address as a row shows it: a web page on the user's network without its computer, a path's last parts, a page's or terminal's name. @param {OwnLink} link */
 export function shortLink({ kind, to, name }) {
-  if (kind === LINK.web) return to.replace(/^https?:\/\/[^/]+\/(?=.)/i, '').replace(/^https?:\/\//i, '').replace(/\/$/, '');
+  if (kind === LINK.web) return URL.canParse(to) ? shortWeb(to) : to;
   if (kind === LINK.file || kind === LINK.folder) return to.split(/[\\/]/).filter(Boolean).slice(-PATH_PARTS).join('/') || to;
   return name || to;
 }
 
+/** A row with nothing left to name it by: its text was emptied. */
+const UNTITLED = 'Untitled';
+
 /** What a row is called: its title, else its text's first line, else its first link. @param {OwnContent} item */
-export const itemName = ({ title, text: body, links }) => title || body.trim().split('\n')[0] || (links[0] ? shortLink(links[0]) : '');
+export const itemName = ({ title, text: body, links }) => title || body.trim().split('\n')[0] || (links[0] ? shortLink(links[0]) : UNTITLED);
 
 /** Whether what was given holds nothing. @param {OwnContent} given */
 export const isEmpty = ({ title, text: body, links }) => !title.trim() && !body.trim() && !links.length;
@@ -85,7 +99,7 @@ const sameLink = (a, b) => !!a && !!b && a.kind === b.kind && a.to === b.to;
 
 /**
  * A group with an item added at its top. One with the same first link is that item again: it takes over what's given,
- * keeps the rest, and moves up.
+ * keeps the rest, and moves up. A text the user changed stays theirs.
  * @param {OwnGroup} group
  * @param {OwnContent} given
  * @param {{ id: string, at: number, fresh: boolean }} as the new item's id, when it is, and whether to mark it new
@@ -94,7 +108,7 @@ const sameLink = (a, b) => !!a && !!b && a.kind === b.kind && a.to === b.to;
 export function withItem(group, given, as) {
   const before = group.items.find(i => sameLink(i.links[0], given.links[0]));
   /** @type {OwnItem} */
-  const item = { ...as, id: before?.id ?? as.id, title: given.title.trim() || (before?.title ?? ''), text: given.text.trim() || (before?.text ?? ''), links: given.links };
+  const item = { ...as, id: before?.id ?? as.id, title: given.title.trim() || (before?.title ?? ''), text: before?.edited ? before.text : given.text.trim() || (before?.text ?? ''), links: given.links, ...(before?.edited ? { edited: true } : {}) };
   return { group: { ...group, items: [item, ...group.items.filter(i => i !== before)] }, item, updated: !!before };
 }
 

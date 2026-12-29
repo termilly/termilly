@@ -57,7 +57,7 @@ function itemHtml(item) {
     + `<button type="button" class="ws-chev" ${OWN.fold} tabindex="-1" aria-hidden="true">${ICONS.rowChevron}</button><div class="own-in">`
     + `<div class="own-top"><button type="button" class="own-name" ${OWN.fold} aria-expanded="${open}">${escapeHtml(itemName(item))}</button>${item.fresh ? FRESH : ''}`
     + `<span class="sg-end">${age(item.at)}</span><button type="button" class="win-close" ${OWN.remove} title="${REMOVE_LABEL}" aria-label="${REMOVE_LABEL}">${ICONS.cross}</button></div>`
-    + `${open && item.text ? `<textarea class="field own-text" rows="5" maxlength="${LIMIT.text}" ${OWN.field}="${id}" aria-label="Text" spellcheck="false"></textarea>` : ''}`
+    + `${open && (item.text || item.edited) ? `<textarea class="field own-text" rows="5" maxlength="${LIMIT.text}" ${OWN.field}="${id}" aria-label="Text" spellcheck="false"></textarea>` : ''}`
     + `${(open ? item.links : item.links.slice(0, 1)).map(linkHtml).join('')}</div></div>`;
 }
 

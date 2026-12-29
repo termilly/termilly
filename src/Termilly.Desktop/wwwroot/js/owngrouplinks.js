@@ -77,11 +77,10 @@ function tabLink(asked, from) {
 /** A file or folder that's there. @param {string} text @param {Tab | null} from @returns {Promise<OwnLink | null>} */
 async function pathLink(text, from) {
   const ws = from ? wsById(from.wsId) : activeWs();
-  const place = from ? { id: from.id, cwd: from.agent?.folder ?? from.cwd ?? null, wsCwd: ws?.cwd ?? null, remote: isRemote(from) } : { ...ANYWHERE, wsCwd: ws?.cwd ?? null };
-  const { path } = await resolveIn(place, pathIn(text));
-  // Asked again as a whole path: a terminal also knows the files it changed, which may be gone.
-  const there = path ? await resolveIn(ANYWHERE, path) : null;
-  return there?.path ? { kind: there.folder ? LINK.folder : LINK.file, to: there.path } : null;
+  // Not by the terminal's id: it would first try the files the agent changed, by the end of their paths.
+  const place = from ? { id: '', cwd: from.agent?.folder ?? from.cwd ?? null, wsCwd: ws?.cwd ?? null, remote: isRemote(from) } : { ...ANYWHERE, wsCwd: ws?.cwd ?? null };
+  const { path, folder } = await resolveIn(place, pathIn(text));
+  return path ? { kind: folder ? LINK.folder : LINK.file, to: path } : null;
 }
 
 /**

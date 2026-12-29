@@ -7,10 +7,12 @@ import { state } from './store.js';
 import { addApiMethods } from './api.js';
 import { ownGroups, ownGroup, addOwnItem } from './owngroups.js';
 import { findLink } from './owngrouplinks.js';
-import { LIMIT, groupNamed, isEmpty, hasRoom, onlyWhenAsked } from './owngrouprules.js';
+import { LIMIT, groupNamed, isEmpty, itemName, hasRoom, onlyWhenAsked } from './owngrouprules.js';
 
 /** What a list says of when an item is added. */
 const WHEN = Object.freeze({ own: 'on your own, as the instructions say', asked: 'only when the user asks' });
+
+const KEPT_TEXT = 'The user changed this item’s text, so theirs stayed.';
 
 const listGroups = () => ownGroups().map(g => ({ name: g.name, when: onlyWhenAsked(g) ? WHEN.asked : WHEN.own, instructions: g.tell, items: g.items.length }));
 
@@ -46,7 +48,7 @@ async function addToGroup(args) {
   const group = ownGroup(id) ?? groupFor(args.group);
   if (!hasRoom(group, given)) throw new Error(`“${group.name}” holds ${LIMIT.items} items, the most it can. Ask the user to remove some.`);
   const { item, updated } = addOwnItem(group, given, true);
-  return { group: group.name, [updated ? 'updated' : 'added']: item.title || text || item.links[0].to };
+  return { group: group.name, [updated ? 'updated' : 'added']: itemName(item), ...(item.edited && text ? { note: KEPT_TEXT } : {}) };
 }
 
 addApiMethods({ groups: listGroups, group_add: addToGroup });

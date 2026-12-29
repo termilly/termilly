@@ -40,6 +40,12 @@ function goToRow(row, step) {
  * @param {boolean} open
  */
 function fold(row, open) {
+  // An item of the user's own groups (js/owngrouprows.js): its name is what opens it, and says whether it is.
+  if (row.dataset?.ownFold !== undefined) {
+    if (row.matches(SHOWN) === open) return false;
+    row.click();
+    return true;
+  }
   const started = /** @type {HTMLElement | null} */ (row.querySelector(STARTED_FOLD));
   const arrow = started ?? /** @type {HTMLElement | null} */ (row.querySelector(FOLD));
   const isOpen = started ? started.matches(SHOWN) : row.classList.contains(OPEN);

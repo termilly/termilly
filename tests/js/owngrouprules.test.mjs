@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cleanedOwn, shortLink, itemName, withItem, hasRoom, groupsGuide, nameError, LINK, LIMIT } from '../../src/Termilly.Desktop/wwwroot/js/owngrouprules.js';
-import { cleanedGroups, groupsToDraw, withMoved, withShown, GROUP, GROUP_ORDER } from '../../src/Termilly.Desktop/wwwroot/js/sidebargrouprules.js';
+import { allByWorkspace, withAllByWorkspace, cleanedGroups, groupsToDraw, withMoved, withShown, GROUP, GROUP_ORDER } from '../../src/Termilly.Desktop/wwwroot/js/sidebargrouprules.js';
 
 const web = (/** @type {string} */ to) => ({ kind: LINK.web, to });
 const group = (/** @type {object} */ more = {}) => ({ id: 'own:1', name: 'Mockups', tell: 'when finished, add it', asks: false, items: [], ...more });
@@ -12,7 +12,10 @@ const as = (/** @type {string} */ id, at = 1) => ({ id, at, fresh: true });
 
 test('an address is shown short: no computer, a path’s last two parts, a name', () => {
   assert.equal(shortLink(web('http://192.168.0.108:8790/mockups/checkout/')), 'mockups/checkout');
+  assert.equal(shortLink(web('http://localhost:3000/cart')), 'cart');
   assert.equal(shortLink(web('https://example.com/')), 'example.com');
+  assert.equal(shortLink(web('https://example.org/github.com/company/')), 'example.org/github.com/company', 'another site is named');
+  assert.equal(shortLink(web('http://10.evil.com/a')), '10.evil.com/a');
   assert.equal(shortLink({ kind: LINK.file, to: 'D:\\site\\reports\\slow.md' }), 'reports/slow.md');
   assert.equal(shortLink({ kind: LINK.folder, to: '/home/me/site/src/' }), 'site/src');
   assert.equal(shortLink({ kind: LINK.terminal, to: 't1', name: 'Dev server' }), 'Dev server');
@@ -29,6 +32,12 @@ test('the same first link updates its item: it moves up, new again, and keeps wh
   const { group: now, updated } = withItem(second, { title: 'One again', text: '', links: [web('http://x/a')] }, as('i3', 9));
   assert.equal(updated, true);
   assert.deepEqual(now.items.map(i => [i.id, i.title, i.text, i.at]), [['i1', 'One again', 'More', 9], ['i2', 'Other', '', 1]]);
+});
+
+test('a text the user changed stays when an agent updates its item', () => {
+  const items = [{ id: 'i1', title: 'One', text: 'Mine', edited: true, at: 1, fresh: false, links: [web('http://x/a')] }];
+  const { item } = withItem(group({ items }), { title: 'Two', text: 'Theirs', links: [web('http://x/a')] }, as('i2', 5));
+  assert.deepEqual([item.title, item.text, item.edited], ['Two', 'Mine', true]);
 });
 
 test('items without a link never replace each other', () => {
@@ -72,4 +81,11 @@ test('own groups are placed, shown and moved with the others; a deleted one goes
   assert.deepEqual(groupsToDraw(moved, () => 0).map(g => g.id), ['own:1'], 'it shows while empty, the others hide');
   assert.ok(!cleanedGroups(moved, []).order.includes('own:1'));
   assert.ok(!cleanedGroups(moved, []).shown.includes('own:1'));
+});
+
+test('Group all by workspace is about the groups that can be: own ones have no workspaces', () => {
+  const all = withAllByWorkspace(cleanedGroups(null));
+  const withOwn = withShown(cleanedGroups(all, ['own:1']), 'own:1');
+  assert.equal(allByWorkspace(withOwn), true);
+  assert.deepEqual(withAllByWorkspace(withOwn).byWorkspace, []);
 });

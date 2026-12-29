@@ -55,7 +55,7 @@ beforeEach(() => {
 });
 
 test('an agent adds an item with links of every kind, and the row shows them', async () => {
-  there = { 'out/page.md': { path: 'D:\\site\\out\\page.md' }, 'D:\\site\\out\\page.md': { path: 'D:\\site\\out\\page.md' } };
+  there = { 'out/page.md': { path: 'D:\\site\\out\\page.md' } };
   assert.deepEqual(await add({ title: 'Checkout\nin three', links: ['http://192.168.0.108:8790/mockups/checkout/', 'out/page.md', 'notepad: notes', 'terminal:this'] }), { group: 'Mockups', added: 'Checkout in three' });
   const [item] = ownGroups()[0].items;
   assert.deepEqual(item.links.map((/** @type {any} */ l) => [l.kind, l.to]), [['web', 'http://192.168.0.108:8790/mockups/checkout/'], ['file', 'D:\\site\\out\\page.md'], ['page', 'p1'], ['terminal', 't1']]);
@@ -74,9 +74,9 @@ test('a link that leads nowhere goes back with the reason, and nothing is added'
   assert.equal(ownGroups()[0].items.length, 0);
 });
 
-test('a file the agent changed but is gone now is refused', async () => {
-  there = { 'old.md': { path: 'D:\\site\\old.md' } };
-  await assert.rejects(add({ links: ['old.md'] }), /leads nowhere/);
+test('a path is the one in the agent’s folder, not a file it changed with the same ending', async () => {
+  await assert.rejects(add({ links: ['README.md'] }));
+  assert.deepEqual(sent.filter(m => m.type === 'changes:resolve').map(m => [m.id, m.cwd]), [['', 'D:/site']]);
 });
 
 test('two added at once are both kept', async () => {
@@ -146,6 +146,22 @@ test('an item moves to another group and its text is kept as it’s typed', asyn
   moveOwnItem(id, to);
   assert.deepEqual(ownGroups().map((/** @type {any} */ g) => g.items.length), [0, 1]);
   assert.equal(ownItem(id)?.item.text, 'ab');
+});
+
+test('an emptied text keeps its box, and its row a name', async () => {
+  await add({ text: 'a' });
+  const { id } = ownGroups()[0].items[0];
+  click(OWN.fold, '', { [OWN.item]: id });
+  typeOwnText(id, '');
+  assert.match(groupsHtml(), /Untitled[^]*<textarea/);
+});
+
+test('a full group takes no moved item', async () => {
+  const to = addOwnGroup({ name: 'Full', tell: '', asks: true });
+  state.sidebar.own = ownGroups().map((/** @type {any} */ g) => (g.id === to ? { ...g, items: Array.from({ length: 300 }, (_, i) => ({ id: `f${i}`, title: 'x', text: '', at: 1, fresh: false, links: [] })) } : g));
+  await add({ title: 'One' });
+  moveOwnItem(ownGroups()[0].items[0].id, to);
+  assert.deepEqual(ownGroups().map((/** @type {any} */ g) => g.items.length), [1, 300]);
 });
 
 test('the menus: an own group is ticked among the others, and its heading edits or deletes it', () => {

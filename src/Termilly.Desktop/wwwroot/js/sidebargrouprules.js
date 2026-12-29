@@ -87,13 +87,16 @@ export const withAllFolded = groups => ({ ...groups, folded: allFolded(groups) ?
 /** Group by workspace in a group's menu: its rows stand under their workspaces' names, or no longer. @param {SidebarGroups} groups @param {string} id @returns {SidebarGroups} */
 export const withByWorkspace = (groups, id) => ({ ...groups, byWorkspace: toggled(groups, groups.byWorkspace, id) });
 
+/** The shown groups whose rows have workspaces: the user's own have none. @param {SidebarGroups} groups */
+const placed = groups => groups.shown.filter(id => !isOwnId(id));
+
 /** Whether every shown group is grouped by workspace (Group all by workspace is ticked). @param {SidebarGroups} groups */
-export const allByWorkspace = groups => groups.shown.length > 0 && groups.shown.every(id => groups.byWorkspace.includes(id));
+export const allByWorkspace = groups => placed(groups).length > 0 && placed(groups).every(id => groups.byWorkspace.includes(id));
 
 /** Group all by workspace: every shown group; with all of them so, none. One that doesn't show stays as it is. @param {SidebarGroups} groups @returns {SidebarGroups} */
 export function withAllByWorkspace(groups) {
   const others = groups.byWorkspace.filter(id => !groups.shown.includes(id));
-  return { ...groups, byWorkspace: known(allByWorkspace(groups) ? others : [...others, ...groups.shown], groups.order) };
+  return { ...groups, byWorkspace: known(allByWorkspace(groups) ? others : [...others, ...placed(groups)], groups.order) };
 }
 
 /**

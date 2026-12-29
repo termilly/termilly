@@ -22,6 +22,8 @@ const FIELDS = `[${OWN.field}]`;
 
 /** The item being added by hand; null while none is. @type {Draft | null} */
 let draft = null;
+/** What was typed in the forms closed by opening another, by group. @type {Map<string, Draft>} */
+const drafts = new Map();
 export const ownDraft = () => draft;
 /** The form was just opened: its first field gets the keys once it's drawn, which is a moment later. */
 let opening = false;
@@ -37,6 +39,13 @@ const fieldNamed = (list, name) => /** @type {TextField | undefined} */ ([...lis
 /** What a field holds: the draft's part, or an item's text. @param {string} name */
 const textIn = name => (name === FIELD.title || name === FIELD.text || name === FIELD.link ? draft?.[name] : ownItem(name)?.item.text) ?? '';
 
+/** An item's title gets the keys when its x or link had them and was drawn anew: the x shows only while its item has them. @param {HTMLElement} list @param {string | null} id */
+function backToItem(list, id) {
+  if (!id || list.contains(document.activeElement)) return;
+  const item = [...list.querySelectorAll(`[${OWN.item}]`)].find(el => el.getAttribute(OWN.item) === id);
+  /** @type {HTMLElement | null | undefined} */ (item?.querySelector('.own-name'))?.focus({ preventScroll: true });
+}
+
 /**
  * Draws the list with what's typed in it kept, and the caret where it was: an item added over the one being changed
  * makes its box anew.
@@ -46,6 +55,7 @@ const textIn = name => (name === FIELD.title || name === FIELD.text || name === 
 export function keepingTyped(list, draw) {
   const had = /** @type {TextField | null} */ (document.activeElement?.closest?.(FIELDS) ?? null);
   const at = had && list.contains(had) ? { name: had.getAttribute(OWN.field) ?? '', start: had.selectionStart, end: had.selectionEnd } : null;
+  const inItem = document.activeElement?.closest?.(`[${OWN.item}]`)?.getAttribute(OWN.item) ?? null;
   draw();
   for (const field of /** @type {NodeListOf<TextField>} */ (list.querySelectorAll(FIELDS))) {
     const text = textIn(field.getAttribute(OWN.field) ?? '');
@@ -57,7 +67,8 @@ export function keepingTyped(list, draw) {
     return;
   }
   const now = at && fieldNamed(list, at.name);
-  if (!now || now === had) return;
+  if (!now) return backToItem(list, inItem);
+  if (now === had) return;
   now.focus({ preventScroll: true });
   now.setSelectionRange(at.start, at.end);
 }
@@ -65,7 +76,8 @@ export function keepingTyped(list, draw) {
 /** Opens the form over a group's items. @param {string} group */
 function startAdding(group) {
   opening = true;
-  draft = { group, title: '', text: '', link: '', error: '' };
+  if (draft) drafts.set(draft.group, draft);
+  draft = drafts.get(group) ?? { group, title: '', text: '', link: '', error: '' };
   const now = sidebarGroups();
   if (now.folded.includes(group)) {
     state.sidebar.groups = withFolded(now, group);
@@ -75,6 +87,7 @@ function startAdding(group) {
 }
 
 function stopAdding() {
+  if (draft) drafts.delete(draft.group);
   draft = null;
   redraw();
 }
@@ -84,12 +97,16 @@ async function add() {
   const from = draft, group = ownGroup(from?.group);
   if (!from || !group) return;
   try {
-    const given = { title: from.title.trim(), text: from.text.trim(), links: from.link.trim() ? [await findLink(from.link)] : [] };
+    const { link } = from, links = link.trim() ? [await findLink(link)] : [];
+    // Typed on while the address was looked for: what it says now counts.
+    if (draft === from && from.link !== link) return add();
+    const given = { title: from.title.trim(), text: from.text.trim(), links };
     if (isEmpty(given)) throw new Error('Give it a title, a text or a link.');
     const now = ownGroup(group.id);
     // Cancelled, or the group deleted, while the address was looked for.
     if (draft !== from || !now) return;
     if (!hasRoom(now, given)) throw new Error(`A group holds ${LIMIT.items} items. Remove some first.`);
+    drafts.delete(from.group);
     draft = null;
     addOwnItem(now, given, false);
   } catch (e) {
@@ -163,7 +180,7 @@ export const newGroupItem = () => ({ label: 'New group', icon: ICONS.plus, actio
 export function ownItemMenu(e) {
   const target = targetOf(e), at = ownItem(valueOf(target, OWN.item) ?? '');
   if (!at) return null;
-  const { item, group } = at, link = item.links[Number(valueOf(target, OWN.link) ?? 0)], others = ownGroups().filter(g => g !== group);
+  const { item, group } = at, link = item.links[Number(valueOf(target, OWN.link) ?? 0)], others = ownGroups().filter(g => g !== group && hasRoom(g, item));
   /** @type {import('./popups.js').MenuEntry[]} */
   const line = link || others.length ? [SEPARATOR] : [];
   return [

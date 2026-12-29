@@ -3,7 +3,7 @@
 // and shown, folded and ordered as the other groups under the list are (js/sidebargrouprules.js).
 
 import { state, persist, emit, newId, EVENTS } from './store.js';
-import { cleanedOwn, withItem, OWN_PREFIX } from './owngrouprules.js';
+import { cleanedOwn, withItem, hasRoom, OWN_PREFIX } from './owngrouprules.js';
 import { cleanedGroups, withShown } from './sidebargrouprules.js';
 
 /** @typedef {import('./owngrouprules.js').OwnGroup} OwnGroup */
@@ -30,6 +30,7 @@ export const sidebarGroups = () => cleanedGroups(state.sidebar.groups, ownGroups
 
 /** @param {OwnGroup[]} next */
 function keep(next) {
+  read = { from: next, groups: next };
   state.sidebar.own = next;
   persist();
   emit(EVENTS.sidebar);
@@ -44,9 +45,9 @@ const keepGroup = group => keep(ownGroups().map(g => (g.id === group.id ? group 
  */
 export function addOwnGroup(set) {
   const id = newId(OWN_PREFIX);
-  state.sidebar.own = [...ownGroups(), { ...set, id, items: [] }];
-  state.sidebar.groups = withShown(sidebarGroups(), id);
-  keep(state.sidebar.own);
+  const next = [...ownGroups(), { ...set, id, items: [] }];
+  state.sidebar.groups = withShown(cleanedGroups(state.sidebar.groups, next.map(g => g.id)), id);
+  keep(next);
   return id;
 }
 
@@ -90,8 +91,9 @@ export function changeOwnItem(id, change) {
 export function typeOwnText(id, text) {
   const at = ownItem(id);
   if (!at) return;
-  at.item.text = text;
-  state.sidebar.own = ownGroups();
+  // In place: a copy of every group at each key would be work for nothing.
+  Object.assign(at.item, { text, edited: true });
+  state.sidebar.own = read.from = read.groups;
   persist();
 }
 
@@ -101,9 +103,9 @@ export function removeOwnItem(id) {
   if (at) keepGroup({ ...at.group, items: at.group.items.filter(i => i.id !== id) });
 }
 
-/** Moves an item to the top of another group. @param {string} id @param {string} groupId */
+/** Moves an item to the top of another group, unless that's full. @param {string} id @param {string} groupId */
 export function moveOwnItem(id, groupId) {
   const at = ownItem(id), to = ownGroup(groupId);
-  if (!at || !to || at.group === to) return;
+  if (!at || !to || at.group === to || !hasRoom(to, at.item)) return;
   keep(ownGroups().map(g => (g === at.group ? { ...g, items: g.items.filter(i => i !== at.item) } : g === to ? { ...g, items: [at.item, ...g.items] } : g)));
 }
