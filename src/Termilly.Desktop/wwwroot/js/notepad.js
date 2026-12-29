@@ -23,10 +23,11 @@ import { padView, NP_FONT, wireSpot } from './notepadview.js';
 import { addToTodoItem } from './todomenu.js';
 import { fileStartItems, workspaceOfPath } from './teamstartentry.js';
 import { VIEW_DEFAULTS, CARRIED_VIEWS, viewOf, markdownForFile, isMarkdownPage, mdViewOf, setMdView, MD_VIEW, previewWhenMarkdown } from './notepadviews.js';
+import { LF, CRLF, pageOfFile, unsaved, asSaved, readAgain, putCaretOn } from './notepadfiles.js';
 import { padPreview } from './notepadpreview.js';
 import { formatRow } from './notepadformat.js';
 import { menuButtonHtml, wireTitleMenu } from './titlepins.js';
-import { registerTool, lentTool, showHere, takeOut } from './workspacetools.js';
+import { registerTool, lentTool, showHere, takeOut, placeTool } from './workspacetools.js';
 import { placeEntries, sendEntry, wireWidth, WIDTH_HTML } from './workspacetoolmenu.js';
 import { TOOL } from './workspacetoolrules.js';
 import { registerWindow, WINDOW } from './windowlist.js';
@@ -42,8 +43,6 @@ const NOTEPAD_ACTION = Object.freeze({
 });
 /** The name a new page gets, numbered. */
 const PAGE_NAME = 'Note';
-const LF = '\n';
-const CRLF = '\r\n';
 /** Saves the pages, and tells what shows one elsewhere (beside a chat, js/focussidesmore.js). */
 function persist() {
   saveState();
@@ -206,8 +205,6 @@ const pages = () => state.notepad.pages;
 const activePage = () => pages().find(p => p.id === state.notepad.activeId) ?? null;
 /** @param {string} path */
 const fileName = path => path.split(/[\\/]/).pop() || path;
-/** Whether a page opened from or saved to a file differs from it. @param {NotepadPage} p */
-const unsaved = p => !!p.path && p.text !== p.saved;
 
 /** A new page, numbered after the others, shown. */
 function newPage(text = '') {
@@ -459,8 +456,20 @@ export function showPage(id) {
   pick(id);
 }
 
-/** What to do instead when a file asked for by its path can't be opened, by request id. */
-const otherwise = new Map();
+/**
+ * A file asked for by its path: what to do instead when it can't be opened, and the workspace its page goes to with the
+ * line to show (none: the page shows where the Notepad is).
+ * @typedef {{ instead: () => void, ws?: Workspace, line?: number | null }} AskedFile
+ */
+/** By request id. @type {Map<string, AskedFile>} */
+const asked = new Map();
+
+/** @param {string} path @param {AskedFile} file */
+function askFor(path, file) {
+  const requestId = newId(REQUEST);
+  asked.set(requestId, file);
+  send(PAGE.notepadOpen, { requestId, path });
+}
 
 /**
  * Opens a file in a page, the Notepad shown (the Files panel's double click); a page that has it already is shown.
@@ -470,26 +479,63 @@ const otherwise = new Map();
  */
 export function openInNotepad(path, instead) {
   const open = pages().find(p => p.path === path);
-  if (open) return showPage(open.id);
-  const requestId = newId(REQUEST);
-  otherwise.set(requestId, instead);
-  send(PAGE.notepadOpen, { requestId, path });
+  if (open) showPage(open.id);
+  else askFor(path, { instead });
+}
+
+/** A text file clicked in a chat: read again even when a page has it, as the agent may have changed it since. */
+on(EVENTS.openFilePage, (/** @type {{ path: string } & AskedFile} */ { path, ...file }) => askFor(path, file));
+
+/**
+ * A new page for a file, shown.
+ * @param {string} path
+ * @param {string} text as the file has it
+ */
+function filePage(path, text) {
+  const page = newPage();
+  return Object.assign(page, asSaved(text), { name: fileName(path), path, markdown: markdownForFile(page.markdown, path) });
+}
+
+/**
+ * Shows a file on a page of a workspace.
+ * @param {string} path
+ * @param {string} text as the file has it
+ * @param {Workspace} ws
+ * @param {number | null} line
+ */
+function showInWorkspace(path, text, ws, line) {
+  const before = state.notepad.activeId;
+  let page = pageOfFile(pages(), path);
+  const changed = !!page && readAgain(page, text);
+  if (!page) {
+    page = filePage(path, text);
+    previewWhenMarkdown(page);
+    // The page the Notepad is at stays its own: this one is the workspace's.
+    if (pages().some(p => p.id === before)) state.notepad.activeId = before;
+  }
+  if (line) putCaretOn(page, line);
+  persist();
+  // One closed meanwhile has no page to give, nor does a tmux window's, which isn't saved.
+  if (ws.tmux || !state.workspaces.includes(ws)) showPage(page.id);
+  else placeTool({ kind: TOOL.notepad, page: page.id }, ws);
+  if (page !== activePage()) return;
+  if (changed || line) render();
+  if (line && mdViewOf(page) !== MD_VIEW.rich) view.revealCaret();
 }
 
 onHost(HOST.notepadOpened, m => {
-  const instead = m.requestId ? otherwise.get(m.requestId) : undefined;
-  if (m.requestId) otherwise.delete(m.requestId);
-  if (m.error) return instead ? instead() : showToast({ text: m.error, state: TOAST.failed });
+  const file = m.requestId ? asked.get(m.requestId) : undefined;
+  if (m.requestId) asked.delete(m.requestId);
+  if (m.error) return file ? file.instead() : showToast({ text: m.error, state: TOAST.failed });
   if (!m.path || m.text == null) return;
+  if (file?.ws) return showInWorkspace(m.path, m.text, file.ws, file.line ?? null);
   const open = pages().find(p => p.path === m.path);
   if (open) return showPage(open.id);
   // Asked for from the Files panel, the Notepad may be closed or behind (from its own Open it's on screen already).
   bringUp();
-  const text = m.text.replaceAll(CRLF, LF);
-  const page = newPage(text);
-  Object.assign(page, { name: fileName(m.path), path: m.path, saved: text, crlf: m.text.includes(CRLF), markdown: markdownForFile(page.markdown, m.path) });
+  const page = filePage(m.path, m.text);
   // Only the Files panel's opens have an `instead`: the Notepad's own Open keeps the page's usual view.
-  if (instead) previewWhenMarkdown(page);
+  if (file) previewWhenMarkdown(page);
   persist();
   render();
   focusPage();

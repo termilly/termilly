@@ -1,0 +1,109 @@
+// @ts-check
+// Tests that a text file named in a chat opens in Notepad, in the chat's workspace (js/compactlinks.js), and other
+// files where they did.
+// Run with: node --test tests/js/chatfilelinks.test.mjs
+import { test, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import './domstub.mjs';
+
+/** @type {any[]} */
+let sent = [];
+/** @type {(message: string) => void} */
+let answer = () => {};
+/** What the host finds behind each path. @type {Record<string, any>} */
+const FOUND = {
+  'docs/plan.md': { path: 'D:\\shop\\docs\\plan.md' },
+  'docs/plan.md:12': { path: 'D:\\shop\\docs\\plan.md', line: 12 },
+  'src/total.ts': { path: 'D:\\shop\\src\\total.ts' },
+  'docs/old.md': { path: 'D:\\shop\\docs\\old.md', folder: true },
+};
+/** @type {any} */ (globalThis.window).external = {
+  receiveMessage: (/** @type {(message: string) => void} */ fn) => { answer = fn; },
+  sendMessage: (/** @type {string} */ json) => {
+    const m = JSON.parse(json);
+    sent.push(m);
+    if (m.type === 'changes:resolve') answer(JSON.stringify({ type: 'changes:resolved', requestId: m.requestId, path: null, line: null, error: null, folder: false, ...FOUND[m.text] }));
+  },
+};
+
+const js = '../../src/Termilly.Desktop/wwwroot/js/';
+const { state, on, EVENTS } = await import(`${js}store.js`);
+const { lineLinks, clickLink } = await import(`${js}compactlinks.js`);
+const { linkedHtml } = await import(`${js}compactlines.js`);
+
+/** @type {any[]} */
+let opened = [];
+on(EVENTS.openFilePage, (/** @type {any} */ file) => opened.push(file));
+const settled = () => new Promise(resolve => setImmediate(resolve));
+
+let id = 0;
+/** @type {any} */ let tab;
+/** @type {any} */ let ws;
+beforeEach(() => {
+  sent = [];
+  opened = [];
+  ws = { id: 'w', name: 'Shop', cwd: 'D:\\shop' };
+  state.workspaces = [ws];
+  tab = { id: `t${++id}`, wsId: 'w', cwd: 'D:\\shop' };
+  state.settings.changes = { ...state.settings.changes, enabled: true, links: true };
+});
+
+/** A text as the chat draws it, once its paths are known. @param {string} text */
+async function drawn(text) {
+  const line = /** @type {any} */ ({ key: 'k', kind: 'reply', text });
+  lineLinks(tab, [line], () => {}).paths(line);
+  await settled();
+  return linkedHtml(text, lineLinks(tab, [line], () => {}).paths(line));
+}
+
+/** Clicks the first link of a drawn text. @param {string} html @param {boolean} [ctrlKey] */
+async function click(html, ctrlKey = false) {
+  const span = /<span class="cv-link"([^>]*)>/.exec(html)?.[1] ?? '';
+  const link = {
+    dataset: { link: /data-link="([^"]*)"/.exec(span)?.[1] }, ownerDocument: { getSelection: () => null },
+    hasAttribute: (/** @type {string} */ name) => new RegExp(`(^|\\s)${name}(\\s|=|$)`).test(span), getAttribute: () => null,
+  };
+  sent = [];
+  clickLink(tab, /** @type {any} */ ({ ctrlKey, target: { closest: () => link } }));
+  await settled();
+}
+
+test('a click on a text file opens it in Notepad in the chat’s workspace', async () => {
+  const html = await drawn('The plan is in docs/plan.md.');
+  assert.match(html, /data-plain/);
+  assert.match(html, /title="docs\/plan\.md\nClick to open it in Notepad"/);
+  await click(html);
+  assert.deepEqual(opened.map(f => [f.path, f.ws, f.line]), [['D:\\shop\\docs\\plan.md', ws, null]]);
+});
+
+test('Ctrl+click does the same, and a line number goes along', async () => {
+  await click(await drawn('See docs/plan.md:12'), true);
+  assert.deepEqual(opened.map(f => [f.path, f.line]), [['D:\\shop\\docs\\plan.md', 12]]);
+});
+
+test('what Notepad can’t open goes to the preview, as before', async () => {
+  await click(await drawn('docs/plan.md'));
+  sent = [];
+  opened[0].instead();
+  await settled();
+  assert.ok(sent.some(m => m.type !== 'changes:resolve' && JSON.stringify(m).includes('plan.md')), JSON.stringify(sent));
+});
+
+test('code and folders still take Ctrl+click, and don’t go to Notepad', async () => {
+  for (const text of ['src/total.ts', 'docs/old.md']) {
+    const html = await drawn(text);
+    assert.doesNotMatch(html, /data-plain|Notepad/);
+    await click(html);
+    assert.deepEqual(sent, []);
+    await click(html, true);
+    assert.deepEqual(opened, []);
+  }
+});
+
+test('a file on another machine isn’t one Notepad can open', async () => {
+  tab.remoteCwd = '/home/me';
+  const html = await drawn('docs/plan.md');
+  assert.doesNotMatch(html, /data-plain|Notepad/);
+  await click(html, true);
+  assert.deepEqual(opened, []);
+});

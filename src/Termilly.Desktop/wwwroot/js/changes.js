@@ -132,7 +132,7 @@ export async function realPathsBy(resolve, text) {
   // A path with spaces first (the usual patterns stop at a space); where it isn't real, the shorter path in it may be.
   const spaced = await real(findSpacedPaths(text));
   const plain = (await real(findLinks(text))).filter(r => !spaced.some(s => r.c.start < s.c.end && r.c.end > s.c.start));
-  return [...spaced, ...plain].map(({ c, reply }) => ({ ...c, folder: !!reply.folder, title: `${reply.folder ? 'Ctrl+click to open the folder'
+  return [...spaced, ...plain].map(({ c, reply }) => ({ ...c, path: reply.path, folder: !!reply.folder, title: `${reply.folder ? 'Ctrl+click to open the folder'
     : WEB_PAGE.test(/** @type {string} */ (reply.path)) ? 'Ctrl+click to open it in your browser' : 'Ctrl+click to open it in the File Explorer'}\n${COPY_HINT}` }));
 }
 
