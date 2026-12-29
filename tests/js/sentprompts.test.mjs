@@ -50,6 +50,7 @@ beforeEach(() => {
   state.activeId = 'w1';
   state.profiles = [{ id: 'claude', name: 'Claude Code', startCommand: 'claude', icon: 'claude' }];
   state.settings.agents.afterSending = 'stay';
+  state.settings.agents.copyUncommitted = true;
   state.settings.agents.worktreeLimit = 6;
   receiveFromHost({ type: 'git:status', states: [{ folder: '/app', state: { root: '/app', branch: 'main', changed: 3 } }] });
   makes = m => ({ ok: true, repo: '/app', path: `/app.worktrees/${m.branch}`, branch: m.branch, copied: 0 });
@@ -251,6 +252,18 @@ test('a prompt with pictures the new agent didn’t get is copied with their fil
   // Earlier tests’ agents may give up on the same tick.
   assert.ok(copied.includes('Like "C:\\a.png"'));
   assert.ok(!copied.includes('Like [Image #1]'));
+});
+
+test('whether the uncommitted files go along is remembered, for other terminals too', () => {
+  const other = { ...lead, id: 'other' };
+  state.tabs.set('other', other);
+  openNextMenu(lead, button, () => {});
+  clickMenuRow('Copy 3 uncommitted files');
+  assert.equal(state.settings.agents.copyUncommitted, false);
+  assert.equal(takesAlong(other).copyFiles, false, 'another terminal leaves them too');
+  openNextMenu(other, button, () => {});
+  clickMenuRow('Copy 3 uncommitted files');
+  assert.deepEqual([state.settings.agents.copyUncommitted, takesAlong(lead).copyFiles], [true, true]);
 });
 
 test('the button counts the files that go along, and the menu leaves them out', () => {
