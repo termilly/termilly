@@ -174,7 +174,7 @@ internal static partial class SettingValues
         public const string Both = "both";
         public const string Parent = "parent";
         public const string Child = "child";
-        public const string Default = Both;
+        public const string Default = Parent;
         public static readonly IReadOnlyList<string> All = [Both, Parent, Child];
     }
 
