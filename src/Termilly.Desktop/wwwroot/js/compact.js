@@ -729,8 +729,8 @@ function build(tab) {
   sizeText(el);
   const input = /** @type {HTMLTextAreaElement} */ (find(el, INPUT));
   const sendOrStop = () => showSendOrStopFollowing(tab, el);
-  const sendNow = () => {
-    submit(tab, input);
+  const sendNow = (toWorktree = false) => {
+    submit(tab, input, toWorktree);
     sendOrStop();
   };
   wireBox(tab, el, input, sendNow);
@@ -770,7 +770,7 @@ function build(tab) {
  * @param {Tab} tab
  * @param {HTMLElement} el the view
  * @param {HTMLTextAreaElement} input
- * @param {() => void} sendNow
+ * @param {(toWorktree: boolean) => void} sendNow
  */
 function wireBox(tab, el, input, sendNow) {
   input.addEventListener('input', () => noteBox(tab, input));
@@ -1053,16 +1053,17 @@ export const chatPrompts = tab => ownPrompts(compactOf(tab).lines, text => typed
  * waits for its Enter would run into it.
  * @param {Tab} tab
  * @param {HTMLTextAreaElement} input
+ * @param {boolean} [toWorktree] to a new worktree, where one can be made (Ctrl+Enter)
  */
-function submit(tab, input) {
+function submit(tab, input, toWorktree = false) {
   const text = input.value.trim();
   const c = compactOf(tab);
   // Pictures alone can be sent too.
   if ((!text && !(c.el && shownPictures(c.el).length)) || !canSend(tab) || (c.el && removingPicture(c.el)) || c.carrying || isMoving(tab)) return;
   // The agent's own command (/model opus) is no first prompt: it stays here, as typed, and the next prompt is the first.
   const command = isAgentCommand(text);
-  if (!command && startsInWorktree(tab, hasPrompt(tab))) return void submitToWorktree(tab, input, text);
-  if (!command && goesAway(tab, hasPrompt(tab))) return void submitToNewAgent(tab, input, text);
+  if (!command && startsInWorktree(tab, hasPrompt(tab), toWorktree)) return void submitToWorktree(tab, input, text);
+  if (!command && goesAway(tab, hasPrompt(tab), toWorktree)) return void submitToNewAgent(tab, input, text);
   input.value = '';
   noteBox(tab, input);
   if (c.el) fitInput(input, find(c.el, FEED));

@@ -83,6 +83,7 @@ export const FIXED = Object.freeze([
   ['Copy / paste', 'Ctrl C / Ctrl V / Ctrl Shift C / Ctrl Shift V', /^Ctrl\+(Shift\+)?[CV]$|^(Ctrl|Shift)\+Insert$/],
   ['Bigger / smaller text, reset', 'Ctrl + / Ctrl - / Ctrl 0', /^Ctrl\+[=\-0]$/],
   ['Next terminal that needs you, from any app (turn on in Notifications)', 'Ctrl Alt J', /^Ctrl\+Alt\+J$/],
+  ['Send a chat’s prompt to a new worktree', 'Ctrl Enter', /^Ctrl\+Enter$/],
   ['Zoom text with the mouse', 'Ctrl Wheel', /^$/],
 ]);
 
