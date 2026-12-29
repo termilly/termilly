@@ -1,0 +1,41 @@
+/* The user's own groups under the sidebar's list (js/owngrouprows.js): a heading with a +, and items of a title, a text
+   and links. Their rows start where the other groups' do (css/sidebargroups.css). */
+.own-head { display: flex; align-items: center; }
+.own-head > .sg-head { flex: 1; min-width: 0; padding-right: 8px; }
+.own-head > .sg-head > span:not(.ws-chev) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.own-head > .ws-new { position: static; opacity: 1; pointer-events: auto; margin-right: calc(var(--row-end) - 4px); }
+.own-fresh { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.sg-head > .own-fresh + i { margin-left: auto; }
+.sg-head > i.own-fresh { margin-left: 0; }
+.own-item { display: flex; padding: 4px var(--row-end) 5px 4px; border-radius: 6px; }
+.own-item:hover { background: var(--hover); }
+.own-item button { padding: 0; }
+/* The title starts under the heading's. */
+.own-item > .ws-chev { flex: none; height: 20px; margin-right: 6px; }
+.own-item.open > .ws-chev { transform: rotate(90deg); }
+.own-in { flex: 1; min-width: 0; }
+.own-top { display: flex; gap: 6px; align-items: flex-start; }
+.own-name { display: -webkit-box; flex: 1; min-width: 0; overflow: hidden; color: var(--text-name); line-height: 20px; text-align: left; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.own-item.open .own-name { display: block; }
+.own-item.fresh .own-name { color: var(--text-strong); }
+.own-top > .own-fresh { margin-top: 7px; }
+.own-top > .sg-end { line-height: 20px; }
+.own-top > .win-close { margin: 1px -3px 1px 0; }
+.own-item:is(:hover, :focus-within) .win-close { display: grid; }
+.own-item:is(:hover, :focus-within) .sg-end { display: none; }
+.own-link { display: flex; gap: 6px; align-items: center; max-width: 100%; height: 22px; color: var(--accent); font-size: var(--detail-size); text-align: left; }
+.own-link > .sg-icon { color: inherit; }
+.own-link:hover > .own-link-text { text-decoration: underline; }
+.own-link-text { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.own-link > small { flex: none; color: var(--faint); font-size: inherit; }
+.own-link.gone { color: var(--muted); }
+.own-link.dead > .own-link-text { text-decoration: line-through; }
+.own-text { display: block; box-sizing: border-box; width: 100%; min-height: 60px; max-height: 320px; margin: 5px 0; line-height: 1.5; resize: vertical; field-sizing: content; }
+.own-none { padding: 4px var(--row-end) 6px 28px; color: var(--faint); font-size: var(--detail-size); }
+.own-form { display: grid; gap: 6px; padding: 4px var(--row-end) 10px 28px; }
+.own-form > .field { box-sizing: border-box; width: 100%; min-width: 0; resize: vertical; }
+.own-error { margin: 0; color: var(--danger-text); font-size: var(--detail-size); overflow-wrap: anywhere; }
+.own-acts, .own-parts { display: flex; flex-wrap: wrap; gap: 6px; }
+/* In the group's dialog, the lines its words can have. */
+.own-parts { margin-top: 8px; }
+.own-when { align-self: flex-start; }

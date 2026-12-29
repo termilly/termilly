@@ -7,7 +7,7 @@ import { SIDE_OPEN, SIDE_RAIL } from './dom.js';
 import { canFocus } from './panelplaces.js';
 
 /** The rows of the list, and of the icon rail. */
-const ROWS = ':is(.ws-row, .tab-row, .closed-step.member, .sg-head, .sl-picker, .rail-tile, .rail-add):is(button, [tabindex])';
+const ROWS = ':is(.ws-row, .tab-row, .closed-step.member, .sg-head, .own-name, .sl-picker, .rail-tile, .rail-add):is(button, [tabindex])';
 /** Either of the sidebar's forms. */
 const FORMS = `${SIDE_OPEN}, ${SIDE_RAIL}`;
 /** The arrow that opens and closes a row (on some the whole row does, and the arrow only shows it), and the class of an open one. */
@@ -40,6 +40,12 @@ function goToRow(row, step) {
  * @param {boolean} open
  */
 function fold(row, open) {
+  // An item of the user's own groups (js/owngrouprows.js): its name is what opens it, and says whether it is.
+  if (row.dataset?.ownFold !== undefined) {
+    if (row.matches(SHOWN) === open) return false;
+    row.click();
+    return true;
+  }
   const started = /** @type {HTMLElement | null} */ (row.querySelector(STARTED_FOLD));
   const arrow = started ?? /** @type {HTMLElement | null} */ (row.querySelector(FOLD));
   const isOpen = started ? started.matches(SHOWN) : row.classList.contains(OPEN);
@@ -76,7 +82,7 @@ function leaveButton(target, row) {
  */
 export function sidebarKey(e, leave) {
   const target = /** @type {HTMLElement} */ (e.target);
-  if (e.ctrlKey || e.altKey || e.shiftKey || e.metaKey || target.closest('input')) return false;
+  if (e.ctrlKey || e.altKey || e.shiftKey || e.metaKey || target.closest('input, textarea')) return false;
   if (e.key === 'Escape') {
     leave();
     return true;

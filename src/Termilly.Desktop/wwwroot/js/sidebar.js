@@ -59,6 +59,7 @@ import { toolRowsHtml, onToolClick, onToolMenu, TOOL_ROW } from './workspacetool
 import { leaveTools } from './workspacetools.js';
 import { frontTool, toolsOf } from './workspacetoolrules.js';
 import { groupsHtml, onGroupClick, onGroupMenu } from './sidebargroups.js';
+import { keepingTyped, wireOwnGroups } from './owngroupclicks.js';
 import { onWindowClick, toolsUnderTerminals } from './sidebarwindows.js';
 import { GO } from './sidebargrouprows.js';
 import { wireGroupDrag } from './sidebargroupdrag.js';
@@ -260,7 +261,7 @@ export function render() {
   if (list.contains(document.activeElement) && document.activeElement?.classList.contains(RENAME_INPUT_CLASS)) return;
   document.body.classList.toggle(NO_WORKSPACES, !state.workspaces.length);
   // Patched, not replaced: the row under the pointer keeps its hover while spinners elsewhere redraw the list.
-  keepingFocus(list, () => patchHtml(list, listHtml()));
+  keepingTyped(list, () => keepingFocus(list, () => patchHtml(list, listHtml())));
   renderRail();
   renderCrumb();
   fitRows(list);
@@ -511,6 +512,7 @@ function onTabClick(e) {
 
 for (const rows of [list, flyout]) fullNamesInRows(rows, `.tab-row:is([data-tab], [${TOOL_ROW}], [${GO.tab}], [data-pc-terminal])`, ROW_NAME);
 
+wireOwnGroups(list);
 list.addEventListener('click', e => {
   if (onPullClick(e) || onWindowClick(e) || onToolClick(e) || onSliderClick(e) || onNewWorkspaceDraftClick(e)) return;
   if (targetOf(e).closest('[data-machine]')) {
@@ -558,7 +560,7 @@ list.addEventListener('dblclick', e => {
 });
 list.addEventListener('contextmenu', e => {
   // A name being edited in its row gets the text menu (js/browsermenu.js), not the row's.
-  if (targetOf(e).closest('input')) return;
+  if (targetOf(e).closest('input, textarea')) return;
   e.preventDefault();
   if (onToolMenu(e) || onRunMenu(e) || onGroupMenu(e) || onSliderMenu(e)) return;
   // Anywhere on a slider's row is its name's.

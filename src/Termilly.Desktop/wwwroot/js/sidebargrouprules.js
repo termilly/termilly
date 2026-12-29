@@ -3,6 +3,7 @@
 // which are folded, which list their rows by workspace. Rules only: their rows are js/sidebargrouprows.js, the list and the menu js/sidebargroups.js.
 
 import { movedBefore } from './listorder.js';
+import { isOwnId } from './owngrouprules.js';
 
 /** The groups, by what they list. */
 export const GROUP = Object.freeze({
@@ -30,11 +31,12 @@ export const DEFAULT_GROUPS = Object.freeze({ shown: [GROUP.waiting, GROUP.runs,
 
 /**
  * Every group once, in the order given: groups that no longer exist left out, any it misses (one new since) at the end.
+ * The user's own groups in it (js/owngroups.js) stay.
  * @param {unknown} order
  * @returns {string[]}
  */
 function cleanedOrder(order) {
-  const kept = Array.isArray(order) ? GROUP_ORDER.filter(id => order.includes(id)).sort((a, b) => order.indexOf(a) - order.indexOf(b)) : [];
+  const kept = Array.isArray(order) ? [...new Set(order)].filter(id => GROUP_ORDER.includes(id) || isOwnId(id)) : [];
   return [...kept, ...GROUP_ORDER.filter(id => !kept.includes(id))];
 }
 
@@ -44,12 +46,15 @@ const known = (ids, order) => cleanedOrder(order).filter(id => Array.isArray(ids
 /**
  * A saved choice, with groups that no longer exist left out.
  * @param {unknown} saved
+ * @param {readonly string[]} [own] the user's own groups there are; one the order misses goes last
  * @returns {SidebarGroups}
  */
-export function cleanedGroups(saved) {
-  if (!saved || typeof saved !== 'object') return { ...DEFAULT_GROUPS, shown: [...DEFAULT_GROUPS.shown], folded: [], order: [...GROUP_ORDER], byWorkspace: [] };
-  const { shown, folded, hideEmpty, order, byWorkspace } = /** @type {Partial<SidebarGroups>} */ (saved);
-  return { shown: known(shown, order), folded: known(folded, order), hideEmpty: hideEmpty !== false, order: cleanedOrder(order), byWorkspace: known(byWorkspace, order) };
+export function cleanedGroups(saved, own = []) {
+  if (!saved || typeof saved !== 'object') return { ...DEFAULT_GROUPS, shown: [...DEFAULT_GROUPS.shown], folded: [], order: [...GROUP_ORDER, ...own], byWorkspace: [] };
+  const { shown, folded, hideEmpty, order: savedOrder, byWorkspace } = /** @type {Partial<SidebarGroups>} */ (saved);
+  const there = cleanedOrder(savedOrder).filter(id => !isOwnId(id) || own.includes(id));
+  const order = [...there, ...own.filter(id => !there.includes(id))];
+  return { shown: known(shown, order), folded: known(folded, order), hideEmpty: hideEmpty !== false, order, byWorkspace: known(byWorkspace, order) };
 }
 
 /** @param {SidebarGroups} groups @param {string[]} ids @param {string} id */
@@ -82,13 +87,16 @@ export const withAllFolded = groups => ({ ...groups, folded: allFolded(groups) ?
 /** Group by workspace in a group's menu: its rows stand under their workspaces' names, or no longer. @param {SidebarGroups} groups @param {string} id @returns {SidebarGroups} */
 export const withByWorkspace = (groups, id) => ({ ...groups, byWorkspace: toggled(groups, groups.byWorkspace, id) });
 
+/** The shown groups whose rows have workspaces: the user's own have none. @param {SidebarGroups} groups */
+const placed = groups => groups.shown.filter(id => !isOwnId(id));
+
 /** Whether every shown group is grouped by workspace (Group all by workspace is ticked). @param {SidebarGroups} groups */
-export const allByWorkspace = groups => groups.shown.length > 0 && groups.shown.every(id => groups.byWorkspace.includes(id));
+export const allByWorkspace = groups => placed(groups).length > 0 && placed(groups).every(id => groups.byWorkspace.includes(id));
 
 /** Group all by workspace: every shown group; with all of them so, none. One that doesn't show stays as it is. @param {SidebarGroups} groups @returns {SidebarGroups} */
 export function withAllByWorkspace(groups) {
   const others = groups.byWorkspace.filter(id => !groups.shown.includes(id));
-  return { ...groups, byWorkspace: known(allByWorkspace(groups) ? others : [...others, ...groups.shown], groups.order) };
+  return { ...groups, byWorkspace: known(allByWorkspace(groups) ? others : [...others, ...placed(groups)], groups.order) };
 }
 
 /**
@@ -111,10 +119,11 @@ export function sectionsOf(rows) {
 }
 
 /**
- * The groups to draw, in order, each with how many rows it has and whether they show.
+ * The groups to draw, in order, each with how many rows it has and whether they show. The user's own show empty too, as
+ * they're filled there.
  * @param {SidebarGroups} groups
  * @param {(id: string) => number} count
  */
 export const groupsToDraw = (groups, count) => known(groups.shown, groups.order)
   .map(id => ({ id, count: count(id), open: !groups.folded.includes(id) }))
-  .filter(g => g.count > 0 || !groups.hideEmpty);
+  .filter(g => g.count > 0 || !groups.hideEmpty || isOwnId(g.id));

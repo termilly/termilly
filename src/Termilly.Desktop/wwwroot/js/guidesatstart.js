@@ -6,6 +6,8 @@ import { state } from './store.js';
 import { addApiMethods } from './api.js';
 import { firstGuides } from './guides.js';
 import { guidesText } from './guiderules.js';
+import { ownGroups } from './owngroups.js';
+import { groupsGuide } from './owngrouprules.js';
 
 /**
  * Whether a session is the one Termilly started on a prompt of its own in this terminal (a To do task's, a schedule's):
@@ -30,6 +32,13 @@ function isBriefed(tab, session) {
 const getsGuides = (tab, session) => !isBriefed(tab, session) && !tab.virtual && !tab.worker && !tab.team;
 
 /**
+ * What the user wants in their own sidebar groups, for an agent they talk to: one Termilly started on a To do task or a
+ * schedule too. A worker and a team's member report to who started them.
+ * @param {Tab} tab
+ */
+const groupsText = tab => (tab.virtual || tab.worker || tab.team ? '' : groupsGuide(ownGroups()));
+
+/**
  * The text a terminal's agent starts with; empty for none.
  * @param {{ pane?: string, session?: string | null }} asked
  */
@@ -37,7 +46,8 @@ async function guidesAtStart({ pane, session = null }) {
   const tab = state.tabs.get(pane ?? '');
   // The window is still bringing its terminals back: the host asks again at the next prompt.
   if (!tab) throw new Error('There’s no such terminal yet.');
-  return { text: getsGuides(tab, session) ? guidesText(await firstGuides(tab)) : '' };
+  const guides = getsGuides(tab, session) ? await firstGuides(tab) : [];
+  return { text: guidesText([...guides, groupsText(tab)]) };
 }
 
 addApiMethods({ guides: guidesAtStart });
