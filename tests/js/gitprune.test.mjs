@@ -54,3 +54,18 @@ test('on a server, where no backup is kept, it doesn\'t promise Undo', () => {
   assert.equal(pruneSub('origin/main', false), 'Compared with origin/main. Deleted branches stay in Local history for 30 days, and Undo puts them back.');
   assert.equal(pruneSub('origin/main', true), 'Compared with origin/main. On a server, deleted branches can\'t be put back.');
 });
+
+test('its button stands beside the search in Branches only, and not for a server', async () => {
+  const { gw, ui, GIT_TAB } = await import('../../src/Termilly.Desktop/wwwroot/js/gitwindowstate.js');
+  const { els } = await import('../../src/Termilly.Desktop/wwwroot/js/gitwindowparts.js');
+  await import('../../src/Termilly.Desktop/wwwroot/js/gitwindow.js');
+  const shown = (/** @type {string} */ tab, /** @type {string | null} */ server = null) => {
+    Object.assign(gw, { tab, server });
+    ui.renderTabs();
+    return [!els.historyScopeEl.hidden, !els.pruneEl.hidden, !els.historyBarEl.hidden];
+  };
+  assert.deepEqual(shown(GIT_TAB.changes), [false, false, false]);
+  assert.deepEqual(shown(GIT_TAB.history), [true, false, false]);
+  assert.deepEqual(shown(GIT_TAB.branches), [false, true, false]);
+  assert.deepEqual(shown(GIT_TAB.branches, 'ssh-1'), [false, false, false]);
+});

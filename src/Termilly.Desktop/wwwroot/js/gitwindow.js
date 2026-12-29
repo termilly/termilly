@@ -62,8 +62,6 @@ export { GIT_BUTTON_ID } from './gitwindowparts.js';
 /** @typedef {import('./gitwindowstate.js').ShownChange} ShownChange */
 /** @typedef {import('./workspacetooltypes.js').WorkspaceTool} WorkspaceTool */
 
-/** The Branches tab's bar: tidying branches up. */
-const PRUNE_BUTTON = '<button class="btn small" data-prune title="Delete branches whose work is done, with Undo">Clean up branches</button>';
 /** On History's choice of commits while it lists every branch's (css/gitlook.css). */
 const ALL_BRANCHES = 'all-branches';
 /** How long after a command ends (or the window comes back) the working tree is read again. */
@@ -72,7 +70,7 @@ const REFRESH_DELAY = 600;
 const LIST_LABEL = Object.freeze({ agent: 'Files Claude changed', changes: 'Changed files', history: 'Commits', branches: 'Branches', local: 'Local history', issues: 'Issues', pulls: 'Pull requests' });
 /** The tabs whose lists come from GitHub: their search box and their bar are the list's own. @param {string} tab */
 const fromGitHub = tab => tab === GIT_TAB.issues || tab === GIT_TAB.pulls;
-const { box, repoEl, searchEl, listEl, rightEl, actionsEl, issueBarEl, issuePagerEl, historyBarEl, historyScopeEl, commitBoxEl } = els;
+const { box, repoEl, searchEl, listEl, rightEl, actionsEl, issueBarEl, issuePagerEl, historyBarEl, historyScopeEl, pruneEl, commitBoxEl } = els;
 
 /**
  * Asks, beside git and without holding it up, whether the repository is on GitHub (once a window opening) and
@@ -467,14 +465,15 @@ function renderTabs() {
   showMergeBar();
 }
 
-/** History's choice of commits beside the search, and under it the path it's of; or Branches' Clean up (its backups are kept on this computer only). */
+/** Beside the search: History's choice of commits, or Branches' Clean up (its backups are kept on this computer only). Under it, the path History is of. */
 function showHistoryTools() {
   const { tab } = gw, { label, all } = historyScope();
   historyScopeEl.hidden = tab !== GIT_TAB.history;
   historyScopeEl.classList.toggle(ALL_BRANCHES, all);
   historyScopeEl.title = label;
   historyScopeEl.setAttribute('aria-label', `Commits of: ${label}`);
-  const bar = searching() ? '' : tab === GIT_TAB.history ? historyBarHtml() : tab === GIT_TAB.branches && !gw.server ? PRUNE_BUTTON : '';
+  pruneEl.hidden = tab !== GIT_TAB.branches || !!gw.server;
+  const bar = tab === GIT_TAB.history && !searching() ? historyBarHtml() : '';
   historyBarEl.innerHTML = bar;
   historyBarEl.hidden = !bar;
 }
