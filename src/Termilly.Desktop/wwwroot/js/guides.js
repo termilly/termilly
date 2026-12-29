@@ -73,12 +73,12 @@ export async function guidesFor(folder, kinds) {
  * branch, and the branch it was made from).
  * @param {readonly string[]} kinds
  * @param {string | null | undefined} folder
- * @param {{ path: string, branch: string, base?: string | null, unnamed?: boolean } | null | undefined} wt
+ * @param {{ path: string, branch: string, base?: string | null, unnamed?: boolean, firstWords?: boolean } | null | undefined} wt
  * @returns {Promise<string[]>}
  */
 export async function agentGuides(kinds, folder, wt) {
   const texts = await guidesFor(folder, wt ? [...kinds, GUIDE.worktree] : kinds);
-  return wt ? [...texts, worktreeLine({ folder: wt.path, branch: wt.branch, base: wt.base ?? null, unnamed: wt.unnamed })] : texts;
+  return wt ? [...texts, worktreeLine({ folder: wt.path, branch: wt.branch, base: wt.base ?? null, unnamed: wt.unnamed || wt.firstWords })] : texts;
 }
 
 /**

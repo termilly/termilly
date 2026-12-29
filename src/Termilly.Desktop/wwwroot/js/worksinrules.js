@@ -133,11 +133,28 @@ export const atLimit = (inUse, limit) => limit > 0 && inUse >= limit;
  * @param {string | null} [names] how Settings name branches
  */
 export function branchOf(prompt, names) {
-  const line = prompt.trim().split(/\r?\n/)[0] ?? '';
-  // Letters with marks lose them (š is s), the rest that isn't a letter or a digit parts words.
-  const words = line.normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).slice(0, BRANCH_WORDS);
-  while (words.length > 1 && words.join('-').length > BRANCH_LENGTH) words.pop();
-  return usable(names).replace(TASK, words.join('-').slice(0, BRANCH_LENGTH) || NO_WORDS);
+  return named(plainWords(prompt.trim().split(/\r?\n/)[0] ?? '').slice(0, BRANCH_WORDS), names);
+}
+
+/**
+ * The branch called as the terminal is: the whole name its agent gave the task (js/taskname.js keeps those short), in
+ * plain letters; null when it has none to name a branch by.
+ * @param {string} name
+ * @param {string | null} [names] how Settings name branches
+ */
+export function branchOfTask(name, names) {
+  const words = plainWords(name);
+  return words.length ? named(words, names) : null;
+}
+
+/** A text's words in plain letters: letters with marks lose them (š is s), what isn't a letter or a digit parts words. @param {string} text */
+const plainWords = text => text.normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+
+/** The branch with these words where Settings' name has {task}. @param {string[]} words @param {string | null | undefined} names */
+function named(words, names) {
+  const kept = [...words];
+  while (kept.length > 1 && kept.join('-').length > BRANCH_LENGTH) kept.pop();
+  return usable(names).replace(TASK, kept.join('-').slice(0, BRANCH_LENGTH) || NO_WORDS);
 }
 
 /** What git and the host say of a branch or folder that's there already: the next name is tried. */

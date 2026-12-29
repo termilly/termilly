@@ -7,7 +7,7 @@ import { sentToHost } from './domstub.mjs';
 
 const js = '../../src/Termilly.Desktop/wwwroot/js';
 const { state, tabTitle, nameToKeep, saveNow } = await import(`${js}/store.js`);
-const { shortName, firstWords, taskNameReport, taskNameItems, agentTaskName } = await import(`${js}/taskname.js`);
+const { shortName, firstWords, taskNameReport, taskNameItems, agentTaskName, agentNamedTask } = await import(`${js}/taskname.js`);
 const { PAGE, HOST } = await import(`${js}/protocol.js`);
 const { receiveFromHost } = await import(`${js}/host.js`);
 const { programReported } = await import(`${js}/agentstatus.js`);
@@ -355,4 +355,12 @@ test('a resume called off before its command went, or given up, leaves no sessio
   cancelResume(tab);
   assert.equal(tab.resumingSession, null);
   assert.equal(tabTitle(tab), 'PowerShell');
+});
+
+test('a wait for the agent’s name ends with the one an agent that names its sessions itself gives', async () => {
+  const tab = agentTab(AGENT_KIND.opencode);
+  prompted(tab, 's1', 'put the icon as an overlay');
+  const waiting = agentTaskName(tab, 1000);
+  agentNamedTask(tab, 'Icon overlay');
+  assert.equal(await waiting, 'Icon overlay');
 });

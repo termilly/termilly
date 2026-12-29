@@ -219,13 +219,20 @@ internal sealed partial class Worktrees(LocalGit git)
         }
     }
 
-    /// <summary>Gives a worktree's branch another name (its folder keeps the one it has), and says the name git got.</summary>
+    /// <summary>
+    /// Gives a worktree's branch another name (its folder keeps the one it has), and says the name git got. One pushed
+    /// already keeps its name: origin, and a pull request there, know it by that.
+    /// </summary>
     public string Rename(string repo, string branch, string typed)
     {
         var name = BranchName(typed);
         if (name.Length == 0)
         {
             throw new IOException("That isn't a usable branch name.");
+        }
+        if (git.Result(repo, GitCommands.RevParse, GitCommands.Verify, GitCommands.QuietLong, $"{GitCommands.Refs.RemotesPrefix}{GitCommands.Origin}/{branch}").Succeeded)
+        {
+            throw new IOException("The branch was pushed, so it keeps its name.");
         }
         git.Text(repo, GitCommands.Branch, MoveBranch, GitCommands.Options.EndOfOptions, branch, name);
         return name;

@@ -185,7 +185,7 @@ async function moveToWorktree(tab, prompt, type, copied) {
   if (end === SETUP_END.closed) return true;
   // A profile that starts this agent itself (Claude Code's) does so there too; else the agent's own command is typed.
   const next = markWorktree(newTab({ wsId: tab.wsId, profile: tab.profile, cwd: made.path, command: startsWith(tab.profile, agent) }), made);
-  if (base && next.worktree) next.worktree.base = base;
+  if (next.worktree) Object.assign(next.worktree, { firstWords: true }, base ? { base } : {});
   // The one it replaces had nothing in it: no entry in the closed terminals' history.
   tab.noHistory = true;
   closeTab(tab);

@@ -19,6 +19,10 @@ const { sendToNewAgent, mergesToTell, toldMerges, isStartingOn } = await import(
 const { startsInWorktree } = await import(`${js}worksin.js`);
 const { withSentPrompts, wireSentPrompts } = await import(`${js}sentlines.js`);
 const { KNOWS } = await import(`${js}nextpromptrules.js`);
+const { taskNameReport } = await import(`${js}taskname.js`);
+const { nameWorktree } = await import(`${js}worktreeopen.js`);
+const { HOOK_EVENT } = await import(`${js}constants.js`);
+const { PAGE, HOST } = await import(`${js}protocol.js`);
 
 const SESSION = '11112222-aaaa-bbbb-cccc-333344445555';
 const settled = () => new Promise(resolve => setImmediate(() => setImmediate(resolve)));
@@ -305,4 +309,108 @@ test('the button counts the files that go along, and the menu leaves them out', 
   receiveFromHost({ type: 'git:status', states: [{ folder: '/app', state: { root: '/app', branch: 'main', changed: 0 } }] });
   openNextMenu(lead, button, () => {});
   assert.ok(!menuShape().some((/** @type {string} */ row) => row.includes('uncommitted')), 'nothing to copy');
+});
+
+// ---- The branch is called as the terminal ----
+
+/** The new agent reports its first prompt, as main.js passes it on. @param {any} next */
+function firstPrompt(next, prompt = 'instead of having worktree icon on the right, put it as a overlay icon') {
+  state.settings.agents.nameByTask = true;
+  Object.assign(next, { interactive: 'claude', agent: { source: 'hooks', state: 'working', kind: 'claude', session: 'child-session-1', at: 2 } });
+  const report = { event: HOOK_EVENT.userPromptSubmit, prompt };
+  taskNameReport(next, report);
+  return nameWorktree(next, report);
+}
+/** Its agent gives the task a name. @param {any} next @param {string} name */
+const nameIt = (next, name) => receiveFromHost({ type: HOST.tasknameNamed, id: next.id, session: 'child-session-1', name, request: sentToHost.filter(m => m.type === PAGE.tasknameAsk).at(-1)?.request });
+const renames = () => sentToHost.filter(m => m.type === PAGE.worktreeRename).map(m => [m.branch, m.to]);
+/** Git takes every new name but these. @param {string[]} taken */
+const gitRenames = (...taken) => hostAnswers({
+  'worktree:create': m => ({ type: 'answer', ...makes(m) }),
+  'worktree:rename': m => ({ type: 'answer', ...(taken.includes(m.to) ? { ok: false, message: 'a branch already exists' } : { ok: true, name: m.to, message: '' }) }),
+});
+
+test('a sent prompt’s branch takes the name its agent gives the task, as its line shows both', async () => {
+  gitRenames();
+  await sendAway('instead of having worktree icon on the right, put it as a overlay icon');
+  const next = child();
+  assert.equal(next.worktree.branch, 'agent/instead-of-having-worktree-icon');
+  const { path } = next.worktree;
+  const named = firstPrompt(next);
+  nameIt(next, 'Worktree icon overlay placement');
+  await named;
+  assert.equal(next.worktree.branch, 'agent/worktree-icon-overlay-placement');
+  assert.equal(next.worktree.path, path, 'its folder stays: the agent is in it');
+  assert.deepEqual([lead.sentPrompts[0].name, lead.sentPrompts[0].branch], ['Worktree icon overlay placement', 'agent/worktree-icon-overlay-placement']);
+  await firstPrompt(next, 'and the tooltip');
+  assert.equal(renames().length, 1, 'later prompts leave the branch');
+});
+
+test('a name that is taken gets a number, and what was made from the branch follows it', async () => {
+  gitRenames('agent/icon-overlay');
+  await sendAway('put the icon as an overlay');
+  const next = child();
+  const before = next.worktree.branch;
+  const made = { id: 'made', wsId: 'w1', tags: [], worktree: { repo: '/app', path: '/made', branch: 'agent/other', base: before }, startedFrom: { parent: next.id, name: '', branch: before, at: 1, knows: KNOWS.prompt } };
+  state.tabs.set('made', /** @type {any} */ (made));
+  const named = firstPrompt(next);
+  nameIt(next, 'Icon overlay');
+  await named;
+  assert.equal(next.worktree.branch, 'agent/icon-overlay-2');
+  assert.deepEqual([made.worktree.base, made.startedFrom.branch], ['agent/icon-overlay-2', 'agent/icon-overlay-2']);
+});
+
+test('a sent prompt’s branch keeps the prompt’s words when its agent gives no name', async () => {
+  gitRenames();
+  await sendAway('put the icon as an overlay');
+  const next = child();
+  const named = firstPrompt(next);
+  mock.timers.tick(200_000);
+  await named;
+  assert.deepEqual([next.worktree.branch, renames()], ['agent/put-the-icon-as-an', []]);
+});
+
+test('a branch made before its prompt gets the prompt’s words when the name is slow, then the name', async () => {
+  gitRenames();
+  await sendAway('put the icon as an overlay');
+  const next = child();
+  next.worktree = { repo: '/app', path: '/t1', branch: 'agent/task-1', unnamed: true };
+  const named = firstPrompt(next, 'put the icon as an overlay');
+  mock.timers.tick(31_000);
+  await settled();
+  assert.equal(next.worktree.branch, 'agent/put-the-icon-as-an');
+  nameIt(next, 'Icon overlay');
+  await named;
+  assert.equal(next.worktree.branch, 'agent/icon-overlay');
+});
+
+test('a branch stays as it is once its terminal is closed or its work merged', async () => {
+  gitRenames();
+  await sendAway('put the icon as an overlay');
+  const next = child();
+  const merged = firstPrompt(next);
+  next.worktree.merged = { commit: 'c1', base: 'main', commits: 1 };
+  nameIt(next, 'Icon overlay');
+  await merged;
+  Object.assign(next.worktree, { merged: null, unnamed: true });
+  const closed = firstPrompt(next);
+  state.tabs.delete(next.id);
+  emit(EVENTS.tabClosed, next);
+  await closed;
+  assert.deepEqual(renames(), []);
+});
+
+test('a worktree made from a branch that is named meanwhile starts from its new name', async () => {
+  lead.worktree = { repo: '/repo', path: '/app', branch: 'agent/one' };
+  receiveFromHost({ type: 'git:status', states: [{ folder: '/app', state: { root: '/app', branch: 'agent/one', changed: 0, worktree: true } }] });
+  state.settings.agents.setupCommands = { '/app': 'npm ci' };
+  const { setupCommand } = await import(`${js}worktreesetup.js`);
+  const { worktreeBeside } = await import(`${js}sentprompts.js`);
+  hostAnswers({
+    'worktree:create': m => ({ type: 'answer', ...makes(m) }),
+    'worktree:setup': () => { lead.worktree.branch = 'agent/gift-cards'; return { type: 'answer', ok: true, exitCode: 0, message: '' }; },
+  });
+  assert.equal(setupCommand('/app'), 'npm ci');
+  const { place } = await worktreeBeside(lead, 'Add gift cards', false);
+  assert.equal(place?.base, 'agent/gift-cards');
 });
