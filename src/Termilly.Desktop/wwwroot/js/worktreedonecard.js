@@ -7,7 +7,7 @@ import { escapeHtml, ICONS } from './ui.js';
 import { thousands } from './util.js';
 import { CHEVRON_DOWN } from './popups.js';
 import { plainWordsHtml } from './markdown.js';
-import { DONE, summary, stateWord, labelOf, behindLine, count, placeOf, DO } from './worktreedonerules.js';
+import { DONE, summary, stateWord, labelOf, behindLine, count, placeOf, DO, ALWAYS_UPDATE } from './worktreedonerules.js';
 import { ROUTE, KIND_WORD, rowOf, buttonOf, closeButtonOf, foldFiles, filesByFolder } from './worktreeroutes.js';
 
 /** @typedef {import('./worktreedonerules.js').Work} Work */
@@ -28,6 +28,8 @@ export const CARD = Object.freeze({
   file: 'data-done-file',
   /** The filter of the open list. */
   filter: 'data-done-filter',
+  /** The checkbox that has every merge update the branch first. */
+  always: 'data-done-always',
   /** The open list by folder, drawn again as the filter changes. */
   list: 'cv-done-list',
 });
@@ -43,8 +45,8 @@ export const PICK = Object.freeze({ into: 'into', kind: 'kind', reviewer: 'revie
 /**
  * What the card is drawn from. route: the way picked; filesOpen: the files show, with the filter and the folders
  * folded; summary: what a child terminal did, in its parent's chat; into, kind: the merge's target and kind; behind: how far the base moved on, for Update the branch; reviewer:
- * the reviewer picked, in words; id: the card's own, as one terminal's may be in two chats; asksUpdate: Merge was pressed and the base has moved on, so it asks what to do first.
- * @typedef {{ id?: string, state: string, work: Work, branch: string, agent: string, acting: boolean, warn: string, behind?: string, failed?: string | null, inTheWay?: InTheWay | null, asksUpdate?: boolean,
+ * the reviewer picked, in words; id: the card's own, as one terminal's may be in two chats; asksUpdate: Merge was pressed and the base has moved on, so it asks what to do first; alwaysUpdate: it won't ask next time.
+ * @typedef {{ id?: string, state: string, work: Work, branch: string, agent: string, acting: boolean, warn: string, behind?: string, failed?: string | null, inTheWay?: InTheWay | null, asksUpdate?: boolean, alwaysUpdate?: boolean,
  *   routes: string[], route: string, summary?: string, filesOpen: boolean, filter: string, folded: Set<string>, into: string, kind: string, reviewer: string }} CardView
  */
 
@@ -63,10 +65,12 @@ const wayHtml = (action, button, title, small, off) => `<div class="cv-stop-way"
  * Merge was pressed and the base has commits the branch doesn't: brought in first (Merge is pressed again after), or merged as it is.
  * @param {Work} work
  * @param {boolean} off
+ * @param {boolean} always the setting's checkbox is ticked
  */
-const asksUpdateHtml = (work, off) => `<div class="cv-stop" role="alert"><div class="cv-stop-title">${escapeHtml(behindLine(work))}</div>`
+const asksUpdateHtml = (work, off, always) => `<div class="cv-stop" role="alert"><div class="cv-stop-title">${escapeHtml(behindLine(work))}</div>`
   + wayHtml(CARD_DO.updateFirst, 'Update', 'Update the branch first', 'The new commits come into it. Nothing is merged yet.', off)
-  + `${wayHtml(CARD_DO.mergeAsIs, 'Merge', 'Merge without updating', 'The branch stays as the agent left it.', off)}</div>`;
+  + `${wayHtml(CARD_DO.mergeAsIs, 'Merge', 'Merge without updating', 'The branch stays as the agent left it.', off)}`
+  + `<label class="cv-stop-way cv-stop-always"><input type="checkbox" ${CARD.always}${always ? ' checked' : ''}> ${ALWAYS_UPDATE}</label></div>`;
 
 /**
  * A merge refused over uncommitted files in the repository's folder: why, the files, and each way on with its button.
@@ -230,7 +234,7 @@ export function askingHtml(v) {
   // A merge that would conflict: Resolve in Git starts it in the worktree, for the Git window's resolver.
   const resolve = v.state === DONE.conflicts ? link(DO.resolve) : '';
   const warn = v.warn ? `<div class="cv-done-warn"><span>${escapeHtml(v.warn)}</span>${resolve}</div>` : '';
-  const asks = v.asksUpdate ? asksUpdateHtml(v.work, v.acting) : '';
+  const asks = v.asksUpdate ? asksUpdateHtml(v.work, v.acting, !!v.alwaysUpdate) : '';
   const behind = v.behind && !asks ? `<div class="cv-done-behind">${escapeHtml(v.behind)}${link(DO.updateBranch)}</div>` : '';
   const routes = v.routes.length ? `<div class="cv-done-ask">Where does the work go?</div><div class="cv-routes">${v.routes.map(r => routeHtml(v, r)).join('')}</div>` : '';
   return `<div class="cv-done ${v.state}">${top}${said}${filesHtml(v)}${warn}${behind}${routes}${asks}${failedHtml(v.failed, v.inTheWay, v.acting)}${buttonsHtml(v)}</div>`;

@@ -182,6 +182,9 @@ export const againSummary = (work, base) => `${count(work.commits, 'new commit')
  */
 export const behindLine = work => (work.behind ? `${work.base} has ${count(work.behind, 'new commit')}` : '');
 
+/** The card's checkbox and its setting (Settings › Agents › Worktrees) are called the same. */
+export const ALWAYS_UPDATE = 'Always update the branch first';
+
 /** What the agent is asked when a button asks it. */
 export const PROMPT = Object.freeze({
   commit: 'Commit the changes that are not committed yet.',

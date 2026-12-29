@@ -368,6 +368,8 @@ interface AgentSettings {
   afterMerge: string | null;
   /** How the done card merges a branch (SettingValues.MergeKind). */
   mergeKind: string;
+  /** A merge from the done card first brings its target's new commits into the branch, without asking (js/worktreedone.js mergeAsking). */
+  updateBeforeMerge: boolean;
   /** Whose chat a child terminal's done card is in (SettingValues.ChildCard). */
   childCard: string;
   /** Which way the done card picks first (SettingValues.FinishSuggest). */

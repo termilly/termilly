@@ -74,6 +74,8 @@
 .cv-stop-title { color: var(--attention); }
 .cv-stop-why { color: var(--muted); overflow-wrap: anywhere; user-select: text; }
 .cv-stop-way { display: flex; align-items: center; gap: 9px; padding-top: 6px; border-top: 1px solid var(--border); }
+.cv-stop-always { color: var(--muted); cursor: pointer; }
+.cv-stop-always input { flex: none; margin: 0; accent-color: var(--accent); }
 
 /* What to clean up as a terminal in a worktree closes (js/worktreeclose.js). */
 .dialog-check.wt-part { align-items: flex-start; }

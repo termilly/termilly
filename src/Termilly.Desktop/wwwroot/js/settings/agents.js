@@ -9,6 +9,7 @@ import { SECTION } from './page.js';
 import { LOOK_PICK, AGENT_LINE_LABEL, AGENT_LINE_SETTING } from './sidebarlook.js';
 import { SETTING_VALUES } from '../constants.js';
 import { KIND_WORD } from '../worktreeroutes.js';
+import { ALWAYS_UPDATE } from '../worktreedonerules.js';
 import { CHILD_CARD_CHOICES } from '../childcardmenu.js';
 import { guidesHtml, refreshGuides, guidesClick, guidesInput } from './agentguides.js';
 
@@ -48,6 +49,8 @@ const finishRows = () => row('When an agent is done, suggest', 'The card picks t
     { keywords: 'agent worktree done card suggest merge pull request last' })
   + row('Merge kind', '', seg('agents.mergeKind', mergeKind.all.map(kind => [kind, KIND_WORD[kind]])),
     { keywords: 'agent worktree merge squash rebase kind' })
+  + row(ALWAYS_UPDATE, 'Merge brings in new commits from the branch it goes into, then merges.', toggle('agents.updateBeforeMerge'),
+    { keywords: 'agent worktree merge auto update automatically new commits behind git' })
   + row('After a merge', 'Keep working leaves the worktree for more rounds.',
     seg('agents.afterMerge', [[afterMerge.keep, 'Keep the worktree'], [afterMerge.remove, 'Remove it'], [afterMerge.removeBranch, 'Remove it and the branch']]),
     { keywords: 'agent worktree merge remove clean up delete branch done' })
