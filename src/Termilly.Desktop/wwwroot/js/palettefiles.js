@@ -4,7 +4,7 @@
 // it up from where the terminal works, as Ctrl+click does, so the list holds real files with their whole paths. Web
 // addresses count as they are. Each shows once, with the terminal that printed it last, and leads back there.
 
-import { resolvePath, openChange, openPathFrom } from './changes.js';
+import { resolvePath, openChange, openPathFrom, WEB_PAGE } from './changes.js';
 import { findLinks } from './pathlinks.js';
 import { focusedTab, focusTab } from './panes.js';
 import { findWebLinks } from './webaddress.js';
@@ -255,8 +255,8 @@ function showBeside(r) {
   const anyTab = !!here && !here.detached && !here.virtual && !isRemote(here) && !isRemote(r.tab);
   const tab = anyTab ? here : r.tab;
   if (!state.tabs.has(tab.id)) return openPathFrom({ id: tab.id, cwd: tab.cwd ?? null, wsCwd: null, remote: isRemote(tab) }, r.path);
-  // To its workspace, and out from behind Git or a Notepad page: the preview is drawn beside it.
-  focusTab(tab);
+  // To its workspace, and out from behind Git or a Notepad page: the preview is drawn beside it. A web page has none.
+  if (!WEB_PAGE.test(r.path)) focusTab(tab);
   openChange(tab, r.path);
 }
 

@@ -99,14 +99,16 @@ test('a closed terminal’s file opens on the workspace in front, and in the fil
   assert.deepEqual([previews(), sentToHost.filter(m => m.type === PAGE.openPath).map(m => m.path)], [[], [CODE]]);
 });
 
-test('a closed terminal’s file doesn’t open through a terminal of another machine', async () => {
+test('a closed terminal’s file doesn’t open through a terminal on another machine', async () => {
   /** @type {any} */ (state.tabs.get('a')).remoteCwd = '/home/me';
   await open(CODE, { id: 'gone', wsId: 'other', profile: 'pwsh', cwd: 'D:\\', tags: [] }, {});
   assert.deepEqual([previews(), sentToHost.filter(m => m.type === PAGE.openPath).map(m => m.path)], [[], [CODE]]);
 });
 
-test('a web page still opens in the browser', async () => {
+test('a web page still opens in the browser, and the user stays where they are', async () => {
+  addTool(front, { kind: TOOL.git });
+  front.toolFront = 'git';
   await open(PAGE_FILE, state.tabs.get('b'));
   assert.deepEqual(sentToHost.filter(m => m.type === PAGE.openPage).map(m => m.path), [PAGE_FILE]);
-  assert.deepEqual(previews(), []);
+  assert.deepEqual([previews(), front.toolFront], [[], 'git']);
 });
