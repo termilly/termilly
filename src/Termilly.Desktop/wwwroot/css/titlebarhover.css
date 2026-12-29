@@ -62,6 +62,7 @@ body[data-toolbar-style="icon"] .titlebar-icon { display: grid; }
 .logo-choice .logo { width: 14px; height: 14px; stroke: none; }
 .titlebar-icon.needs::after { content: ""; position: absolute; top: 2px; right: 2px; width: 6px; height: 6px; border-radius: 50%; background: var(--attention); }
 /* On whole pixels in the 29px bar, its left edge where the heading's was. */
+body[data-toolbar-style="icon"] .side-head { padding-left: 13px; }
 .side-head > .titlebar-icon { align-self: flex-start; margin: 2px 3px 0 -5px; }
 body[data-toolbar-style="icon"] .side-head > span { margin-right: auto; }
 .side-rail > .titlebar-icon { align-self: center; margin-top: 8px; }
