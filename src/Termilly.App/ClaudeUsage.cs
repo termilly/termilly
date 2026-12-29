@@ -444,6 +444,9 @@ internal static class GitBranch
     /// <summary>How much of a detached HEAD's hash is shown, as git's short hashes are.</summary>
     private const int ShortHash = 7;
 
+    /// <summary>What <see cref="Of"/> starts with on a detached HEAD; no branch can (its name has no space).</summary>
+    public const string DetachedMark = "detached @";
+
     /// <param name="ceiling">A folder the search doesn't go above (tests; like GIT_CEILING_DIRECTORIES).</param>
     public static string? Of(string? folder, string? ceiling = null)
     {
@@ -486,7 +489,7 @@ internal static class GitBranch
                 var text = File.ReadAllText(head).Trim();
                 const string Ref = "ref: refs/heads/";
                 return text.StartsWith(Ref, StringComparison.Ordinal) ? text[Ref.Length..]
-                    : text.Length >= ShortHash && text.All(Uri.IsHexDigit) ? $"detached @{text[..ShortHash]}"
+                    : text.Length >= ShortHash && text.All(Uri.IsHexDigit) ? DetachedMark + text[..ShortHash]
                     : null;
             }
         }

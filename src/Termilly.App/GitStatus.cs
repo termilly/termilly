@@ -8,9 +8,10 @@ namespace Termilly.Desktop;
 /// A repository's state for the status bars: branch, changed files, ahead and behind its upstream, last commit, and
 /// whether its folder is a linked worktree of another one (git worktree add). Changed counts them all, Untracked and
 /// Conflicted those of them that git doesn't know yet or couldn't merge; a folder it doesn't know counts once, in NewFolders.
+/// Pending: only the branch is known yet (<see cref="GitStatus.FirstLook"/>), nothing is counted.
 /// </summary>
 internal sealed record GitState(string Root, string? Branch, bool Detached, int Changed, int Ahead, int Behind, string? Upstream, string? LastCommit,
-    bool Worktree = false, int Untracked = 0, int NewFolders = 0, int Conflicted = 0);
+    bool Worktree = false, int Untracked = 0, int NewFolders = 0, int Conflicted = 0, bool Pending = false);
 
 /// <summary>A folder the sidebar shows and the repository it's in (null when it isn't in one).</summary>
 internal sealed record GitFolderState(string Folder, GitState? State);
@@ -24,6 +25,9 @@ internal sealed class GitStatus(LocalGit git)
 {
     /// <summary>The most folders the sidebar asks about at once.</summary>
     public const int MaxFolders = 40;
+
+    /// <summary>How many repositories git looks at at once: a slow one holds up no other, and the disk isn't flooded.</summary>
+    private const int AtOnce = 4;
 
     private static readonly TimeSpan Fresh = TimeSpan.FromSeconds(4);
     private static readonly string[] StatusCommand =
@@ -83,17 +87,35 @@ internal sealed class GitStatus(LocalGit git)
         return ForRoot(root, force);
     }
 
+    /// <summary>
+    /// The branches of the repositories not looked at before, read from their files: there at once, while git counts
+    /// their changes (<see cref="ForFolders"/>). A folder in no repository, or whose branch can't be read, is left out.
+    /// </summary>
+    public List<GitFolderState> FirstLook(IEnumerable<string> folders) =>
+        [.. WithRoots(folders).Where(f => f.Root is not null && !_cache.ContainsKey(f.Root))
+            .Select(f => new GitFolderState(f.Folder, BranchOnly(f.Root!))).Where(f => f.State is not null)];
+
+    private static GitState? BranchOnly(string root)
+    {
+        if (GitBranch.Of(root) is not { } branch)
+        {
+            return null;
+        }
+        var detached = branch.StartsWith(GitBranch.DetachedMark, StringComparison.Ordinal);
+        return new GitState(root, detached ? null : branch, detached, 0, 0, 0, null, null, IsWorktree(root), Pending: true);
+    }
+
+    private List<(string Folder, string? Root)> WithRoots(IEnumerable<string> folders) =>
+        [.. folders.Distinct(_cache.Comparer).Take(MaxFolders).Select(folder => (folder, RootOf(folder)))];
+
     // Even a forced refresh only needs one pair of git commands per worktree.
     public List<GitFolderState> ForFolders(IEnumerable<string> folders, bool force)
     {
-        var seen = new Dictionary<string, GitState?>(_cache.Comparer);
-        GitState? State(string folder)
-        {
-            if (RootOf(folder) is not { } root) { return null; }
-            return seen.TryGetValue(root, out var state) ? state : seen[root] = ForRoot(root, force);
-        }
-        return folders.Distinct(_cache.Comparer).Take(MaxFolders)
-            .Select(folder => new GitFolderState(folder, State(folder))).ToList();
+        var asked = WithRoots(folders);
+        var states = asked.Select(f => f.Root).OfType<string>().Distinct(_cache.Comparer)
+            .AsParallel().WithDegreeOfParallelism(AtOnce).Select(root => (root, State: ForRoot(root, force)))
+            .ToDictionary(r => r.root, r => r.State, _cache.Comparer);
+        return [.. asked.Select(f => new GitFolderState(f.Folder, f.Root is null ? null : states[f.Root]))];
     }
 
     private GitState? ForRoot(string root, bool force)
