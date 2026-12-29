@@ -165,6 +165,19 @@ internal static partial class SettingValues
         public static readonly IReadOnlyList<string> All = [Keep, Remove, RemoveBranch];
     }
 
+    /// <summary>
+    /// Whose chat the done card of a terminal started from another one is in: its parent's and its own, or one of them
+    /// (js/worktreeasks.js chatsOf).
+    /// </summary>
+    public static class ChildCard
+    {
+        public const string Both = "both";
+        public const string Parent = "parent";
+        public const string Child = "child";
+        public const string Default = Both;
+        public static readonly IReadOnlyList<string> All = [Both, Parent, Child];
+    }
+
     /// <summary>How the branch of an agent's worktree is named: Task is where the first prompt's words go (js/worksinrules.js).</summary>
     public static class AgentBranchNames
     {

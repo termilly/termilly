@@ -25,7 +25,8 @@ import { CARD, CARD_DO, PICK, topHtml, askingHtml, progressHtml, allFilesListHtm
 import { openRepository, merge, mergeSteps, undoMerge, updateBranch, resolveInGit, seeChanges, mergeTargets } from './worktreedoneacts.js';
 import { openRequest, REQUEST_RESULT } from './worktreerequest.js';
 import { askAfterLook, passedAsk } from './worktreeaskrules.js';
-import { chatOf, answerWork } from './worktreeasks.js';
+import { chatOf, chatsOf, showsChat, answerWork } from './worktreeasks.js';
+import { starterOf } from './focusviewrules.js';
 import { noteKey } from './inboxanswered.js';
 import { AGENT_STATE } from './constants.js';
 import { reviewOf, isReviewing, reviewHtml, reviewAct, startReview, openReviewPick, reviewerOf, pickLabel } from './worktreereview.js';
@@ -103,18 +104,19 @@ const knownOf = tab => {
 const has = tab => !!tab.worktree && !isRemote(tab) && !tab.team && !tab.worker?.toCard;
 
 /**
- * What draws a terminal's card again: the chat it is in.
+ * What draws a terminal's card again, in each chat it is in.
  * @param {Tab} tab
+ * @param {Tab} [but] a chat that is up to date
  * @returns {() => void}
  */
-const redrawOf = tab => redraws.get(chatOf(tab)) ?? (() => {});
+const redrawOf = (tab, but) => () => { for (const chat of chatsOf(tab)) if (chat !== but) redraws.get(chat)?.(); };
 
 /**
- * What types a prompt to the agent that did a terminal's work: as its chat box would, or for a worker straight into it.
+ * What types a prompt to the agent that did a terminal's work: as its chat box would, or straight into it for a worker, or one whose Chat never showed.
  * @param {Tab} tab
  * @returns {(text: string) => unknown}
  */
-const typerOf = tab => (tab.worker ? text => typeToAgent(tab, text) : typers.get(tab) ?? (() => {}));
+const typerOf = tab => ((!tab.worker && typers.get(tab)) || (text => typeToAgent(tab, text)));
 
 /** @param {Tab} tab */
 const stateNow = tab => {
@@ -320,23 +322,50 @@ const cardsOf = tab => [...state.tabs.values()].filter(t => has(t) && (t === tab
 const lookAtCards = tab => { for (const t of cardsOf(tab)) lookAtWork(t); };
 onStayedQuiet(lookAtCards);
 
-// A worker closed: its card leaves its starter's chat. A starter closed: its workers' cards come to their own chats.
+/** The terminals a terminal started, workers or not. @param {Tab} tab */
+const startedBy = tab => [...state.tabs.values()].filter(t => t !== tab && starterOf(t) === tab.id);
+
+// One closed: its card leaves its starter's chat. A starter closed: the cards of what it started come to their own chats.
 on(EVENTS.tabClosed, (/** @type {Tab} */ closed) => {
   stopWaiting(closed);
   const starter = closed.worker && state.tabs.get(closed.worker.parent);
-  if (closed.worker) redrawOf(closed)();
+  redraws.get(state.tabs.get(starterOf(closed) ?? '') ?? closed)?.();
   if (starter) lookAtWork(starter);
-  for (const t of state.tabs.values()) if (t.worker?.parent === closed.id) redrawOf(t)();
+  for (const t of startedBy(closed)) redrawOf(t)();
   lookAtCards(closed);
 });
 
-// An agent's last worker is over with, and nothing goes on: its own card needn't wait any more.
-on(EVENTS.workers, (/** @type {Tab} */ starter) => { if (has(starter) && !isHeld(starter)) lookAtWork(starter); });
+/** The terminals that showed the Chat when last seen. @type {WeakSet<Tab>} */
+const chatShown = new WeakSet();
+
+/**
+ * A terminal's Chat came or went: its card, and the cards of what it started, change chats. Both ends are drawn: the one
+ * a card left, and the one it came to.
+ * @param {Tab} tab
+ */
+function followChat(tab) {
+  const shows = showsChat(tab);
+  if (shows === chatShown.has(tab)) return;
+  if (shows) chatShown.add(tab);
+  else chatShown.delete(tab);
+  const moved = [tab, ...startedBy(tab)].filter(t => has(t) && !t.worker);
+  for (const chat of new Set(moved.flatMap(t => [t, ...chatsOf(t)]))) redraws.get(chat)?.();
+}
+on(EVENTS.tab, tab => { if (tab) followChat(tab); });
+
+// An agent's last worker is over with, and nothing goes on: its own card needn't wait any more. One just started holds
+// it, also in its parent's chat (its own is drawn by js/compact.js).
+on(EVENTS.workers, (/** @type {Tab} */ starter) => {
+  if (!has(starter)) return;
+  if (isHeld(starter)) redrawOf(starter, starter)();
+  else lookAtWork(starter);
+});
 
 // A turn ended: what its branch, and its workers', hold now. While the agent works, the card only says so; a card folded by Keep
 // working stays folded until a look finds something new on the branch.
 on(EVENTS.agent, tab => {
   const t = /** @type {Tab} */ (tab);
+  followChat(t);
   const cards = cardsOf(t);
   const ended = has(t) ? followTurn(t) : endOfTurn(t);
   if (isAgentWorking(t)) stopWaiting(t);
@@ -460,22 +489,33 @@ function restingHtml(tab, now, work) {
 
 /**
  * The done card of a terminal's worktree, in its own chat; nothing while its branch holds nothing. A worker's isn't
- * there while its starter is: it's in the starter's chat. Either way, a worker's shows once it reported.
+ * there while its starter is: it's in the starter's chat. Either way, a worker's shows once it reported. Another child's
+ * may be in its parent's chat instead (js/worktreeasks.js chatsOf).
  * @param {Tab} tab
  */
-export const doneHtml = tab => (chatOf(tab) === tab && !(tab.worker && isLive(tab.worker.state)) ? cardHtml(tab) : '');
+export const doneHtml = tab => (chatsOf(tab).includes(tab) && !(tab.worker && isLive(tab.worker.state)) ? cardHtml(tab) : '');
+
+/**
+ * The other terminals with a card in a chat, but for workers: those started from it, as Settings › Agents says. Each once
+ * nothing holds it: until then the line of its prompt says how it stands.
+ * @param {Tab} chat
+ * @returns {{ tab: Tab, html: string }[]}
+ */
+export const childCards = chat => startedBy(chat).filter(t => has(t) && !t.worker && !isHeld(t) && chatsOf(t).includes(chat))
+  .map(tab => ({ tab, html: cardHtml(tab, chat) })).filter(card => card.html);
 
 /**
  * A worker's done card, for its starter's chat: once it reported (and its branch was reviewed, if it is).
  * @param {Tab & { worker: WorkerInfo }} tab
  */
-export const workerDoneHtml = tab => (isLive(tab.worker.state) ? '' : cardHtml(tab));
+export const workerDoneHtml = tab => (isLive(tab.worker.state) ? '' : cardHtml(tab, chatOf(tab)));
 
 /**
  * The card itself.
  * @param {Tab} tab
+ * @param {Tab} [chat] the chat it's drawn in
  */
-function cardHtml(tab) {
+function cardHtml(tab, chat = tab) {
   if (!has(tab)) return '';
   const k = knownOf(tab);
   if (k.progress) return progressHtml(tab.worktree?.branch ?? '', k.work ? summary(k.work) : '', k.progress);
@@ -492,6 +532,7 @@ function cardHtml(tab) {
   const routes = work ? routesOf(now, work).filter(r => BUILT.has(r)) : [];
   if (!routes.length) return plainHtml(tab, now);
   return askingHtml({
+    id: `${chat.id}-${tab.id}`,
     state: now, work, branch: tab.worktree?.branch ?? '', agent: agentKind(runningAgent(tab) ?? '').short, acting: k.acting, failed: k.failed, inTheWay: k.inTheWay, warn: warning(now, work),
     behind: now === DONE.conflicts ? '' : behindLine(work), asksUpdate: k.asksUpdate && now !== DONE.conflicts && !!work.behind,
     routes, route: routeOf(tab, routes), allFiles: k.allFiles, filter: k.filter, folded: k.folded, into: k.into ?? work.base, kind: k.kind ?? state.settings.agents.mergeKind,
@@ -670,13 +711,13 @@ async function startRequest(tab, wt, doc, pushOnly) {
  * Does what a button of the card says.
  * @param {Tab} tab
  * @param {string} action
+ * @param {Tab} chat the chat it was pressed in: its dialogs open in that window
  */
-async function act(tab, action) {
+async function act(tab, action, chat) {
   const wt = tab.worktree;
   const k = knownOf(tab);
   if (!wt || k.acting || reviewAct(tab, action, text => typerOf(tab)(text))) return;
-  // A worker's card is in its starter's chat, while that is there: its dialogs open in that window.
-  const doc = chatOf(tab).view?.el.ownerDocument ?? document;
+  const doc = chat.view?.el.ownerDocument ?? document;
   if (action === CARD_DO.allFiles || action === CARD_DO.fewerFiles || action === UNFOLD) {
     if (action === UNFOLD) k.resting = false;
     else k.allFiles = action === CARD_DO.allFiles;
@@ -760,16 +801,18 @@ async function openPick(tab, pick, field) {
  * Draws Show all's list again, as its filter or a folder changed: only the list, so the filter keeps the keyboard.
  * @param {Tab} tab
  * @param {HTMLElement} el
+ * @param {Tab} chat the chat it changed in; another one with the card is drawn whole
  */
-function listChanged(tab, el) {
+function listChanged(tab, el, chat) {
   const k = knownOf(tab);
   // The list of this card, not of a worker's card in the same chat.
   const box = el.closest(`[${WORKER_CARD}]`);
   const list = [...el.querySelectorAll(`.${CARD.list}`)].find(l => l.closest(`[${WORKER_CARD}]`) === box);
   if (list && k.work) list.innerHTML = allFilesListHtml(k.work.files, k.filter, k.folded);
+  redrawOf(tab, chat)();
 }
 
-/** What holds a worker's card in its starter's chat, naming the worker (js/workercards.js). */
+/** What holds the card of a worker, or a child terminal, in its starter's chat, naming it (js/workercards.js). */
 export const WORKER_CARD = 'data-done-of';
 
 /**
@@ -787,26 +830,29 @@ function ownerOf(tab, el, target) {
 }
 
 /**
- * A click on a card: a field's menu, a folder of Show all's list, or a button.
+ * A click on a card: a field's menu, a file (in the Git window), a folder of Show all's list, or a button.
  * @param {Tab} owner
  * @param {HTMLElement} scope
  * @param {Element} target
+ * @param {Tab} chat
  */
-function clicked(owner, scope, target) {
+function clicked(owner, scope, target, chat) {
   const pick = /** @type {HTMLElement | null} */ (target.closest(`[${CARD.pick}]`));
   if (pick) return void openPick(owner, pick.getAttribute(CARD.pick) ?? '', pick);
+  const file = target.closest(`[${CARD.file}]`)?.getAttribute(CARD.file);
+  if (file && owner.worktree) return seeChanges(owner.worktree, knownOf(owner).work, file);
   const folder = target.closest(`[${CARD.folder}]`)?.getAttribute(CARD.folder);
   if (folder !== undefined && folder !== null) {
     const folded = knownOf(owner).folded;
     if (!folded.delete(folder)) folded.add(folder);
-    return void listChanged(owner, scope);
+    return void listChanged(owner, scope, chat);
   }
   const action = target.closest(`[${CARD.action}]`)?.getAttribute(CARD.action);
-  if (action) act(owner, action);
+  if (action) act(owner, action, chat);
 }
 
 /**
- * Wires the cards in a terminal's chat, its own and its workers', and looks at its worktree. A worker's own chat
+ * Wires the cards in a terminal's chat, its own and those of what it started, and looks at its worktree. A worker's own chat
  * draws its card only once its starter is gone.
  * @param {Tab} tab
  * @param {HTMLElement} el the chat
@@ -819,7 +865,7 @@ export function wireDone(tab, el, draw, type) {
   el.addEventListener('click', e => {
     const target = targetOf(e);
     const of = ownerOf(tab, el, target);
-    if (of) clicked(of.owner, of.scope, target);
+    if (of) clicked(of.owner, of.scope, target, tab);
   });
   el.addEventListener('change', e => {
     const target = /** @type {HTMLElement} */ (e.target);
@@ -828,7 +874,7 @@ export function wireDone(tab, el, draw, type) {
     const of = ownerOf(tab, el, target);
     if (!of) return;
     knownOf(of.owner).route = route;
-    draw();
+    redrawOf(of.owner)();
   });
   el.addEventListener('input', e => {
     const input = /** @type {HTMLInputElement} */ (e.target);
@@ -836,7 +882,7 @@ export function wireDone(tab, el, draw, type) {
     const of = ownerOf(tab, el, input);
     if (!of) return;
     knownOf(of.owner).filter = input.value;
-    listChanged(of.owner, of.scope);
+    listChanged(of.owner, of.scope, tab);
   });
   lookAtWork(tab);
 }

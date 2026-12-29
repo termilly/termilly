@@ -606,6 +606,8 @@ internal sealed record AgentSettings
     public string? AfterMerge { get; init; }
     /// <summary>How the done card merges a branch (SettingValues.MergeKind).</summary>
     public string MergeKind { get; init; } = SettingValues.MergeKind.Default;
+    /// <summary>Whose chat a child terminal's done card is in (SettingValues.ChildCard).</summary>
+    public string ChildCard { get; init; } = SettingValues.ChildCard.Default;
     /// <summary>Which way the done card picks first (SettingValues.FinishSuggest).</summary>
     public string FinishSuggest { get; init; } = SettingValues.FinishSuggest.Default;
     /// <summary>The way last picked on a done card, by repository folder (js/worktreesetuprules.js repoKey).</summary>
@@ -675,6 +677,7 @@ internal sealed record AgentSettings
         MergeDeletesBranch = null,
         MergeKind = SettingChecks.OneOf(MergeKind, SettingValues.MergeKind.All, SettingValues.MergeKind.Default),
         FinishSuggest = SettingChecks.OneOf(FinishSuggest, SettingValues.FinishSuggest.All, SettingValues.FinishSuggest.Default),
+        ChildCard = SettingChecks.OneOf(ChildCard, SettingValues.ChildCard.All, SettingValues.ChildCard.Default),
         FinishLast = (FinishLast ?? new Dictionary<string, string>())
             .Where(c => c.Key.Length is > 0 and <= MaxSetupText && SettingValues.FinishRoute.All.Contains(c.Value))
             .Take(MaxSetupCommands).ToDictionary(c => c.Key, c => c.Value),

@@ -21,8 +21,8 @@ import { request } from './host.js';
  *   parents: string[], files: CommitFile[], totalFiles: number, counted: boolean, since?: string }} CommitDetail
  */
 /**
- * A commit the window opens at; with `since`, everything from that commit to this one, under `title`.
- * @typedef {{ hash: string, since?: string, title?: string }} ShownChange
+ * A commit the window opens at; with `since`, everything from that commit to this one, under `title`; `path`: at that file.
+ * @typedef {{ hash: string, since?: string, title?: string, path?: string }} ShownChange
  */
 /**
  * A changed file's row: which list it's in (staged, unstaged, untracked), and whether it's in conflict.

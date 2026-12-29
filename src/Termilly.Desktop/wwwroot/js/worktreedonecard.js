@@ -6,7 +6,7 @@
 import { escapeHtml, ICONS } from './ui.js';
 import { thousands } from './util.js';
 import { CHEVRON_DOWN } from './popups.js';
-import { DONE, summary, stateWord, labelOf, behindLine, count, DO } from './worktreedonerules.js';
+import { DONE, summary, stateWord, labelOf, behindLine, count, placeOf, DO } from './worktreedonerules.js';
 import { ROUTE, KIND_WORD, rowOf, buttonOf, closeButtonOf, foldFiles, filesByFolder } from './worktreeroutes.js';
 
 /** @typedef {import('./worktreedonerules.js').Work} Work */
@@ -23,6 +23,8 @@ export const CARD = Object.freeze({
   pick: 'data-done-pick',
   /** A folder of Show all's list that folds. */
   folder: 'data-done-folder',
+  /** A file, opened in the Git window: its path. */
+  file: 'data-done-file',
   /** The filter of Show all's list. */
   filter: 'data-done-filter',
   /** Show all's list, drawn again as the filter changes. */
@@ -31,6 +33,8 @@ export const CARD = Object.freeze({
 
 /** The card's own buttons, beside the ways'. */
 export const CARD_DO = Object.freeze({ go: 'go', goClose: 'go-close', allFiles: 'all-files', fewerFiles: 'fewer-files', lookAgain: 'look-again', openRepo: 'open-repo', stashMerge: 'stash-merge', commitMerge: 'commit-merge', updateMerge: 'update-merge', mergeAsIs: 'merge-as-is' });
+/** What opens the Git window says so. */
+const OPEN_IN_GIT = 'Open in Git';
 /** The fields that open a menu. */
 export const PICK = Object.freeze({ into: 'into', kind: 'kind', reviewer: 'reviewer', fixer: 'fixer' });
 
@@ -38,8 +42,8 @@ export const PICK = Object.freeze({ into: 'into', kind: 'kind', reviewer: 'revie
 /**
  * What the card is drawn from. route: the way picked; allFiles: Show all is open, with its filter and the folders
  * folded; into, kind: the merge's target and kind; behind: how far the base moved on, for Update the branch; reviewer:
- * the reviewer picked, in words; asksUpdate: Merge was pressed and the base has moved on, so it asks what to do first.
- * @typedef {{ state: string, work: Work, branch: string, agent: string, acting: boolean, warn: string, behind?: string, failed?: string | null, inTheWay?: InTheWay | null, asksUpdate?: boolean,
+ * the reviewer picked, in words; id: the card's own, as one terminal's may be in two chats; asksUpdate: Merge was pressed and the base has moved on, so it asks what to do first.
+ * @typedef {{ id?: string, state: string, work: Work, branch: string, agent: string, acting: boolean, warn: string, behind?: string, failed?: string | null, inTheWay?: InTheWay | null, asksUpdate?: boolean,
  *   routes: string[], route: string, allFiles: boolean, filter: string, folded: Set<string>, into: string, kind: string, reviewer: string }} CardView
  */
 
@@ -75,7 +79,7 @@ function inTheWayHtml(why, { files, canStash }, off) {
     + `<div class="cv-done-files">${shown.map(f => fileRow(f)).join('')}</div>${more ? `<div class="cv-stop-why">and ${count(more, 'more file')}</div>` : ''}`
     + wayHtml(CARD_DO.commitMerge, 'Commit and merge', 'Commit them for the merge', 'Only these files, in one commit.', off)
     + (canStash ? wayHtml(CARD_DO.stashMerge, 'Stash and merge', 'Stash them for the merge', 'They are put back after it, still uncommitted.', off) : '')
-    + `${wayHtml(CARD_DO.openRepo, 'Open in Git', 'Commit them first', 'Then merge again.', off)}</div>`;
+    + `${wayHtml(CARD_DO.openRepo, OPEN_IN_GIT, 'Commit them first', 'Then merge again.', off)}</div>`;
 }
 
 /**
@@ -100,10 +104,17 @@ export function failedHtml(failed, inTheWay = null, off = false) {
 export const topHtml = (icon, who, job, says) => `<div class="cv-done-top">${icon}<span class="cv-done-who">${escapeHtml(who)}</span><span class="cv-done-job">${escapeHtml(job)}</span>`
   + `<span class="cv-done-state">${escapeHtml(says)}</span></div>`;
 
-/** @param {WorkFile} f @param {string} [name] */
-const fileRow = (f, name = f.path) => `<span class="cv-done-file" title="${escapeHtml(f.path)}">${escapeHtml(name)}</span>`
-  + `<span class="cv-done-lines">${f.added ? `<span class="cv-done-add">+${f.added}</span>` : ''}${f.removed ? ` <span class="cv-done-del">-${f.removed}</span>` : ''}</span>`;
+/** @param {WorkFile} f */
+const linesHtml = f => `<span class="cv-done-lines">${f.added ? `<span class="cv-done-add">+${f.added}</span>` : ''}${f.removed ? ` <span class="cv-done-del">-${f.removed}</span>` : ''}</span>`;
 
+/** A file named only. @param {WorkFile} f */
+const fileRow = f => `<span class="cv-done-file" title="${escapeHtml(f.path)}">${escapeHtml(f.path)}</span>${linesHtml(f)}`;
+
+/** A file of the branch: a click shows its changes in the Git window. @param {WorkFile} f @param {string} [name] */
+const fileLink = (f, name = f.path) => `<button class="cv-done-file" ${CARD.file}="${escapeHtml(placeOf(f.path))}" title="${escapeHtml(f.path)}\n${OPEN_IN_GIT}">${escapeHtml(name)}</button>${linesHtml(f)}`;
+
+/** Every file's changes in the Git window, beside the list. */
+const OPEN_ALL = `<button class="link-btn" ${CARD.action}="${DO.see}">${OPEN_IN_GIT}</button>`;
 
 /**
  * The files folded: up to six, then the rest counted with the totals, and Show all.
@@ -113,8 +124,8 @@ function foldedHtml(files) {
   const { shown, more, added, removed } = foldFiles(files);
   const rest = more ? `<div class="cv-done-more"><span>and ${more} more file${more === 1 ? '' : 's'}</span>`
     + `<span class="cv-done-lines"><span class="cv-done-add">+${thousands(added)}</span>${removed ? ` <span class="cv-done-del">-${thousands(removed)}</span>` : ''} in all</span>`
-    + `<button class="link-btn" ${CARD.action}="${CARD_DO.allFiles}">Show all</button></div>` : '';
-  return `<div class="cv-done-files">${shown.map(f => fileRow(f)).join('')}</div>${rest}`;
+    + `<button class="link-btn" ${CARD.action}="${CARD_DO.allFiles}">Show all</button>${OPEN_ALL}</div>` : '';
+  return `<div class="cv-done-files">${shown.map(f => fileLink(f)).join('')}</div>${rest}`;
 }
 
 /**
@@ -130,7 +141,7 @@ export function allFilesListHtml(files, filter, folded) {
     const open = !folded.has(g.folder);
     const head = g.folder ? `<button class="cv-done-folder${open ? ' open' : ''}" ${CARD.folder}="${escapeHtml(g.folder)}">${CHEVRON_DOWN}`
       + `<span class="cv-done-file">${escapeHtml(g.folder)}</span><span class="cv-done-count">${g.files.length} file${g.files.length === 1 ? '' : 's'}</span></button>` : '';
-    return `${head}${open ? `<div class="cv-done-files${g.folder ? ' in' : ''}">${g.files.map(f => fileRow(f, f.name)).join('')}</div>` : ''}`;
+    return `${head}${open ? `<div class="cv-done-files${g.folder ? ' in' : ''}">${g.files.map(f => fileLink(f, f.name)).join('')}</div>` : ''}`;
   }).join('');
 }
 
@@ -139,7 +150,7 @@ export function allFilesListHtml(files, filter, folded) {
  * @param {CardView} v
  */
 const allHtml = v => `<div class="cv-done-filterbar"><input class="field small" ${CARD.filter} value="${escapeHtml(v.filter)}" placeholder="Filter files" spellcheck="false" aria-label="Filter files">`
-  + `<button class="link-btn" ${CARD.action}="${CARD_DO.fewerFiles}">Show fewer</button></div>`
+  + `<button class="link-btn" ${CARD.action}="${CARD_DO.fewerFiles}">Show fewer</button>${OPEN_ALL}</div>`
   + `<div class="${CARD.list}">${allFilesListHtml(v.work.files, v.filter, v.folded)}</div>`;
 
 /**
@@ -162,7 +173,7 @@ function routeHtml(v, route) {
   const into = route === ROUTE.merge ? ` ${fieldHtml(PICK.into, v.into, v.acting)}` : '';
   const field = route === ROUTE.merge ? fieldHtml(PICK.kind, KIND_WORD[v.kind] ?? v.kind, v.acting) : route === ROUTE.review ? fieldHtml(PICK.reviewer, v.reviewer, v.acting) : '';
   const options = field ? `<span class="cv-route-opt">${field}</span>` : '';
-  return `<label class="cv-route${picked ? ' on' : ''}"><input type="radio" name="cv-route" ${CARD.route}="${route}"${picked ? ' checked' : ''}${v.acting ? ' disabled' : ''}>`
+  return `<label class="cv-route${picked ? ' on' : ''}"><input type="radio" name="cv-route-${escapeHtml(v.id ?? '')}" ${CARD.route}="${route}"${picked ? ' checked' : ''}${v.acting ? ' disabled' : ''}>`
     + `<span class="cv-route-text"><span class="cv-route-title">${escapeHtml(row.title)}${into}</span><span class="cv-route-small">${escapeHtml(row.small)}</span></span>${options}</label>`;
 }
 

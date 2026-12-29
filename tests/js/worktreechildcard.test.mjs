@@ -1,0 +1,165 @@
+// @ts-check
+// Tests for the done card of a child terminal (src/Termilly.Desktop/wwwroot/js/worktreeasks.js chatsOf, worktreedone.js,
+// workercards.js): in its own chat, its parent's, or both, as Settings says; and its files, which open in the Git window.
+// Run with: node --test tests/js/worktreechildcard.test.mjs
+import { test, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { sentToHost } from './domstub.mjs';
+
+const js = '../../src/Termilly.Desktop/wwwroot/js/';
+const { state, emit, on, EVENTS } = await import(`${js}store.js`);
+const { receiveFromHost } = await import(`${js}host.js`);
+const { PAGE, HOST } = await import(`${js}protocol.js`);
+const { SETTING_VALUES } = await import(`${js}constants.js`);
+const { wireDone, doneHtml } = await import(`${js}worktreedone.js`);
+const { workersHtml } = await import(`${js}workercards.js`);
+const { workNotes, askIn } = await import(`${js}worktreeasks.js`);
+const { placeOf } = await import(`${js}worktreedonerules.js`);
+
+
+const QUESTION = /Where does the work go/;
+const WHERE = SETTING_VALUES.childCard;
+const FILES = ['a.js', 'b.js', 'c.js', 'd.js', 'e.js', 'f.js', 'src/{old.js => new.js}', 'h.js'].map(path => ({ path, added: 1, removed: 0 }));
+const WORK = { branch: 'agent/x', base: 'main', from: 'a1', head: 'h1', commits: 1, files: FILES, uncommitted: 0, conflicts: [], exists: true };
+
+async function settled() {
+  for (let i = 0; i < 20; i++) {
+    for (const m of sentToHost.splice(0)) {
+      if (m.requestId) receiveFromHost({ type: HOST.worktreeReply, requestId: m.requestId, ok: true, work: m.type === PAGE.worktreeWork ? WORK : undefined, data: { available: false } });
+    }
+    await new Promise(resolve => setImmediate(resolve));
+  }
+}
+
+/** @param {string} id @param {object} [extra] */
+function open(id, extra = {}) {
+  const tab = /** @type {any} */ ({ id, wsId: 'w1', name: id, tags: [], compactView: 'minimal', agentTurns: 1, agent: { state: 'done', at: 1, unread: false, source: 'hooks', kind: 'claude' }, ...extra });
+  state.tabs.set(id, tab);
+  const drawn = { times: 0 };
+  /** @type {Record<string, (e: any) => void>} */
+  const wired = {};
+  wireDone(tab, /** @type {any} */ ({ addEventListener: (/** @type {string} */ type, /** @type {any} */ fn) => { wired[type] = fn; }, querySelectorAll: () => [] }), () => { drawn.times++; }, () => {});
+  /** Clicks what has these attributes, on the card of `of`. @param {Record<string, string>} has @param {string} [of] */
+  const press = async (has, of) => {
+    const box = { getAttribute: () => of, querySelectorAll: () => [], closest: () => null };
+    wired.click({ target: { closest: (/** @type {string} */ sel) => { const name = sel.slice(1, -1); return name === 'data-done-of' ? (of ? box : null) : name in has ? { getAttribute: () => has[name] } : null; } } });
+    await settled();
+  };
+  return { tab, drawn, press };
+}
+
+/** A terminal and one started from its chat, in a worktree, which is done. @param {string} where @param {object} [parentIs] @param {object} [childIs] */
+async function family(where, parentIs = {}, childIs = {}) {
+  state.settings.agents.childCard = where;
+  const parent = open('parent', parentIs);
+  const child = open('child', { worktree: { repo: '/r', path: '/x', branch: 'agent/x', base: 'main' }, startedFrom: { parent: 'parent', name: 'parent', branch: 'main', at: 1, knows: 'prompt' }, ...childIs });
+  emit(EVENTS.agent, child.tab);
+  await settled();
+  return { parent, child };
+}
+const shows = (/** @type {any} */ { parent, child }) => ({ parent: QUESTION.test(workersHtml(parent.tab)), child: QUESTION.test(doneHtml(child.tab)) });
+
+afterEach(() => { for (const tab of [...state.tabs.values()]) { state.tabs.delete(tab.id); emit(EVENTS.tabClosed, tab); } });
+
+test('a child’s card is in both chats, or in the one Settings says', async () => {
+  assert.deepEqual(shows(await family(WHERE.both)), { parent: true, child: true });
+  assert.deepEqual(shows(await family(WHERE.parent)), { parent: true, child: false });
+  assert.deepEqual(shows(await family(WHERE.child)), { parent: false, child: true });
+});
+
+test('one opened by another terminal’s agent counts as its child too', async () => {
+  assert.deepEqual(shows(await family(WHERE.parent, {}, { startedFrom: undefined, openedBy: 'parent' })), { parent: true, child: false });
+});
+
+test('a parent with no Chat to show leaves the card to the child', async () => {
+  const both = await family(WHERE.parent, { compactView: undefined });
+  assert.deepEqual(shows(both), { parent: false, child: true });
+  const before = both.child.drawn.times;
+  both.parent.tab.compactView = 'minimal';
+  emit(EVENTS.tab, both.parent.tab);
+  assert.deepEqual(shows(both), { parent: true, child: false });
+  both.parent.tab.compactView = undefined;
+  emit(EVENTS.tab, both.parent.tab);
+  assert.ok(both.child.drawn.times > before, 'the card is back in its own chat');
+  assert.deepEqual(shows(await family(WHERE.parent, { agent: null })), { parent: false, child: true });
+});
+
+test('a child whose own terminal shows no Chat has its card in the parent’s, which waits for the user', async () => {
+  const both = await family(WHERE.both, {}, { compactView: undefined });
+  assert.equal(shows(both).parent, true);
+  assert.deepEqual(workNotes().map((/** @type {any} */ n) => [n.tabId, n.detail.startsWith('child: ')]), [['parent', true]]);
+});
+
+test('a child whose agent is gone has no Chat either: the parent’s asks', async () => {
+  const { child } = await family(WHERE.both);
+  child.tab.agent = null;
+  assert.deepEqual(workNotes().map((/** @type {any} */ n) => n.tabId), ['parent']);
+});
+
+test('the chat a card leaves is drawn again, and so is the parent’s when a worker holds it', async () => {
+  const both = await family(WHERE.parent, { compactView: undefined });
+  const left = both.child.drawn.times;
+  both.parent.tab.compactView = 'minimal';
+  emit(EVENTS.tab, both.parent.tab);
+  assert.ok(both.child.drawn.times > left);
+  const held = both.parent.drawn.times;
+  open('helper', { worker: { parent: 'child', agent: 'codex', job: 'Tests', state: 'working', started: true, turnOpen: true } });
+  const wired = both.parent.drawn.times;
+  emit(EVENTS.workers, both.child.tab);
+  assert.ok(wired >= held && both.parent.drawn.times > wired);
+  assert.equal(workersHtml(both.parent.tab), '');
+});
+
+test('in both chats, it asks the user once, from its own', async () => {
+  const { parent, child } = await family(WHERE.both);
+  assert.deepEqual(workNotes().map((/** @type {any} */ n) => n.tabId), ['child']);
+  assert.equal(askIn(parent.tab), null);
+  assert.ok(askIn(child.tab));
+});
+
+test('the parent’s chat has it once the child is done', async () => {
+  const both = await family(WHERE.both);
+  both.child.tab.agent = { ...both.child.tab.agent, state: 'working' };
+  assert.equal(workersHtml(both.parent.tab), '');
+  assert.notEqual(doneHtml(both.child.tab), '');
+});
+
+test('what is pressed in one chat shows in the other, and closing either end redraws', async () => {
+  const both = await family(WHERE.both);
+  const before = both.child.drawn.times;
+  await both.parent.press({ 'data-done': 'all-files' }, 'child');
+  assert.ok(both.child.drawn.times > before);
+  assert.match(doneHtml(both.child.tab), /Show fewer/);
+  assert.match(workersHtml(both.parent.tab), /Show fewer/);
+  const drawn = both.parent.drawn.times;
+  state.tabs.delete('child');
+  emit(EVENTS.tabClosed, both.child.tab);
+  assert.ok(both.parent.drawn.times > drawn);
+  assert.equal(workersHtml(both.parent.tab), '');
+});
+
+test('the ways of two cards on one page are picked apart', async () => {
+  const both = await family(WHERE.both);
+  const nameOf = (/** @type {string} */ html) => /type="radio" name="([^"]+)"/.exec(html)?.[1];
+  assert.notEqual(nameOf(workersHtml(both.parent.tab)), nameOf(doneHtml(both.child.tab)));
+});
+
+test('a file opens in the Git window at its changes, and the list as a whole does too', async () => {
+  const { parent, child } = await family(WHERE.both);
+  const opened = /** @type {any[]} */ ([]);
+  on(EVENTS.openGit, (/** @type {any} */ at) => opened.push(at));
+  assert.match(doneHtml(child.tab), /<button class="cv-done-file" data-done-file="a\.js"/);
+  assert.match(doneHtml(child.tab), /data-done="see">Open in Git/);
+  await parent.press({ 'data-done-file': 'a.js' }, 'child');
+  const commit = { hash: 'h1', since: 'a1', title: 'On agent/x' };
+  assert.deepEqual(opened, [{ folder: '/x', show: 'history', commit: { ...commit, path: 'a.js' } }]);
+  await child.press({ 'data-done': 'see' });
+  assert.deepEqual(opened[1].commit, commit);
+});
+
+test('a moved file is looked for where it is now', () => {
+  assert.equal(placeOf('src/{old.js => new.js}'), 'src/new.js');
+  assert.equal(placeOf('src/{sub => }/a.js'), 'src/a.js');
+  assert.equal(placeOf('a.js => lib/b.js'), 'lib/b.js');
+  assert.equal(placeOf('src/a.js'), 'src/a.js');
+});

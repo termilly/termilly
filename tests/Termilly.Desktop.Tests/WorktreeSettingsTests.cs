@@ -38,6 +38,14 @@ public class WorktreeSettingsTests
         Assert.Equal(SettingValues.AgentWorktreeLimit.Default, settings.WorktreeLimit);
     }
 
+    [Fact]
+    public void AChildsDoneCardIsInBothChatsUntilSettingsSayOtherwise()
+    {
+        Assert.Equal(SettingValues.ChildCard.Both, new AgentSettings().Normalize().ChildCard);
+        Assert.Equal(SettingValues.ChildCard.Parent, new AgentSettings { ChildCard = SettingValues.ChildCard.Parent }.Normalize().ChildCard);
+        Assert.Equal(SettingValues.ChildCard.Both, new AgentSettings { ChildCard = "nowhere" }.Normalize().ChildCard);
+    }
+
     /// <summary>The two switches there were before become the one choice, as they were set.</summary>
     [Theory]
     [InlineData(false, true, SettingValues.AfterMerge.Keep)]

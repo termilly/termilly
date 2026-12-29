@@ -4,23 +4,41 @@
 // date.
 
 import { state, emit, persist, tabTitle, EVENTS } from './store.js';
-import { AGENT_STATE } from './constants.js';
+import { AGENT_STATE, SETTING_VALUES } from './constants.js';
 import { isHeld } from './worktreeheld.js';
 import { agentKind } from './agentkinds.js';
 import { isLive } from './workerrules.js';
 import { STATUS } from './inboxhistory.js';
 import { isReviewing } from './worktreereview.js';
 import { answeredAsk } from './worktreeaskrules.js';
+import { starterOf } from './focusviewrules.js';
+import { chatKind } from './chatagent.js';
 
 /** @typedef {import('./inboxhistory.js').HistoryRow} HistoryRow */
 /** A card's row; turn: the row of the finish it stands in for. @typedef {HistoryRow & { tabId: string, turn: string }} WorkNote */
 
+const CHILD_CARD = SETTING_VALUES.childCard;
+
+/** Whether a terminal shows the Chat, where cards are: picked, and an agent there to show it for. @param {Tab} tab */
+export const showsChat = tab => !!tab.compactView && !!chatKind(tab);
+
 /**
- * The chat a terminal's card is in: a worker's is in its starter's, while that is there; else in its own.
+ * The chats a terminal's card is in, the one its Needs you row opens first. A worker's is in its starter's, while that is
+ * there. Another child terminal's is where Settings › Agents says: its own chat, its parent's, or both; in its own when
+ * the parent shows no Chat, or works in the same worktree (its own card says it all).
  * @param {Tab} tab
- * @returns {Tab}
+ * @returns {Tab[]}
  */
-export const chatOf = tab => (tab.worker && state.tabs.get(tab.worker.parent)) || tab;
+export function chatsOf(tab) {
+  const starter = state.tabs.get(starterOf(tab) ?? '');
+  if (tab.worker) return [starter ?? tab];
+  const where = state.settings.agents.childCard;
+  if (!starter || starter === tab || where === CHILD_CARD.child || !showsChat(starter) || starter.worktree?.path === tab.worktree?.path) return [tab];
+  return where === CHILD_CARD.parent || !showsChat(tab) ? [starter] : [tab, starter];
+}
+
+/** The chat a terminal's Needs you row opens. @param {Tab} tab */
+export const chatOf = tab => chatsOf(tab)[0];
 
 /**
  * Whether a terminal's card is there, asking: not while something holds it (js/worktreeheld.js), a worker hasn't reported, or a review runs,
@@ -34,14 +52,14 @@ const asksNow = tab => !!tab.worktree?.ask?.open && !isHeld(tab) && !(tab.worker
 const keyOf = tab => `${tab.id}:work:${tab.worktree?.ask?.work}`;
 
 /**
- * A card's row: it opens the chat the card is in, and names the worker when that is its starter's.
+ * A card's row: it opens the chat the card is in, and names the worker, or the child terminal, when that is its starter's.
  * @param {Tab} tab
  * @returns {WorkNote}
  */
 function noteOf(tab) {
   const ask = /** @type {import('./worktreeaskrules.js').WorkAsk} */ (tab.worktree?.ask);
   const chat = chatOf(tab);
-  const who = tab.worker && chat !== tab ? `${agentKind(tab.worker.agent).short} · ${tab.worker.job}: ` : '';
+  const who = chat === tab ? '' : `${tab.worker ? `${agentKind(tab.worker.agent).short} · ${tab.worker.job}` : tabTitle(tab)}: `;
   return { key: keyOf(tab), tabId: chat.id, status: STATUS.needs, state: AGENT_STATE.attention, detail: `${who}${ask.says}`, at: ask.at,
     seen: false, name: tabTitle(chat), wsId: chat.wsId ?? null, team: null, turn: ask.turn };
 }
@@ -55,7 +73,7 @@ export const heldWork = () => [...state.tabs.values()].filter(t => t.worktree?.a
 export const workNotes = () => [...state.tabs.values()].filter(asksNow).map(noteOf);
 
 /**
- * What a card in a terminal's chat (its own, or a worker's it started) asks the user now, or null.
+ * What a card in a terminal's chat (its own, or one's it started) asks the user now, or null.
  * @param {Tab} tab
  * @returns {string | null}
  */
