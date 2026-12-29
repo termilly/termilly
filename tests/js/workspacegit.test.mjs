@@ -4,7 +4,7 @@
 // Run with: node --test tests/js/workspacegit.test.mjs
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import './domstub.mjs';
+import { sentToHost } from './domstub.mjs';
 
 const js = '../../src/Termilly.Desktop/wwwroot/js/';
 // Where a window of its own is put.
@@ -12,9 +12,11 @@ Object.assign(globalThis, { screenX: 0, screenY: 0, innerWidth: 1, innerHeight: 
 Object.assign(globalThis.window, { open: () => null });
 const { state } = await import(`${js}store.js`);
 const { receiveFromHost } = await import(`${js}host.js`);
+const { PAGE } = await import(`${js}protocol.js`);
 await import(`${js}gitwindow.js`);
 const { hostOf } = await import(`${js}workspacetools.js`);
 const { onRowPinClick } = await import(`${js}rowpins.js`);
+const { seeChanges, openRepository } = await import(`${js}worktreedoneacts.js`);
 
 const REPO = 'D:\\code\\app', OTHER = 'D:\\code\\site', PLAIN = 'D:\\code', DEEP = 'D:\\deep';
 const GIT = { kind: 'git' };
@@ -105,4 +107,60 @@ test('a terminal on a server, and one in a tmux window, still open the window', 
     assert.deepEqual([ws.tools, windowOpen()], [[], true]);
     hostOf('git').putAway();
   }
+});
+
+// ---- Open in Git on a worktree's done card (js/worktreedoneacts.js) ----
+
+const TREE = 'D:\\code\\app.worktrees\\agent-x';
+const WORKTREE = /** @type {any} */ ({ repo: REPO, path: TREE, branch: 'agent/x', base: 'feature/a' });
+const WORK = /** @type {any} */ ({ commits: 2, from: 'a1', head: 'h1', files: [{ path: 'a.js', added: 1, removed: 0 }] });
+const CHAT = 't0';
+const chat = () => /** @type {any} */ (state.tabs.get(CHAT));
+
+/** Answers what the page asks git, and gives the changes it asked for. @returns {Promise<any[]>} */
+async function changesAsked() {
+  const asked = /** @type {any[]} */ ([]);
+  for (let i = 0; i < 20; i++) {
+    for (const m of sentToHost.splice(0)) {
+      if (m.type === PAGE.gitviewCommit) asked.push({ root: m.root, hash: m.hash, since: m.since });
+      const data = m.type === PAGE.gitviewStatus ? { root: m.folder, name: 'app', branch: 'agent/x', staged: [], unstaged: [], untracked: [], conflicted: [] } : m.type === PAGE.gitviewLog ? [] : undefined;
+      if (m.requestId) receiveFromHost({ type: 'gitview:reply', requestId: m.requestId, ...(data ? { data } : { error: 'Not here' }) });
+    }
+    await new Promise(resolve => setImmediate(resolve));
+  }
+  return asked;
+}
+
+test('the card opens its branch on a page of the chat\'s workspace, on everything the branch changed', async () => {
+  const ws = workspace(REPO, TREE);
+  ws.tools = [];
+  sentToHost.length = 0;
+  seeChanges(WORKTREE, WORK, undefined, chat());
+  assert.deepEqual([ws.tools, ws.toolFront, windowOpen()], [[{ kind: 'git', folder: TREE }], `git:${TREE}`, false]);
+  assert.deepEqual(await changesAsked(), [{ root: TREE, hash: 'h1', since: 'a1' }]);
+});
+
+test('its page already in front goes to the changes again, and there is still one', async () => {
+  const ws = workspace(REPO, TREE);
+  ws.tools = [];
+  seeChanges(WORKTREE, WORK, undefined, chat());
+  await changesAsked();
+  seeChanges(WORKTREE, { ...WORK, head: 'h2' }, 'a.js', chat());
+  assert.deepEqual(ws.tools, [{ kind: 'git', folder: TREE }]);
+  assert.deepEqual(await changesAsked(), [{ root: TREE, hash: 'h2', since: 'a1' }]);
+});
+
+test('what is in a merge\'s way opens on the workspace\'s own Git page', () => {
+  const ws = workspace(REPO, TREE);
+  ws.tools = [];
+  openRepository(WORKTREE, chat());
+  assert.deepEqual([ws.tools, windowOpen()], [[GIT], false]);
+});
+
+test('from a chat in a window of its own, the changes open in the Git window', () => {
+  const ws = workspace(REPO, { cwd: TREE, detached: true });
+  ws.tools = [];
+  seeChanges(WORKTREE, WORK, undefined, chat());
+  assert.deepEqual([ws.tools, windowOpen()], [[], true]);
+  hostOf('git').putAway();
 });

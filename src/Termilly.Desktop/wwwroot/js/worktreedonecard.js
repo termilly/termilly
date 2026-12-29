@@ -24,7 +24,7 @@ export const CARD = Object.freeze({
   pick: 'data-done-pick',
   /** A folder of the open list that folds. */
   folder: 'data-done-folder',
-  /** A file, opened in the Git window: its path. */
+  /** A file, opened in Git: its path. */
   file: 'data-done-file',
   /** The filter of the open list. */
   filter: 'data-done-filter',
@@ -36,7 +36,7 @@ export const CARD = Object.freeze({
 
 /** The card's own buttons, beside the ways'. */
 export const CARD_DO = Object.freeze({ go: 'go', goClose: 'go-close', files: 'files', lookAgain: 'look-again', openRepo: 'open-repo', stashMerge: 'stash-merge', commitMerge: 'commit-merge', updateFirst: 'update-first', mergeAsIs: 'merge-as-is' });
-/** What opens the Git window says so. */
+/** What opens Git, on a page of the workspace, says so. */
 const OPEN_IN_GIT = 'Open in Git';
 /** The fields that open a menu. */
 export const PICK = Object.freeze({ into: 'into', kind: 'kind', reviewer: 'reviewer', fixer: 'fixer' });
@@ -115,10 +115,10 @@ const linesHtml = f => `<span class="cv-done-lines">${f.added ? `<span class="cv
 /** A file named only. @param {WorkFile} f */
 const fileRow = f => `<span class="cv-done-file" title="${escapeHtml(f.path)}">${escapeHtml(f.path)}</span>${linesHtml(f)}`;
 
-/** A file of the branch: a click shows its changes in the Git window. @param {WorkFile} f @param {string} [name] */
+/** A file of the branch: a click shows its changes in Git. @param {WorkFile} f @param {string} [name] */
 const fileLink = (f, name = f.path) => `<button class="cv-done-file" ${CARD.file}="${escapeHtml(placeOf(f.path))}" title="${escapeHtml(f.path)}\n${OPEN_IN_GIT}">${escapeHtml(name)}</button>${linesHtml(f)}`;
 
-/** Every file's changes in the Git window, beside the list. */
+/** Every file's changes in Git, beside the list. */
 const OPEN_ALL = `<button class="link-btn" ${CARD.action}="${DO.see}">${OPEN_IN_GIT}</button>`;
 
 /** The lines of every file together. @param {{ added: number, removed: number }} totals */

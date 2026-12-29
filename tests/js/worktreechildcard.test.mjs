@@ -148,7 +148,7 @@ test('the ways of two cards on one page are picked apart', async () => {
   assert.notEqual(nameOf(workersHtml(both.parent.tab)), nameOf(doneHtml(both.child.tab)));
 });
 
-test('a file opens in the Git window at its changes, and the list as a whole does too', async () => {
+test('a file opens in Git at its changes, in the workspace of the chat clicked in, and the list as a whole does too', async () => {
   const { parent, child } = await family(WHERE.both);
   const opened = /** @type {any[]} */ ([]);
   on(EVENTS.openGit, (/** @type {any} */ at) => opened.push(at));
@@ -159,9 +159,9 @@ test('a file opens in the Git window at its changes, and the list as a whole doe
   assert.match(doneHtml(child.tab), /data-done="see">Open in Git/);
   await parent.press({ 'data-done-file': 'a.js' }, 'child');
   const commit = { hash: 'h1', since: 'a1', title: 'On agent/x' };
-  assert.deepEqual(opened, [{ folder: '/x', show: 'history', commit: { ...commit, path: 'a.js' } }]);
+  assert.deepEqual(opened, [{ folder: '/x', show: 'history', commit: { ...commit, path: 'a.js' }, pageOf: parent.tab }]);
   await child.press({ 'data-done': 'see' });
-  assert.deepEqual(opened[1].commit, commit);
+  assert.deepEqual([opened[1].commit, opened[1].pageOf], [commit, child.tab]);
 });
 
 test('a moved file is looked for where it is now', () => {

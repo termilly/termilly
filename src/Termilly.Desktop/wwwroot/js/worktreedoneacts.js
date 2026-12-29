@@ -1,6 +1,6 @@
 // @ts-check
 // What the done card of an agent's worktree does (worktreedone.js draws it): a merge into any local branch, as its
-// kind says, and Undo; the branch brought up to its base; the changes in the Git window; what
+// kind says, and Undo; the branch brought up to its base; the changes on a Git page; what
 // a merge leaves (Settings › Agents › After a merge).
 
 import { PAGE } from './protocol.js';
@@ -142,21 +142,31 @@ export async function resolveInGit(wt, base, doc, failed = toastIn(doc)) {
 }
 
 /**
- * The changes in the Git window, on the worktree: everything on the branch, or what isn't committed when that is all.
+ * Git on a page of the workspace of the chat the card is in; from a chat in a window of its own, in the Git window, as
+ * the page would open in another window than the one the user is in.
+ * @param {Tab} chat
+ * @param {{ folder: string, show: string, commit?: import('./gitwindowstate.js').ShownChange }} what
+ */
+const openOnPage = (chat, what) => emit(EVENTS.openGit, chat.detached ? what : { ...what, pageOf: chat });
+
+/**
+ * The changes in Git, on the worktree: everything on the branch, or what isn't committed when that is all.
  * @param {Worktree} wt
  * @param {Work | null} work
- * @param {string} [path] the file to show first
+ * @param {string | undefined} path the file to show first
+ * @param {Tab} chat
  */
-export function seeChanges(wt, work, path) {
-  if (work?.commits) emit(EVENTS.openGit, { folder: wt.path, show: GIT_TAB.history, commit: { hash: work.head, since: work.from, title: `On ${wt.branch}`, ...(path ? { path } : {}) } });
-  else emit(EVENTS.openGit, { folder: wt.path, show: GIT_TAB.changes });
+export function seeChanges(wt, work, path, chat) {
+  if (work?.commits) openOnPage(chat, { folder: wt.path, show: GIT_TAB.history, commit: { hash: work.head, since: work.from, title: `On ${wt.branch}`, ...(path ? { path } : {}) } });
+  else openOnPage(chat, { folder: wt.path, show: GIT_TAB.changes });
 }
 
 /**
- * The repository's folder in the Git window, to commit what is in a merge's way.
+ * The repository's folder in Git, to commit what is in a merge's way.
  * @param {Worktree} wt
+ * @param {Tab} chat
  */
-export const openRepository = wt => emit(EVENTS.openGit, { folder: wt.repo, show: GIT_TAB.changes });
+export const openRepository = (wt, chat) => openOnPage(chat, { folder: wt.repo, show: GIT_TAB.changes });
 
 /**
  * The repository's local branches a merge can go into: the one its folder is on first, then as git lists them; not the

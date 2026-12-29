@@ -113,6 +113,9 @@ const has = tab => !!tab.worktree && !isRemote(tab) && !tab.team && !tab.worker?
  */
 const redrawOf = (tab, but) => () => { for (const chat of chatsOf(tab)) if (chat !== but) redraws.get(chat)?.(); };
 
+/** The window a chat is in. @param {Tab} chat */
+const docOf = chat => chat.view?.el.ownerDocument ?? document;
+
 /**
  * What types a prompt to the agent that did a terminal's work: as its chat box would, or straight into it for a worker, or one whose Chat never showed.
  * @param {Tab} tab
@@ -737,20 +740,20 @@ async function act(tab, action, chat) {
   const wt = tab.worktree;
   const k = knownOf(tab);
   if (!wt || k.acting || reviewAct(tab, action, text => typerOf(tab)(text))) return;
-  const doc = chat.view?.el.ownerDocument ?? document;
+  const doc = docOf(chat);
   if (action === CARD_DO.files || action === UNFOLD) {
     if (action === UNFOLD) k.resting = false;
     else k.filesOpen = !k.filesOpen;
     return void redrawOf(tab)();
   }
   // Why the merge was refused, and what to do, stay on the card meanwhile.
-  if (action === CARD_DO.openRepo) return void openRepository(wt);
+  if (action === CARD_DO.openRepo) return void openRepository(wt, chat);
   const goOn = k.ways[action];
   Object.assign(k, { acting: true, failed: null, ...NOTHING_STOPPED });
   redrawOf(tab)();
   try {
     if (goOn) await goOn();
-    else if (!(await requestAct(tab, action, { pr: k.pr, work: k.work, doc, failed: failedOn(tab) }))) await cardAct(tab, wt, action, doc);
+    else if (!(await requestAct(tab, action, { pr: k.pr, work: k.work, doc, failed: failedOn(tab) }))) await cardAct(tab, wt, action, chat);
   } finally {
     k.acting = false;
     k.progress = null;
@@ -773,12 +776,12 @@ const failedOn = tab => (message, inTheWay) => { Object.assign(knownOf(tab), { f
  * @param {Tab} tab
  * @param {NonNullable<Tab['worktree']>} wt
  * @param {string} action
- * @param {Document} doc
+ * @param {Tab} chat the terminal whose chat the card is in
  */
-async function cardAct(tab, wt, action, doc) {
-  const k = knownOf(tab);
+async function cardAct(tab, wt, action, chat) {
+  const k = knownOf(tab), doc = docOf(chat);
   if (action === CARD_DO.go || action === CARD_DO.goClose) await go(tab, wt, doc, action === CARD_DO.goClose);
-  else if (action === DO.see) seeChanges(wt, k.work);
+  else if (action === DO.see) seeChanges(wt, k.work, undefined, chat);
   else if (action === DO.openPr && k.pr) send(PAGE.openUrl, { url: k.pr.url });
   else if (action === DO.commit) await typerOf(tab)(PROMPT.commit);
   else if (action === DO.update) await typerOf(tab)(PROMPT.update(k.work?.base ?? ''));
@@ -850,7 +853,7 @@ function ownerOf(tab, el, target) {
 }
 
 /**
- * A click on a card: its own menu, a field's, a file (in the Git window), a folder of the open list, or a button.
+ * A click on a card: its own menu, a field's, a file (in Git), a folder of the open list, or a button.
  * @param {Tab} owner
  * @param {HTMLElement} scope
  * @param {Element} target
@@ -862,7 +865,7 @@ function clicked(owner, scope, target, chat) {
   const pick = /** @type {HTMLElement | null} */ (target.closest(`[${CARD.pick}]`));
   if (pick) return void openPick(owner, pick.getAttribute(CARD.pick) ?? '', pick);
   const file = target.closest(`[${CARD.file}]`)?.getAttribute(CARD.file);
-  if (file && owner.worktree) return seeChanges(owner.worktree, knownOf(owner).work, file);
+  if (file && owner.worktree) return seeChanges(owner.worktree, knownOf(owner).work, file, chat);
   const folder = target.closest(`[${CARD.folder}]`)?.getAttribute(CARD.folder);
   if (folder !== undefined && folder !== null) {
     const folded = knownOf(owner).folded;
