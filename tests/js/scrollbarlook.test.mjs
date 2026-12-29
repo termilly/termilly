@@ -1,4 +1,4 @@
-// Settings › Appearance › Layout › Scrollbars (js/scrollbarlook.js): Minimal is a 2px line in the bar's own room, and a
+// Settings › Appearance › Layout › Scrollbars (js/scrollbarlook.js): Minimal is a 1px line in the bar's own room, and a
 // right-click on a scrollbar is told from one on what it scrolls.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -55,9 +55,9 @@ test('the drawn scrollbars count too: the sidebar’s and a terminal’s', () =>
   assert.equal(asked[0], '.overlay-thumb, .xterm .scrollbar');
 });
 
-test('minimal draws a 2px accent line on every scrollbar and leaves the bar’s width alone', () => {
+test('minimal draws a 1px accent line on every scrollbar and leaves the bar’s width alone', () => {
   const minimal = css.slice(css.indexOf(':root[data-scrollbars="minimal"]'));
-  assert.match(minimal, /--scroll-line: inset -2px 0 var\(--accent\)/);
+  assert.match(minimal, /--scroll-line: inset calc\(-1 \* var\(--hairline\)\) 0 var\(--accent\)/);
   for (const bar of ['::-webkit-scrollbar-thumb {', '::-webkit-scrollbar-thumb:horizontal {', '.overlay-thumb', '.xterm .scrollbar.vertical > .slider']) assert.ok(minimal.includes(bar), bar);
   assert.doesNotMatch(minimal, /width:|--scroll-width/);
   // Chromium drops both on a scrollbar's thumb: the wide grey one stayed.

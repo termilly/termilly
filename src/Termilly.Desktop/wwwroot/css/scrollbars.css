@@ -20,16 +20,16 @@
 .overlay-scroll + .overlay-thumb:hover { background: var(--term-scroll-hover, color-mix(in srgb, var(--text) 50%, transparent)); }
 .overlay-scroll + .overlay-thumb.dragging { background: var(--term-scroll-active, color-mix(in srgb, var(--text) 60%, transparent)); }
 
-/* Settings › Appearance › Layout › Scrollbars: Minimal (js/scrollbarlook.js). A 2px line at the same bar's outer edge, shown
+/* Settings › Appearance › Layout › Scrollbars: Minimal (js/scrollbarlook.js). A 1px line at the same bar's outer edge, shown
    when the bar is. The bar keeps its width, clear, so nothing moves and it is as easy to grab. */
 :root[data-scrollbars="minimal"] {
-  --scroll-line: inset -2px 0 var(--accent);
+  --scroll-line: inset calc(-1 * var(--hairline)) 0 var(--accent);
 
   /* Every bar, then those along the bottom: Chromium matches neither :vertical nor :is() here. */
   :is(:hover, .scrolling, .pointed)::-webkit-scrollbar-thumb { background: transparent; box-shadow: var(--scroll-line); }
   ::-webkit-scrollbar-thumb:active { background: transparent; box-shadow: var(--scroll-line); }
-  :is(:hover, .scrolling, .pointed)::-webkit-scrollbar-thumb:horizontal { box-shadow: inset 0 -2px var(--accent); }
-  ::-webkit-scrollbar-thumb:horizontal:active { box-shadow: inset 0 -2px var(--accent); }
+  :is(:hover, .scrolling, .pointed)::-webkit-scrollbar-thumb:horizontal { box-shadow: inset 0 calc(-1 * var(--hairline)) var(--accent); }
+  ::-webkit-scrollbar-thumb:horizontal:active { box-shadow: inset 0 calc(-1 * var(--hairline)) var(--accent); }
   .overlay-scroll + .overlay-thumb { background: transparent; }
   .overlay-scroll:is(:hover, .scrolling) + .overlay-thumb, .overlay-thumb:is(:hover, .dragging) { box-shadow: var(--scroll-line); }
   /* xterm writes its slider's colours into the page itself. */
