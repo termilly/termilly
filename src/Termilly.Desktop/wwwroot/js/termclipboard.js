@@ -2,10 +2,11 @@
 // Copy and paste in a terminal: the keys (clipboardkeys.js), copy on select (Settings › Terminal) and the right-click
 // menu. A paste goes through the terminal's own checks (production, several lines), which terminals.js passes in.
 
-import { state } from './store.js';
-import { showMenu } from './popups.js';
+import { state, isRemote } from './store.js';
+import { SEPARATOR, showMenu } from './popups.js';
 import { clipboardAction, CLIPBOARD_ACTION } from './clipboardkeys.js';
-import { underlinedLink, linkUnderMouse } from './termlinks.js';
+import { underlinedLink, linkUnderMouse, fileUnderMouse } from './termlinks.js';
+import { fileLinkItems } from './filelinkmenu.js';
 import { showToast } from './toasts.js';
 import { ICONS } from './ui.js';
 import { typeInto, selectionInside } from './dom.js';
@@ -34,8 +35,8 @@ let menuExtras = () => [];
 
 /**
  * Where a right-click menu opened: the text selected in the view it opened over, the link under the mouse, and
- * the prompt of the user's it was on (the Chat view).
- * @typedef {{ selection: string | null, link: string | null, prompt?: Element | null }} MenuAt
+ * the prompt of the user's it was on (the Chat view); file: the link is a file's, which the menu has entries for.
+ * @typedef {{ selection: string | null, link: string | null, file?: boolean, prompt?: Element | null }} MenuAt
  */
 
 /**
@@ -143,21 +144,23 @@ export function wireClipboard(term, body, paste, agentHere = () => false) {
   body.addEventListener('contextmenu', e => {
     e.preventDefault();
     if (term.modes.mouseTrackingMode !== NO_MOUSE_TRACKING && !agentHere()) return;
+    const file = fileUnderMouse(), tab = tabOf(body);
     showTerminalMenu(e, body, {
-      selection: term.getSelection(), link: term.hasSelection() ? null : linkUnderMouse(), paste, selectAll: () => selectAllIn(term, tabOf(body)),
+      file: file && { ...file, elsewhere: !!tab && (isRemote(tab) || !!tab.virtual) },
+      selection: term.getSelection(), link: term.hasSelection() ? null : linkUnderMouse(), paste, selectAll: () => selectAllIn(term, tab),
     });
   });
 }
 
 /**
  * A terminal's right-click menu, the same in each of its views: Copy, or Copy link with nothing selected and a link under
- * the mouse (as Ctrl+C does over it), Paste, Select all, what Clipboard adds, then what features add (setMenuExtras).
+ * the mouse (as Ctrl+C does over it), or what a file's link offers (js/filelinkmenu.js), Paste, Select all, what Clipboard adds, then what features add (setMenuExtras).
  * @param {MouseEvent} e
  * @param {HTMLElement} body the terminal's element
- * @param {{ selection: string, link: string | null, prompt?: Element | null, paste: (text: string) => void, selectAll: () => unknown }} at what's
+ * @param {{ selection: string, link: string | null, file?: import('./filelinkmenu.js').LinkedFile | null, prompt?: Element | null, paste: (text: string) => void, selectAll: () => unknown }} at what's
  *   selected, the link and the prompt under the mouse, how this view pastes, and how it selects all its text
  */
-function showTerminalMenu(e, body, { selection, link, prompt = null, paste, selectAll }) {
+function showTerminalMenu(e, body, { selection, link, file = null, prompt = null, paste, selectAll }) {
   /** @param {string} text @param {boolean} isLink */
   const copy = (text, isLink) => {
     systemClipboard().writeText(text).catch(() => {});
@@ -167,18 +170,21 @@ function showTerminalMenu(e, body, { selection, link, prompt = null, paste, sele
   const copyText = { label: COPY_LABEL, icon: ICONS.copy, hint: MENU_KEYS.copy, disabled: !selection, action: () => copy(selection, false) };
   /** @type {import('./popups.js').MenuEntry} */
   const selectAllEntry = { label: SELECT_ALL_LABEL, hint: keysOf(KEY_ID.selectAll), action: selectAll };
+  /** @type {import('./popups.js').MenuEntry[]} */
+  const fileItems = file ? [...fileLinkItems(file, text => copy(text, false)), SEPARATOR] : [];
   // A team member's terminal is its agent's: its text can be copied, and nothing is typed or run there by hand.
   if (tabOf(body)?.team) {
-    return void showMenu([copyText, selectAllEntry], { x: e.clientX, y: e.clientY });
+    return void showMenu([...fileItems, copyText, selectAllEntry], { x: e.clientX, y: e.clientY });
   }
   showMenu([
-    !selection && link
+    ...fileItems,
+    ...(file && !selection ? [] : [!selection && link
       ? { label: 'Copy link', icon: ICONS.copy, action: () => { copy(link, true); showToast({ text: `Copied ${link}` }); } }
-      : copyText,
+      : copyText]),
     { label: PASTE_LABEL, icon: ICONS.paste, hint: MENU_KEYS.paste, action: () => readClipboardText().then(text => { if (text) paste(text); }).catch(() => {}) },
     selectAllEntry,
     ...clipEntries(body, paste),
-    ...menuExtras(body, { selection: selection || null, link, prompt }),
+    ...menuExtras(body, { selection: selection || null, link, file: !!file, prompt }),
   ], { x: e.clientX, y: e.clientY });
 }
 
@@ -190,15 +196,16 @@ function showTerminalMenu(e, body, { selection, link, prompt = null, paste, sele
  * @param {HTMLElement} body the terminal's element, which the view sits in
  * @param {HTMLTextAreaElement} input the view's prompt box
  * @param {() => unknown} selectAll selects all the view holds
+ * @param {(target: Element) => import('./filelinkmenu.js').LinkedFile | null} fileAt the file or folder a link leads to
  */
-export function wireViewMenu(el, body, input, selectAll) {
+export function wireViewMenu(el, body, input, selectAll, fileAt) {
   el.addEventListener('contextmenu', e => {
     e.preventDefault();
     e.stopPropagation();
     const target = /** @type {Element} */ (e.target);
     const selection = target === input ? input.value.slice(input.selectionStart, input.selectionEnd) : selectedIn(el);
     const link = selection ? null : target.closest?.('[data-link]')?.getAttribute('data-link') ?? null;
-    showTerminalMenu(e, body, { selection, link, prompt: target.closest?.(PROMPT) ?? null, paste: text => typeInto(input, text), selectAll });
+    showTerminalMenu(e, body, { selection, link, file: fileAt(target), prompt: target.closest?.(PROMPT) ?? null, paste: text => typeInto(input, text), selectAll });
   });
 }
 

@@ -12,8 +12,8 @@ import { fileIconHtml, folderIconHtml } from './fileicons.js';
 
 /**
  * A link in a line's text, by character offset: a web address, a To do task (task: its id), or a path that leads
- * somewhere (js/compactlinks.js finds those), with its tooltip.
- * @typedef {{ start: number, end: number, text: string, title?: string, folder?: boolean, web?: boolean, task?: string }} TextLink
+ * somewhere (js/compactlinks.js finds those; path: the whole one), with its tooltip.
+ * @typedef {{ start: number, end: number, text: string, title?: string, path?: string | null, folder?: boolean, web?: boolean, task?: string }} TextLink
  */
 /**
  * A link as it's drawn: name is a Markdown link's own words; quiet, it stays as written and shows under the mouse.
@@ -29,6 +29,9 @@ export const TASK_ATTR = 'data-task';
 const QUIET_ATTR = 'data-quiet';
 /** A link's attribute when it's drawn shorter: what was written. */
 const WRITTEN_ATTR = 'data-written';
+/** A path link's attributes: the whole path, and whether it's a folder's. */
+export const PATH_ATTR = 'data-path';
+export const FOLDER_ATTR = 'data-folder';
 const TASK_TITLE = 'Click to open it in To do';
 const WEB_TITLE = 'Click to open in your browser';
 /** Stands in a text for its link while the rest is escaped and marked up: a character no text holds. */
@@ -185,12 +188,19 @@ function shownOf(link) {
 const iconOf = link => (link.task ? '' : link.web ? ICONS.web : link.folder ? folderIconHtml(false) : fileIconHtml(lastPart(link.text).replace(LINE_AT_END, '')));
 
 /**
+ * What a link to a file carries, for a click and the right-click menu.
+ * @param {{ text: string, path?: string | null, folder?: boolean }} link
+ */
+export const fileLinkAttributes = ({ text, path, folder }) =>
+  `data-link="${escapeHtml(text)}"${path ? ` ${PATH_ATTR}="${escapeHtml(path)}"${folder ? ` ${FOLDER_ATTR}` : ''}` : ''}`;
+
+/**
  * A link as HTML.
  * @param {string} written as the text has it
  * @param {DrawnLink} link
  */
 function linkHtml(written, link) {
-  const open = `<span class="${LINK_CLASS}" data-link="${escapeHtml(link.text)}"${link.task ? ` ${TASK_ATTR}="${escapeHtml(link.task)}"` : ''}${link.web ? ` ${WEB_ATTR}` : ''} title="${escapeHtml(link.title ?? link.text)}"`;
+  const open = `<span class="${LINK_CLASS}" ${fileLinkAttributes(link)}${link.task ? ` ${TASK_ATTR}="${escapeHtml(link.task)}"` : ''}${link.web ? ` ${WEB_ATTR}` : ''} title="${escapeHtml(link.title ?? link.text)}"`;
   if (link.quiet) return `${open} ${QUIET_ATTR}>${escapeHtml(written)}</span>`;
   const shown = shownOf(link), icon = iconOf(link), letters = [...shown];
   // The words without Markdown's marks, as a reply shows the rest.

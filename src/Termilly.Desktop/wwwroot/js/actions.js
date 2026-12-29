@@ -180,7 +180,8 @@ function menuExtras(body, at) {
   if (!tab) return [];
   // Right-clicking a link (a web address or a path) without a selection offers what a selection of it would.
   const context = { ...contextOf(tab), selection: at.selection || at.link };
-  const openable = openableOf(context.selection, context.folder);
+  // A file's link has its own entries at the menu's top.
+  const openable = at.file ? null : openableOf(context.selection, context.folder);
   const actions = enabledActions().filter(a => a.menu && canRun(a, context))
     // Without a selection, only actions that don't need one.
     .filter(a => context.selection || !placeholdersOf(a).some(p => FROM_SELECTION.includes(p)));

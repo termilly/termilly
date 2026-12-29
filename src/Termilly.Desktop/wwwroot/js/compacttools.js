@@ -16,6 +16,7 @@ import { agentKind } from './agentkinds.js';
 import { showToast } from './toasts.js';
 import { copyOut } from './textmenu.js';
 import { INPUT, KEY_BUTTONS, PROMPTS_BUTTON, COPY_BUTTON } from './compactcomposer.js';
+import { boxText } from './boxfileview.js';
 import { promptPicks, usePrompt } from './compactsnippets.js';
 import { openSnippetsWindow, MANAGE_SNIPPETS } from './snippetswindow.js';
 
@@ -94,7 +95,7 @@ export function wireTools(tab, el, openCommands) {
   }
   find(el, COPY_BUTTON).addEventListener('click', () => {
     if (!input.value) return;
-    copyOut(input.value, SOURCE);
+    copyOut(boxText(input), SOURCE);
     showToast({ text: COPIED }, el.ownerDocument);
   });
 }

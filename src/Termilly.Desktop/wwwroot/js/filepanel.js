@@ -14,6 +14,7 @@ import { state, on, persist, tabTitle, isSsh, isRemote, profileOf, EVENTS } from
 import { focusedTab, newTab } from './panes.js';
 import { addPanel } from './panelplaces.js';
 import { scheduleFit, typePaths } from './terminals.js';
+import { dropInChat } from './compactdrop.js';
 import { escapeHtml, ICONS } from './ui.js';
 import { modal, confirmDialog, CONFIRM_DIALOG } from './dialogs.js';
 import { byId, field, targetOf, dockRight, titleIconHtml, WORKSPACE_ID, PATH_DRAG, SERVER_PATHS, DOCK_GRIP } from './dom.js';
@@ -684,6 +685,8 @@ async function copyTo(items, target = null) {
  */
 function pasteNames(tab, paths) {
   const here = shellFolderOf(tab).replace(/[\\/]$/, '');
+  // The Chat view's box takes them whole, and shows their names.
+  if (!tab.exited && dropInChat(tab, paths)) return;
   const near = !!view && sameMachine(view.tab, tab) && here !== '~';
   typePaths(tab, paths.map(p => (near && p.length > here.length && isInside(p, here) ? p.slice(here.length + 1) : p)));
 }

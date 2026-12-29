@@ -17,12 +17,12 @@
 /** @typedef {{ underline: boolean, pointerCursor: boolean }} Decorations */
 
 const LEFT_BUTTON = 0;
-/** @typedef {{ start: number, end: number, text: string, title?: string }} FoundLink */
+/** path: the whole path, of a link to a file or a folder. @typedef {{ start: number, end: number, text: string, title?: string, path?: string | null, folder?: boolean }} FoundLink */
 
 let ctrlHeld = false;
 /**
  * The link under the mouse, so holding Ctrl can underline it.
- * @type {{ link: { text: string, decorations: Decorations }, kind: LinkKind } | null}
+ * @type {{ link: { text: string, path?: string | null, folder?: boolean, decorations: Decorations }, kind: LinkKind } | null}
  */
 let hovered = null;
 
@@ -31,6 +31,13 @@ let hovered = null;
  * menu; null when none.
  */
 export const linkUnderMouse = () => hovered?.link.text ?? marked ?? null;
+
+/** The file or folder the link under the mouse leads to, for the right-click menu; null when it's none. */
+export function fileUnderMouse() {
+  if (!hovered?.link.path) return null;
+  const { link: { path, folder, text }, kind } = hovered;
+  return { path, folder: !!folder, open: () => kind.open(text) };
+}
 
 /** A link's tooltip line about copying it (termclipboard.js copies it). */
 export const COPY_HINT = 'Ctrl+C to copy it';
@@ -271,15 +278,17 @@ export function logicalLine(term, y, brokenPaths = false) {
 
 /**
  * One link xterm can show: underlined and opened as its kind says, its tooltip on the terminal while hovered.
- * @param {{ range: { start: { x: number, y: number }, end: { x: number, y: number } }, text: string, title: string }} found where it is on screen, its text and tooltip
+ * @param {{ range: { start: { x: number, y: number }, end: { x: number, y: number } }, text: string, title: string, path?: string | null, folder?: boolean }} found where it is on screen, its text and tooltip, and the file it leads to
  * @param {LinkKind} kind
  * @param {HTMLElement} body
  * @param {any} term xterm, for the hover colour
  */
-function makeLink({ range, text, title }, kind, body, term) {
+function makeLink({ range, text, title, path, folder }, kind, body, term) {
   const link = {
     range,
     text,
+    path,
+    folder,
     decorations: decorations(kind),
     /** @param {MouseEvent} e */
     activate(e) {
@@ -314,7 +323,7 @@ async function linksOnRow(term, y, kind) {
   const joined = kind.onlyReal ? logicalLine(term, y, true) : line;
   const lines = joined.text === line.text ? [line] : [joined, line];
   const [first, rest = []] = await Promise.all(lines.map(async ({ text, at }) => (await kind.find(text))
-    .map(f => ({ range: { start: at(f.start), end: at(f.end - 1) }, text: f.text, title: f.title ?? kind.title(f.text) }))));
+    .map(f => ({ range: { start: at(f.start), end: at(f.end - 1) }, text: f.text, title: f.title ?? kind.title(f.text), path: f.path, folder: f.folder }))));
   const place = (/** @type {{ x: number, y: number }} */ p) => p.y * term.cols + p.x;
   const apart = rest.filter(r => !first.some(f => place(r.range.start) <= place(f.range.end) && place(r.range.end) >= place(f.range.start)));
   return [...first, ...apart].filter(l => l.range.start.y <= y && l.range.end.y >= y);
