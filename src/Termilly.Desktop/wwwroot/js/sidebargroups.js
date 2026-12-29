@@ -1,8 +1,8 @@
 // @ts-check
 // The groups under the workspace list, after the last workspace and "Add a computer": each under a line, with a
 // heading that folds it and says how many it has. Which show is picked in the menu of the groups button in the
-// Workspaces bar, which a right-click on a heading opens too, with that group's own Group by workspace over it, and saved
-// with the sidebar. Rules: js/sidebargrouprules.js; rows: js/sidebargrouprows.js.
+// Workspaces bar, which a right-click on the list's empty space opens too, and on a heading with that group's own Group by
+// workspace over it, and saved with the sidebar. Rules: js/sidebargrouprules.js; rows: js/sidebargrouprows.js.
 
 import { state, persist, emit, getSetting, EVENTS } from './store.js';
 import { escapeHtml, ICONS, BADGE_SIZE } from './ui.js';
@@ -54,6 +54,9 @@ const showAllHtml = (id, count) => (id === GROUP.closed && count > rowsShown(id)
 const FOLD = 'data-group-fold';
 /** A group, by which its heading is dragged to another place (js/sidebargroupdrag.js). */
 export const GROUP_ATTRIBUTE = 'data-group';
+
+/** The empty space over the groups, which keeps them at the bottom of the sidebar. */
+const SPACE = 'data-group-space';
 
 /** A group's name: the user's own have the one they gave. @param {string} id */
 const titleOf = id => ownGroup(id)?.name ?? GROUP_TITLE[id];
@@ -134,8 +137,9 @@ export function groupsHtml(covered = false, childBadge = BADGE_SIZE.tiny) {
     const listed = /** @type {GroupRow[]} */ (rows.get(id)).slice(0, rowsShown(id));
     return listedHtml(id, listed, byWorkspace, childBadge) + showAllHtml(id, count);
   };
-  return groupsToDraw(now, id => rows.get(id)?.length ?? (pagesOnly && id === GROUP.windows ? openPageCount() : countOf(id))).map(g => `<div class="sg-group" ${GROUP_ATTRIBUTE}="${g.id}">`
+  const drawn = groupsToDraw(now, id => rows.get(id)?.length ?? (pagesOnly && id === GROUP.windows ? openPageCount() : countOf(id))).map(g => `<div class="sg-group" ${GROUP_ATTRIBUTE}="${g.id}">`
     + `${headHtml(g)}${g.open ? bodyHtml(g.id, g.count) : ''}</div>`).join('');
+  return drawn && `<div ${SPACE}></div>${drawn}`;
 }
 
 /**
@@ -220,8 +224,12 @@ export const scheduleMenuItems = id => [{ label: 'Run now', icon: ICONS.play, ac
  */
 export const closedMenuItems = id => [{ label: REOPEN_LABEL, icon: ICONS.history, action: () => openClosed(id) }];
 
+/** Whether a right-click is on the list's own empty space, over the groups or between two, not on anything in it. @param {HTMLElement} target @param {EventTarget | null} list */
+const onSpace = (target, list) => target === list || (target.parentElement === list && [SPACE, GROUP_ATTRIBUTE].some(attribute => valueOf(target, attribute) !== null));
+
 /**
- * A right-click in a group: on its heading or a workspace's name in it the group's menu, on a Coming up row or a closed agent its own; true when it was one.
+ * A right-click in a group: on its heading or a workspace's name in it the group's menu, on a Coming up row or a closed agent its own,
+ * on the empty space round the groups the groups button's; true when it was one.
  * @param {MouseEvent} e
  */
 export function onGroupMenu(e) {
@@ -233,6 +241,7 @@ export function onGroupMenu(e) {
   else if (closed) showMenu(closedMenuItems(closed), at);
   else if (window) showMenu(window, at);
   else if (own) showMenu(own, at);
+  else if (onSpace(target, e.currentTarget)) showStayingMenu(groupsMenuItems, at);
   else return false;
   return true;
 }
