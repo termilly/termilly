@@ -13,6 +13,8 @@ import { PAGE } from './protocol.js';
 import { tabTitle, wsById } from './store.js';
 import { parentOf, joinPath } from './filepaths.js';
 import { escapeHtml, highlight, ICONS } from './ui.js';
+import { SEPARATOR } from './popups.js';
+import { systemClipboard } from './sysclipboard.js';
 
 /** What a result is. */
 export const FILE_WHAT = Object.freeze({ file: 'file', folder: 'folder', web: 'web' });
@@ -220,6 +222,26 @@ export const filePreviewHtml = r => `
     <div class="pv-actions"><button class="btn primary" data-act="go">${r.entry ? 'Reopen the terminal there' : 'Go to it in the terminal'} <kbd>Enter</kbd></button>
       <button class="btn" data-act="openfile">${openLabel(r)}</button>
       <button class="btn" data-act="copy">Copy</button></div>`;
+
+/** Copies a result's whole path, or its web address. @param {FileResult} r */
+export const copyFilePath = r => systemClipboard().writeText(r.path);
+
+/**
+ * A result's right-click menu: open it, show it in its folder, copy its path.
+ * @param {FileResult} r
+ * @param {() => void} leave closes the search, before something opens
+ * @returns {import('./popups.js').MenuEntry[]}
+ */
+export function fileMenu(r, leave) {
+  const web = r.what === FILE_WHAT.web;
+  return [
+    { label: openLabel(r), icon: iconOf(r.what), action: () => { leave(); openFile(r); } },
+    // The file manager opens on the file's folder with the file selected.
+    ...(r.what === FILE_WHAT.file ? [{ label: 'Open its folder', icon: ICONS.folder, action: () => { leave(); send(PAGE.openPath, { path: r.path }); } }] : []),
+    SEPARATOR,
+    { label: web ? 'Copy address' : 'Copy path', icon: ICONS.copy, action: () => { copyFilePath(r); } },
+  ];
+}
 
 /**
  * Opens a result: a web address in the browser, a folder in the file manager, a file as Ctrl+click on it does.

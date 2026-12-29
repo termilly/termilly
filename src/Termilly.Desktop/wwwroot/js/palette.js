@@ -7,7 +7,7 @@ import { send, onHost, request } from './host.js';
 import {
   state, on, emit, wsById, tabsOf, tabTitle, profileOf, ensureTag, isSshProfile, EVENTS, DEFAULT_TAB_TITLE,
 } from './store.js';
-import { closeAll, anyOpen } from './popups.js';
+import { closeAll, anyOpen, showMenu } from './popups.js';
 import { badgeHtml, tabBadgeHtml, tagChipHtml, escapeHtml, highlight, snippet, formatWhen, ICONS, BADGE_SIZE } from './ui.js';
 import { sharedLines } from './scrollback.js';
 import { bufferLines, lastLines } from './terminals.js';
@@ -22,7 +22,7 @@ import { byId, targetOf, TITLEBAR_ID } from './dom.js';
 import { searchLayer, searchShade, searchField, searchingLine, searchBox, openSearchField, restSearchField, searchesInBar } from './searchfield.js';
 import { formIcon } from './titlebaricon.js';
 import { toggleWrap } from './preview.js';
-import { fileMatches, fileRowHtml, filePreviewHtml, openFile, stillLooking } from './palettefiles.js';
+import { fileMatches, fileRowHtml, filePreviewHtml, openFile, copyFilePath, fileMenu, stillLooking } from './palettefiles.js';
 import { systemClipboard } from './sysclipboard.js';
 import { revealPrintedInView, showTerminalScreen } from './compact.js';
 import { printedText, isCopy } from './printedline.js';
@@ -1276,14 +1276,27 @@ filtersEl.addEventListener('click', e => {
   pause.runNow();
 });
 
-resultsEl.addEventListener('mousedown', e => e.preventDefault());
-// A click shows the row in the preview; a double-click opens it, as Enter does.
-resultsEl.addEventListener('click', e => {
+/** Shows the row under the pointer in the preview. @param {MouseEvent} e */
+function selectPressed(e) {
   const row = /** @type {HTMLElement | null} */ (targetOf(e).closest(RESULT_ROW));
   if (!row || Number(row.dataset.index) === selected) return;
   selected = Number(row.dataset.index);
   markSelected();
   renderPreview();
+}
+
+resultsEl.addEventListener('mousedown', e => e.preventDefault());
+// A click shows the row in the preview; a double-click opens it, as Enter does.
+resultsEl.addEventListener('click', selectPressed);
+// A right-click on a file, folder or web address selects it, as a click does, and shows what can be done with it.
+resultsEl.addEventListener('contextmenu', e => {
+  const row = /** @type {HTMLElement | null} */ (targetOf(e).closest(RESULT_ROW));
+  const r = row ? results[Number(row.dataset.index)] : null;
+  if (r?.kind !== KIND.files) return;
+  e.preventDefault();
+  selectPressed(e);
+  const file = /** @type {import('./palettefiles.js').FileResult} */ (r);
+  showMenu(fileMenu(file, closePalette), { x: e.clientX, y: e.clientY }, { refocus: () => input.focus() });
 });
 resultsEl.addEventListener('dblclick', e => {
   if (targetOf(e).closest(RESULT_ROW)) activate();
@@ -1308,8 +1321,8 @@ previewEl.addEventListener('click', e => {
   }
   else if (act === ACT.copy && (results[selected]?.kind === KIND.ran || results[selected]?.kind === KIND.files || results[selected]?.kind === KIND.conversations)) {
     const r = results[selected];
-    systemClipboard().writeText(r.kind === KIND.ran ? r.entry.command : r.kind === KIND.conversations ? resumeCommand(r)
-      : /** @type {import('./palettefiles.js').FileResult} */ (r).path);
+    if (r.kind === KIND.files) copyFilePath(/** @type {import('./palettefiles.js').FileResult} */ (r));
+    else systemClipboard().writeText(r.kind === KIND.ran ? r.entry.command : resumeCommand(/** @type {import('./paletteconversations.js').ConversationResult} */ (r)));
     input.focus();
   }
   else if (act === ACT.forget) {
