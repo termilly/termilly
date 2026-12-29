@@ -101,16 +101,15 @@ public sealed class PromptLinesTests : IDisposable
         Assert.Equal([null], _kept.Of([Long], Days));
     }
 
-    /// <summary>Settings' Clear takes closed terminals by a plan: what their prompts were said in short goes too, but not on a dry run.</summary>
-    [Fact]
-    public void Clearing_closed_terminals_takes_the_lines_too()
-    {
-        _kept.Add([("p", "P")], Days, _kept.Clears);
-        Assert.False(HistoryManageHandler.TakesPromptLines(new HistoryPlan { Kinds = [HistoryManager.Kinds.Closed] }, dryRun: true));
-        Assert.False(HistoryManageHandler.TakesPromptLines(new HistoryPlan { Kinds = [HistoryManager.Kinds.Commands] }, dryRun: false));
-        Assert.True(HistoryManageHandler.TakesPromptLines(new HistoryPlan { Kinds = [HistoryManager.Kinds.Closed] }, dryRun: false));
-        Assert.True(HistoryManageHandler.TakesPromptLines(new HistoryPlan { Ids = ["h1"] }, dryRun: false));
-    }
+    /// <summary>Settings' Clear takes the lines once a closed terminal goes, not when only its output or nothing does.</summary>
+    [Theory]
+    [InlineData(1, false, false, true)]
+    [InlineData(0, false, false, false)]
+    [InlineData(1, true, false, false)]
+    [InlineData(1, true, true, true)]
+    public void Clearing_closed_terminals_takes_the_lines_too(int closed, bool outputOnly, bool named, bool takes) =>
+        Assert.Equal(takes, HistoryManageHandler.TakesPromptLines(new HistoryPlan { OutputOnly = outputOnly, Ids = named ? ["h1"] : null },
+            new HistoryRemoval(closed, null, null, 0, 0, 0, 0)));
 
     private sealed class Quiet(string? answer, bool fails = false, Action? meanwhile = null) : IQuietAgent
     {

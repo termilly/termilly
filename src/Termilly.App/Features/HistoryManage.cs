@@ -12,11 +12,11 @@ internal sealed class HistoryManageHandler(PageChannel page, Vault vault, Histor
     private const string Locked = "History is locked.";
 
     /// <summary>
-    /// Whether a plan takes the prompts' short lines too: whose they are isn't kept with them, so all go once any closed
+    /// Whether what a plan cleared takes the prompts' short lines too: whose they are isn't kept with them, so all go once any closed
     /// terminal does. Those still listed are asked for again.
     /// </summary>
-    internal static bool TakesPromptLines(HistoryPlan plan, bool dryRun) =>
-        !dryRun && (plan.Kinds?.Contains(HistoryManager.Kinds.Closed) == true || plan.Ids is { Length: > 0 });
+    internal static bool TakesPromptLines(HistoryPlan plan, HistoryRemoval removed) =>
+        removed.Closed > 0 && (!plan.OutputOnly || plan.Ids is { Length: > 0 });
 
     public void Register(MessageRouter router)
     {
@@ -30,7 +30,7 @@ internal sealed class HistoryManageHandler(PageChannel page, Vault vault, Histor
         {
             HistoryRemoval? result = null;
             Storage.Try(() => result = vault.IsLocked || m.Plan is null ? null : history.Remove(m.Plan, m.DryRun));
-            if (!vault.IsLocked && m.Plan is { } plan && TakesPromptLines(plan, m.DryRun))
+            if (!m.DryRun && m.Plan is { } plan && result is not null && TakesPromptLines(plan, result))
             {
                 Storage.Try(promptLines.Clear);
             }
