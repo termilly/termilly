@@ -1,12 +1,12 @@
 /* Settings as a page over the terminals (js/settings/page.js; research/mockups/settings-page A): the empty workspace's
-   page, with no window, lines or boxes round it. The sections are at its left; the open one is a column in the middle of the
-   rest. What a section shows is css/settings.css's, as is .settings, which the Git, Schedules and Snippets windows share. */
+   page, with no window, lines or boxes round it. The sections and the open one's column stand side by side, centred together
+   (its #place=beside). What a section shows is css/settings.css's, as is .settings, which the Git, Schedules and Snippets windows share. */
 
-.set-page { --measure: 742px; --side: max(24px, calc((100% - var(--measure)) / 2)); container: settings-page / inline-size; }
+.set-page { --measure: 742px; --menu: 200px; --gap: 24px; --rest: max(var(--gap), calc(100% - var(--gap) - var(--measure))); container: settings-page / inline-size; }
 .set-page[hidden] { display: none; }
 .set-page > .settings { flex: 1; width: auto; min-width: 0; height: auto; border: 0; border-radius: 0; background: none; box-shadow: none; animation: none; --raised: var(--page); }
 
-.set-page .set-nav { width: 200px; padding: 26px 8px 14px 14px; border: 0; background: none; }
+.set-page .set-nav { width: var(--menu); margin-left: max(0px, calc((100% - var(--menu) - var(--gap) - var(--measure)) / 2)); padding: 26px 8px 14px 14px; border: 0; background: none; }
 .set-page .set-nav-head { display: none; }
 .set-page .set-search { margin-bottom: 10px; }
 .set-page .set-nav-item { padding-block: 6px; }
@@ -14,12 +14,13 @@
 .set-page .set-nav-item span { display: block; }
 .set-page .set-nav-item.on { background: var(--hover); }
 
-/* Close is in the page's corner; Help keeps clear of it where the column reaches that far. */
-.set-page .set-head { height: auto; padding: 26px max(48px, var(--side)) 6px var(--side); border: 0; }
+/* The column starts a gap after the sections; what room is left (--rest) is on its right.
+   Close is in the page's corner; Help keeps clear of it where the column reaches that far. */
+.set-page .set-head { height: auto; padding: 26px max(48px, var(--rest)) 6px var(--gap); border: 0; }
 .set-page #set-close { position: absolute; top: 10px; right: 10px; margin: 0; }
-.set-page .set-tools { padding: 6px var(--side) 0; border: 0; }
+.set-page .set-tools { padding: 6px var(--rest) 0 var(--gap); border: 0; }
 /* The scrollbar's room is taken from the side, so every right edge meets. */
-.set-page .set-body { padding: var(--set-body-top) calc(var(--side) - var(--set-scrollbar)) 24px var(--side); }
+.set-page .set-body { padding: var(--set-body-top) calc(var(--rest) - var(--set-scrollbar)) 24px var(--gap); }
 .set-page .set-group + .set-group { border: 0; }
 .set-page .set-row + .set-row { border-top-color: color-mix(in srgb, var(--text) 7%, transparent); }
 .set-page .set-group h4 { font-weight: var(--weight-text); letter-spacing: 0.04em; }
