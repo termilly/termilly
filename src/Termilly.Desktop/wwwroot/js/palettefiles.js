@@ -4,13 +4,14 @@
 // it up from where the terminal works, as Ctrl+click does, so the list holds real files with their whole paths. Web
 // addresses count as they are. Each shows once, with the terminal that printed it last, and leads back there.
 
-import { resolvePath, openChange } from './changes.js';
+import { resolvePath, openChange, openPathFrom } from './changes.js';
 import { findLinks } from './pathlinks.js';
-import { focusedTab } from './panes.js';
+import { focusedTab, focusTab } from './panes.js';
 import { findWebLinks } from './webaddress.js';
 import { send } from './host.js';
 import { PAGE } from './protocol.js';
-import { tabTitle, wsById } from './store.js';
+import { state, emit, tabTitle, wsById, activeWs, isRemote, EVENTS } from './store.js';
+import { opensInNotepad } from './fileicons.js';
 import { parentOf, joinPath } from './filepaths.js';
 import { escapeHtml, highlight, ICONS } from './ui.js';
 import { SEPARATOR } from './popups.js';
@@ -245,11 +246,28 @@ export function fileMenu(r, leave) {
 }
 
 /**
- * Opens a result: a web address in the browser, a folder in the file manager, a file as Ctrl+click on it does.
+ * Shows a file as Ctrl+click on it does, beside a terminal the user sees: the one in use, whichever printed it; a file
+ * on another machine beside the terminal that has it. With no terminal open, it's shown in the file manager.
+ * @param {FileResult} r
+ */
+function showBeside(r) {
+  const here = focusedTab();
+  const anyTab = !!here && !here.detached && !here.virtual && !isRemote(here) && !isRemote(r.tab);
+  const tab = anyTab ? here : r.tab;
+  if (!state.tabs.has(tab.id)) return openPathFrom({ id: tab.id, cwd: tab.cwd ?? null, wsCwd: null, remote: isRemote(tab) }, r.path);
+  // To its workspace, and out from behind Git or a Notepad page: the preview is drawn beside it.
+  focusTab(tab);
+  openChange(tab, r.path);
+}
+
+/**
+ * Opens a result: a web address in the browser, a folder in the file manager, a text file in Notepad on the workspace in
+ * front (as one clicked in a chat), another file beside a terminal.
  * @param {FileResult} r
  */
 export function openFile(r) {
   if (r.what === FILE_WHAT.web) send(PAGE.openUrl, { url: r.path });
   else if (r.what === FILE_WHAT.folder) send(PAGE.openPath, { path: r.path });
-  else openChange(r.entry ? focusedTab() ?? r.tab : r.tab, r.path);
+  else if (!isRemote(r.tab) && opensInNotepad(nameOf(r.path))) emit(EVENTS.openFilePage, { path: r.path, ws: activeWs(), instead: () => showBeside(r) });
+  else showBeside(r);
 }
