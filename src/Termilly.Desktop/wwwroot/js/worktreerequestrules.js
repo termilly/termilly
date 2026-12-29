@@ -61,6 +61,13 @@ export function publishChoices(p, pushOnly) {
 }
 
 /**
+ * What the dialog's button says: what the way picked does.
+ * @param {string | null | undefined} way none when the branch goes as it is
+ * @param {boolean} pushOnly
+ */
+export const requestButton = (way, pushOnly) => (way === PUBLISH.mergeHere ? 'Merge here' : pushOnly ? 'Push' : 'Push and open');
+
+/**
  * The commit list folded: up to six as they are; of more, the newest five and how many more.
  * @param {Commit[]} commits newest first
  */
