@@ -13,6 +13,7 @@ import { PROFILE_SOURCE, AGENT_STATE, PROFILE_ICON, AGENT_SOURCE, AGENT_KIND, CL
 import { SUBAGENT_STATE } from './subagentstate.js';
 import { debounce } from './util.js';
 import { windowInFront } from './windowshown.js';
+import { isNewsHeld } from './newsheld.js';
 import { agentKind, agentOfProgram, agentOfCommand, AGENTS, AGENT_PROGRAMS } from './agentkinds.js';
 import { keepPlaces, keepPins, whenHostCloses } from './windows.js';
 import { sourceOf } from './newkinds.js';
@@ -385,6 +386,8 @@ export const EVENTS = Object.freeze({
   tab: 'tab',
   /** Another number of a terminal's background tasks run, or its agent's finish now waits for them (agentChanged). */
   tasks: 'tasks',
+  /** An agent's finish that was held (js/newsheld.js) is news now: its terminal. */
+  news: 'news',
   tabClosed: 'tabClosed',
   /** Agent teams or a run changed (js/teamstate.js): the run, when it's one. */
   teams: 'teams',
@@ -801,7 +804,23 @@ export const TURN_ENDS = new Set([AGENT_STATE.done, AGENT_STATE.error]);
 export function backgroundEnded(tab) {
   if (!tab.agent?.heldDone || tab.agent.state !== AGENT_STATE.done || runningBackground(tab)) return;
   tab.agent.at = Date.now();
-  agentChanged(tab);
+  agentChanged(tab, true);
+}
+
+/** Whether a terminal is a worker's whose report reaches the agent that started it. @param {Tab} tab */
+export function starterHears(tab) {
+  const starter = tab.worker ? state.tabs.get(tab.worker.parent) : null;
+  return !!starter && !!runningAgent(starter);
+}
+
+/** A finish that was held is news now: its agent didn't go on by itself. @param {Tab} tab */
+export function releaseNews(tab) {
+  if (!tab.agent?.newsHeld || !state.tabs.has(tab.id)) return;
+  tab.agent.newsHeld = false;
+  tab.agent.newsAt = Date.now();
+  tab.agent.unread = !isInView(tab);
+  activityChanged(tab, true);
+  emit(EVENTS.news, tab);
 }
 
 /**
@@ -809,8 +828,9 @@ export function backgroundEnded(tab) {
  * the rail) until the terminal is focused. See markSeen. A turn that ended, or an agent that's gone, takes the
  * progress it reported (OSC 9;4) with it: left uncleared, it would spin on once "done" has been seen.
  * @param {Tab} tab
+ * @param {boolean} [mayGoOn] its background work just ended, so it may go on by itself: its finish isn't news yet
  */
-export function agentChanged(tab) {
+export function agentChanged(tab, mayGoOn = false) {
   if (!tab.agent || TURN_ENDS.has(tab.agent.state)) tab.progress = null;
   // A turn that ended while background tasks or agents run isn't news yet: "done" waits for them (backgroundEnded).
   if (tab.agent?.state === AGENT_STATE.done && runningBackground(tab)) {
@@ -821,7 +841,10 @@ export function agentChanged(tab) {
     return;
   }
   if (tab.agent) tab.agent.heldDone = false;
-  if (tab.agent) tab.agent.unread = NEWS.has(tab.agent.state) && !isInView(tab);
+  if (tab.agent && tab.agent.state !== AGENT_STATE.done) tab.agent.newsAt = undefined;
+  // Said again with more known of it (its session): the same finish still waits.
+  if (tab.agent) tab.agent.newsHeld = isNewsHeld(tab, state.tabs.values(), { starterHears: starterHears(tab), mayGoOn: mayGoOn || !!tab.agent.newsHeld });
+  if (tab.agent) tab.agent.unread = NEWS.has(tab.agent.state) && !tab.agent.newsHeld && !isInView(tab);
   // An agent has worked here: the changed-files list on the header stays, even after it exits (js/header.js).
   if (tab.agent) tab.agentSeen = true;
   activityChanged(tab, true);

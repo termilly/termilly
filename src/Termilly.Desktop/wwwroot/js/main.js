@@ -109,6 +109,7 @@ import './sshsave.js';
 import './weblinks.js';
 import { activityLine, stopAllAgents } from './agentline.js';
 import './subagents.js';
+import './agentnews.js';
 import './notify.js';
 import './phone.js';
 import './snippetprompt.js';

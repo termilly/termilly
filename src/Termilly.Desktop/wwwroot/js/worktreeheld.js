@@ -6,7 +6,7 @@ import { state, runningAgent, runningBackground, waitingFor, counted } from './s
 import { isAgentWorking } from './agentline.js';
 import { agentKind } from './agentkinds.js';
 import { isBusy } from './worktreebusy.js';
-import { isLive } from './workerrules.js';
+import { liveWorkers } from './newsheld.js';
 
 const WORKER_WORD = 'worker';
 
@@ -19,11 +19,11 @@ export const isStarterBusy = tab => {
   return !!starter && isBusy(starter);
 };
 
-/** How many workers an agent started are still at it: it goes on once they report. @param {Tab} tab */
-const liveWorkers = tab => [...state.tabs.values()].filter(t => t.worker?.parent === tab.id && !t.worker.toCard && isLive(t.worker.state)).length;
+/** @param {Tab} tab */
+const workersAtIt = tab => liveWorkers(tab, state.tabs.values());
 
 /** Whether a terminal's card can't ask where its work goes yet. @param {Tab} tab */
-export const isHeld = tab => isBusy(tab) || liveWorkers(tab) > 0 || isStarterBusy(tab);
+export const isHeld = tab => isBusy(tab) || workersAtIt(tab) > 0 || isStarterBusy(tab);
 
 /**
  * What a held card says it waits for; '' while its own agent works (the card's own word says that).
@@ -32,7 +32,7 @@ export const isHeld = tab => isBusy(tab) || liveWorkers(tab) > 0 || isStarterBus
 export function heldWords(tab) {
   if (isAgentWorking(tab)) return '';
   if (runningBackground(tab)) return waitingFor(tab);
-  const workers = liveWorkers(tab);
+  const workers = workersAtIt(tab);
   if (workers) return `Waiting for ${counted(workers, WORKER_WORD)}`;
   const starter = starterOf(tab);
   return starter && isBusy(starter) ? `${agentKind(runningAgent(starter) ?? '').short} is still working` : '';
