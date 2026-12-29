@@ -3,12 +3,13 @@
 // the terminals it started and the branch. js/focussidesmore.js has the rest, js/focussideitems.js puts them together. An
 // item with nothing in it is ''.
 
-import { state, emit, activityOf, workOf, tabTitle, EVENTS, ACTIVITY } from './store.js';
+import { state, emit, runningAgent, activityOf, workOf, tabTitle, EVENTS, ACTIVITY } from './store.js';
 import { escapeHtml, tabBadgeHtml, activityHtml, ICONS } from './ui.js';
 import { clockOf } from './compactlines.js';
 import { countsHtml, changedFiles } from './compactchanges.js';
 import { withoutTasksNote } from './todomention.js';
 import { withoutMergedNote } from './nextpromptrules.js';
+import { shortLine } from './promptlines.js';
 import { gitPlaceOf } from './gitstatus.js';
 import { listActivityOf } from './listactivity.js';
 import { placeOf } from './worktreeplace.js';
@@ -41,34 +42,39 @@ const isGoing = tab => RUNS.includes(workOf(tab)?.kind ?? '') || listActivityOf(
 
 // ---- The prompts ----
 
+/** Who may be asked for a chat's short lines: not a server's agent, a team's, or one whose terminal keeps no history. @param {Tab} tab */
+const shortenerOf = tab => (tab.agent?.remote || tab.virtual || tab.team || tab.noHistory ? null : runningAgent(tab));
+
 /**
  * The prompts as rows, with the parts of the one being read under it.
+ * @param {Tab} tab
  * @param {OwnPrompt[]} prompts
  * @param {number} reading
  * @param {import('./chatparts.js').ChatPart[]} [parts]
  */
-const promptRows = (prompts, reading, parts = []) => prompts.map(({ line, at }, i) => {
+const promptRows = (tab, prompts, reading, parts = []) => prompts.map(({ line, at }, i) => {
   const text = withoutMergedNote(withoutTasksNote(line.text));
   const under = i === reading && parts.length
     ? `<div class="beside-parts">${parts.map(({ name }, n) => `<button class="beside-row" ${PART}="${n}" title="${escapeHtml(name)}">${nameHtml(name)}</button>`).join('')}</div>` : '';
-  return `<button class="beside-row${i === reading ? ` ${READING}` : ''}" ${PROMPT}="${at}" title="${escapeHtml(text.slice(0, TITLE_CHARS))}">${nameHtml(text.replace(/\s+/g, ' ').trim())}`
+  return `<button class="beside-row${i === reading ? ` ${READING}` : ''}" ${PROMPT}="${at}" title="${escapeHtml(text.slice(0, TITLE_CHARS))}">${nameHtml(shortLine(text, shortenerOf(tab)))}`
     + `${line.at == null ? '' : `<small>${escapeHtml(clockOf(line.at))}</small>`}</button>${under}`;
 }).join('');
 
 /**
  * A mark per prompt, and the list they open (css/focuschat.css shows it under the mouse, and with the keyboard on it).
+ * @param {Tab} tab
  * @param {OwnPrompt[]} prompts
  * @param {number} reading
  */
-export function marksHtml(prompts, reading) {
+export function marksHtml(tab, prompts, reading) {
   if (!prompts.length) return '';
   const [from, to] = marksShown(prompts.length, reading);
   const marks = prompts.slice(from, to).map((_, i) => `<i${from + i === reading ? ` class="${READING}"` : ''}></i>`).join('');
-  return `<button class="beside-marks" aria-label="Your prompts">${marks}</button><div class="beside-marklist"><p class="ew-cap">Your prompts</p>${promptRows(prompts, reading)}</div>`;
+  return `<button class="beside-marks" aria-label="Your prompts">${marks}</button><div class="beside-marklist"><p class="ew-cap">Your prompts</p>${promptRows(tab, prompts, reading)}</div>`;
 }
 
 /** @param {SideContext} c */
-export const contentsHtml = ({ prompts, at, parts, form }) => (form === FORM.marks ? marksHtml(prompts, at) : promptRows(prompts, at, parts));
+export const contentsHtml = ({ tab, prompts, at, parts, form }) => (form === FORM.marks ? marksHtml(tab, prompts, at) : promptRows(tab, prompts, at, parts));
 
 // ---- The work ----
 

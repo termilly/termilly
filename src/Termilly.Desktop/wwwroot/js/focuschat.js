@@ -207,7 +207,7 @@ function contextOf(tab, beside) {
 /** Both sides, or only the marks at the window's edge. @param {Tab} tab @param {Beside} beside */
 function drawSides(tab, beside) {
   beside.parts = partsRead(tab, beside);
-  if (beside.left.classList.contains(EDGES)) return void drawPart(beside, beside.left, marksHtml(beside.prompts, beside.at));
+  if (beside.left.classList.contains(EDGES)) return void drawPart(beside, beside.left, marksHtml(tab, beside.prompts, beside.at));
   const chat = contextOf(tab, beside), sides = chatSides();
   if (!chat) return;
   drawPart(beside, beside.left, sideHtml(CHAT_SIDE.left, sides, chat, beside.open));

@@ -1180,6 +1180,7 @@ export async function reopen(entry) {
     restore: entry.lines?.length ? { lines: entry.lines, closedAt: entry.closedAt } : undefined,
     setUp: agent ? t => {
       t.startedBy = entry.startedBy ?? null;
+      t.wasTerminals = entry.terminals;
       resumeWhenReopened(t, agent);
     } : undefined,
     reopened: agent ? { agent: agent.kind, worktree: entry.worktree ?? null } : undefined,

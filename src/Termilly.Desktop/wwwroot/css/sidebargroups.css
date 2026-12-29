@@ -24,7 +24,7 @@ body[data-panels="joined"]:not([data-layout="minimal"]) .side-list > .sg-group {
 /* Recently closed Agents: nothing runs there, so their icons have no colour. */
 .sg-row[data-group-closed] > .badge { opacity: 0.6; filter: grayscale(1); }
 /* A closed agent's steps, under its row (js/closedsteps.js): a line under the middle of its icon, a dot on it for each, words under its name. */
-.closed-steps { --step-line: 33px; --step-text: 50px; }
+.closed-steps { --step-line: 33px; --step-text: 50px; --step-in: 17px; }
 .closed-step { position: relative; display: flex; gap: 8px; align-items: center; height: 22px; padding: 0 var(--row-end) 0 var(--step-text); color: var(--muted); font-size: var(--detail-size); }
 .closed-step::before { content: ""; position: absolute; top: 0; bottom: 0; left: var(--step-line); border-left: var(--hairline) solid var(--border-strong); }
 .closed-step:first-child::before { top: 50%; }
@@ -37,6 +37,15 @@ body[data-panels="joined"]:not([data-layout="minimal"]) .side-list > .sg-group {
 .closed-step-dot:is(.commit, .merged) { background: var(--muted); }
 .closed-step-dot.reported { border-color: var(--accent); background: var(--accent); }
 .closed-step-dot.stopped { border-color: var(--danger); border-radius: 1px; background: var(--danger); }
+/* An agent it started: its icon on the line, its own steps further in, and the line of the one over it going on beside them. */
+.closed-step.member { width: 100%; color: var(--text-name); text-align: left; }
+.closed-step.member:hover { background: var(--hover); color: var(--text); }
+.closed-step.member > .badge { position: absolute; left: calc(var(--step-line) - 7px); width: 14px; background: var(--surface); opacity: 0.6; filter: grayscale(1); }
+.closed-step.member > .closed-step-text { flex: 0 1 auto; }
+.closed-step.member > .win-fold.ws-chev { position: static; flex: none; margin-right: auto; }
+.closed-step.member.open > .win-fold { transform: rotate(90deg); }
+.closed-steps .closed-steps { position: relative; margin-left: var(--step-in); }
+.closed-steps .closed-steps::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc(var(--step-line) - var(--step-in)); border-left: var(--hairline) solid var(--border-strong); }
 /* Recently closed Agents' Show all: quieter than the rows above it. */
 .sg-all .name { color: var(--muted); }
 .sg-all:hover .name { color: var(--text); }

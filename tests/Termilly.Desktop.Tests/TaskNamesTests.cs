@@ -25,7 +25,7 @@ public class TaskNamesTests
         var name = await NewNamer(runner).NameAsync(AgentKinds.Claude, First);
         Assert.Equal("Fix Login Memory", name);
         var asked = Assert.Single(runner.Asked);
-        Assert.Equal(AgentTaskNamer.ClaudeArgs, asked.Arguments);
+        Assert.Equal(QuietAgent.ClaudeArgs, asked.Arguments);
         Assert.Equal(AgentTaskNamer.Instruction + AgentTaskNamer.RequestsHeading + "\n1. " + Prompt, asked.Input);
     }
 
@@ -70,7 +70,7 @@ public class TaskNamesTests
     {
         var runner = new AgentRunner(Subscribed, "Login Fix");
         Assert.Equal("Login Fix", await NewNamer(runner).NameAsync(AgentKinds.Codex, First));
-        Assert.Equal(AgentTaskNamer.CodexArgs, Assert.Single(runner.Asked).Arguments);
+        Assert.Equal(QuietAgent.CodexArgs, Assert.Single(runner.Asked).Arguments);
     }
 
     [Fact]
@@ -99,7 +99,7 @@ public class TaskNamesTests
         var runner = new AgentRunner(Subscribed, "Login Fix");
         Assert.Equal("Login Fix", await NewNamer(runner).NameAsync(AgentKinds.Copilot, First));
         var asked = Assert.Single(runner.Asked).Arguments;
-        Assert.Equal(AgentTaskNamer.CopilotArgs, asked);
+        Assert.Equal(QuietAgent.CopilotArgs, asked);
         Assert.Contains("--deny-tool=write", asked);
         Assert.Contains("--deny-tool=shell", asked);
     }
@@ -119,7 +119,7 @@ public class TaskNamesTests
     public async Task An_agent_that_isnt_installed_isnt_asked()
     {
         var runner = new AgentRunner(Subscribed, "Login Fix");
-        Assert.Null(await new AgentTaskNamer(runner, new Installed(null), new ClaudePlan(runner), new CopilotSignIn(true)).NameAsync(AgentKinds.Codex, First));
+        Assert.Null(await new AgentTaskNamer(new QuietAgent(runner, new Installed(null), new ClaudePlan(runner), new CopilotSignIn(true))).NameAsync(AgentKinds.Codex, First));
         Assert.Empty(runner.Asked);
     }
 
@@ -178,7 +178,7 @@ public class TaskNamesTests
     }
 
     private static AgentTaskNamer NewNamer(AgentRunner runner, bool copilotOnPlan = true) =>
-        new(runner, new Installed("/fake/agent"), new ClaudePlan(runner), new CopilotSignIn(copilotOnPlan));
+        new(new QuietAgent(runner, new Installed("/fake/agent"), new ClaudePlan(runner), new CopilotSignIn(copilotOnPlan)));
 
     private sealed class CopilotSignIn(bool onPlan) : ICopilotAccount
     {

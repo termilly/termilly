@@ -30,6 +30,13 @@ export function startedByOf(tab) {
 }
 
 /**
+ * The terminals a closing one's agent has been: its own, and those it was before each reopening. What it started then
+ * knows it by that one (startedByOf).
+ * @param {Tab} tab
+ */
+export const terminalsOf = tab => [...(tab.wasTerminals ?? []), tab.id];
+
+/**
  * How a closing terminal's agent ended, or null when nothing says.
  * @param {Tab} tab
  * @param {import('./worktreedonerules.js').Work | null} work what its branch was last seen to hold

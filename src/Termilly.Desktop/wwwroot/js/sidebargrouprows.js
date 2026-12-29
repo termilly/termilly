@@ -17,7 +17,7 @@ import { AGENTS } from './agentkinds.js';
 import { remoteTerminalsByComputer, activityOfRemote } from './remotepc.js';
 import { closedTerminals } from './closedterminals.js';
 import { isAgentEntry } from './closedagents.js';
-import { stepsShown, stepsFoldHtml, stepsHtml } from './closedsteps.js';
+import { stepsShown, stepsFoldHtml, stepsHtml, CLOSED_ROW } from './closedsteps.js';
 import { waitingQuestions } from './questions.js';
 import { GROUP } from './sidebargrouprules.js';
 import { listedPulls, workspaceOfPull } from './pullstatus.js';
@@ -35,7 +35,7 @@ import { placeOfClosed, placeOfSchedule, placeOfWorkspace } from './sidebargroup
 
 /** What a click on a row does, by the attribute it carries. Some are the list's own: its handlers take those rows. */
 export const GO = Object.freeze({
-  tab: 'data-group-tab', question: 'data-group-question', closedAll: 'data-group-closed-all', schedule: 'data-group-schedule', repo: 'data-group-repo', closed: 'data-group-closed',
+  tab: 'data-group-tab', question: 'data-group-question', closedAll: 'data-group-closed-all', schedule: 'data-group-schedule', repo: 'data-group-repo', closed: CLOSED_ROW,
   /** The list's own: a team run's row, a paired computer's terminal, a port. */
   run: 'data-run', remote: 'data-pc-terminal', port: 'data-port',
   /** A pull request: its card (js/pullcard.js). */
