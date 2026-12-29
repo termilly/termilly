@@ -211,7 +211,8 @@ function setOpen(open) {
 /** Slides it out after a click elsewhere, which has the keys; they're only given back when they were still in it. */
 function hideAfterClick() {
   if (panel.hidden) return;
-  const hadKeys = panel.contains(document.activeElement);
+  // Clicked in another window, that one has them, though this page still says who had them here.
+  const hadKeys = document.hasFocus() && panel.contains(document.activeElement);
   setOpen(false);
   slidePanelOut(panel, EDGE, redock);
   if (hadKeys) restoreFocus();

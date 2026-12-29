@@ -13,12 +13,15 @@ const LEFT_BUTTON = 0;
  * Runs `hide` after each click outside `el`.
  * @param {HTMLElement} el
  * @param {{ wanted: () => boolean, hide: () => void }} how wanted: whether clicks count now, asked as the button goes down
- * @returns {() => void} calls off the click just made: it asked for the center itself
+ * @returns {() => void} calls off the click going on or just made: it, or a key, opened or closed the center itself
  */
 export function onClickOutside(el, { wanted, hide }) {
   let pressed = false;
   let timer = 0;
-  const callOff = () => clearTimeout(timer);
+  const callOff = () => {
+    pressed = false;
+    clearTimeout(timer);
+  };
   inEachDocument(doc => {
     doc.addEventListener('pointerdown', e => {
       const target = /** @type {Element} */ (e.target);
@@ -26,7 +29,6 @@ export function onClickOutside(el, { wanted, hide }) {
     }, true);
     doc.addEventListener('pointerup', () => {
       if (!pressed) return;
-      pressed = false;
       callOff();
       timer = window.setTimeout(hide);
     }, true);

@@ -15,11 +15,12 @@ const { inboxShown, toggleInbox } = await import(`${js}/inboxpanel.js`);
 const { OPEN_SETTING } = await import(`${js}/inboxautoopen.js`);
 const { setSetting } = await import(`${js}/preferences.js`);
 const { emit, EVENTS } = await import(`${js}/store.js`);
+const { setFront, takeAway } = await import(`${js}/panes.js`);
 const { PANEL_LEAVING } = await import(`${js}/layoutmotion.js`);
 
 /** @type {any} */
 const panel = made.find(e => e.origin === 'inboxpanel.js' && e.id === 'inbox');
-const inPanel = { closest: () => null };
+const inPanel = { closest: () => null, dataset: {} };
 const elsewhere = { closest: () => null };
 /** Something over the page: a dialog, a menu. */
 const floating = { closest: (/** @type {string} */ sel) => (sel.includes('.modal-layer') ? {} : null) };
@@ -107,6 +108,34 @@ test('one that opened itself in the middle of a click stays', () => {
   release(elsewhere);
   mock.timers.tick(1);
   assert.equal(inboxShown(), true);
+});
+
+test('closed and opened with its keys in the middle of a click, it stays', () => {
+  press(elsewhere);
+  toggleInbox();
+  toggleInbox();
+  release(elsewhere);
+  mock.timers.tick(1);
+  assert.equal(inboxShown(), true);
+});
+
+test('the keys go back to the terminals when they were in it, but not from another window the click went to', () => {
+  let given = 0;
+  const front = { focus: () => { given++; }, leave() {} };
+  setFront(front);
+  const page = /** @type {any} */ (globalThis.document);
+  page.activeElement = inPanel;
+  page.hasFocus = () => false;
+  given = 0;
+  click(elsewhere);
+  assert.equal(given, 0, 'in another window');
+  toggleInbox();
+  page.hasFocus = () => true;
+  given = 0;
+  click(elsewhere);
+  assert.equal(given, 1);
+  page.activeElement = null;
+  takeAway(front);
 });
 
 test('opened again while it slides out, it is back in its place', () => {
