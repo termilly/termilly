@@ -10,6 +10,7 @@ import './menulook.js';
 import './ownconversations.js';
 import './windowbar.js';
 import './panelgaps.js';
+import './scrollbarlook.js';
 import './hairline.js';
 import { showScrollbarsWhileScrolling } from './feedscroll.js';
 import {

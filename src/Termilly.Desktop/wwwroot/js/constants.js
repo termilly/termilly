@@ -853,6 +853,12 @@ export const SETTING_VALUES = Object.freeze({
     default: 'window',
     all: Object.freeze(['window', 'lines']),
   }),
+  scrollbars: Object.freeze({
+    standard: 'standard',
+    minimal: 'minimal',
+    default: 'standard',
+    all: Object.freeze(['standard', 'minimal']),
+  }),
   minimalButtons: Object.freeze({
     strip: 'strip',
     dock: 'dock',
