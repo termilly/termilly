@@ -127,6 +127,8 @@
 .popover.git-menu { z-index: 3100; }
 /* Settings too: a menu opened while it shows is opened from it. */
 #settings-layer:not([hidden]) ~ .popover { z-index: 3100; }
+/* And search: a file's right-click menu (js/palette.js). */
+.palette-layer:not([hidden]) ~ .popover { z-index: 3100; }
 .menu-row {
   display: flex;
   align-items: center;
