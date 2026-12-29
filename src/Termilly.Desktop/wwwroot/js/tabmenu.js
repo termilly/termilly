@@ -35,6 +35,7 @@ import { viewEntries } from './compact.js';
 import { chatMenuItems } from './chatcopymenu.js';
 import { openPrompts, hasPrompts, PROMPTS_TITLE } from './myprompts.js';
 import { withPins, PIN_PLACE, DETACH_ENTRY } from './titlepins.js';
+import { rowPinsItem } from './rowpins.js';
 /** How many of the last commands "Open output in viewer" lists, and how much of each it shows. */
 const RECENT_COMMANDS = 12;
 const COMMAND_LABEL = 60;
@@ -222,6 +223,7 @@ function nameItems(tab, from) {
     { id: 'todo', label: NOTE_LABEL, icon: ICONS.todo, action: from => openTodo((from && markedList(tab)) || terminalList(tab)) }, // from its pinned button: the list with something in it
     ...(isSsh(tab)
       ? [{ id: 'hostNote', label: `${profileNote(tab) ? 'Edit note' : 'Note'} on ${/** @type {SessionProfile} */ (profileOf(tab)).name}`, icon: ICONS.ssh, action: () => editHostNote(tab.profile) }] : []),
+    ...(from === RENAME_IN.sidebar ? [rowPinsItem()] : []),
   ];
 }
 
