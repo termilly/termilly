@@ -11,3 +11,8 @@
 /* A prompt on the accent itself: its links are underlined in its own colour. */
 [data-style="bubbles"] .cv-prompt .cv-link { color: inherit; text-decoration: underline; }
 [data-style="bubbles"] .cv-prompt .cv-link .file-icon { --fi-line: currentColor; --fi-mark: currentColor; }
+/* Dropped files' names in the prompt box (js/boxfileview.js): the box draws the text, this layer over it has the same
+   text unseen, so its marks are on the names. Its text must wrap as the box's does (css/statusbar.css .cv-input). */
+.cv-box-files { position: absolute; box-sizing: border-box; padding: 2px 0; overflow: hidden; color: transparent; font: var(--weight-text) 1em/1.5 var(--cv-font); letter-spacing: normal; white-space: pre-wrap; overflow-wrap: break-word; pointer-events: none; user-select: none; }
+.cv-box-files[hidden] { display: none; }
+.cv-box-files .cv-link { border-radius: 3px; background: var(--accent-fill); color: transparent; text-decoration: underline var(--accent); pointer-events: auto; }

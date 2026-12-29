@@ -31,6 +31,7 @@ import { agentFont, agentFontSize } from './agentfont.js';
 import { elapsedText, underShown } from './compactsteps.js';
 import { agentInput, fontStack, isTerminalReply } from './terminals.js';
 import { agentFolder, spacedNames } from './compactdrop.js';
+import { wireBoxFiles, boxText, takeBoxText, putBackBoxText, putBoxFiles, noteFolder } from './boxfileview.js';
 import { beforeEnter } from './api.js';
 import { showsInput, cursorRow } from './together.js';
 import { replyCopyText } from './replytables.js';
@@ -38,7 +39,8 @@ import { linesParts, OPEN_TERMINAL, GOTO, CHANGES_BUTTON, COPY_REPLY, showsAgent
 import { picturesOf, takenWords, sendParts, markOf } from './pictureline.js';
 import { wirePictures, showPictures, shownPictures, removingPicture, pictureCopies } from './compactpictures.js';
 import { takePictures, nothingTaken, typeCarried } from './picturecarry.js';
-import { lineLinks, clickLink } from './compactlinks.js';
+import { lineLinks, clickLink, linkedFile, placeOf } from './compactlinks.js';
+import { resolveIn } from './changes.js';
 import { writtenText } from './chatlinktext.js';
 import { collect, paged, wholeDialog, asksYes } from './copilotdialog.js';
 import { copilotForm } from './copilotform.js';
@@ -307,11 +309,11 @@ function takeOnceSettled(tab) {
 function giveTyped(tab) {
   const c = compactOf(tab);
   const input = /** @type {HTMLTextAreaElement | null | undefined} */ (c.el?.querySelector(INPUT));
-  const text = input?.value.trim() ? input.value : '';
+  const text = input?.value.trim() ? boxText(input) : '';
   if (!input || !text || c.sendingNow || tab.exited || !chatRuns(tab) || isStarting(tab) || waitsForAnswer(tab)) return;
   typeText(tab, text);
   addToDraft(c.keys, text);
-  input.value = '';
+  takeBoxText(input);
   noteBox(tab, input);
 }
 
@@ -320,7 +322,7 @@ function giveTyped(tab) {
  * @param {Tab} tab
  * @param {HTMLTextAreaElement} input
  */
-const noteBox = (tab, input) => noteDraft(tab, chatRuns(tab) ? input.value : '');
+const noteBox = (tab, input) => noteDraft(tab, chatRuns(tab) ? boxText(input) : '');
 
 /**
  * Types text into the agent's input line: after the pictures there, or around the ones its marks name (pictureline.js).
@@ -755,7 +757,7 @@ function build(tab) {
   // selection and links, and pasting into the prompt box.
   el.addEventListener('mouseup', e => e.stopPropagation());
   wireClickToBox(el, () => !!compactOf(tab).drawer);
-  wireViewMenu(el, view.body, input, () => selectFeed(find(el, FEED)));
+  wireViewMenu(el, view.body, input, () => selectFeed(find(el, FEED)), target => linkedFile(tab, target));
   wireFeedScrollToEnd(find(el, FEED), find(el, FEED_WRAP));
   // The terminal underneath still takes the focus when its pane is clicked or focused (panes.js): the prompt box
   // takes it instead while the view shows.
@@ -773,6 +775,7 @@ function build(tab) {
  * @param {(toWorktree: boolean) => void} sendNow
  */
 function wireBox(tab, el, input, sendNow) {
+  wireBoxFiles(input);
   input.addEventListener('input', () => noteBox(tab, input));
   compactOf(tab).mentions = wireInput(tab, el, {
     submit: sendNow,
@@ -874,7 +877,7 @@ function focusInput(tab) {
 }
 
 /**
- * Puts a saved prompt (snippets) or dropped files' names (compactdrop.js) in the prompt box, through agentbox.js, at
+ * Puts a saved prompt (snippets) or dropped files' names (putFilesInBox) in the prompt box, through agentbox.js, at
  * the caret in place of what's selected, the caret after it; `apart` keeps it from touching the words around. With
  * `sendNow`, sends the box too. False when the view doesn't show in that terminal.
  * @param {Tab} tab
@@ -899,7 +902,22 @@ function putInBox(tab, text, sendNow, apart = false) {
   }
   return true;
 }
-setPromptBox({ shows: tab => isCompact(tab) && !!compactOf(tab).el, put: putInBox });
+
+/**
+ * Puts dropped files in the prompt box as their names (js/boxfileview.js). False when the view doesn't show there.
+ * @param {Tab} tab
+ * @param {string[]} paths
+ */
+function putFilesInBox(tab, paths) {
+  const el = compactOf(tab).el;
+  if (!isCompact(tab) || !el) return false;
+  const input = /** @type {HTMLTextAreaElement} */ (find(el, INPUT));
+  putBoxFiles(input, paths, names => putInBox(tab, names, false, true));
+  noteBox(tab, input);
+  for (const path of paths) void resolveIn(placeOf(tab), path).then(reply => { if (reply.folder) noteFolder(input, path, true); });
+  return true;
+}
+setPromptBox({ shows: tab => isCompact(tab) && !!compactOf(tab).el, put: putInBox, putFiles: putFilesInBox });
 
 /**
  * Whether the agent waits on a question of its own (a permission, a choice): what's typed would answer it, so the
@@ -1056,7 +1074,7 @@ export const chatPrompts = tab => ownPrompts(compactOf(tab).lines, text => typed
  * @param {boolean} [toWorktree] to a new worktree, where one can be made (Ctrl+Enter)
  */
 function submit(tab, input, toWorktree = false) {
-  const text = input.value.trim();
+  const text = boxText(input).trim();
   const c = compactOf(tab);
   // Pictures alone can be sent too.
   if ((!text && !(c.el && shownPictures(c.el).length)) || !canSend(tab) || (c.el && removingPicture(c.el)) || c.carrying || isMoving(tab)) return;
@@ -1064,7 +1082,7 @@ function submit(tab, input, toWorktree = false) {
   const command = isAgentCommand(text);
   if (!command && startsInWorktree(tab, hasPrompt(tab), toWorktree)) return void submitToWorktree(tab, input, text);
   if (!command && goesAway(tab, hasPrompt(tab), toWorktree)) return void submitToNewAgent(tab, input, text);
-  input.value = '';
+  takeBoxText(input);
   noteBox(tab, input);
   if (c.el) fitInput(input, find(c.el, FEED));
   // An agent whose commands are screens of its own (Copilot) shows them, and what they print, in its terminal.
@@ -1132,12 +1150,12 @@ async function submitAway(tab, input, text, remove, send) {
   // As the agent's line has them now, the glyphs being drawn a moment later; by the glyphs while it redraws its line.
   const line = pictureLine(tab);
   const numbers = line ? picturesOf(line) : c.el ? shownPictures(c.el) : [];
-  input.value = '';
+  takeBoxText(input);
   noteBox(tab, input);
   if (c.el) fitInput(input, find(c.el, FEED));
   // Back in the box, before anything typed meanwhile.
   const back = (/** @type {string} */ words) => {
-    input.value = [words, input.value].filter(Boolean).join('\n');
+    putBackBoxText(input, words);
     noteBox(tab, input);
   };
   // Nothing awaited without pictures: a second Send right after finds the first one on its way.

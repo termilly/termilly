@@ -10,12 +10,13 @@ import { withTasksNote } from './todomention.js';
 
 /**
  * The Chat view's box: whether it shows in a terminal, and how it takes a prompt (true when it took it); `apart` keeps
- * it a word of its own, with spaces where it would touch the words around it.
- * @typedef {{ shows: (tab: Tab) => boolean, put: (tab: Tab, text: string, sendNow: boolean, apart?: boolean) => boolean }} PromptBox
+ * it a word of its own, with spaces where it would touch the words around it. putFiles puts files there, by name.
+ * @typedef {{ shows: (tab: Tab) => boolean, put: (tab: Tab, text: string, sendNow: boolean, apart?: boolean) => boolean,
+ *   putFiles: (tab: Tab, paths: string[]) => boolean }} PromptBox
  */
 
 /** @type {PromptBox} */
-let box = { shows: () => false, put: () => false };
+let box = { shows: () => false, put: () => false, putFiles: () => false };
 
 /**
  * compact.js hands in its box.
@@ -32,11 +33,11 @@ export function setPromptBox(given) {
 export const boxShows = tab => box.shows(tab);
 
 /**
- * Puts files' names in the Chat view's box at the caret, apart from the words around; false when the view doesn't show.
+ * Puts files in the Chat view's box at the caret, each as its name; false when the view doesn't show.
  * @param {Tab} tab
- * @param {string} names
+ * @param {string[]} paths whole
  */
-export const putNames = (tab, names) => box.put(tab, names, false, true);
+export const putFiles = (tab, paths) => box.putFiles(tab, paths);
 
 /** Bracketed paste: the agent takes a text of several lines as one, so its newlines don't send it line by line. */
 export const PASTE_START = '\x1b[200~';
