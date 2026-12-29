@@ -327,14 +327,17 @@ async function movedOn(id, extra = {}) {
   return { tab, click };
 }
 
-test('Merge asks first when the base has moved on: updated, then merged', async () => {
+test('Merge asks first when the base has moved on: Update only updates, and Merge then merges', async () => {
   const { tab, click } = await movedOn('b1');
   assert.equal(mergesAsked.length, 0);
   assert.match(doneHtml(tab), /main has 2 new commits/);
-  assert.match(doneHtml(tab), /data-done="update-merge"/);
-  await click('update-merge');
+  assert.match(doneHtml(tab), /data-done="update-first"/);
+  git['/b1'] = branch();
+  await click('update-first');
+  assert.deepEqual([updatesAsked, mergesAsked], [['main'], []]);
+  assert.doesNotMatch(doneHtml(tab), /update-first/);
+  await click('go');
   assert.deepEqual([updatesAsked, mergesAsked.map(m => m.into)], [['main'], ['main']]);
-  assert.doesNotMatch(doneHtml(tab), /update-merge/);
   close(tab);
 });
 
@@ -348,7 +351,7 @@ test('a base that moved on can be merged into as it is', async () => {
 test('an update that conflicts merges nothing', async () => {
   const { tab, click } = await movedOn('b3');
   conflicting = true;
-  await click('update-merge');
+  await click('update-first');
   conflicting = false;
   assert.deepEqual([updatesAsked, mergesAsked], [['main'], []]);
   close(tab);
@@ -362,7 +365,7 @@ test('a rebase, which updates the branch itself, does not ask, nor does a base t
   close(rebased.tab);
   const { tab } = await movedOn('b5', { conflicts: ['a.txt'] });
   assert.equal(mergesAsked.length, 0);
-  assert.doesNotMatch(doneHtml(tab), /update-merge/);
+  assert.doesNotMatch(doneHtml(tab), /update-first/);
   assert.match(doneHtml(tab), /would conflict with main/);
   close(tab);
 });

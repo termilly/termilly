@@ -32,7 +32,7 @@ export const CARD = Object.freeze({
 });
 
 /** The card's own buttons, beside the ways'. */
-export const CARD_DO = Object.freeze({ go: 'go', goClose: 'go-close', allFiles: 'all-files', fewerFiles: 'fewer-files', lookAgain: 'look-again', openRepo: 'open-repo', stashMerge: 'stash-merge', commitMerge: 'commit-merge', updateMerge: 'update-merge', mergeAsIs: 'merge-as-is' });
+export const CARD_DO = Object.freeze({ go: 'go', goClose: 'go-close', allFiles: 'all-files', fewerFiles: 'fewer-files', lookAgain: 'look-again', openRepo: 'open-repo', stashMerge: 'stash-merge', commitMerge: 'commit-merge', updateFirst: 'update-first', mergeAsIs: 'merge-as-is' });
 /** What opens the Git window says so. */
 const OPEN_IN_GIT = 'Open in Git';
 /** The fields that open a menu. */
@@ -59,12 +59,12 @@ const wayHtml = (action, button, title, small, off) => `<div class="cv-stop-way"
   + `<span class="cv-route-small">${small}</span></span><button class="btn small" ${CARD.action}="${action}"${off ? ' disabled' : ''}>${button}</button></div>`;
 
 /**
- * Merge was pressed and the base has commits the branch doesn't: brought in first, or merged as it is.
+ * Merge was pressed and the base has commits the branch doesn't: brought in first (Merge is pressed again after), or merged as it is.
  * @param {Work} work
  * @param {boolean} off
  */
 const asksUpdateHtml = (work, off) => `<div class="cv-stop" role="alert"><div class="cv-stop-title">${escapeHtml(behindLine(work))}</div>`
-  + wayHtml(CARD_DO.updateMerge, 'Update and merge', 'Update the branch first', 'The new commits come into it, then it is merged.', off)
+  + wayHtml(CARD_DO.updateFirst, 'Update', 'Update the branch first', 'The new commits come into it. Nothing is merged yet.', off)
   + `${wayHtml(CARD_DO.mergeAsIs, 'Merge', 'Merge without updating', 'The branch stays as the agent left it.', off)}</div>`;
 
 /**

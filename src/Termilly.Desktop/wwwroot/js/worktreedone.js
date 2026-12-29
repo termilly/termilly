@@ -607,16 +607,14 @@ async function movedOn(tab, wt, into) {
 }
 
 /**
- * The target's new commits brought into the branch; when they conflict, the agent is asked to. Whether they are in.
+ * The target's new commits brought into the branch; when they conflict, the agent is asked to.
  * @param {Tab} tab
  * @param {NonNullable<Tab['worktree']>} wt
  * @param {string} into
  * @param {Document} doc
  */
 async function updated(tab, wt, into, doc) {
-  if (await updateBranch(wt, into, doc, failedOn(tab))) return !knownOf(tab).failed;
-  await typerOf(tab)(PROMPT.update(into));
-  return false;
+  if (!(await updateBranch(wt, into, doc, failedOn(tab)))) await typerOf(tab)(PROMPT.update(into));
 }
 
 /**
@@ -637,7 +635,7 @@ async function mergeAsking(tab, wt, into, doc, { close, then } = {}) {
   if (!(await movedOn(tab, wt, into))) return merging();
   if (k.work?.conflicts?.length) return;
   k.asksUpdate = true;
-  k.ways = { [CARD_DO.mergeAsIs]: merging, [CARD_DO.updateMerge]: async () => { if (await updated(tab, wt, into, doc)) await merging(); } };
+  k.ways = { [CARD_DO.mergeAsIs]: merging, [CARD_DO.updateFirst]: () => updated(tab, wt, into, doc) };
 }
 
 /**
