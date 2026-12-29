@@ -158,7 +158,7 @@ const quickButtons = kinds => kinds.map(kind => ({ kind }));
 /**
  * The terminals' title bars: the parts turned off in Minimal (js/panebar.js), what's pinned (js/titlepins.js), whether
  * their menu's middle is hidden (js/tabmenu.js), and whether only the title drags the terminal (js/panegrip.js).
- * @typedef {{ hidden?: string[], pins?: { terminal?: string[], todo?: string[] }, menuFolded?: boolean, titleGrip?: boolean }} PaneBarState
+ * @typedef {{ hidden?: string[], pins?: { terminal?: string[], todo?: string[], row?: string[] }, menuFolded?: boolean, titleGrip?: boolean }} PaneBarState
  */
 
 /**
@@ -410,6 +410,7 @@ export const EVENTS = Object.freeze({
   tags: 'tags',
   /** What's pinned to the title bars changed, or what one terminal's pinned buttons show (its tab): js/titlepins.js. */
   titlePins: 'titlePins',
+  toggleNotepad: 'toggleNotepad',
   terminalOpened: 'terminalOpened',
   /** A To do list or a note changed: what shows it draws it again (js/todopanel.js). */
   todo: 'todo',

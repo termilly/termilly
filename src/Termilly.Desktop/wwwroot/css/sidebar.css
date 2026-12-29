@@ -241,6 +241,14 @@ button:is(.mc-row, .mc-ws, .nw-row) { width: 100%; text-align: left; }
 .tab-row .chips > .worker-fold:last-child { margin-right: 14px; }
 .agent-line.worker-line.done { color: var(--ok, #7ee787); }
 .agent-line.worker-line.stopped { color: var(--danger, #ff7b72); }
+/* Git, To do and Notepad pinned to the rows (js/rowpins.js): under the pointer, before the marks, which stay still.
+   The tags make room for them, so a narrow row's end isn't pushed out. */
+.row-pins { display: none; flex: none; gap: 2px; }
+.tab-row:hover .row-pins { display: flex; }
+.tab-row:hover .row-pins ~ .tag:not(.more-tags) { display: none; }
+.row-pin { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 4px; color: var(--muted); }
+.row-pin:hover { background: var(--hover); color: var(--text); }
+.row-pin svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
 .tab-eye { display: grid; flex: none; color: var(--muted); }
 /* Allow everything on (js/allowmark.js): an open lock right after the name. */
 .allow-lock { display: grid; flex: none; margin-left: 4px; color: var(--muted); }
