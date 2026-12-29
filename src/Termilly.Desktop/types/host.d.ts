@@ -358,6 +358,8 @@ interface AgentSettings {
   worktreeLimit: number;
   /** What happens once a prompt went to a new agent (SettingValues.AfterSending): as last picked in the prompt box's menu. */
   afterSending: string;
+  /** A prompt that goes to a new worktree takes the uncommitted files along: as last picked in the prompt box's menu. */
+  copyUncommitted: boolean;
   mergeRemovesWorktree: boolean | null;
   mergeDeletesBranch: boolean | null;
   /** What Merge and close on the done card leaves, Keep removing the worktree too (Merge keeps it all), and a merge picked in the pull request dialog (SettingValues.AfterMerge); null in a file from before it. */
