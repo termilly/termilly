@@ -19,6 +19,7 @@ import { keepPlaces, keepPins, whenHostCloses } from './windows.js';
 import { sourceOf } from './newkinds.js';
 import { FRESH_PLACE, TERMINAL_GROUP } from './barplace.js';
 import { isFocusView } from './workspaceview.js';
+import { comingAgent } from './comingagent.js';
 import { restoreTools, savedTools, toolCovers } from './workspacetoolrules.js';
 
 /** The kinds of node in a workspace's layout tree (see the top of this file). */
@@ -543,13 +544,13 @@ export function showsAgentName(tab) {
 }
 
 /**
- * The agent's name, for a terminal called after its shell while one runs in it (as its badge shows), or null: its task's
- * when it has one.
+ * The agent's name, for a terminal called after its shell while one runs in it or is on its way (as its badge shows), or
+ * null: its task's when it has one.
  * @param {Tab} tab
  */
 function agentTitle(tab) {
   if (tab.virtual || !showsAgentName(tab)) return null;
-  const agent = shownAgent(tab);
+  const agent = shownAgent(tab) ?? comingAgent(tab);
   // A session still to resume (its agent not running yet) goes by its task's name already.
   if (!agent) return tab.resuming || tab.start?.resumeSession ? taskTitle(tab) : null;
   return taskTitle(tab) ?? agentKind(agent).name;

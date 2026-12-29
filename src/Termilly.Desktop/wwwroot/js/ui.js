@@ -6,6 +6,7 @@ import { DAY_MS, WEEK_DAYS } from './util.js';
 import { BADGE_PICTURES, BADGE_VECTORS } from './badgeicons.js';
 import { PROFILE_ICON } from './constants.js';
 import { agentKind } from './agentkinds.js';
+import { comingAgent } from './comingagent.js';
 import { RETURN_ICON, DETACH_ICON, CLOSE_ICON } from './windows.js';
 import { GIT_ICONS } from './giticons.js';
 import { pixelIcon, pixelIconOfRows, smallPixelIconOfRows, stair } from './pixelicon.js';
@@ -170,18 +171,19 @@ const OVER_SSH_MARK = `<span class="badge-corner"><svg viewBox="0 0 ${OVER_SSH_R
 
 /**
  * A terminal's badge: its shell's, or the agent's while one runs in it, whatever terminal it started in (back to the
- * shell's when it exits). Another computer's terminal shows what that computer says runs in it.
+ * shell's when it exits). One another terminal started shows its agent from the start. Another computer's terminal shows
+ * what that computer says runs in it.
  * @param {Tab} tab
  * @param {string} [extraClass]
  */
 export function tabBadgeHtml(tab, extraClass = BADGE_SIZE.small) {
   if (tab.virtual?.icon) return badgeHtml({ icon: tab.virtual.icon }, extraClass);
-  const agent = shownAgent(tab);
+  const here = shownAgent(tab), agent = here ?? comingAgent(tab);
   if (!agent) return badgeHtml(profileOf(tab), extraClass);
-  const { icon, name } = agentKind(agent);
+  const { icon, name } = agentKind(agent), does = here ? 'running' : 'starting';
   return isSsh(tab)
-    ? badgeHtml({ icon }, extraClass, `${name} is running over SSH`, OVER_SSH_MARK)
-    : badgeHtml({ icon }, extraClass, `${name} is running here`);
+    ? badgeHtml({ icon }, extraClass, `${name} is ${does} over SSH`, OVER_SSH_MARK)
+    : badgeHtml({ icon }, extraClass, `${name} is ${does} here`);
 }
 
 /**
