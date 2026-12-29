@@ -2,7 +2,7 @@
 // An agent's workers in its chat (js/compact.js): a card for each one still at it, under the lines. A click opens the
 // worker's terminal. One that reported or stopped has no card of its own: what it said is in the chat, typed to the
 // agent. One that worked in a worktree has its branch's done card there instead (js/worktreedone.js), once it reported
-// and its branch was reviewed (js/workerreview.js).
+// and its branch was reviewed (js/workerreview.js). So does the branch of another child terminal, when its card shows here (js/worktreeasks.js chatsOf).
 
 import { state, tabTitle, runningAgent } from './store.js';
 import { focusTab } from './panes.js';
@@ -10,7 +10,7 @@ import { escapeHtml } from './ui.js';
 import { targetOf } from './dom.js';
 import { agentKind } from './agentkinds.js';
 import { workersOf } from './workers.js';
-import { workerDoneHtml, WORKER_CARD } from './worktreedone.js';
+import { workerDoneHtml, childCards, WORKER_CARD } from './worktreedone.js';
 import { WORKER_STATE, isLive, workerLine } from './workerrules.js';
 import { STATE_WORD } from './statewords.js';
 
@@ -49,14 +49,20 @@ function doneCardHtml(t) {
 }
 
 /**
- * The cards of an agent's workers: one for each still at it, then the branch of each that reported from a worktree;
- * nothing when it has none.
+ * The branch card of another child terminal, under its name, which leads there.
+ * @param {{ tab: Tab, html: string }} child
+ */
+const childCardHtml = ({ tab, html }) => `<div class="cv-worker-done" ${WORKER_CARD}="${escapeHtml(tab.id)}"><button class="cv-worker-from" data-worker="${escapeHtml(tab.id)}" title="${OPEN_TITLE}">${escapeHtml(tabTitle(tab))}</button>${html}</div>`;
+
+/**
+ * The cards of an agent's workers: one for each still at it, then the branch of each that reported from a worktree,
+ * then those of its other child terminals; nothing when it has none.
  * @param {Tab} tab the agent's terminal
  */
 export function workersHtml(tab) {
   const all = workersOf(tab);
   const live = all.filter(t => isLive(t.worker.state)).map(liveCardHtml).join('');
-  const done = all.filter(t => !isLive(t.worker.state) && t.worktree).map(doneCardHtml).join('');
+  const done = all.filter(t => !isLive(t.worker.state) && t.worktree).map(doneCardHtml).join('') + childCards(tab).map(childCardHtml).join('');
   return live || done ? `<div class="cv-workers">${live}${done}</div>` : '';
 }
 

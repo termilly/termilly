@@ -364,6 +364,8 @@ interface AgentSettings {
   afterMerge: string | null;
   /** How the done card merges a branch (SettingValues.MergeKind). */
   mergeKind: string;
+  /** Whose chat a child terminal's done card is in (SettingValues.ChildCard). */
+  childCard: string;
   /** Which way the done card picks first (SettingValues.FinishSuggest). */
   finishSuggest: string;
   /** The way last picked on a done card, by repository folder (js/worktreesetuprules.js repoKey). */

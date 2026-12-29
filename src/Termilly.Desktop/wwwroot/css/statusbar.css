@@ -187,6 +187,8 @@ button.sb-item:hover, button.sb-item.open { background: var(--hover); color: var
 .cv-worker-done { display: grid; gap: 4px; }
 .cv-worker-done .cv-done { margin: 0; }
 .cv-worker-from { overflow: hidden; color: var(--muted); font-size: var(--detail-size); text-overflow: ellipsis; white-space: nowrap; }
+button.cv-worker-from { justify-self: start; max-width: 100%; padding: 0; text-align: left; }
+button.cv-worker-from:hover, button.cv-done-file:hover { color: var(--text); text-decoration: underline; }
 /* A new worktree's set-up command at work, in the chat its prompt came from (js/worktreesetup.js). */
 .cv-setup { display: grid; gap: 6px; margin: 8px 0 4px; padding: 6px 10px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--muted); }
 .cv-setup-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -211,6 +213,7 @@ button.sb-item:hover, button.sb-item.open { background: var(--hover); color: var
 .cv-done.conflicts .cv-done-state, .cv-done-warn { color: var(--attention); }
 .cv-done-files { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding-top: 6px; border-top: 1px solid var(--border); }
 .cv-done-file { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.cv-done-file { justify-self: start; max-width: 100%; padding: 0; color: inherit; font: inherit; text-align: left; }
 .cv-done-lines { text-align: right; white-space: nowrap; }
 .cv-done-add { color: var(--ok); }
 .cv-done-del { color: var(--danger); }

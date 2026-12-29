@@ -1193,6 +1193,13 @@ export const SETTING_VALUES = Object.freeze({
     default: 'keep',
     all: Object.freeze(['keep', 'remove', 'remove-branch']),
   }),
+  childCard: Object.freeze({
+    both: 'both',
+    parent: 'parent',
+    child: 'child',
+    default: 'both',
+    all: Object.freeze(['both', 'parent', 'child']),
+  }),
   agentBranchNames: Object.freeze({
     task: '{task}',
     default: 'agent/{task}',

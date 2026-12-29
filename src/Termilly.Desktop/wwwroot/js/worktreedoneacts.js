@@ -145,9 +145,10 @@ export async function resolveInGit(wt, base, doc, failed = toastIn(doc)) {
  * The changes in the Git window, on the worktree: everything on the branch, or what isn't committed when that is all.
  * @param {Worktree} wt
  * @param {Work | null} work
+ * @param {string} [path] the file to show first
  */
-export function seeChanges(wt, work) {
-  if (work?.commits) emit(EVENTS.openGit, { folder: wt.path, show: GIT_TAB.history, commit: { hash: work.head, since: work.from, title: `On ${wt.branch}` } });
+export function seeChanges(wt, work, path) {
+  if (work?.commits) emit(EVENTS.openGit, { folder: wt.path, show: GIT_TAB.history, commit: { hash: work.head, since: work.from, title: `On ${wt.branch}`, ...(path ? { path } : {}) } });
   else emit(EVENTS.openGit, { folder: wt.path, show: GIT_TAB.changes });
 }
 

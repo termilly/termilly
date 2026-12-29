@@ -198,3 +198,9 @@ export function rowLine(state, work) {
   if (state === DONE.ready || state === DONE.again) return `Ready · ${count(work.commits, 'commit')}`;
   return state === DONE.merged ? `Merged into ${work.base}` : null;
 }
+
+/**
+ * Where a file is now: git names a moved one by both its places ("src/{a.js => b.js}", "a.js => b.js").
+ * @param {string} path
+ */
+export const placeOf = path => path.replace(/\{[^{}]* => ([^{}]*)\}/, (_, now) => now).replace(/^.* => /, '').replace(/\/{2,}/, '/');
