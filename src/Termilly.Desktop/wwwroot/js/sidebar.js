@@ -274,7 +274,7 @@ export function render() {
  * workspaces under it: js/remotepc.js).
  */
 function listHtml() {
-  if (slidersOn()) return slidersHtml(SLIDER_LOOK) + groupsHtml(pageInFront());
+  if (slidersOn()) return slidersHtml(SLIDER_LOOK) + groupsHtml(pageInFront(), SLIDER_CHILD_BADGE);
   const workspaces = state.workspaces.map(workspaceHtml).join('') + newWorkspaceDraftHtml();
   if (!pairedCount()) return workspaces + groupsHtml(pageInFront());
   const open = !state.sidebar.localFolded;
@@ -307,10 +307,12 @@ function workspaceHtml(ws, i) {
     </div>`;
 }
 
+/** The badge's size of what a terminal started, there and in the groups under them. */
+const SLIDER_CHILD_BADGE = BADGE_SIZE.small;
 /** This PC's workspaces in the sliders (js/sidebarslider.js): the mark after a name, a workspace's rows as the list has them. */
 const SLIDER_LOOK = {
   mark: (/** @type {Workspace} */ ws) => workspacePullChip(ws, true) + wsActivityHtml(ws),
-  pane: (/** @type {Workspace} */ ws) => workspacePullLine(ws, true) + treeHtml(ws, BADGE_SIZE.small) + runRowsHtml(ws),
+  pane: (/** @type {Workspace} */ ws) => workspacePullLine(ws, true) + treeHtml(ws, SLIDER_CHILD_BADGE) + runRowsHtml(ws),
 };
 
 /** The rail: each workspace's two letters, then New workspace. */

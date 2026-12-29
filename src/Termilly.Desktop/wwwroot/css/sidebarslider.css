@@ -65,11 +65,14 @@ body[data-panels="joined"]:not([data-layout="minimal"]) .side-list > .sl-pane { 
 .sl-pane .run-ic { display: grid; place-items: end; width: 18px; height: 18px; }
 .sl-pane .run-ic svg { width: var(--team-icon); height: var(--team-icon); }
 /* The arrow, one for both: always there, its middle under the header's +. Folded, a terminal's count stands before its marks. */
+.sl-sliders ~ .sg-group .tab-row :is(.worker-fold[aria-expanded="true"], .worker-fold svg),
 .sl-pane .tab-row :is(.run-chev, .worker-fold[aria-expanded="true"], .worker-fold svg) { position: absolute; top: 0; bottom: 0; right: var(--row-end); width: 12px; height: auto; margin: 0; padding: 0; }
-.sl-pane .tab-row .worker-fold[aria-expanded="true"] { display: grid; place-items: center; }
-.sl-pane .tab-row .worker-fold[aria-expanded="true"] svg { position: static; }
-.sl-pane .tab-row .worker-fold[aria-expanded="false"] svg { height: 100%; }
+.sl-pane .tab-row .worker-fold[aria-expanded="true"], .sl-sliders ~ .sg-group .tab-row .worker-fold[aria-expanded="true"] { display: grid; place-items: center; }
+.sl-pane .tab-row .worker-fold[aria-expanded="true"] svg, .sl-sliders ~ .sg-group .tab-row .worker-fold[aria-expanded="true"] svg { position: static; }
+.sl-pane .tab-row .worker-fold[aria-expanded="false"] svg, .sl-sliders ~ .sg-group .tab-row .worker-fold[aria-expanded="false"] svg { height: 100%; }
+.sl-sliders ~ .sg-group .tab-row .worker-fold svg,
 .sl-pane .tab-row :is(.worker-fold, .run-chev) svg { width: 12px; fill: none; stroke: currentColor; stroke-width: 1.2; }
+.sl-sliders ~ .sg-group .tab-row .worker-fold:hover,
 .sl-pane .tab-row :is(.worker-fold, .run-chev):hover { background: none; }
 .sl-pane .tab-row.run-row .run-chev { color: var(--muted); transform: none; }
 .sl-pane .tab-row.run-row .run-chev:hover { color: var(--text); }
@@ -98,6 +101,10 @@ body[data-panels="joined"]:not([data-layout="minimal"]) .side-list > .sl-pane { 
 .sl-sliders ~ .sg-group .sg-place { padding-left: 28px; }
 .sl-sliders ~ .sg-group .sg-row > :is(.sg-icon, .badge) { width: 16px; margin-right: -1px; }
 .sl-sliders ~ .sg-group .sg-row > .badge > .badge-mark { max-width: 14px; max-height: 14px; }
+/* What an agent started: as far in from it as in its workspace, 5px to its name. The arrow of either stands in its row. */
+.sl-sliders ~ .sg-group .tab-row:has(> .chips) { position: relative; }
+.sl-sliders ~ .sg-group .tab-row.worker-row { padding-left: 50px; }
+.sl-sliders ~ .sg-group .worker-row > .badge { width: 14px; margin-right: -2px; }
 .sl-sliders ~ .sg-group .win-fold.ws-chev { right: calc(var(--row-end) - 3px); left: auto; }
 .sl-sliders ~ .sg-group .tab-row.win-kid { padding-left: 48px; }
 /* What is open slides in from the side it came from. */
