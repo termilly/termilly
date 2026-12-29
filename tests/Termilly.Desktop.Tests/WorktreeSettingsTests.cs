@@ -28,6 +28,13 @@ public class WorktreeSettingsTests
     }
 
     [Fact]
+    public void UncommittedFilesGoAlongUntilLeftOut()
+    {
+        Assert.True(new AgentSettings().Normalize().CopyUncommitted);
+        Assert.False(new AgentSettings { CopyUncommitted = false }.Normalize().CopyUncommitted);
+    }
+
+    [Fact]
     public void AMergeLeavesTheWorktreeUntilSettingsSayOtherwise()
     {
         var settings = new AgentSettings().Normalize();

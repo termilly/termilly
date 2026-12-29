@@ -22,15 +22,14 @@ const GOES = '.cv-goes';
 const WHERE_TEXT = '.cv-where-text';
 
 /**
- * What a chat's box picked: whether the next prompt goes to a new agent, what that knows, whether the uncommitted files
- * stay, and why the last one couldn't go.
- * @typedef {{ away: boolean, knows: string | null, leaveFiles: boolean, problem: string | null }} NextPick
+ * What a chat's box picked: whether the next prompt goes to a new agent, what that knows, and why the last one couldn't go.
+ * @typedef {{ away: boolean, knows: string | null, problem: string | null }} NextPick
  */
 /** @type {WeakMap<Tab, NextPick>} */
 const picks = new WeakMap();
 /** @param {Tab} tab */
 function pickOf(tab) {
-  const pick = picks.get(tab) ?? { away: false, knows: null, leaveFiles: false, problem: null };
+  const pick = picks.get(tab) ?? { away: false, knows: null, problem: null };
   picks.set(tab, pick);
   return pick;
 }
@@ -65,12 +64,15 @@ export const picksAway = tab => !!picks.get(tab)?.away;
 /** Whether the next prompt goes to a new agent. @param {Tab} tab @param {boolean} prompted */
 export const goesAway = (tab, prompted) => picksAway(tab) && nextOffered(tab, prompted);
 
+/** Whether the uncommitted files go along: one choice for every chat, kept in settings. */
+const copiesFiles = () => state.settings.agents.copyUncommitted;
+
 /**
  * What a prompt that goes to a new agent takes along.
  * @param {Tab} tab
  * @returns {{ knows: string, copyFiles: boolean }}
  */
-export const takesAlong = tab => ({ knows: knowsOf(pickOf(tab).knows, canCopy(tab)), copyFiles: !pickOf(tab).leaveFiles && !!repoHere(tab)?.changed });
+export const takesAlong = tab => ({ knows: knowsOf(pickOf(tab).knows, canCopy(tab)), copyFiles: copiesFiles() && !!repoHere(tab)?.changed });
 
 /** What the empty box says while its prompt goes to a new agent. @param {Tab} tab */
 export const placeholderAway = tab => awayPlaceholder(takesAlong(tab).knows);
@@ -180,7 +182,7 @@ function nextMenu(tab, changed) {
     known(KNOWS.prompt, 'Only the prompt', 'Starts fresh'),
     SEPARATOR,
     { label: `Starts from ${fromBranch(branch)}`, heading: true },
-    ...(repo?.changed ? [{ label: copyText(repo.changed), detail: kindsText(repo), picked: !pick.leaveFiles, pickHint: HINT_CHECK, action: () => set({ leaveFiles: !pick.leaveFiles }) }] : []),
+    ...(repo?.changed ? [{ label: copyText(repo.changed), detail: kindsText(repo), picked: copiesFiles(), pickHint: HINT_CHECK, action: () => { updateSettings(GROUPS.agents, { copyUncommitted: !copiesFiles() }); set({}); } }] : []),
     { label: 'After sending', detail: after.label, submenu: () => AFTER_ROWS.map(row => ({
       label: row.label, detail: row.detail, picked: row.value === after.value, pickHint: HINT_CHECK, action: () => updateSettings(GROUPS.agents, { afterSending: row.value }),
     })) },

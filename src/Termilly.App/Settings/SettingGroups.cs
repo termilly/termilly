@@ -598,6 +598,8 @@ internal sealed record AgentSettings
     public int WorktreeLimit { get; init; } = SettingValues.AgentWorktreeLimit.Default;
     /// <summary>What happens once a prompt went to a new agent (SettingValues.AfterSending): as last picked in the prompt box's menu.</summary>
     public string AfterSending { get; init; } = SettingValues.AfterSending.Default;
+    /// <summary>A prompt that goes to a new worktree takes the uncommitted files along: as last picked in the prompt box's menu.</summary>
+    public bool CopyUncommitted { get; init; } = true;
     /// <summary>The switches there were before <see cref="AfterMerge"/>: read once into it, then not written again.</summary>
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public bool? MergeRemovesWorktree { get; init; }
