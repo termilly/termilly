@@ -45,6 +45,23 @@ test('spaces and empty lines are no text', () => {
   assert.equal(draftMarkHtml(tab), '');
 });
 
+test('a picture alone shows it, until the picture is gone too', () => {
+  noteDraft(tab, '', 1);
+  assert.match(draftMarkHtml(tab), /draft-mark/);
+  noteDraft(tab, 'fix it', 1);
+  noteDraft(tab, '', 1);
+  assert.equal(told.length, 1);
+  noteDraft(tab, '', 0);
+  assert.equal(draftMarkHtml(tab), '');
+  assert.deepEqual(told, [tab, tab]);
+});
+
+test('the prompt box tells it each time its pictures are drawn', () => {
+  const source = readFileSync(new URL(`${js}compact.js`, import.meta.url), 'utf8');
+  assert.match(source, /showPictures\(el, isCompact\(tab\).*\r?\n\s+noteBox\(tab, input\);/);
+  assert.match(source, /const noteBox = [\s\S]*?shownPictures\(/);
+});
+
 test('it is not there in Tiles, nor with its setting off', () => {
   noteDraft(tab, 'fix it');
   ws.view = WORKSPACE_VIEW.tiles;

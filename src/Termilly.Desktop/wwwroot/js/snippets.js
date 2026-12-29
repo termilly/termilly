@@ -47,6 +47,7 @@ export const SNIPPET_FIELD = Object.freeze({
 export const NAME_WORDS = 3;
 /** The button that runs a snippet (one that doesn't press Enter says "Type it"). */
 export const RUN_LABEL = 'Run';
+const TYPE_LABEL = 'Type it';
 /** A prompt's button: it goes in the agent's input (and is sent at once when it says so). */
 export const PROMPT_LABEL = 'Put in the agent’s input';
 export const SEND_LABEL = 'Send';
@@ -73,6 +74,22 @@ export function placeholders(command) {
   const seen = new Map();
   for (const m of String(command).matchAll(PLACEHOLDER)) if (!seen.has(m[1])) seen.set(m[1], { name: m[1], def: m[2] ?? '' });
   return [...seen.values()];
+}
+
+/**
+ * A command cut at its placeholders: plain text, and each placeholder as it's written (raw), every time it's there.
+ * @param {string} command
+ * @returns {(string | Placeholder & { raw: string })[]}
+ */
+export function commandParts(command) {
+  /** @type {(string | Placeholder & { raw: string })[]} */
+  const parts = [];
+  let end = 0;
+  for (const m of command.matchAll(PLACEHOLDER)) {
+    parts.push(command.slice(end, m.index), { name: m[1], def: m[2] ?? '', raw: m[0] });
+    end = m.index + m[0].length;
+  }
+  return [...parts, command.slice(end)].filter(part => part !== '');
 }
 
 /**
@@ -218,12 +235,20 @@ export function markUsed(id) {
 }
 
 /**
+ * Where a run asks for what it needs: the dialog, or the snippets list it was picked in (js/snippetgaps.js). nothing: it
+ * has nothing to ask and goes on; false when the user gave it up meanwhile.
+ * @typedef {{ ask: typeof askValues, nothing: () => Promise<boolean> }} Asker
+ */
+/** @type {Asker} */
+export const DIALOG_ASKER = Object.freeze({ ask: askValues, nothing: () => Promise.resolve(true) });
+
+/**
  * Runs a snippet from the UI: asks for its placeholders and where it goes (when there's a choice), then sends.
  * `enter: false` types it without pressing Enter. Returns the terminals it went to, or null when it was cancelled.
  * @param {SnippetSetting} snippet
- * @param {{ tab?: Tab | null, where?: string, enter?: boolean }} [options]
+ * @param {{ tab?: Tab | null, where?: string, enter?: boolean, asker?: Asker }} [options]
  */
-export async function runSnippet(snippet, { tab = focusedTab(), where, enter } = {}) {
+export async function runSnippet(snippet, { tab = focusedTab(), where, enter, asker = DIALOG_ASKER } = {}) {
   if (enter === false) snippet = { ...snippet, enter: false };
   const prompt = isPrompt(snippet);
   const all = placeholders(snippet.command);
@@ -246,11 +271,11 @@ export async function runSnippet(snippet, { tab = focusedTab(), where, enter } =
   let values = { ...leftForBox, ...known.values };
   if (names.length || (!where && options.length > 1)) {
     const tasks = knownIn(names.map(p => p.name), kind).filter(isTodo);
-    const answer = await askValues(snippet, names, options, [], {}, { ...known, tasks });
+    const answer = await asker.ask(snippet, names, options, [], {}, { ...known, tasks });
     if (!answer) return null;
     values = { ...values, ...(tasks.length ? withTask(answer.values) : answer.values) };
     where = answer.where;
-  }
+  } else if (!(await asker.nothing())) return null;
   markUsed(snippet.id);
   if (prompt) {
     // With a task still to pick in the box, it waits for it instead of going as it is.
@@ -267,7 +292,7 @@ export async function runSnippet(snippet, { tab = focusedTab(), where, enter } =
  * The run form's values with the task picked for {{todo}} (its id) turned into the task's values, its parts too.
  * @param {Record<string, string>} values
  */
-function withTask(values) {
+export function withTask(values) {
   const found = Object.hasOwn(values, TODO) ? findTask(values[TODO]) : null;
   return found ? { ...values, ...valuesOfTask(found.task) } : values;
 }
@@ -291,6 +316,15 @@ export function scopeLabel(snippet) {
 }
 
 /**
+ * What a field starts with: the last value, else its default.
+ * @param {Placeholder} p
+ * @param {string | undefined} remembered
+ * @param {TaskInput | undefined} input
+ * @param {boolean} [defaults]
+ */
+export const startValue = (p, remembered, input, defaults = true) => remembered ?? (defaults ? input?.default ?? p.def : '');
+
+/**
  * A field of the run form: a placeholder's value, or a task input's (a list to pick from, a password, what it asks).
  * A value Termilly knows but couldn't read says why beside its name.
  * @param {Placeholder} p
@@ -304,7 +338,7 @@ export function scopeLabel(snippet) {
 function valueField(p, remembered, input, first, defaults = true, why = '', tasks = false) {
   if (p.name === TODO && tasks) return taskField(remembered, first, why);
   const label = `${escapeHtml(input?.description || p.name)}${why ? ` <span class="snippet-why">${escapeHtml(why)}</span>` : ''}`;
-  const value = remembered ?? (defaults ? input?.default ?? p.def : '');
+  const value = startValue(p, remembered, input, defaults);
   if (input?.options?.length) {
     return `<label class="dialog-field">${label}<select class="field" data-var="${escapeHtml(p.name)}">${input.options
       .map(o => `<option${o === value ? ' selected' : ''}>${escapeHtml(o)}</option>`).join('')}</select></label>`;
@@ -340,6 +374,23 @@ const formNames = (names, tasks) => {
 /** What a prompt's run form says on its button: it's put in the agent's input, or sent. */
 const promptOk = (/** @type {SnippetSetting} */ s) => (s.enter === false ? PROMPT_LABEL : SEND_LABEL);
 
+/** What the button that runs a snippet says. @param {SnippetSetting} snippet */
+export const okLabelOf = snippet => (isPrompt(snippet) ? promptOk(snippet) : snippet.enter === false ? TYPE_LABEL : RUN_LABEL);
+
+/** The values a snippet was last run with. @param {SnippetSetting} snippet @returns {Record<string, string>} */
+export const lastValues = snippet => state.settings.data.snippetValues?.[snippet.id] ?? {};
+
+/**
+ * Keeps a run's values for next time, a password never.
+ * @param {SnippetSetting} snippet
+ * @param {Record<string, string>} values
+ * @param {TaskInput[]} inputs
+ */
+export function rememberValues(snippet, values, inputs) {
+  const kept = Object.fromEntries(Object.entries(values).filter(([name]) => !inputs.find(i => i.id === name)?.password));
+  updateSettings(GROUPS.data, { snippetValues: { ...(state.settings.data.snippetValues ?? {}), [snippet.id]: kept } });
+}
+
 /**
  * The run form: a field per placeholder (last values remembered, a password never) and where it goes.
  * @param {SnippetSetting} snippet
@@ -353,9 +404,9 @@ const promptOk = (/** @type {SnippetSetting} */ s) => (s.enter === false ? PROMP
 export function askValues(snippet, asked, options, inputs = [], { given, ok, required = false } = {}, known = { values: {}, why: {} }) {
   const names = formNames(asked, known.tasks ?? []);
   /** @type {Record<string, string>} */
-  const remembered = given ?? state.settings.data.snippetValues?.[snippet.id] ?? {};
+  const remembered = given ?? lastValues(snippet);
   const inputOf = (/** @type {string} */ name) => inputs.find(i => i.id === name);
-  const okLabel = ok ?? (isPrompt(snippet) ? promptOk(snippet) : snippet.enter === false ? 'Type it' : RUN_LABEL);
+  const okLabel = ok ?? okLabelOf(snippet);
   return modal('snippet-run', `
     <h3>${escapeHtml(snippet.name)}</h3>
     <pre class="snippet-preview" data-preview></pre>
@@ -381,10 +432,7 @@ export function askValues(snippet, asked, options, inputs = [], { given, ok, req
       if (blocked()) return;
       const values = read();
       // A schedule keeps its own values; a run remembers them for next time.
-      if (!given) {
-        const kept = Object.fromEntries(Object.entries(values).filter(([name]) => !inputOf(name)?.password));
-        updateSettings(GROUPS.data, { snippetValues: { ...(state.settings.data.snippetValues ?? {}), [snippet.id]: kept } });
-      }
+      if (!given) rememberValues(snippet, values, inputs);
       close({ values, where: /** @type {HTMLSelectElement | null} */ (dialog.querySelector('[data-where]'))?.value ?? TARGET.focused });
     };
     return { submit };
