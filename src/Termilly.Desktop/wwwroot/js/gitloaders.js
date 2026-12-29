@@ -6,8 +6,8 @@
 import { PAGE } from './protocol.js';
 import { escapeHtml } from './ui.js';
 import { targetOf } from './dom.js';
-import { history, HISTORY_SCOPES } from './githistory.js';
-import { showMenu, closeAll } from './popups.js';
+import { history, listedCommits, HISTORY_SCOPES, MERGES_LABEL } from './githistory.js';
+import { showMenu, closeAll, SEPARATOR } from './popups.js';
 import { searching } from './gitsearch.js';
 import { endSearch } from './gitsearchui.js';
 import { ISSUE_ITEM, issues, loadIssues, cantLoadIssues, issueBarHtml, issuePagerHtml, stateClicked, pageClicked, pickedIssues, clearPickedIssues, ISSUE_ACT } from './gitissues.js';
@@ -77,9 +77,23 @@ function showCommitsOf(all) {
   reloadHistory();
 }
 
+/** Lists merges too, or leaves them out; the commit picked stays, unless it's a merge that goes. */
+function toggleMerges() {
+  history.merges = !history.merges;
+  if (searching()) return; // its rows aren't History's
+  gw.cursor = -1;
+  renderList();
+  const { hash } = gw.selection ?? {};
+  if (gw.commits.some(c => c.hash === hash) && !listedCommits(gw.commits).some(c => c.hash === hash)) selectFirst();
+}
+
 historyScopeEl.addEventListener('click', () => {
   if (historyScopeEl.classList.contains('open')) return closeAll();
-  showMenu(HISTORY_SCOPES.map(({ label, all }) => ({ label, picked: all === history.all, action: () => showCommitsOf(all) })), historyScopeEl, MENU_LOOK);
+  showMenu([
+    ...HISTORY_SCOPES.map(({ label, all }) => ({ label, picked: all === history.all, action: () => showCommitsOf(all) })),
+    SEPARATOR,
+    { label: MERGES_LABEL, checked: history.merges, action: toggleMerges },
+  ], historyScopeEl, MENU_LOOK);
 });
 
 pruneEl.addEventListener('click', () => void openPrune(localContext()));

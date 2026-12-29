@@ -8,7 +8,7 @@ import { wired, menuShape, clickMenuRow, closeMenus } from './domstub.mjs';
 
 const js = '../../src/Termilly.Desktop/wwwroot/js/';
 const { fileBarHtml, barClicked } = await import(`${js}gitfilebar.js`);
-const { history, historyBarHtml, refChips } = await import(`${js}githistory.js`);
+const { history, historyBarHtml, historyRowHtml, listedCommits, refChips } = await import(`${js}githistory.js`);
 const { gw, ui, GIT_TAB } = await import(`${js}gitwindowstate.js`);
 await import(`${js}gitloaders.js`);
 
@@ -42,12 +42,28 @@ test('History lists the current branch\'s commits until All branches is picked, 
   Object.assign(gw, { tab: GIT_TAB.changes, commits: [{ hash: 'a' }] });
   const button = wired('gitwindowparts.js', '.gw-scope', 'click');
   button.dispatch('click', {});
-  assert.deepEqual(menuShape(), ['*Current branch', 'All branches']);
+  assert.deepEqual(menuShape(), ['*Current branch', 'All branches', '-', 'Show merges']);
   clickMenuRow('Current branch');
   assert.deepEqual([history.all, gw.commits.length], [false, 1], 'the one it has loads nothing again');
   button.dispatch('click', {});
   clickMenuRow('All branches');
   assert.deepEqual([history.all, gw.commits.length, opened], [true, 0, [GIT_TAB.history]]);
+});
+
+test('merges are left out of History until Show merges is on', () => {
+  const commits = [{ hash: 'm', parents: ['a', 'b'] }, { hash: 'b', parents: ['a'] }, { hash: 'a', parents: [] }];
+  const listed = () => listedCommits(/** @type {any} */ (commits)).map(c => c.hash);
+  assert.deepEqual(listed(), ['b', 'a']);
+  history.merges = true;
+  assert.deepEqual(listed(), ['m', 'b', 'a']);
+  history.merges = false;
+  assert.deepEqual(listed(), ['b', 'a']);
+});
+
+test('a History row says its author and when, and its hash only when pointed at', () => {
+  const row = historyRowHtml(/** @type {any} */ ([{ hash: 'abc', short: 'abc1234', subject: 'One', author: 'Ana', date: '2026-01-01T10:00:00Z', parents: [] }]), 0, 0, false);
+  assert.match(row, /title="One\nabc1234 {2}Ana /);
+  assert.match(row, /<span class="gw-commit-meta"><span>Ana<\/span><span>/);
 });
 
 test('History has a bar only while it is one path\'s', () => {

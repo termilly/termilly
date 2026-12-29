@@ -15,7 +15,7 @@ import { PULL_ITEM, pulls, pullItems, pullsEmptyText, pullRowHtml } from './gitp
 import { showPull } from './gitpullview.js';
 import { LOCAL_ITEM, localItems, localEmptyText, localRowHtml, snapshotHtml, backupHtml } from './gitlocal.js';
 import { WORKTREE_ITEM, worktreeRowHtml, worktreeHtml } from './gitcleanup.js';
-import { historyRowHtml } from './githistory.js';
+import { historyRowHtml, listedCommits } from './githistory.js';
 import { checkDotHtml } from './gitchecks.js';
 import { gw, ui, ask, repoNow, GIT_TAB } from './gitwindowstate.js';
 import { els, isOpen, useRight, showNothing, ROW, SIDE, CHEVRON, CONFLICT_LABEL, placeDetail, unfoldDetail } from './gitwindowparts.js';
@@ -90,7 +90,7 @@ function rowsNow() {
     case GIT_TAB.local: return [localItems(), escapeHtml(localEmptyText())];
     case GIT_TAB.history: {
       /** @type {ListItem[]} */
-      const rows = gw.commits.map(c => ({ kind: ITEM.commit, commit: c }));
+      const rows = listedCommits(gw.commits).map(c => ({ kind: ITEM.commit, commit: c }));
       if (!gw.historyDone && gw.commits.length) rows.push({ kind: ITEM.more });
       return [rows, 'No commits yet.'];
     }
@@ -164,7 +164,7 @@ function rowHtml(item, i) {
   }
   if (item.kind === ITEM.file) return fileRowHtml(item, i);
   if (item.kind === ITEM.commit) {
-    const at = gw.commits.indexOf(item.commit);
+    const at = listedCommits(gw.commits).indexOf(item.commit);
     return historyRowHtml(gw.commits, at, i, sel?.kind === ITEM.commit && sel.hash === item.commit.hash, checkDotHtml(item.commit.hash));
   }
   if (item.kind === ITEM.branch) return branchRowHtml(item.branch, i);
