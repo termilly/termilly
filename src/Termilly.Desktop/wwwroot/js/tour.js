@@ -259,7 +259,7 @@ function follow() {
 }
 
 /** Open menus, popovers, the palette and dialogs: the card keeps clear of them, so what you opened stays readable. */
-const OPENED = '.popover:not([hidden]), .palette-layer:not([hidden]) .palette, .settings-layer:not([hidden]) .settings, .modal-layer .dialog';
+const OPENED = '.popover:not([hidden]), .palette-layer:not([hidden]) .palette, .modal-layer:not([hidden]) .settings, .modal-layer .dialog';
 const openPopovers = () => [...document.querySelectorAll(OPENED)]
   .filter(el => !el.contains(card)).map(el => el.getBoundingClientRect()).filter(r => r.width && r.height);
 
@@ -369,7 +369,7 @@ export function offerTourOnce() {
   let quiet = 0;
   const waitForQuiet = setInterval(() => {
     if (state.settings.uiState.tourSeen || tourActive()) return clearInterval(waitForQuiet);
-    const busy = document.querySelector('.modal-layer:not([hidden]), .dialog') || !document.querySelector('.ws-layer.active .pane');
+    const busy = document.querySelector('.modal-layer:not([hidden]), .settings-layer:not([hidden]), .dialog') || !document.querySelector('.ws-layer.active .pane');
     quiet = busy ? 0 : quiet + 1;
     if (quiet < 2) return;
     clearInterval(waitForQuiet);

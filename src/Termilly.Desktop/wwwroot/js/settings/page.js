@@ -1,10 +1,14 @@
 // @ts-check
 // What the Settings page (settings.js) and its sections (one module each, in this folder) share: the page's elements,
-// which section is open, what the host has said that a section shows, and redrawing the open section.
+// which section is open, what the host has said that a section shows, and redrawing the open section. The page covers the
+// terminals (research/mockups/settings-page A); going to one leaves it open behind, with its row in the sidebar.
 
 import { HOST } from '../protocol.js';
 import { onHost } from '../host.js';
-import { restoreFocus } from '../panes.js';
+import { state, emit, EVENTS } from '../store.js';
+import { restoreFocus, setFront, takeAway } from '../panes.js';
+import { canFocus } from '../panelplaces.js';
+import { targetOf } from '../dom.js';
 
 /**
  * One section of the page: its place in the nav, its markup, and what it does with its own controls. The page's
@@ -59,7 +63,7 @@ export const SECTION = Object.freeze({
 
 export const layer = /** @type {HTMLElement} */ (document.getElementById('settings-layer'));
 export const body = /** @type {HTMLElement} */ (document.getElementById('set-body'));
-/** The title bar's Settings button, lit while the page is open. */
+/** The title bar's Settings button, lit while the page is in front. */
 export const button = /** @type {HTMLElement} */ (document.getElementById('settings-button'));
 
 /**
@@ -84,11 +88,70 @@ export const setRedraw = (/** @type {() => void} */ fn) => { redrawPage = fn; };
 export const redraw = () => redrawPage();
 
 /**
- * Redraws the page if it's open on one of these sections.
+ * Redraws the page if it's open on one of these sections: at once, or on coming back to it.
  * @param {...string} ids
  */
 export function redrawIfShowing(...ids) {
-  if (!layer.hidden && ids.includes(page.current)) redrawPage();
+  if (!ids.includes(page.current)) return;
+  if (!layer.hidden) redrawPage();
+  else isStale = true;
+}
+
+/** What the page showed changed while it was out of sight. */
+let isStale = false;
+/** How far down the user had scrolled when they went elsewhere: an element out of sight may lose it. */
+let scrolledTo = 0;
+/** The open section in the page's list. */
+export const OPEN_ITEM = '.set-nav-item.on';
+/** The control used last. @type {HTMLElement | null} */
+let lastUsed = null;
+layer.addEventListener('focusin', e => { lastUsed = targetOf(e); });
+
+/** The keys to the control used last, else to the open section in the list. */
+export function focusSettings() {
+  const control = lastUsed && layer.contains(lastUsed) && canFocus(lastUsed) ? lastUsed : /** @type {HTMLElement | null} */ (layer.querySelector(OPEN_ITEM));
+  control?.focus({ preventScroll: true });
+}
+
+/** @param {{ front: boolean } | null} now */
+function tell(now) {
+  state.settingsPage = now;
+  emit(EVENTS.settingsPage);
+}
+
+/** Out of sight, the workspace behind it showing again. */
+function hide() {
+  layer.hidden = true;
+  button.classList.remove('open');
+  takeAway(IN_FRONT);
+}
+
+/** The page as what's in front of the active workspace (js/panes.js setFront). */
+const IN_FRONT = {
+  focus: focusSettings,
+  leave() {
+    scrolledTo = body.scrollTop;
+    hide();
+    tell({ front: false });
+  },
+};
+
+/** The page in front of the terminals. */
+export function showInFront() {
+  layer.hidden = false;
+  button.classList.add('open');
+  setFront(IN_FRONT);
+  tell({ front: true });
+}
+
+/** From elsewhere back to where the user was on the page; true when it was drawn again for what changed meanwhile. */
+export function comeBack() {
+  showInFront();
+  const wasStale = isStale;
+  isStale = false;
+  if (wasStale) redrawPage();
+  body.scrollTop = scrolledTo;
+  return wasStale;
 }
 
 /** What's asked before Settings closes (a section's changes that aren't saved): each says whether it may close. */
@@ -102,9 +165,11 @@ const closeChecks = [];
 export const addCloseCheck = check => { closeChecks.push(check); };
 
 export async function closeSettings() {
-  if (layer.hidden) return;
+  if (!state.settingsPage) return;
   for (const check of closeChecks) if (!(await check())) return;
-  layer.hidden = true;
-  button.classList.remove('open');
+  isStale = false;
+  lastUsed = null;
+  hide();
+  tell(null);
   restoreFocus();
 }

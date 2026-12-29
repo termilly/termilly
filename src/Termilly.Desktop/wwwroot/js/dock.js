@@ -5,7 +5,7 @@
 // (on one of the buttons, pinning it to the Quick bar too). Hidden, it's a short line on its edge (amber while a
 // terminal needs you) and comes back when the pointer reaches it there.
 
-import { state, persist, on, wsById, tabsOf, newWorkspaceInFront, EVENTS, ACTIVITY } from './store.js';
+import { state, persist, on, wsById, tabsOf, newWorkspaceInFront, settingsInFront, EVENTS, ACTIVITY } from './store.js';
 import { showMenu, anyOpen, closeAll, SEPARATOR, SIDE } from './popups.js';
 import { setToolbarHost } from './toolbar.js';
 import { switchWorkspace } from './panes.js';
@@ -20,6 +20,7 @@ import { AGENT_STATE } from './constants.js';
 import { workspaceSwatch, workspaceHint } from './workspacelist.js';
 import { showsWorkspaceDots } from './workspacelook.js';
 import { runMenuRows, pageInFront, runInFront } from './teamrows.js';
+import { SETTINGS_NAME } from './windowlist.js';
 import { dockSide, dockHides, openToolbarMenu } from './toolbarmenu.js';
 import { listActivityOf } from './listactivity.js';
 
@@ -83,7 +84,7 @@ function stateOf(ws) {
 function drawWorkspace() {
   const ws = wsById(state.activeId);
   find(wsButton, '.dock-ws-dot').style.background = ws ? cssColor(ws.color) : '';
-  find(wsButton, '.dock-ws-name').textContent = runInFront()?.name ?? (newWorkspaceInFront() ? NEW_WORKSPACE : ws?.name ?? '');
+  find(wsButton, '.dock-ws-name').textContent = runInFront()?.name ?? (newWorkspaceInFront() ? NEW_WORKSPACE : settingsInFront() ? SETTINGS_NAME : ws?.name ?? '');
   const others = state.workspaces.filter(w => w.id !== state.activeId).map(stateOf);
   const badge = find(wsButton, '.dock-badge');
   const worst = others.includes(AGENT_STATE.needsInput) ? AGENT_STATE.needsInput : others.includes(AGENT_STATE.working) ? AGENT_STATE.working : '';
@@ -239,6 +240,7 @@ find(dock, '.dock-search').addEventListener('click', () => openPalette());
 on(EVENTS.workspaces, drawWorkspace);
 on(EVENTS.teamPage, drawWorkspace);
 on(EVENTS.newWorkspacePage, drawWorkspace);
+on(EVENTS.settingsPage, drawWorkspace);
 on(EVENTS.teams, drawWorkspace);
 on(EVENTS.tab, drawWorkspace);
 on(EVENTS.agent, drawWorkspace);

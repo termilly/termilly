@@ -117,7 +117,7 @@ export async function showWhatsNew() {
 }
 
 /** Whether something else is on screen or a terminal waits on you: What's new waits for a quiet moment. */
-const busy = () => !!document.querySelector('.modal-layer:not([hidden]), .tour-card')
+const busy = () => !!document.querySelector('.modal-layer:not([hidden]), .settings-layer:not([hidden]), .tour-card')
   || !document.querySelector('.ws-layer.active .pane')
   || [...state.tabs.values()].some(t => t.agent?.state === AGENT_STATE.needsInput);
 

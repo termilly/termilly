@@ -251,6 +251,12 @@ export const state = {
    */
   newWorkspace: null,
   /**
+   * The Settings page (js/settings/page.js) while it's open: front while it covers the terminals, not while the user is
+   * elsewhere. Not saved.
+   * @type {{ front: boolean } | null}
+   */
+  settingsPage: null,
+  /**
    * Where the Notepad's and the Snippets window's own windows were last, by window (js/windows.js), so they open there.
    * @type {Record<string, import('./windows.js').WindowPlace>}
    */
@@ -413,6 +419,8 @@ export const EVENTS = Object.freeze({
   teamPage: 'teamPage',
   /** The New workspace page opened, went out of sight or ended: the sidebar's row for it follows. */
   newWorkspacePage: 'newWorkspacePage',
+  /** The Settings page opened, went out of sight, showed another section or closed: the sidebar's row for it follows. */
+  settingsPage: 'settingsPage',
   tags: 'tags',
   /** What's pinned to the title bars changed, or what one terminal's pinned buttons show (its tab): js/titlepins.js. */
   titlePins: 'titlePins',
@@ -453,6 +461,8 @@ export const wsById = id => state.workspaces.find(w => w.id === id) ?? state.rem
 export const activeWs = () => wsById(state.activeId);
 /** Whether the New workspace page covers the terminals: no workspace is the one in front then. */
 export const newWorkspaceInFront = () => !!state.newWorkspace?.front;
+/** Whether the Settings page covers the terminals. */
+export const settingsInFront = () => !!state.settingsPage?.front;
 /**
  * A terminal's profile (the first one when its own is gone).
  * @param {Tab} tab
