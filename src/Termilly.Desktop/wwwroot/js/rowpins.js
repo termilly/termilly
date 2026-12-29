@@ -40,7 +40,7 @@ const NOTEPAD_PIN = smallPixelIconOfRows([
  * @type {Readonly<Record<string, { icon: string, has: (tab: Tab) => boolean, open: (tab: Tab) => void }>>}
  */
 const PINNABLE = Object.freeze({
-  [TOOL.git]: { icon: ICONS.gitLogo, has: tab => !!gitPlaceOf(tab), open: tab => emit(EVENTS.openGit, gitPlaceOf(tab)) },
+  [TOOL.git]: { icon: ICONS.gitLogo, has: tab => !!gitPlaceOf(tab), open: tab => emit(EVENTS.openGit, { ...gitPlaceOf(tab), onPage: true }) },
   // A row with tasks or a note has To do's mark already, which opens the same list.
   [TOOL.todo]: { icon: TODO_PIN, has: tab => !markedList(tab), open: tab => openTodo(terminalList(tab)) },
   [TOOL.notepad]: { icon: NOTEPAD_PIN, has: () => true, open: () => emit(EVENTS.toggleNotepad) },
@@ -66,7 +66,7 @@ export function rowPinsHtml(tab) {
 /** The button an event is on, if any. @param {Event} e */
 const pinAt = e => /** @type {HTMLElement | null} */ (targetOf(e).closest(ROW_PIN));
 
-/** A click on a button opens its window; true when it was one. @param {MouseEvent} e */
+/** A click on a button opens its window, or Git's page in the terminal's workspace; true when it was one. @param {MouseEvent} e */
 export function onRowPinClick(e) {
   const button = pinAt(e);
   if (!button) return false;

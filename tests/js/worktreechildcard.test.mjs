@@ -16,6 +16,7 @@ const { workersHtml } = await import(`${js}workercards.js`);
 const { workNotes, askIn } = await import(`${js}worktreeasks.js`);
 const { placeOf } = await import(`${js}worktreedonerules.js`);
 const { childCardItems } = await import(`${js}childcardmenu.js`);
+await import(`${js}notify.js`);
 
 
 const QUESTION = /Where does the work go/;
@@ -171,6 +172,41 @@ test('until Settings say otherwise the parent has the card, and asks', async () 
   assert.deepEqual(workNotes().map((/** @type {any} */ n) => n.tabId), ['parent']);
   assert.ok(askIn(both.parent.tab));
   assert.equal(askIn(both.child.tab), null);
+});
+
+/** Where a click on the child’s desktop notification goes. */
+function clickedToast() {
+  const view = () => ({
+    el: globalThis.document.createElement('div'), body: globalThis.document.createElement('div'),
+    term: { focus() {}, scrollToBottom() {}, buffer: { active: { viewportY: 0, baseY: 0, cursorY: 0 } } },
+  });
+  const [a, b] = ['parent', 'child'].map(tabId => ({ kind: 'leaf', tabId }));
+  for (const tab of state.tabs.values()) tab.view = /** @type {any} */ (view());
+  const ws = /** @type {any} */ ({ id: 'w1', name: 'One', color: '#58a6ff', cwd: null, focusId: null, root: { kind: 'split', dir: 'row', ratio: 0.5, a, b } });
+  state.workspaces = [ws];
+  state.activeId = 'w1';
+  receiveFromHost({ type: HOST.focusTerminal, id: 'child' });
+  return ws.focusId;
+}
+
+test('a click on the child’s desktop notification goes where its Needs you row does: the chat with the card', async () => {
+  await family(WHERE.parent);
+  assert.equal(clickedToast(), 'parent');
+  for (const where of [WHERE.both, WHERE.child]) {
+    await family(where);
+    assert.equal(clickedToast(), 'child');
+  }
+});
+
+test('a child that asks something itself, or has no card waiting, is gone to itself', async () => {
+  const { child } = await family(WHERE.parent);
+  for (const says of ['needs-input', 'attention', 'error', 'working']) {
+    child.tab.agent = { ...child.tab.agent, state: says };
+    assert.equal(clickedToast(), 'child', says);
+  }
+  child.tab.agent = { ...child.tab.agent, state: 'done' };
+  child.tab.worktree.ask.open = false;
+  assert.equal(clickedToast(), 'child');
 });
 
 test('a child’s card has a menu for whose chat it is in, in either chat', async () => {
