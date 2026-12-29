@@ -9,7 +9,7 @@ import { SEPARATOR } from './popups.js';
 import { confirmDialog } from './dialogs.js';
 import { systemClipboard } from './sysclipboard.js';
 import { withFolded } from './sidebargrouprules.js';
-import { ownGroups, ownGroup, ownItem, sidebarGroups, addOwnItem, changeOwnItem, typeOwnText, removeOwnItem, moveOwnItem, deleteOwnGroup } from './owngroups.js';
+import { ownGroups, ownGroup, ownItem, sidebarGroups, addOwnItem, changeOwnItem, typeOwnText, removeOwnItem, moveOwnItem, canMoveTo, deleteOwnGroup } from './owngroups.js';
 import { findLink, openLink } from './owngrouplinks.js';
 import { editOwnGroup } from './owngroupdialog.js';
 import { OWN, FIELD, REMOVE_LABEL, opened } from './owngrouprows.js';
@@ -180,7 +180,7 @@ export const newGroupItem = () => ({ label: 'New group', icon: ICONS.plus, actio
 export function ownItemMenu(e) {
   const target = targetOf(e), at = ownItem(valueOf(target, OWN.item) ?? '');
   if (!at) return null;
-  const { item, group } = at, link = item.links[Number(valueOf(target, OWN.link) ?? 0)], others = ownGroups().filter(g => g !== group && hasRoom(g, item));
+  const { item, group } = at, link = item.links[Number(valueOf(target, OWN.link) ?? 0)], others = ownGroups().filter(g => g !== group && canMoveTo(g, item));
   /** @type {import('./popups.js').MenuEntry[]} */
   const line = link || others.length ? [SEPARATOR] : [];
   return [

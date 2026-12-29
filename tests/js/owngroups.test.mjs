@@ -26,7 +26,7 @@ const { state, on, EVENTS } = await import(`${js}store.js`);
 const { callApi } = await import(`${js}api.js`);
 await import(`${js}owngroupsagent.js`);
 await import(`${js}guidesatstart.js`);
-const { ownGroups, addOwnGroup, ownItem, moveOwnItem, deleteOwnGroup, typeOwnText } = await import(`${js}owngroups.js`);
+const { ownGroups, addOwnGroup, changeOwnGroup, ownItem, moveOwnItem, deleteOwnGroup, typeOwnText } = await import(`${js}owngroups.js`);
 const { groupsHtml, groupsMenuItems, headingMenuItems, onGroupClick } = await import(`${js}sidebargroups.js`);
 const { openLink, findLink } = await import(`${js}owngrouplinks.js`);
 const { OWN } = await import(`${js}owngrouprows.js`);
@@ -142,6 +142,32 @@ test('a group an agent makes has a name of its own, neither empty, too long nor 
   await assert.rejects(make({ group: 'x'.repeat(41) }), /41 characters long; 40 is the most/);
   await assert.rejects(make({ group: 'Windows' }), /Termilly’s own/);
   assert.equal(ownGroups().length, 1);
+});
+
+test('a group not edited by hand has no + and no typing, and takes nothing moved in; agents still add, and items can go', async () => {
+  const id = ownGroups()[0].id;
+  await add({ title: 'One', text: 'about it' });
+  const item = ownGroups()[0].items[0].id;
+  click(OWN.fold, '', { [OWN.item]: item });
+  click(OWN.add, id);
+  assert.match(groupsHtml(), /data-own-add/);
+  assert.match(groupsHtml(), /data-own-form/);
+  assert.doesNotMatch(groupsHtml(), /readonly/);
+
+  changeOwnGroup(id, { byHand: false });
+  assert.doesNotMatch(groupsHtml(), /data-own-add|data-own-form/);
+  assert.match(groupsHtml(), /<textarea[^>]* readonly/);
+  typeOwnText(item, 'changed');
+  assert.equal(ownItem(item)?.item.text, 'about it');
+  const other = addOwnGroup({ name: 'Ideas', tell: '', asks: true });
+  await add({ group: 'Ideas', title: 'Two' });
+  moveOwnItem(ownGroups()[1].items[0].id, id);
+  assert.equal(ownGroups().find((/** @type {any} */ g) => g.id === other).items.length, 1, 'not moved in');
+  await add({ title: 'Three' });
+  assert.equal(ownGroups()[0].items.length, 2);
+  click(OWN.remove, '', { [OWN.item]: item });
+  assert.equal(ownGroups()[0].items.length, 1);
+  click(OWN.cancel, '');
 });
 
 test('an agent deletes a group of the user’s; one that holds items only when told they go too', async () => {

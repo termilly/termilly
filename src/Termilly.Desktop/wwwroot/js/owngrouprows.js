@@ -7,7 +7,7 @@ import { state } from './store.js';
 import { age } from './inboxrows.js';
 import { agentKind } from './agentkinds.js';
 import { goneLabel, terminalOf, withNameNow } from './owngrouplinks.js';
-import { LINK, LIMIT, itemName, shortLink } from './owngrouprules.js';
+import { LINK, LIMIT, itemName, shortLink, editedByHand } from './owngrouprules.js';
 
 /** @typedef {import('./owngrouprules.js').OwnGroup} OwnGroup */
 /** @typedef {import('./owngrouprules.js').OwnItem} OwnItem */
@@ -50,14 +50,14 @@ function linkHtml(link, n) {
 
 const FRESH = '<i class="own-fresh" title="New"></i>';
 
-/** @param {OwnItem} item */
-function itemHtml(item) {
+/** @param {OwnItem} item @param {boolean} byHand whether its text can be changed */
+function itemHtml(item, byHand) {
   const open = opened.items.has(item.id), id = escapeHtml(item.id);
   return `<div class="own-item${open ? ' open' : ''}${item.fresh ? ' fresh' : ''}" ${OWN.item}="${id}">`
     + `<button type="button" class="ws-chev" ${OWN.fold} tabindex="-1" aria-hidden="true">${ICONS.rowChevron}</button><div class="own-in">`
     + `<div class="own-top"><button type="button" class="own-name" ${OWN.fold} aria-expanded="${open}">${escapeHtml(itemName(item))}</button>${item.fresh ? FRESH : ''}`
     + `<span class="sg-end">${age(item.at)}</span><button type="button" class="win-close" ${OWN.remove} title="${REMOVE_LABEL}" aria-label="${REMOVE_LABEL}">${ICONS.cross}</button></div>`
-    + `${open && (item.text || item.edited) ? `<textarea class="field own-text" rows="5" maxlength="${LIMIT.text}" ${OWN.field}="${id}" aria-label="Text" spellcheck="false"></textarea>` : ''}`
+    + `${open && (item.text || item.edited) ? `<textarea class="field own-text" rows="5" maxlength="${LIMIT.text}" ${OWN.field}="${id}" aria-label="Text" spellcheck="false"${byHand ? '' : ' readonly'}></textarea>` : ''}`
     + `${(open ? item.links : item.links.slice(0, 1)).map(linkHtml).join('')}</div></div>`;
 }
 
@@ -69,19 +69,20 @@ const formHtml = draft => `<form class="own-form" ${OWN.form}="${escapeHtml(draf
   + `<div class="own-acts"><button class="btn small primary">Add</button><button type="button" class="btn small" ${OWN.cancel}>Cancel</button></div></form>`;
 
 /**
- * What goes round a group's heading: the + that adds to it, and while it's folded whether something in it is new.
+ * What goes round a group's heading: the + that adds to it by hand, and while it's folded whether something in it is new.
  * @param {OwnGroup} group
  * @param {string} headHtml
  */
-export const ownHeadHtml = (group, headHtml) => `<div class="own-head">${headHtml}<button type="button" class="ws-new" ${OWN.add}="${escapeHtml(group.id)}" title="Add to ${escapeHtml(group.name)}" aria-label="Add to ${escapeHtml(group.name)}">${ICONS.rowPlus}</button></div>`;
+export const ownHeadHtml = (group, headHtml) => `<div class="own-head">${headHtml}${editedByHand(group) ? `<button type="button" class="ws-new" ${OWN.add}="${escapeHtml(group.id)}" title="Add to ${escapeHtml(group.name)}" aria-label="Add to ${escapeHtml(group.name)}">${ICONS.rowPlus}</button>` : ''}</div>`;
 
 /** The dot on a folded group's heading. @param {OwnGroup} group @param {boolean} open */
 export const ownFreshHtml = (group, open) => (!open && group.items.some(i => i.fresh) ? FRESH : '');
 
 /** A group's items, under the form while one is being added. @param {OwnGroup} group @param {Draft | null} draft */
-export function ownRowsHtml({ id, items }, draft) {
+export function ownRowsHtml(group, draft) {
+  const { id, items } = group, byHand = editedByHand(group);
   const all = items.length <= MAX_ITEMS || opened.groups.has(id);
-  const rows = (all ? items : items.slice(0, MAX_ITEMS)).map(itemHtml).join('');
-  return (draft?.group === id ? formHtml(draft) : '') + (rows || `<div class="own-none">${EMPTY}</div>`)
+  const rows = (all ? items : items.slice(0, MAX_ITEMS)).map(i => itemHtml(i, byHand)).join('');
+  return (byHand && draft?.group === id ? formHtml(draft) : '') + (rows || `<div class="own-none">${EMPTY}</div>`)
     + (all ? '' : `<button type="button" class="tab-row sg-row sg-all" ${OWN.all}="${escapeHtml(id)}"><span class="name">Show all ${items.length}</span></button>`);
 }

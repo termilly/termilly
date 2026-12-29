@@ -3,7 +3,7 @@
 // and shown, folded and ordered as the other groups under the list are (js/sidebargrouprules.js).
 
 import { state, persist, emit, newId, EVENTS } from './store.js';
-import { cleanedOwn, withItem, hasRoom, OWN_PREFIX } from './owngrouprules.js';
+import { cleanedOwn, withItem, hasRoom, editedByHand, OWN_PREFIX } from './owngrouprules.js';
 import { cleanedGroups, withShown } from './sidebargrouprules.js';
 
 /** @typedef {import('./owngrouprules.js').OwnGroup} OwnGroup */
@@ -41,7 +41,7 @@ const keepGroup = group => keep(ownGroups().map(g => (g.id === group.id ? group 
 
 /**
  * A new group, shown under the list.
- * @param {{ name: string, tell: string, asks: boolean }} set
+ * @param {{ name: string, tell: string, asks: boolean, byHand?: boolean }} set
  */
 export function addOwnGroup(set) {
   const id = newId(OWN_PREFIX);
@@ -51,7 +51,7 @@ export function addOwnGroup(set) {
   return id;
 }
 
-/** @param {string} id @param {Partial<Pick<OwnGroup, 'name' | 'tell' | 'asks'>>} change */
+/** @param {string} id @param {Partial<Pick<OwnGroup, 'name' | 'tell' | 'asks' | 'byHand'>>} change */
 export function changeOwnGroup(id, change) {
   const group = ownGroup(id);
   if (group) keepGroup({ ...group, ...change });
@@ -90,7 +90,7 @@ export function changeOwnItem(id, change) {
 /** An item's text as it's typed: kept without drawing the list again at each key. @param {string} id @param {string} text */
 export function typeOwnText(id, text) {
   const at = ownItem(id);
-  if (!at) return;
+  if (!at || !editedByHand(at.group)) return;
   // In place: a copy of every group at each key would be work for nothing.
   Object.assign(at.item, { text, edited: true });
   state.sidebar.own = read.from = read.groups;
@@ -103,9 +103,12 @@ export function removeOwnItem(id) {
   if (at) keepGroup({ ...at.group, items: at.group.items.filter(i => i.id !== id) });
 }
 
-/** Moves an item to the top of another group, unless that's full. @param {string} id @param {string} groupId */
+/** Whether an item can be moved to a group by hand. @param {OwnGroup} to @param {OwnItem} item */
+export const canMoveTo = (to, item) => editedByHand(to) && hasRoom(to, item);
+
+/** Moves an item to the top of another group, unless that takes none. @param {string} id @param {string} groupId */
 export function moveOwnItem(id, groupId) {
   const at = ownItem(id), to = ownGroup(groupId);
-  if (!at || !to || at.group === to || !hasRoom(to, at.item)) return;
+  if (!at || !to || at.group === to || !canMoveTo(to, at.item)) return;
   keep(ownGroups().map(g => (g === at.group ? { ...g, items: g.items.filter(i => i !== at.item) } : g === to ? { ...g, items: [at.item, ...g.items] } : g)));
 }

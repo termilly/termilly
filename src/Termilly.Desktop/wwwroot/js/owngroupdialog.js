@@ -1,11 +1,11 @@
 // @ts-check
 // A group of the user's own in the sidebar, made or changed: its name, what agents do with it in the user's own words,
-// and whether they add to it on their own. The buttons under the words only add a line to them.
+// whether they add to it on their own, and whether the user edits it by hand. The buttons under the words only add a line to them.
 
 import { modal, FORM_DIALOG, DIALOG_ERROR } from './dialogs.js';
 import { escapeHtml } from './ui.js';
 import { ownGroups, ownGroup, addOwnGroup, changeOwnGroup } from './owngroups.js';
-import { LIMIT, nameError } from './owngrouprules.js';
+import { LIMIT, nameError, editedByHand } from './owngrouprules.js';
 
 /** What an item can hold: the button, and the line it adds. */
 const PARTS = Object.freeze([
@@ -19,6 +19,8 @@ const PARTS = Object.freeze([
 ]);
 /** When agents add to it. */
 const WHEN = Object.freeze({ own: 'own', asked: 'asked' });
+/** Whether the user adds and changes items by hand. */
+const HAND = Object.freeze({ on: 'on', off: 'off' });
 const ON = 'on';
 /** A line that starts with its number. */
 const NUMBERED = /^\s*\d+[.)]\s/;
@@ -30,9 +32,19 @@ export function withPart(tell, line) {
   return `${words}${words ? '\n' : ''}${n}. ${line}`;
 }
 
-/** @param {{ name: string, tell: string, asks: boolean }} set @param {boolean} editing */
-function dialogHtml({ name, tell, asks }, editing) {
-  const when = (/** @type {string} */ value, /** @type {string} */ label, /** @type {boolean} */ on) => `<button type="button" data-when="${value}" data-no-enter class="${on ? ON : ''}" aria-pressed="${on}">${label}</button>`;
+/** One of the dialog’s choices. @param {string} kind @param {string} value @param {string} label @param {boolean} on */
+const choiceHtml = (kind, value, label, on) => `<button type="button" data-${kind}="${value}" data-no-enter class="${on ? ON : ''}" aria-pressed="${on}">${label}</button>`;
+
+/** Marks a choice as the one picked of its row. @param {HTMLElement} picked */
+function pick(picked) {
+  for (const each of picked.parentElement?.children ?? []) {
+    each.classList.toggle(ON, each === picked);
+    each.setAttribute('aria-pressed', String(each === picked));
+  }
+}
+
+/** @param {{ name: string, tell: string, asks: boolean, byHand: boolean }} set @param {boolean} editing */
+function dialogHtml({ name, tell, asks, byHand }, editing) {
   return `<h3>${editing ? 'Edit group' : 'New group'}</h3>
     <label class="dialog-field">Name
       <input class="field" name="name" maxlength="${LIMIT.name}" value="${escapeHtml(name)}" spellcheck="false" autofocus>
@@ -42,7 +54,10 @@ function dialogHtml({ name, tell, asks }, editing) {
     </label>
     <div class="own-parts">${PARTS.map((part, i) => `<button type="button" class="btn small" data-part="${i}" data-no-enter>${part.label}</button>`).join('')}</div>
     <div class="dialog-field">When
-      <span class="seg own-when">${when(WHEN.own, 'On their own', !asks)}${when(WHEN.asked, 'Only when I ask', asks)}</span>
+      <span class="seg own-when">${choiceHtml('when', WHEN.own, 'On their own', !asks)}${choiceHtml('when', WHEN.asked, 'Only when I ask', asks)}</span>
+    </div>
+    <div class="dialog-field">Edit by hand
+      <span class="seg own-when">${choiceHtml('hand', HAND.on, 'On', byHand)}${choiceHtml('hand', HAND.off, 'Off', !byHand)}</span>
     </div>
     <p class="dialog-note">Agents read this as they start.</p>
     <p class="dialog-error" hidden></p>
@@ -55,22 +70,21 @@ function dialogHtml({ name, tell, asks }, editing) {
  */
 export function editOwnGroup(id) {
   const group = ownGroup(id);
-  return modal(FORM_DIALOG, dialogHtml(group ?? { name: '', tell: '', asks: false }, !!group), (dialog, close) => {
+  let byHand = !group || editedByHand(group);
+  return modal(FORM_DIALOG, dialogHtml({ ...(group ?? { name: '', tell: '', asks: false }), byHand }, !!group), (dialog, close) => {
     const name = /** @type {HTMLInputElement} */ (dialog.querySelector('[name="name"]'));
     const tell = /** @type {HTMLTextAreaElement} */ (dialog.querySelector('[name="tell"]'));
     const error = /** @type {HTMLElement} */ (dialog.querySelector(DIALOG_ERROR));
     let asks = group?.asks ?? false;
     dialog.addEventListener('click', e => {
-      const button = /** @type {HTMLElement | null} */ (/** @type {Element} */ (e.target).closest('[data-part], [data-when]'));
+      const button = /** @type {HTMLElement | null} */ (/** @type {Element} */ (e.target).closest('[data-part], [data-when], [data-hand]'));
       if (button?.dataset.part) {
         tell.value = withPart(tell.value, PARTS[Number(button.dataset.part)].line);
         tell.focus();
       } else if (button) {
-        asks = button.dataset.when === WHEN.asked;
-        for (const each of dialog.querySelectorAll('[data-when]')) {
-          each.classList.toggle(ON, each === button);
-          each.setAttribute('aria-pressed', String(each === button));
-        }
+        if (button.dataset.when) asks = button.dataset.when === WHEN.asked;
+        else byHand = button.dataset.hand === HAND.on;
+        pick(button);
       }
     });
     return {
@@ -79,7 +93,7 @@ export function editOwnGroup(id) {
         error.textContent = wrong;
         error.hidden = !wrong;
         if (wrong) return name.focus();
-        const set = { name: name.value.trim(), tell: tell.value.trim(), asks };
+        const set = { name: name.value.trim(), tell: tell.value.trim(), asks, byHand };
         if (id) changeOwnGroup(id, set);
         else addOwnGroup(set);
         close(true);

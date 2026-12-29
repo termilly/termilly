@@ -3,7 +3,7 @@
 // Run with: node --test tests/js/owngrouprules.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanedOwn, shortLink, itemName, withItem, hasRoom, groupsGuide, nameError, LINK, LIMIT } from '../../src/Termilly.Desktop/wwwroot/js/owngrouprules.js';
+import { cleanedOwn, editedByHand, shortLink, itemName, withItem, hasRoom, groupsGuide, nameError, LINK, LIMIT } from '../../src/Termilly.Desktop/wwwroot/js/owngrouprules.js';
 import { allByWorkspace, withAllByWorkspace, cleanedGroups, groupsToDraw, withMoved, withShown, GROUP, GROUP_ORDER } from '../../src/Termilly.Desktop/wwwroot/js/sidebargrouprules.js';
 
 const web = (/** @type {string} */ to) => ({ kind: LINK.web, to });
@@ -57,6 +57,11 @@ test('agents get the user’s words, and only the name of a group they add to wh
   assert.match(text, /“Mockups”:\nwhen finished, add it/);
   assert.match(text, /Only when the user asks for it: “Ideas”, “Empty”/);
   assert.doesNotMatch(text, /the idea in one sentence/);
+});
+
+test('a group is edited by hand unless it was saved as not', () => {
+  const [open, closed] = cleanedOwn([group(), group({ id: 'own:2', name: 'Reports', byHand: false })]);
+  assert.deepEqual([editedByHand(open), editedByHand(closed)], [true, false]);
 });
 
 test('what was saved wrong is left out', () => {

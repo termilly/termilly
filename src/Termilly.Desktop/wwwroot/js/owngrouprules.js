@@ -25,7 +25,7 @@ export const isOwnId = id => typeof id === 'string' && id.startsWith(OWN_PREFIX)
  */
 /** @typedef {{ title: string, text: string, links: OwnLink[] }} OwnContent */
 /** @typedef {OwnContent & { id: string, at: number, fresh: boolean, edited?: boolean }} OwnItem fresh: an agent added it and it wasn't looked at yet; edited: the user changed its text */
-/** @typedef {{ id: string, name: string, tell: string, asks: boolean, items: OwnItem[] }} OwnGroup asks: agents add to it only when the user asks */
+/** @typedef {{ id: string, name: string, tell: string, asks: boolean, byHand?: boolean, items: OwnItem[] }} OwnGroup asks: agents add to it only when the user asks; byHand: false when only agents add and change items */
 
 /** The most each may hold: the state file is written whole at each change, and the list is for a look, not for reading. */
 export const LIMIT = Object.freeze({ name: 40, tell: 4000, title: 300, text: 8000, links: 10, items: 300 });
@@ -45,7 +45,7 @@ const cleanedItem = item => ({
  * @returns {OwnGroup[]}
  */
 export const cleanedOwn = saved => list(saved).filter(g => isOwnId(g?.id) && text(g.name)).map(g => ({
-  id: g.id, name: g.name, tell: text(g.tell), asks: g.asks === true, items: list(g.items).filter(i => typeof i?.id === 'string').map(cleanedItem),
+  id: g.id, name: g.name, tell: text(g.tell), asks: g.asks === true, ...(g.byHand === false ? { byHand: false } : {}), items: list(g.items).filter(i => typeof i?.id === 'string').map(cleanedItem),
 }));
 
 /** A name as it's compared: groups are told apart by it, in any case. @param {string} name */
@@ -114,6 +114,9 @@ export function withItem(group, given, as) {
 
 /** @param {OwnGroup} group @param {OwnContent} given */
 export const hasRoom = (group, given) => group.items.length < LIMIT.items || group.items.some(i => sameLink(i.links[0], given.links[0]));
+
+/** Whether the user adds and changes a group’s items by hand; removing them always works. @param {OwnGroup} group */
+export const editedByHand = group => group.byHand !== false;
 
 /** Whether agents add to a group only when asked: the user chose so, or said nothing of what goes in. @param {OwnGroup} group */
 export const onlyWhenAsked = ({ asks, tell }) => asks || !tell.trim();
