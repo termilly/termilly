@@ -50,16 +50,21 @@
 .badge[data-icon="bash"] { --tint: #f1724f; }
 .badge[data-icon="wsl"] { --tint: #f2a33a; }
 /* A terminal in a worktree: the worktree's mark on its icon's lower right corner (js/worktreeplace.js), green once its
-   work is ready. Placed from the middle of the icon's box, as the icon is, so it meets every size alike; the icon ends a
-   pixel before it, so the row's colour, whichever it is, shows between them. */
+   work is ready. Placed from the middle of the icon's box, as the icon is, so it meets every size alike. The icon is cut
+   out around it: the mark's own shape, a pixel larger on every side, so the row's colour, whichever it is, shows between
+   them. The shape is giticons.js worktreeCorner's (tests/js/worktreecornercut.test.mjs keeps the two alike). */
 .badge:has(> .wt-corner) { position: relative; }
 .wt-corner { position: absolute; top: calc(50% + 2px); left: calc(50% + 2px); color: var(--muted); }
 .wt-corner.ready { color: var(--ok, #7ee787); }
 .badge > .wt-corner > svg { display: block; width: 8px; height: 7px; }
-.badge:has(> .wt-corner) > .badge-mark { clip-path: polygon(0 0, 100% 0, 100% calc(50% + 1px), calc(50% + 1px) calc(50% + 1px), calc(50% + 1px) 100%, 0 100%); }
+.badge:has(> .wt-corner) > .badge-mark {
+  --cut: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='9' shape-rendering='crispEdges'%3E%3Cpath d='M6 0h3v1h-3zM3 1h7v1h-7zM3 2h7v1h-7zM0 3h10v1h-10zM0 4h9v1h-9zM0 5h10v1h-10zM3 6h7v1h-7zM3 7h7v1h-7zM6 8h3v1h-3z'/%3E%3C/svg%3E");
+  --cut-top: calc(50% + 5.5px); /* a pixel over the mark: a position's 50% is from the middle of the cut, 9px high */
+  mask: var(--cut) calc(50% + 6px) var(--cut-top) no-repeat exclude, linear-gradient(#000 0 0);
+}
 /* The SSH tag has that corner (css/settings.css): the worktree goes to the one above it. */
 .badge > .badge-corner + .wt-corner { top: calc(50% - 9px); }
-.badge:has(> .badge-corner + .wt-corner) > .badge-mark { clip-path: polygon(0 0, calc(50% + 1px) 0, calc(50% + 1px) calc(50% - 1px), 100% calc(50% - 1px), 100% 100%, 0 100%); }
+.badge:has(> .badge-corner + .wt-corner) > .badge-mark { --cut-top: calc(50% - 5.5px); }
 /* The agents on the roadmap (badgeicons.js ROADMAP_ICON), ready for when they come. */
 .badge[data-icon="anthropic"] { --tint: #e3c6a8; }
 .badge[data-icon="gemini"] { --tint: #8ab4ff; }
