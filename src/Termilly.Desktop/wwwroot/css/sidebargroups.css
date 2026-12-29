@@ -43,7 +43,8 @@ body[data-panels="joined"]:not([data-layout="minimal"]) .side-list > .sg-group {
 .win-text { display: grid; flex: 1 1 0; min-width: 0; line-height: 16px; }
 .win-text > .name { overflow: hidden; text-overflow: ellipsis; }
 .win-text > .sg-what { line-height: 14px; }
-.win-close { display: none; flex: none; place-items: center; width: 18px; height: 18px; margin-left: auto; border-radius: 4px; color: var(--muted); }
+/* Taller than the text: it reaches into the row's padding, so the row stays as tall under the pointer. */
+.win-close { display: none; flex: none; place-items: center; width: 18px; height: 18px; margin: -1px 0 -1px auto; border-radius: 4px; color: var(--muted); }
 .win-close svg { display: block; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
 .win-close:hover { background: var(--hover); color: var(--text); }
 .tab-row:is(:hover, :focus-visible) > .win-close { display: grid; }
