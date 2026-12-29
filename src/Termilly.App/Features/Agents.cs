@@ -257,7 +257,7 @@ internal sealed class AgentMonitor : IStartable, IDisposable
         var limitsShown = settings.Agents.ClaudeUsage && settings.Agents.ClaudeLimits;
         if (AgentHooks.StateFor(e) is { } state)
         {
-            _poller?.Hooked(e.Pane, e.Session, ended: state == AgentStates.Exited);
+            _poller?.Hooked(e.Pane, ended: state == AgentStates.Exited);
             // Token use is read from the agent's own files on this PC: Claude Code's transcripts, Codex's rollouts.
             if (!remote)
             {
