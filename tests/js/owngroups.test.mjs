@@ -126,6 +126,41 @@ test('the groups list says what goes in and when', () => {
   assert.deepEqual(callApi('groups', {}).map((/** @type {any} */ g) => [g.name, g.when, g.instructions]), [['Mockups', 'on your own, as the instructions say', 'when finished, add the page'], ['Ideas', 'only when the user asks', 'one sentence']]);
 });
 
+test('an agent makes a group the user asked for, shown under the list; others add to it on their own only when it says so', async () => {
+  assert.deepEqual(await callApi('group_create', { group: ' Ideas ', instructions: 'one sentence' }), { created: 'Ideas', when: 'only when the user asks' });
+  await callApi('group_create', { group: 'Reports', instructions: 'the page', on_their_own: true });
+  assert.deepEqual(ownGroups().map((/** @type {any} */ g) => [g.name, g.tell, g.asks]), [['Mockups', 'when finished, add the page', false], ['Ideas', 'one sentence', true], ['Reports', 'the page', false]]);
+  assert.match(groupsHtml(), /Ideas[^]*Reports/);
+  await add({ group: 'ideas', title: 'One' });
+  assert.equal(ownGroups()[1].items.length, 1);
+});
+
+test('a group an agent makes has a name of its own, neither empty, too long nor taken', async () => {
+  const make = (/** @type {object} */ args) => async () => callApi('group_create', args);
+  await assert.rejects(make({ group: 'mockups' }), /a group with this name already/);
+  await assert.rejects(make({}), /Give it a name/);
+  await assert.rejects(make({ group: 'x'.repeat(41) }), /41 characters long; 40 is the most/);
+  await assert.rejects(make({ group: 'Windows' }), /Termilly’s own/);
+  assert.equal(ownGroups().length, 1);
+});
+
+test('an agent deletes a group of the user’s; one that holds items only when told they go too', async () => {
+  const remove = (/** @type {object} */ args) => async () => callApi('group_delete', args);
+  await add({ title: 'One' });
+  await assert.rejects(remove({ group: 'Mockups' }), /“Mockups” holds 1 item, which would go with it/);
+  assert.equal(ownGroups().length, 1);
+  assert.deepEqual(await callApi('group_delete', { group: 'mockups', with_items: true }), { deleted: 'Mockups', items: 1 });
+  assert.equal(ownGroups().length, 0);
+  addOwnGroup({ name: 'Empty', tell: '', asks: true });
+  assert.deepEqual(await callApi('group_delete', { group: 'Empty' }), { deleted: 'Empty', items: 0 });
+});
+
+test('Termilly’s own groups are never deleted by an agent', async () => {
+  const before = JSON.stringify(state.sidebar);
+  for (const group of ['Windows', 'recently closed agents']) await assert.rejects(async () => callApi('group_delete', { group, with_items: true }), /is one of Termilly’s own groups/);
+  assert.equal(JSON.stringify(state.sidebar), before);
+});
+
 test('an agent starts with the groups, a task’s too; a worker and a team’s member don’t', async () => {
   const text = async (/** @type {object} */ more) => {
     Object.assign(/** @type {any} */ (state.tabs.get('t1')), { briefed: undefined, worker: undefined, team: undefined, ...more });
