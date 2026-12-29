@@ -69,6 +69,7 @@ import { tabPullChip, tabPullLine, workspacePullChip, workspacePullLine, fitPull
 import { addPanel, keepingFocus } from './panelplaces.js';
 import { sidebarKey, firstRow } from './sidebarkeys.js';
 import { onPullClick } from './pullcard.js';
+import { rowPinsHtml, onRowPinClick } from './rowpins.js';
 import { slidersOn, slidersHtml, slidersHeight, onSliderClick, onSliderMenu, barMenuTarget } from './sidebarslider.js';
 
 /** The + on a workspace's row: drawn at its own 13px, an odd size, so its lines are on whole pixels and in the middle. */
@@ -180,7 +181,7 @@ function tabRowHtml(tab, ws, child = false, folded = [], fold = '', childBadge =
   const stop = isAgentWorking(tab) ? `<span class="agent-stop" data-stop="${escapeHtml(tab.id)}" title="${stopTitle(tab)}" role="button"></span>` : '';
   return `<button class="tab-row${focused ? ' focused' : ''}${isUnread(tab) ? ' unread' : ''}${env ? ' env' : ''}${tab.setAside ? ' hidden-tab' : ''}${child ? ' worker-row' : ''}" data-tab="${escapeHtml(tab.id)}"${tip ? ` title="${escapeHtml(tip)}"` : ''}${env ? ` style="--env:${cssColor(env.color)}"` : ''}>
     ${tabBadgeHtml(tab, child ? childBadge : BADGE_SIZE.small)}<span class="name">${escapeHtml(shownName(tab))}</span>${lock.afterName}${draftMarkHtml(tab)}${markedList(tab) ? markHtml('data-note-tab', tab.id, tabHover(tab), tab.tasks) : ''}
-    <span class="chips">${fold}${tabProjectHtml(tab)}${tab.tags.map(t => tagChipHtml(t, { mini: true })).join('')}${tab.tags.length > 1
+    <span class="chips">${rowPinsHtml(tab)}${fold}${tabProjectHtml(tab)}${tab.tags.map(t => tagChipHtml(t, { mini: true })).join('')}${tab.tags.length > 1
       ? `<span class="tag mini more-tags" data-more-tags title="Show all tags">+${tab.tags.length - 1}</span>` : ''}${costText(costOf(tab)) ? `<span class="cost-chip" title="${escapeHtml(costTitle(costOf(tab), tab))}">${escapeHtml(costText(costOf(tab)))}</span>` : ''}${[tab, ...folded].some(t => t.attention) ? '<span class="attn"></span>' : ''}${backgroundMarkHtml(tab)}${tabPullChip(tab) || worktreeMarkHtml(tab)}${activity}${stop}${lock.atEnd}</span>
     ${tab.setAside ? `<span class="tab-eye">${ICONS.setAside}</span>` : ''}
   </button>${tabPullLine(tab)}${ownLine || !showsLine(tab) ? ownLine : `<div class="agent-line ${escapeHtml(/** @type {AgentInfo} */ (tab.agent).state)}" data-tab="${escapeHtml(tab.id)}" title="${escapeHtml(/** @type {AgentInfo} */ (tab.agent).line)}">${escapeHtml(/** @type {AgentInfo} */ (tab.agent).line)}</div>`}${backgroundRowsHtml(tab)}`;
@@ -352,6 +353,8 @@ const renderSoon = () => {
 };
 // The sidebar's own event: its groups changed. The schedules: the Coming up group names the next ones.
 for (const event of [EVENTS.workspaces, EVENTS.tab, EVENTS.tags, EVENTS.focus, EVENTS.teams, EVENTS.teamPage, EVENTS.newWorkspacePage, EVENTS.machines, EVENTS.computers, EVENTS.sidebar, EVENTS.schedules, EVENTS.scheduleClock, EVENTS.draft]) on(event, renderSoon);
+// Without a terminal: what's pinned to the rows changed (one terminal's is its title bar's).
+on(EVENTS.titlePins, (/** @type {Tab | undefined} */ tab) => { if (!tab) renderSoon(); });
 
 /**
  * The settings the rows show, as one value to compare: agent cost, the activity line, background tasks, the spinner,
@@ -480,6 +483,7 @@ function onNoteClick(e) {
 
 /** @param {MouseEvent} e */
 function onTabClick(e) {
+  if (onRowPinClick(e)) return true;
   const port = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-port]'));
   if (port) {
     openPort(/** @type {string} */ (port.dataset.port));
@@ -532,7 +536,7 @@ list.addEventListener('click', e => {
   if (row && !targetOf(e).closest('input')) goToWorkspace(/** @type {string} */ (row.dataset.ws));
 });
 /** What a terminal's row has with a click of its own: a double-click there isn't the row's. */
-const ROW_CONTROLS = `[data-port], [data-stop], [data-note-tab], [data-more-tags], [data-pull], [${BACKGROUND_MARK_ATTR}], [${WORKER_FOLD_ATTR}]`;
+const ROW_CONTROLS = `[data-port], [data-stop], [data-note-tab], [data-more-tags], [data-pull], [data-row-pin], [${BACKGROUND_MARK_ATTR}], [${WORKER_FOLD_ATTR}]`;
 
 /**
  * A double-click on a terminal's row renames it there. Not one in a window of its own: the clicks go to that window,

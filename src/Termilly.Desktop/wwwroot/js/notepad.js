@@ -6,7 +6,7 @@
 
 import { PAGE, HOST } from './protocol.js';
 import { send, onHost, platform, PLATFORM } from './host.js';
-import { state, persist as saveState, newId, emit, EVENTS } from './store.js';
+import { state, persist as saveState, newId, on, emit, EVENTS } from './store.js';
 import { stripBar } from './panes.js';
 import { addPanel } from './panelplaces.js';
 import { escapeHtml, ICONS } from './ui.js';
@@ -303,6 +303,7 @@ addPanel({ el: panel, focusFirst: focusMain });
 
 /** The Notepad on or off (the title bar's button, the palette); in a window of its own, that window to the front. */
 export const toggleNotepad = () => dock.toggle();
+on(EVENTS.toggleNotepad, toggleNotepad);
 
 /** Its handle in a window of its own on Linux: its title, dragged back into the main window (js/panes.js). */
 const NOTEPAD_HANDLE = '.files-title';

@@ -179,7 +179,7 @@ test('a right-click elsewhere on the title bar, between the pinned buttons too, 
 });
 
 test('a right-click on a button of To do\'s title bar unpins it there, not from the terminals', () => {
-  for (const place of Object.values(PIN_PLACE)) withPins(place, [{ id: 'detach', label: 'Detach' }])[0].pin.toggle();
+  for (const place of [PIN_PLACE.terminal, PIN_PLACE.todo]) withPins(place, [{ id: 'detach', label: 'Detach' }])[0].pin.toggle();
   const pins = globalThis.document.createElement('span');
   wirePins(pins, PIN_PLACE.todo, () => []);
   rightClickPin(pins, 'detach');

@@ -11,8 +11,8 @@ import { setHtmlIfChanged, targetOf } from './dom.js';
 /** @typedef {import('./popups.js').MenuEntry} MenuEntry */
 /** @typedef {import('./popups.js').MenuItem} MenuItem */
 
-/** The title bars that take pins, each with its own (state.paneBar.pins). */
-export const PIN_PLACE = Object.freeze({ terminal: /** @type {'terminal'} */ ('terminal'), todo: /** @type {'todo'} */ ('todo') });
+/** What takes pins, each with its own (state.paneBar.pins): the title bars, and the sidebar's terminal rows (js/rowpins.js). */
+export const PIN_PLACE = Object.freeze({ terminal: /** @type {'terminal'} */ ('terminal'), todo: /** @type {'todo'} */ ('todo'), row: /** @type {'row'} */ ('row') });
 /** @typedef {typeof PIN_PLACE[keyof typeof PIN_PLACE]} PinPlace */
 
 /** The id of the entry that opens a terminal or To do in a window of its own. */
@@ -40,15 +40,15 @@ const BUTTON_ICONS = Object.freeze({
   followSources: ICONS.link, alwaysNotify: ICONS.bell, implementWith: ICONS.agents, allowAll: ICONS.unlock,
 });
 
-/** What's pinned to a title bar, in the order it was pinned. @param {PinPlace} place @returns {string[]} */
-const pinsOf = place => state.paneBar.pins?.[place] ?? [];
+/** What's pinned to a place, in the order it was pinned. @param {PinPlace} place @returns {string[]} */
+export const pinsOf = place => state.paneBar.pins?.[place] ?? [];
 
 /**
- * Pins an entry, or takes it off again, on every title bar of that kind.
+ * Pins an entry, or takes it off again, everywhere of that kind.
  * @param {PinPlace} place
  * @param {string} id
  */
-function togglePin(place, id) {
+export function togglePin(place, id) {
   const now = pinsOf(place);
   const next = now.includes(id) ? now.filter(pin => pin !== id) : [...now, id];
   state.paneBar = { ...state.paneBar, pins: { ...state.paneBar.pins, [place]: next } };
