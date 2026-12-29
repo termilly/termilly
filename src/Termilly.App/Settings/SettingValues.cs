@@ -73,6 +73,15 @@ internal static partial class SettingValues
         public static readonly IReadOnlyList<string> All = [Window, Lines];
     }
 
+    /// <summary>How every scrollbar looks (js/scrollbarlook.js): as wide as a terminal's, or a thin line in the accent colour.</summary>
+    public static class Scrollbars
+    {
+        public const string Standard = "standard";
+        public const string Minimal = "minimal";
+        public const string Default = Standard;
+        public static readonly IReadOnlyList<string> All = [Standard, Minimal];
+    }
+
     /// <summary>Where Minimal keeps the title bar's buttons: in its strip, or a floating dock (js/stripbuttons.js, js/dock.js).</summary>
     public static class MinimalButtons
     {

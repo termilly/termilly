@@ -10,6 +10,7 @@ import { LOOK_SWITCH, LOOK_PICK, lookToggle } from './sidebarlook.js';
 import { SECTION } from './page.js';
 import { SETTING_VALUES } from '../constants.js';
 import { LAYOUT_SETTING } from '../panebar.js';
+import { SCROLLBARS_PICK } from '../scrollbarrules.js';
 
 /** The choices of the settings used here (C#'s SettingValues). */
 const { terminalClose, paneNames, menuPick, tabMark, minimalButtons, fileIcons } = SETTING_VALUES;
@@ -34,6 +35,8 @@ const LAYOUT = {
       toggle('interface.fullPaneOutline'), { needs: '!interface.panelGaps', keywords: 'focused active terminal border vertical line frame' })
     + row(PAGE_COLOR_PICK.label, PAGE_COLOR_PICK.description, seg(PAGE_COLOR_PICK.key, PAGE_COLOR_PICK.options),
       { needs: PAGE_COLOR_PICK.needs, keywords: 'background color colour empty workspace page new chat focus gaps lines window darker lighter' })
+    + row(SCROLLBARS_PICK.label, SCROLLBARS_PICK.description, seg(SCROLLBARS_PICK.key, SCROLLBARS_PICK.options),
+      { keywords: 'scrollbar scroll bar thumb thin line width standard minimal terminal sidebar list' })
     + row('Window status bar', 'Along the window’s bottom: the version, plan limits and the branch.', toggle('interface.windowStatusBar'), { keywords: 'status bar footer bottom window version limits branch' })
     + row('Hide the title bar', 'Search, the toolbar and the window buttons show when the mouse is at the top edge.', toggle('interface.hideTitleBar'), { keywords: 'title bar toolbar search box window buttons auto hide hover top edge room' })
     + row(TOOLBAR_STYLE_PICK.label, TOOLBAR_STYLE_PICK.description, pictureChoice(TOOLBAR_STYLE_PICK.key, TOOLBAR_STYLE_PICK.options),
