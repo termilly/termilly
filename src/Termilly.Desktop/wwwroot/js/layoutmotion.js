@@ -28,6 +28,8 @@ const FALLBACK_EASE = 'ease-out';
 const ANIMATION_DONE = /** @type {const} */ (['finish', 'cancel']);
 /** Where a panel sliding in ends, and a closed terminal starts: in its place. */
 export const IN_PLACE = 'none';
+/** The class of a panel sliding out: closed already, but still drawn (css/inbox.css). */
+export const PANEL_LEAVING = 'leaving';
 
 /** A box on the page. @typedef {{ left: number, top: number, width: number, height: number }} Rect */
 
@@ -173,7 +175,7 @@ export function moveLayout(layer, change, wait = 0) {
   const plan = planMoves(before, after.rects);
   const slides = plan.slides.map(s => ({ ...s, box: /** @type {HTMLElement} */ (after.boxes.get(s.box)) }));
   const fresh = plan.fresh.map(key => /** @type {HTMLElement} */ (after.boxes.get(key)));
-  const easing = getComputedStyle(document.documentElement).getPropertyValue(EASE_VAR).trim() || FALLBACK_EASE;
+  const easing = easingNow();
   // Every box is lifted over its cell before any is measured there, so the page is laid out once, not once a box.
   for (const { box } of slides) box.style.position = 'absolute';
   const origins = slides.map(({ box }) => originOf(box));
@@ -229,15 +231,39 @@ export function track(animation, over) {
   for (const event of ANIMATION_DONE) animation.addEventListener(event, end);
 }
 
+/** The page's easing now. */
+const easingNow = () => getComputedStyle(document.documentElement).getPropertyValue(EASE_VAR).trim() || FALLBACK_EASE;
+
+/**
+ * Where a panel docked on an edge is when it's just past that edge.
+ * @param {{ across: boolean, fromStart: boolean }} edge across: on the top or bottom; fromStart: on the left or top
+ */
+const pastEdge = ({ across, fromStart }) => `translate${across ? 'Y' : 'X'}(${fromStart ? '-' : ''}100%)`;
+
 /**
  * Slides a panel that docks on an edge in from that edge, as the terminals make room for it.
  * @param {HTMLElement} panel
- * @param {{ across: boolean, fromStart: boolean }} edge across: on the top or bottom; fromStart: on the left or top
+ * @param {{ across: boolean, fromStart: boolean }} edge
  */
-function slidePanelIn(panel, { across, fromStart }) {
-  const away = `translate${across ? 'Y' : 'X'}(${fromStart ? '-' : ''}100%)`;
-  const easing = getComputedStyle(document.documentElement).getPropertyValue(EASE_VAR).trim() || FALLBACK_EASE;
-  track(panel.animate([{ transform: away }, { transform: IN_PLACE }], { duration: MOVE_MS, easing }));
+function slidePanelIn(panel, edge) {
+  track(panel.animate([{ transform: pastEdge(edge) }, { transform: IN_PLACE }], { duration: MOVE_MS, easing: easingNow() }));
+}
+
+/**
+ * Slides a panel that was just closed out over its edge, as the terminals take its room back. With layout changes not
+ * animated it's gone already.
+ * @param {HTMLElement} panel
+ * @param {{ across: boolean, fromStart: boolean }} edge
+ * @param {() => void} giveRoom what gives the terminals its room (dom.js dockRight's refresh): still drawn, its size
+ *   doesn't change, which would have told
+ */
+export function slidePanelOut(panel, edge, giveRoom) {
+  if (!animatesLayout()) return;
+  panel.classList.add(PANEL_LEAVING);
+  // First, as it ends the moves going on, this one too.
+  giveRoom();
+  track(panel.animate([{ transform: IN_PLACE }, { transform: pastEdge(edge) }], { duration: MOVE_MS, easing: easingNow() }),
+    () => panel.classList.remove(PANEL_LEAVING));
 }
 
 /** The layer of the workspace in front. */
