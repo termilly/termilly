@@ -5,6 +5,7 @@
 
 import { state, emit, EVENTS } from './store.js';
 import { ICONS, escapeHtml } from './ui.js';
+import { smallPixelIconOfRows } from './pixelicon.js';
 import { targetOf } from './dom.js';
 import { gitPlaceOf } from './gitstatus.js';
 import { openTodo, terminalList, markedList } from './todo.js';
@@ -17,15 +18,32 @@ const ROW_PIN = '[data-row-pin]';
 const PIN_LABEL = 'Pin to terminal rows';
 const PIN_TITLE = 'Shown when you point at a terminal in the sidebar';
 
+/** To do and Notepad in whole pixels for the rows' 12px: their windows' 16px icons would blur. */
+const TODO_PIN = smallPixelIconOfRows(['...#........', '#.#...######', '.#..........', '', '...#........', '#.#...######', '.#..........', '', '...#........', '#.#...######', '.#..........']);
+const NOTEPAD_PIN = smallPixelIconOfRows([
+  '..........##',
+  '.#####...##.',
+  '.#......##..',
+  '###....##...',
+  '.#....##....',
+  '.#...##.....',
+  '###..#......',
+  '.#........#.',
+  '.#........#.',
+  '###.......#.',
+  '.#........#.',
+  '.##########.',
+]);
+
 /**
- * What can be pinned, in the menu's order: whether a terminal's row has it, and what it opens there.
- * @type {Readonly<Record<string, { has: (tab: Tab) => boolean, open: (tab: Tab) => void }>>}
+ * What can be pinned, in the menu's order: its icon, whether a terminal's row has it, and what it opens there.
+ * @type {Readonly<Record<string, { icon: string, has: (tab: Tab) => boolean, open: (tab: Tab) => void }>>}
  */
 const PINNABLE = Object.freeze({
-  [TOOL.git]: { has: tab => !!gitPlaceOf(tab), open: tab => emit(EVENTS.openGit, gitPlaceOf(tab)) },
+  [TOOL.git]: { icon: ICONS.gitLogo, has: tab => !!gitPlaceOf(tab), open: tab => emit(EVENTS.openGit, gitPlaceOf(tab)) },
   // A row with tasks or a note has To do's mark already, which opens the same list.
-  [TOOL.todo]: { has: tab => !markedList(tab), open: tab => openTodo(terminalList(tab)) },
-  [TOOL.notepad]: { has: () => true, open: () => emit(EVENTS.toggleNotepad) },
+  [TOOL.todo]: { icon: TODO_PIN, has: tab => !markedList(tab), open: tab => openTodo(terminalList(tab)) },
+  [TOOL.notepad]: { icon: NOTEPAD_PIN, has: () => true, open: () => emit(EVENTS.toggleNotepad) },
 });
 
 /** The menu entry of a terminal's row that picks them. @returns {import('./popups.js').MenuItem} */
@@ -40,7 +58,7 @@ export const rowPinsItem = () => ({
 export function rowPinsHtml(tab) {
   const buttons = pinsOf(PIN_PLACE.row).filter(kind => PINNABLE[kind]?.has(tab)).map(kind => {
     const label = escapeHtml(hostOf(kind).label);
-    return `<span class="row-pin" data-row-pin="${kind}" title="${label}" aria-label="${label}" role="button">${hostOf(kind).icon}</span>`;
+    return `<span class="row-pin" data-row-pin="${kind}" title="${label}" aria-label="${label}" role="button">${PINNABLE[kind].icon}</span>`;
   });
   return buttons.length ? `<span class="row-pins">${buttons.join('')}</span>` : '';
 }

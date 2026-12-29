@@ -14,8 +14,10 @@
 :is(.pull-chip, .pull-line):is(:hover, .open) { background: var(--hover); }
 [data-pull-status="closed"] .pull-no { text-decoration: line-through; }
 .pull-tight .pull-no { display: none; }
-/* With no activity mark after it, it keeps that mark's room, so the marks of all rows stay in one column. */
-.tab-row .chips > .pull-chip:last-child { margin-right: 14px; }
+/* Spaced from what is drawn, not its padding. With no activity mark after it, it keeps that mark's room, so the marks of
+   all rows stay in one column. */
+.tab-row .chips > .pull-chip { margin: 0 -2px; }
+.tab-row .chips > .pull-chip:last-child { margin-right: calc(var(--mark) + var(--mark-gap) - 2px); }
 .sl-picker > .pull-chip { margin-left: 2px; }
 
 /* A line under the row: a terminal's starts under its name, a workspace's under the workspace's. */

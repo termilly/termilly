@@ -12,8 +12,9 @@
 /* ---- Sidebar (open, or the icon rail) ---- */
 
 /* Rows end this near the sidebar's right edge: its scrollbar is drawn over them (js/overlayscroll.js). Each row keeps
-   --row-end after its last icon. On :root, as the rail's flyout shows the same rows. */
-:root { --side-right: 2px; --row-end: 13px; }
+   --row-end after its last icon. On :root, as the rail's flyout shows the same rows.
+   The marks at a terminal row's end are all --mark wide, --mark-gap apart (research/mockups/row-end-icons E). */
+:root { --side-right: 2px; --row-end: 13px; --mark: 12px; --mark-gap: 8px; }
 
 #sidebar {
   --sidebar-width: 236px;
@@ -151,11 +152,16 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
 .ws-end { display: flex; flex: none; align-items: center; gap: 3px; margin-left: auto; }
 /* Wider than the others (17px, so it is easy to hit): it reaches 3px past them on each side. */
 .ws-end > .ws-new { margin: 0 -3px; }
-:is(.ws-row, .tab-row) .activity.mini { margin: 0 1px; }
+.ws-row .activity.mini { margin: 0 1px; }
 /* Narrower than the others (4.5px) and drawn turned: its margins make up the same 11px, so the marks before it line up
    with those on rows with a spinner. */
-:is(.ws-row, .tab-row) .activity.done.mini { margin: 0 3px 0 3.5px; }
-:is(.ws-row, .tab-row) .attn { margin: 0 2px 0 3px; }
+.ws-row .activity.done.mini { margin: 0 3px 0 3.5px; }
+.ws-row .attn { margin: 0 2px 0 3px; }
+/* On a terminal's row each is as wide as the other marks: the tick's margins make that up, the dot's ring is 2px. */
+.tab-row .activity.mini { --size: var(--mark); margin: 0; }
+.tab-row .activity.done.mini { margin: 0 calc(var(--mark) / 4); }
+.tab-row .activity.needs.mini { --size: calc(var(--mark) - 4px); margin: 0 2px; }
+.tab-row .attn { margin: 0 calc((var(--mark) - 6px) / 2); }
 .ws-chev { display: grid; flex: none; place-items: center; width: 18px; height: 18px; border-radius: 5px; color: var(--faint); transition: transform 0.15s; }
 .ws-chev:hover { background: var(--hover); color: var(--text); }
 .ws-chev svg { width: 11px; height: 11px; stroke-width: 1.7; }
@@ -211,7 +217,9 @@ button:is(.mc-row, .mc-ws, .nw-row) { width: 100%; text-align: left; }
 .tab-tree > .tab-row > .badge:first-child { margin: 0 -1px 0 1px; }
 .tab-row:hover { background: var(--hover); color: var(--text); }
 .tab-row .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.tab-row .chips { display: flex; flex: none; align-items: center; gap: 3px; margin-left: auto; }
+.tab-row .chips { display: flex; flex: none; align-items: center; gap: var(--mark-gap); margin-left: auto; }
+/* Tags are words, not marks: 3px apart. */
+.tab-row .chips > .tag ~ .tag { margin-left: calc(3px - var(--mark-gap)); }
 /* All tags show while they fit; a narrow sidebar keeps the first tag and a "+N" that opens the full list. */
 .tab-row .more-tags { --c: var(--muted); display: none; cursor: pointer; }
 .tab-row .more-tags:hover { --c: var(--text); }
@@ -232,32 +240,36 @@ button:is(.mc-row, .mc-ws, .nw-row) { width: 100%; text-align: left; }
 /* The arrow that folds them, first of the marks at the row's end: under the pointer or with the keys on the row; folded,
    it stays, with how many they are. */
 .worker-fold { display: none; flex: none; align-items: center; gap: 1px; height: 18px; padding: 0 2px; border-radius: 4px; color: var(--muted); font-size: var(--detail-size); font-weight: var(--weight-text); font-variant-numeric: tabular-nums; cursor: pointer; }
+.tab-row .chips > .worker-fold { margin: 0 -2px; }
 .tab-row:is(:hover, :focus-visible) .worker-fold, .worker-fold[aria-expanded="false"] { display: flex; }
 .worker-fold:hover { background: var(--hover); color: var(--text); }
 .worker-fold.needs { color: var(--attention); }
 .worker-fold svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.2; transition: transform 0.15s; }
 .worker-fold[aria-expanded="true"] svg { transform: rotate(90deg); }
+/* ICONS.foldArrow is drawn twice: as large as the other marks at a row's end, small before a name. */
+.fold-end, .worker-fold .fold-near { display: none; }
+.worker-fold .fold-end { display: inline; }
 /* With no activity mark after it, it keeps that mark's room, as the background mark does below. */
-.tab-row .chips > .worker-fold:last-child { margin-right: 14px; }
+.tab-row .chips > .worker-fold:last-child { margin-right: calc(var(--mark) + var(--mark-gap) - 2px); }
 .agent-line.worker-line.done { color: var(--ok, #7ee787); }
 .agent-line.worker-line.stopped { color: var(--danger, #ff7b72); }
 /* Git, To do and Notepad pinned to the rows (js/rowpins.js): under the pointer, before the marks, which stay still.
-   The tags make room for them, so a narrow row's end isn't pushed out. */
-.row-pins { display: none; flex: none; gap: 2px; }
+   The tags make room for them, so a narrow row's end isn't pushed out. Each is pressed up to halfway to the next. */
+.row-pins { display: none; flex: none; margin: 0 calc(var(--mark-gap) / -2); }
 .tab-row:hover .row-pins { display: flex; }
 .tab-row:hover .row-pins ~ .tag:not(.more-tags) { display: none; }
-.row-pin { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 4px; color: var(--muted); }
+.row-pin { display: grid; place-items: center; width: calc(var(--mark) + var(--mark-gap)); height: 18px; border-radius: 4px; color: var(--muted); }
 .row-pin:hover { background: var(--hover); color: var(--text); }
-.row-pin svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+.row-pin svg { width: var(--mark); height: var(--mark); fill: none; stroke: currentColor; stroke-width: 1; }
 .tab-eye { display: grid; flex: none; color: var(--muted); }
 /* Allow everything on (js/allowmark.js): an open lock right after the name. */
 .allow-lock { display: grid; flex: none; margin-left: 4px; color: var(--muted); }
 /* On a terminal's row (not a team run's), one pixel further right: from the name, and into the room before the row's
    marks, so it moves that pixel when a long name is cut short too. */
 .tab-row:not(.run-row) > .allow-lock { margin: 0 -1px 0 5px; }
-/* With no activity mark on the row it stands in that mark's place: the mark takes 11px with its margins, the lock's
-   16px box 5px more, which it takes from both sides (whole pixels keep it sharp). */
-.tab-row .chips > .allow-lock.at-end { margin: 0 -2px 0 -3px; }
+/* With no activity mark on the row it stands in that mark's place: what its 16px box is wider, it takes from
+   both sides. */
+.tab-row .chips > .allow-lock.at-end { margin: 0 calc((var(--mark) - 16px) / 2); }
 /* A terminal in a worktree: the branch mark at its row's end (js/worktreeplace.js), green once its work is ready. The
    mark of what works in its background (js/backgroundmark.js) comes before it, and stands in its place on a row with
    no branch. */
@@ -274,13 +286,13 @@ button:is(.mc-row, .mc-ws, .nw-row) { width: 100%; text-align: left; }
 .tasks-chev { display: none; color: var(--muted); transition: transform 0.15s; }
 .tasks-mark:is(:hover, [aria-expanded="true"]) .tasks-chev { display: grid; }
 .tasks-mark[aria-expanded="true"] .tasks-chev { transform: rotate(90deg); }
-/* Before the spinner, so the spinner keeps the row's end; spaced by the chips' own gap. */
-.tab-row .chips > :is(.wt-mark, .tasks-mark) { margin: 0; }
-/* With no activity mark after it, the background mark keeps that mark's room (the 3px gap and the mark's 11px), so
-   the marks of all rows stay in one column. */
-.tab-row .chips > .tasks-mark:last-child { margin-right: 14px; }
-/* The branch mark stands in the activity mark's place instead: its 12px drawing is 11px wide, the mark's room. */
-.tab-row .chips > .wt-mark:last-child { margin: 0 -1px 0 0; }
+/* Before the spinner, so the spinner keeps the row's end; spaced by the chips' own gap, from what is drawn: the
+   background mark's padding and the room around its 12px drawing are inside it. The branch mark stands in the
+   activity mark's place on a row with none. */
+.tab-row .chips > .wt-mark { margin: 0; }
+.tab-row .chips > .tasks-mark { margin: 0 -2px 0 -3px; }
+/* With no activity mark after it, the background mark keeps that mark's room, so the marks of all rows stay in one column. */
+.tab-row .chips > .tasks-mark:last-child { margin-right: calc(var(--mark) + var(--mark-gap) - 2px); }
 /* On a workspace's row: its agents get a worktree each. As near its name as the To do count is. */
 .ws-row > .ws-wt { margin-left: -1px; }
 .ws-row > .ws-wt + .note-mark { margin-left: 2px; }

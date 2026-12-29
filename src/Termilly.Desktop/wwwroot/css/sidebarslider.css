@@ -48,7 +48,7 @@ body[data-panels="joined"]:not([data-layout="minimal"]) .side-list > .sl-pane { 
    --icon-at and --child-in where a row's and a child's drawing starts, in an 18px box it stands 1px into; --arrow-room the
    arrow's at a row's end, kept on every row, so marks and counts stay in one column.
    Its icons (research/mockups/sidebar-icon-sizes): solid logos 2px smaller than the 16px line icons, a team's 17px. */
-.side-list:has(> .sl-sliders) { --arrow-room: 16px; }
+.side-list:has(> .sl-sliders) { --arrow-room: calc(var(--mark) + var(--mark-gap)); }
 .sl-pane { --edge: 6px; --icon-at: 13px; --child-in: 22px; --name-gap: 5px; --logo: 14px; --team-icon: 17px;
   --icon-in: calc(var(--icon-at) - var(--edge)); --name-in: calc(var(--icon-in) + 17px + var(--name-gap));
   --child-icon-in: calc(var(--icon-in) + var(--child-in)); --child-name-in: calc(var(--child-icon-in) + var(--logo) + var(--name-gap)); }
@@ -74,6 +74,9 @@ body[data-panels="joined"]:not([data-layout="minimal"]) .side-list > .sl-pane { 
 .sl-pane .tab-row :is(.worker-fold, .run-chev) svg { width: 12px; fill: none; stroke: currentColor; stroke-width: 1.2; }
 .sl-sliders ~ .sg-group .tab-row .worker-fold:hover,
 .sl-pane .tab-row :is(.worker-fold, .run-chev):hover { background: none; }
+/* A team's and a window's arrow stand in that column too, so they are its size. */
+.side-list:has(> .sl-sliders) :is(.run-chev, .win-fold) .fold-near { display: none; }
+.side-list:has(> .sl-sliders) :is(.run-chev, .win-fold) .fold-end { display: inline; }
 .sl-pane .tab-row.run-row .run-chev { color: var(--muted); transform: none; }
 .sl-pane .tab-row.run-row .run-chev:hover { color: var(--text); }
 .sl-pane .run-chev svg { height: 12px; transition: transform 0.15s; }

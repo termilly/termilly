@@ -41,7 +41,7 @@ export function familyHtml({ tab, workers }, rowHtml) {
   // Or its row's mark says it waits: for a look, or for where its worktree's work goes.
   const needsYou = folded && (asks || workers.some(w => listActivityOf(w)?.kind === ACTIVITY.needs));
   const fold = `<span class="worker-fold${needsYou ? ' needs' : ''}" ${WORKER_FOLD_ATTR}="${escapeHtml(tab.id)}" role="button" aria-expanded="${!folded}" title="${needsYou ? `${needs}\n` : ''}${folded ? 'Show' : 'Hide'} ${its}">`
-    + `${folded ? `<span>${count}</span>` : ''}${ICONS.rowChevron}</span>`;
+    + `${folded ? `<span>${count}</span>` : ''}${ICONS.foldArrow}</span>`;
   return `${rowHtml(tab, false, folded ? workers : [], fold)}${folded ? '' : tree}`;
 }
 

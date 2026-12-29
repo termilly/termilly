@@ -56,7 +56,7 @@ function kidHtml({ ws, tool }, covered, under) {
 /** @param {Root} root @param {boolean} covered */
 function rootHtml({ kind, window, open, kids }, covered) {
   const shown = kids.length > 0 && !folded().includes(kind);
-  const arrow = kids.length ? `<span class="ws-chev win-fold" ${FOLD}="${kind}" role="button" aria-expanded="${shown}">${ICONS.rowChevron}</span>` : '';
+  const arrow = kids.length ? `<span class="ws-chev win-fold" ${FOLD}="${kind}" role="button" aria-expanded="${shown}">${ICONS.foldArrow}</span>` : '';
   return `<button class="tab-row sg-row win-root${shown ? ' open' : ''}${open ? '' : ' shut'}" ${ROOT}="${kind}">${arrow}${iconHtml(window.icon)}<span class="name">${escapeHtml(window.label)}</span>`
     + `${endHtml(window.count?.() || (shown ? 0 : kids.length))}${open ? closeHtml(CLOSE_LABEL) : ''}</button>`
     + (shown ? kids.map(kid => kidHtml(kid, covered, false)).join('') : '');
