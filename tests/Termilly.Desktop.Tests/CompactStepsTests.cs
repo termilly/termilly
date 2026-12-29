@@ -126,23 +126,21 @@ public class CompactStepsTests
     [InlineData(134_000, "2m 14s")]
     public void A_step_says_how_long_it_took(int ms, string took) => Assert.Equal(took, CompactSteps.Took(ms));
 
-    [Theory]
-    [InlineData("original", "original")]
-    [InlineData("theme", "theme")]
-    [InlineData("unknown", "original")]
-    public void Chat_styles_and_colors_survive_settings_updates(string colors, string expected)
+    [Fact]
+    public void Every_chat_style_survives_a_settings_update()
     {
         foreach (var style in SettingValues.AgentStyle.All)
         {
-            var saved = JsonSerializer.SerializeToElement(new { viewStyle = style, chatColors = colors });
-            var agents = new AppSettings().WithGroup("agents", saved).Agents;
-            Assert.Equal((style, expected), (agents.ViewStyle, agents.ChatColors));
+            var saved = JsonSerializer.SerializeToElement(new { viewStyle = style });
+            Assert.Equal(style, new AppSettings().WithGroup("agents", saved).Agents.ViewStyle);
         }
     }
 
     [Theory]
     [InlineData("""{ "openIn": "full", "viewStyle": "chapters" }""", "full", "chapters")]
     [InlineData("""{ "openIn": "huge", "viewStyle": "neon" }""", "detailed", "margin")]
+    // A style there was before, saved with its colors.
+    [InlineData("""{ "openIn": "full", "viewStyle": "sticky-notes", "chatColors": "original" }""", "full", "margin")]
     [InlineData("{}", "detailed", "margin")]
     public void New_agents_open_in_Detailed_and_Margin_unless_others_are_picked(string saved, string view, string style)
     {

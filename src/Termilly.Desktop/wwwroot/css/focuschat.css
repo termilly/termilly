@@ -13,20 +13,18 @@ body:is([data-panels="joined"], [data-layout="minimal"]) .focus-view { --focus-s
 /* No frame, but for one that needs the user or failed: there is nothing beside it to tell it from. */
 .focus-view.on-page > .focus-body > .pane.compact-on:not([data-activity="needs"], [data-activity="error"], [data-activity="paused"]) { border-color: transparent; box-shadow: none; }
 body .focus-view.on-page > .focus-body > .pane.compact-on:not([data-activity="needs"], [data-activity="error"])::after { border-color: transparent; }
-/* The app's colours, on the page's. A chat style with its own (chattemplates.css) keeps them; over a see-through window
-   or a picture the terminal's tint stays (backgrounds.css). */
+/* The app's colours, on the page's. Over a see-through window or a picture the terminal's tint stays (backgrounds.css). */
 :root:not([data-see-through], [data-backdrop]) .focus-view.on-page > .focus-strip,
-:root:not([data-see-through], [data-backdrop]) .focus-view.on-page > .focus-body > .pane.compact-on:not([data-palette]) { background: var(--page); }
-:root:not([data-see-through], [data-backdrop]) body:not([data-layout="minimal"][data-pane-names="hover"]) .focus-view.on-page > .focus-body > .pane.compact-on:not([data-palette]) > .pane-header { border-bottom-color: transparent; background: none; }
-:root:not([data-see-through], [data-backdrop]) .focus-view.on-page .pane.compact-on:not([data-palette]) > .pane-statusbar { border-top-color: transparent; background: none; }
-:root:not([data-see-through], [data-backdrop]) .focus-view.on-page .pane.compact-on:not([data-palette]) .compact-view {
+:root:not([data-see-through], [data-backdrop]) .focus-view.on-page > .focus-body > .pane.compact-on { background: var(--page); }
+:root:not([data-see-through], [data-backdrop]) body:not([data-layout="minimal"][data-pane-names="hover"]) .focus-view.on-page > .focus-body > .pane.compact-on > .pane-header { border-bottom-color: transparent; background: none; }
+:root:not([data-see-through], [data-backdrop]) .focus-view.on-page .pane.compact-on > .pane-statusbar { border-top-color: transparent; background: none; }
+:root:not([data-see-through], [data-backdrop]) .focus-view.on-page .pane.compact-on .compact-view {
   --surface: var(--page);
   --raised: var(--chip);
   --header: var(--chip);
   --border-strong: color-mix(in srgb, var(--text) 17%, var(--page));
   --border: var(--border-strong);
 }
-.focus-view .pane[data-palette] { --page-box: var(--surface); --chip: var(--hover); }
 
 /* No status bar under a chat: the chat goes down over its room, which stays, so changing between Chat and Native doesn't
    resize the terminal. With a task's viewer beside or below, or at another device's size, the room goes too. The

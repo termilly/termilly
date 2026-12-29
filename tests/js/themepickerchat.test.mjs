@@ -1,5 +1,4 @@
-// The Quick bar Appearance picker's Chat style tab (js/themepickerchat.js): the Chat view's styles and the templates'
-// colors, there only while the terminal in use runs an agent that has a Chat view.
+// The Quick bar Appearance picker's Chat style tab (js/themepickerchat.js): the Chat view's styles, there only while the terminal in use runs an agent that has a Chat view.
 // Run with: node --test tests/js/themepickerchat.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -20,11 +19,10 @@ test('it is there in an agent\'s terminal only', () => {
   assert.equal(chatTabFor(null), false);
 });
 
-test('it has every chat style and the templates\' colors', () => {
+test('it has every chat style', () => {
   assert.equal(CHAT_TAB.label, 'Chat style');
   for (const style of SETTING_VALUES.agentStyle.all) assert.ok(CHAT_TAB.html.includes(`data-value="${style}"`), style);
   assert.ok(CHAT_TAB.html.includes('data-setting="agents.viewStyle"'));
-  assert.ok(CHAT_TAB.html.includes('data-setting="agents.chatColors"'));
 });
 
 test('a tab that is not there now gives way to the first one, and is back with its terminal', () => {

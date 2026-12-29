@@ -6,7 +6,7 @@ import { ICONS } from '../ui.js';
 import { row, seg, group } from './controls.js';
 import { SECTION } from './page.js';
 import { VIEWS } from '../agentview.js';
-import { styleChoice, chatColorChoice, CHAT_COLORS, stepGroupsChoice, STEP_GROUPS_PICK } from './agentstyles.js';
+import { styleChoice, stepGroupsChoice, STEP_GROUPS_PICK } from './agentstyles.js';
 import { customViewHtml, customViewSync, customViewClick, customViewChange } from './customviewpick.js';
 
 /** @type {import('./page.js').Section} */
@@ -19,11 +19,9 @@ const AGENTS = {
     + row('Custom view', 'Your prompts and the final answer always show.', customViewHtml(),
       { stack: true, keywords: 'agent claude codex view custom designer lines messages tools thinking steps reads searches edits commands times summary output' })
     + row('Chat view style', 'For every view but Native.', styleChoice(),
-      { stack: true, keywords: 'agent claude codex view style margin thread chapters small terminals look output templates bubbles timeline team inline review ledger newsprint sticky notes workflow correspondence' })
+      { stack: true, keywords: 'agent claude codex view style margin thread chapters small terminals look output' })
     + row(STEP_GROUPS_PICK.label, STEP_GROUPS_PICK.description, stepGroupsChoice(),
-      { keywords: 'agent claude codex chat view steps tools group groups fold sentence between words by kind counts chips' })
-    + row(CHAT_COLORS.label, CHAT_COLORS.description, chatColorChoice(),
-      { keywords: 'agent chat template colors colours palette theme' })),
+      { keywords: 'agent claude codex chat view steps tools group groups fold sentence between words by kind counts chips' })),
   sync: customViewSync,
   click: customViewClick,
   change: customViewChange,

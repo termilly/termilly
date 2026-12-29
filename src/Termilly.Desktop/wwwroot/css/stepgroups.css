@@ -1,5 +1,5 @@
 /* The Chat view's steps in groups (js/compactgroups.js): a step with an icon for its verb, the row a group folds into,
-   the row of counts, and where each chat style (agentview.css, chattemplates.css) keeps its own mark. */
+   the row of counts, and where each chat style (agentview.css) keeps its own mark. */
 
 /* ---- A step ---- */
 .cv-act-row { position: relative; display: flex; gap: 8px; align-items: center; min-height: 26px; color: var(--muted); }
@@ -35,8 +35,8 @@
 .cv-chip:is(:hover, [aria-expanded="true"]) { background: var(--chip); color: var(--text); }
 .cv-chips ~ .cv-in { padding-left: 8px; }
 
-/* The groups set a turn's steps apart, so its footer has no line over it, but where a style draws a box or a line of its own. */
-.compact-view.grouped:not([data-style="sticky-notes"], [data-style="team-thread"]) .cv-end { margin: 6px 0 14px; padding-top: 0; border-top: 0; }
+/* The groups set a turn's steps apart, so its footer has no line over it. */
+.compact-view.grouped .cv-end { margin: 6px 0 14px; padding-top: 0; border-top: 0; }
 
 /* ---- Each style's own mark ---- */
 /* Thread: every row hangs on its line, by a square in its state's colour. */
@@ -45,18 +45,7 @@
 [data-style="thread"] .cv-lines > .cv-act.worked::before { background: var(--ok); }
 [data-style="thread"] .cv-lines > .cv-act.failed::before { background: var(--danger); }
 [data-style="thread"] .cv-lines > .cv-act.running::before { background: var(--accent); }
-/* Small terminals and Inline review: what a step printed or changed is in a box, under its title. */
-.compact-view:is([data-style="terminals"], [data-style="inline-review"]) .cv-act:has(> .cv-under) { margin: 6px 0; overflow: hidden; border: 1px solid var(--border-strong); border-radius: 7px; }
-.compact-view:is([data-style="terminals"], [data-style="inline-review"]) .cv-act:has(> .cv-under) > .cv-act-row { padding: 0 10px 0 8px; background: var(--header); }
-.compact-view:is([data-style="terminals"], [data-style="inline-review"]) .cv-act > .cv-under { margin: 0; padding: 6px 10px; border-top: 1px solid var(--border); }
-[data-style="timeline"] .cv-lines > :is(.cv-act, .cv-group, .cv-in) { margin-left: 7px; padding-left: 12px; border-left: 1px solid var(--border-strong); }
-[data-style="timeline"] .cv-lines > .cv-in { padding-left: 36px; }
-[data-style="team-thread"] .cv-lines > :is(.cv-act, .cv-group, .cv-in) { margin-left: 3.2em; }
-[data-style="ledger"] .cv-lines > :is(.cv-act, .cv-group:not(.cv-chips), .cv-in) { border-bottom: 1px solid var(--border); font-family: var(--cv-font); }
-/* Workflow: a step's number is in its icon's place. */
-[data-style="workflow"] .cv-act-icon { width: 1.8em; height: 1.8em; border-radius: 50%; background: var(--accent); color: var(--on-accent); }
-[data-style="workflow"] .cv-act-icon > svg { display: none; }
-[data-style="workflow"] .cv-act-icon::before { content: attr(data-order); font-size: .85em; }
-[data-style="workflow"] .cv-act.running .cv-act-icon { color: var(--on-accent); }
-[data-style="workflow"] .cv-act.failed .cv-act-icon { background: var(--danger); color: var(--on-danger); }
-[data-style="workflow"] .cv-act-row { min-height: 2.2em; }
+/* Small terminals: what a step printed or changed is in a box, under its title. */
+.compact-view[data-style="terminals"] .cv-act:has(> .cv-under) { margin: 6px 0; overflow: hidden; border: 1px solid var(--border-strong); border-radius: 7px; }
+.compact-view[data-style="terminals"] .cv-act:has(> .cv-under) > .cv-act-row { padding: 0 10px 0 8px; background: var(--header); }
+.compact-view[data-style="terminals"] .cv-act > .cv-under { margin: 0; padding: 6px 10px; border-top: 1px solid var(--border); }
