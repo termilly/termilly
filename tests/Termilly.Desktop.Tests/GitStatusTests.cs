@@ -40,6 +40,74 @@ public sealed class GitStatusTests
     }
 
     [Fact]
+    public void The_first_look_reads_branches_without_git_until_a_repository_was_looked_at()
+    {
+        var dir = Directory.CreateTempSubdirectory("termilly-first-");
+        try
+        {
+            var (repo, detached, plain) = (dir.CreateSubdirectory("repo"), dir.CreateSubdirectory("detached"), dir.CreateSubdirectory("plain"));
+            File.WriteAllText(Path.Combine(repo.CreateSubdirectory(".git").FullName, "HEAD"), "ref: refs/heads/feature/a\n");
+            File.WriteAllText(Path.Combine(detached.CreateSubdirectory(".git").FullName, "HEAD"), "1a2b3c4d5e6f\n");
+            var runner = new CountingGit();
+            var status = new GitStatus(new LocalGit(runner));
+
+            var first = status.FirstLook([repo.FullName, detached.FullName, plain.FullName]);
+
+            Assert.Equal(0, runner.Calls);
+            Assert.Equal([new(repo.FullName, new GitState(repo.FullName, "feature/a", false, 0, 0, 0, null, null, Pending: true)),
+                new(detached.FullName, new GitState(detached.FullName, null, true, 0, 0, 0, null, null, Pending: true))], first);
+
+            Assert.False(status.ForFolders([repo.FullName], force: false)[0].State!.Pending);
+            Assert.Equal(detached.FullName, Assert.Single(status.FirstLook([repo.FullName, detached.FullName])).Folder);
+        }
+        finally
+        {
+            dir.Delete(recursive: true);
+        }
+    }
+
+    /// <summary>A git whose first repository answers only once another one was asked about.</summary>
+    private sealed class WaitingGit(string slow) : IProcessRunner, IDisposable
+    {
+        private static readonly TimeSpan AtMost = TimeSpan.FromSeconds(10);
+        private readonly ManualResetEventSlim _other = new();
+
+        public bool Overlapped { get; private set; }
+
+        public void Dispose() => _other.Dispose();
+
+        public ProcessResult Run(ProcessRequest request)
+        {
+            if (request.WorkingDirectory == slow) { Overlapped = _other.Wait(AtMost); }
+            else { _other.Set(); }
+            return new(0, [], "", false);
+        }
+
+        public Task<ProcessResult> RunAsync(ProcessRequest request, CancellationToken cancel = default) => Task.FromResult(Run(request));
+    }
+
+    [Fact]
+    public void A_slow_repository_does_not_hold_up_the_others()
+    {
+        var dir = Directory.CreateTempSubdirectory("termilly-slow-");
+        try
+        {
+            List<DirectoryInfo> folders = [dir.CreateSubdirectory("slow"), dir.CreateSubdirectory("quick")];
+            foreach (var folder in folders) { folder.CreateSubdirectory(".git"); }
+            using var runner = new WaitingGit(folders[0].FullName);
+
+            var states = new GitStatus(new LocalGit(runner)).ForFolders(folders.Select(f => f.FullName), force: true);
+
+            Assert.True(runner.Overlapped);
+            Assert.Equal(folders.Select(f => f.FullName), states.Select(s => s.Folder));
+        }
+        finally
+        {
+            dir.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
     public void Porcelain_v2_gives_branch_changes_and_ahead_behind()
     {
         const string output = "# branch.oid 1a2b3c4d\n# branch.head issue/37-git-ports\n# branch.upstream origin/issue/37-git-ports\n# branch.ab +2 -1\n"

@@ -15,8 +15,8 @@ import { toolsOf } from './workspacetoolrules.js';
 /**
  * A repository's state, as GitStatus.cs (or a server's shell, remotehost.js) reports it.
  * @typedef {{ root: string, branch?: string | null, detached?: boolean, upstream?: string | null, ahead?: number,
- *   behind?: number, changed?: number, untracked?: number, newFolders?: number, conflicted?: number, lastCommit?: string | null, remote?: boolean, worktree?: boolean }} RepoState
- * changed: all its uncommitted files, of them untracked, newFolders (untracked, one each) and conflicted (not counted on a server); worktree: its folder is a linked worktree of another repository.
+ *   behind?: number, changed?: number, untracked?: number, newFolders?: number, conflicted?: number, lastCommit?: string | null, remote?: boolean, worktree?: boolean, pending?: boolean }} RepoState
+ * changed: all its uncommitted files, of them untracked, newFolders (untracked, one each) and conflicted (not counted on a server); worktree: its folder is a linked worktree of another repository; pending: only its branch is known yet, git is still counting.
  */
 
 /**
@@ -65,7 +65,7 @@ const WORKSPACES_QUIET_MS = 2 * SECOND_MS;
 /** How long after the page starts the first look is. */
 const FIRST_LOOK_MS = 2 * SECOND_MS;
 
-const askGit = debounce(force => {
+function lookAtGit(force = false) {
   const list = folders();
   // Shells can visit thousands of directories. Retain the last known branch for
   // collapsed workspaces too, but forget folders that no open terminal uses.
@@ -78,7 +78,12 @@ const askGit = debounce(force => {
     for (const folder of byFolder.keys()) if (!used.has(folder)) byFolder.delete(folder);
   }
   if (list.length) send(PAGE.gitStatus, { folders: list, force });
-}, GIT_DELAY);
+}
+const askGit = debounce(lookAtGit, GIT_DELAY);
+/** The first look, as soon as the workspaces are there (main.js): their branches show with them. */
+export function lookAtGitNow() {
+  if (gitOn()) lookAtGit();
+}
 /** Asks the host for the visible folders' repositories (soon, once, however many things ask). */
 export function refreshGit(force = false) {
   if (gitOn()) askGit(force);
@@ -93,6 +98,7 @@ export function refreshPorts() {
 onHost(HOST.gitStatus, m => {
   let changed = false;
   for (const { folder, state: s } of m.states ?? []) {
+    if (s?.pending && byFolder.get(folder)) continue; // its counts are in: a first look knows less
     const before = JSON.stringify(byFolder.get(folder) ?? null);
     byFolder.set(folder, s ?? null);
     changed ||= before !== JSON.stringify(s ?? null);
@@ -143,8 +149,8 @@ const gitOf = folder => (lookable(folder) ? byFolder.get(folder) ?? null : null)
 export function repoTitle(s) {
   return [
     s.detached ? 'Detached HEAD' : `Branch ${s.branch}`,
-    s.upstream ? `tracking ${s.upstream}${s.ahead || s.behind ? ` (${s.ahead} ahead, ${s.behind} behind)` : ', up to date'}` : 'no upstream',
-    s.changed ? `${s.changed} changed file${s.changed === 1 ? '' : 's'}` : 'nothing to commit',
+    s.pending ? '' : s.upstream ? `tracking ${s.upstream}${s.ahead || s.behind ? ` (${s.ahead} ahead, ${s.behind} behind)` : ', up to date'}` : 'no upstream',
+    s.pending ? '' : s.changed ? `${s.changed} changed file${s.changed === 1 ? '' : 's'}` : 'nothing to commit',
     s.lastCommit ? `last commit ${s.lastCommit}` : '',
     s.root,
   ].filter(Boolean).join('\n');

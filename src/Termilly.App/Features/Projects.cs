@@ -220,6 +220,8 @@ internal sealed class GitHandler(
         }
         try
         {
+            // The branches show at once: counting the changes takes git a while in a big repository, or as Termilly starts.
+            if (gitStatus.FirstLook(folders) is { Count: > 0 } first) { page.Post(new ToPage.GitStates(first)); }
             page.Post(new ToPage.GitStates(gitStatus.ForFolders(folders, force)));
         }
         finally

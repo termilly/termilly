@@ -54,6 +54,7 @@ import { keepEarlierOfOpen } from './earlier.js';
 import { toggleCaptures, outputSeen } from './triggers.js';
 import { toggleHints } from './hints.js';
 import { toggleScratch } from './scratch.js';
+import { lookAtGitNow } from './gitstatus.js';
 import { openAgentChanges, GIT_BUTTON_ID, openGitOf } from './gitwindow.js';
 import { toggleFiles, initFiles } from './filepanel.js';
 import { toggleNotepad, toggleNotepadFromKeys, initNotepad } from './notepad.js';
@@ -639,6 +640,7 @@ function boot(saved, snapshot, liveSessions = [], earlyStarted = []) {
   initMinimal();
   initTitleBarHover();
   if (state.activeId) switchWorkspace(state.activeId);
+  lookAtGitNow();
   initFiles();
   // Terminals that were in windows of their own when Termilly closed open in them again; the Snippets window too.
   if (restored) reopenWindows();
