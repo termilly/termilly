@@ -13,7 +13,7 @@ const { PAGE, HOST } = await import(`${js}protocol.js`);
 const { forgetGitHub } = await import(`${js}github.js`);
 const { needsCount } = await import(`${js}inbox.js`);
 const { wireDone, doneHtml, workerDoneHtml, LOOK_AGAIN_MS, LOOKS_AGAIN } = await import(`${js}worktreedone.js`);
-const { GOES_ON_MS } = await import(`${js}newsheld.js`);
+const { GOES_ON_MS } = await import(`${js}worktreebusy.js`);
 const { tellStarter } = await import(`${js}workerwake.js`);
 await import(`${js}workers.js`);
 

@@ -204,7 +204,7 @@ function noteOf(tab, status) {
   const watched = status !== STATUS.needs && !a.unread;
   // A finish or an error keeps the whole reply and the conversation, for when its terminal is closed (Open chat).
   const kept = status === STATUS.needs ? null : { reply: a.reply ?? null, chat: closedAgentSessionOf(tab), profile: tab.profile, remote: !!a.remote };
-  return { key: noteKey(tab), tabId: tab.id, status, state: a.state, detail: entryDetail(tab), at: a.at ?? Date.now(), permission: asksPermission(a),
+  return { key: noteKey(tab), tabId: tab.id, status, state: a.state, detail: entryDetail(tab), at: a.newsAt ?? a.at ?? Date.now(), permission: asksPermission(a),
     seen: watched, watched, name: tabTitle(tab), wsId: tab.wsId ?? null, team: memberOf(tab), ...kept };
 }
 

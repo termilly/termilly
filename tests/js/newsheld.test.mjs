@@ -186,3 +186,55 @@ test('everyone else hears a finish as before: only its news waits', () => {
   mock.timers.tick(GOES_ON_MS);
   assert.equal(heard.length, 3, 'the news is no second finish');
 });
+
+test('a worker’s finish comes out when its starter leaves before hearing it, and not when it had heard', () => {
+  for (const [id, hears] of /** @type {[string, boolean][]} */ ([['deaf', false], ['heard', true]])) {
+    const parent = open(id);
+    const worker = openWorker(`${id}-w`, parent);
+    says(parent, AGENT_STATE.needsInput, 'May I?');
+    workerIs(worker, 'done');
+    says(worker, AGENT_STATE.done, 'Reported.');
+    if (hears) says(parent, AGENT_STATE.working);
+    state.tabs.delete(parent.id);
+    emit(EVENTS.tabClosed, parent);
+    mock.timers.tick(GOES_ON_MS);
+    assert.deepEqual(told(worker).notes, hears ? [] : ['Reported.'], id);
+  }
+});
+
+test('more background work that starts while the agent may go on holds its finish again', () => {
+  const tab = open('again');
+  task(tab, TASK_STATE.running);
+  says(tab, AGENT_STATE.done, 'Two steps.');
+  task(tab, TASK_STATE.done);
+  mock.timers.tick(GOES_ON_MS - 1);
+  task(tab, TASK_STATE.running);
+  mock.timers.tick(GOES_ON_MS * 2);
+  assert.deepEqual(told(tab), NOTHING);
+  task(tab, TASK_STATE.done);
+  mock.timers.tick(GOES_ON_MS);
+  assert.deepEqual(told(tab), once('Two steps.'));
+});
+
+test('a held finish said again with its session still waits', () => {
+  const tab = open('session');
+  task(tab, TASK_STATE.running);
+  says(tab, AGENT_STATE.done, 'Runs.');
+  task(tab, TASK_STATE.done);
+  tab.agent = { ...tab.agent, session: 's' };
+  agentChanged(tab);
+  assert.deepEqual(told(tab), NOTHING);
+  mock.timers.tick(GOES_ON_MS);
+  assert.deepEqual(told(tab), once('Runs.'));
+});
+
+test('a finish let out late has the time it was let out, and its turn keeps its own', () => {
+  const parent = open('late');
+  const worker = openWorker('slow', parent);
+  says(parent, AGENT_STATE.done, 'Waits.');
+  const ended = parent.agent.at;
+  workerIs(worker, 'stopped');
+  mock.timers.tick(GOES_ON_MS);
+  assert.equal(allNotes().notes.find((/** @type {any} */ n) => n.tabId === parent.id)?.at, Date.now());
+  assert.equal(parent.agent.at, ended);
+});

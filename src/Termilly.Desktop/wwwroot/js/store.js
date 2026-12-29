@@ -817,6 +817,7 @@ export function starterHears(tab) {
 export function releaseNews(tab) {
   if (!tab.agent?.newsHeld || !state.tabs.has(tab.id)) return;
   tab.agent.newsHeld = false;
+  tab.agent.newsAt = Date.now();
   tab.agent.unread = !isInView(tab);
   activityChanged(tab, true);
   emit(EVENTS.news, tab);
@@ -840,7 +841,9 @@ export function agentChanged(tab, mayGoOn = false) {
     return;
   }
   if (tab.agent) tab.agent.heldDone = false;
-  if (tab.agent) tab.agent.newsHeld = isNewsHeld(tab, state.tabs.values(), { starterHears: starterHears(tab), mayGoOn });
+  if (tab.agent && tab.agent.state !== AGENT_STATE.done) tab.agent.newsAt = undefined;
+  // Said again with more known of it (its session): the same finish still waits.
+  if (tab.agent) tab.agent.newsHeld = isNewsHeld(tab, state.tabs.values(), { starterHears: starterHears(tab), mayGoOn: mayGoOn || !!tab.agent.newsHeld });
   if (tab.agent) tab.agent.unread = NEWS.has(tab.agent.state) && !tab.agent.newsHeld && !isInView(tab);
   // An agent has worked here: the changed-files list on the header stays, even after it exits (js/header.js).
   if (tab.agent) tab.agentSeen = true;

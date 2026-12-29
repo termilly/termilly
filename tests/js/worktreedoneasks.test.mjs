@@ -38,7 +38,7 @@ const { state, emit, agentChanged, EVENTS } = await import('../../src/Termilly.D
 const { needsCount, allNotes } = await import('../../src/Termilly.Desktop/wwwroot/js/inbox.js');
 const { heldWork } = await import('../../src/Termilly.Desktop/wwwroot/js/worktreeasks.js');
 const { wireDone, doneHtml } = await import('../../src/Termilly.Desktop/wwwroot/js/worktreedone.js');
-const { GOES_ON_MS } = await import('../../src/Termilly.Desktop/wwwroot/js/newsheld.js');
+const { GOES_ON_MS } = await import('../../src/Termilly.Desktop/wwwroot/js/worktreebusy.js');
 await import('../../src/Termilly.Desktop/wwwroot/js/backgroundtasks.js');
 
 const branch = (/** @type {object} */ extra = {}) => ({ branch: 'agent/x', base: 'main', from: 'a', head: 'h1', commits: 1, files: [], uncommitted: 0, conflicts: [], exists: true, ...extra });

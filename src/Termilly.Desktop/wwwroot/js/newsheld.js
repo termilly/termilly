@@ -8,7 +8,7 @@ import { SECOND_MS } from './util.js';
 import { isLive } from './workerrules.js';
 
 /**
- * How long after what it waited for ended an agent may take to go on by itself. Claude Code takes 2 seconds, and more
+ * How long after what it waited for ended an agent may take to go on by itself, before its finish is told. Claude Code takes 2 seconds, and more
  * than 3 one time in ten.
  */
 export const GOES_ON_MS = 6 * SECOND_MS;
