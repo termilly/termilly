@@ -71,8 +71,9 @@ test('the card then says what to do, with the repository\'s folder a click away 
 
   const opened = /** @type {any[]} */ ([]);
   on(EVENTS.openGit, (/** @type {any} */ at) => opened.push(at));
-  openRepository(/** @type {any} */ (WORKTREE));
-  assert.deepEqual(opened, [{ folder: '/r', show: 'changes' }]);
+  const chat = /** @type {any} */ ({ id: 't', wsId: 'w' });
+  openRepository(/** @type {any} */ (WORKTREE), chat);
+  assert.deepEqual(opened, [{ folder: '/r', show: 'changes', pageOf: chat }]);
 });
 
 test('Undo, Update the branch and Resolve in Git tell the card too', async () => {

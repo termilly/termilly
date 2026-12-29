@@ -6,6 +6,7 @@
 import { state, emit, persist, tabTitle, EVENTS } from './store.js';
 import { AGENT_STATE, SETTING_VALUES } from './constants.js';
 import { isHeld } from './worktreeheld.js';
+import { isPutAway } from './worktreecardaway.js';
 import { agentKind } from './agentkinds.js';
 import { isLive } from './workerrules.js';
 import { STATUS } from './inboxhistory.js';
@@ -53,12 +54,13 @@ export function chatsOf(tab) {
 export const chatOf = tab => chatsOf(tab)[0];
 
 /**
- * Whether a terminal's card is there, asking: not while something holds it (js/worktreeheld.js), a worker hasn't reported, or a review runs,
+ * Whether a terminal's card is there, asking: not while something holds it (js/worktreeheld.js) or a prompt put it away
+ * (js/worktreecardaway.js), a worker hasn't reported, or a review runs,
  * nor in a terminal that doesn't show the Chat, where the card is.
  * @param {Tab} tab
  */
 const asksNow = tab => !!tab.worktree?.ask?.open && !isHeld(tab) && !(tab.worker && isLive(tab.worker.state))
-  && !isReviewing(tab) && !!chatOf(tab).compactView;
+  && !isReviewing(tab) && !!chatOf(tab).compactView && !isPutAway(chatOf(tab), tab);
 
 /**
  * Where a terminal's news takes the user: the chat with its card, when its finish left one that asks (the row that stands
@@ -84,9 +86,9 @@ function noteOf(tab) {
 }
 
 /**
- * The rows hidden only while something holds their card (js/worktreeheld.js): back as they were, they don't alert again (js/inboxalert.js).
+ * The rows hidden only while something holds their card (js/worktreeheld.js), or a prompt put it away: back as they were, they don't alert again (js/inboxalert.js).
  */
-export const heldWork = () => [...state.tabs.values()].filter(t => t.worktree?.ask?.open && isHeld(t)).map(keyOf);
+export const heldWork = () => [...state.tabs.values()].filter(t => t.worktree?.ask?.open && (isHeld(t) || isPutAway(chatOf(t), t))).map(keyOf);
 
 /** The cards that wait on the user now. @returns {WorkNote[]} */
 export const workNotes = () => [...state.tabs.values()].filter(asksNow).map(noteOf);

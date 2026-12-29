@@ -147,17 +147,18 @@ const changeInfoHtml = title => `<div class="gw-commit-info"><div class="gw-comm
  */
 export async function showCommit(hash, { path = null, since = undefined, title = '' } = {}) {
   useRight(false);
-  gw.selection = { kind: ITEM.commit, hash };
+  const picked = gw.selection = { kind: ITEM.commit, hash };
   rightEl.innerHTML = '<div class="gw-message">Loading</div>';
   /** @type {CommitDetail} */
   let c;
   try {
     c = await ask(PAGE.gitviewCommit, { root: repoNow().root, hash, since });
   } catch (e) {
+    if (gw.selection !== picked) return;
     rightEl.innerHTML = `<div class="gw-message">${escapeHtml(/** @type {Error} */ (e).message)}</div>`;
     return;
   }
-  if (gw.selection?.hash !== hash) return; // another one was picked meanwhile
+  if (gw.selection !== picked) return; // another one was picked meanwhile, or this one with another start
   gw.currentCommit = { ...c, since };
   rightEl.innerHTML = commitPageHtml(c, `${title ? changeInfoHtml(title) : commitInfoHtml(c)}${onGitHub() ? checksSlotHtml(c.hash) : ''}`);
   openCommitFile(rightEl, gw.currentCommit, path);
