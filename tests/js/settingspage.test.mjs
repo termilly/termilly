@@ -116,3 +116,10 @@ test('it stands in the terminals’ place, on the page’s own colours, not over
   assert.match(read('css/focuschat.css'), /:is\(\.focus-view, \.nw-page, \.set-page\) \{ --page: var\(--bg\);/);
   assert.match(read('css/settingspage.css'), /\.set-page\[hidden\] \{ display: none; \}/);
 });
+
+test('the sections and the open one are centred together, side by side', () => {
+  const css = read('css/settingspage.css');
+  assert.match(css, /\.set-page \.set-nav \{ width: var\(--menu\); margin-left: max\(0px, calc\(\(100% - var\(--menu\) - var\(--gap\) - var\(--measure\)\) \/ 2\)\);/);
+  // The column starts at the gap in all three parts; what's left over is on its right.
+  for (const part of ['set-head', 'set-tools', 'set-body']) assert.match(css, new RegExp(`\\.set-page \\.${part} \\{[^}]*padding: [^;]* var\\(--gap\\);`), part);
+});
