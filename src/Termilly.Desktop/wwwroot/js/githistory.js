@@ -4,7 +4,7 @@
 // whole history) or one file or folder (its history, from a file's menu).
 
 import { escapeHtml } from './ui.js';
-import { graphRows, graphSvg, graphWidth } from './gitgraph.js';
+import { graphRows, graphSvg, graphWidth, isMerge, withoutMerges } from './gitgraph.js';
 import { ago } from './gitsearch.js';
 
 /** @typedef {import('./gitsearch.js').Commit} Commit */
@@ -17,28 +17,38 @@ export const HEAD_REF = 'HEAD';
 
 /**
  * What History shows: every branch or the checked-out one, and a path's history when one is picked (null: all of
- * the repository's). The graph is worked out again from the commits loaded whenever they change.
+ * the repository's), and whether merges are listed. The rows and their graph are worked out again from the commits
+ * loaded whenever they change.
  */
 export const history = {
   all: false,
   /** @type {string | null} */
   path: null,
-  /** @type {{ rows: import('./gitgraph.js').GraphRow[], width: number, of: Commit[] | null, count: number }} */
-  graph: { rows: [], width: 0, of: null, count: 0 },
+  merges: false,
+  /** @type {{ listed: Commit[], rows: import('./gitgraph.js').GraphRow[], width: number, of: Commit[] | null, count: number, merges: boolean }} */
+  graph: { listed: [], rows: [], width: 0, of: null, count: 0, merges: false },
 };
 
 /**
- * The graph for these commits, worked out once for each set (more loaded, or new ones).
+ * The commits listed of these and their graph, worked out once for each set (more loaded, new ones, merges shown or not).
  * @param {Commit[]} commits
  */
 function graphOf(commits) {
   const g = history.graph;
-  if (g.of !== commits || g.count !== commits.length) {
-    const rows = graphRows(commits);
-    history.graph = { rows, width: graphWidth(rows), of: commits, count: commits.length };
+  const { merges } = history;
+  if (g.of !== commits || g.count !== commits.length || g.merges !== merges) {
+    const rows = graphRows(merges ? commits : withoutMerges(commits));
+    const listed = merges ? commits.slice() : commits.filter(c => !isMerge(c));
+    history.graph = { listed, rows, width: graphWidth(rows), of: commits, count: commits.length, merges };
   }
   return history.graph;
 }
+
+/** The commits History lists, of those loaded. @param {Commit[]} commits */
+export const listedCommits = commits => graphOf(commits).listed;
+
+/** What a commit's row says when pointed at: all of its message's first line, its hash, author and time. @param {Commit} c */
+const rowTitle = c => `${c.subject}\n${c.short}  ${c.author}  ${new Date(c.date).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}`;
 
 /** @param {string[] | null | undefined} refs */
 export const isHead = refs => !!refs?.some(r => r === HEAD_REF || r.startsWith(HEAD_PREFIX));
@@ -59,22 +69,22 @@ export function refChips(refs) {
 }
 
 /**
- * A commit's row in History, with the graph beside it; `at` is its place in the commits loaded, `extra` what goes
+ * A commit's row in History, with the graph beside it; `at` is its place in the commits listed, `extra` what goes
  * after its subject (its checks' dot).
- * @param {Commit[]} commits
+ * @param {Commit[]} commits the ones loaded
  * @param {number} at
  * @param {number} i the list's row index
  * @param {boolean} selected
  * @param {string} [extra]
  */
 export function historyRowHtml(commits, at, i, selected, extra = '') {
-  const c = commits[at];
   const g = graphOf(commits);
+  const c = g.listed[at];
   const row = g.rows[at];
   const graph = row ? graphSvg(row, c.hash, g.width, HISTORY_ROW_PX, isHead(c.refs)) : '';
-  return `<div class="cw-row gw-commit gw-graph-row${selected ? ' selected' : ''}" data-i="${i}" role="option" style="height:${HISTORY_ROW_PX}px">${graph}`
+  return `<div class="cw-row gw-commit gw-graph-row${selected ? ' selected' : ''}" data-i="${i}" role="option" title="${escapeHtml(rowTitle(c))}" style="height:${HISTORY_ROW_PX}px">${graph}`
     + `<span class="gw-commit-text"><span class="gw-commit-main">${extra}<span class="gw-subject">${escapeHtml(c.subject || '(no message)')}</span>${refChips(c.refs)}</span>`
-    + `<span class="gw-commit-meta"><span class="gw-hash">${escapeHtml(c.short)}</span><span>${escapeHtml(c.author)}</span><span>${ago(c.date)}</span></span></span></div>`;
+    + `<span class="gw-commit-meta"><span>${escapeHtml(c.author)}</span><span>${ago(c.date)}</span></span></span></div>`;
 }
 
 /** Which commits History lists: what its button's menu says (js/gitloaders.js), and its value of `all`. */
@@ -82,6 +92,8 @@ export const HISTORY_SCOPES = Object.freeze([
   Object.freeze({ label: 'Current branch', all: false }),
   Object.freeze({ label: 'All branches', all: true }),
 ]);
+/** What turns merges on and off in the same menu. */
+export const MERGES_LABEL = 'Show merges';
 /** The choice made. */
 export const historyScope = () => /** @type {typeof HISTORY_SCOPES[number]} */ (HISTORY_SCOPES.find(s => s.all === history.all));
 

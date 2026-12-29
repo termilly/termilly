@@ -1,5 +1,5 @@
 // @ts-check
-// The compact view's prompt box (js/compact.js): Enter sends what's in it. With nothing in it, the keys an agent's
+// The compact view's prompt box (js/compact.js): Enter sends what's in it, Ctrl+Enter to a new worktree. With nothing in it, the keys an agent's
 // own screen answers go to the agent: Esc (stop, back), Shift+Tab (its mode), Up and Down while its own screen shows
 // (a menu, a panel) and Enter (pick). Otherwise Up and Down bring back the earlier prompts (prompthistory.js). A prompt the agent suggests shows dim in the empty box, and Right arrow puts it in to edit or
 // send. "/" at the start lists the agent's commands, and "@" offers the files of its folder, in a list
@@ -19,7 +19,7 @@ import { ISSUE_WORD } from './issuemention.js';
 import { IssueMentions } from './compactissues.js';
 import { isRemote } from './store.js';
 import { promptHistory } from './prompthistory.js';
-import { BOX_KEY } from './compactkeyrules.js';
+import { BOX_KEY, asksWorktree } from './compactkeyrules.js';
 import { wordStep, wordMove } from './wordkeys.js';
 
 /** The keys that go to the agent from an empty box, as its terminal would get them. */
@@ -65,9 +65,10 @@ const COMMANDS = Object.freeze({
  * @typedef {{ tab: Tab, input: HTMLTextAreaElement, mentions: MentionPicker, issues: IssueMentions, list: HTMLElement, picks: Pick[], at: number,
  *   word: { kind: string, start: number } | null, timer: number, asked: number, leftTodo: boolean,
  *   history: ReturnType<typeof promptHistory>, recalling: boolean }} InputState
- * @typedef {{ submit: () => void, passKey: (data: string) => void, agent: () => string | null, folder: () => string | null,
+ * @typedef {{ submit: (toWorktree: boolean) => void, passKey: (data: string) => void, agent: () => string | null, folder: () => string | null,
  *   backHere?: () => boolean, cardKey: (e: KeyboardEvent) => boolean, suggestion: () => string | null, hasPictures: () => boolean,
  *   prompts: () => string[], ownScreen: () => boolean, listsCommands: () => boolean, openCommands: () => void }} InputHooks
+ *   submit: sends the box, to a new worktree where asked and one can be made;
  *   backHere: the next prompt goes to the agent here again (js/nextprompt.js), false when it did already;
  *   prompts: the prompts sent so far, oldest first; ownScreen: whether the agent's own screen shows (a menu, a panel);
  *   listsCommands: whether the agent's "/" commands are screens of its own (agentkinds.js); openCommands: shows them
@@ -146,7 +147,7 @@ function onKey(s, e, hooks) {
     hooks.passKey(/** @type {Record<string, string>} */ (PASS_KEYS)[e.key]);
   } else if (e.key === 'Enter' && !e.shiftKey) {
     e.preventDefault();
-    hooks.submit();
+    hooks.submit(asksWorktree(e));
   }
 }
 

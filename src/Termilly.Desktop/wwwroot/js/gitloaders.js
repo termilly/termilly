@@ -6,9 +6,9 @@
 import { PAGE } from './protocol.js';
 import { escapeHtml } from './ui.js';
 import { targetOf } from './dom.js';
-import { history, HISTORY_SCOPES } from './githistory.js';
-import { showMenu, closeAll } from './popups.js';
-import { searching } from './gitsearch.js';
+import { history, HISTORY_SCOPES, MERGES_LABEL } from './githistory.js';
+import { showMenu, closeAll, SEPARATOR } from './popups.js';
+import { searching, ITEM } from './gitsearch.js';
 import { endSearch } from './gitsearchui.js';
 import { ISSUE_ITEM, issues, loadIssues, cantLoadIssues, issueBarHtml, issuePagerHtml, stateClicked, pageClicked, pickedIssues, clearPickedIssues, ISSUE_ACT } from './gitissues.js';
 import { openImplementIssues } from './implementwindow.js';
@@ -22,7 +22,7 @@ import { gw, ui, ask, repoNow, GIT_TAB } from './gitwindowstate.js';
 import { drawBranch } from './gitworktrees.js';
 import { els, isOpen, showNothing, MENU_LOOK } from './gitwindowparts.js';
 import { issueContext, localContext } from './gitcontexts.js';
-import { renderList, openItem, selectFirst, reopen } from './gitlist.js';
+import { renderList, openItem, selectFirst, reopen, markCursor } from './gitlist.js';
 
 /** Commits read at a time in History. */
 const HISTORY_PAGE = 100;
@@ -45,7 +45,14 @@ export async function loadHistory() {
     gw.historyDone = true;
   }
   renderList();
+  if (gw.cursor >= gw.items.length) cursorOnPicked(); // read again with fewer rows, as more of the page are merges
   if (!gw.selection && gw.commits.length) openItem(0);
+}
+
+/** The keyboard on the commit picked, or on none when it isn't listed. */
+function cursorOnPicked() {
+  gw.cursor = gw.items.findIndex(i => i.kind === ITEM.commit && i.commit.hash === gw.selection?.hash);
+  markCursor();
 }
 
 /** History again from its start: All branches switched, or another path's history picked. */
@@ -77,9 +84,25 @@ function showCommitsOf(all) {
   reloadHistory();
 }
 
+/** Lists merges too, or leaves them out; the commit picked stays, unless it's a merge that goes. */
+function toggleMerges() {
+  history.merges = !history.merges;
+  if (searching()) return; // its rows aren't History's
+  renderList();
+  cursorOnPicked();
+  const { hash } = gw.selection ?? {};
+  if (gw.cursor >= 0 || !gw.commits.some(c => c.hash === hash)) return;
+  gw.selection = null; // so a page of merges alone, which loads the next one, picks from that
+  selectFirst();
+}
+
 historyScopeEl.addEventListener('click', () => {
   if (historyScopeEl.classList.contains('open')) return closeAll();
-  showMenu(HISTORY_SCOPES.map(({ label, all }) => ({ label, picked: all === history.all, action: () => showCommitsOf(all) })), historyScopeEl, MENU_LOOK);
+  showMenu([
+    ...HISTORY_SCOPES.map(({ label, all }) => ({ label, picked: all === history.all, action: () => showCommitsOf(all) })),
+    SEPARATOR,
+    { label: MERGES_LABEL, checked: history.merges, action: toggleMerges },
+  ], historyScopeEl, MENU_LOOK);
 });
 
 pruneEl.addEventListener('click', () => void openPrune(localContext()));

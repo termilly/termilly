@@ -70,18 +70,23 @@ after(async () => {
   await repo?.dispose();
 });
 
-step('History shows the checked-out branch, and All branches adds the others with their lanes', async () => {
+step('History shows the checked-out branch without its merges, Show merges adds them, and All branches adds the others with their lanes', async () => {
   await tab(app, 'History');
-  await app.waitFor('.gw-graph-row', { text: 'Merge side' });
+  await app.waitFor('.gw-graph-row', { text: 'Side work' });
   const subjects = () => app.eval(t => t.$$('.gw-graph-row .gw-subject').map(e => e.textContent));
   assert.ok(!(await subjects()).includes('Work in progress'), 'wip is another branch');
-  // The merge draws a second lane for the side branch.
-  const lanes = await app.eval(t => new Set(t.$$('.gw-graph circle').map(c => c.getAttribute('cx'))).size);
-  assert.ok(lanes >= 2, 'a merge shows two lanes');
+  assert.ok(!(await subjects()).includes('Merge side'), 'a merge is left out');
   const list = async (/** @type {string} */ whose) => {
     await app.click('.gw-scope');
     await clickText(app, '.context-menu .menu-row', whose);
   };
+  await list('Show merges');
+  await until(async () => (await subjects()).includes('Merge side'), 'the merge with Show merges on');
+  // The merge draws a second lane for the side branch.
+  const lanes = await app.eval(t => new Set(t.$$('.gw-graph circle').map(c => c.getAttribute('cx'))).size);
+  assert.ok(lanes >= 2, 'a merge shows two lanes');
+  await list('Show merges');
+  await until(async () => !(await subjects()).includes('Merge side'), 'no merges again');
   await list('All branches');
   await until(async () => (await subjects()).includes('Work in progress'), 'wip\'s commit with All branches on');
   await list('Current branch');
