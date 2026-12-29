@@ -259,15 +259,22 @@ internal sealed partial class Worktrees(LocalGit git)
         {
             return new WorktreeStatus(branch, baseBranch, merged, 0, false);
         }
-        var changes = git.Text(path, GitCommands.Status, GitCommands.Options.Porcelain).Split('\n', StringSplitOptions.RemoveEmptyEntries).Length;
+        var changes = WorktreeCopies.CountOthers(git, path, repo);
         return new WorktreeStatus(branch, baseBranch, merged, changes, true);
     }
 
-    /// <summary>Removes the worktree (force: even with uncommitted changes) and, when asked, its branch.</summary>
+    /// <summary>
+    /// Removes the worktree (force: even with uncommitted changes) and, when asked, its branch. Files that only came along
+    /// and are the same as the repository's own aren't changes (<see cref="WorktreeCopies"/>).
+    /// </summary>
     public void Remove(string repo, string path, string branch, bool deleteBranch, bool force, bool branchMerged = false)
     {
         if (Directory.Exists(path))
         {
+            if (!force)
+            {
+                WorktreeCopies.Clear(git, path, repo);
+            }
             git.Text(repo, force ? [GitCommands.Worktree, RemoveWorktree, GitCommands.Options.Force, path] : [GitCommands.Worktree, RemoveWorktree, path]);
         }
         else
