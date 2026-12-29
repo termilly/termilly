@@ -164,3 +164,28 @@ test('from a chat in a window of its own, the changes open in the Git window', (
   assert.deepEqual([ws.tools, windowOpen()], [[], true]);
   hostOf('git').putAway();
 });
+
+test('and also when the workspace has that branch on a page already', () => {
+  const ws = workspace(REPO, { cwd: TREE, detached: true });
+  ws.tools = [{ kind: 'git', folder: TREE }];
+  seeChanges(WORKTREE, WORK, undefined, chat());
+  assert.equal(windowOpen(), true);
+  hostOf('git').putAway();
+});
+
+test('a commit asked for before the branch\'s changes, answered after them, does not take their place', async () => {
+  const ws = workspace(REPO, TREE);
+  ws.tools = [];
+  seeChanges(WORKTREE, WORK, undefined, chat());
+  await changesAsked();
+  const { showCommit } = await import(`${js}gitdetails.js`);
+  const { gw } = await import(`${js}gitwindowstate.js`);
+  const detail = (/** @type {string} */ subject) => ({ hash: 'h1', short: 'h1', subject, body: '', author: 'A', email: '', date: '', parents: [], refs: [], files: [] });
+  const first = showCommit('h1'), second = showCommit('h1', { since: 'a1', title: 'On agent/x' });
+  const [one, all] = sentToHost.splice(0).filter(m => m.type === PAGE.gitviewCommit);
+  receiveFromHost({ type: 'gitview:reply', requestId: all.requestId, data: detail('all') });
+  await second.catch(() => {}); // the stub page can't draw the diffs, which come after
+  receiveFromHost({ type: 'gitview:reply', requestId: one.requestId, data: detail('one') });
+  await first.catch(() => {});
+  assert.deepEqual([gw.currentCommit.subject, gw.currentCommit.since], ['all', 'a1']);
+});

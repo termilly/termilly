@@ -357,9 +357,9 @@ function openGitPage(folder, tab, { show, commit }) {
   return true;
 }
 
-// pageOf: the terminal whose workspace gets it as a page, where it can have one.
-on(EVENTS.openGit, ({ folder: f, show, remote, agent: forAgent, commit, pull, pageOf } = {}) => {
-  if (!pageOf || !openGitPage(f, pageOf, { show, commit })) void openGitWindow(f, { show, remote, agent: forAgent, commit, pull });
+// pageOf: the terminal whose workspace gets it as a page, where it can have one; own: in its window, page or not.
+on(EVENTS.openGit, ({ folder: f, show, remote, agent: forAgent, commit, pull, pageOf, own } = {}) => {
+  if (!pageOf || !openGitPage(f, pageOf, { show, commit })) void openGitWindow(f, { show, remote, agent: forAgent, commit, pull, own });
 });
 
 /**

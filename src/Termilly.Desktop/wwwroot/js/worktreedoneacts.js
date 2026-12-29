@@ -147,7 +147,7 @@ export async function resolveInGit(wt, base, doc, failed = toastIn(doc)) {
  * @param {Tab} chat
  * @param {{ folder: string, show: string, commit?: import('./gitwindowstate.js').ShownChange }} what
  */
-const openOnPage = (chat, what) => emit(EVENTS.openGit, chat.detached ? what : { ...what, pageOf: chat });
+const openOnPage = (chat, what) => emit(EVENTS.openGit, { ...what, ...(chat.detached ? { own: true } : { pageOf: chat }) });
 
 /**
  * The changes in Git, on the worktree: everything on the branch, or what isn't committed when that is all.
