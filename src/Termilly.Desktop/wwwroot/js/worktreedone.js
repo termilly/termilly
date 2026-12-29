@@ -715,7 +715,8 @@ async function startRequest(tab, wt, doc, pushOnly) {
   if (ended === REQUEST_RESULT.done) answerWork(tab, k.work);
   if (ended !== REQUEST_RESULT.mergeHere) return;
   k.route = ROUTE.merge;
-  await mergeAsking(tab, wt, k.work.base, doc);
+  // As the card’s own Merge: the terminal stays. Only Merge and close closes it.
+  await mergeAsking(tab, wt, k.work.base, doc, { close: false });
 }
 
 /**
