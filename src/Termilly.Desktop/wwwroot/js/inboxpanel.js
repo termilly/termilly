@@ -356,6 +356,12 @@ function foldPlan(plan) {
   draw();
 }
 
+/** What a row's news is about, for the chat it opens. @param {HTMLElement | null} row @returns {import('./newsplace.js').NewsAbout} */
+function aboutOf(row) {
+  const note = /** @type {{ child?: string } | undefined} */ (allNotes().notes.find(n => n.key === row?.dataset.key));
+  return { question: row?.dataset.question, child: note?.child };
+}
+
 /** @param {HTMLElement} el */
 function onAction(el) {
   const row = /** @type {HTMLElement | null} */ (el.closest(ROW));
@@ -381,7 +387,7 @@ function onAction(el) {
   else if (el.dataset.run) emit(EVENTS.openSchedules, { runId: el.dataset.run });
   else if (el.dataset.tab) {
     const tab = state.tabs.get(el.dataset.tab);
-    if (tab) arriveFromInbox(tab);
+    if (tab) arriveFromInbox(tab, aboutOf(row));
   }
   // Opened: a finish or an error is seen now, an update read.
   if (el.dataset.opened) markOpened(el.dataset.opened);

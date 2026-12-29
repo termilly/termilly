@@ -92,6 +92,8 @@ import { followKeys, exactText, forgetDraft, addToDraft, goesAsPaste } from './c
 import { setPromptBox, PASTE_START, PASTE_END } from './agentbox.js';
 import { pickSame } from './printedline.js';
 import { drawFeed, feedDiffers, layOutForJump } from './feedparts.js';
+import { showNews } from './newsplace.js';
+import { askIn } from './worktreeasks.js';
 import { lineCache } from './linecache.js';
 import { inHiddenWorkspace } from './workspacelayer.js';
 import { isFocusView } from './workspaceview.js';
@@ -1688,6 +1690,42 @@ export function scrollToPart(feed, prompt, part) {
   feed.scrollBy({ top: top - PART_GAP_PX, behavior: 'smooth' });
 }
 
+/** How long a Chat whose lines are still coming waits to show the news the user came for (ms). */
+const NEWS_WAIT_MS = 5000;
+/** The Chats that wait so: what for, and until when. @type {WeakMap<Tab, { about: import('./newsplace.js').NewsAbout, until: number }>} */
+const awaitedNews = new WeakMap();
+
+/**
+ * Scrolls a drawn Chat to its news and flashes it; false when it has none yet.
+ * @param {Tab} tab
+ * @param {import('./newsplace.js').NewsAbout} about
+ */
+function goToNews(tab, about) {
+  const { el } = compactOf(tab);
+  if (!el || el.hidden) return false;
+  const feed = find(el, FEED);
+  layOutForJump(feed);
+  return showNews(feed, { ...about, work: askIn(tab) !== null }, () => followers.get(feed)?.letGo());
+}
+
+/** A Chat drawn again: the news it waited for, if that came. @param {Tab} tab */
+function showAwaited(tab) {
+  const awaited = awaitedNews.get(tab);
+  if (awaited && (Date.now() > awaited.until || goToNews(tab, awaited.about))) awaitedNews.delete(tab);
+}
+
+/**
+ * The user came from a terminal's news: its Chat shows what it is about, a terminal without one its newest output.
+ * @param {{ tab: Tab, about: import('./newsplace.js').NewsAbout }} arrived
+ */
+function showArrived({ tab, about }) {
+  const el = compactOf(tab).el;
+  if (!isCompact(tab) || !el || el.hidden) return tab.view?.term?.scrollToBottom();
+  awaitedNews.delete(tab);
+  drawNow(tab);
+  if (!goToNews(tab, about)) awaitedNews.set(tab, { about, until: Date.now() + NEWS_WAIT_MS });
+}
+
 /** The parts of a card that scroll on their own: the card itself (in a short feed), its question and what it's about. */
 const CARD_SCROLLERS = Object.freeze([CARD, `${CARD} .cv-question`, `${CARD} .cv-context`]);
 
@@ -2349,6 +2387,8 @@ on(EVENTS.agent, apply);
 // The same of a paired computer's agent, as that computer says.
 on(EVENTS.chatAgent, apply);
 on(EVENTS.terminalOpened, apply);
+on(EVENTS.arrived, showArrived);
+on(EVENTS.chatDrawn, showAwaited);
 // Its workers changed (js/workers.js): their cards follow.
 on(EVENTS.workers, tab => { if (tab.compact?.el) render(tab); });
 // The lines of the agents before came: they go over the ones there.

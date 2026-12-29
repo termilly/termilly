@@ -215,6 +215,6 @@ onHost(HOST.focusTerminal, m => {
   const q = questionById(m.id ?? '');
   if (!q) return;
   const tab = q.tabId ? state.tabs.get(q.tabId) : null;
-  if (tab) arriveAt(tab);
+  if (tab) arriveAt(tab, { question: q.id });
   emit(EVENTS.openInbox, { question: q.id });
 });

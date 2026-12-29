@@ -39,8 +39,9 @@ export function showInSidebar(tab) {
 /**
  * Goes to a terminal picked in the notification center.
  * @param {Tab} tab
+ * @param {import('./newsplace.js').NewsAbout} [about]
  */
-export function arriveFromInbox(tab) {
+export function arriveFromInbox(tab, about) {
   showInSidebar(tab);
-  arriveAt(tab);
+  arriveAt(tab, about);
 }

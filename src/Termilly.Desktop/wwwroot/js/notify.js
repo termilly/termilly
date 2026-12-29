@@ -142,7 +142,9 @@ function withdraw(tab) {
 
 onHost(HOST.focusTerminal, m => {
   const tab = state.tabs.get(m.id);
-  if (tab) arriveAt(newsPlaceOf(tab));
+  if (!tab) return;
+  const place = newsPlaceOf(tab);
+  arriveAt(place, place === tab ? {} : { child: tab.id });
 });
 
 

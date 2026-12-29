@@ -15,7 +15,7 @@ import { starterOf } from './focusviewrules.js';
 import { chatKind } from './chatagent.js';
 
 /** @typedef {import('./inboxhistory.js').HistoryRow} HistoryRow */
-/** A card's row; turn: the row of the finish it stands in for. @typedef {HistoryRow & { tabId: string, turn: string }} WorkNote */
+/** A card's row; turn: the row of the finish it stands in for; child: whose card it is, in its starter's chat. @typedef {HistoryRow & { tabId: string, turn: string, child?: string }} WorkNote */
 
 const CHILD_CARD = SETTING_VALUES.childCard;
 
@@ -80,7 +80,7 @@ function noteOf(tab) {
   const chat = chatOf(tab);
   const who = chat === tab ? '' : `${tab.worker ? `${agentKind(tab.worker.agent).short} · ${tab.worker.job}` : tabTitle(tab)}: `;
   return { key: keyOf(tab), tabId: chat.id, status: STATUS.needs, state: AGENT_STATE.attention, detail: `${who}${ask.says}`, at: ask.at,
-    seen: false, name: tabTitle(chat), wsId: chat.wsId ?? null, team: null, turn: ask.turn };
+    seen: false, name: tabTitle(chat), wsId: chat.wsId ?? null, team: null, turn: ask.turn, ...(chat === tab ? {} : { child: tab.id }) };
 }
 
 /**
