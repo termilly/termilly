@@ -3,7 +3,8 @@
 // you, Done and Errors (js/inboxtabs.js); All shows the groups by status, each folding away (js/inboxgroups.js). The
 // rows are the notes of js/inbox.js (js/inboxrows.js), the agents' questions (js/questioncards.js) and what team runs
 // ask (js/teaminbox.js), terminals and runs in one list. A permission is answered here (Allow, Deny), a question gets
-// a reply, a run's ask its button; a click on a row goes to its terminal or run, and the panel stays. One column at any width, so a resize never redraws it.
+// a reply, a run's ask its button; a click on a row goes to its terminal or run, and the panel stays. While it opens itself (js/inboxautoopen.js), a click
+// outside it puts it away (js/inboxoutside.js). One column at any width, so a resize never redraws it.
 
 import { state, persist, on, emit, getSetting, EVENTS } from './store.js';
 import { allNotes, watchNotes, clear, markOpened, restoreHistory, button } from './inbox.js';
@@ -31,6 +32,8 @@ import { SECOND_MS } from './util.js';
 import { teamAskEntries, teamRowExtraHtml, teamFeedClick, keepTeamDraft, togglePlanTasks } from './teaminbox.js';
 import { INBOX_TAB, shownTab, tabsHtml, tabCountsOf } from './inboxtabs.js';
 import { OPEN_SETTING, AUTO_OPEN_ACTION, autoOpenButtonHtml } from './inboxautoopen.js';
+import { onClickOutside } from './inboxoutside.js';
+import { finishMoves, slidePanelOut, PANEL_LEAVING } from './layoutmotion.js';
 import { setSetting } from './preferences.js';
 import { SIDEBAR_DOCK } from './sidebardock.js';
 import { inboxReplies, replyScrolls, REPLY_BUTTONS } from './inboxreplies.js';
@@ -64,6 +67,8 @@ const SCHEDULE_OUTPUT_SETTING = 'notifications.scheduleOutput';
 const RESTORE_ON_CLICK_SETTING = 'notifications.restoreOnClick';
 /** The card parts a button opens or closes. @type {Set<string>} */
 const TOGGLES = new Set([CARD_ACTION.more, CARD_ACTION.note, CARD_ACTION.details]);
+/** The edge it docks on: the right one. */
+const EDGE = Object.freeze({ across: false, fromStart: false });
 
 /** What was typed in a box (by its draft key), kept across redraws. @type {Map<string, string>} */
 const drafts = new Map();
@@ -188,6 +193,9 @@ function draw() {
 
 /** @param {boolean} open */
 function setOpen(open) {
+  callOffHide();
+  const wasLeaving = panel.classList.contains(PANEL_LEAVING);
+  if (wasLeaving) finishMoves();
   panel.hidden = !open;
   button.classList.toggle('open', open);
   if (state.inbox.open !== open) {
@@ -196,7 +204,19 @@ function setOpen(open) {
   }
   draw();
   for (const fn of openWatchers) fn();
+  // Never off the screen, its size didn't change to tell the terminals.
+  if (open && wasLeaving) redock();
 }
+
+/** Slides it out after a click elsewhere, which has the keys; they're only given back when they were still in it. */
+function hideAfterClick() {
+  if (panel.hidden) return;
+  const hadKeys = panel.contains(document.activeElement);
+  setOpen(false);
+  slidePanelOut(panel, EDGE, redock);
+  if (hadKeys) restoreFocus();
+}
+const callOffHide = onClickOutside(panel, { wanted: () => !panel.hidden && Boolean(getSetting(OPEN_SETTING)), hide: hideAfterClick });
 
 /** Who wants to know when the center opens or closes (js/inboxalert.js). @type {Set<() => void>} */
 const openWatchers = new Set();
@@ -453,7 +473,7 @@ on(EVENTS.openInbox, ({ question, teams = false } = {}) => {
   if (asked) [...panel.querySelectorAll(`${ROW}[data-key]`)].find(r => /** @type {HTMLElement} */ (r).dataset.key === asked.key)?.scrollIntoView({ block: 'nearest' });
 });
 addPanel({ el: panel, focusFirst: () => /** @type {HTMLElement | null} */ (panel.querySelector(ITEM) ?? panel.querySelector('[data-inbox-tab]'))?.focus() });
-dockRight(panel, {
+const redock = dockRight(panel, {
   dockVar: SIDEBAR_DOCK.inbox, minWidth: MIN_WIDTH_PX,
   resized: scheduleFit,
   dragged: width => { state.inbox.width = width; persist(); },
