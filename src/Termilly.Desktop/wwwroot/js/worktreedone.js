@@ -332,11 +332,11 @@ onStayedQuiet(lookAtCards);
 /**
  * A prompt in a chat puts away the cards of what it started that are in sight there; its turn's end brings them back.
  * @param {Tab} chat
- * @param {boolean} ended
+ * @param {boolean} stopped
  */
-function followPrompt(chat, ended) {
+function followPrompt(chat, stopped) {
   const inSight = () => startedBy(chat).filter(t => has(t) && !(t.worker && isLive(t.worker.state)) && !isAtIt(t) && chatsOf(t).includes(chat));
-  const moved = ended ? bringBack(chat) : isAgentWorking(chat) ? putAwayOnPrompt(chat, inSight) : [];
+  const moved = stopped ? bringBack(chat) : putAwayOnPrompt(chat, inSight);
   for (const t of moved) if (state.tabs.has(t.id)) changed(t);
 }
 
@@ -369,7 +369,26 @@ function followChat(tab) {
   const moved = [tab, ...startedBy(tab)].filter(t => has(t) && !t.worker);
   for (const chat of new Set(moved.flatMap(t => [t, ...chatsOf(t)]))) redraws.get(chat)?.();
 }
-on(EVENTS.tab, tab => { if (tab) followChat(tab); });
+
+/** The terminals whose agent worked when last heard of. @type {WeakSet<Tab>} */
+const atWork = new WeakSet();
+
+/**
+ * An agent that stopped with no report of it (Claude Code interrupted, or its terminal starting over): the cards its
+ * prompt put away are back.
+ * @param {Tab} tab
+ */
+function followStop(tab) {
+  // Any other end is reported, and looked at then.
+  if ((tab.agent && tab.agent.state !== AGENT_STATE.idle) || !atWork.delete(tab)) return;
+  followPrompt(tab, true);
+  if (!isWaitingToGoOn(tab)) lookAtCards(tab);
+}
+on(EVENTS.tab, tab => {
+  if (!tab) return;
+  followChat(tab);
+  followStop(tab);
+});
 
 // An agent's last worker is over with, and nothing goes on: its own card needn't wait any more. One just started holds
 // it, also in its parent's chat (its own is drawn by js/compact.js).
@@ -386,8 +405,11 @@ on(EVENTS.agent, tab => {
   followChat(t);
   const cards = cardsOf(t);
   const ended = has(t) ? followTurn(t) : endOfTurn(t);
-  if (isAgentWorking(t)) stopWaiting(t);
-  followPrompt(t, !!ended);
+  if (isAgentWorking(t)) {
+    stopWaiting(t);
+    atWork.add(t);
+  } else atWork.delete(t);
+  followPrompt(t, !isAgentWorking(t));
   for (const card of cards) {
     // What the starter did in its turn may be new on its worker's branch.
     if (ended && card !== t) knownOf(card).ended ??= ended;

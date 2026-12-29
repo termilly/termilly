@@ -165,6 +165,30 @@ test('a prompt in the parent\'s chat puts the child\'s card there away, with its
   assert.equal(workNotes().length, 1);
 });
 
+test('a turn stopped with no report of it (interrupted, or its terminal starts over) brings the cards back too', async () => {
+  for (const left of [{ state: 'idle' }, null]) {
+    const both = await family(WHERE.parent);
+    await reports(both.parent.tab, 'working', true);
+    assert.deepEqual(shows(both), { parent: false, child: false });
+    const { agent } = both.parent.tab, drawn = both.parent.drawn.times;
+    both.parent.tab.agent = left && { ...agent, ...left };
+    emit(EVENTS.tab, both.parent.tab);
+    await settled();
+    if (left) assert.ok(both.parent.drawn.times > drawn); // else its Chat is gone until the agent is back
+    both.parent.tab.agent = { ...agent, state: 'idle' };
+    assert.deepEqual(shows(both), { parent: true, child: false });
+    assert.equal(workNotes().length, 1);
+  }
+  const { child } = await family(WHERE.child);
+  await reports(child.tab, 'working', true);
+  const drawn = child.drawn.times;
+  child.tab.agent = { ...child.tab.agent, state: 'idle' };
+  emit(EVENTS.tab, child.tab);
+  await settled();
+  assert.ok(child.drawn.times > drawn, 'its own chat is drawn again');
+  assert.match(doneHtml(child.tab), QUESTION);
+});
+
 test('a card in its own chat too stays there while the parent works; one that comes during that turn shows', async () => {
   const both = await family(WHERE.both);
   await reports(both.parent.tab, 'working', true);
