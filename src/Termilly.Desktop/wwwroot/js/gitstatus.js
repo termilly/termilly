@@ -184,6 +184,19 @@ export const tabFolder = tab => {
 export const workspaceRepo = ws => (gitOn() && ws ? gitOf(ws.cwd) : null);
 
 /**
+ * The repository a workspace's Git shows: its folder's; where that's in none, the one its terminals on this PC work in,
+ * as long as those in a repository are all in the same one.
+ * @param {Workspace} ws
+ * @returns {RepoState | null}
+ */
+export function workspaceGit(ws) {
+  const own = gitOf(ws.cwd);
+  if (own) return own;
+  const repos = tabsOf(ws).flatMap(tab => (remoteGit(tab) ? [] : tabGit(tab, ws) ?? []));
+  return repos.every(repo => repo.root === repos[0].root) ? repos[0] ?? null : null;
+}
+
+/**
  * The repository a terminal works in, for its status bar; null when it's in none, or git status is off.
  * @param {Tab} tab
  */

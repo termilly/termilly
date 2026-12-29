@@ -33,7 +33,7 @@ import { resetPulls, emptyPulls, showListOf, PULL_ITEM } from './gitpulls.js';
 import { forgetPull } from './gitpullview.js';
 import { showPullsTab } from './gitpulltab.js';
 import { commitBoxHtml, wireCommitBox, followStaged, headActionsHtml, canOpenPullRequest } from './gitwrite.js';
-import { onServer, repoOf, branchName } from './gitstatus.js';
+import { onServer, repoOf, branchName, workspaceGit } from './gitstatus.js';
 import { registerTool, lentTool, toolReturned, toolInSight, inUse, showHere, takeOut, isWide, placeTool } from './workspacetools.js';
 import { TOOL, toolsOf } from './workspacetoolrules.js';
 import { registerWindow, WINDOW } from './windowlist.js';
@@ -225,9 +225,9 @@ export function closeGitWindow() {
 
 // ---- In a workspace (js/workspacetools.js) ----
 
-/** The folder a workspace's Git shows: a worktree's, or the workspace's own. @param {Workspace} ws @param {WorkspaceTool} tool */
-const folderOf = (ws, tool) => tool.folder ?? ws.cwd;
-const repoShown = (/** @type {Workspace} */ ws, /** @type {WorkspaceTool} */ tool) => repoOf(folderOf(ws, tool));
+/** The folder a workspace's Git shows: a worktree's, the workspace's own, or with no repository there the one its terminals work in. @param {Workspace} ws @param {WorkspaceTool} tool */
+const folderOf = (ws, tool) => tool.folder ?? (repoOf(ws.cwd) ? ws.cwd : workspaceGit(ws)?.root ?? ws.cwd);
+const repoShown = (/** @type {Workspace} */ ws, /** @type {WorkspaceTool} */ tool) => (tool.folder ? repoOf(tool.folder) : workspaceGit(ws));
 /** What a workspace's Git is called: the branch checked out there; while none is known, the worktree's folder or Git. @param {Workspace} ws @param {WorkspaceTool} tool */
 const nameShown = (ws, tool) => branchName(repoShown(ws, tool)) ?? (tool.folder ? folderName(tool.folder) : GIT_TITLE);
 
