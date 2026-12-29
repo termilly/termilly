@@ -291,9 +291,9 @@ function listHtml() {
   const workspaces = state.workspaces.map(workspaceHtml).join('') + newWorkspaceDraftHtml();
   if (!pairedCount()) return workspaces + groupsHtml(pageInFront());
   const open = !state.sidebar.localFolded;
-  return `<div class="mc-item"><button class="ws-row mc-row${open ? ' open' : ''}" data-machine="${THIS_PC}" aria-expanded="${open}">
+  return `<div class="mc-list"><div class="mc-item"><button class="ws-row mc-row${open ? ' open' : ''}" data-machine="${THIS_PC}" aria-expanded="${open}">
       <span class="ws-chev">${CHEVRON}</span><span class="mc-icon">${machineIcon(thisKind())}</span><span class="mc-name">This PC</span>
-    </button>${open ? `<div class="mc-tree">${workspaces}</div>` : ''}</div>${computersHtml()}${groupsHtml(pageInFront())}`;
+    </button>${open ? `<div class="mc-tree">${workspaces}</div>` : ''}</div>${computersHtml()}</div>${groupsHtml(pageInFront())}`;
 }
 
 /**

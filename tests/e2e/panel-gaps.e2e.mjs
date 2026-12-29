@@ -38,7 +38,7 @@ const look = () => app.eval(t => {
     // The room between the sidebar's title bar and the sidebar's own right edge.
     headShort: Math.round(box('#sidebar').right - box('.side-head').right - parseFloat(style('#sidebar').borderRightWidth)),
     // The room right of a row in the list: a Full row highlight reaches 6px past it, to the sidebar's edge (sidebarmark.css).
-    rowRoom: Math.round(box('#sidebar').right - box('.side-list > :is(.ws-item, .mc-item)').right - parseFloat(style('#sidebar').borderRightWidth)),
+    rowRoom: Math.round(box('#sidebar').right - box('.side-list > :is(.ws-item, .mc-list)').right - parseFloat(style('#sidebar').borderRightWidth)),
   };
 });
 

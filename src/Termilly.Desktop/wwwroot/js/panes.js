@@ -149,6 +149,14 @@ let activeWorkspace = () => null;
 /** @param {() => Workspace} fn */
 export const setWorkspaceProvider = fn => { activeWorkspace = fn; };
 
+/**
+ * Closes a terminal as the user asks for it (worktreeclose.js gives it: one in a worktree asks first).
+ * @type {(tab: Tab) => void}
+ */
+let closer = tab => closeTab(tab);
+/** @param {(tab: Tab) => void} fn */
+export const setCloser = fn => { closer = fn; };
+
 // A module below the panes (triggers.js) asks for a tab to be shown.
 on(EVENTS.showTab, tab => focusTab(tab));
 // A dialog closed: the focus goes back where it was.
@@ -547,7 +555,7 @@ export function detachTab(tab, at, place) {
     // It remembers its place: it opens there again (after a restart too, reopenWindows).
     el, title: tabTitle(tab), at, place, remember: true, onClosed: () => attachTab(tab), onResize: scheduleFit, onMoved: () => moved(tab),
     // Its title bar is the window's; Close there closes the terminal, and its name keeps its double click (rename).
-    header: tab.view.header, close: () => closeTab(tab), keepDoubleClick: PANE_NAME,
+    header: tab.view.header, close: () => closer(tab), keepDoubleClick: PANE_NAME,
     // Linux: its icon and name are dragged back into the main window (the system's drag and drop).
     dragHandle: systemDrag ? DRAG_HANDLE : undefined,
     onDragged: (x, y, dropped) => dragBack(tab, x, y, dropped),
@@ -1362,9 +1370,9 @@ function stripTab(tab) {
   el.dataset.tab = tab.id;
   el.setAttribute('role', 'tab');
   el.innerHTML = `<span class="strip-badge"></span><span class="strip-name"></span><span class="strip-activity"></span><button class="strip-close" title="Close terminal (Ctrl+Shift+W)">${ICONS.close}</button>`;
-  find(el, '.strip-close').addEventListener('click', () => closeTab(tab));
+  find(el, '.strip-close').addEventListener('click', () => closer(tab));
   // A middle click closes the tab, as in a browser.
-  onMiddleClick(el, () => closeTab(tab));
+  onMiddleClick(el, () => closer(tab));
   el.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); });
   wireDrag(tab, el);
   fullNameWhenCut(find(el, STRIP_NAME), el);

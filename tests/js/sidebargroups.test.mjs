@@ -262,6 +262,27 @@ test('a right-click on a workspace\'s name in a group is its heading\'s', () => 
   closeMenus();
 });
 
+test('a right-click on the empty space of the list, or between two groups, opens the groups button\'s menu', () => {
+  const list = { closest: () => null };
+  const space = { closest: (/** @type {string} */ sel) => (sel === '[data-group]' ? space : null), getAttribute: () => GROUP.shells, parentElement: list };
+  const over = { ...space, closest: (/** @type {string} */ sel) => (sel === '[data-group-space]' ? over : null), getAttribute: () => '' };
+  const row = { closest: () => null, parentElement: list };
+  for (const target of [list, space, over]) {
+    closeMenus();
+    assert.equal(onGroupMenu(/** @type {any} */ ({ clientX: 0, clientY: 0, target, currentTarget: list })), true);
+    assert.deepEqual(menuShape(), groupsMenuItems().filter(i => typeof i !== 'object' || !i.heading).map(i => (typeof i === 'object' ? `${i.checked ? '*' : ''}${i.label}` : '-')));
+  }
+  closeMenus();
+  assert.equal(onGroupMenu(/** @type {any} */ ({ clientX: 0, clientY: 0, target: row, currentTarget: list })), false, 'a workspace has its own menu');
+});
+
+test('the groups stand under a space that keeps them at the bottom; without a group there is none', () => {
+  state.sidebar.groups = { shown: [GROUP.agents, GROUP.shells], folded: [], hideEmpty: true, order: [] };
+  assert.match(groupsHtml(), /^<div data-group-space><\/div><div class="sg-group" data-group="agents">[^]*data-group="shells"/);
+  state.sidebar.groups = { shown: [], folded: [], hideEmpty: true, order: [] };
+  assert.equal(groupsHtml(), '');
+});
+
 test('a filter saved by an older version is not kept', async () => {
   const { restore } = await import(`${js}/store.js`);
   restore({ sidebar: { open: true, filter: { show: 'needs', kind: 'any' } } });

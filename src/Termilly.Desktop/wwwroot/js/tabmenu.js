@@ -4,7 +4,7 @@
 import { state, emit, persist, profileOf, isSsh, EVENTS } from './store.js';
 import { showMenu, SEPARATOR } from './popups.js';
 import { ICONS, keysHtml } from './ui.js';
-import { closeTab, moveTab, detachTab, attachTab, setAsideTab, DETACH_LABEL, ATTACH_LABEL, SET_ASIDE_LABEL, SET_ASIDE_TITLE } from './panes.js';
+import { moveTab, detachTab, attachTab, setAsideTab, DETACH_LABEL, ATTACH_LABEL, SET_ASIDE_LABEL, SET_ASIDE_TITLE } from './panes.js';
 import { isBroadcasting, startBroadcast, stopBroadcast, openCompose, BROADCAST_SCOPE } from './broadcast.js';
 import { copyLastOutput, commandLog } from './commands.js';
 import { setAlert, ALERT } from './triggers.js';
@@ -12,6 +12,7 @@ import { serialMenuItems } from './serial.js';
 import { toggleFiles } from './filepanel.js';
 import { hasFiles } from './filepaths.js';
 import { openCleanup } from './worktree.js';
+import { closeAsking } from './worktreeclose.js';
 import { openTodo, terminalList, markedList } from './todo.js';
 import { editHostNote, profileNote } from './notes.js';
 import { saveAsSnippet } from './snippets.js';
@@ -168,7 +169,7 @@ function endItems(tab) {
     // A session that stalled with its connection up (a frozen btop): the same profile again, here (issue #114).
     ...(canStartOver(tab) ? [{ id: 'startOver', label: startOverLabel(tab), title: 'End what runs here and start it again, the output kept', action: () => startOver(tab) }] : []),
     { id: 'hide', label: SET_ASIDE_LABEL, icon: ICONS.setAside, title: SET_ASIDE_TITLE, action: () => setAsideTab(tab) },
-    { label: 'Close', icon: ICONS.cross, hint: keysHtml('Ctrl Shift W'), action: () => closeTab(tab) },
+    { label: 'Close', icon: ICONS.cross, hint: keysHtml('Ctrl Shift W'), action: () => closeAsking(tab) },
   ];
 }
 
