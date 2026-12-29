@@ -17,7 +17,7 @@ export const REPLY_MAX = AGENT_REPLY.maxChars + 1;
 export const CLEARED_MAX = 1000;
 /** The rows that are saved and kept until cleared. @type {Set<string>} */
 const KEPT = new Set([STATUS.error, STATUS.done]);
-const DAY_NAME = Object.freeze({ today: 'Today', yesterday: 'Yesterday' });
+export const DAY_NAME = Object.freeze({ today: 'Today', yesterday: 'Yesterday' });
 /** How an older day reads, e.g. "Tue 2 Dec". */
 const DATE_FORMAT = Object.freeze({ weekday: 'short', day: 'numeric', month: 'short' });
 

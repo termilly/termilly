@@ -148,6 +148,8 @@ internal sealed record InterfaceSettings
     public string ToolbarForm { get; init; } = SettingValues.ToolbarForm.Default;
     /// <summary>The colours of that logo, in the sidebar only (<see cref="SettingValues.WorkspaceLogo"/>).</summary>
     public string WorkspaceLogo { get; init; } = SettingValues.WorkspaceLogo.Default;
+    /// <summary>What search's results are listed under (<see cref="SettingValues.SearchGroups"/>).</summary>
+    public string SearchGroups { get; init; } = SettingValues.SearchGroups.Default;
     /// <summary>How wide a chat is in Focus (<see cref="SettingValues.FocusChatWidth"/>).</summary>
     public string FocusChatWidth { get; init; } = SettingValues.FocusChatWidth.Default;
     /// <summary>What stands left and right of a chat in Focus (<see cref="SettingValues.FocusChatSides"/>).</summary>
@@ -240,6 +242,7 @@ internal sealed record InterfaceSettings
         PaneNames = SettingChecks.OneOf(PaneNames, SettingValues.PaneNames.All, SettingValues.PaneNames.Default),
         ToolbarStyle = SettingChecks.OneOf(ToolbarStyle, SettingValues.ToolbarStyle.All, SettingValues.ToolbarStyle.Default),
         ToolbarForm = SettingChecks.OneOf(ToolbarForm, SettingValues.ToolbarForm.All, SettingValues.ToolbarForm.Default),
+        SearchGroups = SettingChecks.OneOf(SearchGroups, SettingValues.SearchGroups.All, SettingValues.SearchGroups.Default),
         WorkspaceLogo = SettingChecks.OneOf(WorkspaceLogo, SettingValues.WorkspaceLogo.All, SettingValues.WorkspaceLogo.Default),
         FocusChatWidth = SettingChecks.OneOf(FocusChatWidth, SettingValues.FocusChatWidth.All, SettingValues.FocusChatWidth.Default),
         FocusChatSides = SettingChecks.OneOf(FocusChatSides, SettingValues.FocusChatSides.All, SettingValues.FocusChatSides.Default),

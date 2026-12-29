@@ -1,0 +1,72 @@
+/* The search window's groups (js/searchgroups.js), and the window joined to the tiles Termilly's logo opens
+   (research/mockups/search-with-menu, A). */
+
+/* ---- A group's heading, and the button for more of it ---- */
+
+.res-head {
+  position: sticky;
+  z-index: 1;
+  top: -6px;
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  width: 100%;
+  height: 32px;
+  padding: 0 10px 0 6px;
+  background: var(--raised);
+  color: var(--text-name);
+  font-size: var(--body-size);
+  text-align: left;
+}
+.res-head:hover { color: var(--text-strong); }
+.res-head-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.res-head > .res-head-name { font-weight: var(--weight-strong); }
+.res-current { color: var(--accent); font-size: var(--detail-size); }
+.res-count { margin-left: auto; color: var(--muted); font-size: var(--detail-size); white-space: nowrap; }
+.res-fold { display: grid; flex: none; place-items: center; width: 14px; height: 14px; color: var(--muted); }
+:is(.res-fold, .res-by) svg { width: 12px; height: 12px; stroke-width: 1.2; }
+.res-head[aria-expanded="false"] .res-fold { transform: rotate(-90deg); }
+.res-show-more { width: 100%; height: 26px; padding: 0 10px 0 46px; border-radius: 7px; color: var(--muted); font-size: var(--body-size); text-align: left; }
+.res-show-more:hover { background: var(--hover); color: var(--text); }
+.fchip.res-by { margin-left: auto; }
+.fown + .fchip.res-by { margin-left: 0; }
+
+/* ---- One window with the tiles ---- */
+
+.search-side { display: none; }
+
+@media (min-width: 1001px) {
+  body[data-toolbar-form="tiles"].searching-in-bar {
+    --join-top: max(var(--bar-top, 0px), 8px);
+    --join-height: min(720px, calc(100vh - var(--join-top) - 8px));
+    --join-radius: 14px;
+  }
+  /* The tiles keep their place; the groups have the room under them. */
+  body[data-toolbar-form="tiles"].searching-in-bar #titlebar {
+    top: var(--join-top);
+    grid-template-rows: [head] auto [search] auto [notice] auto [tools] minmax(0, max-content) [side] minmax(0, 1fr) [foot] auto;
+    height: var(--join-height);
+    max-height: none;
+    border-right-color: var(--border);
+    border-radius: 0 0 0 var(--join-radius);
+    clip-path: inset(0 0 calc(-1 * var(--shadow-room)) calc(-1 * var(--shadow-room)));
+    transition: none;
+  }
+  body[data-toolbar-form="tiles"].searching-in-bar .search-side { display: block; grid-area: side / 1 / auto / -1; align-self: stretch; min-height: 0; margin-top: 8px; overflow: hidden auto; overscroll-behavior: contain; }
+  body[data-toolbar-form="tiles"].searching-in-bar .palette-layer.under-bar { --beside: calc(var(--bar-left, 0px) + var(--bar-width)); padding-top: var(--join-top); }
+  body[data-toolbar-form="tiles"].searching-in-bar .under-bar .palette {
+    box-sizing: border-box;
+    height: var(--join-height);
+    max-height: none;
+    border-left: 0;
+    border-radius: 0 var(--join-radius) var(--join-radius) 0;
+    clip-path: inset(calc(-1 * var(--shadow-room)) calc(-1 * var(--shadow-room)) calc(-1 * var(--shadow-room)) 0);
+    animation: none;
+  }
+  body[data-toolbar-form="tiles"].searching-in-bar .pal-main { flex: 1; }
+}
+
+.search-side-title { padding: 6px 8px 4px; color: var(--muted); font-size: var(--detail-size); }
+.search-side-row { display: flex; gap: 8px; align-items: center; width: 100%; height: 28px; margin-bottom: 1px; padding: 0 8px; border-radius: 7px; color: var(--text-name); font-size: var(--title-size); text-align: left; }
+.search-side-row:hover { background: var(--hover); color: var(--text); }
+.search-side-row.on { background: var(--accent-fill); color: var(--text-strong); }

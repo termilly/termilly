@@ -121,7 +121,7 @@ test('Recently closed Agents lists only agents that can be resumed, as many as S
   assert.equal(onGroupClick(/** @type {any} */ (click)), true);
   assert.equal(isPaletteOpen(), true);
   const listed = globalThis.document.getElementById('pal-results')?.innerHTML ?? '';
-  assert.match(listed, /Recently closed<span>7<\/span>/, 'search lists every closed agent, no shells');
+  assert.match(listed, /<span class="res-count">7<\/span>/, 'search lists every closed agent, no shells');
   assert.match(globalThis.document.getElementById('pal-filters')?.innerHTML ?? '', /<span class="fview">Recently closed Agents<\/span>/);
   closePalette();
 });

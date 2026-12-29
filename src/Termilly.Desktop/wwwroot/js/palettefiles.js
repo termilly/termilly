@@ -14,6 +14,7 @@ import { tabTitle, wsById } from './store.js';
 import { parentOf, joinPath } from './filepaths.js';
 import { escapeHtml, highlight, ICONS } from './ui.js';
 import { SEPARATOR } from './popups.js';
+import { KIND } from './searchkinds.js';
 import { systemClipboard } from './sysclipboard.js';
 
 /** What a result is. */
@@ -175,7 +176,7 @@ export function fileMatches(sources, text, redraw) {
     const key = what === FILE_WHAT.web ? path : path.toLowerCase();
     const known = found.get(key);
     if (known) known.count++;
-    else found.set(key, { kind: 'files', what, path, text: c.text, tab: c.tab, entry: c.entry, line: c.line, index: c.index, lines: c.lines, count: 1 });
+    else found.set(key, { kind: KIND.files, what, path, text: c.text, tab: c.tab, entry: c.entry, line: c.line, index: c.index, lines: c.lines, count: 1 });
   };
   for (const c of printed(sources)) {
     if (c.web) {
