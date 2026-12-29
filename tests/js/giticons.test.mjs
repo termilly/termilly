@@ -1,6 +1,6 @@
 // @ts-check
 // Tests for Git's logo and the branch and worktree icons (js/giticons.js): each where it belongs, and the + menu's two
-// worktree buttons told apart by three lines.
+// worktree buttons told apart by three lines and where the arrows point.
 // Run with: node --test tests/js/giticons.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,12 +16,20 @@ test('the toolbar\'s Git button has the logo the menus have', () => {
   assert.ok(button.includes(ICONS.gitLogo));
 });
 
-test('the second worktree button is the first with three lines at the bottom right', () => {
-  const [here, pick] = [worktreeIcon('here'), worktreeIcon('pick')];
-  assert.ok(pick.startsWith(here.slice(0, -'</svg>'.length)));
-  const lines = [...pick.slice(here.length - '</svg>'.length).matchAll(/M(\d+) (\d+)h(\d+)v1/g)].map(m => m.slice(1).map(Number));
+test('the second worktree button has its arrows to the right, with three lines at the bottom left', () => {
+  const [right, pick] = [ICONS.worktreeRight, worktreeIcon('pick')];
+  assert.doesNotMatch(pick, /rotate/);
+  assert.ok(pick.startsWith(right.slice(0, -'</svg>'.length)));
+  const lines = [...pick.slice(right.length - '</svg>'.length).matchAll(/M(\d+) (\d+)h(\d+)v1/g)].map(m => m.slice(1).map(Number));
   assert.equal(lines.length, 3);
-  for (const [x, y] of lines) assert.ok(x > 8 && y > 8);
+  for (const [x, y, width] of lines) assert.ok(x + width < 7 && y > 9);
+});
+
+test('Next prompt goes to has the worktree with its arrows to the right, in its menu and on its button', () => {
+  const source = readFileSync(new URL('js/nextprompt.js', root), 'utf8');
+  assert.equal(source.match(/ICONS\.worktreeRight\b/g)?.length, 2);
+  assert.doesNotMatch(source, /ICONS\.worktree\b/);
+  assert.doesNotMatch(ICONS.worktreeRight, /rotate/);
 });
 
 test('a terminal in a worktree has the worktree\'s mark on its row, another has none', async () => {
