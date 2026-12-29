@@ -320,11 +320,15 @@ function giveTyped(tab) {
 }
 
 /**
- * Notes whether the prompt box has text not sent yet; one whose agent left is out of reach, and has none.
+ * Notes whether the prompt box has text or a picture not sent yet; one whose agent left is out of reach, and has none.
  * @param {Tab} tab
  * @param {HTMLTextAreaElement} input
  */
-const noteBox = (tab, input) => noteDraft(tab, chatRuns(tab) ? boxText(input) : '');
+const noteBox = (tab, input) => {
+  const { el } = compactOf(tab);
+  if (chatRuns(tab)) noteDraft(tab, boxText(input), el ? shownPictures(el).length : 0);
+  else noteDraft(tab, '');
+};
 
 /**
  * Types text into the agent's input line: after the pictures there, or around the ones its marks name (pictureline.js).
@@ -2282,6 +2286,7 @@ function updateComposer(tab, el) {
   // Read-only, not disabled: its keys still go to the agent (Esc, Up and Down, Enter on a question's choices).
   input.readOnly = waiting || starting || !!tab.exited || !!target;
   showPictures(el, isCompact(tab) ? picturesOf(pictureLine(tab) ?? '') : []);
+  noteBox(tab, input);
   showMode(tab, el);
   showWorksIn(tab, el, hasPrompt(tab));
   showSendOrStopFollowing(tab, el);
