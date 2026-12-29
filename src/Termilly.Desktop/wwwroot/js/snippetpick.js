@@ -4,7 +4,8 @@
 // the repository's VS Code tasks, each group with the file it comes from, the last run first. Typing searches names,
 // commands and descriptions. Enter runs the picked one in the focused terminal (a task in a new terminal, as VS Code
 // does), Alt+Enter types it without Enter, Ctrl+Enter runs it in a new terminal. With nothing matching, Enter saves
-// what was typed as a new snippet.
+// what was typed as a new snippet. A snippet with something to fill in opens its command under the list, with a gap to
+// type in for each value (js/snippetgaps.js); Escape goes back to the list.
 
 import { state, on, emit, runningAgent, EVENTS } from './store.js';
 import { kindFor, kindOf, isPrompt, leftOutNote, SNIPPET_KIND } from './snippetkinds.js';
@@ -18,6 +19,7 @@ import { globalSnippets, editSnippet, THIS_COMPUTER } from './snippets.js';
 import { SOURCE, REPO_FILE, LAYOUT_FILE, taskFiles, repoOfTab, repoSnippets, folderOfTab, loadRepo } from './reposnippets.js';
 import { runAny, RUN_MODE } from './taskrun.js';
 import { cursorAfterKey, markRow } from './listcursor.js';
+import { gapsIn } from './snippetgaps.js';
 
 /** @typedef {import('./reposnippets.js').ListedSnippet} ListedSnippet */
 /** @typedef {{ key: string, title: string, file: string, rows: ListedSnippet[], empty?: string }} Group */
@@ -37,6 +39,9 @@ const FALLBACK_TOP = 44;
 const WIDTH = 560;
 const ROW = '.sp-row';
 const SELECTED = 'sel';
+/** The row whose values are being filled in, and the list while they are: its key hints say what Enter does there. */
+const PICKED = 'picked';
+const ASKING = 'sp-asking';
 /** The title bar's button the list opens under. */
 export const SNIPPETS_BUTTON = 'snippets-button';
 
@@ -46,6 +51,7 @@ pop.hidden = true;
 pop.innerHTML = `
   <div class="bp-search">${ICONS.search}<input type="text" spellcheck="false" autocomplete="off" placeholder="Search snippets and tasks"></div>
   <div class="sp-list" role="listbox"></div>
+  <div class="sp-ask" hidden></div>
   <div class="sp-foot">
     <span class="sp-run"><kbd>Enter</kbd> run</span><span class="sp-run"><kbd>Alt</kbd>+<kbd>Enter</kbd> type only</span><span class="sp-run"><kbd>Ctrl</kbd>+<kbd>Enter</kbd> new terminal</span>
     <span class="sp-pick"><kbd>Enter</kbd> pick</span>
@@ -55,6 +61,13 @@ pop.innerHTML = `
 
 const input = field(pop, 'input');
 const listEl = find(pop, '.sp-list');
+const gaps = gapsIn(find(pop, '.sp-ask'), {
+  close: () => closePopover(pop),
+  changed: asking => {
+    pop.classList.toggle(ASKING, asking);
+    render();
+  },
+});
 
 /**
  * What the list shows, flat in its order, the row picked, and whether it's open.
@@ -121,7 +134,7 @@ function marked(text, q) {
  */
 function rowHtml(s, i, q) {
   const meta = s.scope === SOURCE.shared ? LAYOUT_FILE : s.scope === SOURCE.task ? s.description ?? '' : '';
-  return `<div class="sp-row${i === pick.cursor ? ' sel' : ''}" data-i="${i}" role="option" title="${escapeHtml(`${s.command}${s.description ? `\n${s.description}` : ''}`)}">
+  return `<div class="sp-row${i === pick.cursor ? ` ${SELECTED}` : ''}${s.id === gaps.asking() ? ` ${PICKED}` : ''}" data-i="${i}" role="option" title="${escapeHtml(`${s.command}${s.description ? `\n${s.description}` : ''}`)}">
     <span class="sp-text"><span class="sp-name">${marked(s.name, q)}</span><code class="sp-cmd">${marked(s.command, q)}</code></span>
     ${meta ? `<span class="sp-meta">${escapeHtml(meta)}</span>` : ''}
     ${pick.for ? '' : `<span class="sp-acts">${s.task || s.scope === SOURCE.shared ? '' : `<button data-sp="${ACT.edit}" title="Edit">${EDIT_ICON}</button>`}${isPrompt(s) ? '' : `<button data-sp="${ACT.newTerminal}" title="Run in a new terminal (Ctrl+Enter)">${NEW_TERMINAL_ICON}</button>`}</span>`}
@@ -183,7 +196,7 @@ function render() {
 }
 
 /**
- * Runs a row and closes the list.
+ * Runs a row and closes the list, once what it asks for is filled in there.
  * @param {number} i
  * @param {string} mode
  */
@@ -191,9 +204,13 @@ function run(i, mode) {
   const s = pick.shown[i];
   if (!s) return;
   const picking = pick.for;
-  closePopover(pop);
-  if (picking) picking.onPick(s.name);
-  else setTimeout(() => runAny(s, mode));
+  if (picking) {
+    closePopover(pop);
+    picking.onPick(s.name);
+    return;
+  }
+  const asker = gaps.askerFor(s);
+  void runAny(s, mode, asker).finally(asker.done);
 }
 
 /** @param {{ id?: string, create?: boolean }} options */
@@ -203,6 +220,7 @@ function manage(options) {
 }
 
 input.addEventListener('input', () => {
+  gaps.drop();
   pick.cursor = 0;
   render();
 });
@@ -266,10 +284,16 @@ function open(anchor, picking, doc = document) {
   if (!pop.isConnected || pop.ownerDocument !== doc) doc.body.append(pop);
   input.value = '';
   // Open once it's placed: placing it closes it first when it was open, and that says it's shut.
-  const onClose = () => { pick.open = false; pick.for = null; pop.classList.remove(PICKING); };
+  const onClose = () => { pick.open = false; pick.for = null; pop.classList.remove(PICKING); gaps.drop(); };
+  const back = () => {
+    if (!gaps.asking()) return false;
+    gaps.drop();
+    input.focus();
+    return true;
+  };
   // Picking, the keyboard goes back to what opened it (the Schedules form's button), not to a terminal.
   const button = picking ? /** @type {HTMLElement} */ (anchor) : null;
-  openPopover(pop, anchor, { side: SIDE.below, dynamic: true, onClose, refocus: button ? () => { if (button.isConnected) button.focus(); } : undefined });
+  openPopover(pop, anchor, { side: SIDE.below, dynamic: true, onClose, back, refocus: button ? () => { if (button.isConnected) button.focus(); } : undefined });
   Object.assign(pick, { cursor: 0, open: true, for: picking });
   pop.classList.toggle(PICKING, !!picking);
   render();

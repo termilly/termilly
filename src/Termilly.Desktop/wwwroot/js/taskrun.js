@@ -6,13 +6,14 @@
 
 import { state } from './store.js';
 import { focusedTab, newTab } from './panes.js';
-import { askValues, placeholders, fill, markUsed, sendSnippet, runSnippet } from './snippets.js';
+import { DIALOG_ASKER, placeholders, fill, markUsed, sendSnippet, runSnippet } from './snippets.js';
 import { repoByRoot, folderOfTab } from './reposnippets.js';
 import { isPrompt } from './snippetkinds.js';
 import { cdLine } from './util.js';
 
 /** @typedef {import('./reposnippets.js').ListedSnippet} ListedSnippet */
 /** @typedef {import('./reposnippets.js').RepoTask} RepoTask */
+/** @typedef {import('./snippets.js').Asker} Asker */
 
 /** How a snippet or task runs: in a new terminal, in the focused one, or typed there without Enter. */
 export const RUN_MODE = Object.freeze({ newTerminal: 'new', focused: 'focused', typeOnly: 'type' });
@@ -44,13 +45,14 @@ const inRepo = (cwd, root) => (!cwd ? root ?? null : /^[A-Za-z]:|^[\\/]/.test(cw
 /**
  * Asks for a command's placeholders (none: nothing to ask). Resolves the values, or null when cancelled.
  * @param {SnippetSetting} snippet
+ * @param {Asker} asker
  * @param {import('./reposnippets.js').TaskInput[]} [inputs]
  * @returns {Promise<Record<string, string> | null>}
  */
-async function valuesFor(snippet, inputs) {
+async function valuesFor(snippet, asker, inputs) {
   const names = placeholders(snippet.command);
-  if (!names.length) return {};
-  const answer = await askValues(snippet, names, [], inputs);
+  if (!names.length) return (await asker.nothing()) ? {} : null;
+  const answer = await asker.ask(snippet, names, [], inputs);
   return answer?.values ?? null;
 }
 
@@ -73,15 +75,16 @@ function openWith(snippet, values, { cwd, env }) {
  * Runs a task: in a new terminal (by default), or in the focused one (typed only, without Enter, for typeOnly).
  * @param {ListedSnippet} snippet a task from the lists
  * @param {string} [mode]
+ * @param {Asker} [asker]
  */
-export async function runTask(snippet, mode = RUN_MODE.newTerminal) {
+export async function runTask(snippet, mode = RUN_MODE.newTerminal, asker = DIALOG_ASKER) {
   const task = /** @type {RepoTask} */ (snippet.task);
   const chain = taskChain(task, repoByRoot(snippet.root)?.allTasks ?? [task]);
   const tab = focusedTab();
   const fresh = mode === RUN_MODE.newTerminal || !tab;
   const start = fresh ? inRepo(task.cwd, snippet.root) : folderOfTab(tab);
   const run = { ...snippet, command: chainLines(chain, start, snippet.root).join('\n') };
-  const values = await valuesFor(run, snippet.inputs);
+  const values = await valuesFor(run, asker, snippet.inputs);
   if (!values) return null;
   // Each task's variables, the one asked for last (it wins over what it depends on).
   if (fresh) return openWith(run, values, { cwd: start, env: Object.assign({}, ...chain.map(t => t.env ?? {})) });
@@ -114,13 +117,14 @@ export function chainLines(chain, start, root) {
  * Runs a snippet: in the focused terminal (typed only, for typeOnly), or a new terminal in its folder.
  * @param {ListedSnippet} snippet
  * @param {string} [mode]
+ * @param {Asker} [asker] where it asks for its values
  */
-export async function runAny(snippet, mode = RUN_MODE.focused) {
-  if (snippet.task) return runTask(snippet, mode === RUN_MODE.focused ? RUN_MODE.newTerminal : mode);
+export async function runAny(snippet, mode = RUN_MODE.focused, asker = DIALOG_ASKER) {
+  if (snippet.task) return runTask(snippet, mode === RUN_MODE.focused ? RUN_MODE.newTerminal : mode, asker);
   const tab = focusedTab();
   // A prompt goes in the focused agent's input: a new terminal would run it as a command.
-  if (isPrompt(snippet)) return tab ? runSnippet(snippet, { tab, enter: mode !== RUN_MODE.typeOnly }) : null;
-  if (mode !== RUN_MODE.newTerminal && tab) return runSnippet(snippet, { tab, enter: mode !== RUN_MODE.typeOnly });
-  const values = await valuesFor(snippet);
+  if (isPrompt(snippet)) return tab ? runSnippet(snippet, { tab, enter: mode !== RUN_MODE.typeOnly, asker }) : null;
+  if (mode !== RUN_MODE.newTerminal && tab) return runSnippet(snippet, { tab, enter: mode !== RUN_MODE.typeOnly, asker });
+  const values = await valuesFor(snippet, asker);
   return values && openWith(snippet, values, { cwd: folderOfTab(tab) ?? snippet.root });
 }
