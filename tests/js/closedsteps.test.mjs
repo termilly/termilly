@@ -186,3 +186,9 @@ test('what a closing terminal keeps: how it ended', () => {
   assert.equal(endedAs(/** @type {any} */ ({ worktree: wt, agent: { state: AGENT_STATE.working } }), work(0, 0)), null);
   assert.equal(endedAs(/** @type {any} */ ({}), work(0, 0)), null, 'no worktree: its changes aren\'t known');
 });
+
+test('a step’s time shows only under the pointer or with the keys on it, so its words have the room', async () => {
+  const groups = (await readFile(new URL('../../src/Termilly.Desktop/wwwroot/css/sidebargroups.css', import.meta.url), 'utf8')).replace(/\r/g, '');
+  assert.match(groups, /\n\.closed-step time \{ display: none;/);
+  assert.match(groups, /\n\.closed-step:is\(:hover, :focus-visible\) > time \{ display: block; \}/);
+});

@@ -38,7 +38,9 @@ body[data-panels="joined"]:not([data-layout="minimal"]) .side-list > .sg-group {
 .closed-step.prompt { color: var(--text-name); }
 .closed-step-text { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .closed-step.note > .closed-step-text::first-letter { text-transform: uppercase; }
-.closed-step time { flex: none; color: var(--faint); font-variant-numeric: tabular-nums; }
+/* Under the pointer or with the keys on the step: its words have the room else. */
+.closed-step time { display: none; flex: none; color: var(--faint); font-variant-numeric: tabular-nums; }
+.closed-step:is(:hover, :focus-visible) > time { display: block; }
 .closed-step-dot { position: absolute; left: calc(var(--step-line) - 3px); width: 7px; height: 7px; border: 1px solid var(--muted); border-radius: 50%; background: var(--surface); }
 .closed-step-dot:is(.commit, .merged) { background: var(--muted); }
 .closed-step-dot.reported { border-color: var(--accent); background: var(--accent); }
