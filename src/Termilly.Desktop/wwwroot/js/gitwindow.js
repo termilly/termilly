@@ -228,6 +228,8 @@ export function closeGitWindow() {
 /** The folder a workspace's Git shows: a worktree's, or the workspace's own. @param {Workspace} ws @param {WorkspaceTool} tool */
 const folderOf = (ws, tool) => tool.folder ?? ws.cwd;
 const repoShown = (/** @type {Workspace} */ ws, /** @type {WorkspaceTool} */ tool) => repoOf(folderOf(ws, tool));
+/** What a workspace's Git is called: the branch checked out there; while none is known, the worktree's folder or Git. @param {Workspace} ws @param {WorkspaceTool} tool */
+const nameShown = (ws, tool) => branchName(repoShown(ws, tool)) ?? (tool.folder ? folderName(tool.folder) : GIT_TITLE);
 
 /**
  * Git on a folder as a workspace has it: with no folder of its own where that's the workspace's, and the one it has already
@@ -252,9 +254,9 @@ let onPage = null;
 registerTool(TOOL.git, {
   label: GIT_TITLE,
   icon: /** @type {Element} */ (byId(GIT_BUTTON_ID).firstElementChild).outerHTML,
-  name: (ws, tool) => (tool.folder ? branchName(repoShown(ws, tool)) ?? folderName(tool.folder) : GIT_TITLE),
+  name: nameShown,
   listed: (ws, tool, under) => ({
-    name: branchName(repoShown(ws, tool)) ?? (tool.folder ? folderName(tool.folder) : GIT_TITLE),
+    name: nameShown(ws, tool),
     what: [...(under ? [] : [ws.name]), ...(tool.folder || repoShown(ws, tool)?.worktree ? ['worktree'] : [])].join(', '),
   }),
   count: (ws, tool) => repoShown(ws, tool)?.changed ?? 0,

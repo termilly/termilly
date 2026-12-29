@@ -17,6 +17,7 @@ const { gw } = await import(`${js}gitwindowstate.js`);
 const { TOOL, toolsOf, toolKey, addTool, restoreTools, savedTools } = await import(`${js}workspacetoolrules.js`);
 const tools = await import(`${js}workspacetools.js`);
 const { registerWindow, WINDOW } = await import(`${js}windowlist.js`);
+const { toolRowsHtml } = await import(`${js}workspacetoolrows.js`);
 const { windowRowsHtml, windowCount, onWindowClick, windowMenuItems, toolsUnderTerminals } = await import(`${js}sidebarwindows.js`);
 const { groupsHtml, onGroupClick } = await import(`${js}sidebargroups.js`);
 const { GROUP } = await import(`${js}sidebargrouprules.js`);
@@ -179,4 +180,14 @@ test('a worktree about to be removed takes its Git out of the workspace, and onl
   for (const tool of [git, tree]) addTool(one, tool);
   emit(EVENTS.worktreeRemoving, 'W:\\app-worktrees\\task-3');
   assert.deepEqual(keys(one), ['git']);
+});
+
+test('Git under a workspace says the branch checked out there, and follows it; Git where none is known', () => {
+  const rows = () => [...toolRowsHtml(one, false).matchAll(/<span class="name">([^<]+)</g)].map(m => m[1]);
+  for (const tool of [git, tree]) addTool(one, tool);
+  assert.deepEqual(rows(), ['main', 'agent/task-3']);
+  hear(JSON.stringify({ type: HOST.gitStatus, states: [repo(REPO, { branch: 'feature/a<b' })] }));
+  assert.deepEqual(rows(), ['feature/a&lt;b', 'agent/task-3']);
+  hear(JSON.stringify({ type: HOST.gitStatus, states: [{ folder: REPO, state: null }] }));
+  assert.deepEqual(rows(), ['Git', 'agent/task-3']);
 });

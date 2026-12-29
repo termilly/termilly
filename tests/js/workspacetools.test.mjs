@@ -204,6 +204,19 @@ test('opened elsewhere it leaves its page, which brings it back when asked', () 
   assert.deepEqual(log.slice(0, 2), ['away git', 'lend git one']);
 });
 
+test('a page whose tool is elsewhere keeps its name up to date', () => {
+  const kept = tools.hostOf(TOOL.git);
+  let branch = 'main';
+  tools.registerTool(TOOL.git, { ...kept, name: () => branch });
+  tools.sendTool(git, one);
+  tools.takeOut(TOOL.git);
+  const title = made.findLast((/** @type {any} */ el) => el.dataset.tool === 'git').querySelector('.tool-rest .files-title');
+  branch = 'live';
+  emit(EVENTS.workspaces);
+  tools.registerTool(TOOL.git, kept);
+  assert.equal(title.text, 'live');
+});
+
 test('Open in a window takes it out of the workspace', () => {
   tools.sendTool(git, one);
   tools.openOut(one, one.tools[0]);

@@ -369,6 +369,16 @@ on(EVENTS.workspaceClosed, (/** @type {Workspace} */ ws) => {
   for (const [kind, at] of [...lent]) if (at.ws === ws) takeBack(kind);
 });
 
+// Another branch checked out: a page whose Git is elsewhere says so too.
+on(EVENTS.workspaces, () => {
+  for (const ws of state.workspaces) {
+    for (const tool of toolsOf(ws)) {
+      const title = panes.get(ws)?.get(toolKey(tool))?.querySelector(`.${REST} .files-title`), name = hosts.get(tool.kind)?.name(ws, tool);
+      if (title && name && title.textContent !== name) title.textContent = name;
+    }
+  }
+});
+
 // A worktree about to be removed: its Git goes first, as a git at work in the folder would hold it.
 on(EVENTS.worktreeRemoving, (/** @type {string} */ folder) => {
   for (const ws of state.workspaces) {
