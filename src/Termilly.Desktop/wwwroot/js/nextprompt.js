@@ -120,7 +120,7 @@ export function showNext(tab, el, button, prompted) {
   button.dataset.place = away || branch ? WORKS_IN.worktree : WORKS_IN.folder;
   button.disabled = false;
   button.title = `Next prompt goes to: ${text}`;
-  fillPlace(button, away ? ICONS.worktree : branch ? ICONS.git : ICONS.folder, text);
+  fillPlace(button, away ? ICONS.worktreeRight : branch ? ICONS.git : ICONS.folder, text);
   if (!files) return;
   find(button, WHERE_TEXT).insertAdjacentHTML('beforeend', filesHtml(files));
   button.title += `, with ${files} uncommitted file${files === 1 ? '' : 's'}`;
@@ -175,7 +175,7 @@ function nextMenu(tab, changed) {
   return [
     { label: 'Next prompt goes to', heading: true },
     { label: WORKS_IN_LABEL[WORKS_IN.folder], detail: `The agent here, on ${fromBranch(branch)}`, icon: ICONS.folder, picked: !pick.away, pickHint: HINT_CHECK, action: () => set({ away: false }) },
-    { label: NEW_WORKTREE, detail: full ?? 'A new agent on a branch of its own', icon: ICONS.worktree, disabled: !!full, picked: pick.away, pickHint: HINT_CHECK, action: () => set({ away: true }) },
+    { label: NEW_WORKTREE, detail: full ?? 'A new agent on a branch of its own', icon: ICONS.worktreeRight, disabled: !!full, picked: pick.away, pickHint: HINT_CHECK, action: () => set({ away: true }) },
     SEPARATOR,
     { label: 'The new agent knows', heading: true },
     known(KNOWS.conversation, 'This conversation', copies ? 'All of it so far' : `${agent} can’t copy it to a new agent`, !copies),
