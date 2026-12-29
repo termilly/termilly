@@ -157,8 +157,10 @@ function focusList() {
   if (!frame.isLent() || inUse(TOOL.git)) listEl.focus();
 }
 
+/** The top folder of the repository a folder is in; the folder itself while none is known: a top folder may not have been asked about. @param {string} folder */
+const rootOf = folder => repoOf(folder)?.root ?? folder;
 /** @param {string | null} a @param {string} b */
-const sameRepository = (a, b) => !!a && (samePath(a, b) || (!!repoOf(a) && repoOf(a)?.root === repoOf(b)?.root));
+const sameRepository = (a, b) => !!a && samePath(rootOf(a), rootOf(b));
 
 /**
  * Shows a repository, in its window or on the workspace's page it's on.
@@ -337,7 +339,24 @@ function closed() {
   restoreFocus();
 }
 
-on(EVENTS.openGit, ({ folder: f, show, remote, agent: forAgent, commit, pull } = {}) => openGitWindow(f, { show, remote, agent: forAgent, commit, pull }));
+/**
+ * Git on a page of a terminal's workspace, the one it has for that repository or a new one. False where it can't be one:
+ * the terminal is on a server, or the workspace is a tmux window or another computer's, which has no pages.
+ * @param {string} folder
+ * @param {Tab | null | undefined} tab
+ */
+function openGitPage(folder, tab) {
+  const ws = state.workspaces.find(w => w.id === tab?.wsId);
+  if (!ws || ws.tmux || onServer(tab)) return false;
+  closeAll();
+  const there = toolsOf(ws).find(t => t.kind === TOOL.git && sameRepository(folderOf(ws, t), folder));
+  placeTool(there ?? toolOn(ws, rootOf(folder)), ws);
+  return true;
+}
+
+on(EVENTS.openGit, ({ folder: f, show, remote, agent: forAgent, commit, pull, onPage: asPage } = {}) => {
+  if (!asPage || !openGitPage(f, forAgent)) void openGitWindow(f, { show, remote, agent: forAgent, commit, pull });
+});
 
 /**
  * The window on a terminal's Agent changes, at a file (or the newest): in the repository the terminal works in, on
