@@ -52,10 +52,11 @@ export function chatOpener({ tabs, closed, reopen, resume, arrive }) {
   /**
    * Goes to a note's chat, or brings it back; nothing without an open terminal or a kept conversation.
    * @param {Note} n
+   * @param {(tab: Tab) => void} [go] how it goes to the terminal, where not as everywhere
    */
-  return async function openChat(n) {
+  return async function openChat(n, go = arrive) {
     const open = chatTabOf(n, tabs());
-    if (open) return arrive(open);
+    if (open) return go(open);
     const saved = chatOf(n);
     if (!saved || going.has(n.key)) return;
     going.add(n.key);
@@ -63,11 +64,11 @@ export function chatOpener({ tabs, closed, reopen, resume, arrive }) {
       // Reopened while Recently closed was asked for: that one, not another.
       const entry = (await closed()).find(e => e.agentSession === saved.session);
       const now = chatTabOf(n, tabs());
-      if (now) return arrive(now);
+      if (now) return go(now);
       // An agent on a server (ssh typed in a local shell, say) can't resume in a new local terminal: only its own comes back.
       if (!entry && n.remote) return;
       const tab = entry ? await reopen(entry) : resume(saved, { wsId: n.wsId ?? null, name: n.name ?? '', profile: n.profile ?? null });
-      if (tab) arrive(tab);
+      if (tab) go(tab);
     } finally {
       going.delete(n.key);
     }

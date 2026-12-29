@@ -24,6 +24,7 @@ import { PAGE } from './protocol.js';
 import { restoreFocus } from './panes.js';
 import { addPanel } from './panelplaces.js';
 import { arriveAt } from './arrived.js';
+import { arriveFromInbox } from './sidebarreveal.js';
 import { previewWaiting } from './inboxpreview.js';
 import { scheduleFit } from './terminals.js';
 import { isShortcut, KEY_ID } from './keymap.js';
@@ -102,9 +103,9 @@ const openChat = chatOpener({
   resume: resumeChat,
   arrive: arriveAt,
 });
-on(EVENTS.openChat, openChat);
+on(EVENTS.openChat, (/** @type {import('./inboxhistory.js').HistoryRow} */ n) => openChat(n));
 const replies = inboxReplies({
-  note: key => allNotes().notes.find(n => n.key === key), copy: text => systemClipboard().writeText(text), openChat, changed: () => draw(),
+  note: key => allNotes().notes.find(n => n.key === key), copy: text => systemClipboard().writeText(text), openChat: n => openChat(n, arriveFromInbox), changed: () => draw(),
   askFirst: n => !getSetting(RESTORE_ON_CLICK_SETTING) && !chatTabOf(n, state.tabs.values()),
 });
 
@@ -380,7 +381,7 @@ function onAction(el) {
   else if (el.dataset.run) emit(EVENTS.openSchedules, { runId: el.dataset.run });
   else if (el.dataset.tab) {
     const tab = state.tabs.get(el.dataset.tab);
-    if (tab) arriveAt(tab);
+    if (tab) arriveFromInbox(tab);
   }
   // Opened: a finish or an error is seen now, an update read.
   if (el.dataset.opened) markOpened(el.dataset.opened);
