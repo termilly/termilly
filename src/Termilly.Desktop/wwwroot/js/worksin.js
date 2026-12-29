@@ -11,6 +11,8 @@
 import { state, runningAgent, isRemote, wsById } from './store.js';
 import { ICONS } from './ui.js';
 import { find } from './dom.js';
+import { chordHtml } from './keymap.js';
+import { WORKTREE_KEYS } from './compactkeyrules.js';
 import { showMenu, SIDE, HINT_CHECK } from './popups.js';
 import { showToast } from './toasts.js';
 import { newTab, closeTab } from './panes.js';
@@ -102,6 +104,7 @@ export function wireWorksIn(tab, el, changed, prompted) {
     const now = placeOf(tab);
     const rows = [WORKS_IN.folder, WORKS_IN.worktree].map(place => ({
       label: WORKS_IN_LABEL[place], detail: WORKS_IN_DETAIL[place], icon: iconOf(place), picked: place === now, pickHint: HINT_CHECK,
+      hint: place === WORKS_IN.worktree ? chordHtml(WORKTREE_KEYS) : '',
       action: () => {
         if (place === WORKS_IN.folder && awaitsName(tab)) return void toFolder(tab);
         tab.worksIn = place;
@@ -119,8 +122,9 @@ export function wireWorksIn(tab, el, changed, prompted) {
  * Whether the first prompt goes to a worktree made for it.
  * @param {Tab} tab
  * @param {boolean} prompted
+ * @param {boolean} [asked] sent with Ctrl+Enter, whatever is picked
  */
-export const startsInWorktree = (tab, prompted) => !tab.worktree && offers(tab, prompted) && placeOf(tab) === WORKS_IN.worktree;
+export const startsInWorktree = (tab, prompted, asked = false) => !tab.worktree && offers(tab, prompted) && (asked || placeOf(tab) === WORKS_IN.worktree);
 
 /**
  * Opens a terminal's agent in the repository's folder instead of the worktree it opened in: the same profile there,

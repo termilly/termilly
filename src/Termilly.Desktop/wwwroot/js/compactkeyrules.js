@@ -5,6 +5,15 @@
 /** The two keys: a command starts the box's text, a file goes anywhere in it. */
 export const BOX_KEY = Object.freeze({ command: '/', file: '@' });
 
+/** The keys that send the box's text to a new worktree, as a shortcut (js/keymap.js). */
+export const WORKTREE_KEYS = 'Ctrl+Enter';
+
+/**
+ * Whether an Enter sends the prompt to a new worktree, wherever the box's button says prompts go. Not with Alt: that's AltGr.
+ * @param {{ key: string, ctrlKey: boolean, shiftKey: boolean, altKey: boolean, metaKey: boolean }} e
+ */
+export const asksWorktree = e => e.key === 'Enter' && e.ctrlKey && !e.shiftKey && !e.altKey && !e.metaKey;
+
 /**
  * The box's text and caret once the key is typed for the user, or null when it has no use there: a command only
  * starts an empty box; a file's @ goes in at the caret, after a space when it would touch a word.
