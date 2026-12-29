@@ -32,7 +32,7 @@ const FEED = '.cv-feed';
  */
 const places = (tab, line) => [
   { label: WORKS_IN_LABEL[WORKS_IN.folder], detail: WORDS.folderDetail, icon: ICONS.folder, action: () => void copyChat(tab, { away: false, line }) },
-  { label: NEW_WORKTREE, detail: WORDS.worktreeDetail, icon: ICONS.git, disabled: !repoOf(tabFolder(tab)), action: () => void copyChat(tab, { away: true, line }) },
+  { label: NEW_WORKTREE, detail: WORDS.worktreeDetail, icon: ICONS.worktree, disabled: !repoOf(tabFolder(tab)), action: () => void copyChat(tab, { away: true, line }) },
 ];
 
 /**

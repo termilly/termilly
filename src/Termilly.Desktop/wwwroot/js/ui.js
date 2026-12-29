@@ -7,6 +7,7 @@ import { BADGE_PICTURES, BADGE_VECTORS } from './badgeicons.js';
 import { PROFILE_ICON } from './constants.js';
 import { agentKind } from './agentkinds.js';
 import { RETURN_ICON, DETACH_ICON, CLOSE_ICON } from './windows.js';
+import { GIT_ICONS } from './giticons.js';
 import { pixelIcon, pixelIconOfRows, smallPixelIconOfRows, stair } from './pixelicon.js';
 
 /** Draft outlines for the terminal title bar and its View picker: 1px lines on pixel middles, kept to about 12px of the
@@ -317,7 +318,7 @@ export const ICONS = {
   markdown: '<svg viewBox="0 0 16 16"><path d="M3.5 2.5h6l3 3v8h-9z"/><path d="M9.5 2.5v3h3M5.5 11.5v-3l1.5 1.5 1.5-1.5v3"/></svg>',
   star: '<svg viewBox="0 0 16 16"><path d="M8 2.5l1.7 3.5 3.8.5-2.8 2.6.7 3.9L8 11.2 4.6 13l.7-3.9-2.8-2.6 3.8-.5z"/></svg>',
   // A branch: two commits on a line and one off it.
-  git: '<svg viewBox="0 0 16 16"><circle cx="4.5" cy="3.5" r="1.5"/><circle cx="4.5" cy="12.5" r="1.5"/><circle cx="11.5" cy="5.5" r="1.5"/><path d="M4.5 5v6M11.5 7v.5c0 2-2 3-5.5 3.5"/></svg>',
+  ...GIT_ICONS,
   // Background tasks: a terminal, and the edge of one behind it.
   backgroundTasks: pixelIcon('5 2 9 1,13 3 1 8,2 5 10 1,2 6 1 7,11 6 1 7,2 13 10 1,4 7 1 1,5 8 1 1,4 9 1 1,7 10 3 1'),
   // A GitHub issue: a circle with a dot, the same glyph the Git window shows for an open one.

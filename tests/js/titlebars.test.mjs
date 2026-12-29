@@ -102,19 +102,19 @@ test('the small To do marks keep the line drawing', async () => {
   assert.ok(!ICONS.agentFont.includes('px-icon'), 'the 13px font tab too');
 });
 
-test('the sidebar\'s git and To do marks are whole pixels drawn at 12px', async () => {
+test('the sidebar\'s To do mark is whole pixels drawn at 12px, the worktree\'s is 12px too', async () => {
   await import('./domstub.mjs');
   const { ICONS } = await import(new URL('js/ui.js', root).href);
   const { SMALL_PIXEL_ICON_CLASS } = await import(new URL('js/pixelicon.js', root).href);
-  const { BRANCH_ICON, branchIcon } = await import(new URL('js/branchicon.js', root).href);
-  const marks = { todoMark: ICONS.todoMark, gitMark: branchIcon(BRANCH_ICON.mark, undefined, 1) };
+  const marks = { todoMark: ICONS.todoMark };
   for (const [name, svg] of Object.entries(marks)) {
     assert.ok(svg.includes('viewBox="0 0 12 12"') && svg.includes(`class="${SMALL_PIXEL_ICON_CLASS}"`), name);
     assert.doesNotMatch(svg, /\d\.\d|<circle|stroke="currentColor"/, name);
   }
   assert.match(read('js/sidebar.js'), /ICONS\.todoMark/);
-  assert.match(read('js/workspaceworktrees.js'), /branchIcon\(BRANCH_ICON\.mark\)/);
-  assert.match(read('js/worktreeplace.js'), /branchIcon\(BRANCH_ICON\.mark\)/);
+  assert.ok(ICONS.worktreeMark.includes(`class="${SMALL_PIXEL_ICON_CLASS}"`));
+  assert.match(read('js/workspaceworktrees.js'), /ICONS\.worktreeMark/);
+  assert.match(read('js/worktreeplace.js'), /ICONS\.worktreeMark/);
   assert.match(read('css/sidebar.css'), /svg\.px-icon-small\.px-icon-small \{ width: 12px; height: 12px; \}/);
 });
 

@@ -51,7 +51,7 @@ const GLYPH = Object.freeze({
   tick: glyph('<path d="M3.5 8.5l3 3 6-7"/>'),
   todo: glyph('<path d="M2.5 2.5h11v11h-11zM5.5 8l2 2 3.5-4"/>'),
   edit: glyph('<path d="M3 13l.8-3L10.5 3.3l2.2 2.2L6 12.2zM9.3 4.5l2.2 2.2"/>'),
-  branch: glyph('<circle cx="4.5" cy="3.5" r="1.5"/><circle cx="4.5" cy="12.5" r="1.5"/><circle cx="11.5" cy="5.5" r="1.5"/><path d="M4.5 5v6M11.5 7c0 2.5-2.5 2.5-4.5 2.5-1.5 0-2.5.5-2.5 1.5"/>'),
+  branch: ICONS.git,
 });
 /** A run plan stage's icon. @type {Readonly<Record<string, string>>} */
 const STAGE_GLYPH = Object.freeze({

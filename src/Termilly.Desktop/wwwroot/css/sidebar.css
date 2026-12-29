@@ -285,7 +285,7 @@ button:is(.mc-row, .mc-ws, .nw-row) { width: 100%; text-align: left; }
 .ws-row > .ws-wt { margin-left: -1px; }
 .ws-row > .ws-wt + .note-mark { margin-left: 2px; }
 .tab-eye svg, .allow-lock svg, .wt-mark svg, .tasks-mark > svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
-/* A 12px whole-pixel mark (js/pixelicon.js) stays at the 12px it was drawn for: any other size blurs it. */
+/* The sidebar's 12px marks: whole pixels drawn for that size (js/pixelicon.js), and the worktree (js/giticons.js). */
 svg.px-icon-small.px-icon-small { width: 12px; height: 12px; }
 .tasks-chev svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.2; }
 

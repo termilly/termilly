@@ -12,7 +12,6 @@ import { serialMenuItems } from './serial.js';
 import { toggleFiles } from './filepanel.js';
 import { hasFiles } from './filepaths.js';
 import { openCleanup } from './worktree.js';
-import { BRANCH_ICON, BRANCH_MARK, branchIcon, scaleOf } from './branchicon.js';
 import { openTodo, terminalList, markedList } from './todo.js';
 import { editHostNote, profileNote } from './notes.js';
 import { saveAsSnippet } from './snippets.js';
@@ -284,7 +283,7 @@ function toolItems(tab) {
  * @returns {MenuEntry[]}
  */
 function gitItems(tab) {
-  const git = { id: 'git', label: GIT_LABEL, icon: branchIcon(BRANCH_ICON.terminalMenu, BRANCH_MARK.none, scaleOf(/** @type {TabView | undefined} */ (tab.view)?.header)), hint: keysHtml('Ctrl Shift G') };
+  const git = { id: 'git', label: GIT_LABEL, icon: ICONS.gitLogo, hint: keysHtml('Ctrl Shift G') };
   const place = gitPlaceOf(tab);
   return place ? [{ ...git, action: () => emit(EVENTS.openGit, place) }] : [];
 }

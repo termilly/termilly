@@ -112,7 +112,7 @@ function footHtml(ws) {
   if (ws.remote) return '';
   /** @param {string} link @param {string} icon @param {string} name */
   const a = (link, icon, name) => `<button class="ew-link" data-ew-link="${link}">${icon}<span>${name}</span></button>`;
-  return `<div class="ew-foot">${repoOf(ws.cwd) ? a(LINK.git, ICONS.git, 'Git') : ''}${worktreesHtml(ws)}<span class="ew-gap"></span>${a(LINK.settings, ICONS.settings, 'Workspace settings')}</div>`;
+  return `<div class="ew-foot">${repoOf(ws.cwd) ? a(LINK.git, ICONS.gitLogo, 'Git') : ''}${worktreesHtml(ws)}<span class="ew-gap"></span>${a(LINK.settings, ICONS.settings, 'Workspace settings')}</div>`;
 }
 
 /** The whole page. @param {Workspace} ws */

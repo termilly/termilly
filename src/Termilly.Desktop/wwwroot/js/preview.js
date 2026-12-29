@@ -96,7 +96,7 @@ el.innerHTML = `
       <span class="seg pv-seg" data-pv="mode"><button data-value="diff">Diff</button><button data-value="file">File</button></span>
       <span class="seg pv-seg" data-pv="compare"><button data-value="session" title="Everything Claude changed in this file">All edits</button><button data-value="last" title="Only Claude's last edit">Last edit</button></span>
       <span class="seg pv-seg"><button data-pv="${CONTROL.wrap}" title="Wrap long lines">Wrap</button></span>
-      <button class="pane-btn pv-btn" data-pv="${CONTROL.git}" title="Open in the Git window">${ICONS.git}</button>
+      <button class="pane-btn pv-btn" data-pv="${CONTROL.git}" title="Open in the Git window">${ICONS.gitLogo}</button>
       <button class="pane-btn pv-btn" data-pv="prev" title="Previous changed file (P)">${ICONS.chevronLeft}</button>
       <button class="pane-btn pv-btn" data-pv="next" title="Next changed file (N)">${ICONS.chevronRight}</button>
       <button class="pane-btn pv-btn" data-pv="reveal" title="Show in ${platform === PLATFORM.windows ? 'Explorer' : 'the file manager'}">${ICONS.folder}</button>

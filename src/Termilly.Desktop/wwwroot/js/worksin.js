@@ -36,7 +36,7 @@ const moving = new WeakSet();
 export const isMoving = tab => moving.has(tab);
 
 /** @param {string} place */
-const iconOf = place => (place === WORKS_IN.worktree ? ICONS.git : ICONS.folder);
+const iconOf = place => (place === WORKS_IN.worktree ? ICONS.worktree : ICONS.folder);
 
 /** Where the terminal's agent will work: in the worktree it opened in, else what its box picked or its workspace says. @param {Tab} tab */
 const placeOf = tab => (awaitsName(tab) ? WORKS_IN.worktree : worksIn(tab.worksIn, wsById(tab.wsId)?.agentsWorkIn));

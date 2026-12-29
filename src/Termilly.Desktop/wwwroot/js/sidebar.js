@@ -419,7 +419,7 @@ export function workspaceMenuItems(ws) {
     ...asideMenuItems(ws),
     { label: RENAME_LABEL, icon: ICONS.rename, action: () => beginWorkspaceRename(ws) },
     { label: NOTE_LABEL, icon: ICONS.todo, action: () => openTodo(workspaceList(ws)) },
-    ...(repoOf(ws.cwd) ? [{ label: GIT_LABEL, icon: ICONS.git, hint: '<kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>G</kbd>', action: () => emit(EVENTS.openGit, { folder: ws.cwd }) }] : []),
+    ...(repoOf(ws.cwd) ? [{ label: GIT_LABEL, icon: ICONS.gitLogo, hint: '<kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>G</kbd>', action: () => emit(EVENTS.openGit, { folder: ws.cwd }) }] : []),
     { label: 'Export layout', icon: ICONS.move, disabled: !tabsOf(ws).length, title: tabsOf(ws).length ? '' : 'No terminals to export', action: () => exportLayout(ws) },
     ...(tabsOf(ws).some(isAgentWorking) ? [{ label: 'Stop all agents here', icon: ICONS.stop, action: () => stopAllAgents(ws) }] : []),
     { label: isFocusView(ws) ? 'Show in Tiles' : 'Show in Focus', icon: ICONS.tabs, action: () => setWorkspaceView(ws, isFocusView(ws) ? WORKSPACE_VIEW.tiles : WORKSPACE_VIEW.focus) },
