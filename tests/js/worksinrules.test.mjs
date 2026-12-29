@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-const { WORKS_IN, offered, worksIn, branchOf, numbered, MOST_TRIES, branchStart, atLimit, placedAtOpen, placeholder, freePlaceholder, reopenedIn, REOPENED_IN, worktreeOffered } = await import('../../src/Termilly.Desktop/wwwroot/js/worksinrules.js');
+const { WORKS_IN, offered, worksIn, branchOf, branchOfTask, numbered, MOST_TRIES, branchStart, atLimit, placedAtOpen, placeholder, freePlaceholder, reopenedIn, REOPENED_IN, worktreeOffered } = await import('../../src/Termilly.Desktop/wwwroot/js/worksinrules.js');
 
 /** An agent that just started in a repository's folder on this computer. */
 const FRESH = { agent: 'claude', remote: false, team: false, worker: false, inWorktree: false, inRepo: true, prompted: false };
@@ -116,4 +116,11 @@ test('else it goes where the workspace says new agents work', () => {
 test('one that worked in the folder, in a workspace of folders, resumes where it was', () => {
   assert.equal(reopenedIn({ workspace: WORKS_IN.folder, hadWorktree: false, worktreeThere: false }), REOPENED_IN.whereItWas);
   assert.equal(reopenedIn({ workspace: undefined, hadWorktree: false, worktreeThere: false }), REOPENED_IN.whereItWas);
+});
+
+test('a task’s name goes into its branch whole, however git’s letters split it', () => {
+  assert.equal(branchOfTask('Worktree icon overlay placement'), 'agent/worktree-icon-overlay-placement');
+  assert.equal(branchOfTask('Release notes for 1.11.0'), 'agent/release-notes-for-1-11-0');
+  assert.equal(branchOfTask('Fix login', 'alex/{task}'), 'alex/fix-login');
+  assert.equal(branchOfTask('修复登录'), null, 'no letters to name it by');
 });

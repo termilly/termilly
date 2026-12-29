@@ -180,5 +180,9 @@ public sealed class RepoCloneTests : IDisposable
         // A name another branch has is refused, and the branch keeps its own.
         Assert.Throws<IOException>(() => worktrees.Rename(made.Repo, "agent/fix-the-login", "develop"));
         Assert.Equal("agent/fix-the-login", Git(made.Path, "branch", "--show-current"));
+        // Pushed, origin knows it by its name.
+        Git(made.Repo, "update-ref", "refs/remotes/origin/agent/fix-the-login", "agent/fix-the-login");
+        Assert.Throws<IOException>(() => worktrees.Rename(made.Repo, "agent/fix-the-login", "agent/login"));
+        Assert.Equal("agent/fix-the-login", Git(made.Path, "branch", "--show-current"));
     }
 }

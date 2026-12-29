@@ -98,8 +98,10 @@ export async function worktreeBeside(tab, prompt, copyFiles, copied) {
   // Beside the repository's own folder, not beside this chat's worktree, which may go before the new one does.
   const made = await makeWorktree(base && tab.worktree ? tab.worktree.repo : here, prompt, base, copyFiles ? here : null);
   if (!made.ok) return { place: null, problem: `The worktree couldn’t be made: ${made.message}` };
+  const own = tab.worktree?.branch === base ? tab.worktree : null;
   const end = await setUpWorktree(tab, made, prompt, copied);
-  return { place: end === SETUP_END.remove ? null : { made, base, end }, problem: null };
+  // This chat's branch may have got its task's name meanwhile (js/worktreeopen.js).
+  return { place: end === SETUP_END.remove ? null : { made, base: own?.branch ?? base, end }, problem: null };
 }
 
 /**
@@ -132,7 +134,7 @@ export function openStarted(tab, { profile, cwd, command, name = null, env = nul
   const shownThere = ws?.focusId ?? null;
   const opened = newTab({ wsId: tab.wsId, profile, cwd, command, name, env });
   const next = place ? markWorktree(opened, place.made) : opened;
-  if (place?.base && next.worktree) next.worktree.base = place.base;
+  if (place && next.worktree) Object.assign(next.worktree, { firstWords: true }, place.base ? { base: place.base } : {});
   next.startedFrom = { parent: tab.id, name: tabTitle(tab), at: Date.now(), ...from };
   if (!goes) leaveInFront(ws, shownThere, inUse);
   return next;

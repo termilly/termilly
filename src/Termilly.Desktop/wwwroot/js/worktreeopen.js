@@ -17,7 +17,7 @@ import { markWorktree } from './worktree.js';
 import { wasAsked } from './worktreeclose.js';
 import { setupCommand } from './worktreesetup.js';
 import { HOOK_EVENT } from './constants.js';
-import { MOST_TRIES, MOST_PLACEHOLDERS, REOPENED_IN, placedAtOpen, reopenedIn, placeholder, freePlaceholder, branchOf, numbered, NAME_TAKEN, atLimit } from './worksinrules.js';
+import { MOST_TRIES, MOST_PLACEHOLDERS, REOPENED_IN, placedAtOpen, reopenedIn, placeholder, freePlaceholder, branchOf, branchOfTask, numbered, NAME_TAKEN, atLimit } from './worksinrules.js';
 import { sameFolder } from './worktreeplacerules.js';
 import { agentTaskName } from './taskname.js';
 
@@ -25,8 +25,10 @@ import { agentTaskName } from './taskname.js';
 /** @typedef {import('./worksinrules.js').ReopenedAgent} ReopenedAgent */
 /** @typedef {import('./worksinrules.js').AskedWorktree} AskedWorktree */
 
-/** How long a branch waits for its agent's name for the first prompt's task before it takes the prompt's first words. */
+/** How long a placeholder's branch waits for its agent's name for the first prompt's task before it takes the prompt's first words. */
 const TASK_NAME_WAIT_MS = 30_000;
+/** How long such a name can take: the host gives the agent a minute (QuietAgent.cs), after asking Codex whether it's signed in. */
+const LAST_TASK_NAME_MS = 80_000;
 /** How the terminal itself says what goes on before its shell starts, where no chat shows it: dimmed. */
 const dim = (/** @type {string} */ text) => `\x1b[2m${text}\x1b[0m\r\n`;
 
@@ -171,27 +173,55 @@ on(EVENTS.placing, placed => {
 });
 
 /**
- * An agent's report (main.js): the first prompt names the branch of a worktree made as the terminal opened, by the name
- * its agent gives the task when that comes (js/taskname.js, as the terminal is named), else by the prompt's first words.
+ * An agent's report (main.js): a session's first prompt names the branch of its worktree as the terminal is named, by
+ * the name its agent gives the task (js/taskname.js). Until that comes, or when none does, the branch has the prompt's
+ * first words. Later prompts may name the terminal again; the branch stays, as others may know it by then.
  * Main.js reports the prompt to taskname.js first, so its question is out already.
  * @param {Tab} tab
  * @param {{ event?: string, prompt?: string | null }} m
  */
 export async function nameWorktree(tab, m) {
   const wt = tab.worktree;
-  if (m.event !== HOOK_EVENT.userPromptSubmit || !m.prompt || !wt?.unnamed) return;
+  if (m.event !== HOOK_EVENT.userPromptSubmit || !m.prompt || !(wt?.unnamed || wt?.firstWords)) return;
+  const { unnamed } = wt;
   delete wt.unnamed;
+  delete wt.firstWords;
   persist();
-  const task = await agentTaskName(tab, TASK_NAME_WAIT_MS);
-  if (tab.worktree !== wt) return;
-  const wanted = branchOf(task ?? m.prompt, state.settings.agents.branchNames);
-  let named = await request(PAGE.worktreeRename, { repo: wt.repo, branch: wt.branch, to: wanted });
+  const names = state.settings.agents.branchNames;
+  const naming = agentTaskName(tab, LAST_TASK_NAME_MS);
+  // A placeholder's name says nothing, so it doesn't wait as long.
+  if (unnamed && !await inTime(naming, TASK_NAME_WAIT_MS)) await renameBranch(tab, wt, branchOf(m.prompt, names));
+  const task = await naming;
+  const wanted = task && branchOfTask(task, names);
+  if (wanted) await renameBranch(tab, wt, wanted);
+  else if (task && unnamed) await renameBranch(tab, wt, branchOf(m.prompt, names));
+}
+
+/** A name when it comes within `ms`, else null. @param {Promise<string | null>} naming @param {number} ms */
+const inTime = (naming, ms) => Promise.race([naming, new Promise(resolve => { setTimeout(resolve, ms, null); })]);
+
+/**
+ * Gives a worktree's branch another name, with a number when that is taken, and tells the terminals that go by the old one.
+ * @param {Tab} tab
+ * @param {NonNullable<Tab['worktree']>} wt
+ * @param {string} wanted
+ */
+async function renameBranch(tab, wt, wanted) {
+  const { branch: was, repo } = wt;
+  // A closed terminal is kept with the name its branch has, and one merged or requested is known by it elsewhere.
+  if (!state.tabs.has(tab.id) || tab.worktree !== wt || wt.merged || wt.requestEnd || was === wanted) return;
+  let named = await request(PAGE.worktreeRename, { repo, branch: was, to: wanted });
   for (let n = 2; !named.ok && NAME_TAKEN.test(named.message) && n <= MOST_TRIES; n++) {
-    named = await request(PAGE.worktreeRename, { repo: wt.repo, branch: wt.branch, to: numbered(wanted, n) });
+    named = await request(PAGE.worktreeRename, { repo, branch: was, to: numbered(wanted, n) });
   }
-  // A name git wouldn't take leaves the placeholder's: the work is as safe under it.
+  // A name git wouldn't take leaves the one it has: the work is as safe under it.
   if (!named.ok || tab.worktree !== wt) return;
   wt.branch = named.name;
+  for (const other of state.tabs.values()) {
+    if (other.worktree?.repo !== repo || other.worktree.base !== was) continue;
+    other.worktree.base = named.name;
+    if (other.startedFrom?.branch === was) other.startedFrom.branch = named.name;
+  }
   persist();
   emit(EVENTS.tab, tab);
   emit(EVENTS.gitChanged);

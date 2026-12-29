@@ -363,6 +363,8 @@ interface Tab {
     base?: string | null;
     /** Made when the terminal opened: its branch has a placeholder's name until the first prompt names it. */
     unnamed?: boolean;
+    /** Its branch has the first words of the prompt it was made for, until its agent names the task (js/worktreeopen.js). */
+    firstWords?: boolean;
     /** The To do tasks its prompts were given with {{todo}}: a merge finishes them (js/worktreetasks.js). */
     tasks?: string[]; merged?: import('../wwwroot/js/worktreedonerules.js').Merged | null; requestEnd?: import('../wwwroot/js/worktreerequestrules.js').RequestEnd | null;
     ask?: import('../wwwroot/js/worktreeaskrules.js').WorkAsk | null;

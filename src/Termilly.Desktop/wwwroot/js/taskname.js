@@ -158,8 +158,9 @@ const agentName = agent => agentKind(agent).name;
 export function agentNamedTask(tab, title) {
   const session = sessionOf(tab);
   const name = shortName(title);
-  if (!session || !name || !namedByTask(tab) || taskOf(tab, session)?.name === name) return;
-  setTaskName(tab, { session, name });
+  if (!session || !name || !namedByTask(tab)) return;
+  if (taskOf(tab, session)?.name !== name) setTaskName(tab, { session, name });
+  endWaits(key(tab, session), name);
 }
 
 // The agent's name for the topic replaces the one before, unless a newer prompt was sent since or someone named it.
