@@ -41,7 +41,7 @@
 :root[data-sidebar-mark="row"] .side-list .sl-pane .worker-tree .sub-row { --in: calc(var(--edge) + var(--child-icon-in) + 6px); }
 :root[data-sidebar-mark="row"] .side-list .sg-group :is(.sg-head, .sg-row) { --in: 6px; }
 :root[data-sidebar-mark="row"] .side-list :is(.tab-row:is(.focused, :hover), .ws-row:is(.active, :hover), .sub-row:hover, .sg-head:hover) { position: relative; overflow: visible; background: none; }
-:root[data-sidebar-mark="row"] .side-list :is(.tab-row:is(.focused, :hover), .ws-row:hover, .sub-row:hover, .sg-head:hover, .ws-item:not(:has(.tab-row.focused)) > .ws-row.active)::after {
+:root[data-sidebar-mark="row"] .side-list :is(.tab-row:is(.focused, :hover:not(.closed-row)), .ws-row:hover, .sub-row:hover, .sg-head:hover, .ws-item:not(:has(.tab-row.focused)) > .ws-row.active)::after {
   content: ""; position: absolute; inset: 0 calc(-1 * var(--side-right)) 0 calc(-1 * var(--in)); z-index: -1; background: var(--hover);
 }
 :root[data-sidebar-mark="row"] .side-list :is(.tab-row.focused, .ws-item:not(:has(.tab-row.focused)) > .ws-row.active)::after { box-shadow: inset 2px 0 0 var(--accent); }

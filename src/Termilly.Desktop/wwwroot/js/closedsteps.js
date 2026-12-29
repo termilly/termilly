@@ -1,14 +1,14 @@
 // @ts-check
-// The steps under an agent in Recently closed Agents (research/mockups/closed-agents-threads, B): its arrow shows what it
-// was split from, the user's prompts in short (js/promptlines.js), its commits, the agents it started, each with an arrow
-// of its own, and how it ended. The host reads them from the agent's own files, only once an arrow is opened.
+// The steps under an agent in Recently closed Agents (research/mockups/closed-agents-threads, B): a click on its row shows
+// what it was split from, the user's prompts in short (js/promptlines.js), its commits, the agents it started, each opened
+// the same way, how it ended, and Reopen. The host reads them from the agent's own files, only once a row is opened.
 // js/sidebargrouprows.js draws them with the row.
 
 import { state, emit, EVENTS, DEFAULT_TAB_TITLE } from './store.js';
 import { request } from './host.js';
 import { PAGE } from './protocol.js';
 import { CONVERSATION_STEP } from './constants.js';
-import { escapeHtml, formatTime, formatWhen, badgeHtml, ICONS, BADGE_SIZE } from './ui.js';
+import { escapeHtml, formatTime, formatWhen, badgeHtml, BADGE_SIZE } from './ui.js';
 import { savedAgentSession } from './agentsession.js';
 import { missingHere, onServer } from './closedchats.js';
 import { closedTerminal, closedTerminals } from './closedterminals.js';
@@ -19,11 +19,14 @@ import { ENDED, keptTerminals } from './closedorigin.js';
 /** @typedef {import('./searchresults.js').HistoryEntry} HistoryEntry */
 /** @typedef {{ kind: string, text: string, at: number | null }} Step */
 
-/** A row's arrow, and whose it is: the entry's id, after those of the agents it's listed under. */
+/** What a click on a row folds, and whose it is: the entry's id, after those of the agents it's listed under. */
 export const STEPS_FOLD = 'data-closed-steps';
 const UNDER = '>';
-/** A closed terminal's row, which a click opens again: in the group's list and under the agent that started it. */
+/** A closed terminal's row: in the group's list and under the agent that started it. */
 export const CLOSED_ROW = 'data-group-closed';
+/** Opens a closed terminal again: the last line under its row. */
+export const REOPEN = 'data-group-reopen';
+export const REOPEN_LABEL = 'Reopen';
 /** An agent lists this many of its steps, the newest. */
 export const MOST_STEPS = 20;
 
@@ -35,19 +38,18 @@ const CLOSED = 'closed';
 const END_TEXT = Object.freeze({ [ENDED.merged]: 'Merged', [ENDED.reported]: 'Reported to its parent', [ENDED.unchanged]: 'Closed with no changes', [CLOSED]: 'Closed' });
 const STOPPED_TEXT = 'You stopped it';
 
-/** The rows whose steps show, by their arrows. @type {Set<string>} */
+/** The rows whose steps show. @type {Set<string>} */
 const open = new Set();
 /** What the host answered, by entry: null when the conversation isn't on this computer. @type {Map<string, { steps: Step[], total: number } | null>} */
 const read = new Map();
 
-/** @param {HistoryEntry} entry @param {string} [row] its arrow, under another agent */
+/** @param {HistoryEntry} entry @param {string} [row] its own, under another agent */
 export const stepsShown = (entry, row = entry.id) => open.has(row);
 
-/** @param {HistoryEntry} entry @param {string} [row] */
-export const stepsFoldHtml = (entry, row = entry.id) =>
-  `<span class="ws-chev win-fold" ${STEPS_FOLD}="${escapeHtml(row)}" role="button" aria-expanded="${open.has(row)}" title="${open.has(row) ? 'Hide' : 'Show'} its steps">${ICONS.rowChevron}</span>`;
+/** What a row's button carries, for its click and for screen readers. @param {HistoryEntry} entry @param {string} [row] */
+export const stepsFoldAttributes = (entry, row = entry.id) => `${STEPS_FOLD}="${escapeHtml(row)}" aria-expanded="${open.has(row)}"`;
 
-/** Shows a row's steps, or hides them; false when its entry is gone. @param {string} row its arrow */
+/** Shows a row's steps, or hides them; false when its entry is gone. @param {string} row */
 export function foldSteps(row) {
   const entry = closedTerminal(row.slice(row.lastIndexOf(UNDER) + 1));
   if (!entry) return false;
@@ -94,11 +96,11 @@ function startedFrom(entry) {
   return terminals.length ? closedTerminals().filter(e => e.id !== entry.id && e.startedBy && terminals.includes(e.startedBy.id) && isAgentEntry(e)) : [];
 }
 
-/** An agent it started: a click opens it again, its arrow shows its own steps. @param {HistoryEntry} entry @param {string} row @returns {string} */
+/** An agent it started: a click shows its own steps. @param {HistoryEntry} entry @param {string} row @returns {string} */
 function memberHtml(entry, row) {
   const name = entry.customName ?? entry.name ?? DEFAULT_TAB_TITLE;
-  return `<button class="closed-step member${open.has(row) ? ' open' : ''}" ${CLOSED_ROW}="${escapeHtml(entry.id)}">${badgeHtml(state.profiles.find(p => p.id === entry.profile) ?? null, BADGE_SIZE.tiny)}`
-    + `<span class="closed-step-text" title="${escapeHtml(name)}">${escapeHtml(name)}</span>${stepsFoldHtml(entry, row)}${timeHtml(entry.startedAt ?? null)}</button>${stepsHtml(entry, row)}`;
+  return `<button class="closed-step member${open.has(row) ? ' open' : ''}" ${CLOSED_ROW}="${escapeHtml(entry.id)}" ${stepsFoldAttributes(entry, row)}>${badgeHtml(state.profiles.find(p => p.id === entry.profile) ?? null, BADGE_SIZE.tiny)}`
+    + `<span class="closed-step-text" title="${escapeHtml(name)}">${escapeHtml(name)}</span>${timeHtml(entry.startedAt ?? null)}</button>${stepsHtml(entry, row)}`;
 }
 
 /** What the host read of an entry, and what came before that. @param {HistoryEntry} entry @returns {{ note: string, steps: Step[] }} */
@@ -119,12 +121,13 @@ function middleHtml(entry, row) {
   return (note ? noteHtml(note) : '') + all.sort((a, b) => (a.at === b.at ? 0 : a.at < b.at ? -1 : 1)).map(({ html }) => html).join('');
 }
 
-/** An entry's steps, for under its row; empty while they're hidden. @param {HistoryEntry} entry @param {string} [row] its arrow, under the agent that started it @returns {string} */
+/** An entry's steps, for under its row; empty while they're hidden. @param {HistoryEntry} entry @param {string} [row] its own, under the agent that started it @returns {string} */
 export function stepsHtml(entry, row = entry.id) {
   if (!open.has(row)) return '';
   const ended = entry.ended && Object.hasOwn(END_TEXT, entry.ended) ? entry.ended : CLOSED;
   // Under the agent that started it, that needs no saying.
   const from = entry.startedBy && row === entry.id ? stepHtml({ kind: FROM, text: `Split from ${entry.startedBy.name}` }) : '';
   return `<div class="closed-steps">${from}${middleHtml(entry, row)}`
-    + `${stepHtml({ kind: END, text: END_TEXT[ended], at: entry.closedAt, dot: ended })}</div>`;
+    + `${stepHtml({ kind: END, text: END_TEXT[ended], at: entry.closedAt, dot: ended })}`
+    + `<button class="closed-step reopen" ${REOPEN}="${escapeHtml(entry.id)}"><span class="closed-step-text">${REOPEN_LABEL}</span></button></div>`;
 }
