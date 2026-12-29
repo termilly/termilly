@@ -75,6 +75,10 @@ test('without merges, a branch of one commit merged with --no-ff is one straight
   assert.deepEqual(graphRows(listed).map(r => r.lane), [0, 0, 0]);
 });
 
+test('without merges, a commit listed under its merge (clocks that differ) keeps its line', () => {
+  assert.deepEqual(withoutMerges([{ hash: 'm', parents: ['a', 'b'] }, { hash: 'c', parents: ['m'] }, { hash: 'b', parents: [] }, { hash: 'a', parents: [] }])[0], { hash: 'c', parents: ['a', 'b'] });
+});
+
 test('without merges, parents not loaded yet keep their lines', () => {
   assert.deepEqual(withoutMerges([{ hash: 'c', parents: ['m'] }, { hash: 'm', parents: ['far', 'side'] }]), [{ hash: 'c', parents: ['far', 'side'] }]);
 });

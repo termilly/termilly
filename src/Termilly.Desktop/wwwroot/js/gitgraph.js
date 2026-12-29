@@ -76,13 +76,24 @@ export function withoutMerges(commits) {
   const placeOf = new Map(commits.map((c, at) => [c.hash, at]));
   /** @type {Map<string, string[]>} */
   const shownParents = new Map();
-  // Oldest first: a merge's own parents are known by the time a commit after it asks.
-  for (const { hash, parents } of commits.toReversed()) {
-    const through = (parents ?? []).flatMap(p => {
-      const at = placeOf.get(p);
-      return at !== undefined && isMerge(commits[at]) ? shownParents.get(p) ?? [] : [p];
-    });
-    shownParents.set(hash, withoutAncestors([...new Set(through)], shownParents, placeOf));
+  /** @param {string} hash whether it's a merge that's loaded */
+  const isHidden = hash => {
+    const at = placeOf.get(hash);
+    return at !== undefined && isMerge(commits[at]);
+  };
+  // Oldest first, and a merge before what follows it: clocks that differ can put a commit under its own parent.
+  const waiting = commits.slice();
+  for (let commit = waiting.at(-1); commit; commit = waiting.at(-1)) {
+    const parents = commit.parents ?? [];
+    const first = shownParents.has(commit.hash) ? [] : parents.filter(p => isHidden(p) && !shownParents.has(p));
+    if (first.length) {
+      waiting.push(...first.map(p => commits[/** @type {number} */ (placeOf.get(p))]));
+      continue;
+    }
+    waiting.pop();
+    if (shownParents.has(commit.hash)) continue;
+    const through = parents.flatMap(p => (isHidden(p) ? shownParents.get(p) ?? [] : [p]));
+    shownParents.set(commit.hash, withoutAncestors([...new Set(through)], shownParents, placeOf));
   }
   return commits.filter(c => !isMerge(c)).map(({ hash }) => ({ hash, parents: shownParents.get(hash) ?? [] }));
 }
