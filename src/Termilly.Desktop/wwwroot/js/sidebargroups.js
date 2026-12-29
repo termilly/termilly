@@ -5,7 +5,7 @@
 // with the sidebar. Rules: js/sidebargrouprules.js; rows: js/sidebargrouprows.js.
 
 import { state, persist, emit, getSetting, EVENTS } from './store.js';
-import { escapeHtml, ICONS } from './ui.js';
+import { escapeHtml, ICONS, BADGE_SIZE } from './ui.js';
 import { SEPARATOR, showMenu, showStayingMenu } from './popups.js';
 import { targetOf } from './dom.js';
 import { focusTab } from './panes.js';
@@ -17,12 +17,14 @@ import { reopen, openPalette, PALETTE_VIEW } from './palette.js';
 import { closedTerminal, closedTerminalUsed } from './closedterminals.js';
 import { watchQuestions } from './questions.js';
 import { rowsOf, GO } from './sidebargrouprows.js';
+import { agentFamilies, agentFamilyHtml } from './sidebargroupfamilies.js';
 import { byWorkspaceHtml, PLACE_HEAD } from './sidebargroupplaces.js';
 import { windowCount, windowRowsHtml, windowMenuItems } from './sidebarwindows.js';
 import { GROUP, GROUP_TITLE, cleanedGroups, withShown, withFolded, withMoved, withAllFolded, allFolded, withByWorkspace, withAllByWorkspace, allByWorkspace, groupsToDraw } from './sidebargrouprules.js';
 
 /** @typedef {import('./sidebargrouprules.js').SidebarGroups} SidebarGroups */
 /** @typedef {import('./sidebargrouprows.js').GroupRow} GroupRow */
+/** @typedef {import('./sidebargroupfamilies.js').Nested} Nested */
 
 /** A group lists this many rows; its heading counts them all. Recently closed Agents lists as many as Settings says. */
 const MAX_ROWS = 5;
@@ -67,15 +69,26 @@ export function moveGroup(id, beforeId) {
   if (next !== now) setGroups(next);
 }
 
-/** @param {GroupRow} r @param {{ name: string, what: string }} text */
-const rowHtml = (r, { name, what }) => `<button class="tab-row sg-row" ${r.go}="${escapeHtml(r.id)}"${r.more ? ` ${r.more}` : ''}>${r.icon}<span class="name">${escapeHtml(name)}</span>`
-  + `<span class="sg-what">${escapeHtml(what)}</span>${r.end ?? ''}</button>`;
+/** @param {GroupRow} r @param {{ name: string, what: string }} text @param {Nested} [nested] */
+const rowHtml = (r, { name, what }, nested) => `<button class="tab-row sg-row${nested?.child ? ' worker-row' : ''}" ${r.go}="${escapeHtml(r.id)}"${r.more ? ` ${r.more}` : ''}>${r.icon}<span class="name">${escapeHtml(name)}</span>`
+  + `<span class="sg-what">${escapeHtml(what)}</span>${nested?.fold ? `<span class="chips">${nested.fold}${r.end ?? ''}</span>` : r.end ?? ''}</button>`;
 
-/** A row that says its workspace. @param {GroupRow} r */
-const placedRowHtml = r => rowHtml(r, { name: r.name, what: r.what ?? '' });
+/** A row that says its workspace. @param {GroupRow} r @param {Nested} [nested] */
+const placedRowHtml = (r, nested) => rowHtml(r, { name: r.name, what: r.what ?? '' }, nested);
 
-/** A row under its workspace's name; one in no workspace says what it did. @param {GroupRow} r */
-const underPlaceHtml = r => (r.place ? rowHtml(r, { name: r.under ?? r.name, what: '' }) : placedRowHtml(r));
+/** A row under its workspace's name; one in no workspace says what it did. @param {GroupRow} r @param {Nested} [nested] */
+const underPlaceHtml = (r, nested) => (r.place ? rowHtml(r, { name: r.under ?? r.name, what: '' }, nested) : placedRowHtml(r, nested));
+
+/**
+ * A group's rows, under their workspaces' names or each with its own; Agents has what an agent started under it.
+ * @param {string} id @param {GroupRow[]} rows @param {boolean} byWorkspace @param {string} childBadge
+ */
+function listedHtml(id, rows, byWorkspace, childBadge) {
+  const draw = byWorkspace ? underPlaceHtml : placedRowHtml;
+  const all = /** @type {<T extends { place?: GroupRow['place'] }>(items: T[], html: (item: T) => string) => string} */ (
+    (items, html) => (byWorkspace ? byWorkspaceHtml(items, html) : items.map(html).join('')));
+  return id === GROUP.agents ? all(agentFamilies(rows), family => agentFamilyHtml(family, rows, childBadge, draw)) : all(rows, row => draw(row));
+}
 
 /** How many a group has. @param {string} id */
 const countOf = id => (id === GROUP.windows ? windowCount() : rowsOf(id).length);
@@ -83,8 +96,9 @@ const countOf = id => (id === GROUP.windows ? windowCount() : rowsOf(id).length)
 /**
  * The groups that show, for the end of the list.
  * @param {boolean} [covered] a page covers the workspace, so none of the windows listed is where the user is
+ * @param {string} [childBadge] the badge's size of what an agent started, as in the workspaces over it
  */
-export function groupsHtml(covered = false) {
+export function groupsHtml(covered = false, childBadge = BADGE_SIZE.tiny) {
   const now = groups();
   /** @type {Map<string, GroupRow[]>} */
   const rows = new Map(now.shown.filter(id => id !== GROUP.windows).map(id => [id, rowsOf(id)]));
@@ -92,7 +106,7 @@ export function groupsHtml(covered = false) {
     const byWorkspace = now.byWorkspace.includes(id);
     if (id === GROUP.windows) return windowRowsHtml(covered, byWorkspace);
     const listed = /** @type {GroupRow[]} */ (rows.get(id)).slice(0, rowsShown(id));
-    return (byWorkspace ? byWorkspaceHtml(listed, underPlaceHtml) : listed.map(placedRowHtml).join('')) + showAllHtml(id, count);
+    return listedHtml(id, listed, byWorkspace, childBadge) + showAllHtml(id, count);
   };
   return groupsToDraw(now, id => rows.get(id)?.length ?? countOf(id)).map(g => `<div class="sg-group" ${GROUP_ATTRIBUTE}="${g.id}">`
     + `<button class="sg-head${g.open ? ' open' : ''}" ${FOLD}="${g.id}" aria-expanded="${g.open}" draggable="true"><span class="ws-chev">${ICONS.rowChevron}</span><span>${GROUP_TITLE[g.id]}</span><i>${g.count}</i></button>`

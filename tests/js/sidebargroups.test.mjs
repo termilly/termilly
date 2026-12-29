@@ -170,6 +170,54 @@ test('by workspace, a group\'s rows stand under their workspace\'s name and no l
   assert.deepEqual(byWorkspace(GROUP.agents), ['[acme-api]', 'asks', 'works']);
 });
 
+/** What Agents lists: a row's name, with > for one under the agent that started it, and its workspace when it says it. */
+const nestedAgents = (/** @type {string[]} */ by = []) => {
+  state.sidebar.groups = { shown: [GROUP.agents], folded: [], hideEmpty: true, order: [], byWorkspace: by };
+  return [...groupsHtml().matchAll(/class="tab-row sg-row( worker-row)?"[^>]*>[^]*?<span class="name">([^<]*)<\/span><span class="sg-what">([^<]*)</g)]
+    .map(([, child, name, what]) => `${child ? '> ' : ''}${name}${what && ` / ${what}`}`);
+};
+/** The workspace with these terminals too. @param {string[]} ids */
+const withLeaves = ids => ids.forEach(id => { state.workspaces[0].root = /** @type {any} */ ({ kind: 'split', dir: 'row', ratio: 0.5, a: state.workspaces[0].root, b: leaf(id) }); });
+
+test('Agents lists what an agent started under it, as its workspace does, by workspace too', () => {
+  agent('copy', AGENT_STATE.done).startedFrom = { parent: 'asks' };
+  terminal('dev').openedBy = 'asks';
+  agent('deep', AGENT_STATE.done).openedBy = 'dev';
+  withLeaves(['copy', 'dev', 'deep']);
+  assert.deepEqual(nestedAgents(), ['asks / acme-api', '> copy', '> deep', 'works / acme-api'], 'through a shell between them too');
+  assert.deepEqual(nestedAgents([GROUP.agents]), ['asks', '> copy', '> deep', 'works']);
+  assert.match(groupsHtml(), /<span>Agents<\/span><i>4<\/i>/, 'the heading counts them all');
+});
+
+test('an agent whose starter is in another workspace, or is a shell, stands on its own in Agents', () => {
+  agent('moved', AGENT_STATE.done).openedBy = 'asks';
+  state.tabs.get('moved').wsId = 'w2';
+  state.workspaces.push(/** @type {any} */ ({ id: 'w2', name: 'site', color: '#fff', cwd: null, root: leaf('moved') }));
+  /** @type {any} */ (state.tabs.get('works')).openedBy = 'shell';
+  assert.deepEqual(nestedAgents(), ['asks / acme-api', 'works / acme-api', 'moved / site']);
+});
+
+test('in Focus, what an agent in a window of its own started stands on its own in Agents, as in the workspace', () => {
+  agent('copy', AGENT_STATE.done).startedFrom = { parent: 'asks' };
+  withLeaves(['copy']);
+  /** @type {any} */ (state.tabs.get('asks')).detached = true;
+  assert.deepEqual(nestedAgents(), ['asks / acme-api', '> copy', 'works / acme-api'], 'in Tiles it stays under it');
+  /** @type {any} */ (state.workspaces[0]).view = 'focus';
+  assert.deepEqual(nestedAgents(), ['asks / acme-api', 'works / acme-api', 'copy / acme-api']);
+});
+
+test('the arrow on an agent\'s row in Agents says how many are folded away, and the other groups list no families', () => {
+  agent('copy', AGENT_STATE.done).startedFrom = { parent: 'asks' };
+  withLeaves(['copy']);
+  nestedAgents();
+  assert.match(groupsHtml(), /data-group-tab="asks"[^]*?data-worker-fold="asks" role="button" aria-expanded="true"/);
+  /** @type {any} */ (state.tabs.get('asks')).workersFolded = true;
+  assert.deepEqual(nestedAgents(), ['asks / acme-api', 'works / acme-api']);
+  assert.match(groupsHtml(), /data-worker-fold="asks" role="button" aria-expanded="false"[^>]*><span>1<\/span>/);
+  state.sidebar.groups = { shown: [GROUP.waiting], folded: [], hideEmpty: true, order: [] };
+  assert.doesNotMatch(groupsHtml(), /worker-/);
+});
+
 test('Not committed by workspace names the branch, as its workspace is over it', () => {
   hear(JSON.stringify({ type: HOST.gitStatus, states: [{ folder: 'W:/acme', state: { root: 'W:/acme', branch: 'main', changed: 2 } }] }));
   assert.deepEqual(byWorkspace(GROUP.changes), ['[acme-api]', 'main']);

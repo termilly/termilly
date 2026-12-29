@@ -211,3 +211,11 @@ test('with one workspace shown the arrow that folds is at a row’s end, a termi
   assert.match(slider, /\n\.sl-pane \.tab-row\.run-row \.run-chev \{[^}]*transform: none;/, 'only the drawing turns, over css/teams.css');
   assert.match(mark, /\.side-list \.sl-pane \.tab-tree \.tab-row \{ --in: 6px; \}/, 'the full row mark starts at the sidebar’s edge');
 });
+
+test('an agent another one started is as far in from it in Agents as in its workspace, with the same logo, gap and arrow', async () => {
+  const css = (await readFile(new URL(`${root}css/sidebarslider.css`, import.meta.url), 'utf8')).replace(/\r/g, '');
+  assert.match(css, /\.sg-group \.tab-row\.sg-row \{ padding: [^;]* 28px; \}/);
+  assert.match(css, /\.sg-group \.tab-row\.worker-row \{ padding-left: 50px; \}/, 'the workspace’s 22px more');
+  assert.match(css, /\.sg-group \.worker-row > \.badge \{ width: 14px; margin-right: -2px; \}/);
+  assert.match(css, /\.sl-sliders ~ \.sg-group \.tab-row :is\(\.worker-fold\[aria-expanded="true"\], \.worker-fold svg\),[^{]*\{ position: absolute;/);
+});

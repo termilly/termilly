@@ -17,6 +17,8 @@ body[data-panels="joined"]:not([data-layout="minimal"]) .side-list > .sg-group {
 .side-list > .sg-group.drop-after::after { content: ""; display: block; margin-top: calc(-1 * var(--hairline)); border-top: var(--hairline) solid var(--accent); }
 .sg-head i { margin-left: auto; color: var(--faint); font-style: normal; font-variant-numeric: tabular-nums; }
 .tab-row.sg-row { padding-left: 25px; }
+/* What an agent started, under it in Agents: its icon starts under the first letter of its name, as in a workspace. */
+.tab-row.sg-row.worker-row { padding-left: 50px; }
 /* A workspace's name over its rows, in a group that's grouped by workspace (js/sidebargroupplaces.js). */
 .sg-place { overflow: hidden; padding: 6px var(--row-end) 2px 25px; color: var(--muted); font-size: var(--detail-size); line-height: 16px; white-space: nowrap; text-overflow: ellipsis; }
 /* Recently closed Agents: nothing runs there, so their icons have no colour. */
