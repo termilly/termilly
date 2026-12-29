@@ -15,7 +15,7 @@ import { runNow } from './schedules.js';
 import { GIT_TAB } from './gitwindowstate.js';
 import { reopen, openPalette, PALETTE_VIEW } from './palette.js';
 import { closedTerminal, closedTerminalUsed } from './closedterminals.js';
-import { foldSteps, STEPS_FOLD } from './closedsteps.js';
+import { foldSteps, STEPS_FOLD, REOPEN, REOPEN_LABEL } from './closedsteps.js';
 import { watchQuestions } from './questions.js';
 import { rowsOf, GO } from './sidebargrouprows.js';
 import { agentFamilies, agentFamilyHtml } from './sidebargroupfamilies.js';
@@ -71,7 +71,7 @@ export function moveGroup(id, beforeId) {
 }
 
 /** @param {GroupRow} r @param {{ name: string, what: string }} text @param {Nested} [nested] */
-const rowHtml = (r, { name, what }, nested) => `<button class="tab-row sg-row${nested?.child ? ' worker-row' : ''}${r.steps ? ` closed-row${r.steps.open ? ' open' : ''}` : ''}" ${r.go}="${escapeHtml(r.id)}"${r.more ? ` ${r.more}` : ''}>${r.steps?.fold ?? ''}${r.icon}<span class="name">${escapeHtml(name)}</span>`
+const rowHtml = (r, { name, what }, nested) => `<button class="tab-row sg-row${nested?.child ? ' worker-row' : ''}${r.steps ? ` closed-row${r.steps.open ? ' open' : ''}` : ''}" ${r.go}="${escapeHtml(r.id)}"${r.more ? ` ${r.more}` : ''}>${r.icon}<span class="name">${escapeHtml(name)}</span>`
   + `<span class="sg-what">${escapeHtml(what)}</span>${nested?.fold ? `<span class="chips">${nested.fold}${r.end ?? ''}</span>` : r.end ?? ''}</button>${r.steps?.html ?? ''}`;
 
 /** A row that says its workspace. @param {GroupRow} r @param {Nested} [nested] */
@@ -160,10 +160,10 @@ function openClosed(id) {
  */
 export function onGroupClick(e) {
   const target = targetOf(e);
-  const fold = valueOf(target, FOLD), tab = valueOf(target, GO.tab), question = valueOf(target, GO.question), schedule = valueOf(target, GO.schedule), repo = valueOf(target, GO.repo), closed = valueOf(target, GO.closed);
-  const steps = valueOf(target, STEPS_FOLD);
+  const fold = valueOf(target, FOLD), tab = valueOf(target, GO.tab), question = valueOf(target, GO.question), schedule = valueOf(target, GO.schedule), repo = valueOf(target, GO.repo);
+  const steps = valueOf(target, STEPS_FOLD), closed = valueOf(target, REOPEN);
   if (fold) setGroups(withFolded(groups(), fold));
-  else if (steps && foldSteps(steps)) return true;
+  else if (steps) foldSteps(steps);
   else if (tab) {
     focusTab(state.tabs.get(tab));
     flashPickedTab(state.tabs.get(tab));
@@ -185,15 +185,23 @@ export function onGroupClick(e) {
 export const scheduleMenuItems = id => [{ label: 'Run now', icon: ICONS.play, action: () => runNow(id) }];
 
 /**
- * A right-click in a group: on its heading or a workspace's name in it the group's menu, on a Coming up row its own; true when it was one.
+ * A closed agent's menu, on its row.
+ * @param {string} id its entry's
+ * @returns {import('./popups.js').MenuEntry[]}
+ */
+export const closedMenuItems = id => [{ label: REOPEN_LABEL, icon: ICONS.history, action: () => openClosed(id) }];
+
+/**
+ * A right-click in a group: on its heading or a workspace's name in it the group's menu, on a Coming up row or a closed agent its own; true when it was one.
  * @param {MouseEvent} e
  */
 export function onGroupMenu(e) {
   const target = targetOf(e), at = { x: e.clientX, y: e.clientY };
-  const schedule = valueOf(target, GO.schedule), window = windowMenuItems(e);
+  const schedule = valueOf(target, GO.schedule), closed = valueOf(target, GO.closed), window = windowMenuItems(e);
   const heading = valueOf(target, FOLD) ?? (target.closest(`[${PLACE_HEAD}]`) && valueOf(target, GROUP_ATTRIBUTE));
   if (heading) showStayingMenu(() => headingMenuItems(heading), at);
   else if (schedule) showMenu(scheduleMenuItems(schedule), at);
+  else if (closed) showMenu(closedMenuItems(closed), at);
   else if (window) showMenu(window, at);
   else return false;
   return true;

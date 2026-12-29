@@ -23,12 +23,18 @@ body[data-panels="joined"]:not([data-layout="minimal"]) .side-list > .sg-group {
 .sg-place { overflow: hidden; padding: 6px var(--row-end) 2px 25px; color: var(--muted); font-size: var(--detail-size); line-height: 16px; white-space: nowrap; text-overflow: ellipsis; }
 /* Recently closed Agents: nothing runs there, so their icons have no colour. */
 :is(.sg-row, .closed-step)[data-group-closed] > .badge { opacity: 0.6; filter: grayscale(1); }
-/* A closed agent's steps, under its row (js/closedsteps.js): a line under the middle of its icon, a dot on it for each, words under its name. */
-.closed-steps { --step-line: 33px; --step-text: 50px; --step-in: 17px; }
+/* A click on a closed agent's row folds its steps: only its colour says so. */
+.tab-row.closed-row:hover, .closed-step.member:hover { background: none; color: var(--text); }
+.closed-step:is(.member, .reopen) { width: 100%; text-align: left; transition: color 0.12s; }
+/* Its steps, under its row (js/closedsteps.js), as far in as a child terminal's row above: the line where the middle of
+   its icon would be, a dot on it for each, words where its name starts. */
+.closed-steps { --step-line: 56px; --step-text: 68px; --step-in: 18px; }
 .closed-step { position: relative; display: flex; gap: 8px; align-items: center; height: 22px; padding: 0 var(--row-end) 0 var(--step-text); color: var(--muted); font-size: var(--detail-size); }
 .closed-step::before { content: ""; position: absolute; top: 0; bottom: 0; left: var(--step-line); border-left: var(--hairline) solid var(--border-strong); }
 .closed-step:first-child::before { top: 50%; }
-.closed-step:last-child::before { bottom: 50%; }
+.closed-step.end::before { bottom: 50%; }
+.closed-step.reopen::before { content: none; }
+.closed-step.reopen:hover { color: var(--text); }
 .closed-step.prompt { color: var(--text-name); }
 .closed-step-text { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .closed-step.note > .closed-step-text::first-letter { text-transform: uppercase; }
@@ -38,12 +44,8 @@ body[data-panels="joined"]:not([data-layout="minimal"]) .side-list > .sg-group {
 .closed-step-dot.reported { border-color: var(--accent); background: var(--accent); }
 .closed-step-dot.stopped { border-color: var(--danger); border-radius: 1px; background: var(--danger); }
 /* An agent it started: its icon on the line, its own steps further in, and the line of the one over it going on beside them. */
-.closed-step.member { width: 100%; color: var(--text-name); text-align: left; }
-.closed-step.member:hover { background: var(--hover); color: var(--text); }
+.closed-step.member { color: var(--text-name); }
 .closed-step.member > .badge { position: absolute; left: calc(var(--step-line) - 7px); width: 14px; background: var(--surface); }
-.closed-step.member > .closed-step-text { flex: 0 1 auto; }
-.closed-step.member > .win-fold.ws-chev { position: static; flex: none; margin-right: auto; }
-.closed-step.member.open > .win-fold { transform: rotate(90deg); }
 .closed-steps .closed-steps { position: relative; margin-left: var(--step-in); }
 .closed-steps .closed-steps::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc(var(--step-line) - var(--step-in)); border-left: var(--hairline) solid var(--border-strong); }
 /* Recently closed Agents' Show all: quieter than the rows above it. */
@@ -56,12 +58,12 @@ body[data-panels="joined"]:not([data-layout="minimal"]) .side-list > .sg-group {
 .sg-icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
 /* Windows (js/sidebarwindows.js): a window's arrow left of its icon, as a terminal's with something under it; what's in a
    workspace under it, with that workspace on a line of its own or after the name. */
-:is(.win-root, .closed-row) { position: relative; }
+.win-root { position: relative; }
 .win-root.shut :is(.name, .sg-icon) { color: var(--faint); }
 .win-fold.ws-chev { position: absolute; top: 0; bottom: 0; left: 7px; height: auto; color: var(--muted); }
 .win-fold:hover { color: var(--text); }
 .win-fold.ws-chev svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.2; }
-:is(.win-root, .closed-row).open .win-fold { transform: rotate(90deg); }
+.win-root.open .win-fold { transform: rotate(90deg); }
 .tab-row.win-kid { padding-left: 48px; }
 .win-text { display: grid; flex: 1 1 0; min-width: 0; line-height: 16px; }
 .win-text > .name { overflow: hidden; text-overflow: ellipsis; }
