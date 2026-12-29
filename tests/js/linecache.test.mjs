@@ -40,15 +40,15 @@ test('a line that stays the same isn\'t made again, also Reads folded into one',
 });
 
 test('whatever changes between two draws, the kept lines draw as anew', () => {
-  const none = { paths: () => [], plainClick: false };
-  const paths = { paths: line => (line.text === 'a.cs' ? [{ start: 0, end: 4, text: 'a.cs' }] : []), plainClick: false };
+  const none = { paths: () => [] };
+  const paths = { paths: line => (line.text === 'a.cs' ? [{ start: 0, end: 4, text: 'a.cs' }] : []) };
   const how = { amount: 'detailed', style: 'margin', live: true };
   const withMore = [...session, tool('t6', 'Read', 'c.cs'), prompt('p3', 'more')];
   const changed = session.map(line => (line.key === 't5' ? { ...line, done: true, failed: true, detail: 'exit 1' } : line));
   const toggled = new Map();
   /** @type {[any[], any, any, (() => void)?][]} */
   const draws = [
-    [session, none, how], [session, paths, how], [session, { ...paths, plainClick: true }, how],
+    [session, none, how], [session, paths, how], [session, { ...paths, paths: () => [] }, how],
     [session, paths, { ...how, live: false }], [changed, paths, how], [withMore, paths, how], [withMore.slice(1), paths, how],
     [session, paths, { ...how, toggled }, () => toggled.set('step:t3', false)],
     [session, paths, { ...how, toggled }, () => toggled.set('step:t3', true).set('output:t3', true)],
@@ -68,7 +68,7 @@ test('a time follows the computer\'s time zone when it changes, also to one with
   const was = process.env.TZ;
   const cache = lineCache();
   const at = month => [{ ...prompt('z', 'hi'), at: Date.UTC(2026, month, 15, 12) }];
-  const none = { paths: () => [], plainClick: false };
+  const none = { paths: () => [] };
   const shown = lines => /data-time="(\d+)/.exec(join(linesParts(lines, none, {}, cache)))?.[1];
   try {
     process.env.TZ = 'America/New_York';

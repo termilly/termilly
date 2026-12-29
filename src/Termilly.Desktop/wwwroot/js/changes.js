@@ -124,16 +124,22 @@ export const realPaths = (tab, text) => realPathsBy(t => resolvePath(tab, t), te
  * The paths in a line that lead somewhere real, as a resolver says.
  * @param {(text: string) => Promise<import('./protocol.js').Host_changesResolved>} resolve
  * @param {string} text
+ * @param {FoundLink[]} [named] candidates found another way: they come before what the patterns find in the same place
  */
-export async function realPathsBy(resolve, text) {
+export async function realPathsBy(resolve, text, named = []) {
   /** @param {FoundLink[]} candidates the ones that lead somewhere, with what they lead to */
   const real = async candidates => (await Promise.all(candidates.map(async c => ({ c, reply: await resolve(c.text) }))))
     .filter(r => r.reply.path);
   // A path with spaces first (the usual patterns stop at a space); where it isn't real, the shorter path in it may be.
-  const spaced = await real(findSpacedPaths(text));
-  const plain = (await real(findLinks(text))).filter(r => !spaced.some(s => r.c.start < s.c.end && r.c.end > s.c.start));
-  return [...spaced, ...plain].map(({ c, reply }) => ({ ...c, path: reply.path, folder: !!reply.folder, title: `${reply.folder ? 'Ctrl+click to open the folder'
-    : WEB_PAGE.test(/** @type {string} */ (reply.path)) ? 'Ctrl+click to open it in your browser' : 'Ctrl+click to open it in the File Explorer'}\n${COPY_HINT}` }));
+  let found = await real(named);
+  for (const candidates of [findSpacedPaths(text), findLinks(text)]) {
+    const more = await real(candidates);
+    found = [...found, ...more.filter(r => !found.some(f => r.c.start < f.c.end && r.c.end > f.c.start))];
+  }
+  return found.map(({ c, reply }) => {
+    const does = reply.folder ? 'open the folder' : WEB_PAGE.test(/** @type {string} */ (reply.path)) ? 'open it in your browser' : 'open it in the File Explorer';
+    return { ...c, path: reply.path, folder: !!reply.folder, does, title: `Ctrl+click to ${does}\n${COPY_HINT}` };
+  });
 }
 
 /** How a change from under a minute ago is dated. */

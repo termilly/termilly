@@ -15,6 +15,8 @@ const FOUND = {
   'docs/plan.md': { path: 'D:\\shop\\docs\\plan.md' },
   'docs/plan.md:12': { path: 'D:\\shop\\docs\\plan.md', line: 12 },
   'src/total.ts': { path: 'D:\\shop\\src\\total.ts' },
+  'README.md': { path: 'D:\\shop\\README.md' },
+  'docs/my plan.md': { path: 'D:\\shop\\docs\\my plan.md' },
   'docs/old.md': { path: 'D:\\shop\\docs\\old.md', folder: true },
 };
 /** @type {any} */ (globalThis.window).external = {
@@ -29,7 +31,7 @@ const FOUND = {
 const js = '../../src/Termilly.Desktop/wwwroot/js/';
 const { state, on, EVENTS } = await import(`${js}store.js`);
 const { lineLinks, clickLink } = await import(`${js}compactlinks.js`);
-const { linkedHtml } = await import(`${js}compactlines.js`);
+const { wordsHtml } = await import(`${js}chatlinktext.js`);
 
 /** @type {any[]} */
 let opened = [];
@@ -53,7 +55,7 @@ async function drawn(text) {
   const line = /** @type {any} */ ({ key: 'k', kind: 'reply', text });
   lineLinks(tab, [line], () => {}).paths(line);
   await settled();
-  return linkedHtml(text, lineLinks(tab, [line], () => {}).paths(line));
+  return wordsHtml(text, lineLinks(tab, [line], () => {}).paths(line));
 }
 
 /** Clicks the first link of a drawn text. @param {string} html @param {boolean} [ctrlKey] */
@@ -70,7 +72,6 @@ async function click(html, ctrlKey = false) {
 
 test('a click on a text file opens it in Notepad in the chat’s workspace', async () => {
   const html = await drawn('The plan is in docs/plan.md.');
-  assert.match(html, /data-plain/);
   assert.match(html, /title="docs\/plan\.md\nClick to open it in Notepad"/);
   await click(html);
   assert.deepEqual(opened.map(f => [f.path, f.ws, f.line]), [['D:\\shop\\docs\\plan.md', ws, null]]);
@@ -89,13 +90,12 @@ test('what Notepad can’t open goes to the preview, as before', async () => {
   assert.ok(sent.some(m => m.type !== 'changes:resolve' && JSON.stringify(m).includes('plan.md')), JSON.stringify(sent));
 });
 
-test('code and folders still take Ctrl+click, and don’t go to Notepad', async () => {
+test('a click opens code and folders too, not in Notepad', async () => {
   for (const text of ['src/total.ts', 'docs/old.md']) {
     const html = await drawn(text);
-    assert.doesNotMatch(html, /data-plain|Notepad/);
+    assert.doesNotMatch(html, /Notepad/);
     await click(html);
-    assert.deepEqual(sent, []);
-    await click(html, true);
+    assert.notDeepEqual(sent, []);
     assert.deepEqual(opened, []);
   }
 });
@@ -103,7 +103,22 @@ test('code and folders still take Ctrl+click, and don’t go to Notepad', async 
 test('a file on another machine isn’t one Notepad can open', async () => {
   tab.remoteCwd = '/home/me';
   const html = await drawn('docs/plan.md');
-  assert.doesNotMatch(html, /data-plain|Notepad/);
+  assert.doesNotMatch(html, /Notepad/);
   await click(html, true);
   assert.deepEqual(opened, []);
+});
+
+test('a web address opens with one click, whatever the terminal’s setting says', async () => {
+  state.settings.terminal = { ...state.settings.terminal, linkClick: 'ctrl' };
+  await click(await drawn('See https://a.b/c'));
+  assert.deepEqual(sent.map(m => [m.type, m.url]), [['open:url', 'https://a.b/c']]);
+});
+
+test('a named link’s file is found by its address alone, with its line, spaces and file:///', async () => {
+  for (const [target, path] of [['README.md', 'README.md'], ['docs/plan.md#L12', 'docs/plan.md:12'], ['docs/plan.md#goals', 'docs/plan.md'],
+    ['<docs/my plan.md>', 'docs/my plan.md'], ['docs/my%20plan.md', 'docs/my plan.md'], ['docs/plan.md "The plan"', 'docs/plan.md']]) {
+    const html = await drawn(`See [the plan](${target}).`);
+    assert.match(html, new RegExp(`^See <span class="cv-link" data-link="${path}"[^>]*><span class="cv-link-tie"><svg.*</svg>the</span> plan</span>\\.$`), target);
+  }
+  assert.equal(await drawn('See [the plan](missing.md).'), 'See [the plan](missing.md).');
 });

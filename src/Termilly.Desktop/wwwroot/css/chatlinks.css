@@ -1,0 +1,13 @@
+/* ---- Links in the Chat (js/chatlinktext.js): files, folders, web addresses and To do tasks ---- */
+.cv-link { color: var(--accent); cursor: pointer; text-underline-offset: 3px; }
+.cv-link:hover { text-decoration: underline; }
+/* In a step, a command or a code block: the text's colour until the mouse is on it, so a long list stays calm. */
+.cv-link[data-quiet] { color: inherit; }
+.cv-link[data-quiet]:hover { color: var(--accent); }
+.cv-link svg { display: inline-block; width: 16px; height: 16px; margin-right: 4px; vertical-align: -3px; }
+.cv-link svg:not(.file-icon) { fill: none; stroke: currentColor; stroke-width: 1; }
+/* The icon never stands alone at a line's end. */
+.cv-link-tie { white-space: nowrap; }
+/* A prompt on the accent itself: its links are underlined in its own colour. */
+[data-style="bubbles"] .cv-prompt .cv-link { color: inherit; text-decoration: underline; }
+[data-style="bubbles"] .cv-prompt .cv-link .file-icon { --fi-line: currentColor; --fi-mark: currentColor; }
