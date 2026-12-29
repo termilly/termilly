@@ -25,6 +25,11 @@ internal sealed class ClaudeConversations(string projects) : IConversationSource
         public const string Meta = "isMeta";
         public const string AiTitle = "aiTitle";
         public const string CustomTitle = "customTitle";
+        public const string Id = "id";
+        public const string Input = "input";
+        public const string Command = "command";
+        public const string ToolUseId = "tool_use_id";
+        public const string IsError = "is_error";
     }
 
     private static class Types
@@ -34,6 +39,8 @@ internal sealed class ClaudeConversations(string projects) : IConversationSource
         public const string AiTitle = "ai-title";
         public const string CustomTitle = "custom-title";
         public const string Text = "text";
+        public const string ToolUse = "tool_use";
+        public const string ToolResult = "tool_result";
     }
 
     /// <summary>How a session was started from a terminal; any other (sdk-cli for claude -p) ran without one.</summary>
@@ -77,6 +84,44 @@ internal sealed class ClaudeConversations(string projects) : IConversationSource
         }
         built.Title = customTitle ?? aiTitle;
         return built.Build();
+    }
+
+    /// <summary>A command that may commit, and what came of a tool.</summary>
+    private static readonly string[] WantedForCommits = [CommitCommands.Mark, "\"type\":\"tool_result\""];
+
+    public IReadOnlyList<ConversationStep> StepsBesideTurns(ConversationFile file)
+    {
+        var ran = new List<CommandRan>();
+        var worked = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var root in TranscriptLines.Objects(file.Key, WantedForCommits))
+        {
+            TranscriptLines.Safely(() =>
+            {
+                // Claude Code keeps copies of what it sent to its model too, with no time.
+                if (root[Fields.Type].AsText() is not (Types.User or Types.Assistant) || root[Fields.Sidechain].AsBool() == true || root[Fields.Message]?[Fields.Content] is not JsonArray blocks)
+                {
+                    return;
+                }
+                foreach (var block in blocks.OfType<JsonObject>())
+                {
+                    ReadTool(block, TranscriptLines.Time(root[Fields.Timestamp]), ran, worked);
+                }
+            });
+        }
+        return CommitCommands.In(ran, worked);
+    }
+
+    private static void ReadTool(JsonObject block, long? at, List<CommandRan> ran, HashSet<string> worked)
+    {
+        var type = block[Fields.Type].AsText();
+        if (type == Types.ToolUse && block[Fields.Id].AsText() is { } id && block[Fields.Input]?[Fields.Command].AsText() is { } command)
+        {
+            ran.Add(new CommandRan(id, command, at));
+        }
+        else if (type == Types.ToolResult && block[Fields.IsError].AsBool() != true && block[Fields.ToolUseId].AsText() is { } done)
+        {
+            worked.Add(done);
+        }
     }
 
     /// <summary>Where and how the session runs, said on each of its lines.</summary>

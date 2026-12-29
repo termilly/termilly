@@ -26,6 +26,8 @@ import { detach, closeWindow, focusWindow, setWindowTitle, OFFSET_PX, MIN_WIDTH_
 import { followGpu } from './gpu.js';
 import { openingView } from './agentview.js';
 import { closedAgentSessionOf } from './agentsession.js';
+import { startedByOf, endedAs } from './closedorigin.js';
+import { workSeen } from './workseen.js';
 import { savedWorktreeOf } from './worksinrules.js';
 import { WS_LAYER, ACTIVE_LAYER, PAGE_IN_FRONT, TAB_HIDDEN, TAB_LIST, TOOL_PANE, bringToFront, stopLeaving } from './workspacelayer.js';
 import { animatesSwitch } from './workspaceswitch.js';
@@ -480,6 +482,8 @@ function recordHistory(tab, notify) {
       // Reopening it resumes its agent's conversation (palette.js reopen), in its worktree while that's there.
       ...closedAgentSessionOf(tab),
       worktree: savedWorktreeOf(tab),
+      startedBy: startedByOf(tab),
+      ended: endedAs(tab, workSeen(tab)),
     },
   });
   if (notify) emit(EVENTS.history);

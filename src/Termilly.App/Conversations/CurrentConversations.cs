@@ -22,14 +22,27 @@ internal sealed class CurrentConversations(Func<IReadOnlyList<IConversationSourc
     {
         try
         {
-            var source = sources().FirstOrDefault(s => s.Agent == agent);
-            var file = source?.List(folder is null ? [] : [folder])?.Files.FirstOrDefault(f => f.Session == session);
-            return file is null ? null : source!.Read(file);
+            return sources().Locate(agent, session, folder) is { } found ? found.Source.Read(found.File) : null;
         }
         catch (Exception e) when (Storage.IsFileError(e))
         {
             return null;
         }
+    }
+}
+
+/// <summary>Where one conversation is: its agent's source, and its place there.</summary>
+internal sealed record LocatedConversation(IConversationSource Source, ConversationFile File);
+
+internal static class ConversationPlaces
+{
+    /// <summary>Finds one conversation; null when its agent doesn't list it.</summary>
+    /// <param name="folder">Where the agent worked: OpenCode lists its sessions by folder.</param>
+    public static LocatedConversation? Locate(this IReadOnlyList<IConversationSource> sources, string agent, string session, string? folder)
+    {
+        var source = sources.FirstOrDefault(s => s.Agent == agent);
+        var file = source?.List(folder is null ? [] : [folder])?.Files.FirstOrDefault(f => f.Session == session);
+        return file is null ? null : new LocatedConversation(source!, file);
     }
 }
 

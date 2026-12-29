@@ -32,6 +32,12 @@ internal static partial class FromPage
         public static string Type => "conversations:closed";
     }
 
+    /// <summary>What was asked in a closed agent's conversation, and what it committed (answered with conversations:steps).</summary>
+    internal sealed record ConversationStepsRead(string? RequestId = null, StepsRequest? Of = null) : IPageMessage
+    {
+        public static string Type => "conversations:stepsread";
+    }
+
     /// <summary>A session Termilly started (a team member's, a worker's): not one of the user's own conversations.</summary>
     internal sealed record ConversationOwn(string Agent = "", string Session = "") : IPageMessage
     {
@@ -63,6 +69,12 @@ internal static partial class ToPage
     internal sealed record ConversationTurns(string? RequestId, IReadOnlyList<ConversationTurn>? Turns, int From, int Total) : IHostMessage
     {
         public static string Type => "conversations:turns";
+    }
+
+    /// <summary>The steps asked for; null when the conversation isn't on this computer.</summary>
+    internal sealed record ConversationStepsFound(string? RequestId, StepsFound? Found) : IHostMessage
+    {
+        public static string Type => "conversations:steps";
     }
 
     /// <summary>

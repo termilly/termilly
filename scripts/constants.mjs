@@ -36,6 +36,7 @@ const SOURCES = [
   { file: 'GitHubPulls.cs', cls: 'GitHubReviewStates', js: 'GITHUB_REVIEW_STATE' },
   { file: 'DeviceKinds.cs', cls: 'DeviceKinds', js: 'DEVICE_KIND' },
   { file: 'Conversations/Conversation.cs', cls: 'Speaker', js: 'SPEAKER' },
+  { file: 'Conversations/ConversationSteps.cs', cls: 'ConversationStepKinds', js: 'CONVERSATION_STEP' },
   { file: 'StartupLinePercent.cs', cls: 'StartupLinePercent', js: 'STARTUP_LINE_PERCENT' },
   { file: 'ProfileKinds.cs', cls: 'ProfileSources', js: 'PROFILE_SOURCE' },
   { file: 'ProfileKinds.cs', cls: 'ProfileIcons', js: 'PROFILE_ICON' },

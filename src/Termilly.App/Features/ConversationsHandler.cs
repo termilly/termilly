@@ -9,7 +9,7 @@ namespace Termilly.Desktop.Features;
 /// The search window's past conversations: searched and read from the index, which a search refreshes when it's been
 /// a while, out of the page's way. While history is locked there are none: they hold what was said.
 /// </summary>
-internal sealed class ConversationsHandler(PageChannel page, Vault vault, ConversationIndex index, IOwnConversations own) : IMessageHandler
+internal sealed class ConversationsHandler(PageChannel page, Vault vault, ConversationIndex index, IOwnConversations own, IConversationSteps steps) : IMessageHandler
 {
     /// <summary>The preview shows this many turns at most.</summary>
     public const int MostTurns = 50;
@@ -29,6 +29,7 @@ internal sealed class ConversationsHandler(PageChannel page, Vault vault, Conver
         });
         router.On<FromPage.ConversationsClosed>(m => Task.Run(() => Closed(m)));
         router.On<FromPage.ConversationRead>(m => Task.Run(() => Read(m)));
+        router.On<FromPage.ConversationStepsRead>(m => Task.Run(() => Steps(m)));
         router.On<FromPage.ConversationOwn>(m =>
         {
             if (AgentKinds.All.Contains(m.Agent) && m.Session.Length > 0)
@@ -49,6 +50,9 @@ internal sealed class ConversationsHandler(PageChannel page, Vault vault, Conver
         var count = Math.Clamp(m.Count, 0, MostTurns);
         page.Post(new ToPage.ConversationTurns(m.RequestId, c.Turns.Skip(from).Take(count).ToArray(), from, c.Turns.Count));
     }
+
+    private void Steps(FromPage.ConversationStepsRead m) =>
+        page.Post(new ToPage.ConversationStepsFound(m.RequestId, vault.IsLocked || m.Of is null ? null : steps.Read(m.Of)));
 
     private void Search(FromPage.ConversationsSearch m, long asked)
     {

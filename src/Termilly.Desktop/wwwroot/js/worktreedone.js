@@ -37,6 +37,7 @@ import { isLive, routeLine } from './workerrules.js';
 import { tellStarter } from './workerwake.js';
 import { readGuides } from './guides.js';
 import { rowOf, afterMergeOf } from './worktreeroutes.js';
+import { sawWork } from './workseen.js';
 import { SETTING_VALUES } from './constants.js';
 
 /** @typedef {import('./worktreedonerules.js').Work} Work */
@@ -188,6 +189,7 @@ async function look(tab) {
   try {
     const answer = await askWork(wt, k.into ?? wt.merged?.base ?? wt.base ?? null, wt.merged?.head ?? null);
     k.work = answer.ok ? answer.work : null;
+    sawWork(tab, k.work);
     if (answer.ok) k.lost = null;
     else if (k.tries >= LOOKS_AGAIN) k.lost = answer.message;
     k.github = !!k.work && (await gitHubOf(wt.repo)).available;
@@ -548,6 +550,7 @@ async function movedOn(tab, wt, into) {
   const answer = await askWork(wt, into);
   if (!answer.ok) return false;
   k.work = answer.work;
+  sawWork(tab, k.work);
   return !!answer.work.behind;
 }
 

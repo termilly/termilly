@@ -136,6 +136,14 @@ export const SPEAKER = Object.freeze({
   all: Object.freeze(['you', 'agent']),
 });
 
+/** C#: ConversationStepKinds (Conversations/ConversationSteps.cs). */
+export const CONVERSATION_STEP = Object.freeze({
+  prompt: 'prompt',
+  commit: 'commit',
+  stopped: 'stopped',
+  all: Object.freeze(['prompt', 'commit', 'stopped']),
+});
+
 /** C#: StartupLinePercent (StartupLinePercent.cs). */
 export const STARTUP_LINE_PERCENT = Object.freeze({
   window: 15,

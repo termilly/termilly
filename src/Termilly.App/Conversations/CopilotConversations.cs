@@ -26,6 +26,10 @@ internal sealed class CopilotConversations(string sessions) : IConversationSourc
         public const string Content = "content";
         public const string Model = "model";
         public const string NewModel = "newModel";
+        public const string ToolCallId = "toolCallId";
+        public const string Arguments = "arguments";
+        public const string Command = "command";
+        public const string Success = "success";
     }
 
     private static class Types
@@ -35,6 +39,9 @@ internal sealed class CopilotConversations(string sessions) : IConversationSourc
         public const string ModelChange = "session.model_change";
         public const string User = "user.message";
         public const string Assistant = "assistant.message";
+        public const string ToolStart = "tool.execution_start";
+        public const string ToolDone = "tool.execution_complete";
+        public const string Abort = "abort";
     }
 
     private static readonly string[] Wanted = ["\"type\":\"session.", "\"type\":\"user.message\"", "\"type\":\"assistant.message\""];
@@ -86,6 +93,37 @@ internal sealed class CopilotConversations(string sessions) : IConversationSourc
         }
         built.Title = NameOf(Path.GetDirectoryName(file.Key)!);
         return built.Build();
+    }
+
+    public IReadOnlyList<ConversationStep> StepsBesideTurns(ConversationFile file)
+    {
+        var ran = new List<CommandRan>();
+        var worked = new HashSet<string>(StringComparer.Ordinal);
+        var stops = new List<ConversationStep>();
+        foreach (var root in TranscriptLines.Objects(file.Key, [$"\"type\":\"{Types.ToolStart}\"", $"\"type\":\"{Types.ToolDone}\"", $"\"type\":\"{Types.Abort}\""]))
+        {
+            TranscriptLines.Safely(() =>
+            {
+                if (root[Fields.Type].AsText() == Types.Abort)
+                {
+                    stops.Add(new ConversationStep(ConversationStepKinds.Stopped, "", TranscriptLines.Time(root[Fields.Timestamp])));
+                    return;
+                }
+                if (root[Fields.Data] is not JsonObject data || data[Fields.ToolCallId].AsText() is not { } id)
+                {
+                    return;
+                }
+                if (data[Fields.Arguments]?[Fields.Command].AsText() is { } command)
+                {
+                    ran.Add(new CommandRan(id, command, TranscriptLines.Time(root[Fields.Timestamp])));
+                }
+                else if (data[Fields.Success].AsBool() == true)
+                {
+                    worked.Add(id);
+                }
+            });
+        }
+        return [.. CommitCommands.In(ran, worked), .. stops];
     }
 
     /// <summary>The session's name from workspace.yaml: a plain line, or a block of lines when it's long.</summary>

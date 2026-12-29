@@ -46,6 +46,7 @@ export const PAGE = Object.freeze({
   conversationsOwn: 'conversations:own',
   conversationsRead: 'conversations:read',
   conversationsSearch: 'conversations:search',
+  conversationsStepsread: 'conversations:stepsread',
   copilotModels: 'copilot:models',
   dataDirOpen: 'dataDir:open',
   deviceAsk: 'device:ask',
@@ -327,6 +328,7 @@ export const HOST = Object.freeze({
   conversationsChanged: 'conversations:changed',
   conversationsFound: 'conversations:found',
   conversationsOfclosed: 'conversations:ofclosed',
+  conversationsSteps: 'conversations:steps',
   conversationsTurns: 'conversations:turns',
   copilotModels: 'copilot:models',
   deviceKind: 'device:kind',
@@ -542,6 +544,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ agent?: string, session?: string }} Page_conversationsOwn */
 /** @typedef {{ requestId?: string|null, agent?: string, session?: string, from?: number, count?: number }} Page_conversationsRead */
 /** @typedef {{ requestId?: string|null, query?: any|null }} Page_conversationsSearch */
+/** @typedef {{ requestId?: string|null, of?: any|null }} Page_conversationsStepsread */
 /** @typedef {{  }} Page_copilotModels */
 /** @typedef {{  }} Page_dataDirOpen */
 /** @typedef {{  }} Page_deviceAsk */
@@ -822,6 +825,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ stillReading?: boolean }} Host_conversationsChanged */
 /** @typedef {{ requestId: string|null, results: any, ready: boolean }} Host_conversationsFound */
 /** @typedef {{ requestId: string|null, found: Array<any>, ready: boolean }} Host_conversationsOfclosed */
+/** @typedef {{ requestId: string|null, found: any|null }} Host_conversationsSteps */
 /** @typedef {{ requestId: string|null, turns: Array<any>|null, from: number, total: number }} Host_conversationsTurns */
 /** @typedef {{ models: Array<string> }} Host_copilotModels */
 /** @typedef {{ kind: string }} Host_deviceKind */
@@ -1033,6 +1037,7 @@ export const HOST = Object.freeze({
  *   'conversations:own': Page_conversationsOwn,
  *   'conversations:read': Page_conversationsRead,
  *   'conversations:search': Page_conversationsSearch,
+ *   'conversations:stepsread': Page_conversationsStepsread,
  *   'copilot:models': Page_copilotModels,
  *   'dataDir:open': Page_dataDirOpen,
  *   'device:ask': Page_deviceAsk,
@@ -1314,6 +1319,7 @@ export const HOST = Object.freeze({
  *   'conversations:changed': Host_conversationsChanged,
  *   'conversations:found': Host_conversationsFound,
  *   'conversations:ofclosed': Host_conversationsOfclosed,
+ *   'conversations:steps': Host_conversationsSteps,
  *   'conversations:turns': Host_conversationsTurns,
  *   'copilot:models': Host_copilotModels,
  *   'device:kind': Host_deviceKind,

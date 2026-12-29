@@ -410,6 +410,9 @@ export const ICONS = {
   clock: '<svg viewBox="0 0 16 16"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M8.5 5.5v3.5h2.5"/></svg>',
 };
 
+/** A time of day: "14:05". @param {number} ms */
+export const formatTime = ms => new Date(ms).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+
 /**
  * Formats a past timestamp: "14:05" today, "yesterday 18:40", "Mon 09:12", or a date.
  * @param {number} ms
@@ -417,7 +420,7 @@ export const ICONS = {
 export function formatWhen(ms) {
   const d = new Date(ms);
   const now = new Date();
-  const time = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+  const time = formatTime(ms);
   const startOfDay = (/** @type {Date} */ x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const days = Math.round((startOfDay(now) - startOfDay(d)) / DAY_MS);
   if (days === 0) return time;

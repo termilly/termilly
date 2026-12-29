@@ -29,6 +29,10 @@ internal sealed class CodexConversations(string home) : IConversationSource
         public const string Content = "content";
         public const string Id = "id";
         public const string ThreadName = "thread_name";
+        public const string Item = "item";
+        public const string ExitCode = "exit_code";
+        public const string ParsedCmd = "parsed_cmd";
+        public const string Cmd = "cmd";
     }
 
     private static class Types
@@ -39,6 +43,8 @@ internal sealed class CodexConversations(string home) : IConversationSource
         public const string Message = "message";
         public const string Input = "input_text";
         public const string Output = "output_text";
+        public const string Command = "CommandExecution";
+        public const string Aborted = "turn_aborted";
     }
 
     private static class Roles
@@ -132,6 +138,31 @@ internal sealed class CodexConversations(string home) : IConversationSource
         }
         built.Title = _names.GetValueOrDefault(file.Session);
         return built.Build();
+    }
+
+    /// <summary>Codex keeps each command with how it ended, on one line.</summary>
+    public IReadOnlyList<ConversationStep> StepsBesideTurns(ConversationFile file)
+    {
+        var steps = new List<ConversationStep>();
+        foreach (var root in TranscriptLines.Objects(file.Key, [$"\"type\":\"{Types.Command}\"", $"\"type\":\"{Types.Aborted}\""]))
+        {
+            TranscriptLines.Safely(() =>
+            {
+                var at = TranscriptLines.Time(root[Fields.Timestamp]);
+                var payload = root[Fields.Payload];
+                if (payload?[Fields.Type].AsText() == Types.Aborted)
+                {
+                    steps.Add(new ConversationStep(ConversationStepKinds.Stopped, "", at));
+                }
+                else if (payload?[Fields.Item] is JsonObject item && item[Fields.Type].AsText() == Types.Command && item[Fields.ExitCode].AsLong() is 0)
+                {
+                    steps.AddRange((item[Fields.ParsedCmd] as JsonArray ?? []).OfType<JsonObject>()
+                        .SelectMany(c => CommitCommands.Subjects(c[Fields.Cmd].AsText() ?? ""))
+                        .Select(subject => new ConversationStep(ConversationStepKinds.Commit, subject, at)));
+                }
+            });
+        }
+        return steps;
     }
 
     private static void ReadMeta(JsonObject payload, ConversationBuilder built, long? at)

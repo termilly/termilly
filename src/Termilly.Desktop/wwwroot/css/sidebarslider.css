@@ -106,6 +106,8 @@ body[data-panels="joined"]:not([data-layout="minimal"]) .side-list > .sl-pane { 
 .sl-sliders ~ .sg-group .tab-row.worker-row { padding-left: 50px; }
 .sl-sliders ~ .sg-group .worker-row > .badge { width: 14px; margin-right: -2px; }
 .sl-sliders ~ .sg-group .win-fold.ws-chev { right: calc(var(--row-end) - 3px); left: auto; }
+.sl-sliders ~ .sg-group .closed-steps { --step-line: 35px; --step-text: 50px; }
+.sl-sliders ~ .sg-group .closed-step { padding-right: calc(var(--row-end) + var(--arrow-room)); }
 .sl-sliders ~ .sg-group .tab-row.win-kid { padding-left: 48px; }
 /* What is open slides in from the side it came from. */
 .sl-pane.from-right { animation: sl-in-right 0.18s ease-out; }

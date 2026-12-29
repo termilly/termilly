@@ -33,6 +33,9 @@ const NOT_FOUND = Object.freeze({ row: 'conversation not found on this computer'
 /** @type {Missing} */
 const NOT_KEPT = Object.freeze({ row: 'conversation not kept', note: 'This conversation wasn’t kept.' });
 
+/** Why a closed terminal's conversation can't be read here. @param {HistoryEntry} entry */
+export const missingHere = entry => (onServer(entry) ? ON_SERVER : NOT_FOUND).row;
+
 /** The last search asked (its sessions and text), and how many were: only the newest one's answer is taken. */
 let askedFor = '';
 let asked = 0;
@@ -48,7 +51,7 @@ let redraw = () => {};
 const keyOf = (agent, session) => `${agent} ${session}`;
 
 /** Whether a closed terminal's shell was on a server: its agent's files are there. @param {HistoryEntry} entry */
-const onServer = entry => isSshProfile(state.profiles.find(p => p.id === entry.profile));
+export const onServer = entry => isSshProfile(state.profiles.find(p => p.id === entry.profile));
 
 // The transcripts were read again: what's shown is asked again.
 onHost(HOST.conversationsChanged, () => {

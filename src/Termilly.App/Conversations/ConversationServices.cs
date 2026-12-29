@@ -14,6 +14,8 @@ internal static class ConversationServices
             Sources(p), p.GetRequiredService<IConversationCache>(), p.GetRequiredService<IOwnConversations>(), p.GetRequiredService<TimeProvider>()))
         // A chat copied, or handed to another agent.
         .AddSingleton<ICurrentConversations>(p => new CurrentConversations(() => Sources(p)))
+        // The steps under a closed agent in the sidebar.
+        .AddSingleton<IConversationSteps>(p => new ConversationSteps(() => Sources(p)))
         .AddSingleton<IConversationCopier>(_ => new ClaudeCopier(UsageTracker.ProjectsDirectory()))
         .AddSingleton<IConversationCopier>(p => new CodexCopier(CodexFiles.SessionsDirectory(), p.GetRequiredService<IProcessRunner>(), p.GetRequiredService<IInstalledAgents>()))
         .AddSingleton<IConversationCopier>(p => new OpenCodeCopier(p.GetRequiredService<IProcessRunner>(), p.GetRequiredService<IInstalledAgents>()));

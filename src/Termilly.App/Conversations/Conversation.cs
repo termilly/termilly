@@ -52,6 +52,12 @@ internal interface IConversationSource
     /// <summary>One of them, read; null when it has nothing to show (no prompt) or can't be read.</summary>
     Conversation? Read(ConversationFile file);
 
+    /// <summary>
+    /// The steps of one of them that its turns don't say: its commits, and where the user stopped it. None for an agent
+    /// whose commands aren't read.
+    /// </summary>
+    IReadOnlyList<ConversationStep> StepsBesideTurns(ConversationFile file) => [];
+
     /// <summary>Whether the agent keeps names apart from the transcripts (<see cref="Title"/>).</summary>
     bool NamesApart => false;
 
