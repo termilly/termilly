@@ -72,7 +72,7 @@ const card = () => app.eval(async t => {
   const id = (await t.import('panes.js')).focusedTab()?.id;
   return {
     card: el ? { state: el.className.replace('cv-done ', ''), who: text('.cv-done-who'), job: text('.cv-done-job'), says: text('.cv-done-state'), warn: text('.cv-done-warn'),
-      note: text('.cv-done-note'), files: [...el.querySelectorAll('.cv-done-files > span')].map(s => s.textContent.trim()),
+      note: text('.cv-done-note'), files: [...el.querySelectorAll('.cv-done-toggle, .cv-done-changed > .cv-done-lines')].map(s => s.textContent.trim()),
       ways: [...el.querySelectorAll('.cv-route-title')].map(w => w.textContent.trim()), picked: el.querySelector('.cv-route.on .cv-route-title')?.textContent.trim() ?? '',
       buttons: [...el.querySelectorAll('.cv-done-acts button')].map(b => b.textContent) } : null,
     line: doc.querySelector(`.tab-row[data-tab="${id}"] .wt-mark`)?.getAttribute('title')?.split('\n')[1] ?? null,
@@ -148,7 +148,7 @@ step('a turn that ends with commits shows the card: the branch, its files, and w
   await turnEnds();
   await until(async () => (await card()).card?.state === 'ready', 'the card, ready');
   assert.deepEqual(await card(), {
-    card: { state: 'ready', who: 'agent/add-a-readme', job: '1 commit, 1 file · from main', says: 'Ready', warn: '', note: '', files: ['README.md', '+1'],
+    card: { state: 'ready', who: 'agent/add-a-readme', job: '1 commit, 1 file · from main', says: 'Ready', warn: '', note: '', files: ['1 changed file', '+1'],
       ways: ['Merge into main', 'Keep working on this branch', 'Open a pull request', 'Push the branch only', 'Review first', 'Set aside for later'], picked: 'Merge into main',
       buttons: ['See the changes', 'Discard', 'Merge and close', 'Merge'] },
     line: 'Ready · 1 commit',

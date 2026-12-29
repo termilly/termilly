@@ -6,6 +6,7 @@ import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { sentToHost } from './domstub.mjs';
 
+/** @type {any} */ (globalThis.document).removeEventListener = () => {};
 const js = '../../src/Termilly.Desktop/wwwroot/js/';
 const { state, emit, on, EVENTS } = await import(`${js}store.js`);
 const { receiveFromHost } = await import(`${js}host.js`);
@@ -17,6 +18,7 @@ const { workNotes, askIn } = await import(`${js}worktreeasks.js`);
 const { placeOf } = await import(`${js}worktreedonerules.js`);
 const { childCardItems } = await import(`${js}childcardmenu.js`);
 await import(`${js}notify.js`);
+const { closeAsking } = await import(`${js}worktreeclose.js`);
 
 
 const QUESTION = /Where does the work go/;
@@ -129,10 +131,10 @@ test('the parent’s chat has it once the child is done', async () => {
 test('what is pressed in one chat shows in the other, and closing either end redraws', async () => {
   const both = await family(WHERE.both);
   const before = both.child.drawn.times;
-  await both.parent.press({ 'data-done': 'all-files' }, 'child');
+  await both.parent.press({ 'data-done': 'files' }, 'child');
   assert.ok(both.child.drawn.times > before);
-  assert.match(doneHtml(both.child.tab), /Show fewer/);
-  assert.match(workersHtml(both.parent.tab), /Show fewer/);
+  assert.match(doneHtml(both.child.tab), /aria-expanded="true"/);
+  assert.match(workersHtml(both.parent.tab), /aria-expanded="true"/);
   const drawn = both.parent.drawn.times;
   state.tabs.delete('child');
   emit(EVENTS.tabClosed, both.child.tab);
@@ -150,6 +152,9 @@ test('a file opens in the Git window at its changes, and the list as a whole doe
   const { parent, child } = await family(WHERE.both);
   const opened = /** @type {any[]} */ ([]);
   on(EVENTS.openGit, (/** @type {any} */ at) => opened.push(at));
+  assert.match(doneHtml(child.tab), /8 changed files[^]*\+8[^]*data-done="see">Open in Git/, 'folded at first, the Git window a click away');
+  assert.doesNotMatch(doneHtml(child.tab), /data-done-file/);
+  await child.press({ 'data-done': 'files' });
   assert.match(doneHtml(child.tab), /<button class="cv-done-file" data-done-file="a\.js"/);
   assert.match(doneHtml(child.tab), /data-done="see">Open in Git/);
   await parent.press({ 'data-done-file': 'a.js' }, 'child');
@@ -235,6 +240,40 @@ test('a card that can only be in one chat has no such menu', async () => {
   const worker = await family(WHERE.both, {}, { startedFrom: undefined, worker: { parent: 'parent', agent: 'codex', job: 'Tests', state: 'reported' } });
   assert.match(workersHtml(worker.parent.tab), QUESTION);
   assert.doesNotMatch(workersHtml(worker.parent.tab), /data-child-card/);
+});
+
+const REPLY = '## Done\n\n**Closing** a terminal asks first. It keeps `the worktree`. A third sentence.\n\n- a.js';
+
+test('in its parent’s chat, a child’s card says in short what it did; its own chat has the whole answer', async () => {
+  const { parent, child } = await family(WHERE.both, {}, { agent: { state: 'done', at: 1, unread: false, source: 'hooks', kind: 'claude', message: 'Closing', reply: REPLY } });
+  assert.match(workersHtml(parent.tab), /cv-done-summary[^>]*>Closing a terminal asks first\. It keeps the worktree\.</);
+  assert.doesNotMatch(doneHtml(child.tab), /cv-done-summary/);
+  // After a restart its agent has said nothing yet.
+  child.tab.agent = { ...child.tab.agent, state: 'idle', message: 'Waiting for your input', reply: null };
+  assert.match(workersHtml(parent.tab), /Closing a terminal asks first/);
+});
+
+test('a terminal kept out of history keeps no summary, and one with nothing said shows none', async () => {
+  const said = { state: 'done', at: 1, unread: false, source: 'hooks', kind: 'claude', message: 'It is done.' };
+  const secret = await family(WHERE.both, {}, { noHistory: true, agent: said });
+  assert.match(workersHtml(secret.parent.tab), /It is done\./);
+  assert.equal(secret.child.tab.worktree.said, undefined);
+  assert.doesNotMatch(workersHtml((await family(WHERE.both)).parent.tab), /cv-done-summary/);
+});
+
+test('closed by the user: the card stays while they are asked, and leaves the parent’s chat once they confirm', async () => {
+  state.workspaces = [];
+  const { parent, child } = await family(WHERE.parent);
+  const layer = () => globalThis.document.body.children.filter((/** @type {any} */ e) => e.className === 'modal-layer').at(-1)?.firstElementChild;
+  closeAsking(child.tab);
+  await settled();
+  assert.match(workersHtml(parent.tab), QUESTION);
+  const before = parent.drawn.times;
+  layer().querySelector('[data-ok]').click();
+  await settled();
+  assert.equal(state.tabs.has('child'), false);
+  assert.equal(workersHtml(parent.tab), '');
+  assert.ok(parent.drawn.times > before, 'drawn again without it');
 });
 
 test('a chat with nothing to ask about shows no menu either', async () => {

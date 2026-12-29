@@ -15,10 +15,16 @@
 .cv-route-opt { flex: none; align-self: center; margin-left: auto; }
 .cv-done-acts { align-items: center; }
 .cv-done-gap { flex: 1; }
-.cv-done-more { display: flex; align-items: center; gap: 12px; color: var(--muted); }
-.cv-done-more .cv-done-lines { margin-left: auto; }
-.cv-done-filterbar { display: flex; align-items: center; gap: 10px; padding-top: 6px; border-top: 1px solid var(--border); }
-.cv-done-filterbar .field { flex: 1; }
+/* What a child terminal did, in its parent's chat. */
+.cv-done-summary { display: -webkit-box; overflow: hidden; color: var(--text); overflow-wrap: anywhere; user-select: text; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+/* The files in one line, which opens them; the Git window is beside it either way. */
+.cv-done-changed { display: flex; align-items: center; gap: 12px; padding-top: 6px; border-top: 1px solid var(--border); }
+.cv-done-changed > .link-btn { margin-left: auto; }
+.cv-done-toggle { display: flex; align-items: center; gap: 6px; padding: 0; color: inherit; font: inherit; }
+.cv-done-toggle:hover { color: var(--text); }
+.cv-done-toggle svg { flex: none; width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1; }
+.cv-done-toggle[aria-expanded="true"] svg { transform: rotate(90deg); }
+.cv-done-changed + .cv-done-files { padding-top: 0; border-top: none; }
 /* About twelve rows, so the ways stay in sight. */
 .cv-done-list { max-height: 216px; overflow-y: auto; }
 .cv-done-list .cv-done-files { padding-top: 0; border-top: none; }

@@ -6,6 +6,7 @@
 import { escapeHtml, ICONS } from './ui.js';
 import { iconHtml } from './teamviews.js';
 import { markdownHtml } from './markdown.js';
+import { firstSentences } from './shorttext.js';
 
 /** Opens or closes a box (PLAN_ACT and the like: what a click in the page does itself). */
 export const FOLD_ACT = 'fold-text';
@@ -13,8 +14,6 @@ export const FOLD_ACT = 'fold-text';
 export const FOLD = Object.freeze({ goal: 'goal', approach: 'approach', summaryGoal: 'summaryGoal' });
 /** How many sentences the approach has in short. */
 const SHORT_SENTENCES = 2;
-/** Where a sentence ends: its stop and a space. Not after a digit: "1. First" is a list. */
-const SENTENCE_END = /(?<=[^\d\s][.!?])\s+/;
 const PARAGRAPH_END = /\n\s*\n/;
 
 /** The open boxes, as the run and the box. @type {Set<string>} */
@@ -31,7 +30,7 @@ export function toggleFold(run, fold) {
 export const countOf = (n, thing) => `${n} ${thing}${n === 1 ? '' : 's'}`;
 
 /** The approach in two sentences. @param {{ planShort?: string, planNote: string }} run */
-export const shortApproach = run => run.planShort || run.planNote.trim().split(SENTENCE_END).slice(0, SHORT_SENTENCES).join(' ');
+export const shortApproach = run => run.planShort || firstSentences(run.planNote, SHORT_SENTENCES);
 
 /** @param {string} path */
 const nameOfFile = path => path.split(/[\\/]/).pop() ?? path;
