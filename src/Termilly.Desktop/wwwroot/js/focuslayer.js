@@ -4,13 +4,13 @@
 // one; the workspace's own layout (ws.root) stays as it was, for Tiles.
 
 import { state, on, emit, tabsOf, wsById, isAway, tabTitle, activityOf, EVENTS, ACTIVITY } from './store.js';
-import { escapeHtml, tabBadgeHtml, activityHtml } from './ui.js';
+import { escapeHtml, tabBadgeHtml, activityHtml, ICONS } from './ui.js';
 import { patchHtml } from './patchdom.js';
 import { scheduleFit } from './terminals.js';
 import { TAB_HIDDEN, TAB_LIST } from './workspacelayer.js';
-import { isFocusView } from './workspaceview.js';
+import { isFocusView, isAgenticView } from './workspaceview.js';
 import { draftMarkHtml } from './draftmark.js';
-import { familyOf, shownInFocus } from './focusviewrules.js';
+import { familyOf, familyInFront, shownInFocus } from './focusviewrules.js';
 
 /** A terminal's button in the strip: its id. */
 export const FOCUS_TAB = 'data-focus-tab';
@@ -45,6 +45,16 @@ function stripTabHtml(tab, shown) {
 }
 
 /**
+ * In Agentic its agents are in the sidebar: over one of them, the way back to the chat and whose terminal this is.
+ * @param {Tab[]} tabs @param {Tab | null} shown
+ */
+function backHtml(tabs, shown) {
+  const chat = familyInFront(tabs, shown?.id)?.tab;
+  if (!shown || !chat || chat === shown) return '';
+  return `<button class="btn small focus-back" ${FOCUS_TAB}="${escapeHtml(chat.id)}">${ICONS.back}Back to the chat</button>${stripTabHtml(shown, true)}`;
+}
+
+/**
  * The strip as its terminals are now; none while the one shown started nothing and nobody started it.
  * @param {Workspace} ws
  */
@@ -52,9 +62,10 @@ function drawStrip(ws) {
   const strip = strips.get(ws);
   if (!strip) return;
   const tabs = tabsOf(ws), shown = shownInFocus(tabs, ws.focusId);
-  const family = familyOf(tabs, shown?.id), was = strip.hidden;
-  strip.hidden = !family.length;
-  patchHtml(strip, family.map(tab => stripTabHtml(tab, tab === shown)).join(''));
+  const was = strip.hidden;
+  const html = isAgenticView(ws) ? backHtml(tabs, shown) : familyOf(tabs, shown?.id).map(tab => stripTabHtml(tab, tab === shown)).join('');
+  strip.hidden = !html;
+  patchHtml(strip, html);
   // The strip takes its height from the terminal, or gives it back.
   if (was !== strip.hidden) scheduleFit();
 }

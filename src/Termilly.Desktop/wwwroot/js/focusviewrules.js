@@ -35,6 +35,17 @@ export function familyOf(tabs, id) {
 }
 
 /**
+ * The family Agentic shows the agents and events of: the focused terminal's, else the first.
+ * @template {{ id: string, detached?: unknown, worker?: { parent: string } | null, openedBy?: string | null, startedFrom?: { parent: string } | null }} T
+ * @param {T[]} tabs
+ * @param {string | null | undefined} id
+ */
+export function familyInFront(tabs, id) {
+  const families = startedFamilies(tabs);
+  return families.find(f => f.tab.id === id || f.children.some(c => c.id === id)) ?? families[0] ?? null;
+}
+
+/**
  * The terminal Focus shows: the workspace's focused one, else its first that's in the layout.
  * @template {{ id: string, detached?: unknown, setAside?: number }} T
  * @param {T[]} tabs

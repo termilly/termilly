@@ -180,8 +180,10 @@ interface Workspace {
   snippets?: SnippetSetting[];
   /** Folded in the sidebar. */
   collapsed?: boolean;
-  /** Its view (js/workspaceview.js WORKSPACE_VIEW): Focus shows one terminal at a time; none: Tiles. */
+  /** Its view (js/workspaceview.js WORKSPACE_VIEW): Focus and Agentic show one terminal at a time; none: Tiles. */
   view?: string;
+  /** What its chats' agents did, oldest first, for Agentic's time line (js/workspacenews.js). */
+  news?: import('../wwwroot/js/agenticrules.js').News[];
   /** Git, To do and Notepad pages sent here (js/workspacetools.js), the one the user is in, and the room they share with the terminals in Tiles. */
   tools?: import('../wwwroot/js/workspacetooltypes.js').WorkspaceTool[];
   toolFront?: string;
