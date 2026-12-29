@@ -602,7 +602,8 @@ async function movedOn(tab, wt, into) {
   const k = knownOf(tab);
   if (wt.merged || (k.kind ?? state.settings.agents.mergeKind) === SETTING_VALUES.mergeKind.rebase) return false;
   const answer = await askWork(wt, into);
-  if (!answer.ok) return false;
+  // Git couldn't say: an update that is always wanted is made anyway, and changes nothing when there is nothing new.
+  if (!answer.ok) return state.settings.agents.updateBeforeMerge;
   k.work = answer.work;
   sawWork(tab, k.work);
   return !!answer.work.behind;
@@ -638,11 +639,11 @@ async function mergeAsking(tab, wt, into, doc, { close, then } = {}) {
     then?.();
   };
   if (!(await movedOn(tab, wt, into))) return merging();
-  if (k.work?.conflicts?.length) return;
   if (state.settings.agents.updateBeforeMerge) {
     if (await updated(tab, wt, into, doc)) await merging();
     return;
   }
+  if (k.work?.conflicts?.length) return;
   k.asksUpdate = true;
   k.ways = { [CARD_DO.mergeAsIs]: merging, [CARD_DO.updateFirst]: async () => { await updated(tab, wt, into, doc); } };
 }

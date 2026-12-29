@@ -392,6 +392,23 @@ test('with it on, Merge updates the branch and merges without asking; a conflict
   state.settings.agents.updateBeforeMerge = false;
 });
 
+test('with it on, a base that conflicts by now goes to the agent, and git that cannot say updates before it merges', async () => {
+  state.settings.agents.updateBeforeMerge = true;
+  conflicting = true;
+  close((await movedOn('c1', { conflicts: ['a.txt'] })).tab);
+  conflicting = false;
+  assert.deepEqual([updatesAsked, mergesAsked], [['main'], []]);
+  git['/c2'] = branch();
+  const { tab, click } = open('c2', worktree('c2'));
+  await turn(tab);
+  git['/c2'] = 'index.lock exists';
+  updatesAsked.length = 0;
+  await click('go');
+  assert.deepEqual([updatesAsked, mergesAsked.map(m => m.into)], [['main'], ['main']]);
+  close(tab);
+  state.settings.agents.updateBeforeMerge = false;
+});
+
 test('a rebase, which updates the branch itself, does not ask, nor does a base that conflicts by now', async () => {
   state.settings.agents.mergeKind = 'rebase';
   const rebased = await movedOn('b4');
