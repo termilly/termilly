@@ -1197,7 +1197,7 @@ export const SETTING_VALUES = Object.freeze({
     both: 'both',
     parent: 'parent',
     child: 'child',
-    default: 'both',
+    default: 'parent',
     all: Object.freeze(['both', 'parent', 'child']),
   }),
   agentBranchNames: Object.freeze({

@@ -23,18 +23,30 @@ const CHILD_CARD = SETTING_VALUES.childCard;
 export const showsChat = tab => !!tab.compactView && !!chatKind(tab);
 
 /**
+ * The parent whose chat a child terminal's card may be in, as Settings › Agents says; null when there is no choice: a
+ * worker's is always in its starter's, and with no parent, one that shows no Chat, or one that works in the same worktree
+ * (its own card says it all), it is in its own.
+ * @param {Tab} tab
+ * @returns {Tab | null}
+ */
+export function cardParent(tab) {
+  const starter = state.tabs.get(starterOf(tab) ?? '');
+  return !tab.worker && starter && starter !== tab && showsChat(starter) && starter.worktree?.path !== tab.worktree?.path ? starter : null;
+}
+
+/**
  * The chats a terminal's card is in, the one its Needs you row opens first. A worker's is in its starter's, while that is
- * there. Another child terminal's is where Settings › Agents says: its own chat, its parent's, or both; in its own when
- * the parent shows no Chat, or works in the same worktree (its own card says it all).
+ * there. Another child terminal's is where Settings › Agents says: its own chat, its parent's, or both, when
+ * there is a choice (cardParent).
  * @param {Tab} tab
  * @returns {Tab[]}
  */
 export function chatsOf(tab) {
-  const starter = state.tabs.get(starterOf(tab) ?? '');
-  if (tab.worker) return [starter ?? tab];
+  if (tab.worker) return [state.tabs.get(starterOf(tab) ?? '') ?? tab];
   const where = state.settings.agents.childCard;
-  if (!starter || starter === tab || where === CHILD_CARD.child || !showsChat(starter) || starter.worktree?.path === tab.worktree?.path) return [tab];
-  return where === CHILD_CARD.parent || !showsChat(tab) ? [starter] : [tab, starter];
+  const parent = cardParent(tab);
+  if (!parent || where === CHILD_CARD.child) return [tab];
+  return where === CHILD_CARD.parent || !showsChat(tab) ? [parent] : [tab, parent];
 }
 
 /** The chat a terminal's Needs you row opens. @param {Tab} tab */
