@@ -11,7 +11,7 @@ import { state, runningAgent, runningBackground, isRemote, on, emit, persist, EV
 import { updateSettings } from './preferences.js';
 import { isAgentWorking } from './agentline.js';
 import { isWaitingToGoOn, stopWaiting, waitToGoOn, onStayedQuiet } from './worktreebusy.js';
-import { isHeld, isStarterBusy, heldWords } from './worktreeheld.js';
+import { isHeld, isAtIt, isStarterBusy, heldWords } from './worktreeheld.js';
 import { agentKind } from './agentkinds.js';
 import { escapeHtml, ICONS } from './ui.js';
 import { targetOf } from './dom.js';
@@ -42,6 +42,7 @@ import { rowOf, afterMergeOf } from './worktreeroutes.js';
 import { sawWork } from './workseen.js';
 import { childSummary, keepSaid } from './childsummary.js';
 import { SETTING_VALUES } from './constants.js';
+import { isPutAway, putAwayOnPrompt, bringBack } from './worktreecardaway.js';
 
 /** @typedef {import('./worktreedonerules.js').Work} Work */
 /** @typedef {import('./worktreedonerules.js').PullRequest} PullRequest */
@@ -328,6 +329,17 @@ const cardsOf = tab => [...state.tabs.values()].filter(t => has(t) && (t === tab
 const lookAtCards = tab => { for (const t of cardsOf(tab)) lookAtWork(t); };
 onStayedQuiet(lookAtCards);
 
+/**
+ * A prompt in a chat puts away the cards of what it started that are in sight there; its turn's end brings them back.
+ * @param {Tab} chat
+ * @param {boolean} ended
+ */
+function followPrompt(chat, ended) {
+  const inSight = () => startedBy(chat).filter(t => has(t) && !(t.worker && isLive(t.worker.state)) && !isAtIt(t) && chatsOf(t).includes(chat));
+  const moved = ended ? bringBack(chat) : isAgentWorking(chat) ? putAwayOnPrompt(chat, inSight) : [];
+  for (const t of moved) if (state.tabs.has(t.id)) changed(t);
+}
+
 /** The terminals a terminal started, workers or not. @param {Tab} tab */
 const startedBy = tab => [...state.tabs.values()].filter(t => t !== tab && starterOf(t) === tab.id);
 
@@ -367,7 +379,7 @@ on(EVENTS.workers, (/** @type {Tab} */ starter) => {
   else lookAtWork(starter);
 });
 
-// A turn ended: what its branch, and its workers', hold now. While the agent works, the card only says so; a card folded by Keep
+// A turn ended: what its branch, and its workers', hold now. While the agent works, the card is away; a card folded by Keep
 // working stays folded until a look finds something new on the branch.
 on(EVENTS.agent, tab => {
   const t = /** @type {Tab} */ (tab);
@@ -375,6 +387,7 @@ on(EVENTS.agent, tab => {
   const cards = cardsOf(t);
   const ended = has(t) ? followTurn(t) : endOfTurn(t);
   if (isAgentWorking(t)) stopWaiting(t);
+  followPrompt(t, !!ended);
   for (const card of cards) {
     // What the starter did in its turn may be new on its worker's branch.
     if (ended && card !== t) knownOf(card).ended ??= ended;
@@ -535,6 +548,8 @@ function cardHtml(tab, chat = tab) {
   if (!has(tab)) return '';
   const k = knownOf(tab);
   if (k.progress) return progressHtml(tab.worktree?.branch ?? '', k.work ? summary(k.work) : '', k.progress);
+  // A prompt puts it away until the turn ends, unless it was answered (folded), or a review the user asked for runs.
+  if ((isAgentWorking(tab) || isPutAway(chat, tab)) && !k.resting && !isReviewing(tab)) return '';
   const now = stateNow(tab);
   // Folded before the last turn, it says so too: what that turn left can't be told.
   if (k.lost && !k.restingBlind && !isHeld(tab)) return lostHtml(tab.worktree?.branch ?? '', k.lost, k.acting);

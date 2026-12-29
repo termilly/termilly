@@ -22,8 +22,11 @@ export const isStarterBusy = tab => {
 /** @param {Tab} tab */
 const workersAtIt = tab => liveWorkers(tab, state.tabs.values());
 
+/** Whether a terminal's agent, or a worker it started, is still at it. @param {Tab} tab */
+export const isAtIt = tab => isBusy(tab) || workersAtIt(tab) > 0;
+
 /** Whether a terminal's card can't ask where its work goes yet. @param {Tab} tab */
-export const isHeld = tab => isBusy(tab) || workersAtIt(tab) > 0 || isStarterBusy(tab);
+export const isHeld = tab => isAtIt(tab) || isStarterBusy(tab);
 
 /**
  * What a held card says it waits for; '' while its own agent works (the card's own word says that).

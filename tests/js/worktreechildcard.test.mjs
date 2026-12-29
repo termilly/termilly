@@ -14,7 +14,7 @@ const { PAGE, HOST } = await import(`${js}protocol.js`);
 const { SETTING_VALUES } = await import(`${js}constants.js`);
 const { wireDone, doneHtml } = await import(`${js}worktreedone.js`);
 const { workersHtml } = await import(`${js}workercards.js`);
-const { workNotes, askIn } = await import(`${js}worktreeasks.js`);
+const { workNotes, askIn, heldWork } = await import(`${js}worktreeasks.js`);
 const { placeOf } = await import(`${js}worktreedonerules.js`);
 const { childCardItems } = await import(`${js}childcardmenu.js`);
 await import(`${js}notify.js`);
@@ -125,7 +125,56 @@ test('the parent’s chat has it once the child is done', async () => {
   const both = await family(WHERE.both);
   both.child.tab.agent = { ...both.child.tab.agent, state: 'working' };
   assert.equal(workersHtml(both.parent.tab), '');
-  assert.notEqual(doneHtml(both.child.tab), '');
+  assert.equal(doneHtml(both.child.tab), '', 'nor its own, while it works');
+});
+
+/** What a terminal's agent reports; prompted: the user's next prompt started it. @param {any} tab @param {string} says @param {boolean} [prompted] */
+async function reports(tab, says, prompted = false) {
+  if (prompted) tab.agentTurns++;
+  tab.agent = { ...tab.agent, state: says, at: tab.agent.at + 1 };
+  emit(EVENTS.agent, tab);
+  await settled();
+}
+
+test('a prompt puts the card away until its turn ends, each time, until the user answers the card', async () => {
+  const { child } = await family(WHERE.child);
+  for (let prompts = 0; prompts < 2; prompts++) {
+    assert.match(doneHtml(child.tab), QUESTION);
+    await reports(child.tab, 'working', true);
+    assert.equal(doneHtml(child.tab), '');
+    await reports(child.tab, 'needs-input');
+    assert.equal(doneHtml(child.tab), '', 'the agent asks something meanwhile: still away');
+    await reports(child.tab, 'done');
+  }
+  assert.match(doneHtml(child.tab), QUESTION);
+  await child.press({ 'data-done': 'keep' });
+  await reports(child.tab, 'working', true);
+  assert.match(doneHtml(child.tab), /resting/, 'answered: its line stays');
+  await reports(child.tab, 'done');
+  assert.match(doneHtml(child.tab), /resting/);
+});
+
+test('a prompt in the parent\'s chat puts the child\'s card there away, with its Needs you row, until that turn ends', async () => {
+  const both = await family(WHERE.parent);
+  await reports(both.parent.tab, 'working', true);
+  assert.deepEqual(shows(both), { parent: false, child: false });
+  assert.deepEqual(workNotes(), []);
+  assert.equal(heldWork().length, 1, 'known, so it does not alert again');
+  await reports(both.parent.tab, 'done');
+  assert.deepEqual(shows(both), { parent: true, child: false });
+  assert.equal(workNotes().length, 1);
+});
+
+test('a card in its own chat too stays there while the parent works; one that comes during that turn shows', async () => {
+  const both = await family(WHERE.both);
+  await reports(both.parent.tab, 'working', true);
+  assert.deepEqual(shows(both), { parent: false, child: true });
+  assert.equal(workNotes().length, 1);
+  await reports(both.parent.tab, 'done');
+  await reports(both.child.tab, 'working', true);
+  await reports(both.parent.tab, 'working', true);
+  await reports(both.child.tab, 'done');
+  assert.deepEqual(shows(both), { parent: true, child: true });
 });
 
 test('what is pressed in one chat shows in the other, and closing either end redraws', async () => {
