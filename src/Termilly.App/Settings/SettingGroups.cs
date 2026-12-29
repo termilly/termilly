@@ -612,6 +612,8 @@ internal sealed record AgentSettings
     public string? AfterMerge { get; init; }
     /// <summary>How the done card merges a branch (SettingValues.MergeKind).</summary>
     public string MergeKind { get; init; } = SettingValues.MergeKind.Default;
+    /// <summary>A merge from the done card first brings its target's new commits into the branch, without asking (js/worktreedone.js mergeAsking).</summary>
+    public bool UpdateBeforeMerge { get; init; }
     /// <summary>Whose chat a child terminal's done card is in (SettingValues.ChildCard).</summary>
     public string ChildCard { get; init; } = SettingValues.ChildCard.Default;
     /// <summary>Which way the done card picks first (SettingValues.FinishSuggest).</summary>
