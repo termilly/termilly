@@ -4,6 +4,7 @@
 // Run with: node --test tests/js/sidebarwindows.test.mjs
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import './domstub.mjs';
 
 const js = '../../src/Termilly.Desktop/wwwroot/js/';
@@ -190,4 +191,12 @@ test('Git under a workspace says the branch checked out there, and follows it; G
   assert.deepEqual(rows(), ['feature/a&lt;b', 'agent/task-3']);
   hear(JSON.stringify({ type: HOST.gitStatus, states: [{ folder: REPO, state: null }] }));
   assert.deepEqual(rows(), ['Git', 'agent/task-3']);
+});
+
+test('the x that comes with the pointer takes no more height than the icon, so the row stays as tall and nothing moves', async () => {
+  const css = await readFile(new URL('../../src/Termilly.Desktop/wwwroot/css/sidebargroups.css', import.meta.url), 'utf8');
+  const px = (/** @type {string} */ rule, /** @type {RegExp} */ of) => Number(css.match(new RegExp(`^\\${rule} \\{[^}]*`, 'm'))?.[0].match(of)?.[1] ?? 0);
+  const closeHeight = px('.win-close', / height: (\d+)px/), margin = px('.win-close', / margin: (-?\d+)px 0 \1px auto/);
+  assert.ok(closeHeight > 0);
+  assert.ok(closeHeight + 2 * margin <= px('.sg-icon', / height: (\d+)px/));
 });
