@@ -117,6 +117,8 @@ interface InterfaceSettings {
   panelGaps: boolean;
   /** What a page with no terminals on it has behind it (; Normal layout). */
   pageColor: string;
+  /** How every scrollbar looks (). */
+  scrollbars: string;
   /** With gaps off, outline the focused pane on all four sides. */
   fullPaneOutline: boolean;
   /** The bar along the window's bottom: the version, the plan's limits, the branch (js/windowbar.js). The terminals' bars have their own switch. */

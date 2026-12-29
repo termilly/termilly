@@ -249,6 +249,15 @@ public sealed class SettingsMigrationTests : IDisposable
     }
 
     [Theory]
+    [InlineData("""{ }""", SettingValues.Scrollbars.Standard)]
+    [InlineData("""{ "scrollbars": "minimal" }""", SettingValues.Scrollbars.Minimal)]
+    [InlineData("""{ "scrollbars": "loud" }""", SettingValues.Scrollbars.Standard)]
+    public void Scrollbars_are_standard_unless_minimal_is_picked(string saved, string look)
+    {
+        Assert.Equal(look, new AppSettings().WithGroup("interface", JsonElement.Parse(saved)).Interface.Scrollbars);
+    }
+
+    [Theory]
     [InlineData("""{ }""", SettingValues.FileIcons.Line)]
     [InlineData("""{ "fileIcons": "quiet" }""", SettingValues.FileIcons.Quiet)]
     [InlineData("""{ "fileIcons": "loud" }""", SettingValues.FileIcons.Line)]

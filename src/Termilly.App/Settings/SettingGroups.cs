@@ -136,6 +136,8 @@ internal sealed record InterfaceSettings
     public bool PanelGaps { get; init; } = true;
     /// <summary>What a page with no terminals on it has behind it (<see cref="SettingValues.PageColor"/>; Normal layout).</summary>
     public string PageColor { get; init; } = SettingValues.PageColor.Default;
+    /// <summary>How every scrollbar looks (<see cref="SettingValues.Scrollbars"/>).</summary>
+    public string Scrollbars { get; init; } = SettingValues.Scrollbars.Default;
     /// <summary>With gaps off, outline the focused pane on all four sides.</summary>
     public bool FullPaneOutline { get; init; }
     /// <summary>The bar along the window's bottom: the version, the plan's limits, the branch (js/windowbar.js). The terminals' bars have their own switch.</summary>
@@ -250,6 +252,7 @@ internal sealed record InterfaceSettings
         TabMark = SettingChecks.OneOf(TabMark, SettingValues.TabMark.All, SettingValues.TabMark.Default),
         FileIcons = SettingChecks.OneOf(FileIcons, SettingValues.FileIcons.All, SettingValues.FileIcons.Default),
         PageColor = SettingChecks.OneOf(PageColor, SettingValues.PageColor.All, SettingValues.PageColor.Default),
+        Scrollbars = SettingChecks.OneOf(Scrollbars, SettingValues.Scrollbars.All, SettingValues.Scrollbars.Default),
         RecentlyClosedRows = SettingChecks.OneOf(RecentlyClosedRows, SettingValues.RecentlyClosedRows.All, SettingValues.RecentlyClosedRows.Default),
         SidebarMark = SettingChecks.OneOf(SidebarMark, SettingValues.SidebarMark.All, SettingValues.SidebarMark.Default),
         WorkspaceMark = SettingChecks.OneOf(WorkspaceMark, SettingValues.WorkspaceMark.All, SettingValues.WorkspaceMark.Default),
