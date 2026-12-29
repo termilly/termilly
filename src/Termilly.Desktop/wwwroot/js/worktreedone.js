@@ -25,7 +25,8 @@ import { CARD, CARD_DO, PICK, topHtml, askingHtml, progressHtml, allFilesListHtm
 import { openRepository, merge, mergeSteps, undoMerge, updateBranch, resolveInGit, seeChanges, mergeTargets } from './worktreedoneacts.js';
 import { openRequest, REQUEST_RESULT } from './worktreerequest.js';
 import { askAfterLook, passedAsk } from './worktreeaskrules.js';
-import { chatOf, chatsOf, showsChat, answerWork } from './worktreeasks.js';
+import { chatOf, chatsOf, cardParent, showsChat, answerWork } from './worktreeasks.js';
+import { withCardMenu, openCardMenu, CARD_MENU } from './childcardmenu.js';
 import { starterOf } from './focusviewrules.js';
 import { noteKey } from './inboxanswered.js';
 import { AGENT_STATE } from './constants.js';
@@ -493,7 +494,7 @@ function restingHtml(tab, now, work) {
  * may be in its parent's chat instead (js/worktreeasks.js chatsOf).
  * @param {Tab} tab
  */
-export const doneHtml = tab => (chatsOf(tab).includes(tab) && !(tab.worker && isLive(tab.worker.state)) ? cardHtml(tab) : '');
+export const doneHtml = tab => (chatsOf(tab).includes(tab) && !(tab.worker && isLive(tab.worker.state)) ? cardIn(tab, tab) : '');
 
 /**
  * The other terminals with a card in a chat, but for workers: those started from it, as Settings › Agents says. Each once
@@ -502,13 +503,23 @@ export const doneHtml = tab => (chatsOf(tab).includes(tab) && !(tab.worker && is
  * @returns {{ tab: Tab, html: string }[]}
  */
 export const childCards = chat => startedBy(chat).filter(t => has(t) && !t.worker && !isHeld(t) && chatsOf(t).includes(chat))
-  .map(tab => ({ tab, html: cardHtml(tab, chat) })).filter(card => card.html);
+  .map(tab => ({ tab, html: cardIn(tab, chat) })).filter(card => card.html);
 
 /**
  * A worker's done card, for its starter's chat: once it reported (and its branch was reviewed, if it is).
  * @param {Tab & { worker: WorkerInfo }} tab
  */
 export const workerDoneHtml = tab => (isLive(tab.worker.state) ? '' : cardHtml(tab, chatOf(tab)));
+
+/**
+ * A terminal's card in a chat, with the menu for whose chat it is in when it could be in another.
+ * @param {Tab} tab
+ * @param {Tab} chat
+ */
+function cardIn(tab, chat) {
+  const html = cardHtml(tab, chat);
+  return html && cardParent(tab) && showsChat(tab) ? withCardMenu(html) : html;
+}
 
 /**
  * The card itself.
@@ -704,7 +715,8 @@ async function startRequest(tab, wt, doc, pushOnly) {
   if (ended === REQUEST_RESULT.done) answerWork(tab, k.work);
   if (ended !== REQUEST_RESULT.mergeHere) return;
   k.route = ROUTE.merge;
-  await mergeAsking(tab, wt, k.work.base, doc);
+  // As the card’s own Merge: the terminal stays. Only Merge and close closes it.
+  await mergeAsking(tab, wt, k.work.base, doc, { close: false });
 }
 
 /**
@@ -830,13 +842,15 @@ function ownerOf(tab, el, target) {
 }
 
 /**
- * A click on a card: a field's menu, a file (in the Git window), a folder of Show all's list, or a button.
+ * A click on a card: its own menu, a field's, a file (in the Git window), a folder of Show all's list, or a button.
  * @param {Tab} owner
  * @param {HTMLElement} scope
  * @param {Element} target
  * @param {Tab} chat
  */
 function clicked(owner, scope, target, chat) {
+  const menu = /** @type {HTMLElement | null} */ (target.closest(`[${CARD_MENU}]`));
+  if (menu) return void openCardMenu(menu);
   const pick = /** @type {HTMLElement | null} */ (target.closest(`[${CARD.pick}]`));
   if (pick) return void openPick(owner, pick.getAttribute(CARD.pick) ?? '', pick);
   const file = target.closest(`[${CARD.file}]`)?.getAttribute(CARD.file);

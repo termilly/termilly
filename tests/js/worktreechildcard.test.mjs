@@ -15,6 +15,7 @@ const { wireDone, doneHtml } = await import(`${js}worktreedone.js`);
 const { workersHtml } = await import(`${js}workercards.js`);
 const { workNotes, askIn } = await import(`${js}worktreeasks.js`);
 const { placeOf } = await import(`${js}worktreedonerules.js`);
+const { childCardItems } = await import(`${js}childcardmenu.js`);
 
 
 const QUESTION = /Where does the work go/;
@@ -162,4 +163,46 @@ test('a moved file is looked for where it is now', () => {
   assert.equal(placeOf('src/{sub => }/a.js'), 'src/a.js');
   assert.equal(placeOf('a.js => lib/b.js'), 'lib/b.js');
   assert.equal(placeOf('src/a.js'), 'src/a.js');
+});
+
+test('until Settings say otherwise the parent has the card, and asks', async () => {
+  const both = await family(WHERE.default);
+  assert.deepEqual(shows(both), { parent: true, child: false });
+  assert.deepEqual(workNotes().map((/** @type {any} */ n) => n.tabId), ['parent']);
+  assert.ok(askIn(both.parent.tab));
+  assert.equal(askIn(both.child.tab), null);
+});
+
+test('a child’s card has a menu for whose chat it is in, in either chat', async () => {
+  const { parent, child } = await family(WHERE.both);
+  assert.match(workersHtml(parent.tab), /data-child-card/);
+  assert.match(doneHtml(child.tab), /data-child-card/);
+  const items = /** @type {any[]} */ (childCardItems());
+  assert.deepEqual(items.filter(i => i.picked).map(i => i.label), ['Both chats']);
+  items.find(i => i.label === 'Parent’s chat').action();
+  assert.equal(state.settings.agents.childCard, WHERE.parent);
+  assert.deepEqual(shows({ parent, child }), { parent: true, child: false });
+  assert.deepEqual(workNotes().map((/** @type {any} */ n) => n.tabId), ['parent']);
+});
+
+test('a card that can only be in one chat has no such menu', async () => {
+  const alone = await family(WHERE.both, {}, { startedFrom: undefined });
+  assert.match(doneHtml(alone.child.tab), QUESTION);
+  assert.doesNotMatch(doneHtml(alone.child.tab), /data-child-card/);
+  const native = await family(WHERE.parent, { compactView: undefined });
+  assert.doesNotMatch(doneHtml(native.child.tab), /data-child-card/);
+  const childNative = await family(WHERE.parent, {}, { compactView: undefined });
+  assert.match(workersHtml(childNative.parent.tab), QUESTION);
+  assert.doesNotMatch(workersHtml(childNative.parent.tab), /data-child-card/);
+  const same = await family(WHERE.both, { worktree: { repo: '/r', path: '/x', branch: 'agent/x', base: 'main' } });
+  assert.doesNotMatch(doneHtml(same.child.tab), /data-child-card/);
+  const worker = await family(WHERE.both, {}, { startedFrom: undefined, worker: { parent: 'parent', agent: 'codex', job: 'Tests', state: 'reported' } });
+  assert.match(workersHtml(worker.parent.tab), QUESTION);
+  assert.doesNotMatch(workersHtml(worker.parent.tab), /data-child-card/);
+});
+
+test('a chat with nothing to ask about shows no menu either', async () => {
+  const both = await family(WHERE.both);
+  both.child.tab.agent = { ...both.child.tab.agent, state: 'working' };
+  assert.equal(workersHtml(both.parent.tab), '');
 });

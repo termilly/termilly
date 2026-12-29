@@ -9,10 +9,11 @@ import { SECTION } from './page.js';
 import { LOOK_PICK, AGENT_LINE_LABEL, AGENT_LINE_SETTING } from './sidebarlook.js';
 import { SETTING_VALUES } from '../constants.js';
 import { KIND_WORD } from '../worktreeroutes.js';
+import { CHILD_CARD_CHOICES } from '../childcardmenu.js';
 import { guidesHtml, refreshGuides, guidesClick, guidesInput } from './agentguides.js';
 
 /** The choices of the settings used here (C#'s SettingValues). */
-const { agentLine, askView, taskView, agentBranchNames, agentWorktreeLimit, agentLimit, finishSuggest, mergeKind, afterMerge, childCard } = SETTING_VALUES;
+const { agentLine, askView, taskView, agentBranchNames, agentWorktreeLimit, agentLimit, finishSuggest, mergeKind, afterMerge } = SETTING_VALUES;
 
 /** What agents report, and how much of it shows. */
 const generalRows = () => row('Agent integration', 'Claude Code and Codex report what they’re doing. New terminals only.', toggle('agents.integration'))
@@ -51,7 +52,7 @@ const finishRows = () => row('When an agent is done, suggest', 'The card picks t
     seg('agents.afterMerge', [[afterMerge.keep, 'Keep the worktree'], [afterMerge.remove, 'Remove it'], [afterMerge.removeBranch, 'Remove it and the branch']]),
     { keywords: 'agent worktree merge remove clean up delete branch done' })
   + row('Show a child terminal’s done card in', 'A worker’s is always in the parent’s chat.',
-    seg('agents.childCard', [[childCard.both, 'Both chats'], [childCard.parent, 'Parent’s chat'], [childCard.child, 'Its own chat']]),
+    seg('agents.childCard', CHILD_CARD_CHOICES),
     { keywords: 'agent worktree done card child parent terminal merge where started from' })
   + row('Pull requests start as drafts', '', toggle('agents.draftPullRequests'), { keywords: 'agent worktree pull request draft github' });
 

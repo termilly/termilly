@@ -13,7 +13,7 @@ import { find, field, showError } from './dom.js';
 import { showToast } from './toasts.js';
 import { askOn } from './gitwindowstate.js';
 import { gitHubOf, askGitHub, whyNoGitHub } from './github.js';
-import { PUBLISH, publishWarning, publishChoices, foldCommits, pushedStep, openedStep, targetOf, originBranchesOf, intoChoices } from './worktreerequestrules.js';
+import { PUBLISH, publishWarning, publishChoices, requestButton, foldCommits, pushedStep, openedStep, targetOf, originBranchesOf, intoChoices } from './worktreerequestrules.js';
 import { count } from './worktreedonerules.js';
 
 /** @typedef {import('./worktreedonerules.js').Work} Work */
@@ -29,6 +29,8 @@ const SHOW = Object.freeze({ all: 'data-show-all', fewer: 'data-show-fewer' });
 /** The agent's summary goes into the description; past this it's cut. */
 const MOST_BODY = 4000;
 const WAYS = 'data-ways';
+/** What only a request has: a merge here takes no title, description or draft. */
+const REQUEST_ONLY = 'data-request-only';
 /** The worktrees being pushed from a dialog: a second dialog waits for the first to end. @type {Set<string>} */
 const publishing = new Set();
 /** Each dialog's target look-ups, counted. @type {WeakMap<HTMLElement, number>} */
@@ -81,20 +83,20 @@ const waysHtml = (choices, warning) => (choices.length ? `<div class="wt-req-way
 function dialogHtml(v) {
   const where = v.pushOnly ? 'To origin, a new branch there' : `${escapeHtml(v.wt.branch)} on origin`;
   const ways = `<div ${WAYS}>${waysHtml(v.choices, v.warning)}</div>`;
-  const request = v.pushOnly ? '' : `<label class="dialog-field">Title<input class="field" name="${FIELD.title}" value="${escapeHtml(v.title)}" autofocus></label>
-    <label class="dialog-field">Description<textarea class="field" name="${FIELD.body}" rows="5">${escapeHtml(v.body)}</textarea></label>`;
+  const request = v.pushOnly ? '' : `<label class="dialog-field" ${REQUEST_ONLY}>Title<input class="field" name="${FIELD.title}" value="${escapeHtml(v.title)}" autofocus></label>
+    <label class="dialog-field" ${REQUEST_ONLY}>Description<textarea class="field" name="${FIELD.body}" rows="5">${escapeHtml(v.body)}</textarea></label>`;
   return `<h3>${v.pushOnly ? `Push ${escapeHtml(v.wt.branch)}` : 'Open a pull request'}</h3>
     <p class="dialog-sub">${where}${v.isPublic ? ', <span class="gw-warn">a public repository</span>' : ''}</p>
     ${v.pushOnly ? '' : `<label class="dialog-field" data-no-enter>Into<select class="field" name="${FIELD.into}" aria-label="Into">${v.targets.map(name =>
     `<option${name === v.into ? ' selected' : ''}>${escapeHtml(name)}</option>`).join('')}</select></label>`}
     ${ways}${request}
     <div class="dialog-field">${count(v.commits.length, 'commit')}</div><div ${LIST}>${listHtml(v.commits, { all: false, filter: '' })}</div>
-    ${v.pushOnly ? '' : `<label class="dialog-check"><input type="checkbox" name="${FIELD.draft}"${state.settings.agents.draftPullRequests ? ' checked' : ''}> Draft</label>`}
+    ${v.pushOnly ? '' : `<label class="dialog-check" ${REQUEST_ONLY}><input type="checkbox" name="${FIELD.draft}"${state.settings.agents.draftPullRequests ? ' checked' : ''}> Draft</label>`}
     <div class="wt-req-steps" hidden></div>
     <p class="dialog-error" data-error hidden></p>
     <div class="dialog-actions">
       <button class="btn" data-cancel data-no-enter>Cancel</button>
-      <button class="btn primary" data-ok>${v.pushOnly ? 'Push' : 'Push and open'}</button>
+      <button class="btn primary" data-ok>${requestButton(null, v.pushOnly)}</button>
     </div>`;
 }
 
@@ -176,11 +178,26 @@ export async function openRequest(tab, wt, work, doc, { pushOnly, failed = messa
     });
     dialog.addEventListener('change', e => {
       if (/** @type {HTMLInputElement} */ (e.target).name === FIELD.into && !asItIs) return void retarget(dialog, wt, publish, pushOnly);
-      for (const row of dialog.querySelectorAll('.wt-req-ways .cv-route')) row.classList.toggle('on', !!row.querySelector('input')?.checked);
+      showWay(dialog, pushOnly);
     });
     const submit = submitter(dialog, close, { wt, publish, pushOnly, asItIs, doc });
     return { submit };
   });
+}
+
+/** The way picked; none when the branch goes as it is. @param {HTMLElement} dialog */
+const wayOf = dialog => /** @type {HTMLInputElement | null} */ (dialog.querySelector(`[name=${FIELD.way}]:checked`))?.value ?? null;
+
+/**
+ * The way picked, marked; the button says what it does, and what only a request has shows only for one.
+ * @param {HTMLElement} dialog
+ * @param {boolean} pushOnly
+ */
+function showWay(dialog, pushOnly) {
+  const way = wayOf(dialog);
+  for (const row of dialog.querySelectorAll('.wt-req-ways .cv-route')) row.classList.toggle('on', !!row.querySelector('input')?.checked);
+  for (const part of /** @type {NodeListOf<HTMLElement>} */ (dialog.querySelectorAll(`[${REQUEST_ONLY}]`))) part.hidden = way === PUBLISH.mergeHere;
+  find(dialog, '[data-ok]').textContent = requestButton(way, pushOnly);
 }
 
 /**
@@ -203,10 +220,16 @@ async function retarget(dialog, wt, publish, pushOnly) {
     if (lookups.get(dialog) !== asked) return;
     Object.assign(publish, { into, total });
     find(dialog, `[${WAYS}]`).innerHTML = waysHtml(publishChoices(publish, pushOnly), publishWarning(publish, pushOnly));
+    showWay(dialog, pushOnly);
     ok.disabled = false;
   } catch (e) {
     if (lookups.get(dialog) === asked) showError(find(dialog, '[data-error]'), `${into} isn’t on origin. ${/** @type {Error} */ (e).message}`);
   }
+}
+
+/** Whether another target or way can be picked. @param {HTMLElement} dialog @param {boolean} locked */
+function lockWays(dialog, locked) {
+  for (const input of dialog.querySelectorAll(`[name=${FIELD.into}], [name=${FIELD.into}] + .dropdown, [name=${FIELD.way}]`)) /** @type {HTMLInputElement} */ (input).disabled = locked;
 }
 
 /**
@@ -228,18 +251,18 @@ function submitter(dialog, close, { wt, publish, pushOnly, asItIs, doc }) {
   };
   return async () => {
     if (ok.disabled) return;
-    const way = asItIs ? PUBLISH.withBase : /** @type {HTMLInputElement | null} */ (dialog.querySelector(`[name=${FIELD.way}]:checked`))?.value ?? PUBLISH.only;
+    const way = asItIs ? PUBLISH.withBase : wayOf(dialog) ?? PUBLISH.only;
     if (way === PUBLISH.mergeHere) return close(REQUEST_RESULT.mergeHere);
     const into = pushOnly ? publish.into : value(FIELD.into);
     if (!pushOnly && (!into || !value(FIELD.title))) return field(dialog, `[name=${into ? FIELD.title : FIELD.into}]`).focus();
     ok.disabled = true;
+    // What's being pushed, and where, stays as it is: another way picked meanwhile would show what isn't done.
+    lockWays(dialog, true);
     publishing.add(wt.path);
     try {
       if (!pushed) {
         await push(wt, way, { ...publish, into });
         pushed = true;
-        // Pushed: what went and where stay as they are for the request, tried again or not.
-        for (const input of dialog.querySelectorAll(`[name=${FIELD.into}], [name=${FIELD.into}] + .dropdown, [name=${FIELD.way}]`)) /** @type {HTMLInputElement} */ (input).disabled = true;
         step(pushedStep(way === PUBLISH.only ? publish.agentCommits : publish.total));
       }
       if (pushOnly) {
@@ -256,6 +279,8 @@ function submitter(dialog, close, { wt, publish, pushOnly, asItIs, doc }) {
     } catch (e) {
       showError(find(dialog, '[data-error]'), /** @type {Error} */ (e).message);
       ok.disabled = false;
+      // Pushed already: they stay as they went for the request, tried again.
+      lockWays(dialog, pushed);
     } finally {
       publishing.delete(wt.path);
     }
