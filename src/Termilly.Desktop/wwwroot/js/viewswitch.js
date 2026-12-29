@@ -1,15 +1,16 @@
 // @ts-check
-// The switch between a workspace's two views, Tiles and Focus (js/workspaceview.js), first in the Workspaces bar.
+// The switch between a workspace's views, Tiles, Focus and Agentic (js/workspaceview.js), first in the Workspaces bar.
 
 import { on, activeWs, EVENTS } from './store.js';
 import { setWorkspaceView } from './panes.js';
 import { find, targetOf } from './dom.js';
 import { smallPixelIconOfRows } from './pixelicon.js';
-import { WORKSPACE_VIEW, isFocusView } from './workspaceview.js';
+import { WORKSPACE_VIEW, isFocusView, viewOf, viewsFor } from './workspaceview.js';
 
 /** What a button of the switch shows: its view. */
 const VIEW = 'data-ws-view';
 const FRAME = '###########', SIDES = '#.........#', HALVES = '#....#....#', BLOCK = '#..#####..#';
+const STOP = '#...#.....#', STOP_TEXT = '#.#.#.###.#';
 
 /** Each view: what it does, and its icon. */
 const VIEWS = Object.freeze([
@@ -17,15 +18,17 @@ const VIEWS = Object.freeze([
     icon: smallPixelIconOfRows(['', FRAME, HALVES, HALVES, HALVES, FRAME, HALVES, HALVES, HALVES, FRAME]) },
   { id: WORKSPACE_VIEW.focus, title: 'Focus: one terminal at a time',
     icon: smallPixelIconOfRows(['', FRAME, SIDES, BLOCK, BLOCK, BLOCK, BLOCK, BLOCK, SIDES, FRAME]) },
+  { id: WORKSPACE_VIEW.agentic, title: 'Agentic: one chat, its agents and events in the workspace',
+    icon: smallPixelIconOfRows(['', FRAME, STOP, STOP_TEXT, STOP, STOP_TEXT, STOP, STOP_TEXT, STOP, FRAME]) },
 ]);
 
 /** @param {Workspace} ws */
-const buttonsHtml = ws => VIEWS.map(v => {
-  const on = isFocusView(ws) === (v.id === WORKSPACE_VIEW.focus);
+const buttonsHtml = ws => VIEWS.filter(v => viewsFor(ws).includes(v.id)).map(v => {
+  const on = viewOf(ws) === v.id;
   return `<button ${VIEW}="${v.id}" class="${on ? 'on' : ''}" aria-pressed="${on}" title="${v.title}">${v.icon}</button>`;
 }).join('');
 
-/** From one view to the other. */
+/** From Tiles to Focus, and from one terminal at a time back to Tiles. */
 export const toggleWorkspaceView = () => setWorkspaceView(activeWs(), isFocusView(activeWs()) ? WORKSPACE_VIEW.tiles : WORKSPACE_VIEW.focus);
 
 const home = find(document, '#sidebar .side-actions');

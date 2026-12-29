@@ -33,10 +33,10 @@ import { WS_LAYER, ACTIVE_LAYER, PAGE_IN_FRONT, TAB_HIDDEN, TAB_LIST, TOOL_PANE,
 import { animatesSwitch } from './workspaceswitch.js';
 import { moveLayout, finishMoves } from './layoutmotion.js';
 import { leavingOf } from './terminalleaving.js';
-import { isFocusView, WORKSPACE_VIEW } from './workspaceview.js';
+import { isFocusView, viewOf, WORKSPACE_VIEW } from './workspaceview.js';
 import { focusLayer, showInFocus } from './focuslayer.js';
 import { awayLayout } from './awaylayout.js';
-import { backFrom } from './focusviewrules.js';
+import { backFrom, familyInFront } from './focusviewrules.js';
 import { frontTool, toolCovers, toolsFill } from './workspacetoolrules.js';
 
 /** A pane's drop zones: beside it on a side, in it as a tab (center), or out into a window of its own. */
@@ -715,20 +715,22 @@ function hidePeeked(ws, except) {
 }
 
 /**
- * Shows a workspace in Tiles or in Focus (WORKSPACE_VIEW). Its layout isn't touched: back in Tiles it's as it was.
+ * Shows a workspace in one of its views (WORKSPACE_VIEW). Its layout isn't touched: back in Tiles it's as it was. Agentic
+ * starts at the chat, not at an agent it started.
  * @param {Workspace | null | undefined} ws
  * @param {string} view
  */
 export function setWorkspaceView(ws, view) {
-  const focus = view === WORKSPACE_VIEW.focus;
-  if (!ws || ws.team || isFocusView(ws) === focus) return;
-  if (!focus) {
+  if (!ws || ws.team || viewOf(ws) === view) return;
+  const tiles = view === WORKSPACE_VIEW.tiles;
+  if (tiles) {
     const at = state.tabs.get(ws.focusId ?? '');
     if (at?.peeked) ws.focusId = startedIt(ws, at);
     hidePeeked(ws, null);
     if (!ws.focusId || state.tabs.get(ws.focusId)?.setAside) ws.focusId = tabsOf(ws).find(t => !isAway(t))?.id ?? null;
   }
-  ws.view = focus ? view : undefined;
+  if (view === WORKSPACE_VIEW.agentic) ws.focusId = familyInFront(tabsOf(ws).filter(t => !isAway(t)), ws.focusId)?.tab.id ?? ws.focusId;
+  ws.view = tiles ? undefined : view;
   if (ws.id === state.activeId) seeOnScreen(ws);
   renderWorkspace(ws);
   emit(EVENTS.workspaces);

@@ -16,6 +16,7 @@ home.prepend = (/** @type {any} */ el) => { el.parentElement = home; put.push(el
 const { state, emit, EVENTS } = await import(`${root}js/store.js`);
 const { SETTING_VALUES } = await import(`${root}js/constants.js`);
 const { toggleWorkspaceView } = await import(`${root}js/viewswitch.js`);
+const { setWorkspaceView } = await import(`${root}js/panes.js`);
 const { isFocusView } = await import(`${root}js/workspaceview.js`);
 const { default: LAYOUT } = await import(`${root}js/settings/appearancelayout.js`);
 const { LAYOUT_TAB } = await import(`${root}js/themepickerlayout.js`);
@@ -30,9 +31,29 @@ beforeEach(() => {
   emit(EVENTS.workspaces);
 });
 
-test('it is in the Workspaces bar, with both views', () => {
+test('it is in the Workspaces bar, with every view', () => {
   assert.deepEqual([...new Set(put)], [theSwitch]);
-  assert.deepEqual([...theSwitch.innerHTML.matchAll(/data-ws-view="(\w+)"/g)].map(m => m[1]), ['tiles', 'focus']);
+  assert.deepEqual([...theSwitch.innerHTML.matchAll(/data-ws-view="(\w+)"/g)].map(m => m[1]), ['tiles', 'focus', 'agentic']);
+});
+
+test('Agentic shows one terminal at a time as Focus does, and the shortcut goes from it to Tiles', () => {
+  setWorkspaceView(ws, 'agentic');
+  assert.equal(ws.view, 'agentic');
+  assert.ok(isFocusView(ws));
+  assert.equal(document.body.dataset.view, 'focus');
+  assert.match(theSwitch.innerHTML, /data-ws-view="focus" class=""/);
+  assert.match(theSwitch.innerHTML, /data-ws-view="agentic" class="on"/);
+  setWorkspaceView(ws, 'focus');
+  assert.equal(ws.view, 'focus');
+  setWorkspaceView(ws, 'agentic');
+  toggleWorkspaceView();
+  assert.equal(ws.view, undefined);
+});
+
+test('another computer’s workspace has no Agentic', () => {
+  ws.remote = 'pc2';
+  emit(EVENTS.workspaces);
+  assert.doesNotMatch(theSwitch.innerHTML, /agentic/);
 });
 
 test('its place is no setting', () => {

@@ -33,7 +33,7 @@ export function createWorkspace({ name, color, cwd = null, startWith = START_WIT
     cwd: cwd?.trim() || null,
     ...(agentsWorkIn ? { agentsWorkIn } : {}),
     ...(worktreesFrom ? { worktreesFrom } : {}),
-    ...(view === WORKSPACE_VIEW.focus ? { view } : {}),
+    ...(view && view !== WORKSPACE_VIEW.tiles ? { view } : {}),
     focusId: null,
     root: null,
   };

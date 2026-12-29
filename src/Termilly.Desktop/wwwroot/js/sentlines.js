@@ -52,14 +52,16 @@ function standing(sent, asks) {
   return { now: unasked ? null : now, menu: now === SENT.needs ? menu : null };
 }
 
+/** The buttons that answer a question; none when its own chat has to. @param {Menu} menu @param {string} attr says which one */
+export const choicesHtml = (menu, attr) => (answerable(menu)?.choices ?? []).map(c => `<button class="btn small" ${attr}="${escapeHtml(c.key)}" title="${escapeHtml(c.detail || c.label)}">${escapeHtml(c.label)}</button>`).join('');
+
 /**
  * @param {SentPrompt} sent
  * @param {Menu} menu
  */
 function questionHtml(sent, menu) {
-  const buttons = answerable(menu)?.choices.map(c => `<button class="btn small" ${CHOICE}="${escapeHtml(c.key)}" title="${escapeHtml(c.detail || c.label)}">${escapeHtml(c.label)}</button>`) ?? [];
   return `<div class="cv-sent-ask" data-menu="${escapeHtml(menuKey(menu))}"><div>${escapeHtml(menu.title)}</div>`
-    + `${menu.context?.length ? `<pre>${escapeHtml(menu.context.join('\n'))}</pre>` : ''}<div class="cv-sent-choices">${buttons.join('')}</div></div>`;
+    + `${menu.context?.length ? `<pre>${escapeHtml(menu.context.join('\n'))}</pre>` : ''}<div class="cv-sent-choices">${choicesHtml(menu, CHOICE)}</div></div>`;
 }
 
 /**
@@ -161,7 +163,7 @@ export function wireSentPrompts(tab, el, asks) {
     const child = state.tabs.get(sent.id);
     const choice = target.closest(`[${CHOICE}]`)?.getAttribute(CHOICE);
     if (choice && child) asks.pick(child, choice, /** @type {HTMLElement} */ (target.closest('[data-menu]')).dataset.menu ?? '');
-    else if (target.closest(`[${OPEN}]`)) open(tab, sent, child);
+    else if (target.closest(`[${OPEN}]`)) openSent(tab, sent, child);
   });
 }
 
@@ -171,7 +173,7 @@ export function wireSentPrompts(tab, el, asks) {
  * @param {SentPrompt} sent
  * @param {Tab | undefined} child
  */
-function open(tab, sent, child) {
+export function openSent(tab, sent, child) {
   if (child) focusTab(child);
   else if (sent.session) emit(EVENTS.openChat, { key: sent.id, tabId: sent.id, wsId: tab.wsId, name: sent.name, profile: tab.profile, chat: { agentSession: sent.session, agentKind: sent.agent, agentFolder: sent.folder ?? null } });
 }
