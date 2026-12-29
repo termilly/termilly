@@ -80,6 +80,9 @@
 .gw-commit-meta { display: flex; gap: 10px; min-width: 0; overflow: hidden; color: var(--faint); font-size: 11px; }
 .gw-commit-meta > span:nth-child(2) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .gw-commit-meta > span:last-child { flex: none; margin-left: auto; }
+/* History's rows: the author, then when, side by side. */
+.gw-graph-row .gw-commit-meta > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.gw-graph-row .gw-commit-meta > span:last-child { margin-left: 0; }
 .gw-hash { flex: none; font-family: var(--mono); }
 /* History beside its graph (js/gitgraph.js): rows of one height, so each row's piece of a lane meets the next. */
 :root {

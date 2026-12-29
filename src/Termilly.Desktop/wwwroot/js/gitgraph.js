@@ -63,6 +63,61 @@ export function graphRows(commits) {
   });
 }
 
+/** @param {{ parents?: string[] | null }} commit */
+export const isMerge = ({ parents }) => (parents?.length ?? 0) > 1;
+
+/**
+ * The commits that aren't merges, for a graph without them: a commit whose parent was a merge has the merge's parents
+ * instead, so no line ends at a row that isn't there. One of them that another leads to is left out.
+ * @param {{ hash: string, parents?: string[] | null }[]} commits newest first, children before parents
+ * @returns {{ hash: string, parents: string[] }[]}
+ */
+export function withoutMerges(commits) {
+  const placeOf = new Map(commits.map((c, at) => [c.hash, at]));
+  /** @type {Map<string, string[]>} */
+  const shownParents = new Map();
+  /** @param {string} hash whether it's a merge that's loaded */
+  const isHidden = hash => {
+    const at = placeOf.get(hash);
+    return at !== undefined && isMerge(commits[at]);
+  };
+  // Oldest first, and a merge before what follows it: clocks that differ can put a commit under its own parent.
+  const waiting = commits.slice();
+  for (let commit = waiting.at(-1); commit; commit = waiting.at(-1)) {
+    const parents = commit.parents ?? [];
+    const first = shownParents.has(commit.hash) ? [] : parents.filter(p => isHidden(p) && !shownParents.has(p));
+    if (first.length) {
+      waiting.push(...first.map(p => commits[/** @type {number} */ (placeOf.get(p))]));
+      continue;
+    }
+    waiting.pop();
+    if (shownParents.has(commit.hash)) continue;
+    const through = parents.flatMap(p => (isHidden(p) ? shownParents.get(p) ?? [] : [p]));
+    shownParents.set(commit.hash, withoutAncestors([...new Set(through)], shownParents, placeOf));
+  }
+  return commits.filter(c => !isMerge(c)).map(({ hash }) => ({ hash, parents: shownParents.get(hash) ?? [] }));
+}
+
+/**
+ * These commits without the ones another of them already leads to.
+ * @param {string[]} hashes
+ * @param {Map<string, string[]>} parentsOf
+ * @param {Map<string, number>} placeOf each loaded commit's place: an ancestor's is always further on
+ */
+function withoutAncestors(hashes, parentsOf, placeOf) {
+  if (hashes.length < 2) return hashes;
+  const last = Math.max(...hashes.map(h => placeOf.get(h) ?? Infinity));
+  /** @type {Set<string>} */
+  const reached = new Set();
+  const next = hashes.flatMap(h => parentsOf.get(h) ?? []);
+  for (let hash = next.pop(); hash !== undefined; hash = next.pop()) {
+    if (reached.has(hash)) continue;
+    reached.add(hash);
+    if ((placeOf.get(hash) ?? Infinity) < last) next.push(...parentsOf.get(hash) ?? []);
+  }
+  return hashes.filter(h => !reached.has(h));
+}
+
 /** @param {number} lane */
 const xOf = lane => LANE_PX / 2 + lane * LANE_PX;
 
