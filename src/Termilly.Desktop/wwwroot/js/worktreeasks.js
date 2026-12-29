@@ -60,6 +60,13 @@ export const chatOf = tab => chatsOf(tab)[0];
 const asksNow = tab => !!tab.worktree?.ask?.open && !isHeld(tab) && !(tab.worker && isLive(tab.worker.state))
   && !isReviewing(tab) && !!chatOf(tab).compactView;
 
+/**
+ * Where a terminal's news takes the user: the chat with its card, when its finish left one that asks (the row that stands
+ * in for the finish opens the same); else, and when the agent asks something itself or failed, the terminal.
+ * @param {Tab} tab
+ */
+export const newsPlaceOf = tab => ((tab.agent?.state ?? AGENT_STATE.done) === AGENT_STATE.done && asksNow(tab) ? chatOf(tab) : tab);
+
 /** @param {Tab} tab */
 const keyOf = tab => `${tab.id}:work:${tab.worktree?.ask?.work}`;
 

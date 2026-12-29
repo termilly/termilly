@@ -1,7 +1,8 @@
 // @ts-check
 // Windows notifications for agent news the user can't see (another workspace, or Termilly not in front), and
 // the taskbar badge with the inbox count. The host shows them (Notifications.cs); clicking one comes back here as
-// "focusTerminal". The same news goes to the phones too (Features/Phone.cs decides if the user is away).
+// "focusTerminal", and goes where the notification center's row does. The same news goes to the phones too
+// (Features/Phone.cs decides if the user is away).
 
 import { send, onHost } from './host.js';
 import { PAGE, HOST } from './protocol.js';
@@ -12,6 +13,7 @@ import { AGENT_STATE } from './constants.js';
 import { statusOf } from './inboxhistory.js';
 import { windowInFront } from './windowshown.js';
 import { allowsEverything } from './allows.js';
+import { newsPlaceOf } from './worktreeasks.js';
 
 /**
  * Which setting allows a notification for each agent state, and how its title starts.
@@ -140,7 +142,7 @@ function withdraw(tab) {
 
 onHost(HOST.focusTerminal, m => {
   const tab = state.tabs.get(m.id);
-  if (tab) arriveAt(tab);
+  if (tab) arriveAt(newsPlaceOf(tab));
 });
 
 
