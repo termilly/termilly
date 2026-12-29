@@ -72,13 +72,17 @@ function staysQuiet(tab) {
   return when === soundWhen.default ? isInView(tab) : staysOut(when, inFocus(tab), false);
 }
 
-on(EVENTS.agent, tab => {
+/** Plays what a terminal's agent says now, once. @param {Tab} tab */
+function playNews(tab) {
   const agent = tab.agent;
   // A team member's finished turn is its team's business: no sound, as no notification.
-  const setting = agent && statusOf(agent.state, !!tab.team) !== null ? FOR_STATE[agent.state] : undefined;
+  if (!agent || agent.newsHeld) return;
+  const setting = statusOf(agent.state, !!tab.team) !== null ? FOR_STATE[agent.state] : undefined;
   if (!setting || staysQuiet(tab) || Date.now() - startedAt < QUIET_AT_START_MS) return;
   const news = `${agent.state}@${agent.at}`;
   if (played.get(tab) === news) return;
   played.set(tab, news);
   playSound(state.settings.notifications[setting]);
-});
+}
+on(EVENTS.agent, playNews);
+on(EVENTS.news, playNews);

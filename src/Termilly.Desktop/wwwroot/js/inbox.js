@@ -215,8 +215,8 @@ function noteOf(tab, status) {
  */
 function take(tab) {
   // Its terminal is gone already (its agent said its last word as it closed): no note for it.
-  // A finish held back for background tasks or agents isn't news yet (store.js backgroundEnded).
-  if (!state.tabs.has(tab.id) || !tab.agent || tab.agent.heldDone) return;
+  // A finish of an agent that waits for its background work or its workers isn't news yet (store.js, js/newsheld.js).
+  if (!state.tabs.has(tab.id) || !tab.agent || tab.agent.heldDone || tab.agent.newsHeld) return;
   const status = statusOf(tab.agent.state, !!tab.team);
   const key = noteKey(tab);
   if (!status || cleared.has(key) || asks.some(n => n.key === key) || history.some(n => n.key === key)) return;
@@ -397,6 +397,7 @@ on(EVENTS.agent, tab => {
   }
   take(tab);
 });
+on(EVENTS.news, take);
 // The user looked at the terminal: what it finished or failed is seen.
 on(EVENTS.seen, tab => {
   const { rows, changed } = seenWhere(history, n => n.tabId === tab.id);

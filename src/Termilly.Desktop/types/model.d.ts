@@ -240,6 +240,8 @@ interface AgentInfo {
   unread?: boolean;
   /** Its turn ended while background tasks ran: "done" waits for them (store.js tasksEnded). */
   heldDone?: boolean;
+  /** Its finish isn't news yet: it goes on by itself with what it waits for, or its starter hears it (js/newsheld.js). */
+  newsHeld?: boolean;
   /** Typing answered its bell (js/inboxanswered.js afterInput): its Needs you row goes, though it's idle. */
   replied?: boolean;
   /** Which agent it is: one of AGENT_KIND (Claude Code when not said). */

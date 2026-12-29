@@ -4,10 +4,7 @@
 
 import { runningBackground } from './store.js';
 import { isAgentWorking } from './agentline.js';
-import { SECOND_MS } from './util.js';
-
-/** How long after its last task ended an agent may take to go on by itself: asked sooner, the question would come and go. */
-export const GOES_ON_MS = 3 * SECOND_MS;
+import { GOES_ON_MS } from './newsheld.js';
 
 /** The terminals whose tasks just ended. @type {WeakMap<Tab, ReturnType<typeof setTimeout>>} */
 const mayGoOn = new WeakMap();

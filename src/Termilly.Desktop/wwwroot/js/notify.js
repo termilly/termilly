@@ -80,9 +80,10 @@ function titleOf(tab, what) {
   return `${what}: ${tabTitle(tab)}${ws ? ` · ${ws.name}` : ''}`;
 }
 
-on(EVENTS.agent, tab => {
+/** Tells what a terminal's agent says now, unless it was told. @param {Tab} tab */
+function alertOf(tab) {
   const agent = tab.agent;
-  const kind = agent && statusOf(agent.state, !!tab.team) !== null && KINDS[agent.state];
+  const kind = agent && !agent.newsHeld && statusOf(agent.state, !!tab.team) !== null && KINDS[agent.state];
   if (!kind) {
     withdraw(tab); // answered, working again, or gone: an old toast would only mislead
     // Nor does an alert held for the phone until the user leaves the PC go now.
@@ -107,7 +108,9 @@ on(EVENTS.agent, tab => {
   if (isInView(tab) || tab.notified === key) return;
   tab.notified = key;
   send(PAGE.notify, { id: tab.id, title, body: entryDetail(tab), silent: allowsEverything(tab) });
-});
+}
+on(EVENTS.agent, alertOf);
+on(EVENTS.news, alertOf);
 
 /**
  * A terminal's agent has waited for you for a while: told again, on the desktop and the phones, whatever is in front.
