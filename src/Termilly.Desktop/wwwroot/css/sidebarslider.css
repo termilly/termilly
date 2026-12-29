@@ -3,16 +3,15 @@
    terminals scroll, and run edge to edge as the header does. The bars start 12px in, a terminal's icon 13px.
    Arrows that fold a row are at the right, under the header's +; a heading's is before its text (research/mockups/sidebar-lines). */
 /* Rows end 9px from the sidebar's edge, the header's buttons with them. Its lines are lighter than the app's others. */
-.side-open:has(> .side-list > .sl-sliders) { --row-end: 7px; --side-line: color-mix(in srgb, var(--border) 60%, transparent); }
+.side-open:has(> .side-list > .sl-sliders) { --row-end: var(--bar-end); --side-line: color-mix(in srgb, var(--border) 60%, transparent); }
 .sl-sliders { position: sticky; top: 0; z-index: 2; margin: 0 0 0 -6px; width: calc(var(--sidebar-width) - 2px); background: var(--surface); }
 /* Joined panels have no border, so the rows take its 2px too. */
 body[data-panels="joined"]:not([data-layout="minimal"]) .sl-sliders { width: var(--sidebar-width); }
 .sl-bar { display: flex; align-items: center; gap: 2px; height: var(--bar-height); padding: 0 calc(var(--side-right) + var(--row-end) - 5px) 0 8px; border-bottom: 1px solid var(--side-line); } /* its + under the header's */
 .sl-bar.pc { background: var(--header); }
-/* The header's first icon, the Tiles / Focus switch or the logo, starts 1px after the computer's.
+/* The header's first icon, the Tiles / Focus switch or the logo (css/titlebarhover.css), starts 1px after the computer's.
    Each is drawn 6px into its button. */
-.side-head:has(+ .side-list > .sl-sliders) { padding-left: 12px; border-bottom-color: var(--side-line); }
-body[data-toolbar-style="icon"] .side-head:has(+ .side-list > .sl-sliders) { padding-left: 13px; }
+.side-head:has(+ .side-list > .sl-sliders) { border-bottom-color: var(--side-line); }
 .side-list:has(> .sl-sliders) ~ .side-foot { border-top-color: var(--side-line); }
 /* While something is dragged onto the Quick bar it has a look of its own. */
 .side-list:has(> .sl-sliders) ~ .qb-row:not(.drop) { padding: 6px 7px 6px 12px; border-top-color: var(--side-line); }

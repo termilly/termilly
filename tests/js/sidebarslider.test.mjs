@@ -149,9 +149,9 @@ test('the Workspaces bar’s first icon, the logo or the switch, starts 1px afte
   // The browser's own padding of a button, which neither button changes; a computer's drawing starts 1px into its box.
   const buttonPadding = 6, computerInset = 1;
   const computer = px(slider, /\n\.sl-bar \{[^}]*padding: 0 calc\([^;]*\) 0 (\d+)px;/) + px(slider, /\n\.sl-picker \{[^}]*padding: 0 (\d+)px;/) + computerInset;
-  const logo = px(slider, /\nbody\[data-toolbar-style="icon"\] \.side-head:has\(\+ \.side-list > \.sl-sliders\) \{ padding-left: (\d+)px;/)
+  const logo = px(hover, /\nbody\[data-toolbar-style="icon"\] \.side-head \{ padding-left: (\d+)px;/)
     + px(hover, /\.side-head > \.titlebar-icon \{[^}]*margin: 2px 3px 0 (-\d+)px;/) + buttonPadding;
-  const view = px(slider, /\n\.side-head:has\(\+ \.side-list > \.sl-sliders\) \{ padding-left: (\d+)px;/)
+  const view = px(await css('sidebar.css'), /\n\.side-head \{[^}]*padding: 0 [^;]* (\d+)px;/)
     + px(focus, /\n\.view-switch \{[^}]*margin: 0 auto 0 (-\d+)px;/) + buttonPadding;
   assert.deepEqual({ logo, view }, { logo: computer + 1, view: computer + 1 });
 });
@@ -205,7 +205,7 @@ test('with one workspace shown the arrow that folds is at a row’s end, a termi
   assert.match(slider, /\.sg-head > \.ws-chev \{ position: absolute; top: 4px; left: 6px; \}/);
   assert.match(slider, /\.win-fold\.ws-chev \{ right: calc\(var\(--row-end\) - 3px\); left: auto; \}/);
   assert.match(slider, /--logo: 14px; --team-icon: 17px;/);
-  assert.match(slider, /\{ --row-end: 7px;/, 'rows end 9px from the edge, with the sidebar’s own 2px');
+  assert.match(slider, /\{ --row-end: var\(--bar-end\);/, 'rows end where the Workspaces bar does');
   assert.match(slider, /\n\.sl-pane \.tab-row > \.badge > \.badge-mark \{ max-width: var\(--logo\); max-height: var\(--logo\); \}/);
   assert.match(slider, /\.sl-pane \.tab-row :is\(\.worker-fold, \.run-chev\) svg \{ width: 12px;[^}]*stroke-width: 1\.2;/);
   assert.match(slider, /\n\.sl-pane \.tab-row\.run-row \.run-chev \{[^}]*transform: none;/, 'only the drawing turns, over css/teams.css');
@@ -218,4 +218,12 @@ test('an agent another one started is as far in from it in Agents as in its work
   assert.match(css, /\.sg-group \.tab-row\.worker-row \{ padding-left: 50px; \}/, 'the workspace’s 22px more');
   assert.match(css, /\.sg-group \.worker-row > \.badge \{ width: 14px; margin-right: -2px; \}/);
   assert.match(css, /\.sl-sliders ~ \.sg-group \.tab-row :is\(\.worker-fold\[aria-expanded="true"\], \.worker-fold svg\),[^{]*\{ position: absolute;/);
+});
+
+test('the Workspaces bar’s icons stand in the same place with every workspace listed as with one', async () => {
+  const css = async (/** @type {string} */ file) => (await readFile(new URL(`${root}css/${file}`, import.meta.url), 'utf8')).replace(/\r/g, '');
+  const [slider, sidebar] = await Promise.all(['sidebarslider.css', 'sidebar.css'].map(css));
+  assert.match(sidebar, /:root \{[^}]*--bar-end: 7px;/);
+  assert.match(sidebar, /\n\.side-head \{[^}]*padding: 0 calc\(var\(--side-right\) \+ var\(--bar-end\) - 5px\) 0 12px;/);
+  assert.doesNotMatch(slider, /\.side-head[^{]*\{[^}]*padding/, 'no padding of its own with one workspace shown');
 });
