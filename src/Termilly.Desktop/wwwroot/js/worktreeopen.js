@@ -14,6 +14,7 @@ import { state, wsById, isRemoteProfile, persist, emit, on, EVENTS } from './sto
 import { agentOfCommand, agentKind } from './agentkinds.js';
 import { showToast } from './toasts.js';
 import { markWorktree } from './worktree.js';
+import { wasAsked } from './worktreeclose.js';
 import { setupCommand } from './worktreesetup.js';
 import { HOOK_EVENT } from './constants.js';
 import { MOST_TRIES, MOST_PLACEHOLDERS, REOPENED_IN, placedAtOpen, reopenedIn, placeholder, freePlaceholder, branchOf, numbered, NAME_TAKEN, atLimit } from './worksinrules.js';
@@ -103,6 +104,8 @@ async function place(tab, ws, agent, asked = null) {
   Object.assign(/** @type {NonNullable<Tab['worktree']>} */ (tab.worktree), { ...(agent && !asked?.branch ? { unnamed: true } : {}), ...(base ? { base } : {}) });
   persist();
   if (state.tabs.has(tab.id) && await setUpAtOpen(tab, made, agent)) return;
+  // Closed by hand meanwhile: what the user picked then holds.
+  if (wasAsked(tab)) return;
   // Closed while it was made or set up (js/worktreeclose.js saw none yet, or one its command still wrote in): with
   // nothing in it, it goes now. What can't go (the command left changes) stays in the Git window's list.
   await request(PAGE.worktreeRemove, { repo: made.repo, path: made.path, branch: made.branch, deleteBranch: true, force: false });
