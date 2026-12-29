@@ -47,9 +47,11 @@ internal static class ApiMethods
     public const string NotepadAdd = "notepad_add";
     public const string NotepadWrite = "notepad_write";
     public const string NotepadRename = "notepad_rename";
-    /// <summary>The user's own groups in the sidebar: listed with what they want in each, and an item added to one.</summary>
+    /// <summary>The user's own groups in the sidebar: listed with what they want in each, an item added to one, and one made or deleted.</summary>
     public const string Groups = "groups";
     public const string GroupAdd = "group_add";
+    public const string GroupCreate = "group_create";
+    public const string GroupDelete = "group_delete";
     /// <summary>
     /// Claude Code working on a task out of sight asks the user for a permission it doesn't have (the MCP server's
     /// ask_permission, its --permission-prompt-tool): it waits for Allow or Deny in the task's row.
@@ -168,6 +170,10 @@ internal static class ApiFields
     /// <summary>A sidebar group by its name, and the addresses an item added to it links to.</summary>
     public const string Group = "group";
     public const string Links = "links";
+    /// <summary>What goes in a new group, whether agents add to it unasked, and that a deleted one's items go too.</summary>
+    public const string Instructions = "instructions";
+    public const string OnTheirOwn = "on_their_own";
+    public const string WithItems = "with_items";
     /// <summary>A permission asked for: the run out of sight that asks, and the tool and what it would do with it.</summary>
     public const string Run = "run";
     public const string ToolName = "tool_name";
