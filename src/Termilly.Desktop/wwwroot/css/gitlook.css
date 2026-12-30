@@ -177,7 +177,7 @@
   .git-win .gw-commit-files { grid-template-columns: minmax(0, 1fr); }
   .git-win .gw-tabs svg { display: none; }
 }
-/* A page's top row has only its buttons beside the tabs, so their icons stay longer. */
+/* A page's branch gives way in the top row, so the tabs' icons stay longer. */
 @container git-window (min-width: 900px) {
   .tool-pane .git-win .gw-tabs svg { display: block; }
 }
