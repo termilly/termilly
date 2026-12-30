@@ -19,7 +19,8 @@ import { closedTerminal, closedTerminalUsed } from './closedterminals.js';
 import { foldSteps, STEPS_FOLD, REOPEN, REOPEN_LABEL } from './closedsteps.js';
 import { togglePreview, PREVIEW, PREVIEWED } from './closedpreview.js';
 import { watchQuestions } from './questions.js';
-import { rowsOf, GO } from './sidebargrouprows.js';
+import { rowsOf, GO, CARD_ROW } from './sidebargrouprows.js';
+import { openWaitingCard } from './waitingcards.js';
 import { agentFamilies, agentFamilyHtml } from './sidebargroupfamilies.js';
 import { byWorkspaceHtml, PLACE_HEAD } from './sidebargroupplaces.js';
 import { windowCount, openPageCount, windowRowsHtml, pageRowsHtml, windowMenuItems } from './sidebarwindows.js';
@@ -204,7 +205,7 @@ export function onGroupClick(e) {
   if (onOwnClick(e)) return true;
   const target = targetOf(e);
   const fold = valueOf(target, FOLD), tab = valueOf(target, GO.tab), question = valueOf(target, GO.question), schedule = valueOf(target, GO.schedule), repo = valueOf(target, GO.repo);
-  const steps = valueOf(target, STEPS_FOLD), closed = valueOf(target, REOPEN), preview = valueOf(target, PREVIEW);
+  const card = valueOf(target, CARD_ROW), steps = valueOf(target, STEPS_FOLD), closed = valueOf(target, REOPEN), preview = valueOf(target, PREVIEW);
   if (fold) {
     keepHeadInPlace(target);
     setGroups(withFolded(groups(), fold));
@@ -212,6 +213,7 @@ export function onGroupClick(e) {
   // Inside the row, so before what a click on that does.
   else if (preview) togglePreview(preview, target, openClosed);
   else if (steps) foldSteps(steps);
+  else if (card) openWaitingCard(card);
   else if (tab) {
     focusTab(state.tabs.get(tab));
     flashPickedTab(state.tabs.get(tab));

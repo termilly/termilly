@@ -11,7 +11,7 @@ import { agentKind } from './agentkinds.js';
 import { isLive } from './workerrules.js';
 import { STATUS } from './inboxhistory.js';
 import { isReviewing } from './worktreereview.js';
-import { answeredAsk } from './worktreeaskrules.js';
+import { acknowledgedAsk, answeredAsk, isUnplaced } from './worktreeaskrules.js';
 import { starterOf } from './focusviewrules.js';
 import { chatKind } from './chatagent.js';
 
@@ -103,6 +103,13 @@ export function askIn(tab) {
   return null;
 }
 
+/** @param {Tab} tab @param {NonNullable<Tab['worktree']>} wt @param {import('./worktreeaskrules.js').WorkAsk} ask */
+function setAsk(tab, wt, ask) {
+  wt.ask = ask;
+  persist();
+  emit(EVENTS.tab, tab);
+}
+
 /**
  * The user answered a terminal's card, or sent its agent on: its row goes.
  * @param {Tab} tab
@@ -110,13 +117,14 @@ export function askIn(tab) {
  */
 export function answerWork(tab, work) {
   const wt = tab.worktree;
-  if (!wt?.ask?.open) return;
-  wt.ask = answeredAsk(wt.ask, work);
-  persist();
-  emit(EVENTS.tab, tab);
+  // One acknowledged keeps the work it was about: anything new on the branch since still gets a row of its own.
+  if (wt && isUnplaced(wt.ask)) setAsk(tab, wt, answeredAsk(wt.ask, wt.ask.open ? work : null));
 }
 
-/** Rows put away with Acknowledge. @param {Set<string>} keys */
+/** Rows put away with Acknowledge: the cards still ask, and Waiting for you still lists them. @param {Set<string>} keys */
 export function acknowledgeWork(keys) {
-  for (const tab of state.tabs.values()) if (tab.worktree?.ask?.open && keys.has(keyOf(tab))) answerWork(tab, null);
+  for (const tab of state.tabs.values()) {
+    const wt = tab.worktree;
+    if (wt?.ask?.open && keys.has(keyOf(tab))) setAsk(tab, wt, acknowledgedAsk(wt.ask));
+  }
 }

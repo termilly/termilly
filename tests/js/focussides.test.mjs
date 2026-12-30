@@ -192,12 +192,14 @@ test('usage has the context once it\'s known, and nothing before', () => {
   assert.doesNotMatch(says('usage'), /5 hours|Week/);
 });
 
-test('waiting for you lists agents of other workspaces only', () => {
-  tab.agent.state = AGENT_STATE.needsInput;
+test('waiting for you lists this workspace too, then the others', () => {
   assert.equal(says('waiting'), '');
+  tab.agent.state = AGENT_STATE.needsInput;
+  const own = names(says('waiting'));
+  assert.equal(own.length, 1);
   state.tabs.set('o', { ...tab, id: 'o', wsId: 'x', name: 'Router', agent: { ...tab.agent } });
   state.workspaces.push(/** @type {any} */ ({ id: 'x', name: 'net', cwd: null, focusId: 'o', root: { kind: 'leaf', tabId: 'o' } }));
-  assert.deepEqual(names(says('waiting')), ['Router']);
+  assert.deepEqual(names(says('waiting')), [...own, 'Router']);
 });
 
 test('open tasks of the chat and its workspace are listed; the box closes one, not one an agent works on', () => {

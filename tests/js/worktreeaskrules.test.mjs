@@ -2,7 +2,7 @@
 // Run with: node --test tests/js/worktreeaskrules.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { askAfterLook, answeredAsk, askWords } from '../../src/Termilly.Desktop/wwwroot/js/worktreeaskrules.js';
+import { acknowledgedAsk, askAfterLook, answeredAsk, askWords, isUnplaced } from '../../src/Termilly.Desktop/wwwroot/js/worktreeaskrules.js';
 import { DONE } from '../../src/Termilly.Desktop/wwwroot/js/worktreedonerules.js';
 
 const work = (/** @type {object} */ extra = {}) => /** @type {any} */ ({ branch: 'agent/x', base: 'main', from: 'a', head: 'h1', commits: 3, files: [], uncommitted: 0, conflicts: [], exists: true, ...extra });
@@ -58,4 +58,15 @@ test('its words say what the branch holds', () => {
   assert.equal(askWords(DONE.again, work({ commits: 2 })), '2 new commits ready. Where does the work go?');
   assert.equal(askWords(DONE.conflicts, work({ conflicts: ['a', 'b'] })), '3 commits, 2 files in conflict. Where does the work go?');
   assert.equal(askWords(DONE.uncommitted, work({ commits: 0, uncommitted: 2 })), '2 files changed, not committed. Where does the work go?');
+});
+
+test('acknowledged, or prompted with nothing new, the work still has no place; answered or gone, it is settled', () => {
+  const put = acknowledgedAsk(asked);
+  assert.equal(put.open, false);
+  assert.equal(isUnplaced(put), true);
+  assert.equal(isUnplaced(answeredAsk(put, work())), false);
+  assert.equal(isUnplaced(askAfterLook(put, { state: DONE.merged, work: null, ended: null })), false);
+  const after = askAfterLook(answeredAsk(asked, work()), { state: DONE.ready, work: work(), ended });
+  assert.equal(after?.open, false);
+  assert.equal(isUnplaced(after), true);
 });
