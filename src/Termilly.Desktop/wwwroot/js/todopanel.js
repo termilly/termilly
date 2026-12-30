@@ -1342,7 +1342,7 @@ function issueItems(task) {
   }
   const { url, number } = task.issue;
   return [
-    { label: `Open issue #${number} on GitHub`, icon: ICONS.link, action: () => send(PAGE.openUrl, { url }) },
+    { label: `Open issue #${number} on GitHub`, icon: ICONS.github, action: () => send(PAGE.openUrl, { url }) },
     { label: 'Copy the link', icon: ICONS.copy, action: () => copyOut(url, NAME) },
     { label: 'Unlink the issue', icon: ICONS.close, title: 'The issue itself stays on GitHub', action: () => void (!locked(task) && updateTask(/** @type {ListRef} */ (current), task.id, { issue: undefined })) },
   ];
@@ -1449,7 +1449,7 @@ function lockedMenu(task, at) {
   showMenu([
     ...(run ? [{ label: 'Open team run', icon: TEAM_ICON, title: LOCKED_WHY, action: () => emit(EVENTS.openRun, run.id) }] : []),
     { label: COPY_LABEL, icon: ICONS.copy, action: () => copyOut(taskCopy(task), NAME) },
-    ...(task.issue ? [{ label: `Open issue #${task.issue.number} on GitHub`, icon: ICONS.link, action: () => send(PAGE.openUrl, { url: task.issue?.url }) }] : []),
+    ...(task.issue ? [{ label: `Open issue #${task.issue.number} on GitHub`, icon: ICONS.github, action: () => send(PAGE.openUrl, { url: task.issue?.url }) }] : []),
   ], at);
 }
 

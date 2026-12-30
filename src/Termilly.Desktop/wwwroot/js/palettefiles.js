@@ -14,6 +14,7 @@ import { state, emit, tabTitle, wsById, activeWs, isRemote, EVENTS } from './sto
 import { opensInNotepad } from './fileicons.js';
 import { parentOf, joinPath } from './filepaths.js';
 import { escapeHtml, highlight, ICONS } from './ui.js';
+import { webIcon } from './webicon.js';
 import { SEPARATOR } from './popups.js';
 import { KIND } from './searchkinds.js';
 import { systemClipboard } from './sysclipboard.js';
@@ -195,8 +196,8 @@ export function fileMatches(sources, text, redraw) {
   return [...found.values()];
 }
 
-/** @param {string} what */
-const iconOf = what => (what === FILE_WHAT.web ? ICONS.link : what === FILE_WHAT.folder ? ICONS.folder : ICONS.note);
+/** @param {FileResult} r */
+const iconOf = ({ what, path }) => (what === FILE_WHAT.web ? webIcon(path) : what === FILE_WHAT.folder ? ICONS.folder : ICONS.note);
 /** The text to mark in a path: the search's, unless it's a pattern. @param {string} text */
 const marked = text => (WILDCARD.test(text) ? '' : text.trim());
 /** Where it was printed: the terminal, or the closed one. @param {FileResult} r */
@@ -209,7 +210,7 @@ const openLabel = r => (r.what === FILE_WHAT.web ? 'Open in browser' : r.what ==
  * @param {FileResult} r
  * @param {string} text
  */
-export const fileRowHtml = (r, text) => `<span class="cmd-icon">${iconOf(r.what)}</span>
+export const fileRowHtml = (r, text) => `<span class="cmd-icon">${iconOf(r)}</span>
     <div class="res-main"><div class="res-line1"><span class="res-title mono">${highlight(r.path, marked(text))}</span></div>
       <div class="res-line2">${escapeHtml(whereOf(r))}${r.count > 1 ? ` · printed ${r.count} times` : ''}</div></div>`;
 
@@ -237,7 +238,7 @@ export const copyFilePath = r => systemClipboard().writeText(r.path);
 export function fileMenu(r, leave) {
   const web = r.what === FILE_WHAT.web;
   return [
-    { label: openLabel(r), icon: iconOf(r.what), action: () => { leave(); openFile(r); } },
+    { label: openLabel(r), icon: iconOf(r), action: () => { leave(); openFile(r); } },
     // The file manager opens on the file's folder with the file selected.
     ...(r.what === FILE_WHAT.file ? [{ label: 'Open its folder', icon: ICONS.folder, action: () => { leave(); send(PAGE.openPath, { path: r.path }); } }] : []),
     SEPARATOR,
