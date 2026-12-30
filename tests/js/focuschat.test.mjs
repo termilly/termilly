@@ -23,7 +23,7 @@ const { setWorkspaceView, focusTab } = await import(`${js}panes.js`);
 const { WORKSPACE_VIEW } = await import(`${js}workspaceview.js`);
 const { default: LAYOUT } = await import(`${js}settings/appearancelayout.js`);
 const { LAYOUT_TAB } = await import(`${js}themepickerlayout.js`);
-const { startOf, withHidden } = await import(`${js}focussiderules.js`);
+const { startOf, withPart } = await import(`${js}focussiderules.js`);
 const { chatSides, setChatSides } = await import(`${js}focussidelayout.js`);
 await import(`${js}focuschat.js`);
 
@@ -152,7 +152,7 @@ test('from a terminal that was started, the one that started it is listed', () =
 test('with room, the lists stand beside the chat; without, they go', () => {
   roomIs(WIDE_ROOM);
   assert.deepEqual([has('on-page'), has('with-lists')], [true, true]);
-  assert.match(drawn('Contents'), /data-beside-prompt="0"[^>]*title="Fix the &lt;cart&gt;"/);
+  assert.match(drawn('Time line'), /data-beside-prompt="0"[^>]*title="Fix the &lt;cart&gt;"/);
   assert.match(drawn('>Terminals<'), /data-focus-tab="dev server"/);
   // In no repository: there's no branch to name.
   assert.match(drawn('Changes'), /data-beside-open="changes"[^>]*><span class="beside-name">1 file<\/span><small><span class="cv-add">\+42<\/span><\/small>/);
@@ -248,6 +248,6 @@ test('a new chat has the workspace\'s name over its box, and no lists', () => {
 test('the strip is back when its terminals are taken off the sides', () => {
   roomIs(WIDE_ROOM);
   assert.equal(has('strip-beside'), true);
-  setChatSides(withHidden(chatSides(), 'terminals'));
+  setChatSides(withPart(chatSides(), 'activity', 'terminals'));
   assert.deepEqual([has('strip-beside'), has('with-lists')], [false, true]);
 });

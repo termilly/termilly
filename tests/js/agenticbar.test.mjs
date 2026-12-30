@@ -28,7 +28,7 @@ const { itemHtml } = await import(`${js}focussideitems.js`);
 await import(`${js}focuschat.js`);
 await import(`${js}viewswitch.js`);
 
-const { terminals, changes, todo, notepad, contents, plan, schedules } = SIDE_ITEM;
+const { activity, terminals, changes, todo, notepad, timeline, plan, schedules } = SIDE_ITEM;
 /** @param {string[]} left @param {string[]} right */
 const sides = (left, right) => ({ left, right, forms: {} });
 const NONE = sides([], []);
@@ -76,20 +76,20 @@ test('nothing or nonsense saved is the bar as at first, and what is known is kep
 });
 
 test('the first small bars leave what stands beside the chat there', () => {
-  const at = sides([contents], [terminals, changes]);
+  const at = sides([activity], [changes]);
   assert.deepEqual(smallBars(barFrom(null), at, true), [todo, notepad]);
   assert.equal(besideBars(barFrom(null), at), at);
 });
 
 test('with no room beside the chat its items are small bars too', () => {
-  assert.deepEqual(smallBars(barFrom({ items: [todo] }), sides([contents], [terminals]), false), [todo, contents, terminals]);
+  assert.deepEqual(smallBars(barFrom({ items: [todo] }), sides([activity], [changes]), false), [todo, activity, changes]);
 });
 
 test('an item made a small bar is not beside the chat in Agentic, and is where it was once taken off', () => {
-  const at = sides([contents], [terminals]), bar = withItem(barFrom({ items: [todo] }), at, terminals);
-  assert.deepEqual(bar.items, [todo, terminals]);
+  const at = sides([plan], [activity]), bar = withItem(barFrom({ items: [todo] }), at, activity);
+  assert.deepEqual(bar.items, [todo, activity]);
   assert.deepEqual(besideBars(bar, at).right, []);
-  assert.deepEqual(besideBars(withoutItem(bar, at, terminals), at).right, [terminals]);
+  assert.deepEqual(besideBars(withoutItem(bar, at, activity), at).right, [activity]);
 });
 
 test('an item kept open goes to its side, or else to the right', () => {
@@ -166,7 +166,7 @@ test('in Agentic a chat has the small bars, and the sidebar is away until the us
 });
 
 test('Focus and Tiles have the sidebar and no bars, whatever is saved for Agentic', () => {
-  setAgenticBar({ items: [contents], place: PLACE.left, shut: false });
+  setAgenticBar({ items: [activity], place: PLACE.left, shut: false });
   for (const view of [WORKSPACE_VIEW.focus, WORKSPACE_VIEW.tiles]) {
     made.length = 0;
     show(view);
@@ -174,7 +174,7 @@ test('Focus and Tiles have the sidebar and no bars, whatever is saved for Agenti
     assert.equal(drawn('ag-smalls'), '');
     assert.equal(drawn('ag-bar'), '');
     // An item that's a small bar in Agentic is still beside the chat in Focus.
-    if (view === WORKSPACE_VIEW.focus) assert.match(drawn('data-beside-item="contents"'), /Fix the cart/);
+    if (view === WORKSPACE_VIEW.focus) assert.match(drawn('data-beside-item="activity"'), /Fix the cart/);
   }
   show(WORKSPACE_VIEW.focus);
   toggleSidebar();
@@ -204,13 +204,13 @@ test('+ takes the workspaces’ bar off and puts it back, and items too', () => 
 
 test('with no room, taking off an item that stands beside the chat takes it off there in Agentic, and Focus keeps it', () => {
   show(WORKSPACE_VIEW.agentic, NARROW_ROOM);
-  assert.ok(sideOf(chatSides(), contents));
-  row(addEntries(false), 'Contents').action();
-  assert.ok(sideOf(chatSides(), contents), 'Focus has it still');
-  assert.ok(!smallBars(agenticBar(), chatSides(), false).includes(contents));
-  assert.equal(sideOf(besideBars(agenticBar(), chatSides()), contents), null);
-  row(addEntries(false), 'Contents').action();
-  assert.ok(smallBars(agenticBar(), chatSides(), false).includes(contents));
+  assert.ok(sideOf(chatSides(), activity));
+  row(addEntries(false), 'Activity').action();
+  assert.ok(sideOf(chatSides(), activity), 'Focus has it still');
+  assert.ok(!smallBars(agenticBar(), chatSides(), false).includes(activity));
+  assert.equal(sideOf(besideBars(agenticBar(), chatSides()), activity), null);
+  row(addEntries(false), 'Activity').action();
+  assert.ok(smallBars(agenticBar(), chatSides(), false).includes(activity));
 });
 
 test('the bar’s menu has its views and places; a side needs room', () => {
@@ -232,30 +232,30 @@ test('a small bar is kept open beside the chat, and a workspace is taken off the
   assert.deepEqual(agenticBar().hidden, ['x']);
 });
 
-test('the terminals’ small bar opens all it counts, idle ones too, whatever the list beside the chat leaves out', () => {
+test('Activity’s small bar opens all it counts, idle ones too, whatever the list beside the chat leaves out', () => {
   const lead = /** @type {any} */ (state.tabs.get('lead')), child = { ...lead, id: 'child', name: 'child', openedBy: 'lead' };
-  const chat = /** @type {any} */ ({ tab: lead, ws, family: [lead, child] }), going = withForm(sides([], [terminals]), terminals, FORM.going);
-  assert.match(shelfHtml([terminals], chat, ''), /<small>1<\/small>/);
-  assert.equal(itemHtml(terminals, going, chat), '');
-  assert.match(itemHtml(terminals, peekSides(going, terminals), chat), /child/);
+  const chat = /** @type {any} */ ({ tab: lead, ws, family: [lead, child] }), going = { ...withForm(sides([], [activity]), terminals, FORM.going), off: { [activity]: [timeline] } };
+  assert.match(shelfHtml([activity], chat, ''), /<small>1<\/small>/);
+  assert.equal(itemHtml(activity, going, chat), '');
+  assert.match(itemHtml(activity, peekSides(going, activity), chat), /child/);
   assert.equal(peekSides(going, todo), going);
 });
 
 test('a small bar docks in the chat’s title bar and comes back; one from beside the chat becomes a small bar there', () => {
-  const at = sides([], [terminals]), bar = barFrom({ items: [todo, notepad] }), docked = withDocked(bar, at, terminals, true);
-  assert.deepEqual([docked.items, docked.titled], [[todo, notepad, terminals], [terminals]]);
-  assert.ok(isDocked(docked, terminals) && !isDocked(docked, todo));
-  const back = withDocked(docked, at, terminals, false);
-  assert.deepEqual([back.items, back.titled], [[todo, notepad, terminals], []]);
-  assert.equal(withDocked(bar, at, terminals, false), bar, 'let go where it was, one that only stands there for lack of room stays so');
+  const at = sides([], [activity]), bar = barFrom({ items: [todo, notepad] }), docked = withDocked(bar, at, activity, true);
+  assert.deepEqual([docked.items, docked.titled], [[todo, notepad, activity], [activity]]);
+  assert.ok(isDocked(docked, activity) && !isDocked(docked, todo));
+  const back = withDocked(docked, at, activity, false);
+  assert.deepEqual([back.items, back.titled], [[todo, notepad, activity], []]);
+  assert.equal(withDocked(bar, at, activity, false), bar, 'let go where it was, one that only stands there for lack of room stays so');
   assert.deepEqual(barFrom({ titled: [todo, 'nope', todo] }).titled, [todo]);
   assert.deepEqual(barFrom(null).titled, []);
 });
 
 test('a small bar moves among those where it is', () => {
-  const bar = barFrom({ items: [todo, terminals, notepad], titled: [terminals] });
-  assert.deepEqual(withItemMoved(bar, NONE, notepad, -1)?.items, [notepad, terminals, todo]);
-  assert.equal(withItemMoved(bar, NONE, terminals, 1), null);
+  const bar = barFrom({ items: [todo, activity, notepad], titled: [activity] });
+  assert.deepEqual(withItemMoved(bar, NONE, notepad, -1)?.items, [notepad, activity, todo]);
+  assert.equal(withItemMoved(bar, NONE, activity, 1), null);
 });
 
 test('a dragged small bar lands in the title bar or over the message box, and nowhere else', () => {
@@ -269,24 +269,24 @@ test('a dragged small bar lands in the title bar or over the message box, and no
 test('a docked small bar is drawn in the title bar and not over the message box', () => {
   const header = element(), lead = /** @type {any} */ (state.tabs.get('lead'));
   lead.view.header = header;
-  setAgenticBar({ items: [terminals, todo], titled: [terminals] });
+  setAgenticBar({ items: [activity, todo], titled: [activity] });
   show(WORKSPACE_VIEW.agentic);
-  assert.doesNotMatch(drawn('ag-smalls'), /data-ag-small="terminals"/);
+  assert.doesNotMatch(drawn('ag-smalls'), /data-ag-small="activity"/);
   assert.match(drawn('ag-smalls'), /data-ag-small="todo"/);
-  assert.match(drawn('data-ag-small="terminals"'), /data-ag-small="terminals"/);
-  row(smallEntries(terminals, true), 'Move over the message box').action();
-  assert.match(drawn('ag-smalls'), /data-ag-small="terminals"/);
-  row(smallEntries(terminals, true), 'Move to the title bar').action();
-  assert.ok(isDocked(agenticBar(), terminals));
+  assert.match(drawn('data-ag-small="activity"'), /data-ag-small="activity"/);
+  row(smallEntries(activity, true), 'Move over the message box').action();
+  assert.match(drawn('ag-smalls'), /data-ag-small="activity"/);
+  row(smallEntries(activity, true), 'Move to the title bar').action();
+  assert.ok(isDocked(agenticBar(), activity));
 });
 
-test('Terminals kept open beside the chat still list the idle ones, and an item with nothing to say can’t be kept open', () => {
-  setChatSides({ ...sides([terminals], [contents]), forms: { [terminals]: FORM.going } });
-  setAgenticBar({ items: [terminals] });
-  row(smallEntries(terminals, true), 'Keep it open beside the chat').action();
-  assert.equal(sideOf(besideBars(agenticBar(), chatSides()), terminals), PLACE.left);
+test('Activity kept open beside the chat still list the idle ones, and an item with nothing to say can’t be kept open', () => {
+  setChatSides({ ...sides([activity], [plan]), forms: { [terminals]: FORM.going } });
+  setAgenticBar({ items: [activity] });
+  row(smallEntries(activity, true), 'Keep it open beside the chat').action();
+  assert.equal(sideOf(besideBars(agenticBar(), chatSides()), activity), PLACE.left);
   assert.equal(formOf(chatSides(), terminals), FORM.all);
-  assert.equal(formOf(keptOpen({ ...sides([contents], []), forms: { [contents]: FORM.marks } }, contents), contents), FORM.marks, 'how the prompts show there is the user’s');
+  assert.equal(formOf(keptOpen({ ...sides([activity], []), forms: { [timeline]: FORM.marks } }, activity), timeline), FORM.marks, 'how the prompts show there is the user’s');
   const keep = row(smallEntries(plan, true, false), 'Keep it open beside the chat');
   assert.deepEqual([keep.disabled, keep.title], [true, 'Nothing now']);
 });

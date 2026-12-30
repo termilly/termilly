@@ -20,6 +20,7 @@ import { sourceOf } from './newkinds.js';
 import { FRESH_PLACE, TERMINAL_GROUP } from './barplace.js';
 import { isFocusView } from './workspaceview.js';
 import { comingAgent } from './comingagent.js';
+import { withActivity } from './activityjoin.js';
 import { restoreTools, savedTools, toolCovers } from './workspacetoolrules.js';
 
 /** The kinds of node in a workspace's layout tree (see the top of this file). */
@@ -1276,6 +1277,7 @@ function restorePanels(saved) {
   if (saved.chatSides && typeof saved.chatSides === 'object') state.chatSides = { ...saved.chatSides };
   // Checked as it's read too (js/agenticbarrules.js).
   if (saved.agenticBar && typeof saved.agenticBar === 'object') state.agenticBar = { ...saved.agenticBar };
+  Object.assign(state, withActivity(state.chatSides, state.agenticBar, state.settings.interface.focusChatSides));
   state.newMenuPins = Array.isArray(saved.newMenuPins) ? [...new Set(saved.newMenuPins.filter((/** @type {unknown} */ pin) => typeof pin === 'string'))] : [];
   const schedules = saved.schedules;
   if (Array.isArray(schedules?.list)) {

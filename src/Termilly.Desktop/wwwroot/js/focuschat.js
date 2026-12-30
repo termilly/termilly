@@ -22,16 +22,16 @@ import { familyOf, shownInFocus } from './focusviewrules.js';
 import { chatWidth, sidesShown, promptAt } from './focuschatrules.js';
 import { marksHtml, openBeside, PROMPT, PART, READING } from './focussides.js';
 import { clickMore } from './focussidesmore.js';
-import { sideHtml, itemHtml, ITEM, MENU, ADD } from './focussideitems.js';
+import { sideHtml, itemHtml, ITEM, SECTION, MENU, ADD } from './focussideitems.js';
 import { openItemMenu, openAddMenu } from './focussidesmenu.js';
 import { passWheel } from './wheelpass.js';
 import { wireSidesDrag, pressSide } from './focussidesdrag.js';
 import { pinsHtml, liveBeside } from './pinnedprompts.js';
 import { clickPin, openPinMenu, wirePins } from './pinnedpromptswire.js';
 import { COUNT_MS, writeTimes } from './sincetimes.js';
-import { chatSides } from './focussidelayout.js';
-import { CHAT_SIDE, SIDE_ITEM, FORM, sideOf, formOf } from './focussiderules.js';
-import { SHOW_ALL } from './focussiderows.js';
+import { chatSides, setChatSides } from './focussidelayout.js';
+import { CHAT_SIDE, SIDE_ITEM, FORM, sideOf, formOf, withFolded, showsAnswerParts } from './focussiderules.js';
+import { SHOW_ALL, FOLD } from './focussiderows.js';
 import { rowsOf } from './sidebargrouprows.js';
 import { GROUP } from './sidebargrouprules.js';
 import { FOCUS_TAB, focusRoom } from './focuslayer.js';
@@ -81,6 +81,7 @@ function onClick(tab, target) {
   if (part !== null) scrollToPart(beside.feed, promptsIn(beside.feed)[beside.prompts[beside.at]?.at], beside.parts[Number(part)]);
   else if (row.hasAttribute(PROMPT)) scrollToPrompt(beside.feed, promptsIn(beside.feed)[at]);
   else if (row.hasAttribute(SHOW_ALL)) showAll(tab, beside, row.getAttribute(SHOW_ALL) ?? '');
+  else if (row.hasAttribute(FOLD)) setChatSides(withFolded(chatSides(), row.getAttribute(FOLD) ?? ''));
   else if (row.hasAttribute(MENU)) openItemMenu(row.getAttribute(MENU) ?? '', showsNow(tab, beside), row, smallOf(tab));
   else if (row.hasAttribute(ADD)) openAddMenu(sideNamed(row.getAttribute(ADD)), showsNow(tab, beside), row);
   else if (!clickMore(tab, row)) openBeside(tab, row);
@@ -111,7 +112,7 @@ function onMenu(tab, side, e) {
   e.preventDefault();
   e.stopPropagation();
   if (openPinMenu(tab, target, beside.feed, at)) return;
-  const id = target.closest(`[${ITEM}]`)?.getAttribute(ITEM);
+  const id = target.closest(`[${SECTION}]`)?.getAttribute(SECTION) ?? target.closest(`[${ITEM}]`)?.getAttribute(ITEM);
   if (id) openItemMenu(id, showsNow(tab, beside), at, smallOf(tab));
   else if (!beside.left.classList.contains(EDGES)) openAddMenu(side, showsNow(tab, beside), at);
 }
@@ -186,7 +187,7 @@ function followFeed(tab) {
 const samePrompts = (a, b) => a.length === b.length && a.every((prompt, i) => prompt.line === b[i].line && prompt.at === b[i].at);
 
 /** Whether the prompts are marks, in a side or at the window's edge. */
-const withMarks = () => formOf(chatSides(), SIDE_ITEM.contents) === FORM.marks;
+const withMarks = () => formOf(chatSides(), SIDE_ITEM.timeline) === FORM.marks;
 
 /** The prompt the feed is at and all that came of it, up to the next one. @param {Tab} tab @param {Beside} beside */
 function turnRead(tab, beside) {
@@ -203,7 +204,7 @@ function turnRead(tab, beside) {
  * @param {Beside} beside
  */
 function partsRead(tab, beside) {
-  if (withMarks() || !sideOf(chatSides(), SIDE_ITEM.contents)) return [];
+  if (!showsAnswerParts(chatSides()) || !(sideOf(chatSides(), SIDE_ITEM.timeline) || isSmallBar(SIDE_ITEM.timeline))) return [];
   const { turn, last } = turnRead(tab, beside), how = howDrawn(tab);
   const shown = shownLines(turn, { ...how, live: how.live && last });
   return partsOf(turn.filter(line => line.kind === COMPACT_KIND.reply && (!shown || shown.has(line))));
@@ -230,8 +231,8 @@ function drawSides(tab, beside) {
   for (const side of [CHAT_SIDE.left, CHAT_SIDE.right]) drawPart(beside, beside[side], agenticSideHtml(ws, side, false) + pinsHtml(tab, side, beside.open, SENT_ASKS) + sideHtml(side, sides, chat, beside.open) + agenticSideHtml(ws, side, true));
   countTimes(tab, beside);
   // Somewhere else, or with more in it, the list may no longer have the prompt being read in sight.
-  const side = sideOf(sides, SIDE_ITEM.contents);
-  const list = side ? [side, sides[side].indexOf(SIDE_ITEM.contents), formOf(sides, SIDE_ITEM.contents), beside.prompts.length, beside.parts.length].join() : '';
+  const side = sideOf(sides, SIDE_ITEM.timeline);
+  const list = side ? [side, sides[side].indexOf(SIDE_ITEM.activity), sides.folded, formOf(sides, SIDE_ITEM.timeline), beside.prompts.length, beside.parts.length].join() : '';
   if (list === beside.list) return;
   beside.list = list;
   showReading(beside);

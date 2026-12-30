@@ -14,6 +14,7 @@ import { openPopover, closePopover, isOpen, placeAgain, SIDE } from './popups.js
 import { goToWorkspace, openWorkspaceMenu } from './sidebar.js';
 import { chatSides } from './focussidelayout.js';
 import { chatWidth } from './focuschatrules.js';
+import { itemOf, isPartOn } from './focussiderules.js';
 import { itemHtml, ITEM } from './focussideitems.js';
 import { wireStripTabs } from './focusstrip.js';
 import { agenticBar, setAgenticBar } from './agenticbarstate.js';
@@ -227,8 +228,8 @@ export function agenticSideHtml(ws, side, under) {
 /** The sides a workspace's chat has: in Agentic without the small bars' items. @param {Workspace | null | undefined} ws */
 export const sidesIn = ws => (isAgenticView(ws) ? besideBars(agenticBar(), chatSides()) : chatSides());
 
-/** Whether an item is a small bar in the workspace on screen, to draw it as it changes. @param {string} id */
-export const isSmallBar = id => !!shown && smallBars(agenticBar(), chatSides(), shown.room).includes(id);
+/** Whether an item is a small bar, or part of one, in the workspace on screen, to draw it as it changes. @param {string} id */
+export const isSmallBar = id => !!shown && isPartOn(chatSides(), id) && smallBars(agenticBar(), chatSides(), shown.room).includes(itemOf(id));
 
 /** @param {Shown} at */
 function moveChat({ ws, room, width }) {
