@@ -12,6 +12,7 @@ const observers = [];
 /** @type {any} */ (globalThis.window).requestAnimationFrame = () => 0;
 
 const js = '../../src/Termilly.Desktop/wwwroot/js/';
+const { ICONS } = await import(`${js}ui.js`);
 const { state, emit, EVENTS } = await import(`${js}store.js`);
 const { SETTING_VALUES, AGENT_KIND, AGENT_STATE, COMPACT_KIND } = await import(`${js}constants.js`);
 const { barFrom, besideBars, smallBars, withItem, withoutItem, withItemMoved, keptOpen, placeNow, placedAt, keptIn, landingAt, shiftOf, listed, peekSides, withDock, dockOf, smallLandingAt, DOCK, PLACE, LOOK, ALIGN } = await import(`${js}agenticbarrules.js`);
@@ -319,6 +320,12 @@ test('a row is sized across only, out of its small bar too, and the other views 
   assert.deepEqual(edges(spacesHtml(list, PLACE.bottom, true)), []);
   assert.match(spacesHtml(list, PLACE.bottom), /height:90px;width:300px/);
   assert.deepEqual([peekWidth(row), peekWidth(list)], ['300px', '']);
+});
+
+test('the bar has the window’s own Minimize while it stays open, wherever it is, and Restore out of its small bar', () => {
+  const bar = barFrom({ shut: false });
+  for (const place of [PLACE.top, PLACE.bottom]) assert.ok(spacesHtml(bar, place).includes(ICONS.minimize) && !spacesHtml(bar, place).includes(ICONS.restore));
+  assert.ok(spacesHtml(bar, PLACE.bottom, true).includes(ICONS.restore) && !spacesHtml(bar, PLACE.bottom, true).includes(ICONS.minimize));
 });
 
 test('the bar’s menu says Auto compact while it is open', () => {
