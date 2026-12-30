@@ -28,7 +28,8 @@ import { VIEWS, pickedView, savedView, styleNow, keepAmount, amountFor, showsSte
 import { placeOfPart } from './chatparts.js';
 import { isGrouped, GROUPED_CLASS, CLOSED_GROUP, IN_GROUP, setToggle } from './compactgroups.js';
 import { agentFont, agentFontSize } from './agentfont.js';
-import { elapsedText, underShown } from './compactsteps.js';
+import { underShown } from './compactsteps.js';
+import { COUNT_MS, writeTimes } from './sincetimes.js';
 import { agentInput, fontStack, isTerminalReply } from './terminals.js';
 import { agentFolder, spacedNames } from './compactdrop.js';
 import { wireBoxFiles, boxText, takeBoxText, putBackBoxText, putBoxFiles, noteFolder } from './boxfileview.js';
@@ -122,8 +123,6 @@ const EXPANDED = 'aria-expanded';
 /** A chapter's steps, folded away (compactchapters.js). */
 const FOLDED_STEPS = '.cv-chapter-steps[hidden]';
 /** A running step's time, and how often it's written again. */
-const SINCE = '[data-since]';
-const COUNT_MS = 1000;
 
 /** The header's view button (header.js has it). */
 const VIEW_ENTRY = Object.freeze({ id: 'view', label: 'Agent view' });
@@ -151,7 +150,7 @@ const EMPTY_NOTE = '.cv-empty';
 /** The view of a new chat: in Focus its prompt box is in the middle (css/focuschat.css). */
 const NEW_CHAT_CLASS = 'new-chat';
 /** What a sent prompt's line needs of the question its agent asks (js/sentlines.js). */
-const SENT_ASKS = Object.freeze({ menuOf: (/** @type {Tab} */ tab) => menuOf(tab), pick: (/** @type {Tab} */ tab, /** @type {string} */ key, /** @type {string} */ menu) => pick(tab, key, menu) });
+export const SENT_ASKS = Object.freeze({ menuOf: (/** @type {Tab} */ tab) => menuOf(tab), pick: (/** @type {Tab} */ tab, /** @type {string} */ key, /** @type {string} */ menu) => pick(tab, key, menu) });
 /** A card's button that shows all its question says. */
 const PREVIEW = '.cv-preview-btn';
 /** A permission card's Allow and Deny, when its prompt wasn't read off the screen (the hook answers them). */
@@ -1470,13 +1469,7 @@ function isNewChat(tab, feed) {
 function countTimes(tab, feed) {
   const c = compactOf(tab);
   clearTimeout(c.counting);
-  const running = /** @type {NodeListOf<HTMLElement>} */ (feed.querySelectorAll(SINCE));
-  // A selection over a time would change with it: the time waits.
-  const selection = feed.ownerDocument.getSelection();
-  for (const el of running) {
-    if (!selection || selection.isCollapsed || !selection.containsNode(el, true)) el.textContent = elapsedText(Date.now() - Number(el.dataset.since));
-  }
-  if (running.length && !c.el?.hidden) c.counting = window.setTimeout(() => countTimes(tab, feed), COUNT_MS);
+  if (writeTimes(feed) && !c.el?.hidden) c.counting = window.setTimeout(() => countTimes(tab, feed), COUNT_MS);
 }
 
 /**

@@ -156,6 +156,8 @@ internal sealed record InterfaceSettings
     public string FocusChatWidth { get; init; } = SettingValues.FocusChatWidth.Default;
     /// <summary>What stands left and right of a chat in Focus (<see cref="SettingValues.FocusChatSides"/>).</summary>
     public string FocusChatSides { get; init; } = SettingValues.FocusChatSides.Default;
+    /// <summary>How the prompts pinned beside a chat in Focus show (<see cref="SettingValues.PinnedPrompts"/>).</summary>
+    public string PinnedPrompts { get; init; } = SettingValues.PinnedPrompts.Default;
     /// <summary>Each workspace's colour dot: in the sidebar (Normal) and on the dock's workspace button (Minimal).</summary>
     public bool WorkspaceDots { get; init; } = true;
     /// <summary>Workspaces' names in the sidebar are in their own colours.</summary>
@@ -248,6 +250,7 @@ internal sealed record InterfaceSettings
         WorkspaceLogo = SettingChecks.OneOf(WorkspaceLogo, SettingValues.WorkspaceLogo.All, SettingValues.WorkspaceLogo.Default),
         FocusChatWidth = SettingChecks.OneOf(FocusChatWidth, SettingValues.FocusChatWidth.All, SettingValues.FocusChatWidth.Default),
         FocusChatSides = SettingChecks.OneOf(FocusChatSides, SettingValues.FocusChatSides.All, SettingValues.FocusChatSides.Default),
+        PinnedPrompts = SettingChecks.OneOf(PinnedPrompts, SettingValues.PinnedPrompts.All, SettingValues.PinnedPrompts.Default),
         TerminalClose = SettingChecks.OneOf(TerminalClose, SettingValues.TerminalClose.All, SettingValues.TerminalClose.Default),
         TabMark = SettingChecks.OneOf(TabMark, SettingValues.TabMark.All, SettingValues.TabMark.Default),
         FileIcons = SettingChecks.OneOf(FileIcons, SettingValues.FileIcons.All, SettingValues.FileIcons.Default),

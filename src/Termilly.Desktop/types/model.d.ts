@@ -324,6 +324,8 @@ interface SentPrompt {
   /** Its work was merged from its done card, and whether the agent here was told. */
   merged?: { commit: string, base: string, commits: number };
   told?: boolean;
+  /** Pinned beside its chat in Focus: the side, and its place there from the top (js/pinnedprompts.js). */
+  pinned?: { side: import('../wwwroot/js/focussiderules.js').Side, place: number };
 }
 
 interface Tab {

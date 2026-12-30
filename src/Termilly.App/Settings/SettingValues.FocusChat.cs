@@ -25,4 +25,15 @@ internal static partial class SettingValues
         public const string Default = Contents;
         public static readonly IReadOnlyList<string> All = [None, Contents, Edges];
     }
+
+    /// <summary>How the prompts pinned beside a chat in Focus show (js/pinnedprompts.js).</summary>
+    public static class PinnedPrompts
+    {
+        /// <summary>The start of the prompt, who works on it and how it stands.</summary>
+        public const string Card = "card";
+        /// <summary>The last things the agent did, as they happen.</summary>
+        public const string Live = "live";
+        public const string Default = Card;
+        public static readonly IReadOnlyList<string> All = [Card, Live];
+    }
 }

@@ -1269,6 +1269,12 @@ export const SETTING_VALUES = Object.freeze({
     default: 'contents',
     all: Object.freeze(['none', 'contents', 'edges']),
   }),
+  pinnedPrompts: Object.freeze({
+    card: 'card',
+    live: 'live',
+    default: 'card',
+    all: Object.freeze(['card', 'live']),
+  }),
   textBrightness: Object.freeze({
     default: 0,
     min: -3,

@@ -10,7 +10,7 @@ import { SETTING_VALUES } from '../constants.js';
 import { APP_LOGO } from '../applogo.js';
 import { pictureSeg } from './controls.js';
 
-const { layout, paneNames, menuPick, tabMark, minimalButtons, toolbarStyle, toolbarForm, workspaceLogo, focusChatWidth, focusChatSides, fileIcons, pageColor, sidebarMark, workspaceMark, cursorStyle } = SETTING_VALUES;
+const { layout, paneNames, menuPick, tabMark, minimalButtons, toolbarStyle, toolbarForm, workspaceLogo, focusChatWidth, focusChatSides, pinnedPrompts, fileIcons, pageColor, sidebarMark, workspaceMark, cursorStyle } = SETTING_VALUES;
 
 /** The terminal's output, beside the sidebar and on its own. */
 const OUTPUT_BESIDE = '<path d="M30 14h34v2h-34zM30 20h24v2h-24zM30 26h30v2h-30zM30 32h18v2h-18z"/>';
@@ -190,6 +190,13 @@ export const FOCUS_SIDES_PICK = Object.freeze({
   key: 'interface.focusChatSides', label: 'Beside the chat in Focus',
   description: 'Shows when the window has room for it.',
   options: /** @type {Array<[string, string]>} */ ([[focusChatSides.none, 'None'], [focusChatSides.contents, 'Contents'], [focusChatSides.edges, 'Quiet edges']]),
+});
+
+/** How the prompts pinned beside a chat in Focus show: its name, what it does, and its choices. */
+export const PINNED_PROMPTS_PICK = Object.freeze({
+  key: 'interface.pinnedPrompts', label: 'Pinned prompts in Focus',
+  description: 'Prompts sent to a new worktree that you pin beside the chat. Live shows the agent’s last steps.',
+  options: /** @type {Array<[string, string]>} */ ([[pinnedPrompts.card, 'Small card'], [pinnedPrompts.live, 'Live']]),
 });
 
 /** The cursor's styles. */

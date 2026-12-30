@@ -1,0 +1,45 @@
+/* Prompts sent to new agents, pinned beside their chat in Focus (js/pinnedprompts.js, research/mockups/pinned-prompt-cards):
+   a small card or live, over the side's items, and what stays of them in the chat. */
+
+/* ---- In the chat: only where its sides show ---- */
+.cv-sent-line, .cv-sent-pin { display: none; }
+.focus-view.with-lists .cv-sent.pinned { display: none; }
+.focus-view.with-lists .cv-sent-top:has(> .cv-sent-pin) { cursor: grab; -webkit-user-drag: element; }
+.focus-view.with-lists .cv-sent-pin { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 6px; color: var(--muted); }
+.cv-sent-pin:hover { background: var(--hover); color: var(--text); }
+:is(.cv-sent-pin, .cv-sent-line) svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+.focus-view.with-lists .cv-sent-line { display: flex; gap: 7px; align-items: center; max-width: 100%; height: 28px; margin: 6px 0; padding: 0 8px 0 4px; border-radius: 6px; color: var(--muted); font-family: var(--ui-font); font-size: var(--body-size); }
+.cv-sent-line:hover { background: var(--hover); color: var(--text); }
+.cv-sent-line span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cv-sent-line small { flex: none; color: var(--faint); font-size: var(--detail-size); }
+
+/* ---- Beside it ---- */
+.pins { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.pins + .beside-item { margin-top: 20px; }
+.pin { position: relative; box-sizing: border-box; border: 1px solid var(--border-strong); border-radius: 8px; color: var(--muted); font-size: var(--body-size); cursor: grab; }
+.pin:hover { border-color: color-mix(in srgb, var(--text) 35%, var(--page-box)); }
+.pin.needs, .pin.needs:hover { border-color: var(--attention); }
+.pin.drop-before { box-shadow: inset 0 2px 0 var(--accent); }
+.pin.drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
+.pin-prompt { display: -webkit-box; width: calc(100% - 16px); margin: 6px 8px 0; padding: 0; overflow: hidden; color: var(--text); font: inherit; line-height: 1.45; text-align: left; white-space: pre-line; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.pin-prompt.all { -webkit-line-clamp: none; }
+.pin-prompt:hover { color: var(--text-strong); }
+.pin-foot { display: flex; gap: 6px; align-items: center; min-width: 0; height: 28px; padding: 0 8px; }
+.pin-name { flex: 1; min-width: 0; overflow: hidden; padding: 0; color: inherit; font: inherit; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.pin-foot:first-child .pin-name { color: var(--text); }
+button.pin-name:hover { color: var(--text); text-decoration: underline; }
+.pin-state { flex: none; font-size: var(--detail-size); font-variant-numeric: tabular-nums; }
+.pin.needs .pin-state { color: var(--attention); }
+.pin.done .pin-state { color: var(--ok); }
+.pin.failed .pin-state { color: var(--danger); }
+.pin .cv-sent-ask { padding: 0 8px 8px; }
+.pin-steps { display: grid; grid-template-columns: minmax(0, 1fr); padding: 0 8px 7px; font-family: var(--mono); font-size: var(--detail-size); line-height: 1.6; }
+.pin-steps span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pin-steps .now { color: var(--text); }
+.pin :is(.pin-said, .pin-counts) { margin: 0; padding: 0 8px 7px; font-size: var(--detail-size); overflow-wrap: anywhere; }
+/* Its buttons, over its corner while the mouse is on it. */
+.pin-tools { position: absolute; top: 3px; right: 3px; display: flex; border-radius: 6px; background: linear-gradient(var(--chip), var(--chip)), var(--page); opacity: 0; }
+.pin:hover .pin-tools, .pin-tools:focus-within { opacity: 1; }
+.pin-tools button { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; color: var(--muted); }
+.pin-tools button:hover { color: var(--text); }
+.pin-tools svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }

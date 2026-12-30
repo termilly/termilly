@@ -5,7 +5,7 @@
 // same way, and where its work was handed to another agent (js/handover.js), a line says so.
 
 import { state, emit, runningAgent, EVENTS } from './store.js';
-import { escapeHtml, badgeHtml } from './ui.js';
+import { escapeHtml, badgeHtml, ICONS } from './ui.js';
 import { targetOf } from './dom.js';
 import { focusTab } from './panes.js';
 import { agentKind, kindNamed } from './agentkinds.js';
@@ -17,17 +17,21 @@ import { isStartingOn } from './sentprompts.js';
 import { AGENT_STATE, COMPACT_KIND } from './constants.js';
 import { HOW, WORDS, isBrief, briefFrom } from './handoverrules.js';
 import { SENT, sentState, sentText, placesOf } from './nextpromptrules.js';
+import { PIN_TOGGLE, PIN_FIND } from './pinnedpromptrules.js';
 
 /** @typedef {import('./feedparts.js').Part} Part */
 /** @typedef {import('./compactlines.js').CompactLine} CompactLine */
 /** @typedef {import('./compactcard.js').Menu} Menu */
 /** The question on a terminal's screen, and picking one of its choices (js/compact.js). @typedef {{ menuOf: (tab: Tab) => Menu | null, pick: (tab: Tab, key: string, menu: string) => void }} Asks */
 
-const SENT_ID = 'data-sent';
-const OPEN = 'data-sent-open';
+/** A sent prompt's card, also one pinned beside the chat (js/pinnedprompts.js), and the button to its agent. */
+export const SENT_ID = 'data-sent';
+export const OPEN = 'data-sent-open';
 const CHOICE = 'data-sent-choice';
 const PARENT = 'data-started-from';
 const GIVEN = 'data-given';
+/** The card's row with its agent. */
+export const SENT_HEAD = 'cv-sent-top';
 
 /**
  * The question a card can answer: one pick of a few. One with boxes to tick, or words to type, is answered in its chat.
@@ -40,7 +44,7 @@ const answerable = menu => (menu && !menu.multi && !menu.form && !menu.blocked &
  * @param {SentPrompt} sent
  * @param {Asks} asks
  */
-function standing(sent, asks) {
+export function standing(sent, asks) {
   const tab = state.tabs.get(sent.id);
   const agentState = tab && runningAgent(tab) ? tab.agent?.state ?? null : null;
   const starting = isStartingOn(sent);
@@ -55,14 +59,24 @@ function standing(sent, asks) {
 /** The buttons that answer a question; none when its own chat has to. @param {Menu} menu @param {string} attr says which one */
 export const choicesHtml = (menu, attr) => (answerable(menu)?.choices ?? []).map(c => `<button class="btn small" ${attr}="${escapeHtml(c.key)}" title="${escapeHtml(c.detail || c.label)}">${escapeHtml(c.label)}</button>`).join('');
 
-/**
- * @param {SentPrompt} sent
- * @param {Menu} menu
- */
-function questionHtml(sent, menu) {
+/** @param {Menu} menu */
+export function questionHtml(menu) {
   return `<div class="cv-sent-ask" data-menu="${escapeHtml(menuKey(menu))}"><div>${escapeHtml(menu.title)}</div>`
     + `${menu.context?.length ? `<pre>${escapeHtml(menu.context.join('\n'))}</pre>` : ''}<div class="cv-sent-choices">${choicesHtml(menu, CHOICE)}</div></div>`;
 }
+
+/** Since when its agent works on it. @param {SentPrompt} sent */
+export const workingSince = sent => state.tabs.get(sent.id)?.startedFrom?.at ?? sent.at;
+/** Whether there is something to open: not once closed before its agent had a conversation. @param {SentPrompt} sent */
+export const isReachable = sent => state.tabs.has(sent.id) || !!sent.session;
+/** What opens it, once there is work to see and before. */
+const SEE_TEXT = 'See the work';
+const OPEN_TEXT = 'Open';
+/** The words of what opens it. @param {string | null} now */
+export const openText = now => (now === SENT.done ? SEE_TEXT : OPEN_TEXT);
+
+/** What a prompt pinned beside the chat (js/pinnedprompts.js) leaves here while that shows. @param {SentPrompt} sent @param {string} side */
+const pinnedLineHtml = (sent, side) => `<button class="cv-sent-line" ${PIN_FIND}="${sent.at}" title="Show it on the ${side}">${ICONS.pin}<span>${escapeHtml(sent.name)}</span><small>Pinned on the ${side}</small></button>`;
 
 /**
  * @param {SentPrompt} sent
@@ -71,14 +85,13 @@ function questionHtml(sent, menu) {
  */
 function sentHtml(sent, asks, how) {
   const { now, menu } = standing(sent, asks);
-  const working = now === SENT.working ? ` · <span data-since="${state.tabs.get(sent.id)?.startedFrom?.at ?? sent.at}"></span>` : '';
-  // Closed before its agent had a conversation: there is nothing to open.
-  const reachable = state.tabs.has(sent.id) || !!sent.session;
+  const working = now === SENT.working ? ` · <span data-since="${workingSince(sent)}"></span>` : '';
   const time = timeHtml({ at: sent.at }, how);
-  return `<div class="cv-sent ${now ?? ''}" ${SENT_ID}="${escapeHtml(sent.id)}"><div class="cv-sent-prompt">${escapeHtml(sent.prompt)}${time}</div>`
-    + `<div class="cv-sent-top">${badgeHtml({ icon: agentKind(sent.agent).icon })}<span class="cv-sent-name">${escapeHtml(sent.name)}</span><span class="cv-sent-branch">${escapeHtml(sent.branch)}</span>`
-    + `<span class="cv-sent-state">${now ? escapeHtml(sentText(now, sent.merged?.base)) : ''}${working}</span>${reachable ? `<button class="btn small" ${OPEN}>${now === SENT.done ? 'See the work' : 'Open'}</button>` : ''}</div>`
-    + `${menu ? questionHtml(sent, menu) : ''}</div>`;
+  const side = sent.pinned?.side, pin = side || sent.how ? '' : `<button class="cv-sent-pin" ${PIN_TOGGLE}="${sent.at}" title="Pin beside the chat" aria-label="Pin beside the chat">${ICONS.pin}</button>`;
+  return `${side ? pinnedLineHtml(sent, side) : ''}<div class="cv-sent ${now ?? ''}${side ? ' pinned' : ''}" ${SENT_ID}="${escapeHtml(sent.id)}"><div class="cv-sent-prompt">${escapeHtml(sent.prompt)}${time}</div>`
+    + `<div class="${SENT_HEAD}">${badgeHtml({ icon: agentKind(sent.agent).icon })}<span class="cv-sent-name">${escapeHtml(sent.name)}</span><span class="cv-sent-branch">${escapeHtml(sent.branch)}</span>`
+    + `<span class="cv-sent-state">${now ? escapeHtml(sentText(now, sent.merged?.base)) : ''}${working}</span>${pin}${isReachable(sent) ? `<button class="btn small" ${OPEN}>${openText(now)}</button>` : ''}</div>`
+    + `${menu ? questionHtml(menu) : ''}</div>`;
 }
 
 /** The hand-overs whose given text shows, by the key of its line. @type {WeakMap<Tab, Set<string>>} */
@@ -158,13 +171,23 @@ export function wireSentPrompts(tab, el, asks) {
       if (!shown.delete(given)) shown.add(given);
       return void emit(EVENTS.sentPrompts, tab);
     }
-    const sent = tab.sentPrompts?.find(s => s.id === target.closest(`[${SENT_ID}]`)?.getAttribute(SENT_ID));
-    if (!sent) return;
-    const child = state.tabs.get(sent.id);
-    const choice = target.closest(`[${CHOICE}]`)?.getAttribute(CHOICE);
-    if (choice && child) asks.pick(child, choice, /** @type {HTMLElement} */ (target.closest('[data-menu]')).dataset.menu ?? '');
-    else if (target.closest(`[${OPEN}]`)) openSent(tab, sent, child);
+    onSentClick(tab, target, asks);
   });
+}
+
+/**
+ * A click on a sent prompt's card, in the chat or beside it: Open, or one of its question's choices.
+ * @param {Tab} tab
+ * @param {Element} target
+ * @param {Asks} asks
+ */
+export function onSentClick(tab, target, asks) {
+  const sent = tab.sentPrompts?.find(s => s.id === target.closest(`[${SENT_ID}]`)?.getAttribute(SENT_ID));
+  if (!sent) return;
+  const child = state.tabs.get(sent.id);
+  const choice = target.closest(`[${CHOICE}]`)?.getAttribute(CHOICE);
+  if (choice && child) asks.pick(child, choice, /** @type {HTMLElement} */ (target.closest('[data-menu]')).dataset.menu ?? '');
+  else if (target.closest(`[${OPEN}]`)) openSent(tab, sent, child);
 }
 
 /**
