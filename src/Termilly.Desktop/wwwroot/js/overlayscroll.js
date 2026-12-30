@@ -88,7 +88,10 @@ export function overlayScrollbar(list, above = () => 0) {
   // The list grows and shrinks as rows come and go, and with the window: once a frame, however often it is redrawn.
   let pending = 0;
   const placeSoon = () => { pending ||= requestAnimationFrame(() => { pending = 0; place(); }); };
-  new ResizeObserver(placeSoon).observe(list);
+  const sizes = new ResizeObserver(placeSoon);
+  sizes.observe(list);
+  // A list at the bottom moves as what holds it grows, and keeps its own size.
+  if (list.parentElement) sizes.observe(list.parentElement);
   new MutationObserver(placeSoon).observe(list, { childList: true, subtree: true });
   wireDrag(thumb, list, above);
   place();

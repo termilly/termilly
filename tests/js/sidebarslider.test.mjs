@@ -160,21 +160,21 @@ test('lines under the computer and the workspace, none above Coming up, Recently
   const css = async (/** @type {string} */ file) => (await readFile(new URL(`${root}css/${file}`, import.meta.url), 'utf8')).replace(/\r/g, '');
   const [slider, groups] = await Promise.all(['sidebarslider.css', 'sidebargroups.css'].map(css));
   assert.match(slider, /\n\.sl-bar \{[^}]*height: var\(--bar-height\);[^}]*border-bottom: 1px solid var\(--side-line\);/);
-  assert.match(groups, /\n\.side-list > \.sg-group \{[^}]*border-top: 1px solid var\(--border\);/);
+  assert.match(groups, /\n\.side-groups > \.sg-group \{[^}]*border-top: 1px solid var\(--border\);/);
   assert.doesNotMatch(slider, /\n\.sl-bar\.pc \{[^}]*border/, 'the computer’s row keeps the line all bars have');
-  assert.match(slider, /\n\.sl-sliders ~ \.sg-group:where\(\[data-group="coming"\], \[data-group="closed"\], \[data-group="done"\]\) \{ border-top-color: transparent; \}/, 'no stronger than the dragged one’s line');
-  assert.ok(slider.indexOf('\n.sl-sliders ~ .sg-group {') < slider.indexOf('\n.sl-sliders ~ .sg-group:where('), 'the groups’ own line colour comes first, so these stay without one');
-  const without = groups.indexOf('\n.side-list > .sg-group:where([data-group="coming"]) { border-top-color: transparent; }');
+  assert.match(slider, /\n\.sl-groups > \.sg-group:where\(\[data-group="coming"\], \[data-group="closed"\], \[data-group="done"\]\) \{ border-top-color: transparent; \}/, 'no stronger than the dragged one’s line');
+  assert.ok(slider.indexOf('\n.sl-groups > .sg-group {') < slider.indexOf('\n.sl-groups > .sg-group:where('), 'the groups’ own line colour comes first, so these stay without one');
+  const without = groups.indexOf('\n.side-groups > .sg-group:where([data-group="coming"]) { border-top-color: transparent; }');
   assert.ok(without > 0 && without < groups.indexOf('.sg-group.drop-before {'), 'the line where a dragged group lands still shows');
 });
 
 test('with one workspace shown every line is lighter; the Quick bar keeps its own look while something is dragged onto it', async () => {
   const slider = (await readFile(new URL(`${root}css/sidebarslider.css`, import.meta.url), 'utf8')).replace(/\r/g, '');
   assert.match(slider, /--side-line: color-mix\(in srgb, var\(--border\) 60%, transparent\);/);
-  assert.match(slider, /\n\.side-head:has\(\+ \.side-list > \.sl-sliders\) \{[^}]*border-bottom-color: var\(--side-line\);/);
-  assert.match(slider, /\n\.side-list:has\(> \.sl-sliders\) ~ \.side-foot \{ border-top-color: var\(--side-line\); \}/, 'over Captured lines');
-  assert.match(slider, /\n\.sl-sliders ~ \.sg-group \{[^}]*border-top-color: var\(--side-line\);/);
-  assert.match(slider, /\n\.side-list:has\(> \.sl-sliders\) ~ \.qb-row:not\(\.drop\) \{ padding: 6px 7px 6px 12px; border-top-color: var\(--side-line\); \}/);
+  assert.match(slider, /\n\.side-head:has\(\+ \.side-list > \.side-spaces > \.sl-sliders\) \{[^}]*border-bottom-color: var\(--side-line\);/);
+  assert.match(slider, /\n\.side-list:has\(> \.side-spaces > \.sl-sliders\) ~ \.side-foot \{ border-top-color: var\(--side-line\); \}/, 'over Captured lines');
+  assert.match(slider, /\n\.sl-groups > \.sg-group \{[^}]*border-top-color: var\(--side-line\);/);
+  assert.match(slider, /\n\.side-list:has\(> \.side-spaces > \.sl-sliders\) ~ \.qb-row:not\(\.drop\) \{ padding: 6px 7px 6px 12px; border-top-color: var\(--side-line\); \}/);
 });
 
 test('the sidebar’s bars are as high as a terminal’s title bar, and the first terminal comes right under them', async () => {
@@ -217,7 +217,7 @@ test('an agent another one started is as far in from it in Agents as in its work
   assert.match(css, /\.sg-group \.tab-row\.sg-row \{ padding: [^;]* 28px; \}/);
   assert.match(css, /\.sg-group \.tab-row\.worker-row \{ padding-left: 50px; \}/, 'the workspace’s 22px more');
   assert.match(css, /\.sg-group \.worker-row > \.badge \{ width: 14px; margin-right: -2px; \}/);
-  assert.match(css, /\.sl-sliders ~ \.sg-group \.tab-row :is\(\.worker-fold\[aria-expanded="true"\], \.worker-fold svg\),[^{]*\{ position: absolute;/);
+  assert.match(css, /\.sl-groups > \.sg-group \.tab-row :is\(\.worker-fold\[aria-expanded="true"\], \.worker-fold svg\),[^{]*\{ position: absolute;/);
 });
 
 test('the Workspaces bar’s icons stand in the same place with every workspace listed as with one', async () => {
