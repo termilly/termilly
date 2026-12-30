@@ -372,22 +372,3 @@ svg.px-icon-small.px-icon-small { width: 12px; height: 12px; }
 .qb-btn.qb-dragged { z-index: 1; background: var(--raised-2); color: var(--text); }
 .qb-btn.qb-leaving { opacity: 0.35; }
 
-/* Rail flyout: a workspace's tabs, shown when hovering its tile. */
-.ws-flyout {
-  position: fixed;
-  z-index: 1700;
-  width: 250px;
-  padding: 6px;
-  border: 1px solid var(--border-strong);
-  border-radius: 12px;
-  background: var(--raised);
-  box-shadow: var(--shadow-pop);
-  opacity: 0;
-  transform: translateX(-4px);
-  pointer-events: none;
-  transition: opacity 0.12s, transform 0.12s var(--ease);
-}
-.ws-flyout.show { opacity: 1; transform: none; pointer-events: auto; }
-.fly-head { display: flex; align-items: center; gap: 8px; padding: 6px 8px 8px; font-size: var(--title-size); font-weight: var(--weight-strong); }
-.fly-key { display: flex; gap: 2px; margin-left: auto; font-weight: var(--weight-text); }
-.fly-key kbd { min-width: 0; padding: 0 3px; font-size: 9.5px; }

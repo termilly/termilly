@@ -1,0 +1,81 @@
+/* The icon rail's flyout and the sidebar as a line (js/railflyout.js, js/sidebarform.js). */
+
+/* ---- Rail flyout: a workspace's tabs beside its tile ---- */
+
+/* On the sidebar's edge line, level with the tile, which it's joined to. */
+:root { --fly-width: 250px; }
+.ws-flyout {
+  position: fixed;
+  z-index: 1700;
+  top: var(--fly-top, 0);
+  left: var(--fly-left, 0);
+  width: var(--fly-width);
+  padding: 0 0 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--raised);
+  box-shadow: var(--shadow-pop);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.12s, visibility 0.12s;
+}
+.ws-flyout.level { border-top-left-radius: 0; }
+/* Out of Tab's way too while it's away. */
+.ws-flyout.show { opacity: 1; visibility: visible; pointer-events: auto; }
+/* The tile on the flyout's ground, over the line between them. The real one under it takes the pointer. */
+.fly-tab {
+  position: absolute;
+  top: calc(var(--tab-top, 0px) - 1px);
+  right: 100%;
+  display: none;
+  box-sizing: border-box;
+  width: calc(var(--tab-width, 0px) + 1px);
+  height: 32px;
+  margin-right: -1px;
+  border: 1px solid var(--border-strong);
+  border-right: 0;
+  border-radius: 8px 0 0 8px;
+  background: var(--raised);
+  pointer-events: none;
+}
+.ws-flyout.joined > .fly-tab { display: block; }
+.fly-tab > .rail-tile { margin: -1px 0 0 -1px; background: none; }
+.fly-head { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 7px 0 14px; font-size: var(--title-size); font-weight: var(--weight-strong); }
+.fly-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fly-key { display: flex; flex: none; gap: 2px; margin-left: auto; font-weight: var(--weight-text); }
+.fly-key kbd { min-width: 0; padding: 0 3px; font-size: 9.5px; }
+.fly-pin { flex: none; }
+.fly-name + .fly-pin { margin-left: auto; }
+.fly-pin svg { width: 16px; height: 16px; }
+.fly-pin[aria-pressed="true"] { color: var(--accent); }
+/* A long list scrolls under its name. */
+.fly-rows { max-height: calc(100vh - 54px); padding: 0 6px; overflow: hidden auto; }
+
+/* Pinned: the gap beside the sidebar makes room for it, and it lies under what opens over the window. */
+body[data-flyout="pinned"] #sidebar-gap { width: calc(var(--gap) + var(--fly-width) - 1px); }
+body[data-flyout="pinned"] .ws-flyout { z-index: 8; box-shadow: none; }
+/* With no gaps the room would show the lines' colour. */
+body[data-flyout="pinned"][data-panels="joined"]:not([data-layout="minimal"]) #sidebar-gap { box-sizing: border-box; border: solid var(--border); border-width: 0 var(--hairline); background: var(--bg); }
+body[data-layout="minimal"] .ws-flyout { display: none; }
+
+/* ---- The sidebar as a line ---- */
+
+.rail-line { flex: none; align-self: center; margin-top: 4px; }
+.sidebar-line-place { display: none; flex: none; width: 0; }
+body[data-sidebar="line"]:not([data-layout="minimal"]) .sidebar-line-place { display: flex; }
+/* Wider than the line, to be hit: past the 5px that resize the window (inbox.css .edge) and the gap. */
+/* In the middle of the window, not of what is under the title bar; beside a toolbar docked on the left. */
+#sidebar-line { position: fixed; z-index: 21; top: 50%; margin-left: calc(-1 * var(--gap)); transform: translateY(-50%); width: 12px; height: max(33.33vh, 200px); padding: 0; }
+body[data-panels="joined"] #sidebar-line { margin-left: 0; }
+#sidebar-line::before { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: var(--hairline); background: var(--accent); }
+#sidebar-line:is(:hover, :focus-visible)::before { width: 3px; }
+#sidebar-line:focus-visible { outline: none; }
+
+/* It takes no room, and is out of sight till pointed at or in use: then the rail is over the terminals. */
+body[data-sidebar="line"] #sidebar { z-index: 20; width: 52px; margin-right: -52px; box-shadow: var(--shadow-pop); }
+body[data-sidebar="line"] #sidebar:not(.peek, :focus-within) { opacity: 0; pointer-events: none; }
+body[data-sidebar="line"] #sidebar:is(.peek, :focus-within) .side-rail { opacity: 1; pointer-events: auto; }
+body[data-sidebar="line"] #sidebar-gap { width: 0; }
+/* With no gaps the terminal in use has its own accent edge there, all the way down: the line is told from it. */
+body[data-sidebar="line"][data-panels="joined"]:not([data-layout="minimal"]) { --in-use-edge: transparent; }

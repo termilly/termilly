@@ -1,5 +1,5 @@
 // @ts-check
-// The workspace navigator: a sidebar that toggles between open, an icon rail, or hidden.
+// The workspace navigator: a sidebar that is open, an icon rail, or a line at the window's edge (js/sidebarform.js).
 
 import {
   state, on, emit, persist, wsById, tabsOf, tagColor, WORKSPACE_COLORS, mostUrgentActivity,
@@ -34,7 +34,7 @@ import { NEW_WORKSPACE } from './newworkspacerules.js';
 import { overlayScrollbar } from './overlayscroll.js';
 import { SETTING_VALUES } from './constants.js';
 import { TEAM_ICON } from './teamviews.js';
-import { byId, find, targetOf, dragPointer, MOUSE_OVER, CRUMB_ID, WORKSPACE_LIST_ID, SIDE_OPEN, SIDE_RAIL, fullNamesInRows, SIDEBAR_ID, isWidthReached } from './dom.js';
+import { byId, find, targetOf, dragPointer, CRUMB_ID, WORKSPACE_LIST_ID, SIDE_OPEN, SIDE_RAIL, fullNamesInRows, SIDEBAR_ID, RAIL_LIST_ID, isWidthReached } from './dom.js';
 import { beginRename, RENAME_INPUT_CLASS, RENAME_IN, shownName } from './rename.js';
 import { backgroundMenuItem } from './workspacebackground.js';
 import { runRowsHtml, waitingIn, onRunClick, onRunMenu, pageInFront, runInFront } from './teamrows.js';
@@ -75,6 +75,8 @@ import { sidebarKey, firstRow } from './sidebarkeys.js';
 import { onPullClick } from './pullcard.js';
 import { rowPinsHtml, onRowPinClick } from './rowpins.js';
 import { SETTINGS_NAME } from './windowlist.js';
+import { applySidebarForm, setSidebarOpen, wireSidebarForms } from './sidebarform.js';
+import { wireRailFlyout, RAIL_TILE } from './railflyout.js';
 import { slidersOn, slidersHtml, slidersHeight, onSliderClick, onSliderMenu, barMenuTarget } from './sidebarslider.js';
 
 /** The + on a workspace's row: drawn at its own 13px, an odd size, so its lines are on whole pixels and in the middle. */
@@ -82,13 +84,12 @@ import { slidersOn, slidersHtml, slidersHeight, onSliderClick, onSliderMenu, bar
 /** The choices of the settings used here (C#'s SettingValues). */
 const { costDisplay } = SETTING_VALUES;
 
-/** A workspace's row in the list, and its tile on the icon rail. */
+/** A workspace's row in the list, or its name on its balloon in Agentic. */
 const WS_ROW = ':is(.ws-row, .ag-name)';
-const RAIL_TILE = '.rail-tile';
-/** The rail's flyout while it's shown. */
-const SHOWN = 'show';
 /** A tab row whose tags collapsed to the first one and "+N". */
 const COLLAPSED = 'collapsed';
+/** What changes as the line takes the rail's place (css/sidebarrail.css). */
+const ROOM_GIVEN = 'margin-right';
 /** The body's class while the sidebar's edge is dragged. */
 const RESIZING = 'resizing-sidebar';
 /** The first workspaces have keys of their own. */
@@ -97,11 +98,12 @@ const NUMBERED = 9;
 const sidebar = byId(SIDEBAR_ID);
 const list = byId(WORKSPACE_LIST_ID);
 wireGroupDrag(list);
-const rail = byId('ws-rail');
+const rail = byId(RAIL_LIST_ID);
 wireWorkspaceDrag(list, rail);
-const flyout = byId('ws-flyout');
-// In the sidebar header, and atop the icon rail.
-const toggles = /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('.sidebar-toggle'));
+/** No groups beside it. */
+const railFlyout = wireRailFlyout({ rowsHtml: ws => treeHtml(ws, undefined, true), fit: fitRows });
+const flyout = railFlyout.el;
+wireSidebarForms(flyout);
 const crumb = byId(CRUMB_ID);
 /** The rail's "+", on a 14-unit grid drawn at 14 px so its lines land on whole pixels (as in the sidebar header). */
 const RAIL_PLUS = '<svg viewBox="0 0 14 14"><path d="M7.5 3v9M3 7.5h9"/></svg>';
@@ -131,28 +133,6 @@ function wsActivityHtml(ws, extraClass = MINI_ACTIVITY) {
   const title = busy ? 'A terminal here is busy' : activity.title;
   const kind = activity.kind === ACTIVITY.percent ? ACTIVITY.spin : activity.kind;
   return activityHtml({ ...activity, kind, title }, extraClass);
-}
-
-// ---- Open / closed ----
-
-/** @param {boolean} open */
-export function setSidebarOpen(open) {
-  state.sidebar.open = open;
-  applyMode();
-  emit(EVENTS.sidebar);
-  persist();
-}
-
-export const toggleSidebar = () => setSidebarOpen(!state.sidebar.open);
-
-function applyMode() {
-  const mode = state.sidebar.open ? 'open' : 'rail';
-  document.body.dataset.sidebar = mode;
-  for (const toggle of toggles) {
-    toggle.setAttribute('aria-pressed', String(state.sidebar.open));
-    toggle.title = `${state.sidebar.open ? 'Hide' : 'Show'} workspaces (Ctrl+Shift+B)`;
-  }
-  hideFlyout();
 }
 
 // ---- Rendering ----
@@ -289,9 +269,7 @@ export function render() {
   renderRail();
   renderCrumb();
   fitRows(list);
-  if (flyout.classList.contains(SHOWN)) {
-    showFlyout(/** @type {HTMLElement | null} */ (rail.querySelector(`[data-ws="${flyout.dataset.ws}"]`)));
-  }
+  railFlyout.refresh();
 }
 
 /**
@@ -401,29 +379,6 @@ on(EVENTS.settings, () => {
   renderSoon();
 });
 
-// ---- Rail flyout ----
-
-/** @param {HTMLElement | null} tile */
-function showFlyout(tile) {
-  if (!tile || state.sidebar.open) return hideFlyout();
-  const ws = wsById(tile.dataset.ws);
-  if (!ws) return hideFlyout();
-  const i = state.workspaces.indexOf(ws);
-  flyout.dataset.ws = ws.id;
-  patchHtml(flyout, `<div class="fly-head"><span class="ws-dot" style="background:${cssColor(ws.color)}"></span>${escapeHtml(ws.name)}
-      ${i < NUMBERED ? `<span class="fly-key"><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>${i + 1}</kbd></span>` : ''}</div>
-    ${treeHtml(ws, undefined, true)}`); // no groups beside it
-  const r = tile.getBoundingClientRect();
-  flyout.style.left = `${r.right + 10}px`;
-  flyout.style.top = `${Math.min(r.top - 6, innerHeight - flyout.offsetHeight - 8)}px`;
-  flyout.classList.add(SHOWN);
-  fitRows(flyout);
-}
-
-function hideFlyout() {
-  flyout.classList.remove(SHOWN);
-}
-
 // ---- Workspace menu and rename ----
 
 /**
@@ -494,7 +449,6 @@ function beginWorkspaceRename(ws) {
 
 // ---- Events ----
 
-for (const toggle of toggles) toggle.addEventListener('click', toggleSidebar);
 byId('ws-add').addEventListener('click', () => openNewWorkspace());
 
 /**
@@ -627,30 +581,20 @@ rail.addEventListener('click', e => {
   const tile = /** @type {HTMLElement | null} */ (targetOf(e).closest(RAIL_TILE));
   if (tile) {
     goToWorkspace(/** @type {string} */ (tile.dataset.ws));
-    hideFlyout();
+    railFlyout.hide();
   }
-});
-rail.addEventListener(MOUSE_OVER, e => {
-  const tile = /** @type {HTMLElement | null} */ (targetOf(e).closest(RAIL_TILE));
-  if (tile) showFlyout(tile);
 });
 rail.addEventListener('contextmenu', e => {
   e.preventDefault();
   const tile = /** @type {HTMLElement | null} */ (targetOf(e).closest(RAIL_TILE));
   if (tile) {
-    hideFlyout();
+    railFlyout.hide();
     openWorkspaceMenu(/** @type {Workspace} */ (wsById(tile.dataset.ws)), { x: e.clientX, y: e.clientY });
   }
 });
-sidebar.addEventListener('mouseleave', e => {
-  if (!flyout.contains(/** @type {Node | null} */ (e.relatedTarget))) hideFlyout();
-});
-flyout.addEventListener('mouseleave', e => {
-  if (!sidebar.contains(/** @type {Node | null} */ (e.relatedTarget))) hideFlyout();
-});
 flyout.addEventListener('click', e => {
   if (onPullClick(e) || onMoreTagsClick(e) || onBackgroundMarkClick(e, render) || onWorkerFoldClick(e, render)) return;
-  if (onToolClick(e) || onNoteClick(e) || onTabClick(e)) hideFlyout();
+  if (onToolClick(e) || onNoteClick(e) || onTabClick(e)) railFlyout.hide();
 });
 
 // ---- Keyboard ----
@@ -663,9 +607,6 @@ sidebar.addEventListener('keydown', e => {
   e.preventDefault();
   e.stopPropagation();
 });
-
-// The toggles must not take keyboard focus from the terminal.
-for (const toggle of toggles) toggle.addEventListener('mousedown', e => e.preventDefault());
 
 // ---- Width (drag the gap between the sidebar and the terminals) ----
 
@@ -705,14 +646,14 @@ gap.addEventListener('dblclick', () => {
   persist();
 });
 
-// Terminals change size while the sidebar animates open or closed; refit when it settles.
+// Terminals change size while the sidebar animates open or closed, or off to its line and back; refit when it settles.
 sidebar.addEventListener('transitionend', e => {
-  if (isWidthReached(e)) scheduleFit();
+  if (isWidthReached(e) || (e.target === sidebar && e.propertyName === ROOM_GIVEN)) scheduleFit();
 });
 
 export function initSidebar() {
   overlayScrollbar(list, () => slidersHeight(list));
-  applyMode();
+  applySidebarForm();
   applyWidth();
   render();
   // Its branch marks are drawn in screen pixels: another scale needs them drawn again.

@@ -106,6 +106,8 @@
   <div id="app-body">
     <!-- Where the title bar's buttons dock on the other edges of the window, one strip per edge (js/toolbar.js). -->
     <div class="bar-dock" data-side="left"></div>
+    <!-- What's left of the sidebar once minimized (js/sidebarform.js). -->
+    <div class="sidebar-line-place"><button id="sidebar-line" aria-label="Show workspaces"></button></div>
     <aside id="sidebar" aria-label="Workspaces">
       <div class="side-open">
         <div class="side-head">
@@ -133,6 +135,7 @@
         <button class="side-btn sidebar-toggle rail-toggle" aria-pressed="false" title="Show workspaces (Ctrl+Shift+B)">
           <svg viewBox="0 0 14 14"><rect x="1.5" y="2.5" width="11" height="9" rx="1.5"/><path d="M5.5 2.5v9"/></svg>
         </button>
+        <button class="side-btn rail-line"></button>
         <div class="rail-list" id="ws-rail"></div>
         <button class="rail-foot rail-captures" data-open-captures title="Captured lines" hidden>
           <svg viewBox="0 0 16 16"><path d="M3 3.5h10M3 6.5h10M3 9.5h6M3 12.5h4"/></svg><span class="cap-count"></span>
