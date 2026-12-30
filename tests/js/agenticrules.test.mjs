@@ -3,7 +3,7 @@
 // Run with: node --test tests/js/agenticrules.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { NEWS, MOST_NEWS, STANDS, newsBetween, withNews, standsIn, isGit, newsByAgent, repeats, lanesOf } from '../../src/Termilly.Desktop/wwwroot/js/agenticrules.js';
+import { NEWS, MOST_NEWS, STANDS, newsBetween, beganBetween, withNews, isListed, standsIn, isGit, newsByAgent, repeats, lanesOf } from '../../src/Termilly.Desktop/wwwroot/js/agenticrules.js';
 
 const MINUTE = 60_000;
 /** @param {string} tab @param {string} kind @param {number} minute */
@@ -27,6 +27,20 @@ test('a workspace keeps the newest', () => {
   for (let i = 0; i < MOST_NEWS + 5; i++) list = withNews(list, news('a', NEWS.done, i));
   assert.equal(list.length, MOST_NEWS);
   assert.equal(list[0].at, 5 * MINUTE);
+});
+
+test('a round of work begins once, and goes on with the user’s answer', () => {
+  assert.deepEqual([null, 'idle', 'done', 'error', 'needs-input', 'working'].map(state => beganBetween(stood(state), stood('working'))), [true, true, true, true, false, false]);
+  assert.equal(beganBetween(stood('working'), stood('done')), false);
+});
+
+test('rounds take no place of what Agentic lists, and don’t pile up by themselves', () => {
+  /** @type {any[]} */ let list = [];
+  for (let i = 0; i < MOST_NEWS + 5; i++) for (const kind of [NEWS.again, NEWS.done]) list = withNews(list, news('a', kind, i));
+  assert.equal(list.filter(isListed).length, MOST_NEWS);
+  assert.equal(list.find(isListed).at, 5 * MINUTE);
+  for (let i = 0; i < 5 * MOST_NEWS; i++) list = withNews(list, news('a', NEWS.again, i));
+  assert.deepEqual([list.length, list.filter(isListed).length, list.at(-1).at], [2 * MOST_NEWS, MOST_NEWS, (5 * MOST_NEWS - 1) * MINUTE]);
 });
 
 test('what needs the user comes before what works, and a finished one is done', () => {
