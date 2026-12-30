@@ -30,7 +30,7 @@ const mostOf = ({ list }) => Math.floor(list.clientHeight / 2);
 /** @param {HTMLElement} section */
 function apply(section) {
   const height = state.sidebar.groupsHeight;
-  if (Number.isFinite(height)) section.style.setProperty(HEIGHT, `${height}px`);
+  if (typeof height === 'number' && Number.isFinite(height)) section.style.setProperty(HEIGHT, `${Math.max(LEAST_PX, height)}px`);
   else section.style.removeProperty(HEIGHT);
 }
 
@@ -42,7 +42,7 @@ function setHeight(section, height) {
 }
 
 /** @param {GroupsParts} parts */
-const describe = parts => describeEdge(parts.edge, { least: LEAST_PX, now: parts.section.offsetHeight, most: mostOf(parts) });
+const describe = parts => describeEdge(parts.edge, { least: Math.min(LEAST_PX, parts.section.offsetHeight), now: parts.section.offsetHeight, most: mostOf(parts) });
 
 /** @param {GroupsParts} parts @param {() => void} leave the focus back to the terminal */
 function wireDrag(parts, leave) {

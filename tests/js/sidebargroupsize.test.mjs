@@ -86,6 +86,15 @@ test('a saved height comes back, a damaged one doesn’t', () => {
   assert.equal(sized().height(), '120px');
   state.sidebar.groupsHeight = /** @type {any} */ ('tall');
   assert.equal(sized().height(), undefined);
+  state.sidebar.groupsHeight = 0;
+  assert.equal(sized().height(), `${LEAST_PX}px`, 'never so low that they are gone');
+});
+
+test('groups shorter than the least say so to a screen reader', () => {
+  const groups = sized();
+  groups.section.offsetHeight = 37;
+  groups.edge.listeners.focus();
+  assert.deepEqual(groups.edge.attributes, { 'aria-valuemin': '37', 'aria-valuenow': '37', 'aria-valuemax': '300' });
 });
 
 test('scrolled groups have a line over them, whatever group is first', () => {
@@ -102,5 +111,6 @@ test('the workspaces and the groups scroll each on their own, the groups in half
   const [sidebar, groups, page] = await Promise.all([css('sidebar.css'), css('sidebargroups.css'), readFile(new URL(`${root}/index.html`, import.meta.url), 'utf8')]);
   assert.match(sidebar, /\n\.side-spaces \{ [^}]*flex: 1;[^}]*overflow: hidden auto;/);
   assert.match(groups, /\n\.side-groups \{ [^}]*max-height: min\(50%, var\(--groups-height, 50%\)\);[^}]*overflow: hidden auto;/);
+  assert.match(groups, /\n\.side-groups-edge\.scrolled::before \{ bottom: 0; \}/, 'a click on a row scrolled to the top is the row’s');
   assert.match(page, /id="ws-list">\s*<div class="side-spaces"><\/div>\s*<div class="side-groups-edge"[^>]*role="separator"[^>]*hidden><\/div>\s*<div class="side-groups" hidden><\/div>/);
 });

@@ -9,6 +9,8 @@ body[data-panels="joined"]:not([data-layout="minimal"]) .side-groups > .sg-group
 /* The edge over them is the space there: the first group's line is right under it, and it takes hold a little past both. */
 .side-groups-edge { position: relative; z-index: 2; flex: none; height: 8px; cursor: row-resize; touch-action: none; outline: none; }
 .side-groups-edge::before { content: ""; position: absolute; inset: 0 0 -5px; }
+/* A row scrolled to the top there has its own clicks. */
+.side-groups-edge.scrolled::before { bottom: 0; }
 .side-groups-edge::after { content: ""; position: absolute; right: 0; bottom: -1px; left: 6px; border-top: 1px solid transparent; }
 .side-groups-edge.scrolled::after { border-color: var(--side-line, var(--border)); }
 .side-groups-edge:is(:hover, :active, :focus-visible)::after { border-color: var(--accent); }
