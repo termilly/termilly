@@ -6,6 +6,7 @@
 // lines in, a menu out; a menu in, HTML out.
 
 import { escapeHtml, ICONS } from './ui.js';
+import { BLOCK_COUNTDOWN, withoutCountdown } from './askcountdown.js';
 
 /**
  * A choice: "  2. Yes, and don't ask again", with the pointer on the one picked now ("> 1. Yes", "› 1. Yes"), or an
@@ -46,8 +47,6 @@ const GAP = 2;
 /** At most this many lines say what the question is about (a long plan is cut; the terminal has it all). */
 const MAX_CONTEXT = 12;
 /** A menu's key is a 32-bit FNV-1a hash of what it says (and its length), written in base 36. */
-/** The words before Claude Code's countdown to blocking a request by itself (auto mode), its time after them: "in 1:13". */
-export const BLOCK_COUNTDOWN = 'Claude Code will automatically block this request in ';
 /**
  * The countdown's time, which ticks each second: not part of which question it is. Read in the key's text, where the
  * terminal may have wrapped any of its words onto the next row (rows are kept apart there as ","). Only after all its
@@ -130,7 +129,7 @@ export function readMenu(lines, { screenTop = 0, startsAt = PROMPT_START.either 
   const codex = startsAt === PROMPT_START.gap ? codexHeader(rows, first) : null;
   const { title, context } = codex ? { title: codex.title, context: bodyAbove(rows, codex.end, first) } : questionAbove(rows, first);
   const start = codex ? codex.start : promptStart(rows, first, startsAt);
-  const whole = start < 0 ? null : JSON.stringify([rows.slice(start, first).map(r => r.trim()), choices.map(choiceSays)]);
+  const whole = start < 0 ? null : JSON.stringify([withoutCountdown(rows.slice(start, first)).map(r => r.trim()), choices.map(choiceSays)]);
   const prompt = dedent(rows.slice(Math.max(start, 0), first));
   const multi = choices.every(c => CHECKBOX.test(c.label));
   const typed = multi ? undefined : choices.find(c => TYPED_ROW.test(c.label))?.key;
@@ -201,7 +200,7 @@ export function dedent(lines) {
  */
 export function keyedByWhatShows(menu, about) {
   if (menu.whole !== null) return menu;
-  return { ...menu, cut: true, whole: JSON.stringify([about, menu.prompt ?? menu.context, menu.choices.map(choiceSays)]) };
+  return { ...menu, cut: true, whole: JSON.stringify([about, withoutCountdown(menu.prompt ?? menu.context), menu.choices.map(choiceSays)]) };
 }
 
 /** The preview's first line for a prompt whose start wasn't found (further up, or no longer in the terminal). */
@@ -541,11 +540,11 @@ export function stillAsks(now, opened, key) {
  * What a menu asks, without its choices: its question and prompt (one tool call may ask a few questions in a row).
  * @param {Menu} menu
  */
-const asking = menu => JSON.stringify([menu.title, menu.prompt ?? menu.context]).replace(TICKING, '');
+const asking = menu => JSON.stringify([menu.title, withoutCountdown(menu.prompt ?? menu.context)]).replace(TICKING, '');
 
 /**
  * What tells one menu from another: all its prompt says and its choices (not which one the pointer is on, which the
- * user moves with the keys, nor the time left on Claude Code's countdown, which ticks while a Preview is open); empty
+ * user moves with the keys, nor Claude Code's countdown, which ticks or goes away while a Preview is open); empty
  * for one whose start is off the screen. A card's buttons press only while the screen shows the menu with its key.
  * @param {Menu} menu
  */
