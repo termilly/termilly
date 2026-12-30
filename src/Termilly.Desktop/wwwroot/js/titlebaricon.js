@@ -11,12 +11,15 @@ import { SETTING_VALUES } from './constants.js';
 import { APP_LOGO } from './applogo.js';
 import { openToolbarMenu } from './toolbarmenu.js';
 import { placeOf } from './toolbarform.js';
+import { isSidebarAway, corner } from './agenticaway.js';
 import { byId, find, SIDE_OPEN, SIDE_RAIL, TITLEBAR_ID } from './dom.js';
 
 /** The logo's class, and while a terminal needs you: it stands for the hidden bar, as the line at the top edge does. */
 const ICON_CLASS = 'titlebar-icon';
 const FORM_LOGO = 'form-logo';
 const NEEDS = 'needs';
+/** The drawer's width where the sidebar, never resized, can't say one. */
+const DRAWER_PX = 236;
 /** Where the bar is, its width when it's given one, and where the logo is, for css/titlebarhover.css and toolbarform.css. */
 const PLACE_VARS = Object.freeze({ left: '--bar-left', top: '--bar-top', width: '--bar-width', logoLeft: '--logo-left', logoTop: '--logo-top' });
 
@@ -49,7 +52,7 @@ function buildOverForm() {
 
 /** The Workspaces bar, which the drawer comes from under. */
 const head = find(document, `#sidebar ${SIDE_OPEN} > .side-head`);
-const icons = Object.freeze({ open: buildFirstIn(head), rail: buildFirstIn(find(document, `#sidebar ${SIDE_RAIL}`)), form: buildOverForm() });
+const icons = Object.freeze({ open: buildFirstIn(head), rail: buildFirstIn(find(document, `#sidebar ${SIDE_RAIL}`)), corner: buildFirstIn(corner), form: buildOverForm() });
 const all = Object.freeze(Object.values(icons));
 
 /** Says on each, not on the page, which colours it has (css/titlebarhover.css). */
@@ -59,8 +62,8 @@ function colour() {
 colour();
 on(EVENTS.settings, colour);
 
-/** The one in sight in the sidebar. */
-const shown = () => (state.sidebar.open ? icons.open : icons.rail);
+/** The one in sight: in the sidebar, or in the window's corner while that's away. */
+const shown = () => (isSidebarAway() ? icons.corner : state.sidebar.open ? icons.open : icons.rail);
 
 /** @param {(byKeys: boolean) => void} fn called on a click; byKeys: Enter or Space, not the mouse */
 export function onTitleBarIcon(fn) {
@@ -89,9 +92,9 @@ function setPlace(place) {
   }
 }
 
-/** Takes the sidebar's logos out of Tab's way while the one over a form hides them, or puts them back. They can still be given the focus. @param {boolean} hidden */
+/** Takes the other logos out of Tab's way while the one over a form hides them, or puts them back. They can still be given the focus. @param {boolean} hidden */
 function skipByTab(hidden) {
-  for (const icon of [icons.open, icons.rail]) icon.tabIndex = hidden ? -1 : 0;
+  for (const icon of [icons.open, icons.rail, icons.corner]) icon.tabIndex = hidden ? -1 : 0;
 }
 
 /** Says whether the bar is open, and puts it where its form goes from the logo in sight. @param {boolean} open @param {string} form */
@@ -99,8 +102,10 @@ export function openUnderIcon(open, form) {
   for (const icon of all) icon.setAttribute('aria-expanded', String(open));
   skipByTab(open && form !== SETTING_VALUES.toolbarForm.bar);
   if (!open) return;
-  const box = shown().getBoundingClientRect();
-  setPlace({ ...placeOf(form, box, head.getBoundingClientRect(), state.sidebar.open), logoLeft: Math.round(box.left), logoTop: Math.round(box.top) });
+  const box = shown().getBoundingClientRect(), away = isSidebarAway();
+  // With no Workspaces bar the drawer comes from under the logo, as wide as the sidebar is.
+  const bar = away ? { left: box.left, bottom: box.bottom, width: state.sidebar.width ?? DRAWER_PX } : head.getBoundingClientRect();
+  setPlace({ ...placeOf(form, box, bar, state.sidebar.open && !away), logoLeft: Math.round(box.left), logoTop: Math.round(box.top) });
 }
 
 /** Leaves the bar its place in the other styles. */

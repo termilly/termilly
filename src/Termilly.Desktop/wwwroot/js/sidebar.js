@@ -75,7 +75,7 @@ import { sidebarKey, firstRow } from './sidebarkeys.js';
 import { onPullClick } from './pullcard.js';
 import { rowPinsHtml, onRowPinClick } from './rowpins.js';
 import { SETTINGS_NAME } from './windowlist.js';
-import { applySidebarForm, setSidebarOpen, wireSidebarForms } from './sidebarform.js';
+import { applySidebarForm, showSidebar, wireSidebarForms } from './sidebarform.js';
 import { wireRailFlyout, RAIL_TILE } from './railflyout.js';
 import { slidersOn, slidersHtml, slidersHeight, onSliderClick, onSliderMenu, barMenuTarget } from './sidebarslider.js';
 
@@ -130,7 +130,7 @@ const unreadCount = ws => tabsOf(ws).filter(isUnread).length;
  * @param {Workspace} ws
  * @param {string} [extraClass]
  */
-function wsActivityHtml(ws, extraClass = MINI_ACTIVITY) {
+export function wsActivityHtml(ws, extraClass = MINI_ACTIVITY) {
   const activity = mostUrgentActivity(tabsOf(ws), listActivityOf);
   if (!activity) return '';
   const busy = activity.kind === ACTIVITY.spin || activity.kind === ACTIVITY.percent;
@@ -425,7 +425,7 @@ export function workspaceMenuItems(ws) {
 
 /** @param {Workspace} ws */
 function beginWorkspaceRename(ws) {
-  if (!state.sidebar.open) setSidebarOpen(true);
+  showSidebar();
   delete state.sidebar.localFolded;
   render();
   if (slidersOn() && !workspaceNameIn(list, ws.id)) {
@@ -560,7 +560,7 @@ list.addEventListener('contextmenu', e => {
 });
 
 /** A click on a workspace's name or tile. @param {string} id */
-function goToWorkspace(id) {
+export function goToWorkspace(id) {
   leaveTools(id);
   switchWorkspace(id);
 }

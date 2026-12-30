@@ -1,0 +1,119 @@
+/* Agentic round its chat (js/agenticbar.js, research/mockups/agentic-one-group): the workspaces' bar and the small bars.
+   The sidebar is away meanwhile (js/agenticaway.js). */
+body[data-sidebar="away"] :is(#sidebar, #sidebar-gap, .crumb) { display: none; }
+.tb-left > .view-switch { margin: 0 8px 0 6px; }
+/* The switch keeps its room in a narrow window, and the search box gives way. */
+body[data-sidebar="away"]:not([data-titlebar]) #titlebar { grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); }
+/* While the title bar hides itself: the logo and the switch, on the chat's title line. */
+.ag-corner { position: fixed; z-index: 7; top: 8px; left: 12px; display: none; gap: 8px; align-items: center; height: 24px; }
+body[data-titlebar][data-sidebar="away"] .ag-corner { display: flex; }
+.ag-corner > .view-switch { margin: 0; }
+body[data-titlebar][data-sidebar="away"] .focus-view.agentic > .focus-body > .pane > .pane-header { padding-left: 116px; }
+
+/* The chat stands left, in the middle or right (--focus-shift, from js/agenticbar.js). */
+.focus-view.agentic.on-page > .focus-strip { padding-inline: max(14px, calc(var(--focus-side) + var(--focus-shift, 0px))) 14px; }
+.focus-view.agentic .cv-feed { padding-right: max(var(--cv-side), calc((100% - var(--focus-col, 820px)) / 2 - var(--scroll-width) - var(--focus-shift, 0px))); padding-left: max(var(--cv-side), calc((100% - var(--focus-col, 820px)) / 2 - var(--scroll-width) + var(--focus-shift, 0px))); }
+.focus-view.agentic :is(.cv-composer, .cv-picks-place, .focus-new, .ag-shelf, .ag-top, .cv-feed-wrap > .scroll-to-end) { translate: var(--focus-shift, 0px); }
+.focus-view.agentic .focus-beside.left:not(.edges) { right: calc(50% + var(--focus-col, 820px) / 2 + 28px - var(--focus-shift, 0px)); }
+.focus-view.agentic .focus-beside.right { left: calc(50% + var(--focus-col, 820px) / 2 + 28px + var(--focus-shift, 0px)); }
+/* The + over the message box adds items there. */
+.focus-view.agentic .beside-add { display: none; }
+
+/* ---- Where the bars are ---- */
+:is(.ag-shelf, .ag-top, .ag-free, .ag-align) { display: none; }
+.focus-view.agentic .compact-view > :is(.ag-shelf, .ag-top) { position: relative; z-index: 1; display: grid; flex: none; gap: 6px; justify-items: start; box-sizing: border-box; width: min(var(--focus-col, 820px), 100% - 28px); margin: 0 auto; padding-bottom: 8px; font-family: var(--ui-font); }
+.focus-view.agentic .compact-view > .ag-top { padding: 12px 0 0; }
+.focus-view.agentic .compact-view > .ag-top:empty { display: none; }
+.focus-view.agentic .ag-align { display: grid; }
+.ag-align svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+/* Over the terminal's whole room, which stays the feed's but for the bar itself. */
+.focus-view.agentic .pane.compact-on .compact-view:not(.drawer) ~ .ag-free { position: absolute; inset: 0; z-index: 6; display: block; pointer-events: none; }
+.ag-free > .ag-bar { position: absolute; right: 12px; bottom: 12px; box-sizing: border-box; width: 264px; max-width: calc(100% - 12px); box-shadow: var(--shadow-pop); pointer-events: auto; }
+.ag-free > .ag-bar:not(.sized) { max-height: 45%; }
+/* The lines go on under the small bars too. */
+.focus-body .compact-view:not(.drawer, .new-chat, :has(> .cv-feed-wrap > .cv-feed > .cv-card:last-child)):has(> .ag-shelf) { --cv-under: calc(var(--cv-foot, -16px) + 16px + var(--cv-bars, 0px)); }
+
+/* ---- The workspaces' bar ---- */
+.ag-bar { position: relative; display: grid; grid-template: "grip tools" 30px "list list" minmax(0, 1fr) / minmax(0, 1fr) auto; box-sizing: border-box; max-width: 100%; max-height: 240px; border: 1px solid var(--border); border-radius: 12px; background: linear-gradient(var(--raised), var(--raised)), var(--surface); color: var(--text); font-family: var(--ui-font); font-size: var(--body-size); }
+.ag-bar.sized { max-height: none; }
+:is(.ag-shelf, .ag-top) > .ag-bar.look-list { width: 264px; }
+:is(.ag-shelf, .ag-top) > .ag-bar.look-cards { width: 100%; }
+.focus-beside > .ag-bar { width: 100%; margin-bottom: 14px; }
+.focus-beside > :not(.ag-bar) ~ .ag-bar { margin: 14px 0 0; }
+.ag-grip { display: flex; grid-area: grip; align-items: center; min-width: 0; padding-left: 12px; color: var(--muted); cursor: grab; user-select: none; }
+.ag-grip b { overflow: hidden; font-weight: var(--weight-text); text-overflow: ellipsis; white-space: nowrap; }
+.ag-grip i { display: none; width: 6px; height: 14px; background: radial-gradient(circle, var(--muted) 1px, transparent 1.2px) 0 0 / 4px 5px; }
+.ag-tools { display: flex; grid-area: tools; align-items: center; padding: 0 5px; }
+.ag-tool { display: grid; flex: none; width: 24px; height: 24px; border-radius: 6px; color: var(--muted); place-items: center; }
+.ag-tool:hover, .ag-tool.open { background: var(--hover); color: var(--text); }
+.ag-tool svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+.ag-bar-list { grid-area: list; min-width: 0; min-height: 0; padding: 0 4px 5px; overflow: hidden auto; overscroll-behavior: contain; }
+.ag-space { display: flex; gap: 7px; align-items: center; width: 100%; min-width: 0; height: 30px; padding: 0 8px; border-radius: 8px; color: var(--muted); text-align: left; }
+.ag-space:hover { background: var(--hover); color: var(--text); }
+.ag-space.front { color: var(--text-strong); }
+.ag-space.front .ag-ws-name { font-weight: var(--weight-strong); }
+.ag-ws-icon { display: grid; flex: none; width: 16px; height: 16px; color: var(--ws-color); place-items: center; }
+.ag-ws-icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+.ag-ws-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.look-list .ag-space > .ag-ws-name { flex: 1; }
+.ag-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--attention); }
+.look-cards .ag-bar-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 2px; align-content: start; }
+.look-cards .ag-space { display: grid; gap: 2px; height: auto; min-height: 46px; padding: 6px 8px; align-content: start; }
+.ag-card-top { display: flex; gap: 7px; align-items: center; min-width: 0; }
+.look-cards .ag-space small { overflow: hidden; padding-left: 23px; color: var(--muted); font-size: var(--detail-size); text-overflow: ellipsis; white-space: nowrap; }
+/* In one line: no heading, the dots hold it. */
+.ag-bar:is(.look-row, .look-icons) { grid-template: "grip list tools" minmax(36px, 1fr) / auto minmax(0, 1fr) auto; }
+:is(.look-row, .look-icons) > .ag-grip { padding: 0 4px 0 9px; }
+:is(.look-row, .look-icons) > .ag-grip b { display: none; }
+:is(.look-row, .look-icons) > .ag-grip i { display: block; }
+:is(.look-row, .look-icons) > .ag-tools { align-self: start; height: 36px; }
+:is(.look-row, .look-icons) > .ag-bar-list { display: flex; gap: 2px; align-content: start; padding: 3px 0; }
+.look-row > .ag-bar-list { overflow: auto hidden; scrollbar-width: none; }
+.look-row > .ag-bar-list::-webkit-scrollbar { display: none; }
+.look-row .ag-space { flex: none; width: auto; max-width: 180px; }
+.look-icons > .ag-bar-list { flex-wrap: wrap; }
+.look-icons .ag-space { position: relative; flex: none; justify-content: center; width: 30px; padding: 0; }
+.look-icons .ag-ws-name { display: none; }
+.look-icons .ag-space > :not(.ag-ws-icon) { position: absolute; top: 1px; right: 0; }
+.look-icons .ag-space:not(.front) .ag-ws-icon { opacity: 0.6; }
+.look-icons .ag-space.front::after { position: absolute; bottom: 2px; width: 12px; height: 2px; border-radius: 1px; background: var(--text-strong); content: ""; }
+
+/* Its edges, which size it. */
+.ag-size { position: absolute; z-index: 2; touch-action: none; }
+.ag-size.low { right: 12px; bottom: -4px; left: 12px; height: 8px; cursor: ns-resize; }
+.ag-size.wide { top: 12px; right: -4px; bottom: 12px; width: 8px; cursor: ew-resize; }
+.ag-size.corner { right: -4px; bottom: -4px; width: 14px; height: 14px; cursor: nwse-resize; }
+.ag-size::after { position: absolute; inset: 3px; border-radius: 2px; background: var(--accent); content: ""; opacity: 0; }
+.ag-size:hover::after { opacity: 1; }
+
+/* While it's dragged: the bar under the pointer, and where it lands. */
+.ag-held { position: fixed !important; z-index: 3200; margin: 0 !important; opacity: 0.85; box-shadow: var(--shadow-pop); pointer-events: none; }
+.ag-mark { position: fixed; z-index: 3199; box-sizing: border-box; border: 2px solid var(--accent); border-radius: 12px; pointer-events: none; }
+.ag-mark[hidden] { display: none; }
+body.moving-agentic-bar { user-select: none; }
+
+/* ---- The small bars ---- */
+.ag-smalls { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; min-width: 0; max-width: 100%; }
+.ag-small { display: flex; gap: 6px; align-items: center; box-sizing: border-box; min-width: 0; height: 24px; padding: 0 7px; border: 1px solid var(--border); border-radius: 7px; background: linear-gradient(var(--raised), var(--raised)), var(--surface); color: var(--muted); font-family: var(--ui-font); font-size: var(--detail-size); white-space: nowrap; }
+.ag-small:hover, .ag-small.open { background: linear-gradient(var(--hover), var(--hover)), var(--surface); color: var(--text-strong); }
+.ag-small > svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+.ag-small small { font-size: var(--detail-size); font-variant-numeric: tabular-nums; }
+.ag-small-spaces { color: var(--text-strong); cursor: grab; }
+.ag-small-spaces .ag-ws-name { max-width: 180px; }
+.focus-beside > .ag-small { margin-bottom: 14px; }
+.focus-beside > :not(.ag-small) ~ .ag-small { margin: 14px 0 0; }
+/* + shows with the mouse over them; alone it stays. */
+.ag-add { opacity: 0; }
+:is(.ag-shelf:hover .ag-add, .ag-add:focus-visible, .ag-add.open) { opacity: 1; }
+@media (hover: none) { .ag-add { opacity: 1; } }
+
+/* What one opens. */
+.popover.ag-peek { box-sizing: border-box; width: 280px; max-width: calc(100vw - 16px); padding: 0; font-size: var(--body-size); }
+.popover.ag-peek-spaces { width: min(560px, 100vw - 16px); border: 0; background: none; box-shadow: none; }
+.popover.ag-peek-spaces:has(.look-list) { width: 280px; }
+.ag-peek-spaces > .ag-bar { max-height: min(360px, 60vh); box-shadow: var(--shadow-pop); }
+.ag-peek-spaces .ag-grip { cursor: default; }
+.ag-peek-head { display: flex; align-items: center; justify-content: space-between; height: 32px; padding: 0 5px 0 12px; color: var(--muted); }
+.ag-peek-head b { font-weight: var(--weight-text); }
+.ag-peek-in { max-height: min(320px, 50vh); padding: 0 4px 6px; overflow: hidden auto; overscroll-behavior: contain; }
+.ag-peek-in > p:not(.beside-sub) { margin: 0; padding: 4px 8px; color: var(--muted); }

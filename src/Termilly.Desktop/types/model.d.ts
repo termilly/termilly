@@ -647,6 +647,24 @@ interface ChatSides {
   off?: Record<string, string[]>;
 }
 
+/** The workspaces' bar and the small bars in Agentic (js/agenticbarrules.js): where and how the bar shows, whether it's only a small bar (shut), taken off (gone), or under the items at its side; its place and size once dragged; the items that are small bars and those taken off in Agentic alone; the workspaces taken off the bar; and whether the sidebar shows too. */
+interface AgenticBar {
+  place: string;
+  look: string;
+  align: string;
+  shut: boolean;
+  gone: boolean;
+  under: boolean;
+  sidebar: boolean;
+  x?: number;
+  y?: number;
+  width?: number;
+  height?: number;
+  items?: string[];
+  off: string[];
+  hidden: string[];
+}
+
 /** A schedule's run. Its output is kept by the app, encrypted (Features/Schedules.cs). */
 interface ScheduleRunRecord {
   id: string;

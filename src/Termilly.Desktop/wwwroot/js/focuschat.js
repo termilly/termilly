@@ -35,6 +35,8 @@ import { SHOW_ALL } from './focussiderows.js';
 import { rowsOf } from './sidebargrouprows.js';
 import { GROUP } from './sidebargrouprules.js';
 import { FOCUS_TAB, focusRoom } from './focuslayer.js';
+import { drawAgenticBar, followAgentic, onAgenticNews, agenticSideHtml, sidesIn, isSmallBar, clickAgenticBar, menuAgenticBar } from './agenticbar.js';
+import { makeSmall } from './agenticbarmenu.js';
 import { COMPACT_KIND } from './constants.js';
 
 /** A workspace whose shown terminal is a chat, one with a side at both its left and right, and one with only marks at its left. */
@@ -79,10 +81,13 @@ function onClick(tab, target) {
   if (part !== null) scrollToPart(beside.feed, promptsIn(beside.feed)[beside.prompts[beside.at]?.at], beside.parts[Number(part)]);
   else if (row.hasAttribute(PROMPT)) scrollToPrompt(beside.feed, promptsIn(beside.feed)[at]);
   else if (row.hasAttribute(SHOW_ALL)) showAll(tab, beside, row.getAttribute(SHOW_ALL) ?? '');
-  else if (row.hasAttribute(MENU)) openItemMenu(row.getAttribute(MENU) ?? '', showsNow(tab, beside), row);
+  else if (row.hasAttribute(MENU)) openItemMenu(row.getAttribute(MENU) ?? '', showsNow(tab, beside), row, smallOf(tab));
   else if (row.hasAttribute(ADD)) openAddMenu(sideNamed(row.getAttribute(ADD)), showsNow(tab, beside), row);
   else if (!clickMore(tab, row)) openBeside(tab, row);
 }
+
+/** What makes an item a small bar, in Agentic. @param {Tab} tab */
+const smallOf = tab => (isAgenticView(wsById(tab.wsId)) ? makeSmall : undefined);
 
 /** @param {string | null} name */
 const sideNamed = name => (name === CHAT_SIDE.left ? CHAT_SIDE.left : CHAT_SIDE.right);
@@ -107,7 +112,7 @@ function onMenu(tab, side, e) {
   e.stopPropagation();
   if (openPinMenu(tab, target, beside.feed, at)) return;
   const id = target.closest(`[${ITEM}]`)?.getAttribute(ITEM);
-  if (id) openItemMenu(id, showsNow(tab, beside), at);
+  if (id) openItemMenu(id, showsNow(tab, beside), at, smallOf(tab));
   else if (!beside.left.classList.contains(EDGES)) openAddMenu(side, showsNow(tab, beside), at);
 }
 
@@ -130,8 +135,8 @@ function build(tab, chat) {
   for (const [list, side] of /** @type {const} */ ([[left, CHAT_SIDE.left], [right, CHAT_SIDE.right]])) {
     // The keyboard stays in the prompt box. A click on a terminal is js/focusstrip.js's, as in the strip.
     list.addEventListener('mousedown', pressSide);
-    list.addEventListener('contextmenu', e => onMenu(tab, side, e));
-    list.addEventListener('click', e => onClick(tab, targetOf(e)));
+    list.addEventListener('contextmenu', e => { if (!menuAgenticBar(e)) onMenu(tab, side, e); });
+    list.addEventListener('click', e => { if (!clickAgenticBar(e)) onClick(tab, targetOf(e)); });
     // Reached with Tab, a row keeps the keyboard: the chat's view gives the prompt box what comes to its terminal.
     list.addEventListener('focusin', e => e.stopPropagation());
     // The marks' list opens at the prompt being read, and Esc goes from it back to the prompt box.
@@ -219,9 +224,10 @@ function contextOf(tab, beside) {
 function drawSides(tab, beside) {
   beside.parts = partsRead(tab, beside);
   if (beside.left.classList.contains(EDGES)) return void drawPart(beside, beside.left, marksHtml(tab, beside.prompts, beside.at));
-  const chat = contextOf(tab, beside), sides = chatSides();
+  const chat = contextOf(tab, beside);
   if (!chat) return;
-  for (const side of [CHAT_SIDE.left, CHAT_SIDE.right]) drawPart(beside, beside[side], pinsHtml(tab, side, beside.open, SENT_ASKS) + sideHtml(side, sides, chat, beside.open));
+  const { ws } = chat, sides = sidesIn(ws);
+  for (const side of [CHAT_SIDE.left, CHAT_SIDE.right]) drawPart(beside, beside[side], agenticSideHtml(ws, side, false) + pinsHtml(tab, side, beside.open, SENT_ASKS) + sideHtml(side, sides, chat, beside.open) + agenticSideHtml(ws, side, true));
   countTimes(tab, beside);
   // Somewhere else, or with more in it, the list may no longer have the prompt being read in sight.
   const side = sideOf(sides, SIDE_ITEM.contents);
@@ -259,8 +265,29 @@ function sidesOf(tab, width) {
   return chat ? sidesShown(width, state.settings.interface.focusChatWidth, chatSides()) : { lists: false, marks: false };
 }
 
-/** Draws what a workspace in Focus has around its chat. @param {Workspace | null | undefined} ws */
+/** The user's prompts, and in Agentic, where the small bars have them without the sides, the last as the one read. @param {Tab} tab @param {Beside} beside @param {boolean} lists */
+function readPrompts(tab, beside, lists) {
+  const prompts = ownPrompts(tab.compact?.lines ?? [], text => typedByTermilly(tab, text));
+  if (samePrompts(beside.prompts, prompts)) return;
+  beside.prompts = prompts;
+  if (lists) followFeed(tab);
+  else beside.at = prompts.length - 1;
+}
+
+/** Draws a workspace's chat, then what in Agentic takes the sidebar's place. @param {Workspace | null | undefined} ws */
 function draw(ws) {
+  drawChat(ws);
+  if (ws?.id === state.activeId) followAgentic(ON_PAGE);
+}
+
+/** The bars round a chat in Agentic (js/agenticbar.js). @param {Workspace} ws @param {Tab} tab @param {HTMLElement} chat @param {Beside} beside @param {{ lists: boolean, width: number }} room */
+function drawBars(ws, tab, chat, beside, { lists, width }) {
+  const { left, right, open } = beside, context = contextOf(tab, beside);
+  if (context) drawAgenticBar({ ws, tab, chat, left, right, room: lists, context, open, width, onRow: e => onClick(tab, targetOf(e)) });
+}
+
+/** Draws what a workspace in Focus has around its chat. @param {Workspace | null | undefined} ws */
+function drawChat(ws) {
   const room = ws && isFocusView(ws) ? focusRoom(ws) : null;
   if (!ws || !room) return;
   const shown = chatOf(ws);
@@ -273,16 +300,13 @@ function draw(ws) {
   const { tab, chat } = shown;
   const beside = besides.get(tab) ?? build(tab, chat);
   if (tab.compact?.fresh) drawPart(beside, beside.head, `<h3 class="ew-title">${escapeHtml(ws.name)}</h3><div class="ew-sub">${subHtml(ws)}</div>`);
+  if (lists || marks || isAgenticView(ws)) readPrompts(tab, beside, lists || marks);
+  drawBars(ws, tab, chat, beside, { lists, width: room.width });
   if (!lists && !marks) {
     // Shown again, they find the feed somewhere else.
     beside.width = 0;
     beside.list = '';
     return;
-  }
-  const prompts = ownPrompts(tab.compact?.lines ?? [], text => typedByTermilly(tab, text));
-  if (!samePrompts(beside.prompts, prompts)) {
-    beside.prompts = prompts;
-    followFeed(tab);
   }
   beside.left.classList.toggle(EDGES, marks);
   drawSides(tab, beside);
@@ -321,13 +345,13 @@ onHost(HOST.compactLines, m => {
 });
 on(EVENTS.claudeUsage, (/** @type {Tab} */ tab) => {
   const ws = wsById(tab.wsId);
-  if (ws && sideOf(chatSides(), SIDE_ITEM.usage) && chatOf(ws)?.tab === tab) drawSoon();
+  if (ws && (sideOf(chatSides(), SIDE_ITEM.usage) || isSmallBar(SIDE_ITEM.usage)) && chatOf(ws)?.tab === tab) drawSoon();
 });
 /** What waited for the user when the chats were last drawn for it. */
 let waited = '';
 on(EVENTS.tab, (/** @type {Tab} */ tab) => {
   drawFor(tab);
-  if (!sideOf(chatSides(), SIDE_ITEM.waiting)) return;
+  if (!sideOf(chatSides(), SIDE_ITEM.waiting) && !isSmallBar(SIDE_ITEM.waiting)) return;
   // One in another workspace may wait for the user now, or no longer.
   const waiting = JSON.stringify(rowsOf(GROUP.waiting));
   if (waiting === waited) return;
@@ -335,6 +359,9 @@ on(EVENTS.tab, (/** @type {Tab} */ tab) => {
   drawSoon();
 });
 on(EVENTS.focusShown, draw);
+onAgenticNews(draw);
+// A page or a tool covers the chat, or no longer does.
+for (const event of [EVENTS.teamPage, EVENTS.newWorkspacePage, EVENTS.settingsPage, EVENTS.layerShown]) on(event, () => followAgentic(ON_PAGE));
 // The workspace's name, its folder and its branch, over a new chat; the branch and its pull request, beside one.
 for (const event of [EVENTS.workspaces, EVENTS.gitChanged, EVENTS.sidebar, EVENTS.chatSides]) on(event, drawAll);
 /** What the items from the rest of Termilly follow, by item. */
@@ -342,7 +369,7 @@ const FOLLOWED = Object.freeze({
   [SIDE_ITEM.waiting]: [EVENTS.teams, EVENTS.computers], [SIDE_ITEM.todo]: [EVENTS.todo, EVENTS.teams], [SIDE_ITEM.notepad]: [EVENTS.notepad],
   [SIDE_ITEM.snippets]: [EVENTS.snippets, EVENTS.cwd], [SIDE_ITEM.schedules]: [EVENTS.schedules, EVENTS.scheduleClock], [SIDE_ITEM.timeline]: [EVENTS.scheduleClock],
 });
-for (const [item, events] of Object.entries(FOLLOWED)) for (const event of events) on(event, () => { if (sideOf(chatSides(), item)) drawSoon(); });
+for (const [item, events] of Object.entries(FOLLOWED)) for (const event of events) on(event, () => { if (sideOf(chatSides(), item) || isSmallBar(item)) drawSoon(); });
 on(EVENTS.settings, () => {
   setWidth();
   drawAll();

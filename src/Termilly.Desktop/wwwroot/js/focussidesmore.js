@@ -72,7 +72,9 @@ function workspaceOf({ go, id }) {
 const groupRow = row => `<button class="beside-row" ${row.go}="${escapeHtml(row.id)}"${row.more ? ` ${row.more}` : ''} title="${escapeHtml([row.name, row.what].filter(Boolean).join('\n'))}">${row.icon}${nameHtml(row.name)}${row.end ?? ''}</button>`;
 
 /** What waits for the user outside this workspace, whose own terminals are at hand. @param {SideContext} c */
-export const waitingHtml = ({ ws }) => rowsOf(GROUP.waiting).filter(row => row.go === GO.remote || workspaceOf(row) !== ws.id).map(groupRow).join('');
+export const waitingHtml = c => waitingRows(c).map(groupRow).join('');
+/** @param {{ ws: Workspace }} c */
+export const waitingRows = ({ ws }) => rowsOf(GROUP.waiting).filter(row => row.go === GO.remote || workspaceOf(row) !== ws.id);
 
 /** @param {SideContext} c */
 export const schedulesHtml = ({ ws, all }) => limitedHtml(SIDE_ITEM.schedules, rowsOf(GROUP.coming).filter(row => {
@@ -83,7 +85,7 @@ export const schedulesHtml = ({ ws, all }) => limitedHtml(SIDE_ITEM.schedules, r
 // ---- To do ----
 
 /** The chat's own list and its workspace's. @param {{ tab: Tab, ws: Workspace }} c */
-const openTasks = ({ tab, ws }) => [terminalList(tab), workspaceList(ws)].flatMap(ref => (listOf(ref)?.tasks ?? []).filter(task => !task.done).map(task => ({ ref, task })));
+export const openTasks = ({ tab, ws }) => [terminalList(tab), workspaceList(ws)].flatMap(ref => (listOf(ref)?.tasks ?? []).filter(task => !task.done).map(task => ({ ref, task })));
 
 /** @param {SideContext} c */
 export const todoHtml = c => limitedHtml(SIDE_ITEM.todo, openTasks(c), ({ task }) => {
