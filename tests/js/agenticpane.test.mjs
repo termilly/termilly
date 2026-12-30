@@ -117,6 +117,60 @@ test('a click on an agent shows what it did, and only that in the time line; aga
   assert.deepEqual(timeLine().toSorted(), ['error named: e failed', 'start named: f started', 'start: Started']);
 });
 
+/** An open agent that finished with this answer; what is under its row. @param {string} reply @param {object} [more] */
+function saidBy(reply, more = {}) {
+  open(tab('chat'), tab('s', { openedBy: 'chat', ...more }));
+  agent('s', 'working');
+  Object.assign(state.tabs.get('s').agent, { message: reply.slice(0, 60), reply });
+  agent('s', 'done');
+  if (!html().includes('ag-kid open')) click({ 'data-ag-kid': 's' }, '.tab-row');
+  return () => html().split('data-ag-kid="s"')[1].split('data-ag-fold="time"')[0];
+}
+
+test('what an agent said comes first, folded to its first sentence, in plain words', () => {
+  const under = saidBy('**Terminal ID** now copies at once. The submenu is gone.\n\n- I added a test');
+  assert.match(under(), /class="inbox-detail">Terminal ID now copies at once\.<\/span>/);
+  assert.doesNotMatch(under(), /submenu|added a test/);
+  assert.ok(under().indexOf('ag-said') < under().indexOf('ag-lane'), 'over what it did');
+  assert.ok(click({ 'data-ag-fold': 'said:s', 'aria-expanded': 'false' }));
+  assert.match(under(), /<strong>Terminal ID<\/strong>[\s\S]*submenu is gone[\s\S]*<li>I added a test/);
+  assert.doesNotMatch(under(), /inbox-detail/);
+  click({ 'data-ag-fold': 'said:s', 'aria-expanded': 'true' });
+  assert.match(under(), /inbox-detail/);
+});
+
+test('a first sentence that is all bold ends there', () => {
+  assert.match(saidBy('**Fixed.** It was the clock.')(), /class="inbox-detail">Fixed\.<\/span>/);
+});
+
+test('an answer of one sentence has nothing to open', () => {
+  const under = saidBy('All `checks` passed.');
+  assert.match(under(), /inbox-detail">All checks passed\.</);
+  assert.doesNotMatch(under(), /data-ag-fold="said/);
+});
+
+test('one sentence with a link opens, so the link can be used', () => {
+  const under = saidBy('See [the docs](https://termilly.com).');
+  assert.match(under(), /inbox-detail">See the docs\.</);
+  click({ 'data-ag-fold': 'said:s', 'aria-expanded': 'false' });
+  assert.match(under(), /data-href="https:\/\/termilly\.com"/);
+  click({ 'data-ag-fold': 'said:s', 'aria-expanded': 'true' });
+});
+
+test('stops and stars in the words themselves stay', () => {
+  assert.match(saidBy('Use src/.* for hidden files. More.')(), /inbox-detail">Use src\/\.\* for hidden files\.</);
+});
+
+test('a worker’s report goes before its last answer', () => {
+  assert.match(saidBy('Done.', { worker: { state: 'done', report: 'Two faults found. Both fixed.' } })(), /inbox-detail">Two faults found\.</);
+});
+
+test('a link in what an agent said opens in the browser', () => {
+  saidBy('See [the page](https://termilly.com). More.');
+  assert.ok(click({ 'data-href': 'https://termilly.com' }));
+  assert.ok(sentToHost.some((/** @type {any} */ m) => JSON.stringify(m).includes('https://termilly.com')));
+});
+
 test('a row’s own buttons stay the list’s', () => {
   open(tab('chat'), tab('g', { openedBy: 'chat' }));
   const target = { closest: (/** @type {string} */ sel) => (sel === '.ag-kid' || sel.includes('.ag-event') ? null : { getAttribute: () => 'g', dataset: { ws: 'w' } }) };
