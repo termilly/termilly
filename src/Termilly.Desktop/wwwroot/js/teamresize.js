@@ -2,7 +2,7 @@
 // Resizing Tasks and Activity on a team run's page, which share a row: the edge over them (pointer, arrows, double-click)
 // and fitting the saved height to the room there is. How much each part can take is js/teamsizes.js; here it's only put on the page.
 
-import { dragPointer } from './dom.js';
+import { dragPointer, describeEdge, EDGE_KEYS, EDGE_STEP_PX } from './dom.js';
 import { scheduleFit } from './terminals.js';
 import { TEAM_LEAST, resizedHeights, fittedHeights, mostAsks, savedSizes, keepResize, usualSize } from './teamsizes.js';
 
@@ -12,10 +12,6 @@ import { TEAM_LEAST, resizedHeights, fittedHeights, mostAsks, savedSizes, keepRe
 export const FOLDED_CLASS = 'folded';
 /** The page's class while it's too short for every part's least. */
 const SHORT_CLASS = 'tm-short';
-/** How far an arrow key moves an edge, in px. */
-const STEP_PX = 16;
-/** Which way a key moves an edge: -1 is up. @type {Readonly<Record<string, number>>} */
-const KEYS = Object.freeze({ ArrowUp: -1, ArrowDown: 1 });
 
 /** The edge over Tasks and Activity, as the page's markup has it. */
 export const EDGE_HTML = '<div class="tm-edge" role="separator" aria-orientation="horizontal" aria-label="Resize Tasks and Activity" tabindex="0" hidden></div>';
@@ -125,8 +121,7 @@ function apply(p) {
   setHeight(p.under, fitted.lists, fits && open ? TEAM_LEAST.lists : undefined);
   setHeight(p.terms, fitted.terminal, fits && !p.terms.hidden ? TEAM_LEAST.terminal : undefined);
   if (p.edge.hidden) return;
-  p.edge.setAttribute('aria-valuemin', String(TEAM_LEAST.lists));
-  p.edge.setAttribute('aria-valuenow', String(p.under.offsetHeight));
+  describeEdge(p.edge, { least: TEAM_LEAST.lists, now: p.under.offsetHeight });
 }
 
 /** @param {Record<string, HTMLElement>} p */
@@ -155,11 +150,11 @@ export function wireResize(p) {
     });
   });
   edge.addEventListener('keydown', e => {
-    const way = KEYS[e.key];
+    const way = EDGE_KEYS[e.key];
     if (!way) return;
     e.preventDefault();
     const before = measure(p);
-    keepResize(before, resizedHeights(before.lists - way * STEP_PX, before));
+    keepResize(before, resizedHeights(before.lists - way * EDGE_STEP_PX, before));
     resized(p);
   });
   edge.addEventListener('dblclick', () => {

@@ -87,5 +87,5 @@ test('the first row meets the Workspaces heading: no room between them for its h
   const head = /\n\.side-head \{([^}]*)\}/.exec(sidebar)?.[1] ?? '';
   assert.ok(head.includes('height: var(--bar-height);'), 'the heading rule');
   assert.doesNotMatch(head, /margin/);
-  assert.match(sidebar, /\n\.side-list \{ [^}]*padding: 0 0 6px 6px;/);
+  assert.match(sidebar, /\n\.side-spaces \{ [^}]*padding: 0 0 6px 6px;/);
 });

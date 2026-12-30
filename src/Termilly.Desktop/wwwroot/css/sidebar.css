@@ -94,11 +94,13 @@ body[data-sidebar="rail"] .side-rail { opacity: 1; pointer-events: auto; }
 /* Drawn on a 14-unit grid at 14 px: one unit per pixel, lines on half pixels, centred on whole pixels. */
 .side-btn svg { width: 14px; height: 14px; stroke-width: 1; }
 
-.side-list { display: flex; flex: 1; flex-direction: column; padding: 0 0 6px 6px; overflow: hidden auto; }
-.side-list > * { flex: none; }
+/* The workspaces, and under them the groups (css/sidebargroups.css): each scrolls on its own. */
+.side-list { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.side-spaces { display: flex; flex: 1; flex-direction: column; padding: 0 0 6px 6px; overflow: hidden auto; }
+.side-spaces > * { flex: none; }
 /* As wide with a scrollbar as without (the sidebar less its borders, 6px at the left and --side-right): the scrollbar
    is drawn over the rows' right end, so the icons there stay in line with the header's +. */
-.side-list > :is(.ws-item, .mc-list) { width: calc(var(--sidebar-width) - 8px - var(--side-right)); }
+.side-spaces > :is(.ws-item, .mc-list) { width: calc(var(--sidebar-width) - 8px - var(--side-right)); }
 
 /*
  * Discovered's list (js/discoveredmenu.js): the find box and Add a computer stay put; Pinned and the rest scroll each on

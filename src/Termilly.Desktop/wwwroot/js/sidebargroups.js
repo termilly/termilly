@@ -55,9 +55,6 @@ const FOLD = 'data-group-fold';
 /** A group, by which its heading is dragged to another place (js/sidebargroupdrag.js). */
 export const GROUP_ATTRIBUTE = 'data-group';
 
-/** The empty space over the groups, which keeps them at the bottom of the sidebar. */
-const SPACE = 'data-group-space';
-
 /** A group's name: the user's own have the one they gave. @param {string} id */
 const titleOf = id => ownGroup(id)?.name ?? GROUP_TITLE[id];
 
@@ -123,7 +120,7 @@ function headHtml({ id, count, open }, works) {
 }
 
 /**
- * The groups that show, for the end of the list.
+ * The groups that show, for their section under the workspaces.
  * @param {boolean} [covered] a page covers the workspace, so none of the windows listed is where the user is
  * @param {string} [childBadge] the badge's size of what an agent started, as in the workspaces over it
  */
@@ -141,9 +138,8 @@ export function groupsHtml(covered = false, childBadge = BADGE_SIZE.tiny) {
     const listed = /** @type {GroupRow[]} */ (rows.get(id)).slice(0, rowsShown(id));
     return listedHtml(id, listed, byWorkspace, childBadge) + showAllHtml(id, count);
   };
-  const drawn = groupsToDraw(now, id => rows.get(id)?.length ?? (pagesOnly && id === GROUP.windows ? openPageCount() : countOf(id))).map(g => `<div class="sg-group" ${GROUP_ATTRIBUTE}="${g.id}">`
+  return groupsToDraw(now, id => rows.get(id)?.length ?? (pagesOnly && id === GROUP.windows ? openPageCount() : countOf(id))).map(g => `<div class="sg-group" ${GROUP_ATTRIBUTE}="${g.id}">`
     + `${headHtml(g, g.id === GROUP.agents && !!rows.get(g.id)?.some(r => r.works))}${g.open ? bodyHtml(g.id, g.count) : ''}</div>`).join('');
-  return drawn && `<div ${SPACE}></div>${drawn}`;
 }
 
 /**
@@ -228,8 +224,8 @@ export const scheduleMenuItems = id => [{ label: 'Run now', icon: ICONS.play, ac
  */
 export const closedMenuItems = id => [{ label: REOPEN_LABEL, icon: ICONS.history, action: () => openClosed(id) }];
 
-/** Whether a right-click is on the list's own empty space, over the groups or between two, not on anything in it. @param {HTMLElement} target @param {EventTarget | null} list */
-const onSpace = (target, list) => target === list || (target.parentElement === list && [SPACE, GROUP_ATTRIBUTE].some(attribute => valueOf(target, attribute) !== null));
+/** Whether a right-click is on the list's own empty space, over the groups or between two, not on anything in it: on it, on one of its two parts or the edge between them, or on a group itself. @param {HTMLElement} target @param {EventTarget | null} list */
+const onSpace = (target, list) => target === list || target.parentElement === list || target.hasAttribute(GROUP_ATTRIBUTE);
 
 /**
  * A right-click in a group: on its heading or a workspace's name in it the group's menu, on a Coming up row or a closed agent its own,

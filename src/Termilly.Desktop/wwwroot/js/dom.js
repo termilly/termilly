@@ -164,6 +164,22 @@ export function dragPointer(el, e, move, done) {
   for (const type of DRAG_ENDS) el.addEventListener(type, up);
 }
 
+/** How far an arrow key moves an edge that resizes what's over and under it, in px. */
+export const EDGE_STEP_PX = 16;
+/** Which way a key moves such an edge: -1 is up. @type {Readonly<Record<string, number>>} */
+export const EDGE_KEYS = Object.freeze({ ArrowUp: -1, ArrowDown: 1 });
+
+/**
+ * Says to a screen reader how high what's under such an edge is, and what it can be.
+ * @param {HTMLElement} edge
+ * @param {{ least: number, now: number, most?: number }} heights
+ */
+export function describeEdge(edge, { least, now, most }) {
+  edge.setAttribute('aria-valuemin', String(least));
+  edge.setAttribute('aria-valuenow', String(now));
+  if (most !== undefined) edge.setAttribute('aria-valuemax', String(most));
+}
+
 /** What ends a drag: the button let go, or the capture lost without it. */
 const DRAG_ENDS = ['pointerup', 'lostpointercapture'];
 

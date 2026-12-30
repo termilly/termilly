@@ -3,7 +3,7 @@
    terminals scroll, and run edge to edge as the header does. The bars start 12px in, a terminal's icon 13px.
    Arrows that fold a row are at the right, under the header's +; a heading's is before its text (research/mockups/sidebar-lines). */
 /* Rows end 9px from the sidebar's edge, the header's buttons with them. Its lines are lighter than the app's others. */
-.side-open:has(> .side-list > .sl-sliders) { --row-end: var(--bar-end); --side-line: color-mix(in srgb, var(--border) 60%, transparent); }
+.side-open:has(> .side-list > .side-spaces > .sl-sliders) { --row-end: var(--bar-end); --side-line: color-mix(in srgb, var(--border) 60%, transparent); }
 .sl-sliders { position: sticky; top: 0; z-index: 2; margin: 0 0 0 -6px; width: calc(var(--sidebar-width) - 2px); background: var(--surface); }
 /* Joined panels have no border, so the rows take its 2px too. */
 body[data-panels="joined"]:not([data-layout="minimal"]) .sl-sliders { width: var(--sidebar-width); }
@@ -11,10 +11,10 @@ body[data-panels="joined"]:not([data-layout="minimal"]) .sl-sliders { width: var
 .sl-bar.pc { background: var(--header); }
 /* The header's first icon, the Tiles / Focus switch or the logo (css/titlebarhover.css), starts 1px after the computer's.
    Each is drawn 6px into its button. */
-.side-head:has(+ .side-list > .sl-sliders) { border-bottom-color: var(--side-line); }
-.side-list:has(> .sl-sliders) ~ .side-foot { border-top-color: var(--side-line); }
+.side-head:has(+ .side-list > .side-spaces > .sl-sliders) { border-bottom-color: var(--side-line); }
+.side-list:has(> .side-spaces > .sl-sliders) ~ .side-foot { border-top-color: var(--side-line); }
 /* While something is dragged onto the Quick bar it has a look of its own. */
-.side-list:has(> .sl-sliders) ~ .qb-row:not(.drop) { padding: 6px 7px 6px 12px; border-top-color: var(--side-line); }
+.side-list:has(> .side-spaces > .sl-sliders) ~ .qb-row:not(.drop) { padding: 6px 7px 6px 12px; border-top-color: var(--side-line); }
 .sl-arrow { position: relative; flex: none; width: 14px; padding: 0; }
 .sl-arrow:disabled { opacity: 0.35; pointer-events: none; }
 /* Drawn at the chevron's own 12px, so its lines stay on whole pixels; the back one turned round. */
@@ -39,15 +39,15 @@ body[data-panels="joined"]:not([data-layout="minimal"]) .sl-sliders { width: var
 /* Shown while the row is pointed at or has the keys, their room kept; also while one says something on its side needs the user. */
 .sl-bar:not(:hover, :focus-within) .sl-step:not(:has(.sl-flag)) { visibility: hidden; }
 .sl-count { flex: none; padding: 0 2px; color: var(--faint); font-size: var(--detail-size); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.side-list > .sl-pane { width: calc(var(--sidebar-width) - 8px - var(--side-right)); }
-body[data-panels="joined"]:not([data-layout="minimal"]) .side-list > .sl-pane { width: calc(var(--sidebar-width) - 6px - var(--side-right)); }
+.side-spaces > .sl-pane { width: calc(var(--sidebar-width) - 8px - var(--side-right)); }
+body[data-panels="joined"]:not([data-layout="minimal"]) .side-spaces > .sl-pane { width: calc(var(--sidebar-width) - 6px - var(--side-right)); }
 /* The terminals sit right under the rows and end at the list's end, with no gap above or below. */
-.side-list:has(> .sl-sliders) { padding-bottom: 0; }
+.side-spaces:has(> .sl-sliders) { padding-bottom: 0; }
 /* Its rows. A row starts at the list's edge and pads itself, so these set it all:
    --icon-at and --child-in where a row's and a child's drawing starts, in an 18px box it stands 1px into; --arrow-room the
    arrow's at a row's end, kept on every row, so marks and counts stay in one column.
    Its icons (research/mockups/sidebar-icon-sizes): solid logos 2px smaller than the 16px line icons, a team's 17px. */
-.side-list:has(> .sl-sliders) { --arrow-room: calc(var(--mark) + var(--mark-gap)); }
+.side-list:has(> .side-spaces > .sl-sliders) { --arrow-room: calc(var(--mark) + var(--mark-gap)); }
 .sl-pane { --edge: 6px; --icon-at: 13px; --child-in: 22px; --name-gap: 5px; --logo: 14px; --team-icon: 17px;
   --icon-in: calc(var(--icon-at) - var(--edge)); --name-in: calc(var(--icon-in) + 17px + var(--name-gap));
   --child-icon-in: calc(var(--icon-in) + var(--child-in)); --child-name-in: calc(var(--child-icon-in) + var(--logo) + var(--name-gap)); }
@@ -64,18 +64,18 @@ body[data-panels="joined"]:not([data-layout="minimal"]) .side-list > .sl-pane { 
 .sl-pane .run-ic { display: grid; place-items: end; width: 18px; height: 18px; }
 .sl-pane .run-ic svg { width: var(--team-icon); height: var(--team-icon); }
 /* The arrow, one for both: always there, its middle under the header's +. Folded, a terminal's count stands before its marks. */
-.sl-sliders ~ .sg-group .tab-row :is(.worker-fold[aria-expanded="true"], .worker-fold svg),
+.sl-groups > .sg-group .tab-row :is(.worker-fold[aria-expanded="true"], .worker-fold svg),
 .sl-pane .tab-row :is(.run-chev, .worker-fold[aria-expanded="true"], .worker-fold svg) { position: absolute; top: 0; bottom: 0; right: var(--row-end); width: 12px; height: auto; margin: 0; padding: 0; }
-.sl-pane .tab-row .worker-fold[aria-expanded="true"], .sl-sliders ~ .sg-group .tab-row .worker-fold[aria-expanded="true"] { display: grid; place-items: center; }
-.sl-pane .tab-row .worker-fold[aria-expanded="true"] svg, .sl-sliders ~ .sg-group .tab-row .worker-fold[aria-expanded="true"] svg { position: static; }
-.sl-pane .tab-row .worker-fold[aria-expanded="false"] svg, .sl-sliders ~ .sg-group .tab-row .worker-fold[aria-expanded="false"] svg { height: 100%; }
-.sl-sliders ~ .sg-group .tab-row .worker-fold svg,
+.sl-pane .tab-row .worker-fold[aria-expanded="true"], .sl-groups > .sg-group .tab-row .worker-fold[aria-expanded="true"] { display: grid; place-items: center; }
+.sl-pane .tab-row .worker-fold[aria-expanded="true"] svg, .sl-groups > .sg-group .tab-row .worker-fold[aria-expanded="true"] svg { position: static; }
+.sl-pane .tab-row .worker-fold[aria-expanded="false"] svg, .sl-groups > .sg-group .tab-row .worker-fold[aria-expanded="false"] svg { height: 100%; }
+.sl-groups > .sg-group .tab-row .worker-fold svg,
 .sl-pane .tab-row :is(.worker-fold, .run-chev) svg { width: 12px; fill: none; stroke: currentColor; stroke-width: 1.2; }
-.sl-sliders ~ .sg-group .tab-row .worker-fold:hover,
+.sl-groups > .sg-group .tab-row .worker-fold:hover,
 .sl-pane .tab-row :is(.worker-fold, .run-chev):hover { background: none; }
 /* A team's and a window's arrow stand in that column too, so they are its size. */
-.side-list:has(> .sl-sliders) :is(.run-chev, .win-fold) .fold-near { display: none; }
-.side-list:has(> .sl-sliders) :is(.run-chev, .win-fold) .fold-end { display: inline; }
+.side-list:has(> .side-spaces > .sl-sliders) :is(.run-chev, .win-fold) .fold-near { display: none; }
+.side-list:has(> .side-spaces > .sl-sliders) :is(.run-chev, .win-fold) .fold-end { display: inline; }
 .sl-pane .tab-row.run-row .run-chev { color: var(--muted); transform: none; }
 .sl-pane .tab-row.run-row .run-chev:hover { color: var(--text); }
 .sl-pane .run-chev svg { height: 12px; transition: transform 0.15s; }
@@ -95,22 +95,24 @@ body[data-panels="joined"]:not([data-layout="minimal"]) .side-list > .sl-pane { 
 .sl-pane .worker-tree > .tab-row.env::before { left: calc(var(--child-icon-in) - 17px); }
 /* The groups under it: icons start 34px in, headings 36px with their arrow before them, a row's arrow at the right.
    Logos are as wide as the line icons. */
-.sl-sliders ~ .sg-group { margin-top: 5px; padding-top: 8px; border-top-color: var(--side-line); }
-.sl-sliders ~ .sg-group:where([data-group="coming"], [data-group="closed"], [data-group="done"]) { border-top-color: transparent; }
-.sl-sliders ~ .sg-group .sg-head { position: relative; height: 26px; padding: 0 calc(var(--row-end) + var(--arrow-room)) 0 30px; }
-.sl-sliders ~ .sg-group .sg-head > .ws-chev { position: absolute; top: 4px; left: 6px; }
-.sl-sliders ~ .sg-group .tab-row.sg-row { padding: 3px calc(var(--row-end) + var(--arrow-room)) 4px 28px; }
-.sl-sliders ~ .sg-group .sg-place { padding-left: 28px; }
-.sl-sliders ~ .sg-group .sg-row > :is(.sg-icon, .badge) { width: 16px; margin-right: -1px; }
-.sl-sliders ~ .sg-group .sg-row > .badge > .badge-mark { max-width: 14px; max-height: 14px; }
+.side-groups.sl-groups { padding-bottom: 0; }
+.side-groups-edge:has(~ .sl-groups) { height: 5px; }
+.sl-groups > .sg-group { margin-top: 5px; padding-top: 8px; border-top-color: var(--side-line); }
+.sl-groups > .sg-group:where([data-group="coming"], [data-group="closed"], [data-group="done"]) { border-top-color: transparent; }
+.sl-groups > .sg-group .sg-head { position: relative; height: 26px; padding: 0 calc(var(--row-end) + var(--arrow-room)) 0 30px; }
+.sl-groups > .sg-group .sg-head > .ws-chev { position: absolute; top: 4px; left: 6px; }
+.sl-groups > .sg-group .tab-row.sg-row { padding: 3px calc(var(--row-end) + var(--arrow-room)) 4px 28px; }
+.sl-groups > .sg-group .sg-place { padding-left: 28px; }
+.sl-groups > .sg-group .sg-row > :is(.sg-icon, .badge) { width: 16px; margin-right: -1px; }
+.sl-groups > .sg-group .sg-row > .badge > .badge-mark { max-width: 14px; max-height: 14px; }
 /* What an agent started: as far in from it as in its workspace, 5px to its name. The arrow of either stands in its row. */
-.sl-sliders ~ .sg-group .tab-row:has(> .chips) { position: relative; }
-.sl-sliders ~ .sg-group .tab-row.worker-row { padding-left: 50px; }
-.sl-sliders ~ .sg-group .worker-row > .badge { width: 14px; margin-right: -2px; }
-.sl-sliders ~ .sg-group .win-fold.ws-chev { right: calc(var(--row-end) - 3px); left: auto; }
-.sl-sliders ~ .sg-group .closed-steps { --step-line: 57px; --step-text: 69px; --step-in: 19px; }
-.sl-sliders ~ .sg-group .closed-step { padding-right: calc(var(--row-end) + var(--arrow-room)); }
-.sl-sliders ~ .sg-group .tab-row.win-kid { padding-left: 48px; }
+.sl-groups > .sg-group .tab-row:has(> .chips) { position: relative; }
+.sl-groups > .sg-group .tab-row.worker-row { padding-left: 50px; }
+.sl-groups > .sg-group .worker-row > .badge { width: 14px; margin-right: -2px; }
+.sl-groups > .sg-group .win-fold.ws-chev { right: calc(var(--row-end) - 3px); left: auto; }
+.sl-groups > .sg-group .closed-steps { --step-line: 57px; --step-text: 69px; --step-in: 19px; }
+.sl-groups > .sg-group .closed-step { padding-right: calc(var(--row-end) + var(--arrow-room)); }
+.sl-groups > .sg-group .tab-row.win-kid { padding-left: 48px; }
 /* What is open slides in from the side it came from. */
 .sl-pane.from-right { animation: sl-in-right 0.18s ease-out; }
 .sl-pane.from-left { animation: sl-in-left 0.18s ease-out; }
