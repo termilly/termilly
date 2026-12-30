@@ -130,10 +130,10 @@ function build(tab, chat) {
     // The marks' list opens at the prompt being read, and Esc goes from it back to the prompt box.
     for (const opens of [POINTER_ENTER, 'focusin']) list.addEventListener(opens, () => { if (withMarks()) showReading(beside); });
     list.addEventListener('keydown', e => { if (e.key === 'Escape') find(chat, INPUT).focus(); });
-    // It lies over the feed's empty room, where the wheel is the feed's.
-    passWheel(list, beside.feed);
     body.append(list);
   }
+  // They lie over the feed's empty room, where the wheel is the feed's.
+  passWheel([left, right], beside.feed);
   wireSidesDrag({ left, right });
   beside.feed.addEventListener('scroll', () => followFeed(tab), { passive: true });
   watchFoot(chat);

@@ -23,9 +23,10 @@ function element({ parent = null, scrollHeight = 100, clientHeight = 100, scroll
 function chat(side = {}) {
   const feed = element({ scrollHeight: 2000, clientHeight: 500, scrollTop: 1000, overflowY: 'auto' });
   const beside = element({ overflowY: 'auto', ...side });
-  passWheel(beside, feed);
+  const other = element({ overflowY: 'auto' });
+  passWheel([beside, other], feed);
   const turn = (e, target = beside) => beside.heard.wheel.fn({ target, deltaX: 0, deltaY: 0, deltaMode: 0, ctrlKey: false, ...e });
-  return { feed, beside, turn };
+  return { feed, beside, other, turn };
 }
 
 test('a turn over the empty room scrolls the chat, gliding as the wheel does over it', () => {
@@ -45,6 +46,24 @@ test('turns that come before the glide ends add up', () => {
   feed.scrollTop = 300; // scrolled some other way since
   turn({ deltaY: NOTCH });
   assert.equal(feed.asked.at(-1).top, 400);
+});
+
+test('turns over one side and then the other add up too', () => {
+  const { feed, other, turn } = chat();
+  turn({ deltaY: NOTCH });
+  feed.scrollTop = 1020;
+  other.heard.wheel.fn({ target: other, deltaY: NOTCH, deltaMode: 0, ctrlKey: false });
+  assert.equal(feed.asked.at(-1).top, 1200);
+});
+
+test('a turn up from the end leaves it at once: a chat still near its end is put back there by the next new line', () => {
+  const { feed, turn } = chat();
+  feed.scrollTop = 1500;
+  turn({ deltaY: NOTCH }); // nowhere to go
+  turn({ deltaY: -NOTCH });
+  assert.equal(feed.scrollTop, 1400);
+  turn({ deltaY: -NOTCH });
+  assert.equal(feed.asked.at(-1).top, 1300);
 });
 
 test('it stops at the ends, so a turn back starts at once', () => {
@@ -89,5 +108,5 @@ test('Ctrl and the wheel, and a sideways turn, are not the chat’s', () => {
 test('it never holds a scroll up, and both sides of the chat have it', () => {
   assert.equal(chat().beside.heard.wheel.options.passive, true);
   const source = fs.readFileSync(new URL('../../src/Termilly.Desktop/wwwroot/js/focuschat.js', import.meta.url), 'utf8');
-  assert.match(source, /passWheel\(list, beside\.feed\)/);
+  assert.match(source, /passWheel\(\[left, right\], beside\.feed\)/);
 });

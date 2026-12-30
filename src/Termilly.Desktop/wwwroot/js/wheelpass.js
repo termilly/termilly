@@ -36,24 +36,30 @@ export function scrollsWithin(from, top, deltaY) {
   return false;
 }
 
+/** Whether a turn goes up from the list's end, or from less than itself over it. @param {HTMLElement} list @param {number} by */
+const leavesEnd = (list, by) => by < 0 && list.scrollHeight - list.clientHeight - list.scrollTop < -by;
+
 /**
- * Has the wheel over `over` scroll `list`, unless something in `over` can scroll that way itself.
- * @param {HTMLElement} over
+ * Has the wheel over any of `overs` scroll `list`, unless something in there can scroll that way itself.
+ * @param {HTMLElement[]} overs
  * @param {HTMLElement} list
  */
-export function passWheel(over, list) {
+export function passWheel(overs, list) {
   /** Where the glide goes, so turns that come before it ends add up. @type {number | null} */
   let goal = null;
   list.addEventListener('scrollend', () => { goal = null; }, { passive: true });
-  over.addEventListener('wheel', e => {
-    if (e.ctrlKey || !e.deltaY || scrollsWithin(/** @type {Element} */ (e.target), over, e.deltaY)) return;
-    const by = wheelPx(e);
-    if (Math.abs(by) < GLIDE_FROM_PX) {
-      goal = null;
-      list.scrollTop += by;
-      return;
-    }
-    goal = Math.max(0, Math.min(list.scrollHeight - list.clientHeight, (goal ?? list.scrollTop) + by));
-    list.scrollTo({ top: goal, behavior: 'smooth' });
-  }, { passive: true });
+  /** @param {number} by */
+  const scroll = by => {
+    const top = Math.max(0, Math.min(list.scrollHeight - list.clientHeight, (goal ?? list.scrollTop) + by));
+    // A list that follows its end is put back there by each new line until it's well away: no slow start from there.
+    const glides = Math.abs(by) >= GLIDE_FROM_PX && !leavesEnd(list, by);
+    goal = glides ? top : null;
+    if (glides) list.scrollTo({ top, behavior: 'smooth' });
+    else list.scrollTop = top;
+  };
+  for (const over of overs) {
+    over.addEventListener('wheel', e => {
+      if (!e.ctrlKey && e.deltaY && !scrollsWithin(/** @type {Element} */ (e.target), over, e.deltaY)) scroll(wheelPx(e));
+    }, { passive: true });
+  }
 }
