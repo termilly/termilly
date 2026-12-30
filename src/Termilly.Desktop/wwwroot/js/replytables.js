@@ -1,23 +1,11 @@
 // @ts-check
-// An agent's reply in the Chat view, with its tables drawn as tables. The rest of a reply stays as its words (bold,
+// An agent's reply in the Chat view, with its tables drawn as tables and its code blocks as js/codehtml.js draws them. The rest of a reply stays as its words (bold,
 // code and links: js/compactlines.js); a table written inside a code fence stays as written.
 import { isTable, tableAt, tableHtml, cellsOf } from './mdtable.js';
 import { escapeHtml } from './ui.js';
 import { tableText } from './tabletext.js';
+import { fenceAfter, blocksIn } from './codeblocks.js';
 
-/** A code fence's line: three or more backticks or tildes. */
-const FENCE = /^ {0,3}(`{3,}|~{3,})/;
-/**
- * The marks of the code block that's open after a line of a reply, or none. A block is closed by its own marks, as many
- * or more: a shorter run inside it is its text.
- * @param {string} line
- * @param {string} fence the marks of the one open before it, or none
- */
-export function fenceAfter(line, fence) {
-  const marks = FENCE.exec(line)?.[1] ?? '';
-  if (!fence) return marks;
-  return marks.startsWith(fence) ? '' : fence;
-}
 /** Between a table's cells and rows, so its text reads as words apart (a search's jump to a row, a copy). */
 const CELL_GAP = ' ';
 /** The buttons under a table that copy it; their line keeps the table's Markdown (js/tablecopy.js copies it). */
@@ -49,19 +37,23 @@ const COPY_LABELS = Object.freeze([
  * @param {string} text
  * @param {TextLink[]} links the links in the text, by offset
  * @param {(text: string, links: TextLink[]) => string} words draws a part of the text, with the links in that part
+ * @param {(index: number, links: TextLink[]) => string} [code] draws one of its code blocks (js/codeblocks.js blocksIn),
+ *   with the links in it by their place in the reply; without it they stay as written
  */
-export function replyHtml(text, links, words) {
+export function replyHtml(text, links, words, code) {
   const lines = text.split('\n');
   const starts = lineStarts(lines);
   const part = (/** @type {number} */ from, /** @type {number} */ to) => (to > from ? words(text.slice(from, to), linksIn(links, from, to)) : '');
   let html = '';
   let at = 0;
-  for (const found of tablesIn(lines, starts)) {
-    // The line break before a table and the one after it are the table's own: it's drawn on lines of its own.
-    html += part(at, Math.max(at, found.from - 1));
-    html += tableHtml(found.table, (cell, row) => part(starts[found.line + row] + cell.start, starts[found.line + row] + cell.start + cell.text.length), CELL_GAP);
-    html += copyToolsHtml(text.slice(found.from, found.to));
-    at = Math.min(text.length, found.to + 1);
+  const blocks = code ? blocksIn(text).map(({ from, to }, i) => ({ from, to, html: () => code(i, links.filter(l => l.start >= from && l.end <= to)) })) : [];
+  const tables = tablesIn(lines, starts).map(found => ({ from: found.from, to: found.to, html: () =>
+    tableHtml(found.table, (cell, row) => part(starts[found.line + row] + cell.start, starts[found.line + row] + cell.start + cell.text.length), CELL_GAP)
+    + copyToolsHtml(text.slice(found.from, found.to)) }));
+  for (const apart of [...tables, ...blocks].sort((a, b) => a.from - b.from)) {
+    // The line break before a table or a code block and the one after it are its own: it's drawn on lines of its own.
+    html += part(at, Math.max(at, apart.from - 1)) + apart.html();
+    at = Math.min(text.length, apart.to + 1);
   }
   return html + part(at, text.length);
 }

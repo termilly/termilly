@@ -8,7 +8,7 @@ import { focusedTab } from './panes.js';
 import { hasCompact } from './compact.js';
 import { pickedView } from './agentview.js';
 import { syncBound, boundClick } from './settings/bound.js';
-import { styleChoice, stepGroupsChoice, STEP_GROUPS_PICK } from './settings/agentstyles.js';
+import { styleChoice, stepGroupsChoice, STEP_GROUPS_PICK, CODE_PICKS, codeChoice } from './settings/agentstyles.js';
 import { SECTION } from './settings/page.js';
 import { SETTING_VALUES } from './constants.js';
 import { find } from './dom.js';
@@ -33,6 +33,7 @@ export const CHAT_TAB = {
   section: SECTION.appearanceAgents,
   html: `<div class="thp-bg thp-chat"><p class="thp-native" hidden>This terminal is in the Native view. Styles show in Chat.</p>
   <div class="thp-opt" title="${STEP_GROUPS_PICK.description}"><span class="thp-opt-name">${STEP_GROUPS_PICK.label}</span><span class="thp-opt-ctl">${stepGroupsChoice()}</span></div>
+  ${CODE_PICKS.map(pick => `<div class="thp-opt" title="${pick.description}"><span class="thp-opt-name">${pick.label}</span><span class="thp-opt-ctl">${codeChoice(pick)}</span></div>`).join('')}
   ${styleChoice()}</div>`,
   foot: '',
   available: () => chatTabFor(focusedTab()),

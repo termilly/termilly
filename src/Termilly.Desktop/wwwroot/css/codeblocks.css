@@ -1,0 +1,69 @@
+/* A code block in a chat's reply (js/codehtml.js): its title bar, its code as a card, and the panel beside the chat. */
+
+.cv-code { --code-head: 34px; margin: 4px 0; overflow: clip; border: 1px solid var(--border); border-radius: 8px; background: var(--raised); white-space: normal; overflow-wrap: normal; }
+.cv-code[data-step="beside"] { border-color: var(--accent); }
+.cv-code-head { display: flex; gap: 8px; align-items: center; min-height: var(--code-head, 40px); padding: 0 5px 0 4px; font-family: var(--ui-font); font-size: var(--body-size); -webkit-user-select: none; user-select: none; }
+/* The bar holds at the feed's top while its code scrolls by. */
+.cv-code[data-step="card"] > .cv-code-head { position: sticky; z-index: 1; top: -10px; background: var(--raised); }
+.cv-code-name { display: flex; gap: 7px; align-items: center; min-width: 0; height: 26px; padding: 0 8px 0 5px; border-radius: 6px; color: var(--text); font: inherit; text-align: left; white-space: nowrap; }
+.cv-code-name:hover { background: var(--hover); }
+.cv-code-name b { overflow: hidden; color: inherit; font-weight: var(--weight-text); text-overflow: ellipsis; }
+.cv-code-name small { flex: none; color: var(--muted); font-size: var(--detail-size); }
+.cv-code-name i { flex: none; font-size: var(--detail-size); font-style: normal; font-variant-numeric: tabular-nums; }
+.cv-code-name > svg { flex: none; width: 12px; height: 12px; fill: none; stroke: var(--muted); }
+.cv-code-name[aria-expanded="true"] > svg { transform: rotate(90deg); }
+.cv-code-added { color: var(--ok); }
+.cv-code-removed { color: var(--danger-text); }
+
+/* ---- Its buttons ---- */
+.cv-code-tools { display: flex; flex: none; gap: 2px; align-items: center; margin-left: auto; }
+.cv-code-btn { display: grid; width: 26px; height: 26px; border-radius: 6px; color: var(--muted); place-items: center; }
+.cv-code-btn > svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+.cv-code-compare { height: 26px; padding: 0 8px; border-radius: 6px; color: var(--muted); font: inherit; }
+:is(.cv-code-btn, .cv-code-compare):hover { background: var(--hover); color: var(--text); }
+:is(.cv-code-btn, .cv-code-compare)[aria-pressed="true"] { background: var(--accent-fill); color: var(--accent); }
+.cv-code-steps { display: flex; gap: 2px; margin-left: 4px; padding-left: 6px; border-left: 1px solid var(--border); }
+:is(.cv-code, .cv-code-beside) button:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
+.cv-code-fold { width: 100%; height: 30px; border-top: 1px solid var(--border); color: var(--muted); font-family: var(--ui-font); font-size: var(--body-size); }
+.cv-code-fold:hover { color: var(--text); }
+.cv-code-run { display: flex; gap: 10px; align-items: center; min-height: 28px; padding: 0 12px; border-top: 1px solid var(--border); color: var(--muted); font-family: var(--ui-font); font-size: var(--body-size); }
+.cv-code-run.failed > span { color: var(--danger-text); }
+.cv-code-link { color: var(--accent); font: inherit; }
+.cv-code-link:hover { text-decoration: underline; }
+
+/* ---- The code ---- */
+/* Its numbers are drawn: a selection or a search never holds them. */
+.cv-code-text { overflow: auto; padding: 0 0 8px; color: var(--text); font-family: var(--mono); font-size: 0.9em; line-height: 1.55; tab-size: 4; }
+.cv-code-line { width: max-content; min-width: 100%; padding-right: 14px; white-space: pre; }
+.cv-code-line::before { display: inline-block; box-sizing: border-box; width: 44px; padding-right: 14px; color: var(--faint); text-align: right; content: attr(data-line); }
+.cv-code-line.added { background: color-mix(in srgb, var(--ok) 14%, transparent); }
+.cv-code-line.removed { background: color-mix(in srgb, var(--danger) 14%, transparent); }
+.cv-code-line.skipped { color: var(--faint); }
+/* One line, with no title: a command has its sign. */
+.cv-code[data-step="line"] .cv-code-text { flex: 1; min-width: 0; padding: 6px 0 6px 8px; -webkit-user-select: text; user-select: text; }
+.cv-code[data-step="line"] .cv-code-line { width: auto; min-width: 0; padding: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cv-code[data-step="line"] .cv-code-line::before { content: none; }
+.cv-code[data-step="line"] .command > .cv-code-line { padding-left: 2ch; }
+.cv-code[data-step="line"] .command > .cv-code-line::before { width: 2ch; margin-left: -2ch; padding: 0; color: var(--accent); text-align: left; content: ">"; }
+
+/* ---- Collapsed: how long its bar is (Settings › Appearance › Agents) ---- */
+:is([data-code-bar="short"], [data-code-bar="line"]) .cv-code[data-step="bar"] { width: fit-content; max-width: 100%; }
+[data-code-bar="line"] .cv-code[data-step="bar"] { --code-head: 28px; border-color: transparent; background: none; }
+[data-code-bar="line"] .cv-code[data-step="bar"] > .cv-code-head { padding: 0; }
+[data-code-bar="line"] .cv-code[data-step="bar"] .cv-code-name { padding-left: 0; }
+
+/* ---- Beside the chat ---- */
+/* Half of the view each; in a narrow one it covers the chat. */
+.compact-view.with-code:not(.drawer) { padding-right: clamp(0px, (100% - 900px) * 999, 50%); }
+.cv-code-beside { position: absolute; z-index: 6; inset: 0 0 0 auto; display: flex; flex-direction: column; box-sizing: border-box; width: clamp(50%, (900px - 100%) * 999, 100%); border-left: 1px solid var(--border); background: linear-gradient(var(--raised), var(--raised)), var(--surface); }
+.compact-view.drawer > .cv-code-beside { display: none; }
+.cv-code-beside > .cv-code-head { flex: none; flex-wrap: wrap; padding: 4px 8px 4px 6px; }
+.cv-code-beside .cv-code-name > svg { transform: rotate(180deg); }
+.cv-code-beside > .cv-code-text { flex: 1; min-height: 0; -webkit-user-select: text; user-select: text; }
+.cv-code-beside > .cv-code-text:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
+.cv-code-versions { display: flex; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.cv-code-versions button { flex: none; height: 26px; padding: 0 8px; border-radius: 6px; color: var(--muted); font: inherit; }
+.cv-code-versions button:hover { background: var(--hover); color: var(--text); }
+.cv-code-versions button[aria-pressed="true"] { background: var(--chip); color: var(--text); }
+/* ---- In Focus ---- */
+.focus-body .cv-code[data-step="card"] > .cv-code-head { top: -14px; }

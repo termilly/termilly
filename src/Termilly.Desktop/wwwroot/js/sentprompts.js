@@ -146,7 +146,7 @@ export function openStarted(tab, { profile, cwd, command, name = null, env = nul
  * @param {string | null} shownThere
  * @param {Tab | null} inUse
  */
-function leaveInFront(ws, shownThere, inUse) {
+export function leaveInFront(ws, shownThere, inUse) {
   if (ws && ws.id !== state.activeId) {
     ws.focusId = shownThere;
     renderWorkspace(ws);

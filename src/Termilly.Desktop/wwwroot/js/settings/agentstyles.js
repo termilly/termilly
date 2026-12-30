@@ -4,7 +4,7 @@
 import { SETTING_VALUES } from '../constants.js';
 import { pictureSeg, seg } from './controls.js';
 
-const { agentStyle, stepGroups } = SETTING_VALUES;
+const { agentStyle, stepGroups, codeStep, codeBar } = SETTING_VALUES;
 
 /* The pictures' classes (css/settings.css .seg.pictures): your prompt is strong, steps are ok, bad or live, and a line is an outline. */
 const MARGIN = '<path class="live" d="M8 8h10v2h-10z"/><path class="strong" d="M24 8h44v2h-44z"/><path class="bad" d="M10 28h8v2h-8zM82 28h8v2h-8z"/>'
@@ -40,6 +40,20 @@ export const STEP_GROUPS_PICK = Object.freeze({
 });
 /** That choice, bound to its setting. */
 export const stepGroupsChoice = () => seg(STEP_GROUPS_PICK.key, STEP_GROUPS_PICK.options);
+
+/** How a reply's code blocks show at first, and how long a collapsed one's title bar is. */
+export const CODE_PICKS = Object.freeze([
+  {
+    key: 'agents.codeStart', label: 'Code in replies', description: 'How code starts in the Chat view. Each block’s own buttons change it.', keywords: 'collapsed card beside script block',
+    options: /** @type {Array<[string, string]>} */ ([[codeStep.bar, 'Collapsed'], [codeStep.card, 'As a card'], [codeStep.beside, 'Beside the chat']]),
+  },
+  {
+    key: 'agents.codeBar', label: 'Collapsed code', description: 'How long the bar of collapsed code is.', keywords: 'bar length width small wide frame script block',
+    options: /** @type {Array<[string, string]>} */ ([[codeBar.wide, 'Wide bar'], [codeBar.short, 'Small bar'], [codeBar.line, 'No frame']]),
+  },
+]);
+/** One of those choices, bound to its setting. @param {typeof CODE_PICKS[number]} pick */
+export const codeChoice = pick => seg(pick.key, pick.options);
 
 /** The choice of a style, bound to its setting. */
 export const styleChoice = () => pictureSeg(STYLE_SETTING, STYLES.map(s => [s.style, s.label, s.picture]));

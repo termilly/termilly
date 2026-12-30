@@ -8,10 +8,14 @@ import { SETTING_VALUES, COMPACT_VERB } from './constants.js';
 
 /** @typedef {import('./protocol.js').Host_compactLines['lines'][number]} CompactLine */
 /**
+ * What draws a reply's code blocks: what those of a line are made from besides the line, and one of them as HTML.
+ * @typedef {{ madeFrom: (line: CompactLine) => string, html: (line: CompactLine, index: number, links: import('./chatlinktext.js').TextLink[]) => string }} ReplyCode
+ */
+/**
  * How the lines are drawn: how much of them (one of SETTING_VALUES.agentView) and in which style (agentStyle) and
  * groups (stepGroups; none: each step on its own), whether the agent works on the newest turn, what the user opened or closed (by data-toggle's value), the Custom view's picks, and
- * whether every group is open whatever was clicked, and the small pictures sent with a prompt (js/chatpictures.js).
- * @typedef {{ amount?: string, style?: string, live?: boolean, toggled?: Map<string, boolean>, picks?: Readonly<ViewPicks>, groups?: string, openAll?: boolean, pictures?: (key: string, index: number) => string | null | undefined }} How
+ * whether every group is open whatever was clicked, the small pictures sent with a prompt (js/chatpictures.js), and what draws a reply's code blocks (js/chatcode.js; none: as written).
+ * @typedef {{ amount?: string, style?: string, live?: boolean, toggled?: Map<string, boolean>, picks?: Readonly<ViewPicks>, groups?: string, openAll?: boolean, pictures?: (key: string, index: number) => string | null | undefined, code?: ReplyCode }} How
  */
 
 const { agentView, viewUnder } = SETTING_VALUES;

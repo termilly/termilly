@@ -3,7 +3,8 @@
 // in its replies, and where each is in the feed. An answer with fewer than two has none, as one heading says no more
 // than the prompt does.
 
-import { fenceAfter } from './replytables.js';
+import { fenceAfter } from './codeblocks.js';
+import { CODE_BLOCK } from './codehtml.js';
 import { PROMPT } from './workersaid.js';
 
 /** @typedef {import('./compactlines.js').CompactLine} CompactLine */
@@ -22,7 +23,7 @@ const MIN_PARTS = 2;
 const MAX_PARTS = 12;
 const REPLY = '.cv-reply';
 /** What stands on lines of its own in a reply, with no line break in the text around it. */
-const APART = 'table';
+const APART = `table, ${CODE_BLOCK}`;
 /** A heading has words: a line of marks alone is none. */
 const WORDS = /[\p{L}\p{N}]/u;
 
@@ -54,10 +55,13 @@ export function headingsIn(text) {
   const seen = new Map();
   let fence = '';
   for (const written of text.split('\n')) {
+    const inCode = !!fence;
     fence = fenceAfter(written, fence);
+    // A code block's lines aren't among the reply's words: it may be collapsed.
+    if (inCode || fence) continue;
     const line = drawnLine(written), before = seen.get(line) ?? 0;
     seen.set(line, before + 1);
-    const heading = fence ? null : headingText(written) ?? BOLD_LINE.exec(written.trim())?.[1];
+    const heading = headingText(written) ?? BOLD_LINE.exec(written.trim())?.[1];
     const name = heading && drawnLine(heading);
     if (name && WORDS.test(name)) found.push({ name, line, before });
   }
@@ -126,6 +130,7 @@ export function placeOfPart(prompt, part) {
     const now = node.parentElement?.closest(APART);
     if (now !== apart) text += '\n';
     apart = now;
+    if (now?.matches(CODE_BLOCK)) continue;
     nodes.push({ node, from: text.length });
     text += node.nodeValue ?? '';
   }

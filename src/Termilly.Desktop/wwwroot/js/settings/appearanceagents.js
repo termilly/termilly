@@ -6,7 +6,7 @@ import { ICONS } from '../ui.js';
 import { row, seg, group } from './controls.js';
 import { SECTION } from './page.js';
 import { VIEWS } from '../agentview.js';
-import { styleChoice, stepGroupsChoice, STEP_GROUPS_PICK } from './agentstyles.js';
+import { styleChoice, stepGroupsChoice, STEP_GROUPS_PICK, CODE_PICKS, codeChoice } from './agentstyles.js';
 import { customViewHtml, customViewSync, customViewClick, customViewChange } from './customviewpick.js';
 
 /** @type {import('./page.js').Section} */
@@ -21,7 +21,8 @@ const AGENTS = {
     + row('Chat view style', 'For every view but Native.', styleChoice(),
       { stack: true, keywords: 'agent claude codex view style margin thread chapters small terminals look output' })
     + row(STEP_GROUPS_PICK.label, STEP_GROUPS_PICK.description, stepGroupsChoice(),
-      { keywords: 'agent claude codex chat view steps tools group groups fold sentence between words by kind counts chips' })),
+      { keywords: 'agent claude codex chat view steps tools group groups fold sentence between words by kind counts chips' })
+    + CODE_PICKS.map(pick => row(pick.label, pick.description, codeChoice(pick), { keywords: `agent claude codex chat view ${pick.keywords}` })).join('')),
   sync: customViewSync,
   click: customViewClick,
   change: customViewChange,

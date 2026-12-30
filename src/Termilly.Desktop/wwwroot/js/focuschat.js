@@ -10,6 +10,7 @@ import { patchHtml } from './patchdom.js';
 import { onHost } from './host.js';
 import { HOST } from './protocol.js';
 import { find, targetOf, BORDER_BOX, POINTER_ENTER } from './dom.js';
+import { hasCodeBeside } from './chatcode.js';
 import { SENT_ASKS, isCompact, howDrawn, promptsIn, scrollToPrompt, scrollToPart } from './compact.js';
 import { shownLines } from './compactshown.js';
 import { ownPrompts } from './chatprompts.js';
@@ -253,8 +254,8 @@ function hasPrompts(tab) {
 
 /** What a workspace has room for beside the chat it shows. @param {Tab | undefined} tab @param {number} width */
 function sidesOf(tab, width) {
-  // The terminal open under the chat covers where they'd stand: the strip is back.
-  const chat = tab?.compact?.lines.length && !tab.compact.drawer;
+  // The terminal open under the chat, or a script beside it, covers where they'd stand: the strip is back.
+  const chat = tab?.compact?.lines.length && !tab.compact.drawer && !hasCodeBeside(tab.compact.el);
   return chat ? sidesShown(width, state.settings.interface.focusChatWidth, chatSides()) : { lists: false, marks: false };
 }
 

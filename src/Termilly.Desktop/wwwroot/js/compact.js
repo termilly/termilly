@@ -26,6 +26,7 @@ import { GIT_TAB } from './gitwindowstate.js';
 import { find, POINTER_ENTER, POINTER_LEAVE } from './dom.js';
 import { VIEWS, pickedView, savedView, styleNow, keepAmount, amountFor, showsStep, picksOf, groupsNow } from './agentview.js';
 import { placeOfPart } from './chatparts.js';
+import { replyCode, drawCodeBeside, clickCode, codeBarNow } from './chatcode.js';
 import { isGrouped, GROUPED_CLASS, CLOSED_GROUP, IN_GROUP, setToggle } from './compactgroups.js';
 import { agentFont, agentFontSize } from './agentfont.js';
 import { underShown } from './compactsteps.js';
@@ -705,7 +706,7 @@ function passKey(tab, data) {
 function wireFeedClicks(tab, el) {
   el.addEventListener('click', e => {
     const target = /** @type {Element} */ (e.target);
-    if (clickLink(tab, e) || copyReply(tab, target) || copyTable(target, REPLY_SOURCE)) return;
+    if (clickLink(tab, e) || copyReply(tab, target) || copyTable(target, REPLY_SOURCE) || clickCode(tab, target, () => drawInPlace(tab))) return;
     pressLink(tab, target);
     toggle(tab, target);
     const choice = /** @type {HTMLElement | null} */ (target.closest?.(CHOICE));
@@ -1400,7 +1401,7 @@ function drawNow(tab) {
  */
 export const howDrawn = tab => ({
   amount: pickedView(tab), style: styleNow(), toggled: compactOf(tab).toggled, picks: picksOf(tab),
-  groups: groupsNow(), openAll: compactOf(tab).openAll, pictures: chatPictures(tab),
+  groups: groupsNow(), openAll: compactOf(tab).openAll, pictures: chatPictures(tab), code: replyCode(tab),
   live: waitsForAnswer(tab) || chatAgent(tab)?.state === AGENT_STATE.working,
 });
 
@@ -1417,7 +1418,7 @@ function askedHtml(tab) {
 function draw(tab) {
   const c = compactOf(tab);
   if (!c.el || c.el.hidden) return;
-  Object.assign(c.el.dataset, { style: styleNow(), amount: pickedView(tab), under: underShown(howDrawn(tab)) });
+  Object.assign(c.el.dataset, { style: styleNow(), amount: pickedView(tab), under: underShown(howDrawn(tab)), codeBar: codeBarNow() });
   c.el.classList.toggle(GROUPED_CLASS, isGrouped(howDrawn(tab)));
   const feed = find(c.el, FEED);
   const following = isFollowing(feed);
@@ -1445,6 +1446,7 @@ function draw(tab) {
   countTimes(tab, feed);
   if (following) feed.scrollTop = feed.scrollHeight;
   updateComposer(tab, c.el);
+  drawCodeBeside(tab, c.el);
   emit(EVENTS.chatDrawn, tab);
 }
 
@@ -1484,9 +1486,14 @@ function toggle(tab, target) {
   const c = compactOf(tab);
   if (!c.el || !el?.dataset.toggle || (selection && !selection.isCollapsed)) return;
   setToggle(c.toggled ??= new Map(), el.dataset.toggle, el.getAttribute(EXPANDED) !== String(true));
-  // What was clicked stays under the mouse: a feed at its end would follow it.
-  const feed = find(c.el, FEED);
-  const top = feed.scrollTop;
+  drawInPlace(tab);
+}
+
+/** Draws the view again where it's scrolled to: what was clicked stays under the mouse, and a feed at its end would follow it. @param {Tab} tab */
+function drawInPlace(tab) {
+  const { el } = compactOf(tab);
+  if (!el) return;
+  const feed = find(el, FEED), top = feed.scrollTop;
   draw(tab);
   feed.scrollTop = top;
 }

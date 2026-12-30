@@ -1130,6 +1130,20 @@ export const SETTING_VALUES = Object.freeze({
     default: 'between',
     all: Object.freeze(['between', 'kinds', 'counts']),
   }),
+  codeStep: Object.freeze({
+    bar: 'bar',
+    card: 'card',
+    beside: 'beside',
+    default: 'card',
+    all: Object.freeze(['bar', 'card', 'beside']),
+  }),
+  codeBar: Object.freeze({
+    wide: 'wide',
+    short: 'short',
+    line: 'line',
+    default: 'wide',
+    all: Object.freeze(['wide', 'short', 'line']),
+  }),
   guideKind: Object.freeze({
     every: 'every',
     worktree: 'worktree',

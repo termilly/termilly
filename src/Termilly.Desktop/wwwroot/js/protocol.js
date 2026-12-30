@@ -207,6 +207,8 @@ export const PAGE = Object.freeze({
   scheduleSaveFile: 'schedule:save-file',
   scheduleStop: 'schedule:stop',
   schemeOpen: 'scheme:open',
+  scriptKeep: 'script:keep',
+  scriptSave: 'script:save',
   securityCode: 'security:code',
   securityRecover: 'security:recover',
   securityRegenerate: 'security:regenerate',
@@ -423,6 +425,7 @@ export const HOST = Object.freeze({
   scheduleReport: 'schedule:report',
   scheduleTick: 'schedule:tick',
   schemeOpened: 'scheme:opened',
+  scriptKept: 'script:kept',
   securityCode: 'security:code',
   securityError: 'security:error',
   securityLocked: 'security:locked',
@@ -710,6 +713,8 @@ export const HOST = Object.freeze({
 /** @typedef {{ runId?: string, path?: string, text?: string }} Page_scheduleSaveFile */
 /** @typedef {{ runId?: string }} Page_scheduleStop */
 /** @typedef {{ requestId?: string|null, folder?: boolean }} Page_schemeOpen */
+/** @typedef {{ requestId?: string|null, text?: string, shell?: string }} Page_scriptKeep */
+/** @typedef {{ requestId?: string|null, text?: string, name?: string, folder?: string|null }} Page_scriptSave */
 /** @typedef {{  }} Page_securityCode */
 /** @typedef {{ code?: string|null }} Page_securityRecover */
 /** @typedef {{  }} Page_securityRegenerate */
@@ -940,6 +945,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ requestId: string|null, output: string|null, columns: number }} Host_scheduleReport */
 /** @typedef {{  }} Host_scheduleTick */
 /** @typedef {{ requestId: string|null, files?: Array<SchemeFileText>|null, skipped?: number, error?: string|null }} Host_schemeOpened */
+/** @typedef {{ requestId: string|null, path: string|null, error?: string|null }} Host_scriptKept */
 /** @typedef {{ code: string|null }} Host_securityCode_0 */
 /** @typedef {{ code: string, regenerated: boolean }} Host_securityCode_1 */
 /** @typedef {Host_securityCode_0|Host_securityCode_1} Host_securityCode */
@@ -1208,6 +1214,8 @@ export const HOST = Object.freeze({
  *   'schedule:save-file': Page_scheduleSaveFile,
  *   'schedule:stop': Page_scheduleStop,
  *   'scheme:open': Page_schemeOpen,
+ *   'script:keep': Page_scriptKeep,
+ *   'script:save': Page_scriptSave,
  *   'security:code': Page_securityCode,
  *   'security:recover': Page_securityRecover,
  *   'security:regenerate': Page_securityRegenerate,
@@ -1424,6 +1432,7 @@ export const HOST = Object.freeze({
  *   'schedule:report': Host_scheduleReport,
  *   'schedule:tick': Host_scheduleTick,
  *   'scheme:opened': Host_schemeOpened,
+ *   'script:kept': Host_scriptKept,
  *   'security:code': Host_securityCode,
  *   'security:error': Host_securityError,
  *   'security:locked': Host_securityLocked,

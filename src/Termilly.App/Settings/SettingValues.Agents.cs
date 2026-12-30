@@ -54,6 +54,30 @@ internal static partial class SettingValues
         public static readonly IReadOnlyList<string> All = [Between, Kinds, Counts];
     }
 
+    /// <summary>The steps of a code block in a reply (js/codesteps.js), and which it starts at.</summary>
+    public static class CodeStep
+    {
+        /// <summary>Only its title bar.</summary>
+        public const string Bar = "bar";
+        public const string Card = "card";
+        public const string Beside = "beside";
+        public const string Default = Card;
+        public static readonly IReadOnlyList<string> All = [Bar, Card, Beside];
+    }
+
+    /// <summary>The title bar of a collapsed code block (css/codeblocks.css).</summary>
+    public static class CodeBar
+    {
+        /// <summary>As wide as the reply.</summary>
+        public const string Wide = "wide";
+        /// <summary>As wide as its title and buttons.</summary>
+        public const string Short = "short";
+        /// <summary>Without its frame, as a line of the reply.</summary>
+        public const string Line = "line";
+        public const string Default = Wide;
+        public static readonly IReadOnlyList<string> All = [Wide, Short, Line];
+    }
+
     /// <summary>
     /// The agent guides (js/guiderules.js): what Termilly tells the agents it starts, as text the user can edit, for this
     /// computer (AgentSettings.Guides) or one repository (RepoGuides, .termilly/guides/&lt;kind&gt;.md).

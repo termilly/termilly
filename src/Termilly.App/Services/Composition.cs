@@ -184,6 +184,7 @@ internal static class Composition
         .AddHandler<RepoHandler>()
         .AddHandler<LayoutHandler>()
         .AddHandler<NotepadHandler>()
+        .AddHandler<ScriptFiles>()
         .AddHandler<StartFilesHandler>()
         .AddHandler<SchemeFileHandler>()
         .AddHandler<BackgroundHandler>()

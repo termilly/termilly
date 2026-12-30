@@ -5,6 +5,9 @@
 
 import { escapeHtml } from './ui.js';
 
+/** highlight.js's name for text in no language. */
+const PLAIN_TEXT = 'plaintext';
+
 /**
  * File extension (or whole name) → highlight.js language.
  * @type {Record<string, string>}
@@ -43,8 +46,24 @@ export function languageOf(path) {
   const name = /** @type {string} */ (String(path ?? '').split(/[\\/]/).pop()).toLowerCase();
   const ext = name.includes('.') ? name.slice(name.lastIndexOf('.') + 1) : name;
   const language = LANGUAGES[ext] ?? LANGUAGES[name] ?? (name.startsWith(DOCKERFILE) ? DOCKERFILE : null);
-  return language && language !== 'plaintext' && /** @type {WindowWithHljs} */ (window).hljs?.getLanguage(language)
+  return language && language !== PLAIN_TEXT && /** @type {WindowWithHljs} */ (window).hljs?.getLanguage(language)
     ? language : null;
+}
+
+/** Names of languages highlight.js knows otherwise: what's called shell in a code block is a script, not a session. */
+const NAMED = Object.freeze({ shell: 'bash', [PLAIN_TEXT]: null });
+
+/**
+ * A language by the name a Markdown code block gives it (powershell, js, C#), or null when it isn't known.
+ * @param {string | null | undefined} name
+ * @returns {{ language: string, name: string } | null} its name as people write it
+ */
+export function languageNamed(name) {
+  const asked = String(name ?? '').toLowerCase();
+  const { hljs } = /** @type {WindowWithHljs} */ (window);
+  const language = Object.hasOwn(NAMED, asked) ? NAMED[/** @type {keyof typeof NAMED} */ (asked)] : languageOf(`code.${asked}`) ?? asked;
+  const known = language ? hljs?.getLanguage(language) : null;
+  return language && known && known !== hljs.getLanguage(PLAIN_TEXT) ? { language, name: known.name ?? language } : null;
 }
 
 /** Bigger texts are shown plain: highlighting them would hold up the preview. */
