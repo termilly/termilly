@@ -7,7 +7,7 @@
 import { state, persist, emit, getSetting, EVENTS } from './store.js';
 import { escapeHtml, ICONS, BADGE_SIZE } from './ui.js';
 import { SEPARATOR, showMenu, showStayingMenu } from './popups.js';
-import { targetOf } from './dom.js';
+import { targetOf, SIDE_GROUPS } from './dom.js';
 import { MINUTE_MS } from './util.js';
 import { focusTab } from './panes.js';
 import { flashPickedTab } from './arrived.js';
@@ -54,6 +54,8 @@ const showAllHtml = (id, count) => (id === GROUP.closed && count > rowsShown(id)
 const FOLD = 'data-group-fold';
 /** A group, by which its heading is dragged to another place (js/sidebargroupdrag.js). */
 export const GROUP_ATTRIBUTE = 'data-group';
+/** Round a group's heading: it stays at the top while the group's rows go by (css/sidebargroups.css). */
+const HEAD_TOP = 'sg-top';
 
 /** A group's name: the user's own have the one they gave. @param {string} id */
 const titleOf = id => ownGroup(id)?.name ?? GROUP_TITLE[id];
@@ -116,7 +118,7 @@ const countOf = id => (id === GROUP.windows ? windowCount() : isOwnId(id) ? ownG
 function headHtml({ id, count, open }, works) {
   const own = ownGroup(id);
   const html = `<button class="sg-head${open ? ' open' : ''}" ${FOLD}="${id}" aria-expanded="${open}" draggable="true"><span class="ws-chev">${ICONS.rowChevron}</span><span>${escapeHtml(titleOf(id))}</span>${own ? ownFreshHtml(own, open) : ''}<i${works ? ' class="works"' : ''}>${count}</i></button>`;
-  return own ? ownHeadHtml(own, html) : html;
+  return `<div class="${HEAD_TOP}">${own ? ownHeadHtml(own, html) : html}</div>`;
 }
 
 /**
@@ -184,6 +186,16 @@ function openClosed(id) {
 }
 
 /**
+ * Scrolls back by the rows that went under a heading at the top: folded without them, its group would be out of sight above.
+ * @param {HTMLElement} target in the heading
+ */
+function keepHeadInPlace(target) {
+  const top = target.closest(`.${HEAD_TOP}`), section = target.closest(SIDE_GROUPS), first = top?.nextElementSibling;
+  if (!top || !section || !first) return;
+  section.scrollTop -= Math.max(0, top.getBoundingClientRect().bottom - first.getBoundingClientRect().top);
+}
+
+/**
  * A click in a group, on its heading or one of its own rows; true when it was one. A team run's, a paired computer's
  * terminal's, a pull request's and a port's rows are the list's own: its handlers take those.
  * @param {MouseEvent} e
@@ -193,7 +205,10 @@ export function onGroupClick(e) {
   const target = targetOf(e);
   const fold = valueOf(target, FOLD), tab = valueOf(target, GO.tab), question = valueOf(target, GO.question), schedule = valueOf(target, GO.schedule), repo = valueOf(target, GO.repo);
   const steps = valueOf(target, STEPS_FOLD), closed = valueOf(target, REOPEN), preview = valueOf(target, PREVIEW);
-  if (fold) setGroups(withFolded(groups(), fold));
+  if (fold) {
+    keepHeadInPlace(target);
+    setGroups(withFolded(groups(), fold));
+  }
   // Inside the row, so before what a click on that does.
   else if (preview) togglePreview(preview, target, openClosed);
   else if (steps) foldSteps(steps);

@@ -283,6 +283,8 @@ export const isWidthReached = e => e.propertyName === 'width';
 /** The sidebar's two forms: the open list, and the icon rail. */
 export const SIDE_OPEN = '.side-open';
 export const SIDE_RAIL = '.side-rail';
+/** The groups under the workspaces (js/sidebargroups.js). */
+export const SIDE_GROUPS = '.side-groups';
 /** The title bar's Schedules button (index.html): js/scheduleswindow.js's, and its icon in the notification center. */
 export const SCHEDULES_BUTTON_ID = 'schedules-button';
 /**

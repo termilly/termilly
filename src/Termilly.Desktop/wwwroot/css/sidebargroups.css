@@ -21,6 +21,11 @@ body[data-panels="joined"]:not([data-layout="minimal"]) .side-groups > .sg-group
 .sg-head { display: flex; gap: 6px; align-items: center; width: 100%; height: 24px; padding: 0 var(--row-end) 0 4px; border-radius: 6px; color: var(--muted); font-size: var(--detail-size); text-align: left; }
 .sg-head:hover { background: var(--hover); color: var(--text); }
 .sg-head.open .ws-chev { transform: rotate(90deg); }
+/* It stays at the top while its rows go by, as wide as they are; over a see-through sidebar they would show behind it, so
+   there it goes with them. */
+:root:not([data-see-through], [data-backdrop]) .sg-top { position: sticky; z-index: 1; top: 0; margin: 0 calc(-1 * var(--side-right)) 0 -6px; padding: 0 var(--side-right) 0 6px; background: var(--surface); }
+/* A row reached with the keys stops under it. */
+:root:not([data-see-through], [data-backdrop]) .side-groups { scroll-padding-top: 26px; }
 /* A heading dragged to another place (js/sidebargroupdrag.js): the line where it lands turns the accent colour. */
 .side-groups > .sg-group.drop-before { border-top-color: var(--accent); }
 /* A workspace dragged to another place (js/workspacedrag.js): the same line, over the row or tile it lands before, or
