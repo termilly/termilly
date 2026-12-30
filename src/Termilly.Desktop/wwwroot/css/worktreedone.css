@@ -74,8 +74,11 @@
 .cv-stop { display: grid; gap: 4px; margin: 6px 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; color: var(--text); }
 .cv-stop-title { color: var(--attention); }
 .cv-stop-why { color: var(--muted); overflow-wrap: anywhere; user-select: text; }
-.cv-stop-way { display: flex; align-items: center; gap: 9px; padding-top: 6px; border-top: 1px solid var(--border); }
-.cv-stop-always { color: var(--muted); cursor: pointer; }
+.cv-stop-way { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 9px; padding-top: 6px; border-top: 1px solid var(--border); }
+/* Its button, with the checkbox by it: under the words where there's no room beside them. */
+.cv-stop-way > .cv-route-text { flex: 1 1 200px; }
+.cv-stop-do { display: flex; flex: none; gap: 12px; align-items: center; margin-left: auto; }
+.cv-stop-always { display: flex; gap: 6px; align-items: center; color: var(--muted); cursor: pointer; }
 .cv-stop-always input { flex: none; margin: 0; accent-color: var(--accent); }
 
 /* What to clean up as a terminal in a worktree closes (js/worktreeclose.js). */

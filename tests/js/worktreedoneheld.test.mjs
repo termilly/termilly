@@ -362,7 +362,8 @@ test('an update that conflicts merges nothing', async () => {
 
 test('Always update the branch first is kept in Settings, and does nothing else by itself', async () => {
   const { tab, tick } = await movedOn('b6');
-  assert.match(doneHtml(tab), /data-done-always>/);
+  // Beside Update, in its row.
+  assert.match(doneHtml(tab), /data-done-always>[^<]*<\/label><button[^>]*update-first/);
   tick('data-done-always', true);
   await settled();
   assert.equal(state.settings.agents.updateBeforeMerge, true);
