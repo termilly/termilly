@@ -299,15 +299,40 @@ test('its row is under the workspace’s terminals, lit in place of the terminal
   assert.deepEqual(toolRows(), ['notepad:p1', 'git']);
 });
 
-test('a row’s menu has the widths, Move to workspace, Open in a window and Remove; in Tiles no widths', async () => {
+test('a row’s menu has the widths, Open in a window and Remove; in Tiles no widths', async () => {
   const { toolMenu, placeEntries } = await import(`${js}workspacetoolmenu.js`);
   const labels = (/** @type {any[]} */ entries) => entries.flatMap(e => (e.label ? [`${e.picked ? '*' : ''}${e.label}`] : []));
   addTool(one, git);
-  const rest = ['Move to workspace', 'Open in a window', 'Remove from workspace'];
+  const rest = ['Open in a window', 'Remove from workspace'];
   assert.deepEqual(labels(toolMenu(one, one.tools[0])), ['Column', '*Full width', ...rest]);
   one.view = WORKSPACE_VIEW.tiles;
   assert.deepEqual(labels(toolMenu(one, one.tools[0])), rest);
-  const send = placeEntries(TOOL.todo, () => todo);
-  assert.deepEqual(labels(send), ['Send to workspace']);
-  assert.deepEqual(send[0].submenu().map((/** @type {any} */ e) => e.label), ['One', 'Two']);
+  assert.deepEqual(labels(placeEntries(TOOL.todo, () => todo)), ['Link to Workspace']);
+});
+
+test('Link to Workspace links it to the workspace in front at once, and not to a tmux window’s or with nothing to link', async () => {
+  const { sendEntry } = await import(`${js}workspacetoolmenu.js`);
+  const entry = sendEntry(todo);
+  assert.deepEqual([entry.disabled, entry.submenu], [false, undefined]);
+  entry.action();
+  assert.deepEqual([keys(one), keys(two), one.toolFront], [['todo'], [], 'todo']);
+  assert.equal(sendEntry(null).disabled, true);
+  one.tmux = /** @type {any} */ ({});
+  assert.equal(sendEntry(todo).disabled, true);
+  delete one.tmux;
+});
+
+test('dragged to the sidebar it lands only on the workspace in front, and one that is there already nowhere', async () => {
+  const { sendByDrag } = await import(`${js}workspacetoolmenu.js`);
+  const drag = sendByDrag(TOOL.todo, () => todo);
+  const over = (/** @type {string} */ ws) => {
+    /** @type {any} */ (globalThis.document).elementFromPoint = () => ({ closest: () => ({ dataset: { ws }, getBoundingClientRect: () => ({}) }) });
+    return drag.at(1, 1)?.side ?? null;
+  };
+  assert.deepEqual([over('one'), over('two')], ['workspace:one', null]);
+  assert.equal(drag.to('workspace:two'), true);
+  assert.deepEqual([keys(one), keys(two)], [[], []]);
+  drag.to('workspace:one');
+  assert.deepEqual(keys(one), ['todo']);
+  assert.equal(over('one'), null);
 });

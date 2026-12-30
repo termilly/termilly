@@ -1,11 +1,11 @@
 // @ts-check
-// Sending Git, To do or a Notepad page to a workspace: from its menu, or dropped on a workspace in the sidebar; and the
-// menu of one that is in a workspace (js/workspacetools.js).
+// Linking Git, To do or a Notepad page to the workspace in front: from its menu, or dropped on that workspace in the
+// sidebar; and the menu of one that is in a workspace (js/workspacetools.js).
 
 import { state } from './store.js';
 import { SEPARATOR } from './popups.js';
-import { ICONS, cssColor } from './ui.js';
-import { sendTool, moveTool, removeTool, openOut, setWide, lentTool, hostOf } from './workspacetools.js';
+import { ICONS } from './ui.js';
+import { sendTool, removeTool, openOut, setWide, lentTool, hostOf } from './workspacetools.js';
 import { toolKey, isFull, TOOL_WIDTH } from './workspacetoolrules.js';
 import { targetOf } from './dom.js';
 import { isFocusView } from './workspaceview.js';
@@ -13,21 +13,15 @@ import { isFocusView } from './workspaceview.js';
 /** @typedef {import('./workspacetooltypes.js').WorkspaceTool} WorkspaceTool */
 /** @typedef {import('./popups.js').MenuEntry} MenuEntry */
 
-const SEND_LABEL = 'Send to workspace';
-const MOVE_LABEL = 'Move to workspace';
+const LINK_LABEL = 'Link to Workspace';
 export const REMOVE_LABEL = 'Remove from workspace';
-/** Where a tool can be dropped in the sidebar: a workspace with its rows, or its tile. */
+/** Where a workspace is in the sidebar, to drop a tool on: with its rows, or its tile. */
 const DROP_ON = '#sidebar :is(.ws-item, .rail-tile)[data-ws]';
 /** What stands for a workspace where a dragged panel's edges do (js/panes.js DockSpot). */
 const WORKSPACE_SPOT = 'workspace:';
 
-/** The workspaces a tool can go to: a tmux window's isn't saved. @param {Workspace | null} except */
-const places = except => state.workspaces.filter(ws => ws !== except && !ws.tmux);
-
-/** @param {Workspace | null} except @param {(ws: Workspace) => void} pick @returns {MenuEntry[]} */
-const placeRows = (except, pick) => places(except).map(ws => ({
-  label: ws.name, icon: `<span class="ws-swatch" style="background:${cssColor(ws.color)}"></span>`, action: () => pick(ws),
-}));
+/** The workspace a tool can be linked to: the one in front, if it's this PC's; a tmux window's isn't saved. */
+const linkable = () => state.workspaces.find(ws => ws.id === state.activeId && !ws.tmux) ?? null;
 
 /** The menu of a tool in a workspace, on its row and its page. @param {Workspace} ws @param {WorkspaceTool} tool @returns {MenuEntry[]} */
 export function toolMenu(ws, tool) {
@@ -39,7 +33,6 @@ export function toolMenu(ws, tool) {
       { id: 'fullWidth', label: FULL_LABEL, picked: wide, action: () => setWide(ws, tool, true) },
       SEPARATOR,
     ]) : []),
-    { id: 'moveTool', label: MOVE_LABEL, icon: ICONS.move, disabled: !places(ws).length, submenu: () => placeRows(ws, to => moveTool(ws, tool, to)) },
     { id: 'openOut', label: 'Open in a window', icon: ICONS.detach, disabled: hostOf(tool.kind).canOpenOut?.(ws, tool) === false, action: () => openOut(ws, tool) },
     { id: 'removeTool', label: REMOVE_LABEL, icon: ICONS.close, action: () => removeTool(ws, toolKey(tool)) },
   ];
@@ -62,9 +55,9 @@ export function wireWidth(head, kind) {
 }
 
 /**
- * What a tool's own menu has of this: its workspace's entries while it's in one, else Send to workspace.
+ * What a tool's own menu has of this: its workspace's entries while it's in one, else Link to Workspace.
  * @param {string} kind
- * @param {() => WorkspaceTool | null} now what would be sent; null when there's nothing to
+ * @param {() => WorkspaceTool | null} now what would be linked; null when there's nothing to
  * @returns {MenuEntry[]}
  */
 export function placeEntries(kind, now) {
@@ -74,12 +67,15 @@ export function placeEntries(kind, now) {
 
 /** @param {WorkspaceTool | null} tool @returns {MenuEntry} */
 export const sendEntry = tool => ({
-  id: 'sendTo', label: SEND_LABEL, icon: ICONS.move, disabled: !tool || !places(null).length,
-  submenu: () => placeRows(null, ws => { if (tool) sendTool(tool, ws); }),
+  id: 'sendTo', label: LINK_LABEL, icon: ICONS.move, disabled: !tool || !linkable(),
+  action: () => {
+    const ws = linkable();
+    if (tool && ws) sendTool(tool, ws);
+  },
 });
 
 /**
- * A tool dragged by its title onto a workspace in the sidebar.
+ * A tool dragged by its title onto the workspace in front, in the sidebar; one that's in it has nowhere to go.
  * @param {string} kind
  * @param {() => WorkspaceTool | null} now
  */
@@ -88,18 +84,14 @@ export function sendByDrag(kind, now) {
     /** @param {number} x @param {number} y @returns {import('./panes.js').DockSpot | null} */
     at(x, y) {
       const row = /** @type {HTMLElement | null} */ (document.elementFromPoint(x, y)?.closest(DROP_ON) ?? null);
-      const ws = places(lentTool(kind)?.ws ?? null).find(w => w.id === row?.dataset.ws);
-      if (!row || !ws || !(lentTool(kind) ?? now())) return null;
+      const ws = linkable();
+      if (!row || !ws || row.dataset.ws !== ws.id || lentTool(kind) || !now()) return null;
       return { side: WORKSPACE_SPOT + ws.id, zone: row.getBoundingClientRect(), label: ws.name };
     },
     /** Sends it there; false when the spot is an edge. @param {string} side */
     to(side) {
-      const ws = side.startsWith(WORKSPACE_SPOT) ? places(null).find(w => w.id === side.slice(WORKSPACE_SPOT.length)) : null;
-      const at = lentTool(kind), tool = at?.tool ?? now();
-      if (ws && tool) {
-        if (at) moveTool(at.ws, tool, ws);
-        else sendTool(tool, ws);
-      }
+      const ws = linkable(), tool = now();
+      if (ws && tool && side === WORKSPACE_SPOT + ws.id) sendTool(tool, ws);
       return side.startsWith(WORKSPACE_SPOT);
     },
   };
