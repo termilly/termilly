@@ -17,6 +17,7 @@ import { ATTR, EVENT, isOpen, chevron, foldAttributes, capHtml } from './agentic
 
 /** @typedef {import('./agenticrules.js').News} News */
 /** @typedef {import('./agenticparts.js').Shown} Shown */
+/** What an agent's name and icon are looked up from: the chat that started it. @typedef {Pick<Shown, 'chat'>} Whose */
 
 const TIME = 'time';
 /** The fold of the time line's end. */
@@ -37,17 +38,17 @@ const inCapital = (/** @type {string} */ words) => words && words[0].toUpperCase
 
 // ---- Whose it is ----
 
-/** What is known of whose news one drawing shows: looked up once each, for every row asks. @type {WeakMap<Shown, Map<string, ReturnType<typeof lookUp>>>} */
+/** What is known of whose news one drawing shows: looked up once each, for every row asks. @type {WeakMap<Whose, Map<string, ReturnType<typeof lookUp>>>} */
 const known = new WeakMap();
 
-/** @param {Shown} shown @param {string} id */
+/** @param {Whose} shown @param {string} id */
 const lookUp = ({ chat }, id) => ({
   tab: state.tabs.get(id),
   entry: state.tabs.has(id) ? undefined : closedTerminals().find(e => e.id === id || keptTerminals(e).includes(id)),
   sent: chat.sentPrompts?.find(s => s.id === id),
 });
 
-/** What is known of an agent, also of one closed since: History's entry of it, and its prompt as its chat sent it. @param {Shown} shown @param {string} id */
+/** What is known of an agent, also of one closed since: History's entry of it, and its prompt as its chat sent it. @param {Whose} shown @param {string} id */
 function knownOf(shown, id) {
   const here = known.get(shown) ?? new Map(), found = here.get(id) ?? lookUp(shown, id);
   known.set(shown, here.set(id, found));
@@ -59,9 +60,9 @@ const saysNothing = name => Object.values(AGENTS).some(kind => kind.name === nam
 
 /**
  * The name of whose news it is. One that goes only by its agent's name is called by its prompt, else by its branch.
- * @param {Shown} shown @param {{ tab: string, profile: string }} whose
+ * @param {Whose} shown @param {{ tab: string, profile: string }} whose
  */
-function nameOf(shown, whose) {
+export function nameOf(shown, whose) {
   const { tab, entry, sent } = knownOf(shown, whose.tab);
   const names = [tab ? tabTitle(tab) : null, entry?.customName, entry?.name, sent?.name].filter(name => !!name);
   const task = names.find(name => !saysNothing(name ?? ''));
@@ -72,9 +73,11 @@ function nameOf(shown, whose) {
   return names[0] ?? state.profiles.find(p => p.id === whose.profile)?.name ?? DEFAULT_TAB_TITLE;
 }
 
-/** GitHub's mark for git's news, else the icon of the agent, as it was when it has closed. @param {Shown} shown @param {News} one */
-function iconHtml(shown, one) {
-  if (isGit(one.kind)) return `<span class="ag-git">${ICONS.github}</span>`;
+/** GitHub's mark for git's news, else its agent's icon. @param {Shown} shown @param {News} one */
+const iconHtml = (shown, one) => (isGit(one.kind) ? `<span class="ag-git">${ICONS.github}</span>` : agentIconHtml(shown, one));
+
+/** The icon of an agent, as it was when it has closed. @param {Whose} shown @param {{ tab: string, profile: string }} one */
+export function agentIconHtml(shown, one) {
   const { tab, entry, sent } = knownOf(shown, one.tab);
   const kind = entry?.agentKind ?? sent?.agent;
   // Once its agent has exited, a terminal's own icon is its shell's.
@@ -87,13 +90,18 @@ function iconHtml(shown, one) {
 /** @param {News} one */
 const timeHtml = one => `<time title="${escapeHtml(formatWhen(one.at))}">${escapeHtml(formatTime(one.at))}</time>`;
 
-/** Whether a click on news leads somewhere: to its terminal, or to the chat of one closed since. @param {Shown} shown @param {News} one */
-const leads = ({ chat }, one) => state.tabs.has(one.tab) || !!chat.sentPrompts?.some(s => s.id === one.tab && s.session);
+/** Whether a click on news leads somewhere: to its terminal, or to the chat of one closed since. @param {Whose} shown @param {{ tab: string }} one */
+export const leads = ({ chat }, one) => state.tabs.has(one.tab) || !!chat.sentPrompts?.some(s => s.id === one.tab && s.session);
+
+/** A prompt in short. @param {News} one */
+export function promptWords(one) {
+  const tab = state.tabs.get(one.tab);
+  return shortLine(one.text ?? '', tab && !tab.agent?.remote && !tab.noHistory ? runningAgent(tab) : null);
+}
 
 /** News in its own words, without whose it is. @param {Shown} shown @param {News} one */
 function ownWords(shown, one) {
-  const tab = state.tabs.get(one.tab);
-  if (one.kind === NEWS.prompt) return shortLine(one.text ?? '', tab && !tab.agent?.remote && !tab.noHistory ? runningAgent(tab) : null);
+  if (one.kind === NEWS.prompt) return promptWords(one);
   if (one.kind === NEWS.commit && one.text) return one.text;
   return one.kind === NEWS.done && one.tab === shown.chat.id ? CHAT_DONE : inCapital(DID[one.kind]);
 }

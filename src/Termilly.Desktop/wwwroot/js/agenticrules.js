@@ -7,10 +7,15 @@ import { AGENT_STATE } from './constants.js';
 /** What happened, in the time line. Prompts and commits come from the agent's own files, the rest is noted as it happens (js/workspacenews.js). */
 export const NEWS = Object.freeze({
   start: 'start', ask: 'ask', answer: 'answer', done: 'done', error: 'error', merged: 'merged', closed: 'closed', prompt: 'prompt', commit: 'commit',
+  again: 'again', stopped: 'stopped',
 });
+/** What only the time line beside a chat reads (js/focustimeline.js): that a round of work began, and that the user stopped it. @type {readonly string[]} */
+const UNLISTED = Object.freeze([NEWS.again, NEWS.stopped]);
+/** Whether news has a row of its own in Agentic. @param {News} one */
+export const isListed = one => !UNLISTED.includes(one.kind);
 /** A piece of news. tab: whose; chat: the one it all started from; profile: its then, for once it's closed (its name isn't kept: it can hold words of a prompt); text: a prompt's or a commit's. @typedef {{ kind: string, at: number, tab: string, chat: string, profile: string, text?: string }} News */
 
-/** A workspace keeps this many, the newest. */
+/** A workspace keeps this many that are listed, the newest, and the others between them. */
 export const MOST_NEWS = 100;
 /** @type {readonly string[]} */
 const GIT_NEWS = Object.freeze([NEWS.commit, NEWS.merged]);
@@ -33,8 +38,17 @@ export function newsBetween(before, now) {
   return before.state === AGENT_STATE.needsInput && now.state === AGENT_STATE.working ? NEWS.answer : null;
 }
 
+/** Whether a terminal began to work between two looks; with the user's answer it only goes on. @param {Standing} before @param {Standing} now */
+export const beganBetween = (before, now) => now.state === AGENT_STATE.working && before.state !== AGENT_STATE.working && before.state !== AGENT_STATE.needsInput;
+
 /** The list with one more, the oldest gone past the cap. @param {News[] | undefined} list @param {News} one */
-export const withNews = (list, one) => [...(list ?? []), one].slice(-MOST_NEWS);
+export function withNews(list, one) {
+  const all = [...(list ?? []), one], listed = all.filter(isListed);
+  const kept = listed.length > MOST_NEWS ? all.slice(all.indexOf(listed[listed.length - MOST_NEWS])) : all;
+  // The others have a cap of their own, so they never take a listed one's place.
+  let over = kept.filter(other => !isListed(other)).length - MOST_NEWS;
+  return over > 0 ? kept.filter(other => isListed(other) || over-- <= 0) : kept;
+}
 
 /** The groups an agent stands in, in their order. */
 export const STANDS = Object.freeze({ needs: 'needs', working: 'working', idle: 'idle', done: 'done' });

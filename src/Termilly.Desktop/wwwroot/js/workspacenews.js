@@ -8,7 +8,7 @@ import { state, on, emit, persist, wsById, EVENTS } from './store.js';
 import { request } from './host.js';
 import { PAGE } from './protocol.js';
 import { AGENT_STATE, CONVERSATION_STEP } from './constants.js';
-import { NEWS, newsBetween, withNews } from './agenticrules.js';
+import { NEWS, newsBetween, beganBetween, withNews } from './agenticrules.js';
 import { starterOf } from './focusviewrules.js';
 import { agentSessionOf, savedAgentSession } from './agentsession.js';
 import { startedByOf } from './closedorigin.js';
@@ -60,6 +60,8 @@ function look(tab) {
   stood.set(tab, now);
   const kind = newsBetween(before, now);
   if (kind) note(tab, kind);
+  // Its first round began with its start.
+  else if (beganBetween(before, now) && wsById(tab.wsId)?.news?.findLast(one => one.tab === tab.id)?.kind !== NEWS.start) note(tab, NEWS.again);
   // A prompt goes in as a turn starts, its commits come until it ends.
   if (before.state !== now.state) moved.set(tab, (moved.get(tab) ?? 0) + 1);
 }
@@ -101,8 +103,8 @@ function readSoon(tab, saved) {
   }, had ? READ_AFTER_MS : 0);
 }
 
-/** The steps the time line shows: a stop is no news. @type {Readonly<Record<string, string>>} */
-const STEP_NEWS = Object.freeze({ [CONVERSATION_STEP.prompt]: NEWS.prompt, [CONVERSATION_STEP.commit]: NEWS.commit });
+/** The steps that are news. @type {Readonly<Record<string, string>>} */
+const STEP_NEWS = Object.freeze({ [CONVERSATION_STEP.prompt]: NEWS.prompt, [CONVERSATION_STEP.commit]: NEWS.commit, [CONVERSATION_STEP.stopped]: NEWS.stopped });
 
 /**
  * The prompts and commits of a terminal's agent as last read; newer ones are read meanwhile.

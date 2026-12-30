@@ -28,6 +28,8 @@ import { runAny, RUN_MODE } from './taskrun.js';
 import { scheduleById } from './schedules.js';
 import { runsInWorkspace } from './scheduleterminal.js';
 import { SIDE_ITEM } from './focussiderules.js';
+import { goToNews } from './chatnews.js';
+import { NEWS_OF } from './focustimeline.js';
 import { nameHtml, limitedHtml } from './focussiderows.js';
 
 /** @typedef {import('./focussiderows.js').SideContext} SideContext */
@@ -143,6 +145,7 @@ const ACTS = {
   },
   [PICTURE]: ({ tab }, _, row) => showPicture(tab, row),
   [FILE]: ({ tab }, path) => openResolved(tab, { requestId: null, path, line: null, error: null }),
+  [NEWS_OF]: ({ ws }, id, row) => goToNews(ws, id, Number(row.dataset.at ?? 0)),
   [GO.tab]: (_, id) => focusTab(state.tabs.get(id)),
   [GO.question]: (_, id) => emit(EVENTS.openInbox, { question: id }),
   [GO.run]: (_, id) => emit(EVENTS.openRun, id),

@@ -7,7 +7,6 @@
 import { state, emit, tabsOf, workOf, counted, ACTIVITY, EVENTS } from './store.js';
 import { escapeHtml } from './ui.js';
 import { targetOf } from './dom.js';
-import { focusTab } from './panes.js';
 import { AGENT_STATE } from './constants.js';
 import { PAGE } from './protocol.js';
 import { send } from './host.js';
@@ -16,12 +15,11 @@ import { countCircleHtml, COUNT_KIND } from './countcircles.js';
 import { startedFamilies, familyInFront } from './focusviewrules.js';
 import { listActivityOf } from './listactivity.js';
 import { isLive, WORKER_STATE } from './workerrules.js';
-import { terminalsOf } from './closedorigin.js';
-import { menuOf, pick, isCompact, chatPrompts, promptsIn, scrollToPrompt } from './compact.js';
+import { menuOf, pick } from './compact.js';
 import { menuKey } from './compactcard.js';
-import { choicesHtml, openSent } from './sentlines.js';
-import { stepsOf } from './workspacenews.js';
-import { STANDS, standsIn } from './agenticrules.js';
+import { choicesHtml } from './sentlines.js';
+import { newsOf, goToNews } from './chatnews.js';
+import { STANDS, standsIn, isListed } from './agenticrules.js';
 import { ATTR, EVENT, isOpen, setFold, chevron, foldAttributes, capHtml } from './agenticparts.js';
 import { saidHtml } from './agenticsaid.js';
 import { timeLineHtml, agentNewsHtml, setTimeLineBy } from './agentictimeline.js';
@@ -104,17 +102,6 @@ function groupsHtml(shown, kids) {
 }
 
 /**
- * The news of a chat and what it started, also by the terminals they were before they were reopened, and from the
- * workspace one was moved from.
- * @param {Tab} chat @param {Tab[]} kids
- */
-function newsOf(chat, kids) {
-  const own = new Set(terminalsOf(chat)), nowIn = new Map([chat, ...kids].flatMap(t => terminalsOf(t).map(id => [id, t.id])));
-  const noted = state.workspaces.flatMap(w => w.news ?? []).filter(one => own.has(one.chat) || nowIn.has(one.tab)).map(one => ({ ...one, tab: nowIn.get(one.tab) ?? one.tab }));
-  return [...noted, ...[chat, ...kids].flatMap(stepsOf)];
-}
-
-/**
  * The workspace's rows.
  * @param {Workspace} ws
  * @param {RowHtml} rowHtml
@@ -125,29 +112,12 @@ export function agenticHtml(ws, rowHtml) {
     if (tab.id !== front?.tab.id) return rowHtml(tab, false, children, '');
     const only = onlyIn.get(ws.id) ?? null;
     /** @type {Shown} */
-    const shown = { ws, chat: tab, news: newsOf(tab, children), only: children.some(t => t.id === only) ? only : null, rowHtml };
+    const shown = { ws, chat: tab, news: newsOf(tab, children).filter(isListed), only: children.some(t => t.id === only) ? only : null, rowHtml };
     return `${rowHtml(tab, false, [], '')}<div class="ag-tree">${groupsHtml(shown, children)}${timeLineHtml(shown)}</div>`;
   }).join('');
 }
 
 // ---- Clicks ----
-
-/** Goes to a terminal, its chat at the prompt that was answered then. @param {Tab} tab @param {number} at */
-function goTo(tab, at) {
-  focusTab(tab);
-  const feed = tab.compact?.el?.querySelector('.cv-feed');
-  if (!at || !feed || !isCompact(tab)) return;
-  const prompt = chatPrompts(tab).findLast(p => Number(p.line.at) <= at);
-  if (prompt) requestAnimationFrame(() => scrollToPrompt(/** @type {HTMLElement} */ (feed), promptsIn(/** @type {HTMLElement} */ (feed))[prompt.at]));
-}
-
-/** @param {HTMLElement} el what goes somewhere @param {Workspace} ws */
-function go(el, ws) {
-  const id = el.getAttribute(ATTR.go) ?? '', tab = state.tabs.get(id);
-  if (tab) return goTo(tab, Number(el.dataset.at ?? 0));
-  const chat = familyInFront(tabsOf(ws), ws.focusId)?.tab, sent = chat?.sentPrompts?.find(s => s.id === id);
-  if (chat && sent) openSent(chat, sent, undefined);
-}
 
 /** Shows what an agent did, or hides it: under its row, and alone in the time line. @param {Workspace} ws @param {string} id */
 function toggleKid(ws, id) {
@@ -174,7 +144,7 @@ export function onAgenticClick(e, render, controls) {
     if (tab) pick(tab, choice.getAttribute(ATTR.pick) ?? '', ask.dataset.asked ?? '');
     return true;
   }
-  if (goes) return go(goes, ws), true;
+  if (goes) return goToNews(ws, goes.getAttribute(ATTR.go) ?? '', Number(goes.dataset.at ?? 0)), true;
   if (changes) return emit(EVENTS.openGit, { folder: state.tabs.get(changes.getAttribute(ATTR.changes) ?? '')?.worktree?.path }), true;
   if (by) return setTimeLineBy(by.getAttribute(ATTR.by)), true;
   if (at(ATTR.all)) onlyIn.delete(ws.id);

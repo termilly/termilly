@@ -1,0 +1,57 @@
+/* The time line beside a chat in Focus and Agentic (js/focustimeline.js, research/mockups/time-line-spans): a row for each
+   piece of work, every event with a line from start to stop, or drawn to scale. */
+
+.tl { --git: #a371f7; }
+:root[data-theme="light"] .tl { --git: #8250df; }
+
+/* ---- The activities ---- */
+.tl-icon { display: grid; flex: none; place-items: center; width: 16px; height: 16px; color: var(--muted); }
+.tl-icon svg { display: block; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+/* What needs a look keeps its colour with grey icons too. */
+.tl-icon.ask { color: var(--attention); }
+.tl-icon.error { color: var(--danger); }
+.coloured .tl-icon:is(.prompt, .start) { color: var(--accent); }
+.coloured .tl-icon.done { color: var(--ok); }
+.coloured .tl-icon:is(.commit, .merged) { color: var(--git); }
+.tl-spin { box-sizing: border-box; width: 12px; height: 12px; border: 2px solid var(--border-strong); border-top-color: var(--accent); border-radius: 50%; animation: activity-spin 0.9s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .tl-spin { animation-duration: 2.4s; } }
+.tl-agent { display: grid; flex: none; place-items: center; }
+
+/* ---- One row for each ---- */
+.beside-row.tl-job { color: var(--text); }
+.tl-what { display: grid; flex: 1; min-width: 0; }
+.tl :is(.beside-row, .tl-block):disabled { cursor: default; }
+.beside-row.tl-job small { color: var(--muted); }
+
+/* ---- A line from start to stop ---- */
+.beside-row.tl-event { height: 26px; min-height: 26px; padding-block: 0; padding-left: 2px; gap: 5px; }
+.beside-row.tl-event.named { color: var(--text); }
+.beside-row > svg.tl-lines { width: auto; height: 26px; stroke-linecap: butt; shape-rendering: crispEdges; }
+.tl-lines .rest { stroke: var(--border-strong); stroke-width: 2; }
+.tl-lines .work { stroke: var(--accent); stroke-width: 4; }
+.tl-lines .wait { stroke: var(--attention); stroke-width: 4; }
+.tl-lines .cap { stroke: var(--text); }
+.tl-lines .lost { stroke: var(--muted); stroke-width: 2; stroke-dasharray: 2 2; }
+
+/* ---- Drawn to scale ---- */
+.tl-scale { position: relative; display: flex; margin: 4px 0; }
+/* The last time stands under its block's end. */
+.tl-scale:has(.tl-times) { margin-bottom: 18px; }
+.tl-times { position: relative; flex: none; width: 54px; }
+.tl-times small { position: absolute; left: 0; color: var(--faint); font-size: var(--detail-size); line-height: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tl-blocks { position: relative; flex: 1; min-width: 0; }
+.tl-block { --tone: var(--muted); position: absolute; display: flex; gap: 4px; align-items: flex-start; container-type: inline-size; box-sizing: border-box; padding: 5px 5px 0 6px; overflow: hidden; border-radius: 5px; background: color-mix(in srgb, var(--tone) 16%, transparent); box-shadow: inset 2px 0 var(--tone); color: var(--text); font-size: var(--body-size); line-height: 16px; text-align: left; }
+.tl-block:is(.working, .ask) { --tone: var(--accent); }
+.tl-block.merged { --tone: var(--git); }
+.tl-block.error { --tone: var(--danger); }
+.tl-block:not(:disabled):hover { background: color-mix(in srgb, var(--tone) 28%, transparent); }
+.tl-block > :not(.tl-wait) { position: relative; }
+.tl-block small { flex: none; color: var(--muted); font-size: var(--detail-size); }
+/* Its start or its end isn't known. */
+.tl-block.lost { mask-image: linear-gradient(#000 40%, transparent); }
+.tl-wait { position: absolute; right: 0; left: 0; background: color-mix(in srgb, var(--attention) 24%, transparent); box-shadow: inset 2px 0 var(--attention); }
+/* Many at once leave no room for words: their tooltips have them. */
+@container (max-width: 96px) { .tl-block > :is(small, .tl-agent) { display: none; } }
+@container (max-width: 44px) { .tl-block > .beside-name { display: none; } }
+.tl-cut { position: absolute; right: 0; left: 0; display: flex; gap: 6px; align-items: center; color: var(--faint); font-size: var(--detail-size); white-space: nowrap; }
+.tl-cut::after { flex: 1; border-top: 1px dashed var(--border-strong); content: ""; }
