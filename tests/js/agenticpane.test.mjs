@@ -1,16 +1,13 @@
 // @ts-check
-// Tests for a workspace's balloon in Agentic (js/agenticpane.js) and what is noted for its time line (js/workspacenews.js).
+// Tests for a workspace's item in Agentic (js/agenticpane.js) and what is noted for its time line (js/workspacenews.js).
 // Run with: node --test tests/js/agenticpane.test.mjs
 import { test, beforeEach, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { sentToHost } from './domstub.mjs';
 
 const js = '../../src/Termilly.Desktop/wwwroot/js';
-const { receiveFromHost: hostSays } = await import(`${js}/host.js`);
 const { state, emit, agentChanged, EVENTS } = await import(`${js}/store.js`);
-const { balloonHtml, onAgenticClick } = await import(`${js}/agenticpane.js`);
-const { setFold } = await import(`${js}/agenticparts.js`);
-const { partMenuItems } = await import(`${js}/agenticshows.js`);
+const { agenticHtml, onAgenticClick } = await import(`${js}/agenticpane.js`);
 const { familyInFront } = await import(`${js}/focusviewrules.js`);
 
 /** @type {any} */ let ws;
@@ -33,73 +30,32 @@ function agent(id, now) {
   t.agent = { ...t.agent, state: now, source: 'hook', kind: 'claude', hadTurn: true, at: Date.now() };
   agentChanged(t);
 }
-/** @param {object} [look] */
-const html = (look = {}) => balloonHtml(ws, { front: true, keys: '', waiting: 0, rowHtml: (/** @type {any} */ t, /** @type {any[]} */ folded) => `<row ${t.id} ${folded.length}>`, rest: () => '<rest>', ...look });
-/** The sub terminals: each one's name and how it stands. @param {string} [part] */
-const subs = (part = html()) => [...part.matchAll(/<div class="ag-sub[^"]*">.*?class="name"[^>]*>([^<]*)<\/span><span class="ag-chev.*?<\/span>(?:<small class="(\w+)">)?/gs)].map(m => `${m[1]} ${m[2] ?? ''}`.trim());
-/** @param {string} label */
-const tick = label => /** @type {any} */ (partMenuItems(ws).find((/** @type {any} */ item) => item.label === label)).action();
+const html = () => agenticHtml(ws, (/** @type {any} */ t, /** @type {boolean} */ child, /** @type {any[]} */ folded) => `<row ${t.id}${child ? ' child' : ''} ${folded.length}>`);
+const caps = () => [...html().matchAll(/class="ag-cap" data-ag-fold="(\w+)" aria-expanded="(\w+)"/g)].map(m => `${m[1]} ${m[2]}`);
 const events = (/** @type {string} */ part) => [...part.matchAll(/<button class="ag-event ([\w ]+)".*?<\/button>/gs)].map(([row, cls]) =>
   `${cls}: ${/class="name">([^<]*)/.exec(row)?.[1]}${/class="ag-did">/.test(row) ? ` ${/class="ag-did">([^<]*)/.exec(row)?.[1]}` : ''}`);
 const timeLine = () => events(html().split('class="ag-line"')[1] ?? '');
-/** A click on something with these attributes. @param {Record<string, string>} attrs */
-const click = attrs => onAgenticClick(/** @type {any} */ ({ target: { closest: (/** @type {string} */ sel) => {
+/** A click on something with these attributes. @param {Record<string, string>} attrs @param {string} [cls] */
+const click = (attrs, cls = '') => onAgenticClick(/** @type {any} */ ({ target: { closest: (/** @type {string} */ sel) => {
   const el = { getAttribute: (/** @type {string} */ name) => attrs[name] ?? null, dataset: { ws: 'w' } };
-  if (sel === '[data-ws]' || sel === '.balloon') return el;
+  if (sel === '[data-ws]' || sel === '.ag-tree' || (cls && sel.includes(cls))) return el;
   return Object.keys(attrs).some(name => sel === `[${name}]`) ? el : null;
-} } }), { render: () => {}, menu: () => {} });
-const openSub = (/** @type {string} */ id) => click({ 'data-ag-fold': `sub:${id}`, 'aria-expanded': 'false' });
-/** The lines of an opened one's thread. */
-const thread = () => [...html().matchAll(/class="closed-step-text"[^>]*>([^<]*)</g)].map(m => m[1]);
+} } }), () => {}, '[data-stop]');
 
-beforeEach(() => { state.sidebar.agenticByTime = true; state.sidebar.agenticParts = undefined; setFold('w', 'time', true); state.profiles = /** @type {any} */ ([{ id: 'claude', name: 'Claude', icon: 'claude', startCommand: 'claude' }]); });
+beforeEach(() => { state.sidebar.agenticByTime = true; state.profiles = /** @type {any} */ ([{ id: 'claude', name: 'Claude', icon: 'claude', startCommand: 'claude' }]); });
 
-test('the sub terminals stand by what they do, what needs the user first, with its question on top', () => {
+test('the agents stand in groups by what they do, then the time line', () => {
   open(tab('chat'), tab('a', { openedBy: 'chat' }), tab('b', { openedBy: 'chat' }), tab('c', { openedBy: 'chat' }), tab('d', { openedBy: 'chat' }));
   agent('a', 'working');
   agent('b', 'working');
   agent('b', 'needs-input');
   agent('c', 'working');
   agent('c', 'done');
-  assert.deepEqual(subs(), ['b needs', 'a', 'd idle', 'c done']);
-  assert.match(html(), /class="balloon front asks".*class="ws-name">one<.*<b>b needs you<\/b>.*class="ag-sub.*<rest>.*class="ag-foot" data-tab="chat"/s);
+  assert.deepEqual(caps(), ['needs true', 'working true', 'idle true', 'done true', 'time true']);
+  assert.match(html(), /^<row chat 0>/);
+  const order = [...html().matchAll(/<row (\w) child/g)].map(m => m[1]);
+  assert.deepEqual(order, ['b', 'a', 'd', 'c']);
   assert.deepEqual(timeLine().toSorted(), ['ask named: b asked you', 'done named: c done', 'start named: a started', 'start named: d started', 'start: Started', 'start: Started']);
-});
-
-test('one that isn’t in front is a line, with its question; its chat’s too', () => {
-  open(tab('chat'), tab('a', { openedBy: 'chat' }));
-  agent('a', 'working');
-  const small = html({ front: false });
-  assert.match(small, /class="balloon small".*class="working">Working</s);
-  assert.doesNotMatch(small, /ag-sub|ag-foot|ag-line|<rest>/);
-  agent('chat', 'working');
-  agent('chat', 'needs-input');
-  assert.match(html({ front: false }), /class="balloon small asks".*<b>chat needs you<\/b>/s);
-  assert.doesNotMatch(html(), /<b>chat needs you/, 'the open one’s chat asks in the chat');
-});
-
-test('five sub terminals show, and the rest on a click', () => {
-  open(tab('chat'), ...[1, 2, 3, 4, 5, 6].map(i => tab(`k${i}`, { openedBy: 'chat' })));
-  assert.equal(subs().length, 6, 'more than one is hidden, or none');
-  open(tab('chat'), ...[1, 2, 3, 4, 5, 6, 7].map(i => tab(`k${i}`, { openedBy: 'chat' })));
-  assert.equal(subs().length, 5);
-  assert.match(html(), />2 more</);
-  click({ 'data-ag-fold': 'subs:all', 'aria-expanded': 'false' });
-  assert.equal(subs().length, 7);
-  click({ 'data-ag-fold': 'subs:all', 'aria-expanded': 'true' });
-});
-
-test('a tick hides a part everywhere, or in one workspace alone', () => {
-  open(tab('chat'), tab('a', { openedBy: 'chat', worktree: { repo: '/r', path: '/a', branch: 'agent/a' } }));
-  assert.match(html(), /class="ag-sub-tree".*agent\/a/s);
-  tick('Worktree');
-  assert.doesNotMatch(html(), /ag-sub-tree/);
-  assert.deepEqual(state.sidebar.agenticParts, { tree: false });
-  tick('Only in this workspace');
-  tick('Sub terminals');
-  assert.deepEqual([subs(), state.sidebar.agenticParts], [[], { tree: false }]);
-  tick('Only in this workspace');
-  assert.deepEqual(subs(), ['a idle']);
 });
 
 /** The groups by agent: the name, what a folded one says, and the events in an open one. */
@@ -149,100 +105,31 @@ test('one that goes only by its agent’s name is called by its prompt, else by 
   assert.deepEqual(timeLine().toSorted(), ['start named: Claude started', 'start named: Fix the scrollbar started', 'start named: Wider menu started']);
 });
 
-const SESSION = '22222222-2222-4222-8222-222222222222';
-/** Answers what was asked of the host since. @param {string} type @param {string} as @param {object} found */
-async function answer(type, as, found) {
-  mock.timers.tick(2000);
-  const asked = sentToHost.filter((/** @type {any} */ m) => m.type === type);
-  sentToHost.length = 0;
-  for (const m of asked) hostSays({ type: as, requestId: m.requestId, found });
-  await new Promise(resolve => setImmediate(resolve));
-  return asked;
-}
-const STEPS = { total: 2, steps: [{ kind: 'prompt', text: 'Fix it\nnow', at: 2000 }, { kind: 'commit', text: 'Fixed', at: 4000 }, { kind: 'reply', text: 'It is **done**', at: 5000 }] };
-
-test('a click on a sub terminal opens its thread: where it came from, prompts, questions, commits, how it stands', async () => {
-  setFold('w', 'time', false);
-  open(tab('chat'), tab('e', { openedBy: 'chat' }));
-  ws.news = [{ kind: 'ask', at: 3000, tab: 'e', chat: 'chat', profile: 'claude' }, { kind: 'answer', at: 3500, tab: 'e', chat: 'chat', profile: 'claude' }];
-  state.tabs.get('e').agent = { state: 'working', kind: 'claude', session: SESSION, hadTurn: true };
-  sentToHost.length = 0;
-  assert.equal(openSub('e'), true);
+test('a click on an agent shows what it did, and only that in the time line; again puts it back', () => {
+  open(tab('chat'), tab('e', { openedBy: 'chat' }), tab('f', { openedBy: 'chat' }));
+  agent('e', 'working');
+  agent('e', 'error');
+  assert.ok(click({ 'data-ag-kid': 'e' }, '.tab-row'));
   assert.equal(state.workspaces[0].focusId, 'chat', 'the chat stays');
-  assert.deepEqual(thread(), ['Split from chat', 'Loading…', 'Asked you', 'You answered', 'Working']);
-  const [asked] = await answer('conversations:stepsread', 'conversations:steps', STEPS);
-  assert.equal(asked.talk, true);
-  assert.deepEqual(thread(), ['Split from chat', 'Fix it', 'Asked you', 'You answered', 'Fixed', 'Working']);
-  assert.match(html(), /data-ag-go="e">Look inside/);
-  tick('Prompts and replies');
-  assert.match(html(), /class="ag-words you"[^>]*>Fix it\nnow<.*class="ag-words reply"[^>]*>It is done</s);
-  tick('Files it changed');
-  html();
-  await answer('conversations:previewread', 'conversations:preview', { commits: [{ text: 'Fixed', files: [{ path: 'a/b.js', added: 3, removed: 1 }] }] });
-  assert.match(html(), /title="a\/b.js"><span>b.js<\/span><i class="added">\+3<\/i><i class="removed">-1</);
-  click({ 'data-ag-fold': 'sub:e', 'aria-expanded': 'true' });
-  assert.deepEqual(thread(), []);
+  assert.match(html(), /ag-kid open" data-ag-kid="e"/);
+  assert.deepEqual(timeLine(), ['error: Failed', 'start: Started']);
+  click({ 'data-ag-kid': 'e' }, '.tab-row');
+  assert.deepEqual(timeLine().toSorted(), ['error named: e failed', 'start named: f started', 'start: Started']);
 });
 
-test('the closed ones it started are folded under them, each with its thread and Reopen', async () => {
-  open(tab('chat'));
-  html();
-  emit(EVENTS.history);
-  html();
-  hostSays({ type: 'history', entries: [
-    { id: 'old', name: 'Old one', profile: 'claude', agentKind: 'codex', agentSession: SESSION, startedAt: 1000, closedAt: 61000, startedBy: { id: 'chat', name: 'chat' }, terminals: ['old-tab'], ended: 'merged', worktree: { repo: '/r', path: '/o', branch: 'agent/old' } },
-    { id: 'other', name: 'Another chat’s', profile: 'claude', agentKind: 'claude', agentSession: SESSION, closedAt: 2, startedBy: { id: 'x', name: 'x' } },
-  ] });
-  assert.match(html(), />Closed 1</);
-  assert.deepEqual(subs(), []);
-  click({ 'data-ag-fold': 'subs:closed', 'aria-expanded': 'false' });
-  assert.deepEqual(subs(), ['Old one']);
-  ws.news = [{ kind: 'ask', at: 3000, tab: 'old-tab', chat: 'chat', profile: 'claude' }];
-  sentToHost.length = 0;
-  openSub('old');
-  html();
-  await answer('conversations:stepsread', 'conversations:steps', STEPS);
-  assert.deepEqual(thread(), ['Split from chat', 'Fix it', 'Asked you', 'Fixed', 'Merged']);
-  assert.match(html(), /data-group-reopen="old">Reopen<\/button><small>1 min</);
-  hostSays({ type: 'history', entries: [] });
+test('a row’s own buttons stay the list’s', () => {
+  open(tab('chat'), tab('g', { openedBy: 'chat' }));
+  const target = { closest: (/** @type {string} */ sel) => (sel === '.ag-kid' || sel.includes('.ag-event') ? null : { getAttribute: () => 'g', dataset: { ws: 'w' } }) };
+  target.closest = (/** @type {string} */ sel) => (['[data-ws]', '.ag-tree', '[data-ag-kid]'].includes(sel) || /tab-row|data-stop/.test(sel) ? /** @type {any} */ ({ getAttribute: () => 'g', dataset: { ws: 'w' } }) : null);
+  assert.equal(onAgenticClick(/** @type {any} */ ({ target }), () => {}, '[data-stop]'), false);
 });
 
-test('a finished one took until it finished, also once that news is no longer kept', () => {
-  setFold('w', 'time', false);
-  open(tab('chat'), tab('h', { openedBy: 'chat', startedAt: 60000, agent: { state: 'done', kind: 'claude', hadTurn: true, at: 180000 } }));
-  ws.news = [];
-  openSub('h');
-  assert.deepEqual(subs(), ['h done']);
-  assert.match(html(), /<small>2 min<\/small>/);
-});
-
-test('a conversation that wasn’t found is looked for again when its terminal is opened again', async () => {
-  setFold('w', 'time', false);
-  open(tab('chat'), tab('g', { openedBy: 'chat', agent: { state: 'idle', kind: 'claude', session: SESSION } }));
-  openSub('g');
-  html();
-  assert.equal((await answer('conversations:stepsread', 'conversations:steps', /** @type {any} */ (null))).length, 1);
-  html();
-  assert.equal((await answer('conversations:stepsread', 'conversations:steps', STEPS)).length, 0);
-  click({ 'data-ag-fold': 'sub:g', 'aria-expanded': 'true' });
-  openSub('g');
-  html();
-  assert.equal((await answer('conversations:stepsread', 'conversations:steps', STEPS)).length, 1);
-});
-
-test('the name, the agent and a list’s own row stay the list’s', () => {
-  open(tab('chat'));
-  assert.equal(click({ 'data-tab': 'chat' }), false);
-});
-
-test('with more chats, the one in front shows its agents and only their news; the others keep a row', () => {
+test('with more chats, the one in front shows its agents and only their news', () => {
   open(tab('chat'), tab('a', { openedBy: 'chat' }), tab('two'), tab('b', { openedBy: 'two' }));
-  assert.deepEqual(subs(), ['a idle']);
-  assert.match(html(), /<row two 1>.*data-tab="chat"/s);
+  assert.match(html(), /<row chat 0>.*<row a child.*<row two 1>/s);
   assert.deepEqual(timeLine(), ['start named: a started']);
   ws.focusId = 'b';
-  assert.deepEqual(subs(), ['b idle']);
-  assert.match(html(), /ag-sub front.*<row chat 1>.*class="ag-foot" data-tab="two"/s);
+  assert.match(html(), /<row chat 1><row two 0>/);
   assert.deepEqual(timeLine(), ['start named: b started']);
 });
 
@@ -321,7 +208,6 @@ test('one moved to another workspace has what it did in the first', () => {
   const first = ws;
   first.root = row(['chat']);
   state.tabs.get('a').wsId = 'v';
-  setFold('v', 'time', true);
   ws = { ...first, id: 'v', focusId: 'a', root: row(['a']), news: undefined };
   state.workspaces = [first, ws];
   assert.deepEqual(timeLine(), ['start: Started']);

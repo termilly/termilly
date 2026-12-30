@@ -549,7 +549,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ requestId?: string|null, of?: any|null, repo?: string|null }} Page_conversationsPreviewread */
 /** @typedef {{ requestId?: string|null, agent?: string, session?: string, from?: number, count?: number }} Page_conversationsRead */
 /** @typedef {{ requestId?: string|null, query?: any|null }} Page_conversationsSearch */
-/** @typedef {{ requestId?: string|null, of?: any|null, talk?: boolean }} Page_conversationsStepsread */
+/** @typedef {{ requestId?: string|null, of?: any|null }} Page_conversationsStepsread */
 /** @typedef {{  }} Page_copilotModels */
 /** @typedef {{  }} Page_dataDirOpen */
 /** @typedef {{  }} Page_deviceAsk */

@@ -29,7 +29,7 @@ export const shownName = tab => typing.get(tab)?.() ?? tabTitle(tab);
  * The sidebar's name of a terminal (sidebar.js tabRowHtml), when it shows.
  * @param {Tab} tab
  */
-const sidebarName = tab => document.querySelector(`#sidebar :is(.tab-row, .ag-sub-head)[data-tab="${CSS.escape(tab.id)}"] .name`);
+const sidebarName = tab => document.querySelector(`#sidebar .tab-row[data-tab="${CSS.escape(tab.id)}"] .name`);
 
 /**
  * @param {Tab} tab

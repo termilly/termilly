@@ -1,14 +1,30 @@
-/* What the parts of a workspace's balloon in Agentic share (js/agenticparts.js). The balloon is css/agenticballoon.css,
-   the time line css/agentictimeline.css. For the time line these say where the rest starts: --ag-text a heading's and an
-   event's words, --ag-kid an agent's icon under a group, --ag-end the room at a row's end. */
-.ag-tree { --ag-text: 24px; --ag-kid: 27px; --ag-end: 6px; }
+/* A workspace's item in Agentic (js/agenticpane.js, research/mockups/agentic-view, E): its chat's agents in groups, then
+   the time line (css/agentictimeline.css). Its rows are the list's own; these say where the rest starts:
+   --ag-text a heading's and an event's words, --ag-kid an agent's icon under a group,
+   --ag-kid-text its words, --ag-stop the middle of the arrows beside headings, --ag-end the room at a row's end. */
+.ag-tree { --ag-text: 28px; --ag-kid: 31px; --ag-kid-text: 49px; --ag-stop: 12px; --ag-end: var(--row-end); padding-bottom: 8px; }
+.sl-pane .ag-tree { --ag-text: var(--name-in); --ag-kid: var(--child-icon-in); --ag-kid-text: var(--child-name-in); --ag-stop: 15px; --ag-end: calc(var(--row-end) + var(--arrow-room)); }
 
-.ag-fold { display: flex; gap: 4px; align-items: center; height: 24px; padding: 0 6px; border-radius: 6px; color: var(--muted); font-size: var(--body-size); text-align: left; }
-.ag-fold:hover { background: var(--hover); color: var(--text); }
-.ag-fold i { color: var(--faint); font-size: var(--detail-size); font-style: normal; font-variant-numeric: tabular-nums; }
-.ag-chev { display: grid; flex: none; width: 12px; color: var(--muted); place-items: center; }
+.ag-cap { position: relative; display: flex; gap: 6px; align-items: center; width: 100%; height: 24px; margin-top: 4px; padding: 0 var(--ag-end) 0 var(--ag-text); border-radius: 6px; color: var(--faint); font-size: var(--detail-size); text-align: left; }
+.ag-cap:hover { color: var(--text); }
+.ag-cap i { font-style: normal; font-variant-numeric: tabular-nums; }
+.ag-chev { display: grid; flex: none; width: 12px; color: var(--faint); place-items: center; }
 .ag-chev svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.2; }
 .ag-chev.open svg { transform: rotate(90deg); }
+.ag-cap > .ag-chev { position: absolute; left: calc(var(--ag-stop) - 6px); }
+
+/* ---- An agent ---- */
+/* Its arrow ends the row, after its mark. */
+.ag-kid .ag-chev { order: 1; }
+.ag-n { color: var(--faint); font-size: var(--detail-size); font-variant-numeric: tabular-nums; }
+/* In the column of the list's other arrows. */
+.sl-pane .ag-kid .ag-chev { position: absolute; top: 0; right: var(--row-end); bottom: 0; }
+/* Open, it says all it did. */
+.ag-kid.open > .agent-line { display: none; }
+.ag-ask, .ag-more { display: grid; gap: 6px; margin: 1px var(--ag-end) 6px var(--ag-kid-text); color: var(--text); font-size: var(--body-size); line-height: 1.4; overflow-wrap: anywhere; }
+.ag-more > p { display: -webkit-box; overflow: hidden; margin: 0; -webkit-box-orient: vertical; -webkit-line-clamp: 6; }
+.ag-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.ag-acts > .btn { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 
 .ag-link { height: 24px; padding: 0 0 0 var(--ag-text); color: var(--muted); font-size: var(--detail-size); text-align: left; }
 .ag-link:hover { color: var(--text); }

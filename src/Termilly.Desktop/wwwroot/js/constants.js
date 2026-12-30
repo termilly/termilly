@@ -141,8 +141,7 @@ export const CONVERSATION_STEP = Object.freeze({
   prompt: 'prompt',
   commit: 'commit',
   stopped: 'stopped',
-  reply: 'reply',
-  all: Object.freeze(['prompt', 'commit', 'stopped', 'reply']),
+  all: Object.freeze(['prompt', 'commit', 'stopped']),
 });
 
 /** C#: StartupLinePercent (StartupLinePercent.cs). */

@@ -13,7 +13,6 @@ import { starterOf } from './focusviewrules.js';
 import { agentSessionOf, savedAgentSession } from './agentsession.js';
 import { startedByOf } from './closedorigin.js';
 import { conversationOf } from './closedsteps.js';
-import { latestReads } from './latestreads.js';
 
 /** @typedef {import('./agenticrules.js').News} News */
 /** @typedef {import('./agenticrules.js').Standing} Standing */
@@ -76,18 +75,31 @@ on(EVENTS.tabClosed, (/** @type {Tab | undefined} */ tab) => {
 
 // ---- Prompts and commits, from the agents' files ----
 
+/** The agent has written down its prompt by then; it also keeps the reads of a busy agent apart. */
+const READ_AFTER_MS = 1500;
 /** How often each terminal's agent began or ended something. @type {WeakMap<Tab, number>} */
 const moved = new WeakMap();
+/** What was read of each: of which conversation, when, and whether a read is on its way. @type {WeakMap<Tab, { session: string, mark: string, reading: boolean, steps: import('./closedsteps.js').Step[] }>} */
+const read = new WeakMap();
 
-/** The conversation of an agent on this computer that keeps a history, as it stands, or null. @param {Tab} tab @returns {import('./latestreads.js').Standing | null} */
-export function conversationIn(tab) {
-  const saved = tab.agent?.remote || tab.noHistory ? null : savedAgentSession(agentSessionOf(tab) ?? {});
-  if (!saved) return null;
-  const entry = /** @type {import('./searchresults.js').HistoryEntry} */ (/** @type {unknown} */ ({ worktree: tab.worktree, cwd: tab.cwd, startedAt: tab.startedAt, startedBy: startedByOf(tab) }));
-  return { id: tab.id, session: saved.session, mark: `${saved.session} ${moved.get(tab) ?? 0}`, of: conversationOf(entry, saved) };
+/** The conversation of an agent on this computer that keeps a history, or null. @param {Tab} tab */
+const savedOf = tab => (tab.agent?.remote || tab.noHistory ? null : savedAgentSession(agentSessionOf(tab) ?? {}));
+
+/** Reads a terminal's prompts and commits unless they're as new as its agent. @param {Tab} tab @param {import('./agentsession.js').AgentSessionToResume} saved */
+function readSoon(tab, saved) {
+  const mark = `${saved.session} ${moved.get(tab) ?? 0}`;
+  const had = read.get(tab);
+  if (had?.reading || had?.mark === mark) return;
+  const now = { session: saved.session, mark, reading: true, steps: had?.session === saved.session ? had.steps : [] };
+  read.set(tab, now);
+  setTimeout(async () => {
+    const entry = /** @type {import('./searchresults.js').HistoryEntry} */ (/** @type {unknown} */ ({ worktree: tab.worktree, cwd: tab.cwd, startedAt: tab.startedAt, startedBy: startedByOf(tab) }));
+    const answer = await request(PAGE.conversationsStepsread, { of: conversationOf(entry, saved) });
+    now.reading = false;
+    now.steps = answer.found?.steps ?? [];
+    emit(EVENTS.sidebar);
+  }, had ? READ_AFTER_MS : 0);
 }
-
-const steps = latestReads(async ({ of }) => /** @type {import('./closedsteps.js').Step[]} */ ((await request(PAGE.conversationsStepsread, { of })).found?.steps ?? []));
 
 /** The steps the time line shows: a stop is no news. @type {Readonly<Record<string, string>>} */
 const STEP_NEWS = Object.freeze({ [CONVERSATION_STEP.prompt]: NEWS.prompt, [CONVERSATION_STEP.commit]: NEWS.commit });
@@ -98,7 +110,11 @@ const STEP_NEWS = Object.freeze({ [CONVERSATION_STEP.prompt]: NEWS.prompt, [CONV
  * @returns {News[]}
  */
 export function stepsOf(tab) {
-  const talk = conversationIn(tab);
-  return (talk ? steps.of(talk) ?? [] : []).flatMap(({ kind, text, at }) =>
+  const saved = savedOf(tab);
+  if (!saved) return [];
+  readSoon(tab, saved);
+  const known = read.get(tab);
+  // Of a conversation before this one, still being read: not its prompts.
+  return (known?.session === saved.session ? known.steps : []).flatMap(({ kind, text, at }) =>
     (at !== null && STEP_NEWS[kind] ? [{ kind: STEP_NEWS[kind], at, text, tab: tab.id, chat: chatOf(tab), profile: tab.profile }] : []));
 }
