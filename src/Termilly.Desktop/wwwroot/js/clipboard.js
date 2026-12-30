@@ -28,6 +28,7 @@ import { parentOf } from './filepaths.js';
 import { CLIP_ICON_SIZE, clipIconHtml, clipPath } from './clipicons.js';
 import { inEachDocument } from './windows.js';
 import { systemClipboard } from './sysclipboard.js';
+import { webIcon } from './webicon.js';
 import { SIDEBAR_DOCK } from './sidebardock.js';
 import { afterMoves } from './layoutmotion.js';
 
@@ -455,7 +456,7 @@ function kindEntries(c, text, image) {
   const folder = c.kind === CLIP_KIND.path && c.folder != null ? (c.folder ? clipPath(c) : parentOf(clipPath(c))) : null;
   const tab = focusedTab();
   const entries = [
-    ...(open ? [{ label: open.label, icon: c.kind === CLIP_KIND.url ? ICONS.link : c.kind === CLIP_KIND.image ? ICONS.launch : ICONS.folder, action: open.run }] : []),
+    ...(open ? [{ label: open.label, icon: c.kind === CLIP_KIND.url ? webIcon(text.trim()) : c.kind === CLIP_KIND.image ? ICONS.launch : ICONS.folder, action: open.run }] : []),
     ...(c.kind === CLIP_KIND.path && c.folder == null ? [{ label: 'Not found on this PC', disabled: true }] : []),
     ...(folder ? [{ label: c.folder ? 'New terminal here' : 'New terminal in its folder', icon: ICONS.terminal, action: () => newTab({ cwd: folder }) }] : []),
     ...(c.kind === CLIP_KIND.command ? [{ label: 'Run in a new terminal', icon: ICONS.terminal, action: () => newTab({ command: text.trim() }) }] : []),

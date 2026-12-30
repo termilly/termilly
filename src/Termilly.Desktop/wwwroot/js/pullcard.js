@@ -41,7 +41,7 @@ function cardHtml(pull, was) {
   const lines = cardLines(pull).map(l => `<div class="pull-card-line" data-pull-status="${l.sign}">${signHtml(l.sign)}<span>${escapeHtml(l.text)}</span>${l.end ? `<em title="${escapeHtml(l.end)}">${escapeHtml(l.end)}</em>` : ''}</div>`).join('');
   return `<div role="dialog" aria-label="Pull request #${pull.number}"><h3>${escapeHtml(pull.title)} <i>#${pull.number}</i></h3><div class="pull-card-from">${escapeHtml(pull.branch)} into ${escapeHtml(pull.base)}</div>${lines}
     <div class="pull-card-acts">${first ? `<button class="btn small primary" ${ACT_ATTR}="${first.act}">${escapeHtml(first.label)}</button>` : ''}
-      <button class="btn small" ${ACT_ATTR}="${ACT.open}" title="Open in the Git window">Open</button><button class="btn small pull-card-out" ${ACT_ATTR}="${ACT.gitHub}" title="Open on GitHub" aria-label="Open on GitHub">${ICONS.launch}</button></div></div>`;
+      <button class="btn small" ${ACT_ATTR}="${ACT.open}" title="Open in the Git window">Open</button><button class="btn small pull-card-out" ${ACT_ATTR}="${ACT.gitHub}" title="Open on GitHub" aria-label="Open on GitHub">${ICONS.github}</button></div></div>`;
 }
 
 /** The merge dialog, on the pull request as GitHub has it now. @param {SidebarPull} pull */

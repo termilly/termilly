@@ -8,6 +8,7 @@ import { age } from './inboxrows.js';
 import { agentKind } from './agentkinds.js';
 import { goneLabel, terminalOf, withNameNow } from './owngrouplinks.js';
 import { LINK, LIMIT, itemName, shortLink, editedByHand } from './owngrouprules.js';
+import { webIcon } from './webicon.js';
 
 /** @typedef {import('./owngrouprules.js').OwnGroup} OwnGroup */
 /** @typedef {import('./owngrouprules.js').OwnItem} OwnItem */
@@ -29,11 +30,11 @@ export const REMOVE_LABEL = 'Remove from the group';
 export const opened = { items: /** @type {Set<string>} */ (new Set()), groups: /** @type {Set<string>} */ (new Set()) };
 
 /** @type {Record<string, string>} */
-const LINK_ICON = { [LINK.web]: ICONS.link, [LINK.file]: ICONS.file, [LINK.folder]: ICONS.folder, [LINK.page]: ICONS.note };
+const LINK_ICON = { [LINK.file]: ICONS.file, [LINK.folder]: ICONS.folder, [LINK.page]: ICONS.note };
 
 /** @param {OwnLink} link */
 function linkIcon(link) {
-  if (link.kind !== LINK.terminal) return `<span class="sg-icon">${LINK_ICON[link.kind]}</span>`;
+  if (link.kind !== LINK.terminal) return `<span class="sg-icon">${link.kind === LINK.web ? webIcon(link.to) : LINK_ICON[link.kind]}</span>`;
   const tab = terminalOf(link);
   if (tab) return tabBadgeHtml(tab);
   return badgeHtml(link.chat ? { icon: agentKind(link.chat.agentKind).icon } : state.profiles.find(p => p.id === link.profile) ?? null);

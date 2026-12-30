@@ -4,6 +4,7 @@
 // js/owngroups.js, drawn by js/owngrouprows.js and filled by agents through js/owngroupsagent.js.
 
 import { keysOut } from './guiderules.js';
+import { gitHubName } from './githubaddress.js';
 
 /** The MCP tools agents have for the groups (Mcp.Groups.cs). */
 const TOOL = Object.freeze({ add: 'add_to_sidebar_group', list: 'list_sidebar_groups' });
@@ -78,9 +79,9 @@ function shortWeb(to) {
   return NEARBY.test(hostname) ? path : `${host}/${path}`;
 }
 
-/** An address as a row shows it: a web page on the user's network without its computer, a path's last parts, a page's or terminal's name. @param {OwnLink} link */
+/** An address as a row shows it: a web page on the user's network without its computer, a commit's or an issue's name on GitHub, a path's last parts, a page's or terminal's name. @param {OwnLink} link */
 export function shortLink({ kind, to, name }) {
-  if (kind === LINK.web) return URL.canParse(to) ? shortWeb(to) : to;
+  if (kind === LINK.web) return gitHubName(to) ?? (URL.canParse(to) ? shortWeb(to) : to);
   if (kind === LINK.file || kind === LINK.folder) return to.split(/[\\/]/).filter(Boolean).slice(-PATH_PARTS).join('/') || to;
   return name || to;
 }
