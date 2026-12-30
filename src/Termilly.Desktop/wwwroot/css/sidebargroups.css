@@ -1,22 +1,31 @@
 /* The groups under the sidebar's list (css/sidebar.css holds the rest). */
 
 /* ---- Groups under the list (js/sidebargroups.js): a line, a heading that folds with its number, rows as a terminal's ---- */
-.side-list > .sg-group { width: calc(var(--sidebar-width) - 8px - var(--side-right)); margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--border); }
-body[data-panels="joined"]:not([data-layout="minimal"]) .side-list > .sg-group { width: calc(var(--sidebar-width) - 6px - var(--side-right)); }
-/* They stand at the bottom of the sidebar, the space left over between them and the workspaces; a list too long for it scrolls. */
-.side-list > [data-group-space] { flex: 1 0 0; }
+.side-groups > .sg-group { width: calc(var(--sidebar-width) - 8px - var(--side-right)); margin-top: 8px; padding-top: 6px; border-top: 1px solid var(--border); }
+body[data-panels="joined"]:not([data-layout="minimal"]) .side-groups > .sg-group { width: calc(var(--sidebar-width) - 6px - var(--side-right)); }
+/* They stand at the bottom of the sidebar, half the list at most or the height given them (js/sidebargroupsize.js), and scroll. */
+.side-groups { flex: none; box-sizing: border-box; max-height: min(50%, var(--groups-height, 50%)); padding: 0 0 6px 6px; overflow: hidden auto; }
+.side-groups > .sg-group:first-child { margin-top: 0; }
+/* The edge over them is the space there: the first group's line is right under it, and it takes hold a little past both. */
+.side-groups-edge { position: relative; z-index: 2; flex: none; height: 8px; cursor: row-resize; touch-action: none; outline: none; }
+.side-groups-edge::before { content: ""; position: absolute; inset: 0 0 -5px; }
+.side-groups-edge::after { content: ""; position: absolute; right: 0; bottom: -1px; left: 6px; border-top: 1px solid transparent; }
+.side-groups-edge.scrolled::after { border-color: var(--side-line, var(--border)); }
+.side-groups-edge:is(:hover, :active, :focus-visible)::after { border-color: var(--accent); }
+/* The space under the workspaces is the edge's. */
+.side-spaces:has(+ .overlay-thumb + .side-groups-edge:not([hidden])) { padding-bottom: 0; }
 /* Coming up has no line, only its space. */
-.side-list > .sg-group:where([data-group="coming"]) { border-top-color: transparent; }
+.side-groups > .sg-group:where([data-group="coming"]) { border-top-color: transparent; }
 .sg-head { display: flex; gap: 6px; align-items: center; width: 100%; height: 24px; padding: 0 var(--row-end) 0 4px; border-radius: 6px; color: var(--muted); font-size: var(--detail-size); text-align: left; }
 .sg-head:hover { background: var(--hover); color: var(--text); }
 .sg-head.open .ws-chev { transform: rotate(90deg); }
 /* A heading dragged to another place (js/sidebargroupdrag.js): the line where it lands turns the accent colour. */
-.side-list > .sg-group.drop-before { border-top-color: var(--accent); }
+.side-groups > .sg-group.drop-before { border-top-color: var(--accent); }
 /* A workspace dragged to another place (js/workspacedrag.js): the same line, over the row or tile it lands before, or
    under the last. Drawn inside, so nothing moves. */
 :is(.ws-item, .rail-tile).drop-before { box-shadow: inset 0 2px 0 var(--accent); }
 :is(.ws-item, .rail-tile).drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
-.side-list > .sg-group.drop-after::after { content: ""; display: block; margin-top: calc(-1 * var(--hairline)); border-top: var(--hairline) solid var(--accent); }
+.side-groups > .sg-group.drop-after::after { content: ""; display: block; margin-top: calc(-1 * var(--hairline)); border-top: var(--hairline) solid var(--accent); }
 .sg-head i { margin-left: auto; color: var(--faint); font-style: normal; font-variant-numeric: tabular-nums; }
 /* An agent works: seen with the group folded too. */
 .sg-head i.works { color: var(--accent); }

@@ -220,7 +220,7 @@ step("a terminal's icon and No terminals start under their workspace's name", as
 
 step("a workspace's + is in line with the header's, with and without a scrollbar", async () => {
   const offset = height => app.eval(async (t, height) => {
-    const list = t.$('#ws-list');
+    const list = t.$('#ws-list .side-spaces');
     const plus = t.$('#sidebar .ws-new');
     list.style.maxHeight = height;
     plus.classList.add('open'); // shown as while its menu is open: the test has no pointer to hover with

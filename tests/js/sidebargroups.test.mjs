@@ -136,7 +136,7 @@ test('a heading dropped before another moves its group there, under the list and
 
 test('a Coming up row\'s menu runs its schedule now', () => {
   assert.deepEqual(scheduleMenuItems('s1').map(i => typeof i === 'object' && i.label), ['Run now']);
-  const on = (/** @type {string | null} */ id) => ({ clientX: 0, clientY: 0, target: { closest: (/** @type {string} */ sel) => (id && sel === '[data-group-schedule]' ? { getAttribute: () => id } : null) } });
+  const on = (/** @type {string | null} */ id) => ({ clientX: 0, clientY: 0, currentTarget: {}, target: { hasAttribute: () => false, closest: (/** @type {string} */ sel) => (id && sel === '[data-group-schedule]' ? { getAttribute: () => id } : null) } });
   assert.equal(onGroupMenu(/** @type {any} */ (on('s1'))), true);
   assert.equal(onGroupMenu(/** @type {any} */ (on(null))), false, 'a right-click elsewhere is not a Coming up row\'s');
 });
@@ -279,11 +279,11 @@ test('a right-click on a workspace\'s name in a group is its heading\'s', () => 
 });
 
 test('a right-click on the empty space of the list, or between two groups, opens the groups button\'s menu', () => {
-  const list = { closest: () => null };
-  const space = { closest: (/** @type {string} */ sel) => (sel === '[data-group]' ? space : null), getAttribute: () => GROUP.shells, parentElement: list };
-  const over = { ...space, closest: (/** @type {string} */ sel) => (sel === '[data-group-space]' ? over : null), getAttribute: () => '' };
-  const row = { closest: () => null, parentElement: list };
-  for (const target of [list, space, over]) {
+  const none = { closest: () => null, hasAttribute: () => false };
+  const list = { ...none }, part = { ...none, parentElement: list };
+  const space = { closest: (/** @type {string} */ sel) => (sel === '[data-group]' ? space : null), getAttribute: () => GROUP.shells, hasAttribute: (/** @type {string} */ name) => name === 'data-group', parentElement: part };
+  const row = { ...none, parentElement: part };
+  for (const target of [list, part, space]) {
     closeMenus();
     assert.equal(onGroupMenu(/** @type {any} */ ({ clientX: 0, clientY: 0, target, currentTarget: list })), true);
     assert.deepEqual(menuShape(), groupsMenuItems().filter(i => typeof i !== 'object' || !i.heading).map(i => (typeof i === 'object' ? `${i.checked ? '*' : ''}${i.label}` : '-')));
@@ -292,9 +292,9 @@ test('a right-click on the empty space of the list, or between two groups, opens
   assert.equal(onGroupMenu(/** @type {any} */ ({ clientX: 0, clientY: 0, target: row, currentTarget: list })), false, 'a workspace has its own menu');
 });
 
-test('the groups stand under a space that keeps them at the bottom; without a group there is none', () => {
+test('the groups come one after another; without a group there is nothing', () => {
   state.sidebar.groups = { shown: [GROUP.agents, GROUP.shells], folded: [], hideEmpty: true, order: [] };
-  assert.match(groupsHtml(), /^<div data-group-space><\/div><div class="sg-group" data-group="agents">[^]*data-group="shells"/);
+  assert.match(groupsHtml(), /^<div class="sg-group" data-group="agents">[^]*data-group="shells"/);
   state.sidebar.groups = { shown: [], folded: [], hideEmpty: true, order: [] };
   assert.equal(groupsHtml(), '');
 });

@@ -65,6 +65,7 @@ import { keepingTyped, wireOwnGroups } from './owngroupclicks.js';
 import { onWindowClick, toolsUnderTerminals } from './sidebarwindows.js';
 import { GO } from './sidebargrouprows.js';
 import { wireGroupDrag } from './sidebargroupdrag.js';
+import { wireGroupsSize } from './sidebargroupsize.js';
 import { wireWorkspaceDrag } from './workspacedrag.js';
 import './sidebarbar.js';
 import { onScaleChange } from './scalewatch.js';
@@ -93,7 +94,13 @@ const ROOM_GIVEN = 'margin-right';
 const RESIZING = 'resizing-sidebar';
 
 const sidebar = byId(SIDEBAR_ID);
+/** The workspaces and the groups under them, which scroll each on their own. */
 const list = byId(WORKSPACE_LIST_ID);
+const spaces = find(list, '.side-spaces');
+const groupsSection = find(list, '.side-groups');
+const groupsEdge = find(list, '.side-groups-edge');
+/** The groups' class while one workspace shows at a time (css/sidebarslider.css). */
+const UNDER_SLIDERS = 'sl-groups';
 wireGroupDrag(list);
 const rail = byId(RAIL_LIST_ID);
 wireWorkspaceDrag(list, rail);
@@ -254,25 +261,33 @@ export function render() {
   if (list.contains(document.activeElement) && document.activeElement?.classList.contains(RENAME_INPUT_CLASS)) return;
   document.body.classList.toggle(NO_WORKSPACES, !state.workspaces.length);
   // Patched, not replaced: the row under the pointer keeps its hover while spinners elsewhere redraw the list.
-  keepingTyped(list, () => keepingFocus(list, () => patchHtml(list, listHtml())));
+  keepingTyped(list, () => keepingFocus(list, drawList));
   renderRail();
   renderCrumb();
   fitRows(list);
   railFlyout.refresh();
 }
 
+function drawList() {
+  patchHtml(spaces, spacesHtml());
+  const sliders = slidersOn(), html = groupsHtml(pageInFront(), sliders ? SLIDER_CHILD_BADGE : undefined);
+  patchHtml(groupsSection, html);
+  groupsSection.classList.toggle(UNDER_SLIDERS, sliders);
+  groupsSection.hidden = groupsEdge.hidden = !html;
+}
+
 /**
- * The list: this PC's workspaces, or with paired computers a tree by computer, This PC first (each computer's
+ * The workspaces: this PC's, or with paired computers a tree by computer, This PC first (each computer's
  * workspaces under it: js/remotepc.js).
  */
-function listHtml() {
-  if (slidersOn()) return slidersHtml(SLIDER_LOOK) + groupsHtml(pageInFront(), SLIDER_CHILD_BADGE);
+function spacesHtml() {
+  if (slidersOn()) return slidersHtml(SLIDER_LOOK);
   const workspaces = state.workspaces.map(workspaceHtml).join('') + newWorkspaceDraftHtml();
-  if (!pairedCount()) return workspaces + groupsHtml(pageInFront());
+  if (!pairedCount()) return workspaces;
   const open = !state.sidebar.localFolded;
   return `<div class="mc-list"><div class="mc-item"><button class="ws-row mc-row${open ? ' open' : ''}" data-machine="${THIS_PC}" aria-expanded="${open}">
       <span class="ws-chev">${CHEVRON}</span><span class="mc-icon">${machineIcon(thisKind())}</span><span class="mc-name">This PC</span>
-    </button>${open ? `<div class="mc-tree">${workspaces}</div>` : ''}</div>${computersHtml()}</div>${groupsHtml(pageInFront())}`;
+    </button>${open ? `<div class="mc-tree">${workspaces}</div>` : ''}</div>${computersHtml()}</div>`;
 }
 
 /**
@@ -626,7 +641,9 @@ sidebar.addEventListener('transitionend', e => {
 });
 
 export function initSidebar() {
-  overlayScrollbar(list, () => slidersHeight(list));
+  overlayScrollbar(spaces, () => slidersHeight(spaces));
+  overlayScrollbar(groupsSection);
+  wireGroupsSize({ list, section: groupsSection, edge: groupsEdge }, restoreFocus);
   applySidebarForm();
   applyWidth();
   render();
