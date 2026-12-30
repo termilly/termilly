@@ -180,6 +180,9 @@ public sealed class WorktreeWorkTests : IDisposable
         Assert.Equal("a.txt", Git(Tree, "diff", "--name-only", "--diff-filter=U"));
         Assert.False(_merger.Update(Tree, "main", keepConflicts: true));
         Assert.Equal("a.txt", Git(Tree, "diff", "--name-only", "--diff-filter=U"));
+        Assert.True(_work.Info(Repo, Tree, Branch).Merging);
+        Git(Tree, "merge", "--abort");
+        Assert.False(_work.Info(Repo, Tree, Branch).Merging);
     }
 
     [Fact]
