@@ -112,8 +112,11 @@ function itemSmallHtml(id, chat) {
   return smallHtml(id, `${ICON[id]}${value ? `<small>${value}</small>` : ''}${asked ? NEEDS_DOT : ''}`, SIDE_NAME[id]);
 }
 
+/** The small bars docked in the chat's title bar. @param {string[]} items @param {Chat} chat */
+export const dockHtml = (items, chat) => items.map(id => itemSmallHtml(id, chat)).join('');
+
 /** The small bars over the message box: the workspaces' while it's there, the items', and + at the end. @param {string[]} items @param {Chat} chat @param {string} spaces */
-export const shelfHtml = (items, chat, spaces) => `${spaces}${items.map(id => itemSmallHtml(id, chat)).join('')}${tool(ACT.add, ICONS.plus, 'Add a small bar', items.length || spaces ? ' ag-add' : '')}`;
+export const shelfHtml = (items, chat, spaces) => `${spaces}${dockHtml(items, chat)}${tool(ACT.add, ICONS.plus, 'Add a small bar', items.length || spaces ? ' ag-add' : '')}`;
 
 /** What a small bar opens. @param {string} id @param {string} html what the item says now @param {boolean} room whether it can stand beside the chat; with nothing to say it wouldn't show there */
 export const peekHtml = (id, html, room) => `<div class="ag-peek-head"><b>${SIDE_NAME[id]}</b>${room && html ? tool(`${ACT.keep}:${id}`, ICONS.pin, 'Keep it open beside the chat') : ''}</div><div class="ag-peek-in">${html || `<p>${NOTHING}</p>`}</div>`;

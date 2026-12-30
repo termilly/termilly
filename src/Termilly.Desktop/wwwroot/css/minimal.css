@@ -120,6 +120,7 @@ body[data-layout="minimal"][data-pane-names="hover"] .pane > .pane-header:is(:ho
 body[data-layout="minimal"][data-pane-names="hover"] .pane > .pane-header .pane-btn { opacity: 1; }
 /* The hover bar has 26px inside its borders. Center 22px buttons without the standard bar's 1px offset. */
 body[data-layout="minimal"][data-pane-names="hover"] .pane > .pane-header .pane-actions { padding-bottom: 0; }
+body[data-layout="minimal"][data-pane-names="hover"] .focus-view.agentic .pane.compact-on > .pane-header > .ag-title:not(:empty) { margin-bottom: 0; }
 /* Stop is the last button, so it stays where it is when the hidden bar (only Stop) opens out as the mouse comes near. */
 body[data-layout="minimal"][data-pane-names="hover"] .pane-actions > .agent-stop-btn { order: 1; }
 /* Hidden while an agent works, its Stop stays in reach: alone at the bar's right end, with no bar around it. Its
@@ -132,7 +133,7 @@ body[data-layout="minimal"][data-pane-names="hover"] .pane:not(.bar-near) > .pan
 }
 /* The rest leaves the layout (not only the view), so Stop ends up at the right end where the bar's buttons end. Named one
    by one: "all but Stop" after :has() is slow (tests/js/hascss.test.mjs). */
-body[data-layout="minimal"][data-pane-names="hover"] .pane:not(.bar-near) > .pane-header:not(:hover, :has(.open), :has(input:focus, :focus-visible)):has(.agent-stop-btn:not([hidden]), .tasks-chip:not([hidden])) > :is(.pane-title, .pane-worktree, .pane-note, .access-mark, .bc-toggle),
+body[data-layout="minimal"][data-pane-names="hover"] .pane:not(.bar-near) > .pane-header:not(:hover, :has(.open), :has(input:focus, :focus-visible)):has(.agent-stop-btn:not([hidden]), .tasks-chip:not([hidden])) > :is(.pane-title, .pane-worktree, .pane-note, .access-mark, .bc-toggle, .ag-title),
 body[data-layout="minimal"][data-pane-names="hover"] .pane:not(.bar-near) > .pane-header:not(:hover, :has(.open), :has(input:focus, :focus-visible)) .pane-actions > :where(.pane-btn, .pane-pins, .seg):not(.agent-stop-btn) { display: none; }
 body[data-layout="minimal"][data-pane-names="hover"] .pane:not(.bar-near) > .pane-header:not(:hover, :has(.open), :has(input:focus, :focus-visible)) .agent-stop-btn { pointer-events: auto; background: color-mix(in srgb, var(--danger) 14%, var(--raised)); }
 body[data-layout="minimal"][data-pane-names="hover"] .pane:not(.bar-near) > .pane-header:not(:hover, :has(.open), :has(input:focus, :focus-visible)) .tasks-chip { pointer-events: auto; background: color-mix(in srgb, var(--accent) 16%, var(--raised)); }

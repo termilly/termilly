@@ -14,7 +14,7 @@ const observers = [];
 const js = '../../src/Termilly.Desktop/wwwroot/js/';
 const { state, emit, EVENTS } = await import(`${js}store.js`);
 const { SETTING_VALUES, AGENT_KIND, AGENT_STATE, COMPACT_KIND } = await import(`${js}constants.js`);
-const { barFrom, besideBars, smallBars, withItem, withoutItem, withItemMoved, keptOpen, placeNow, placedAt, isShut, keptIn, landingAt, shiftOf, listed, peekSides, PLACE, LOOK, ALIGN } = await import(`${js}agenticbarrules.js`);
+const { barFrom, besideBars, smallBars, withItem, withoutItem, withItemMoved, keptOpen, placeNow, placedAt, isShut, keptIn, landingAt, shiftOf, listed, peekSides, withDocked, isDocked, smallLandingAt, DOCK, PLACE, LOOK, ALIGN } = await import(`${js}agenticbarrules.js`);
 const { agenticBar, setAgenticBar } = await import(`${js}agenticbarstate.js`);
 const { isSidebarAway } = await import(`${js}agenticaway.js`);
 const { toggleSidebar } = await import(`${js}sidebarform.js`);
@@ -239,6 +239,45 @@ test('the terminals’ small bar opens all it counts, idle ones too, whatever th
   assert.equal(itemHtml(terminals, going, chat), '');
   assert.match(itemHtml(terminals, peekSides(going, terminals), chat), /child/);
   assert.equal(peekSides(going, todo), going);
+});
+
+test('a small bar docks in the chat’s title bar and comes back; one from beside the chat becomes a small bar there', () => {
+  const at = sides([], [terminals]), bar = barFrom({ items: [todo, notepad] }), docked = withDocked(bar, at, terminals, true);
+  assert.deepEqual([docked.items, docked.titled], [[todo, notepad, terminals], [terminals]]);
+  assert.ok(isDocked(docked, terminals) && !isDocked(docked, todo));
+  const back = withDocked(docked, at, terminals, false);
+  assert.deepEqual([back.items, back.titled], [[todo, notepad, terminals], []]);
+  assert.equal(withDocked(bar, at, terminals, false), bar, 'let go where it was, one that only stands there for lack of room stays so');
+  assert.deepEqual(barFrom({ titled: [todo, 'nope', todo] }).titled, [todo]);
+  assert.deepEqual(barFrom(null).titled, []);
+});
+
+test('a small bar moves among those where it is', () => {
+  const bar = barFrom({ items: [todo, terminals, notepad], titled: [terminals] });
+  assert.deepEqual(withItemMoved(bar, NONE, notepad, -1)?.items, [notepad, terminals, todo]);
+  assert.equal(withItemMoved(bar, NONE, terminals, 1), null);
+});
+
+test('a dragged small bar lands in the title bar or over the message box, and nowhere else', () => {
+  const area = { title: { left: 0, right: 1500, top: 10, bottom: 40 }, box: { left: 340, right: 1160, top: 730, bottom: 850 } };
+  assert.equal(smallLandingAt({ x: 700, y: 20 }, area), DOCK.title);
+  assert.equal(smallLandingAt({ x: 700, y: 760 }, area), DOCK.box);
+  assert.equal(smallLandingAt({ x: 700, y: 300 }, area), null);
+  assert.equal(smallLandingAt({ x: 0, y: 0 }, { ...area, title: null }), null);
+});
+
+test('a docked small bar is drawn in the title bar and not over the message box', () => {
+  const header = element(), lead = /** @type {any} */ (state.tabs.get('lead'));
+  lead.view.header = header;
+  setAgenticBar({ items: [terminals, todo], titled: [terminals] });
+  show(WORKSPACE_VIEW.agentic);
+  assert.doesNotMatch(drawn('ag-smalls'), /data-ag-small="terminals"/);
+  assert.match(drawn('ag-smalls'), /data-ag-small="todo"/);
+  assert.match(drawn('data-ag-small="terminals"'), /data-ag-small="terminals"/);
+  row(smallEntries(terminals, true), 'Move over the message box').action();
+  assert.match(drawn('ag-smalls'), /data-ag-small="terminals"/);
+  row(smallEntries(terminals, true), 'Move to the title bar').action();
+  assert.ok(isDocked(agenticBar(), terminals));
 });
 
 test('Terminals kept open beside the chat still list the idle ones, and an item with nothing to say can’t be kept open', () => {

@@ -1,17 +1,18 @@
 // @ts-check
 // The workspaces' bar in Agentic (js/agenticbar.js) moves by dragging, open or as its small bar: onto the message box, to
-// a side of the chat, over it, or anywhere. A line or a frame shows where it lands. Its edges size it.
+// a side of the chat, over it, or anywhere. A line or a frame shows where it lands. Its edges size it. An item's small bar
+// goes between the message box and the chat's title bar.
 
 import { targetOf, find, swallowNextClick } from './dom.js';
 import { BAR, SIZED, SIZE, EDGE, SMALL } from './agenticbarhtml.js';
-import { PLACE, SPACES, LEAST, FREE_EDGE_PX, landingAt, keptIn, between } from './agenticbarrules.js';
+import { PLACE, SPACES, DOCK, LEAST, FREE_EDGE_PX, landingAt, smallLandingAt, keptIn, between } from './agenticbarrules.js';
 
 /** @typedef {import('./dom.js').Box} Box */
-/** @typedef {Parameters<typeof landingAt>[1]} Area */
+/** title: the chat's title bar. @typedef {Parameters<typeof landingAt>[1] & { title: Box | null }} Area */
 /** @typedef {import('./agenticbarrules.js').Landing} Landing */
 /**
  * What the bar is dragged over and what a drag does; isShown: whether the chat it's drawn round is still the one on screen.
- * @typedef {{ isShown: () => boolean, area: () => Area, land: (to: Landing) => void, sized: (size: { width?: number, height?: number, x?: number, y?: number }) => void }} Wiring
+ * @typedef {{ isShown: () => boolean, area: () => Area, land: (to: Landing) => void, dock: (id: string, docked: boolean) => void, sized: (size: { width?: number, height?: number, x?: number, y?: number }) => void }} Wiring
  */
 
 /** Moved less than this, it was a click. */
@@ -79,20 +80,24 @@ function follow(from, { isShown, move, done }) {
   }, { signal: stop.signal, capture: true });
 }
 
-/** @param {PointerEvent} from @param {HTMLElement} bar @param {Wiring} wiring */
-function moveBar(from, bar, { isShown, area, land }) {
-  const doc = bar.ownerDocument, start = bar.getBoundingClientRect(), over = area();
+/**
+ * Drags a bar's picture under the pointer, with a mark where it would land.
+ * @param {PointerEvent} from
+ * @param {HTMLElement} bar
+ * @param {{ isShown: () => boolean, markAt: (e: PointerEvent) => Box | null, done: (e: PointerEvent, corner: { x: number, y: number }) => void }} drag corner: the picture's when it's let go
+ */
+function drag(from, bar, { isShown, markAt, done }) {
+  const doc = bar.ownerDocument, start = bar.getBoundingClientRect();
   const held = /** @type {HTMLElement} */ (bar.cloneNode(true)), mark = doc.createElement('div');
   held.classList.add('ag-held');
   mark.className = 'ag-mark';
-  const view = { width: over.view.right - over.view.left, height: over.view.bottom - over.view.top };
   /** @param {PointerEvent} e */
   const at = e => ({ x: start.left + e.clientX - from.clientX, y: start.top + e.clientY - from.clientY });
   follow(from, {
     isShown,
     move(e) {
       if (!held.isConnected) doc.body.append(mark, held);
-      const { x, y } = at(e), where = markOf(landingAt({ x: e.clientX, y: e.clientY }, over), over);
+      const { x, y } = at(e), where = markAt(e);
       putAt(held, { left: x, top: y, right: x + start.width, bottom: y + start.height });
       mark.hidden = !where;
       if (where) putAt(mark, where);
@@ -100,11 +105,40 @@ function moveBar(from, bar, { isShown, area, land }) {
     done(e) {
       held.remove();
       mark.remove();
-      if (!e) return;
-      const to = landingAt({ x: e.clientX, y: e.clientY }, over);
-      if (to.place !== PLACE.free) return land(to);
-      const { x, y } = at(e);
-      land({ ...to, ...keptIn({ x: x - over.view.left, y: y - over.view.top }, start, view) });
+      if (e) done(e, at(e));
+    },
+  });
+}
+
+/** @param {PointerEvent} e */
+const pointOf = e => ({ x: e.clientX, y: e.clientY });
+
+/** @param {PointerEvent} from @param {HTMLElement} bar @param {Wiring} wiring */
+function moveBar(from, bar, { isShown, area, land }) {
+  const over = area(), { width, height } = bar.getBoundingClientRect();
+  const view = { width: over.view.right - over.view.left, height: over.view.bottom - over.view.top };
+  drag(from, bar, {
+    isShown,
+    markAt: e => markOf(landingAt(pointOf(e), over), over),
+    done(e, { x, y }) {
+      const to = landingAt(pointOf(e), over);
+      land(to.place === PLACE.free ? { ...to, ...keptIn({ x: x - over.view.left, y: y - over.view.top }, { width, height }, view) } : to);
+    },
+  });
+}
+
+/** @param {PointerEvent} from @param {HTMLElement} small an item's small bar @param {Wiring} wiring */
+function moveSmall(from, small, { isShown, area, dock }) {
+  const over = area(), marks = { [DOCK.title]: over.title, [DOCK.box]: over.box };
+  drag(from, small, {
+    isShown,
+    markAt(e) {
+      const to = smallLandingAt(pointOf(e), over);
+      return to && marks[to];
+    },
+    done(e) {
+      const to = smallLandingAt(pointOf(e), over);
+      if (to) dock(small.getAttribute(SMALL) ?? '', to === DOCK.title);
     },
   });
 }
@@ -138,8 +172,8 @@ function sizeBar(from, bar, edge, { isShown, area, sized }) {
   });
 }
 
-/** The bar a press is on, or its small bar. @param {Element} target */
-const barAt = target => /** @type {HTMLElement | null} */ (target.closest(`.${BAR}, [${SMALL}="${SPACES}"]`));
+/** The bar a press is on, or a small bar. @param {Element} target */
+const barAt = target => /** @type {HTMLElement | null} */ (target.closest(`.${BAR}, [${SMALL}]`));
 
 /**
  * Lets the bar be moved and sized from the places it's drawn in.
@@ -152,7 +186,9 @@ export function wireBarDrag(places, wiring) {
       const target = targetOf(e), bar = e.button === 0 && e.isPrimary ? barAt(target) : null;
       if (!bar) return;
       const edge = target.closest(`[${SIZE}]`)?.getAttribute(SIZE);
+      const small = bar.getAttribute(SMALL);
       if (edge) sizeBar(e, bar, edge, wiring);
+      else if (small && small !== SPACES) moveSmall(e, bar, wiring);
       else moveBar(e, bar, wiring);
     });
     // Its size as it holds, by a double-click on an edge.

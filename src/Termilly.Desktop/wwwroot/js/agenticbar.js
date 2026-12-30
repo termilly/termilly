@@ -1,7 +1,7 @@
 // @ts-check
 // Agentic round its chat (research/mockups/agentic-one-group): the workspaces' bar, over the message box, over the chat, at
-// a side of it or floating, and the small bars over the message box, each of which opens an item over the chat. The
-// sidebar is away meanwhile (js/agenticaway.js). js/focuschat.js says what the chat has beside it and draws this with it;
+// a side of it or floating, and the small bars over the message box or docked in the chat's title bar, each of which
+// opens an item over the chat. The sidebar is away meanwhile (js/agenticaway.js). js/focuschat.js says what the chat has beside it and draws this with it;
 // the looks are css/agenticbar.css's.
 
 import { state, on, activeWs, tabsOf, wsById, EVENTS } from './store.js';
@@ -18,9 +18,9 @@ import { itemHtml, ITEM } from './focussideitems.js';
 import { wireStripTabs } from './focusstrip.js';
 import { agenticBar, setAgenticBar } from './agenticbarstate.js';
 import { followSidebar } from './agenticaway.js';
-import { PLACE, SPACES, besideBars, smallBars, placeNow, placedAt, isShut, shiftOf, peekSides } from './agenticbarrules.js';
-import { DO, ACT, SMALL, SPACE, BAR, LIST, shelfHtml, spacesHtml, spacesAt, peekHtml } from './agenticbarhtml.js';
-import { openAdd, openSpaces, openLook, openSmall, openAlign, keepBeside, alignIcon } from './agenticbarmenu.js';
+import { PLACE, SPACES, besideBars, smallBars, placeNow, placedAt, isShut, shiftOf, peekSides, isDocked } from './agenticbarrules.js';
+import { DO, ACT, SMALL, SPACE, BAR, LIST, shelfHtml, dockHtml, spacesHtml, spacesAt, peekHtml } from './agenticbarhtml.js';
+import { openAdd, openSpaces, openLook, openSmall, openAlign, keepBeside, dockSmall, alignIcon } from './agenticbarmenu.js';
 import { wireBarDrag, keepBarIn, isSizingBar } from './agenticbardrag.js';
 
 /** @typedef {import('./agenticbarhtml.js').Chat} Chat */
@@ -28,7 +28,7 @@ import { wireBarDrag, keepBarIn, isSizingBar } from './agenticbardrag.js';
  * A chat with its parts round it: the workspace's width, its view, the feed's side columns, whether they show, and what a click on an item's row does.
  * @typedef {{ ws: Workspace, tab: Tab, width: number, chat: HTMLElement, left: HTMLElement, right: HTMLElement, room: boolean, context: Chat, open: ReadonlySet<string>, onRow: (e: MouseEvent) => void }} Shown
  */
-/** What's drawn for a chat, and the last markup of each part. @typedef {{ shelf: HTMLElement, top: HTMLElement, free: HTMLElement, align: HTMLElement, drawn: Map<HTMLElement, string> }} Parts */
+/** What's drawn for a chat, and the last markup of each part. @typedef {{ shelf: HTMLElement, title: HTMLElement, top: HTMLElement, free: HTMLElement, align: HTMLElement, drawn: Map<HTMLElement, string> }} Parts */
 
 /** The class of a workspace shown in Agentic, for the looks. */
 const AGENTIC = 'agentic';
@@ -39,6 +39,8 @@ const PICKS_PLACE = '.cv-picks-place';
 const FEED_WRAP = '.cv-feed-wrap';
 const COMPOSER = '.cv-composer';
 const SEND = '.cv-send';
+/** What the docked small bars stand before in the title bar (js/header.js). */
+const HEADER_BUTTONS = '.pane-actions';
 const ALIGN_TITLE = 'Where the message box is';
 
 /** @type {WeakMap<Tab, Parts>} */
@@ -81,7 +83,7 @@ function openPeek(id, from) {
   wirePlace(el);
   // It's outside the workspace, whose own listener has the terminals there.
   wireStripTabs(el);
-  openPopover(el, from, { side: from.closest('.ag-top') ? SIDE.below : SIDE.above, dynamic: true, onClose: () => { if (peek?.el === el) peek = null; } });
+  openPopover(el, from, { side: from.closest('.ag-top, .ag-title') ? SIDE.below : SIDE.above, dynamic: true, onClose: () => { if (peek?.el === el) peek = null; } });
   peek = { el, id };
   showFront(el);
 }
@@ -172,33 +174,39 @@ function itemsBox(side) {
 }
 
 /** What the bar can be dropped on. @param {Shown} at @param {Parts} parts */
-function areaOf({ chat, left, right, room }, { shelf }) {
+function areaOf({ tab, chat, left, right, room }, { shelf }) {
+  const title = tab.view?.header?.getBoundingClientRect();
   const composer = find(chat, COMPOSER).getBoundingClientRect(), over = shelf.getBoundingClientRect(), view = /** @type {HTMLElement} */ (chat.parentElement).getBoundingClientRect();
   const box = { left: composer.left, right: composer.right, top: Math.min(composer.top, over.height ? over.top : composer.top), bottom: composer.bottom };
-  return { view, box, chat: { left: composer.left, right: composer.right }, left: room ? itemsBox(left) : null, right: room ? itemsBox(right) : null, room };
+  // As wide as the chat's room: on hover it's narrower until the mouse is near (css/minimal.css).
+  return { view, box, title: title?.height ? { left: view.left, right: view.right, top: title.top, bottom: title.bottom } : null, chat: { left: composer.left, right: composer.right }, left: room ? itemsBox(left) : null, right: room ? itemsBox(right) : null, room };
 }
 
 /** @param {Shown} at */
 function build({ tab, chat, left, right }) {
   const doc = chat.ownerDocument, body = /** @type {TabView} */ (tab.view).body;
-  const [shelf, top, free] = ['ag-shelf', 'ag-top', 'ag-free'].map(className => Object.assign(doc.createElement('div'), { className }));
+  const [shelf, title, top, free] = ['ag-shelf', 'ag-title', 'ag-top', 'ag-free'].map(className => Object.assign(doc.createElement('div'), { className }));
   const align = Object.assign(doc.createElement('button'), { className: 'cv-tool-btn ag-align', title: ALIGN_TITLE });
   align.setAttribute('aria-label', ALIGN_TITLE);
   /** @type {Parts} */
-  const parts = { shelf, top, free, align, drawn: new Map() };
+  const parts = { shelf, title, top, free, align, drawn: new Map() };
   chat.insertBefore(shelf, find(chat, PICKS_PLACE));
   chat.insertBefore(top, find(chat, FEED_WRAP));
   body.append(free);
+  const header = tab.view?.header;
+  header?.insertBefore(title, header.querySelector(HEADER_BUTTONS));
   const send = find(chat, SEND);
   send.parentElement?.insertBefore(align, send);
   align.addEventListener('mousedown', e => e.preventDefault());
   align.addEventListener('click', () => openAlign(align));
-  for (const el of [shelf, top, free]) wirePlace(el);
+  for (const el of [shelf, title, top, free]) wirePlace(el);
   for (const side of [left, right]) wireWheel(side);
-  wireBarDrag([shelf, top, free, left, right], {
+  title.addEventListener('wheel', e => { if (!e.deltaX) title.scrollLeft += e.deltaY; }, { passive: true });
+  wireBarDrag([shelf, title, top, free, left, right], {
     isShown: () => shown?.tab === tab,
     area: () => areaOf(/** @type {Shown} */ (shown), parts),
     land: to => setAgenticBar(placedAt(agenticBar(), to)),
+    dock: (id, docked) => { closePeek(); dockSmall(id, docked); },
     sized: size => setAgenticBar(size),
   });
   // The feed's lines go on under the shelf, as under the prompt box.
@@ -242,11 +250,12 @@ export function drawAgenticBar(at) {
   if (isSizingBar()) return;
   const parts = built.get(tab) ?? build(at), bar = agenticBar(), place = placeNow(bar, at.room);
   const spaces = (/** @type {string} */ here) => (place === here ? spacesAt(bar, ws, here) : '');
-  const open = spaces(PLACE.bottom), small = isShut(bar);
+  const open = spaces(PLACE.bottom), small = isShut(bar), smalls = smallBars(bar, chatSides(), at.room);
   const news = [
     drawPart(parts, parts.top, spaces(PLACE.top)),
     drawPart(parts, parts.free, spaces(PLACE.free)),
-    drawPart(parts, parts.shelf, `${small ? '' : open}<div class="ag-smalls">${shelfHtml(smallBars(bar, chatSides(), at.room), at.context, small ? open : '')}</div>`),
+    drawPart(parts, parts.title, dockHtml(smalls.filter(id => isDocked(bar, id)), at.context)),
+    drawPart(parts, parts.shelf, `${small ? '' : open}<div class="ag-smalls">${shelfHtml(smalls.filter(id => !isDocked(bar, id)), at.context, small ? open : '')}</div>`),
   ];
   drawPart(parts, parts.align, alignIcon(bar.align));
   if (place === PLACE.free) keepBarIn(parts.free);
