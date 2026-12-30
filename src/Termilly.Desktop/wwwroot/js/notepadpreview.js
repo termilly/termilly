@@ -23,7 +23,7 @@ const VIEW_ATTR = 'data-md-view';
 
 /**
  * The view switch's buttons, 16px at a 1px line on the pixel grid: a frame with lines of text (Markdown), a frame
- * split down the middle (Split) and a frame with a grid (Source). Narrow, the switch shows these instead of its words.
+ * split down the middle (Split) and a frame with a grid (Source).
  */
 const VIEW_BUTTONS = Object.freeze([
   { view: MD_VIEW.rich, label: 'Markdown', title: 'Markdown: the page as it reads',
@@ -34,9 +34,9 @@ const VIEW_BUTTONS = Object.freeze([
     icon: '<svg viewBox="0 0 16 16"><rect x="1.5" y="2.5" width="13" height="11"/><path d="M6.5 4.5v7M9.5 4.5v7M4.5 6.5h7M4.5 9.5h7"/></svg>' },
 ]);
 
-/** The view switch, as mock-up A has it: words, icons when narrow (css/notepadmd.css). */
+/** The view switch: an icon for each view, named in its tooltip (css/notepadmd.css). */
 export const viewSwitchHtml = () => `<span class="seg np-views" role="group" aria-label="View">${VIEW_BUTTONS.map(b =>
-  `<button ${VIEW_ATTR}="${b.view}" title="${b.title}" aria-label="${b.label}">${b.icon}<span class="np-view-word">${b.label}</span></button>`).join('')}</span>`;
+  `<button ${VIEW_ATTR}="${b.view}" title="${b.title}" aria-label="${b.label}">${b.icon}</button>`).join('')}</span>`;
 
 /**
  * Where to scroll one side to so it's as far through as the other: by how far through each one is.
