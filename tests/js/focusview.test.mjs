@@ -14,7 +14,7 @@ const js = '../../src/Termilly.Desktop/wwwroot/js/';
 const { state, isInView, on, EVENTS } = await import(`${js}store.js`);
 const { startedFamilies, familyOf, shownInFocus, backFrom } = await import(`${js}focusviewrules.js`);
 const { WORKSPACE_VIEW, isFocusView } = await import(`${js}workspaceview.js`);
-const { setWorkspaceView, focusTab, setAsideTab, goBackTo, noteOutput, newTab } = await import(`${js}panes.js`);
+const { setWorkspaceView, focusTab, setAsideTab, goBackTo, noteOutput, newTab, setFront, takeAway } = await import(`${js}panes.js`);
 const { render } = await import(`${js}sidebar.js`);
 const { AGENT_STATE, AGENT_KIND } = await import(`${js}constants.js`);
 
@@ -116,6 +116,16 @@ test('one opened behind never takes the place of the terminal shown, which Tiles
   }
   setWorkspaceView(ws, WORKSPACE_VIEW.tiles);
   assert.equal(newTab({ profile: 'pwsh', wsId: WS, behind: true }).id, ws.focusId);
+});
+
+test('one opened behind leaves the keyboard where it is in a page in front', () => {
+  setWorkspaceView(ws, WORKSPACE_VIEW.focus);
+  let asked = 0;
+  const page = { focus: () => { asked += 1; }, leave() {} };
+  setFront(page);
+  newTab({ profile: 'pwsh', wsId: WS, behind: true });
+  takeAway(page);
+  assert.equal(asked, 0);
 });
 
 test('a hidden worker shows in Focus while the user is in it, and hides again after', async () => {

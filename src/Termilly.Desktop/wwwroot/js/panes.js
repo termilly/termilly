@@ -288,8 +288,11 @@ export function newTab({ profile = defaultProfile(), wsId = state.activeId, dir,
   const stays = behind && isFocusView(ws) && !!shownInFocus(tabsOf(ws).filter(t => t !== tab), ws.focusId);
   if (!stays) ws.focusId = tab.id;
   moveLayout(layerOf(ws), () => renderWorkspace(ws));
-  // Drawn anew, what's shown lost the keyboard.
-  if (ws.id === state.activeId) stays ? restoreFocus() : focusTab(tab);
+  if (ws.id === state.activeId) {
+    if (!stays) focusTab(tab);
+    // Drawn anew, the terminal shown lost the keyboard; a page or a tool over it still has it, in the field the user is in.
+    else if (!isCovered()) restoreFocus();
+  }
   emit(EVENTS.workspaces);
   persist();
   // Opened now, not brought back from the last session (the Remote section counts it as recently used).
