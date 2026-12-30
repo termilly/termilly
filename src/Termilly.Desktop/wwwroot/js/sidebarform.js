@@ -2,11 +2,14 @@
 // The sidebar's three forms: open, the icon rail, and a line at the window's edge, a third of its height. Pointing at the
 // line brings the rail out over the terminals (they keep their size); a click on it leaves the rail there.
 
-import { state, emit, persist, EVENTS } from './store.js';
+import { state, on, emit, persist, EVENTS } from './store.js';
 import { byId, find, targetOf, MOUSE_OVER, SIDEBAR_ID, SIDE_RAIL } from './dom.js';
 import { anyOpen } from './popups.js';
+import { isSidebarAway, keepSidebar } from './agenticaway.js';
 
 export const SIDEBAR_FORM = Object.freeze({ open: 'open', rail: 'rail', line: 'line' });
+/** The body's data-sidebar while Agentic has something else in its place (js/agenticaway.js). */
+const AWAY = 'away';
 /** The sidebar's class while the rail is out over the terminals. */
 const PEEK = 'peek';
 
@@ -31,7 +34,7 @@ export function sidebarForm() {
 /** Shows the form it's in. */
 export function applySidebarForm() {
   const form = sidebarForm(), { open } = state.sidebar;
-  document.body.dataset.sidebar = form;
+  document.body.dataset.sidebar = isSidebarAway() ? AWAY : form;
   for (const toggle of toggles) {
     toggle.setAttribute('aria-pressed', String(open));
     toggle.title = `${open ? 'Hide' : 'Show'} workspaces (Ctrl+Shift+B)`;
@@ -41,6 +44,14 @@ export function applySidebarForm() {
   lineToggle.innerHTML = icon;
   peek(false);
 }
+
+/** Whether it went away or came back since. */
+let wasAway = false;
+on(EVENTS.sidebar, () => {
+  if (wasAway === isSidebarAway()) return;
+  wasAway = isSidebarAway();
+  applySidebarForm();
+});
 
 /** @param {string} form one of SIDEBAR_FORM */
 export function setSidebarForm(form) {
@@ -54,8 +65,20 @@ export function setSidebarForm(form) {
 
 /** @param {boolean} open */
 export const setSidebarOpen = open => setSidebarForm(open ? SIDEBAR_FORM.open : SIDEBAR_FORM.rail);
-export const toggleSidebar = () => setSidebarOpen(!state.sidebar.open);
-export const minimizeSidebar = () => setSidebarForm(SIDEBAR_FORM.line);
+/** Open, whatever took its place. */
+export function showSidebar() {
+  keepSidebar(true);
+  if (!state.sidebar.open) setSidebarOpen(true);
+}
+/** In Agentic it goes away rather than to the rail (js/agenticaway.js). */
+export function toggleSidebar() {
+  if (isSidebarAway()) showSidebar();
+  else if (!state.sidebar.open || !keepSidebar(false)) setSidebarOpen(!state.sidebar.open);
+}
+export function minimizeSidebar() {
+  keepSidebar(true);
+  setSidebarForm(SIDEBAR_FORM.line);
+}
 
 /** @param {boolean} out */
 const peek = out => { sidebar.classList.toggle(PEEK, out && sidebarForm() === SIDEBAR_FORM.line); };

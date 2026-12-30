@@ -13,6 +13,7 @@ import { CHAT_SIDE, SIDE_ITEM, SIDE_ITEMS, SIDE_NAME, FORMS, PARTS, sideOf, form
 /** @typedef {import('./focussiderules.js').Side} Side */
 /** Whether an item has something to say in the chat the menu is over. @typedef {(id: string) => boolean} Shows */
 
+export const MAKE_SMALL = 'Make it a small bar';
 const SIDE_LABEL = Object.freeze({ [CHAT_SIDE.left]: 'Left', [CHAT_SIDE.right]: 'Right' });
 
 /** What an item shows: one of its looks, or for the Notepad one of its pages. @param {string} id @returns {MenuEntry[]} */
@@ -31,8 +32,10 @@ const partEntries = id => (PARTS[id] ?? []).map(([part, label]) => ({ label, che
 /** @param {string} label @param {string} icon @param {ChatSides | null} next @returns {MenuEntry} */
 const moveEntry = (label, icon, next) => ({ label, icon, disabled: !next, action: () => { if (next) setChatSides(next); } });
 
-/** An item's menu. @param {string} id @param {Shows} shows @returns {MenuEntry[]} */
-export function sideItemEntries(id, shows) {
+/** In Agentic, makes an item a small bar (js/agenticbarmenu.js). @typedef {(id: string) => void} MakeSmall */
+
+/** An item's menu. @param {string} id @param {Shows} shows @param {MakeSmall} [makeSmall] @returns {MenuEntry[]} */
+export function sideItemEntries(id, shows, makeSmall) {
   const sides = chatSides(), looks = lookEntries(id), parts = partEntries(id);
   const toRight = sideOf(sides, id) === CHAT_SIDE.left;
   return [
@@ -42,6 +45,7 @@ export function sideItemEntries(id, shows) {
     moveEntry('Move down', ICONS.chevronDown, withStep(sides, id, false, shows)),
     toRight ? moveEntry('Move to the right', ICONS.chevronRight, withPlaced(sides, id, CHAT_SIDE.right)) : moveEntry('Move to the left', ICONS.chevronLeft, withPlaced(sides, id, CHAT_SIDE.left)),
     SEPARATOR,
+    ...(makeSmall ? [{ label: MAKE_SMALL, action: () => makeSmall(id) }] : []),
     moveEntry('Hide', ICONS.setAside, withHidden(sides, id)),
   ];
 }
@@ -59,8 +63,8 @@ export function addEntries(side, shows) {
   ];
 }
 
-/** @param {string} id @param {Shows} shows @param {import('./popups.js').Anchor} at */
-export const openItemMenu = (id, shows, at) => void showMenu(sideItemEntries(id, shows), at);
+/** @param {string} id @param {Shows} shows @param {import('./popups.js').Anchor} at @param {MakeSmall} [makeSmall] */
+export const openItemMenu = (id, shows, at, makeSmall) => void showMenu(sideItemEntries(id, shows, makeSmall), at);
 
 /** Stays open while things are ticked. @param {Side} side @param {Shows} shows @param {import('./popups.js').Anchor} at */
 export const openAddMenu = (side, shows, at) => showStayingMenu(() => addEntries(side, shows), at);
