@@ -122,3 +122,10 @@ test('moved beside another chat, the room scrolls that one, from where it is', (
   turn();
   assert.deepEqual([first.asked.map(to => to.top), second.asked.map(to => to.top)], [[600], [1300]]);
 });
+
+test('a turn on past the end starts no glide: its end would never be told', () => {
+  const { feed, turn } = chat();
+  feed.scrollTop = 1500;
+  turn({ deltaY: NOTCH });
+  assert.deepEqual([feed.asked, feed.scrollTop, 'scrollend' in feed.heard], [[], 1500, false]);
+});

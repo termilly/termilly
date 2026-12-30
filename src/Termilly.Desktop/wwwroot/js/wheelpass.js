@@ -54,7 +54,8 @@ export function passWheel(overs, listNow) {
     const list = listNow(), from = glide?.list === list ? glide.top : list.scrollTop;
     const top = Math.max(0, Math.min(list.scrollHeight - list.clientHeight, from + by));
     // A list that follows its end is put back there by each new line until it's well away: no slow start from there.
-    if (Math.abs(by) < GLIDE_FROM_PX || leavesEnd(list, by)) {
+    // Where it is already there's no glide, nor an end of one to hear.
+    if (Math.abs(by) < GLIDE_FROM_PX || top === list.scrollTop || leavesEnd(list, by)) {
       glide = null;
       list.scrollTop = top;
       return;
