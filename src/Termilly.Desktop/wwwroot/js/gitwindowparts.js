@@ -82,7 +82,6 @@ layer.hidden = true;
 layer.innerHTML = `
   <div class="settings changes-win git-win" role="dialog" aria-modal="true" aria-labelledby="gw-word gw-repo">
     <div class="set-head">
-      <span class="title-icon gw-icon"></span>
       <div class="gw-names">
         <h2 id="gw-title" class="gw-title"><span class="gw-word" id="gw-word">${GIT_TITLE}</span>${menuButtonHtml('Git menu')}<span class="gw-repo" id="gw-repo"></span></h2>
         <span class="gw-branch"></span>
@@ -94,6 +93,7 @@ layer.innerHTML = `
       <button class="set-close" data-gw="${HEAD_BUTTON.close}" title="Close (Esc)">${ICONS.closeWindow}</button>
     </div>
     <div class="gw-tabbar"><span class="gw-tabs" role="tablist">${TABS.map(tabHtml).join('')}</span></div>
+    <div class="gw-place"></div>
     <div class="gw-merge-bar" hidden></div>
     <div class="cw-main">
       <div class="cw-side gw-side">
@@ -119,9 +119,6 @@ layer.innerHTML = `
 document.body.append(layer);
 
 const box = find(layer, '.git-win');
-// Its title bar starts with its toolbar button's icon, as the other windows of their own do.
-const iconEl = find(box, '.gw-icon');
-iconEl.innerHTML = /** @type {Element} */ (byId(GIT_BUTTON_ID).firstElementChild).outerHTML;
 
 /** The elements the window's parts draw into. */
 export const els = Object.freeze({
@@ -129,6 +126,7 @@ export const els = Object.freeze({
   repoEl: find(box, '.gw-repo'),
   previewEl: find(layer, '.gw-preview'),
   branchEl: find(layer, '.gw-branch'),
+  placeEl: find(layer, '.gw-place'),
   searchEl: field(layer, '.gw-search input'),
   filtersEl: find(layer, '.gw-filters'),
   listEl: find(layer, '.gw-list'),
@@ -174,20 +172,21 @@ wireDragOut(head, box, {
 });
 
 /**
- * A window's title bar starts with the tabs, and its menu and branch stand by its buttons: the repository's name is in the
- * branch's tooltip. On a workspace's page the bar names the page and drags it, and the tabs stand under it.
+ * The title bar starts with the tabs, in a window and on a workspace's page, and the repository's name is in the
+ * branch's tooltip. A window has its menu and branch by its buttons; a page has its menu's arrow there, and the worktree
+ * and its branch in the row under the tabs.
  * @param {boolean} onPage
  */
 export function placeTabs(onPage) {
   const part = (/** @type {string} */ selector) => find(box, selector);
   const tabs = part('.gw-tabbar'), spacer = part('.set-head > .spacer'), refresh = part('.gw-refresh'), names = part('.gw-names');
   find(names, MENU_BUTTON).innerHTML = onPage ? ICONS.caret : ICONS.more;
+  (onPage ? els.placeEl : names).append(els.branchEl);
   if (onPage) {
-    iconEl.after(names, spacer, els.actionsEl);
+    head.prepend(tabs, spacer, els.actionsEl, names);
     part('.set-close').before(refresh);
-    els.mergeBarEl.before(tabs);
   } else {
-    iconEl.after(tabs, spacer, refresh, names, els.actionsEl);
+    head.prepend(tabs, spacer, refresh, names, els.actionsEl);
   }
 }
 placeTabs(false);
