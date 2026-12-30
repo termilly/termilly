@@ -661,6 +661,8 @@ interface AgenticBar {
   width?: number;
   height?: number;
   items?: string[];
+  /** The small bars docked in the chat's title bar. */
+  titled: string[];
   off: string[];
   hidden: string[];
 }

@@ -10,6 +10,8 @@ export const PLACE = Object.freeze({ bottom: 'bottom', top: 'top', left: CHAT_SI
 export const LOOK = Object.freeze({ list: 'list', row: 'row', cards: 'cards', icons: 'icons' });
 /** Where the chat and its message box are. */
 export const ALIGN = Object.freeze({ left: 'left', center: 'center', right: 'right' });
+/** Where a small bar of an item is: over the message box, or docked in the chat's title bar. */
+export const DOCK = Object.freeze({ box: 'box', title: 'title' });
 /** The small bar of the workspaces, among the items'. */
 export const SPACES = 'spaces';
 export const SPACES_NAME = 'Workspaces';
@@ -38,6 +40,8 @@ const oneOf = (values, value, fallback) => Object.values(values).find(one => one
 const size = value => (typeof value === 'number' && Number.isFinite(value) ? value : undefined);
 /** @param {unknown} list @returns {string[]} */
 const texts = list => (Array.isArray(list) ? [...new Set(list.filter(one => typeof one === 'string'))] : []);
+/** @param {unknown} list @returns {string[]} */
+const itemsOf = list => texts(list).filter(id => SIDE_ITEMS.some(item => item === id));
 
 /** The bar as saved, whole: what's missing or unknown is as at first. @param {Partial<AgenticBar> | null | undefined} saved @returns {AgenticBar} */
 export function barFrom(saved) {
@@ -46,7 +50,7 @@ export function barFrom(saved) {
     place: oneOf(PLACE, s.place, PLACE.bottom), look: oneOf(LOOK, s.look, LOOK.row), align: oneOf(ALIGN, s.align, ALIGN.center),
     shut: s.shut !== false, gone: s.gone === true, under: s.under === true, sidebar: s.sidebar === true,
     x: size(s.x), y: size(s.y), width: size(s.width), height: size(s.height),
-    items: Array.isArray(s.items) ? texts(s.items).filter(id => SIDE_ITEMS.some(item => item === id)) : undefined, off: texts(s.off), hidden: texts(s.hidden),
+    items: Array.isArray(s.items) ? itemsOf(s.items) : undefined, titled: itemsOf(s.titled), off: texts(s.off), hidden: texts(s.hidden),
   };
 }
 
@@ -67,10 +71,20 @@ export const withItem = (bar, sides, id) => ({ ...bar, items: [...pickedItems(ba
 /** An item no longer a small bar, and with `off` not beside the chat in Agentic either. @param {AgenticBar} bar @param {ChatSides} sides @param {string} id @param {boolean} [off] @returns {AgenticBar} */
 export const withoutItem = (bar, sides, id, off = false) => ({ ...bar, items: pickedItems(bar, sides).filter(one => one !== id), off: [...bar.off.filter(one => one !== id), ...(off ? [id] : [])] });
 
-/** A small bar one earlier or later; null at the end. @param {AgenticBar} bar @param {ChatSides} sides @param {string} id @param {number} by @returns {AgenticBar | null} */
+/** Whether a small bar is docked in the chat's title bar. @param {AgenticBar} bar @param {string} id */
+export const isDocked = (bar, id) => bar.titled.includes(id);
+
+/** A small bar docked in the chat's title bar, or back over the message box. @param {AgenticBar} bar @param {ChatSides} sides @param {string} id @param {boolean} docked @returns {AgenticBar} */
+export function withDocked(bar, sides, id, docked) {
+  if (isDocked(bar, id) === docked) return bar;
+  const small = pickedItems(bar, sides).includes(id) ? bar : withItem(bar, sides, id);
+  return { ...small, titled: [...bar.titled.filter(one => one !== id), ...(docked ? [id] : [])] };
+}
+
+/** A small bar one earlier or later among those where it is; null at the end. @param {AgenticBar} bar @param {ChatSides} sides @param {string} id @param {number} by @returns {AgenticBar | null} */
 export function withItemMoved(bar, sides, id, by) {
-  const items = [...pickedItems(bar, sides)], at = items.indexOf(id), to = at + by;
-  if (at < 0 || to < 0 || to >= items.length) return null;
+  const items = [...pickedItems(bar, sides)], here = items.filter(one => isDocked(bar, one) === isDocked(bar, id)), at = items.indexOf(id), to = items.indexOf(here[here.indexOf(id) + by]);
+  if (at < 0 || to < 0) return null;
   [items[at], items[to]] = [items[to], items[at]];
   return { ...bar, items };
 }
@@ -119,6 +133,9 @@ export function landingAt({ x, y }, { view, box, chat, left, right, room }) {
   if (y < view.top + TOP_BAND_PX && x >= chat.left && x <= chat.right) return { place: PLACE.top };
   return { place: PLACE.free };
 }
+
+/** Where a small bar let go here goes; null leaves it where it was. @param {{ x: number, y: number }} pointer @param {{ title: Box | null, box: Box }} area */
+export const smallLandingAt = ({ x, y }, { title, box }) => (isOn(title, x, y) ? DOCK.title : isOn(box, x, y) ? DOCK.box : null);
 
 /**
  * How far the chat moves from the middle, in pixels: to the window's edge, or to what stands beside it there.

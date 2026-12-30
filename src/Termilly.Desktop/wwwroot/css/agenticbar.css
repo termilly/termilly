@@ -20,7 +20,7 @@ body[data-titlebar][data-sidebar="away"] .focus-view.agentic > .focus-body > .pa
 .focus-view.agentic .beside-add { display: none; }
 
 /* ---- Where the bars are ---- */
-:is(.ag-shelf, .ag-top, .ag-free, .ag-align) { display: none; }
+:is(.ag-shelf, .ag-title, .ag-top, .ag-free, .ag-align) { display: none; }
 .focus-view.agentic .compact-view > :is(.ag-shelf, .ag-top) { position: relative; z-index: 1; display: grid; flex: none; gap: 6px; justify-items: start; box-sizing: border-box; width: min(var(--focus-col, 820px), 100% - 28px); margin: 0 auto; padding-bottom: 8px; font-family: var(--ui-font); }
 .focus-view.agentic .compact-view > .ag-top { padding: 12px 0 0; }
 .focus-view.agentic .compact-view > .ag-top:empty { display: none; }
@@ -109,6 +109,14 @@ body.moving-agentic-bar { user-select: none; }
 .ag-add { opacity: 0; }
 :is(.ag-shelf:hover .ag-add, .ag-add:focus-visible, .ag-add.open) { opacity: 1; }
 @media (hover: none) { .ag-add { opacity: 1; } }
+
+/* Docked in the chat's title bar: one small dock before its buttons, on whole pixels as they are (css/panes.css). In a
+   narrow chat it's the first to give way, and scrolls: the name and the buttons keep their room. */
+.focus-view.agentic .pane.compact-on > .pane-header > .ag-title:not(:empty) { display: flex; flex: 0 1000 auto; align-items: center; box-sizing: border-box; min-width: 30px; height: 22px; overflow: auto hidden; scrollbar-width: none; margin: 0 0 1px auto; border: 1px solid var(--border); border-radius: 7px; background: linear-gradient(var(--raised), var(--raised)), var(--surface); }
+.focus-view.agentic .pane.compact-on > .pane-header > .ag-title:not(:empty) + .pane-actions { margin-left: 0; }
+.ag-title::-webkit-scrollbar { display: none; }
+.ag-title > .ag-small { flex: none; height: 20px; padding: 0 6px; border: 0; border-radius: 6px; background: none; }
+.ag-title > .ag-small:is(:hover, .open) { background: var(--hover); }
 
 /* What one opens. */
 .popover.ag-peek { box-sizing: border-box; width: 280px; max-width: calc(100vw - 16px); padding: 0; font-size: var(--body-size); }
