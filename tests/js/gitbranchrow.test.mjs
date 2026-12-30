@@ -1,5 +1,5 @@
 // @ts-check
-// Tests for the row under the Git page's tabs (js/gitworktrees.js, js/gitwindowparts.js): the worktree shown and its
+// Tests for the branch in the Git page's title bar (js/gitworktrees.js, js/gitwindowparts.js): the worktree shown and its
 // branch, each after its mark; the Git window says the same with the terminal's icon.
 // Run with: node --test tests/js/gitbranchrow.test.mjs
 import { test } from 'node:test';
