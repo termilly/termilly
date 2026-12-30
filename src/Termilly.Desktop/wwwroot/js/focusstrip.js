@@ -11,14 +11,17 @@ import { byId, targetOf, WORKSPACE_ID } from './dom.js';
 /** The terminal whose button in the strip an event is on. @param {Event} e */
 const stripTabOf = e => state.tabs.get(targetOf(e).closest(`[${FOCUS_TAB}]`)?.getAttribute(FOCUS_TAB) ?? '');
 
-const container = byId(WORKSPACE_ID);
-container.addEventListener('click', e => {
-  const tab = stripTabOf(e);
-  if (tab) focusTab(tab);
-});
-container.addEventListener('contextmenu', e => {
-  const tab = stripTabOf(e);
-  if (!tab) return;
-  e.preventDefault();
-  openTabMenu(tab, { x: e.clientX, y: e.clientY });
-});
+/** Lets the terminals listed in a place be gone to and have their menu. @param {HTMLElement} place */
+export function wireStripTabs(place) {
+  place.addEventListener('click', e => {
+    const tab = stripTabOf(e);
+    if (tab) focusTab(tab);
+  });
+  place.addEventListener('contextmenu', e => {
+    const tab = stripTabOf(e);
+    if (!tab) return;
+    e.preventDefault();
+    openTabMenu(tab, { x: e.clientX, y: e.clientY });
+  });
+}
+wireStripTabs(byId(WORKSPACE_ID));

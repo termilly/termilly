@@ -3,6 +3,7 @@
 // Run with: node --test tests/js/sidebargroups.test.mjs
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { closeMenus, menuShape, rightClick } from './domstub.mjs';
 
 const js = '../../src/Termilly.Desktop/wwwroot/js';
@@ -310,4 +311,26 @@ test('the icons of Recently closed Agents are grey, and no other group\'s', asyn
   const css = await readFile(new URL('../../src/Termilly.Desktop/wwwroot/css/sidebargroups.css', import.meta.url), 'utf8');
   const grey = [...css.matchAll(/^(.+) \{[^}]*grayscale\(1\)/gm)].map(m => m[1]);
   assert.deepEqual(grey, [':is(.sg-row, .closed-step)[data-group-closed] > .badge']);
+});
+
+test('a group\'s heading stays at the top while its rows go by, on the sidebar\'s own colour', async () => {
+  const css = (await readFile(new URL(`${js}/../css/sidebargroups.css`, import.meta.url), 'utf8')).replace(/\r/g, '');
+  const rule = css.match(/^:root:not\(\[data-see-through\], \[data-backdrop\]\) \.sg-top \{([^}]*)\}/m)?.[1] ?? '';
+  for (const part of ['position: sticky', 'top: 0', 'z-index: 1', 'background: var(--surface)']) assert.ok(rule.includes(part), part);
+  state.sidebar.groups = { shown: [GROUP.waiting], folded: [], hideEmpty: false };
+  assert.match(groupsHtml(), /<div class="sg-top"><button class="sg-head/);
+});
+
+test('folding a group from its heading at the top scrolls back by the rows that went under it, so the heading stays where it was clicked', () => {
+  const foldAt = (/** @type {number} */ firstRowTop) => {
+    state.sidebar.groups = { shown: [GROUP.waiting], folded: [], hideEmpty: false };
+    const section = { scrollTop: 200 };
+    const top = { getBoundingClientRect: () => ({ bottom: 326 }), nextElementSibling: { getBoundingClientRect: () => ({ top: firstRowTop }) } };
+    /** @type {Record<string, any>} */
+    const near = { '[data-group-fold]': { getAttribute: () => GROUP.waiting }, '.sg-top': top, '.side-groups': section };
+    onGroupClick(/** @type {any} */ ({ target: { closest: (/** @type {string} */ sel) => near[sel] ?? null } }));
+    return section.scrollTop;
+  };
+  assert.equal(foldAt(226), 100, 'its rows had gone 100px under it');
+  assert.equal(foldAt(326), 200, 'a heading in its own place leaves the scroll as it was');
 });

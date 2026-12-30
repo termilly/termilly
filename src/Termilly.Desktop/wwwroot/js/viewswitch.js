@@ -1,9 +1,12 @@
 // @ts-check
 // The switch between a workspace's views, Tiles, Focus and Agentic (js/workspaceview.js), first in the Workspaces bar.
+// While that's away (js/agenticaway.js), in the title bar, or in the window's corner while that hides itself too.
 
 import { on, activeWs, EVENTS } from './store.js';
 import { setWorkspaceView } from './panes.js';
-import { find, targetOf } from './dom.js';
+import { find, targetOf, TITLEBAR_ID } from './dom.js';
+import { isSidebarAway, corner } from './agenticaway.js';
+import { titleBarHides } from './toolbarstyle.js';
 import { smallPixelIconOfRows } from './pixelicon.js';
 import { WORKSPACE_VIEW, isFocusView, viewOf, viewsFor } from './workspaceview.js';
 
@@ -32,6 +35,8 @@ const buttonsHtml = ws => VIEWS.filter(v => viewsFor(ws).includes(v.id)).map(v =
 export const toggleWorkspaceView = () => setWorkspaceView(activeWs(), isFocusView(activeWs()) ? WORKSPACE_VIEW.tiles : WORKSPACE_VIEW.focus);
 
 const home = find(document, '#sidebar .side-actions');
+/** On macOS the window's lights stay first in the title bar. */
+const titleBarPart = find(document, `#${TITLEBAR_ID} .tb-left > .brand`);
 const el = document.createElement('span');
 el.className = 'view-switch';
 el.setAttribute('role', 'group');
@@ -49,8 +54,12 @@ function draw() {
   if (!ws) return el.remove();
   const html = buttonsHtml(ws);
   if (el.innerHTML !== html) el.innerHTML = html;
-  if (el.parentElement !== home) home.prepend(el);
+  if (!isSidebarAway()) {
+    if (el.parentElement !== home) home.prepend(el);
+  } else if (titleBarHides()) {
+    if (el.parentElement !== corner) corner.append(el);
+  } else if (el.nextElementSibling !== titleBarPart) titleBarPart.before(el);
 }
 
-on(EVENTS.workspaces, draw);
+for (const event of [EVENTS.workspaces, EVENTS.sidebar, EVENTS.settings]) on(event, draw);
 draw();

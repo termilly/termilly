@@ -235,6 +235,8 @@ export const state = {
   teamSizes: {},
   /** Where the user has what stands beside a chat in Focus (js/focussidelayout.js), by the choice in Settings it started from. @type {Record<string, ChatSides>} */
   chatSides: {},
+  /** The workspaces' bar and the small bars in Agentic (js/agenticbarstate.js). @type {Partial<AgenticBar>} */
+  agenticBar: {},
   /** The + menu's pinned rows, in the order pinned (js/newmenupins.js). @type {string[]} */
   newMenuPins: [],
   /** What's folded on each team run's page, by run (js/teamfolds.js). @type {Record<string, TeamFold>} */
@@ -1193,6 +1195,7 @@ function serialize() {
     teamSizes: state.teamSizes,
     teamFolds: state.teamFolds,
     chatSides: state.chatSides,
+    agenticBar: state.agenticBar,
     newMenuPins: state.newMenuPins,
     schedules: state.schedules,
     clips: state.clips,
@@ -1271,6 +1274,8 @@ function restorePanels(saved) {
   state.teamFolds = savedFolds(saved.teamFolds);
   // Checked as it's read (js/focussiderules.js).
   if (saved.chatSides && typeof saved.chatSides === 'object') state.chatSides = { ...saved.chatSides };
+  // Checked as it's read too (js/agenticbarrules.js).
+  if (saved.agenticBar && typeof saved.agenticBar === 'object') state.agenticBar = { ...saved.agenticBar };
   state.newMenuPins = Array.isArray(saved.newMenuPins) ? [...new Set(saved.newMenuPins.filter((/** @type {unknown} */ pin) => typeof pin === 'string'))] : [];
   const schedules = saved.schedules;
   if (Array.isArray(schedules?.list)) {

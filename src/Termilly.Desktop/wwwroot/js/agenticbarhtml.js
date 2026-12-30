@@ -1,0 +1,122 @@
+// @ts-check
+// The markup of the workspaces' bar and the small bars in Agentic (js/agenticbar.js, css/agenticbar.css).
+
+import { state, tabsOf, mostUrgentActivity, ACTIVITY } from './store.js';
+import { escapeHtml, cssColor, tabBadgeHtml, ICONS, BADGE_SIZE } from './ui.js';
+import { wsActivityHtml } from './sidebar.js';
+import { listActivityOf } from './listactivity.js';
+import { familyInFront } from './focusviewrules.js';
+import { SIDE_ITEM, SIDE_NAME } from './focussiderules.js';
+import { countsHtml } from './compactchanges.js';
+import { totalOf } from './focuschatrules.js';
+import { planCount } from './focussides.js';
+import { openTasks, waitingRows } from './focussidesmore.js';
+import { MAKE_SMALL } from './focussidesmenu.js';
+import { PLACE, LOOK, SPACES, SPACES_NAME, listed, isShut } from './agenticbarrules.js';
+
+/** @typedef {import('./focussiderows.js').SideContext} SideContext */
+/** @typedef {Omit<SideContext, 'form' | 'all'>} Chat */
+
+/** What a button here does: its act, and after a colon what it's about. */
+export const DO = 'data-ag-do';
+export const ACT = Object.freeze({ space: 'space', peek: 'peek', add: 'add', spaces: 'spaces', look: 'look', shut: 'shut', open: 'open', keep: 'keep' });
+/** A small bar: its item, or SPACES. */
+export const SMALL = 'data-ag-small';
+/** A workspace in the bar. */
+export const SPACE = 'data-ag-space';
+/** An edge that sizes the bar. */
+export const SIZE = 'data-ag-size';
+export const EDGE = Object.freeze({ low: 'low', wide: 'wide', corner: 'corner' });
+/** The bar itself, and what of it scrolls. */
+export const BAR = 'ag-bar';
+/** Its class while it has a size of its own. */
+export const SIZED = 'sized';
+export const LIST = 'ag-bar-list';
+
+const NOTHING = 'Nothing now';
+const NEEDS_DOT = '<i class="ag-dot needs" title="Needs you"></i>';
+
+/** @type {Readonly<Record<string, string>>} */
+const ICON = Object.freeze({
+  [SIDE_ITEM.contents]: ICONS.prompts, [SIDE_ITEM.plan]: ICONS.tick, [SIDE_ITEM.changes]: ICONS.diff, [SIDE_ITEM.sent]: ICONS.clip, [SIDE_ITEM.terminals]: ICONS.agents, [SIDE_ITEM.branch]: ICONS.git, [SIDE_ITEM.usage]: ICONS.info,
+  [SIDE_ITEM.waiting]: ICONS.bell, [SIDE_ITEM.todo]: ICONS.todo, [SIDE_ITEM.notepad]: ICONS.file, [SIDE_ITEM.snippets]: ICONS.snippet, [SIDE_ITEM.schedules]: ICONS.clock, [SIDE_ITEM.timeline]: ICONS.history,
+});
+
+/** @param {number} n */
+const some = n => (n ? String(n) : '');
+/** What a small bar says beside its icon; '' for nothing. @type {Readonly<Record<string, (c: Chat) => string>>} */
+const VALUE = Object.freeze({
+  [SIDE_ITEM.terminals]: c => some(c.family.filter(tab => tab.id !== c.tab.id).length),
+  [SIDE_ITEM.plan]: c => { const count = planCount({ ...c, form: '', all: false }); return count.endsWith(' 0') ? '' : count; },
+  [SIDE_ITEM.changes]: c => { const { files, ...counts } = totalOf(state.settings.changes.enabled ? c.tab.changes ?? [] : []); return files ? countsHtml(counts) : ''; },
+  [SIDE_ITEM.todo]: c => some(openTasks(c).length),
+  [SIDE_ITEM.waiting]: c => some(waitingRows(c).length),
+});
+
+const needs = (/** @type {Tab} */ tab) => listActivityOf(tab)?.kind === ACTIVITY.needs;
+
+/** @param {string} act @param {string} icon @param {string} title @param {string} [cls] */
+const tool = (act, icon, title, cls = '') => `<button class="ag-tool${cls}" ${DO}="${act}" title="${title}" aria-label="${title}">${icon}</button>`;
+
+/** @param {Workspace} ws */
+const nameHtml = ws => `<span class="ag-ws-icon" style="--ws-color:${cssColor(ws.color)}">${ICONS.workspaces}</span><span class="ag-ws-name">${escapeHtml(ws.name)}</span>`;
+
+/** What a workspace's chat does now, on its card. @param {Workspace} ws @param {Tab | undefined} chat */
+const doingOf = (ws, chat) => mostUrgentActivity(tabsOf(ws), listActivityOf)?.title || chat?.agent?.line || '';
+
+/** @param {Workspace} ws @param {string} look */
+function spaceHtml(ws, look) {
+  const front = ws.id === state.activeId, chat = familyInFront(tabsOf(ws), ws.focusId)?.tab;
+  const mark = wsActivityHtml(ws) || (tabsOf(ws).some(tab => tab.attention) ? '<span class="attn"></span>' : ''), badge = chat ? tabBadgeHtml(chat, BADGE_SIZE.tiny) : '';
+  const inside = look === LOOK.cards ? `<span class="ag-card-top">${nameHtml(ws)}${mark}${badge}</span><small>${escapeHtml(doingOf(ws, chat))}</small>` : nameHtml(ws) + mark + (look === LOOK.list ? badge : '');
+  return `<button class="ag-space${front ? ' front' : ''}" ${DO}="${ACT.space}:${escapeHtml(ws.id)}" ${SPACE}="${escapeHtml(ws.id)}" title="${escapeHtml(ws.name)}" aria-current="${front}">${inside}</button>`;
+}
+
+/** @param {string} place @param {boolean} peeking */
+function edgesHtml(place, peeking) {
+  const edges = peeking ? [] : place === PLACE.left || place === PLACE.right ? [EDGE.low] : Object.values(EDGE);
+  return edges.map(edge => `<i class="ag-size ${edge}" ${SIZE}="${edge}" title="Drag to resize, double-click to fit"></i>`).join('');
+}
+
+/** @param {AgenticBar} bar @param {string} place @param {boolean} peeking */
+function sizeStyle({ width, height, x, y }, place, peeking) {
+  if (peeking) return '';
+  const free = place === PLACE.free, across = free || place === PLACE.top || place === PLACE.bottom;
+  return [height && `height:${height}px`, across && width && `width:${width}px`, free && x !== undefined && y !== undefined && `left:${x}px;top:${y}px;right:auto;bottom:auto`].filter(Boolean).join(';');
+}
+
+/**
+ * The workspaces' bar, open where it is, or out of its small bar (peeking).
+ * @param {AgenticBar} bar @param {string} place @param {boolean} [peeking]
+ */
+export function spacesHtml(bar, place, peeking = false) {
+  const style = sizeStyle(bar, place, peeking);
+  const fold = place === PLACE.free ? '' : peeking ? tool(ACT.open, ICONS.pin, 'Keep it open') : tool(ACT.shut, place === PLACE.top ? ICONS.chevronUp : ICONS.chevronDown, MAKE_SMALL);
+  return `<div class="${BAR} look-${bar.look} at-${place}${bar.height && !peeking ? ` ${SIZED}` : ''}" role="navigation" aria-label="${SPACES_NAME}"${style ? ` style="${style}"` : ''}><div class="ag-grip"><i></i><b>${SPACES_NAME}</b></div>`
+    + `<div class="${LIST}">${listed(bar, state.workspaces, state.activeId).map(ws => spaceHtml(ws, bar.look)).join('')}</div>`
+    + `<div class="ag-tools">${tool(ACT.spaces, ICONS.plus, 'Pick workspaces')}${tool(ACT.look, ICONS.more, 'View and place')}${fold}</div>${edgesHtml(place, peeking)}</div>`;
+}
+
+/** @param {string} id @param {string} inside @param {string} name @param {string} [cls] */
+const smallHtml = (id, inside, name, cls = '') => `<button class="ag-small${cls}" ${DO}="${ACT.peek}:${id}" ${SMALL}="${id}" title="${name}" aria-label="${name}">${inside}</button>`;
+
+/** The small bar the workspaces collapse to: the one in front, and whether any needs the user. @param {AgenticBar} bar @param {Workspace} ws */
+export function smallSpacesHtml(bar, ws) {
+  const asked = listed(bar, state.workspaces, state.activeId).some(other => tabsOf(other).some(needs));
+  return smallHtml(SPACES, nameHtml(ws) + (asked ? NEEDS_DOT : wsActivityHtml(ws)), SPACES_NAME, ' ag-small-spaces');
+}
+
+/** @param {string} id @param {Chat} chat */
+function itemSmallHtml(id, chat) {
+  const value = VALUE[id]?.(chat) ?? '', asked = id === SIDE_ITEM.terminals && chat.family.some(tab => tab.id !== chat.tab.id && needs(tab));
+  return smallHtml(id, `${ICON[id]}${value ? `<small>${value}</small>` : ''}${asked ? NEEDS_DOT : ''}`, SIDE_NAME[id]);
+}
+
+/** The small bars over the message box: the workspaces' while it's there, the items', and + at the end. @param {string[]} items @param {Chat} chat @param {string} spaces */
+export const shelfHtml = (items, chat, spaces) => `${spaces}${items.map(id => itemSmallHtml(id, chat)).join('')}${tool(ACT.add, ICONS.plus, 'Add a small bar', items.length || spaces ? ' ag-add' : '')}`;
+
+/** What a small bar opens. @param {string} id @param {string} html what the item says now @param {boolean} room whether it can stand beside the chat; with nothing to say it wouldn't show there */
+export const peekHtml = (id, html, room) => `<div class="ag-peek-head"><b>${SIDE_NAME[id]}</b>${room && html ? tool(`${ACT.keep}:${id}`, ICONS.pin, 'Keep it open beside the chat') : ''}</div><div class="ag-peek-in">${html || `<p>${NOTHING}</p>`}</div>`;
+
+/** The workspaces' part of a place: open, or as its small bar. @param {AgenticBar} bar @param {Workspace} ws @param {string} place */
+export const spacesAt = (bar, ws, place) => (bar.gone ? '' : isShut(bar) ? smallSpacesHtml(bar, ws) : spacesHtml(bar, place));

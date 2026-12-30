@@ -22,8 +22,8 @@ function pick(workspaceLogo) {
   emit(EVENTS.settings);
 }
 
-test('the sidebar\'s logo, the rail\'s and the one over a form have the colours picked, as drawn to begin with', () => {
-  assert.equal(logos().length, 3);
+test('the sidebar\'s logo, the rail\'s, the one in the window\'s corner and the one over a form have the colours picked, as drawn to begin with', () => {
+  assert.equal(logos().length, 4);
   for (const colours of [undefined, ...Object.values(SETTING_VALUES.workspaceLogo).filter(v => typeof v === 'string')]) {
     pick(colours);
     for (const logo of logos()) assert.equal(logo.dataset.workspaceLogo, colours ?? 'original');
