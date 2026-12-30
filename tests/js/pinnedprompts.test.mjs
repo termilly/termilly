@@ -15,8 +15,9 @@ const { SETTING_VALUES, AGENT_KIND, AGENT_STATE, COMPACT_KIND, COMPACT_VERB } = 
 const { PAGE } = await import(`${js}protocol.js`);
 const { pinnedAt, pinOrder, stepOrder } = await import(`${js}pinnedpromptrules.js`);
 const { pinsHtml, pinAt, unpin, pinEntries, pinFromChat, stepsOf, liveBeside } = await import(`${js}pinnedprompts.js`);
-const { noteSent } = await import(`${js}sentprompts.js`);
-const { withSentPrompts } = await import(`${js}sentlines.js`);
+const { itemHtml } = await import(`${js}focussideitems.js`);
+const { noteSent, hasStarted } = await import(`${js}sentprompts.js`);
+const { withSentPrompts, wireSentPrompts } = await import(`${js}sentlines.js`);
 const { default: LAYOUT } = await import(`${js}settings/appearancelayout.js`);
 const { LAYOUT_TAB } = await import(`${js}themepickerlayout.js`);
 
@@ -29,6 +30,12 @@ const sentOf = (/** @type {string} */ id, at = 1) => ({ id, prompt: `Prompt <${i
 const ids = (/** @type {any[]} */ list) => list.map(s => s.id);
 const html = (/** @type {string} */ side = 'right', open = new Set()) => pinsHtml(chat, side, open, asks);
 const inChat = () => withSentPrompts(chat, [], [], asks, {}).map((/** @type {any} */ p) => p.html).join('');
+/** Folds one's card out, or back, as its chevron does. */
+const fold = (/** @type {any} */ sent) => {
+  const el = globalThis.document.createElement('div');
+  wireSentPrompts(chat, el, asks);
+  /** @type {any} */ (el).dispatch('click', { target: { closest: (/** @type {string} */ sel) => (sel === '[data-sent-fold]' ? { getAttribute: () => String(sent.at) } : null) } });
+};
 const tool = (/** @type {string} */ verb, /** @type {string} */ text, more = {}) => ({ key: text, kind: COMPACT_KIND.tool, verb, text, done: true, ...more });
 
 beforeEach(() => {
@@ -66,6 +73,8 @@ test('the chat’s pin puts it on the side used last, and takes it off', () => {
 });
 
 test('a pinned prompt leaves a line in the chat, and its card for where there is no room beside it', () => {
+  assert.ok(!inChat().includes('data-pin-toggle'));
+  fold(chat.sentPrompts[0]);
   assert.ok(inChat().includes('data-pin-toggle') && !inChat().includes('cv-sent-line'));
   pinAt(chat, chat.sentPrompts[0], 'left');
   const drawn = inChat();
@@ -74,6 +83,53 @@ test('a pinned prompt leaves a line in the chat, and its card for where there is
   const css = readFileSync(new URL('../../src/Termilly.Desktop/wwwroot/css/pinnedprompts.css', import.meta.url), 'utf8');
   assert.ok(css.includes('.focus-view.with-lists .cv-sent.pinned { display: none; }'));
   assert.ok(css.includes('.cv-sent-line, .cv-sent-pin { display: none; }'), 'nowhere else is anything different');
+});
+
+test('in the chat one is a line, the agent’s icon and its name as a link, that folds out to its card and back', () => {
+  chat.sentPrompts = [sentOf('a', 1)];
+  const line = inChat();
+  assert.match(line, /class="cv-sent folded working beside"[^>]*><[^]*<button class="link-btn cv-sent-name" data-sent-open[^>]*>Name a<\/button><button class="cv-sent-fold"[^>]*aria-expanded="false"/);
+  assert.ok(!line.includes('Prompt &lt;a&gt;'));
+  fold(chat.sentPrompts[0]);
+  assert.match(inChat(), /Prompt &lt;a&gt;[^]*agent\/a[^]*aria-expanded="true"/);
+  fold(chat.sentPrompts[0]);
+  assert.equal(inChat(), line);
+});
+
+test('one that needs the user shows its card, with no way to fold it', () => {
+  chat.sentPrompts = [sentOf('a', 1)];
+  child.agent.state = AGENT_STATE.needsInput;
+  assert.match(inChat(), /class="cv-sent needs"[^]*Prompt &lt;a&gt;/);
+  assert.ok(!inChat().includes('data-sent-fold'));
+});
+
+test('a line keeps its state in words where the terminals beside the chat don’t have it', () => {
+  chat.sentPrompts = [sentOf('a', 1), sentOf('gone', 2)];
+  assert.match(inChat(), /class="cv-sent folded closed"/);
+  const says = (/** @type {string} */ cls) => assert.match(inChat(), new RegExp(`class="cv-sent folded ${cls}"`));
+  child.wsId = 'other';
+  says('working');
+  Object.assign(child, { wsId: 'w', detached: { x: 0 } });
+  says('working');
+  delete child.detached;
+  says('working beside');
+  state.settings.interface.showActivity = false;
+  says('working');
+  state.settings.interface.showActivity = true;
+  child.agent.state = AGENT_STATE.done;
+  says('done beside');
+  chat.sentPrompts[0].merged = { commit: 'c', base: 'main', commits: 1 };
+  says('merged');
+});
+
+test('an agent on its way to its first prompt spins among the terminals', () => {
+  Object.assign(child, { interactive: null, agent: null });
+  const spins = () => itemHtml('terminals', { left: ['activity'], right: [], forms: {} }, { tab: chat, ws: state.workspaces[0], family: [chat, child], prompts: [], at: -1, parts: [], turn: () => [], redraw() {} }).includes('activity spin');
+  assert.equal(spins(), false);
+  noteSent(chat, child, { prompt: 'Go', agent: AGENT_KIND.claude });
+  assert.equal(spins(), true);
+  hasStarted(chat, child);
+  assert.equal(spins(), false);
 });
 
 test('the small card has the prompt, the name and the state', () => {

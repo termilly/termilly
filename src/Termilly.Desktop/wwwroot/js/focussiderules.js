@@ -90,6 +90,9 @@ export function sideOf(sides, id) {
 /** Whether something that folds is folded: a part of Activity to its heading. @param {ChatSides} sides @param {string} id */
 export const isFolded = (sides, id) => !!sides.folded?.includes(id);
 
+/** Whether every terminal of a chat's family is listed beside it, finished ones too. @param {ChatSides} sides */
+export const listsTerminals = sides => !!sideOf(sides, SIDE_ITEM.terminals) && !isFolded(sides, SIDE_ITEM.terminals) && formOf(sides, SIDE_ITEM.terminals) !== FORM.going;
+
 /** Something folded, or open again. @param {ChatSides} sides @param {string} id @returns {ChatSides} */
 export function withFolded(sides, id) {
   const { folded = [], ...rest } = sides;
