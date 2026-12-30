@@ -1623,6 +1623,8 @@ function wireSystemPanelDrag(header, panel) {
 
 /** What in a title bar is its own (pressed, it does what it does; never a drag). */
 const CONTROLS = 'button, input, select, textarea';
+/** What a press on a panel's title bar is for, not for dragging it: also what's only a button by its role (Git's branch). */
+const PRESSED = `${CONTROLS}, [role="button"]`;
 
 /**
  * The drag's picture: a rounded chip with the icon and name of what's dragged, put under the pointer where the drag
@@ -1939,10 +1941,10 @@ function followDrag(header, e, { begin, move, end }) {
  * @param {PanelDrag} drag
  */
 export function wireDragOut(header, panel, drag) {
-  header.addEventListener('pointerdown', e => { if (e.button === 0 && !targetOf(e).closest(CONTROLS)) takeFocus(panel); });
+  header.addEventListener('pointerdown', e => { if (e.button === 0 && !targetOf(e).closest(PRESSED)) takeFocus(panel); });
   if (systemDrag) return wireSystemPanelDrag(header, drag);
   header.addEventListener('pointerdown', e => {
-    if (e.button !== 0 || panel.ownerDocument !== document || targetOf(e).closest(CONTROLS) || drag.still?.()) return;
+    if (e.button !== 0 || panel.ownerDocument !== document || targetOf(e).closest(PRESSED) || drag.still?.()) return;
     e.preventDefault();
     trackPanelDrag(header, panel, drag, e);
   });

@@ -70,8 +70,8 @@ body .tool-over > .tool-pane.pane::after { content: none; }
    the page's buttons. On a narrow tile the tabs take more rows. */
 .tool-pane > .git-win > .set-head { gap: 2px; box-sizing: border-box; height: auto; min-height: var(--bar-height); padding: 0 var(--tool-side); border-bottom: 0; }
 .tool-pane > .git-win .gw-tabs button { height: var(--bar-height); }
-/* Too narrow for a tab beside the buttons: they go under the tabs. */
-@container git-window (max-width: 400px) {
+/* Too narrow for the tabs beside a branch with room for its name: it goes under them with the buttons. */
+@container git-window (max-width: 680px) {
   .tool-pane > .git-win > .set-head { flex-wrap: wrap; }
   .tool-pane > .git-win > .set-head > .gw-tabbar { flex-basis: 100%; }
 }
@@ -79,7 +79,7 @@ body .tool-over > .tool-pane.pane::after { content: none; }
 .tool-pane > .git-win > .set-head .menu-btn svg { width: 12px; height: 12px; }
 .tool-pane > .git-win > .set-head > .gw-actions > .btn.small { height: 24px; padding: 0 10px; font-size: var(--title-size); }
 /* It gives way before the tabs do, by so much that they never lose the pixel that would put one in a second row. */
-.tool-pane .set-head > .gw-branch { flex: 0 99999 auto; box-sizing: border-box; min-width: 60px; height: 26px; font-size: var(--title-size); }
+.tool-pane .set-head > .gw-branch { flex: 0 99999 auto; box-sizing: border-box; min-width: 60px; height: 26px; overflow: hidden; font-size: var(--title-size); }
 .tool-pane .set-head > .gw-branch:empty { display: none; }
 .tool-pane .gw-branch > .badge { display: none; }
 .tool-pane .gw-pick-name { overflow: hidden; color: var(--text-strong); text-overflow: ellipsis; }
