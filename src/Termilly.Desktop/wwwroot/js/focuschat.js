@@ -21,6 +21,7 @@ import { marksHtml, openBeside, PROMPT, PART, READING } from './focussides.js';
 import { clickMore } from './focussidesmore.js';
 import { sideHtml, itemHtml, ITEM, MENU, ADD } from './focussideitems.js';
 import { openItemMenu, openAddMenu } from './focussidesmenu.js';
+import { passWheel } from './wheelpass.js';
 import { wireSidesDrag, pressSide } from './focussidesdrag.js';
 import { chatSides } from './focussidelayout.js';
 import { CHAT_SIDE, SIDE_ITEM, FORM, sideOf, formOf } from './focussiderules.js';
@@ -131,6 +132,8 @@ function build(tab, chat) {
     list.addEventListener('keydown', e => { if (e.key === 'Escape') find(chat, INPUT).focus(); });
     body.append(list);
   }
+  // They lie over the feed's empty room, where the wheel is the feed's.
+  passWheel([left, right], beside.feed);
   wireSidesDrag({ left, right });
   beside.feed.addEventListener('scroll', () => followFeed(tab), { passive: true });
   watchFoot(chat);

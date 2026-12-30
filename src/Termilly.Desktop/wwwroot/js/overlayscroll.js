@@ -3,6 +3,8 @@
 // of its own beside the list: in the sidebar a Full row highlight then stopped short of the line once the list scrolled.
 // The look is css/scrollbars.css's; the thumb shows under the mouse and while the list scrolls (js/feedscroll.js).
 
+import { wheelPx } from './wheelpass.js';
+
 /** The list's class: its own scrollbar hidden (css/scrollbars.css). */
 export const OVERLAY_SCROLL = 'overlay-scroll';
 /** The drawn thumb's class. */
@@ -11,9 +13,6 @@ export const OVERLAY_THUMB = 'overlay-thumb';
 export const DRAGGING = 'dragging';
 /** The shortest thumb, so a long list's can still be grabbed. */
 export const MIN_THUMB_PX = 20;
-/** A wheel turned by lines (WheelEvent.DOM_DELTA_LINE) scrolls this far a line. */
-export const WHEEL_LINE_PX = 16;
-const DOM_DELTA_LINE = 1;
 
 /** @typedef {{ scrollTop: number, scrollHeight: number, clientHeight: number }} ScrollMetrics */
 /** @typedef {() => number} RoomAbove the height of the rows that stay put at the list's top: the scrollbar starts under them */
@@ -65,9 +64,7 @@ function wireDrag(thumb, list, above) {
     thumb.addEventListener('lostpointercapture', up, { once: true });
   });
   // The thumb sits beside the list, not in it: a wheel turned over it scrolls the list all the same.
-  thumb.addEventListener('wheel', e => {
-    list.scrollTop += e.deltaMode === DOM_DELTA_LINE ? e.deltaY * WHEEL_LINE_PX : e.deltaY;
-  }, { passive: true });
+  thumb.addEventListener('wheel', e => { list.scrollTop += wheelPx(e); }, { passive: true });
 }
 
 /**

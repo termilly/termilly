@@ -8,6 +8,7 @@ import { barSideOf, DOCK_SIDE, SIDE, TOOLS_LIST } from './dom.js';
 import { SETTING_VALUES } from './constants.js';
 import { hasMenuWindow, inMenuWindow, menusClosed, moveToMenuWindow, whenLeft } from './menuwindow.js';
 import { followsBar, hangAsTab, onBarMoved, unhangTab, watchMenuSize, WINDOW_EDGE } from './menutab.js';
+import { scrollsWithin } from './wheelpass.js';
 
 /**
  * Where a popover shows: next to an element, a rectangle, or a point.
@@ -181,25 +182,9 @@ function keepWheel(el) {
   if (wheelKept.has(el)) return;
   wheelKept.add(el);
   el.addEventListener('wheel', e => {
-    if (e.ctrlKey || !e.deltaY) return;
-    for (let n = /** @type {Element | null} */ (e.target); n && n !== el.parentElement; n = n.parentElement) {
-      if (canScroll(n, e.deltaY)) return;
-      if (n === el) break;
-    }
+    if (e.ctrlKey || !e.deltaY || scrollsWithin(/** @type {Element} */ (e.target), el, e.deltaY)) return;
     e.preventDefault();
   }, { passive: false });
-}
-
-/**
- * Whether `n` can scroll further the way the wheel goes.
- * @param {Element} n
- * @param {number} deltaY
- */
-function canScroll(n, deltaY) {
-  if (n.scrollHeight <= n.clientHeight) return false;
-  const { overflowY } = viewOf(n).getComputedStyle(n);
-  if (overflowY !== 'auto' && overflowY !== 'scroll') return false;
-  return deltaY < 0 ? n.scrollTop > 0 : n.scrollTop + n.clientHeight < n.scrollHeight - 1;
 }
 
 /**
