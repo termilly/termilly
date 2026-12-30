@@ -117,7 +117,8 @@ function setAsk(tab, wt, ask) {
  */
 export function answerWork(tab, work) {
   const wt = tab.worktree;
-  if (wt && isUnplaced(wt.ask)) setAsk(tab, wt, answeredAsk(wt.ask, work));
+  // One acknowledged keeps the work it was about: anything new on the branch since still gets a row of its own.
+  if (wt && isUnplaced(wt.ask)) setAsk(tab, wt, answeredAsk(wt.ask, wt.ask.open ? work : null));
 }
 
 /** Rows put away with Acknowledge: the cards still ask, and Waiting for you still lists them. @param {Set<string>} keys */

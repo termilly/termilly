@@ -823,8 +823,12 @@ async function act(tab, action, chat) {
   if (!wt || k.acting || reviewAct(tab, action, text => typerOf(tab)(text))) return;
   const doc = docOf(chat);
   if (action === CARD_DO.files || action === UNFOLD) {
-    if (action === UNFOLD) k.resting = false;
-    else k.filesOpen = !k.filesOpen;
+    if (action === UNFOLD) {
+      k.resting = false;
+      // It asks again: Waiting for you lists it.
+      return void changed(tab);
+    }
+    k.filesOpen = !k.filesOpen;
     return void redrawOf(tab)();
   }
   // Why the merge was refused, and what to do, stay on the card meanwhile.

@@ -95,9 +95,9 @@ const rowsOfTerminals = takes => () => {
   return [...here, ...there];
 };
 
-/** The done cards that wait, but for terminals already listed. @param {GroupRow[]} listed @returns {GroupRow[]} */
+/** The done cards that wait, but for one in the chat of a terminal that is listed for itself: its row leads there. @param {GroupRow[]} listed @returns {GroupRow[]} */
 function cardRows(listed) {
-  return waitingCards().filter(({ tab }) => !listed.some(row => row.id === tab.id)).map(({ tab, says }) => {
+  return waitingCards().filter(({ tab, chat }) => chat !== tab || !listed.some(row => row.id === tab.id)).map(({ tab, says }) => {
     const ws = wsById(tab.wsId);
     return { go: GO.tab, id: tab.id, more: `${CARD_ROW}="${escapeHtml(tab.id)}"`, icon: tabBadgeHtml(tab), name: shownName(tab), what: ws?.name ?? '',
       end: activityHtml({ kind: ACTIVITY.needs, title: says }, MINI_ACTIVITY), place: placeOfWorkspace(ws) };

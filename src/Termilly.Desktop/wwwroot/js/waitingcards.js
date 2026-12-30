@@ -11,10 +11,10 @@ import { flashPickedTab } from './arrived.js';
 
 const DONE_CARD = '.cv-done';
 
-/** The terminals whose cards wait. */
+/** The terminals whose cards wait, and the chat each card is in. */
 export const waitingCards = () => [...state.tabs.values()].flatMap(tab => {
   const says = unplacedWork(tab);
-  return says === null ? [] : [{ tab, says }];
+  return says === null ? [] : [{ tab, says, chat: chatOf(tab) }];
 });
 
 /**
