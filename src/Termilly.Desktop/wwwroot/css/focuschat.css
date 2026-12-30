@@ -168,6 +168,6 @@ body .focus-view.on-page > .focus-body > .pane.compact-on:not([data-activity="ne
 body[data-titlebar][data-sidebar="away"] .focus-view.strip-over { --strip-from: max(350px, calc(var(--focus-side) + var(--focus-shift, 0px))); --title-from: 108px; }
 .focus-view.strip-over.on-page > .focus-strip { padding-left: var(--strip-from); }
 .focus-view.strip-over > .focus-body > .pane > .pane-header > .pane-title { max-width: calc(var(--strip-from) - var(--title-from) - 30px); }
-.focus-view.strip-over .ag-top:not(:empty) { margin-top: calc(-1 * var(--focus-strip)); }
+.focus-view.agentic.strip-over .compact-view > .ag-top:not(:empty) { margin-top: calc(-1 * var(--focus-strip)); }
 .focus-view.strip-over > .focus-strip:not([hidden]) + .focus-body .ag-top:not(:empty) + .cv-feed-wrap { margin-top: 0; }
 .focus-view.agentic.strip-over .pane.compact-on .compact-view:not(.drawer) ~ .ag-free { top: calc(-1 * var(--focus-strip)); }
