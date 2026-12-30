@@ -60,12 +60,13 @@ function drawPart({ drawn }, el, html) {
 
 // ---- Out of a small bar ----
 
+/** What an item says out of its small bar, '' for nothing. @param {Shown} at @param {string} id */
+const itemSays = (at, id) => itemHtml(id, peekSides(chatSides(), id), at.context, at.open);
+
 /** What the open one says now. @param {Shown} at @param {string} id */
 function peekedHtml(at, id) {
   if (id === SPACES) return spacesHtml(agenticBar(), PLACE.bottom, true);
-  const says = (/** @type {ChatSides} */ sides) => itemHtml(id, sides, at.context, at.open), html = says(peekSides(chatSides(), id));
-  // Beside the chat it shows as picked there, which may be nothing now.
-  return peekHtml(id, html, at.room && !!says(chatSides()));
+  return peekHtml(id, itemSays(at, id), at.room);
 }
 
 const closePeek = () => { if (peek) closePopover(peek.el); };
@@ -134,7 +135,7 @@ export function menuAgenticBar(e) {
   e.preventDefault();
   e.stopPropagation();
   if (ws) openWorkspaceMenu(ws, at);
-  else if (small) openSmall(small, !!shown?.room, at);
+  else if (small) openSmall(small, !!shown?.room, small === SPACES || !!shown && !!itemSays(shown, small), at);
   else openLook(!!shown?.room, at);
   return true;
 }

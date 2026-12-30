@@ -19,6 +19,20 @@ body[data-titlebar][data-sidebar="away"] .focus-view.agentic > .focus-body > .pa
 /* The + over the message box adds items there. */
 .focus-view.agentic .beside-add { display: none; }
 
+/* ---- The items beside the chat ---- */
+/* As wide as the room there lets them. */
+.focus-view.agentic { --ag-side: calc(50% - var(--focus-col, 820px) / 2 - 40px); }
+.focus-view.agentic .focus-beside.left { --beside-width: clamp(200px, var(--ag-side) + var(--focus-shift, 0px), 264px); }
+.focus-view.agentic .focus-beside.right { --beside-width: clamp(200px, var(--ag-side) - var(--focus-shift, 0px), 264px); }
+/* One card round a side's items, which follow each other. */
+.focus-view.agentic .focus-beside > .beside-item { box-sizing: border-box; padding: 2px 5px 6px; border: solid var(--border); border-width: 0 1px; background: linear-gradient(var(--raised), var(--raised)), var(--surface); }
+.focus-view.agentic .focus-beside > .beside-item + .beside-item { margin-top: 0; }
+.focus-view.agentic .focus-beside > .beside-item:not(.beside-item + .beside-item) { padding-top: 6px; border-top-width: 1px; border-top-left-radius: 12px; border-top-right-radius: 12px; }
+.focus-view.agentic .focus-beside > .beside-item:not(:has(+ .beside-item)) { border-bottom-width: 1px; border-bottom-right-radius: 12px; border-bottom-left-radius: 12px; }
+.focus-view.agentic .beside-item .beside-handle { padding-left: 8px; color: var(--muted); font-size: var(--detail-size); font-weight: var(--weight-text); letter-spacing: normal; text-transform: none; }
+.focus-view.agentic .beside-count { display: inline; margin-left: 3px; }
+.focus-view.agentic .beside-item[data-beside-item="terminals"] .beside-row { color: var(--text); }
+
 /* ---- Where the bars are ---- */
 :is(.ag-shelf, .ag-title, .ag-top, .ag-free, .ag-align) { display: none; }
 .focus-view.agentic .compact-view > :is(.ag-shelf, .ag-top) { position: relative; z-index: 1; display: grid; flex: none; gap: 6px; justify-items: start; box-sizing: border-box; width: min(var(--focus-col, 820px), 100% - 28px); margin: 0 auto; padding-bottom: 8px; font-family: var(--ui-font); }

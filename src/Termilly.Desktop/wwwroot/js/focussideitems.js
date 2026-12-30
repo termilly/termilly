@@ -4,7 +4,7 @@
 
 import { escapeHtml, ICONS } from './ui.js';
 import { SIDE_ITEM, SIDE_NAME, formOf, offOf } from './focussiderules.js';
-import { contentsHtml, planHtml, planCount, changesHtml, terminalsHtml, branchHtml } from './focussides.js';
+import { contentsHtml, planHtml, planCount, changesHtml, terminalsHtml, terminalsCount, branchHtml } from './focussides.js';
 import { attachmentsHtml } from './focusattachments.js';
 import { timeLineBesideHtml } from './focustimeline.js';
 import { usageHtml, waitingHtml, todoHtml, notepadHtml, snippetsHtml, schedulesHtml } from './focussidesmore.js';
@@ -32,9 +32,16 @@ const DRAWN = Object.freeze({
  */
 export const itemHtml = (id, sides, chat, open) => DRAWN[id]({ ...chat, form: formOf(sides, id), off: offOf(sides, id), page: sides.page, all: !!open?.has(id), open });
 
-/** @param {string} id @param {string} html @param {Omit<SideContext, 'form' | 'all'>} chat */
-function sectionHtml(id, html, chat) {
-  const count = id === SIDE_ITEM.plan ? ` ${planCount({ ...chat, form: '', all: false })}` : '', hint = `${SIDE_NAME[id]}: move or hide`;
+/** What a heading counts: the plan's steps, and in Agentic its terminals (css/agenticbar.css). @param {string} id @param {Omit<SideContext, 'form' | 'all'>} chat @param {string} form */
+function headCount(id, chat, form) {
+  const c = { ...chat, form, all: false };
+  if (id === SIDE_ITEM.plan) return ` ${planCount(c)}`;
+  return id === SIDE_ITEM.terminals ? `<span class="beside-count"> ${terminalsCount(c)}</span>` : '';
+}
+
+/** @param {string} id @param {string} html @param {Omit<SideContext, 'form' | 'all'>} chat @param {string} form */
+function sectionHtml(id, html, chat, form) {
+  const count = headCount(id, chat, form), hint = `${SIDE_NAME[id]}: move or hide`;
   return `<section class="beside-item" ${ITEM}="${id}"><div class="beside-head"><p class="ew-cap ${HANDLE}" draggable="true">${SIDE_NAME[id]}${count}</p>`
     + `<button class="beside-more" ${MENU}="${id}" title="${escapeHtml(hint)}" aria-label="${escapeHtml(hint)}">${ICONS.more}</button></div><div class="beside-in">${html}</div></section>`;
 }
@@ -47,5 +54,5 @@ function sectionHtml(id, html, chat) {
  */
 export function sideHtml(side, sides, chat, open) {
   const items = sides[side].map(id => ({ id, html: itemHtml(id, sides, chat, open) })).filter(({ html }) => html);
-  return `${items.map(({ id, html }) => sectionHtml(id, html, chat)).join('')}<button class="beside-add" ${ADD}="${side}">${ICONS.plus}<span>Add</span></button>`;
+  return `${items.map(({ id, html }) => sectionHtml(id, html, chat, formOf(sides, id))).join('')}<button class="beside-add" ${ADD}="${side}">${ICONS.plus}<span>Add</span></button>`;
 }

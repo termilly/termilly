@@ -89,12 +89,16 @@ function terminalHtml(tab, activity) {
     + `${tabBadgeHtml(tab)}${nameHtml(tabTitle(tab))}${draftMarkHtml(tab)}${tab.attention ? '<span class="attn"></span>' : ''}${activityHtml(activity)}</button>`;
 }
 
-/**
- * The chat's family: all of it, or only what still runs or needs the user. What a started one lists says who started whom.
- * @param {SideContext} c
- */
-export function terminalsHtml({ tab, family, form }) {
-  if (form === FORM.going) return family.filter(other => other.id !== tab.id && isGoing(other)).map(other => terminalHtml(other, listActivityOf(other))).join('');
+/** The chat's family but itself: all of it, or only what still runs or needs the user. @param {SideContext} c */
+const terminalsShown = ({ tab, family, form }) => family.filter(other => other.id !== tab.id && (form !== FORM.going || isGoing(other)));
+
+/** How many terminals are listed, for the heading in Agentic. @param {SideContext} c */
+export const terminalsCount = c => terminalsShown(c).length;
+
+/** The terminals as rows. What a started one lists says who started whom. @param {SideContext} c */
+export function terminalsHtml(c) {
+  const { tab, family, form } = c;
+  if (form === FORM.going) return terminalsShown(c).map(other => terminalHtml(other, listActivityOf(other))).join('');
   const lists = familyLists(family, tab.id);
   return lists.map(({ heading, tabs }) => (lists.length > 1 || tabs[0]?.id === family[0].id ? `<p class="beside-sub">${heading}</p>` : '')
     + tabs.map(other => terminalHtml(other, activityOf(other))).join('')).join('');

@@ -235,3 +235,11 @@ test('a dragged item lands before the one whose upper half the mouse is on, else
   const items = [at(0), at(60)];
   assert.deepEqual([10, 30, 90].map(y => items.indexOf(landsBefore(items, y))), [0, 1, -1]);
 });
+
+test('the terminals’ heading counts the rows under it, for Agentic', () => {
+  const at = (/** @type {string} */ state) => ({ ...tab, id: state, name: state, agent: { ...tab.agent, state } });
+  const family = [tab, at(AGENT_STATE.working), at(AGENT_STATE.idle)];
+  const headed = (/** @type {string} */ form) => sideHtml('right', withForm(withPlaced(chatSides(), 'terminals', 'right'), 'terminals', form), chat({ family }), new Set());
+  assert.match(headed('all'), /<span class="beside-count"> 2<\/span>/);
+  assert.match(headed('going'), /<span class="beside-count"> 1<\/span>/);
+});
