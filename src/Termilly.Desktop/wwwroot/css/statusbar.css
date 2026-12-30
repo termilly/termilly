@@ -157,6 +157,14 @@ button.sb-item:hover, button.sb-item.open { background: var(--hover); color: var
 /* The feed and its Scroll to end button (js/scrolltoend.js), which stays put while the feed is drawn anew. */
 .cv-feed-wrap { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .cv-feed { --cv-side: 14px; flex: 1; min-height: 0; margin-bottom: 4px; overflow: auto; padding: 10px var(--cv-side) 6px; color: var(--text); font-size: 1em; line-height: 1.65; -webkit-user-select: text; user-select: text; }
+/* Its lines fade out at the top while there are more above (js/feedfade.js), the scroll bar doesn't. Drawn over them in the
+   chat's own colour, which costs nothing to scroll and keeps the text sharp; where a picture or the desktop shows through
+   the chat there's no such colour, so there the lines themselves fade. */
+.cv-feed-wrap { --cv-fade: 20px; }
+.cv-feed-wrap::before { content: ""; position: absolute; inset: 0 var(--scroll-width) auto 0; z-index: 2; height: var(--cv-fade); background: linear-gradient(var(--surface), transparent); opacity: 0; pointer-events: none; transition: opacity 0.12s; }
+.cv-feed-wrap.lines-above::before { opacity: 1; }
+:root[data-clear-terminals] .cv-feed-wrap::before { content: none; }
+:root[data-clear-terminals] .cv-feed-wrap.lines-above > .cv-feed { mask: linear-gradient(#000 0 0) right / var(--scroll-width) 100% no-repeat, linear-gradient(transparent, #000 var(--cv-fade)); }
 .cv-empty { margin-top: 18px; color: var(--faint); text-align: center; }
 .cv-prompt { margin: 12px 0 10px; padding: 7px 10px; border-left: 2px solid var(--accent); border-radius: 0 6px 6px 0; background: var(--accent-fill); color: var(--text-strong); white-space: pre-wrap; overflow-wrap: anywhere; }
 .cv-prompt:first-child { margin-top: 2px; }

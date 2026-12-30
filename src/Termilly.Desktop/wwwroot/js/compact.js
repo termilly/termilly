@@ -8,6 +8,7 @@
 import { ownPrompts } from './chatprompts.js';
 import { HOST } from './protocol.js';
 import { wireFeedScrollToEnd } from './scrolltoend.js';
+import { wireFeedFade } from './feedfade.js';
 import { onHost } from './host.js';
 import { state, on, emit, wsById, persist, agentChanged, handoverProgress, EVENTS } from './store.js';
 import { AGENT_STATE, AGENT_KIND, COMPACT_KIND, COMPACT_LIMIT, COMPACT_VERB, CLAUDE_TOOL, HOOK_EVENT, SETTING_VALUES } from './constants.js';
@@ -765,6 +766,7 @@ function build(tab) {
   wireClickToBox(el, () => !!compactOf(tab).drawer);
   wireViewMenu(el, view.body, input, () => selectFeed(find(el, FEED)), target => linkedFile(tab, target));
   wireFeedScrollToEnd(find(el, FEED), find(el, FEED_WRAP));
+  wireFeedFade(find(el, FEED), find(el, FEED_WRAP));
   // The terminal underneath still takes the focus when its pane is clicked or focused (panes.js): the prompt box
   // takes it instead while the view shows.
   view.body.addEventListener('focusin', e => {
