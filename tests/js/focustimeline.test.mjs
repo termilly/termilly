@@ -131,6 +131,18 @@ test('every event with a line from start to stop', () => {
   assert.deepEqual(rows, [['work', 'cap'], ['work', 'cap'], ['work', 'cap'], ['work', 'cap'], ['work', 'cap']]);
 });
 
+test('an agent whose terminal is closed is greyed and says so in each look; the others are as before', () => {
+  for (const form of ['jobs', 'lines', 'scale']) {
+    setChatSides(withForm(chatSides(), 'timeline', form));
+    const rows = says().split('<button').slice(1), closed = rows.filter((/** @type {string} */ row) => row.includes('tl-closed'));
+    assert.ok(closed.length > 0 && closed.every((/** @type {string} */ row) => row.includes('Claude')), form);
+    const saying = rows.filter((/** @type {string} */ row) => /<small>Closed\b/.test(row));
+    assert.deepEqual(saying, closed.slice(0, 1), form);
+  }
+  setChatSides(withPart(withForm(chatSides(), 'timeline', 'jobs'), 'timeline', 'times'));
+  assert.match(says(), /<small>Closed<\/small>/, 'without the times too');
+});
+
 test('a new round after a rest has a row, so the rest is not drawn as work', () => {
   ws.news = [news('gone', 'start', 90), news('gone', 'done', 80), news('gone', 'again', 20), news('gone', 'done', 15)];
   setChatSides(withForm(chatSides(), 'timeline', 'lines'));
@@ -156,7 +168,7 @@ test('a prompt sent meanwhile has a row with its own words', () => {
 test('drawn to scale, each is a block that goes to its terminal', () => {
   setChatSides(withForm(chatSides(), 'timeline', 'scale'));
   const html = says();
-  assert.deepEqual([...html.matchAll(/class="tl-block (\w+)" data-beside-news="([^"]*)"[^>]*?(disabled)?>/g)].map(m => [m[1], m[2]]), [['working', 'Fix &lt;it&gt;'], ['done', 'chat'], ['closed', 'gone']]);
+  assert.deepEqual([...html.matchAll(/class="tl-block ([\w -]+)" data-beside-news="([^"]*)"[^>]*?(disabled)?>/g)].map(m => [m[1], m[2]]), [['working', 'Fix &lt;it&gt;'], ['done', 'chat'], ['closed tl-closed', 'gone']]);
   assert.match(html, /40m with nothing/);
 });
 
