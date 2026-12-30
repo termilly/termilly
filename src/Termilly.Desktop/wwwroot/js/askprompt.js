@@ -8,7 +8,8 @@
 // command shows as drawn, the lines that may be broken marked, and isn't read out as steps.
 // Codex's prompts and anything else show as their lines, tidied. Pure: a menu in, a prompt out.
 
-import { previewNotes, dedent, BLOCK_COUNTDOWN } from './compactcard.js';
+import { previewNotes, dedent } from './compactcard.js';
+import { BLOCK_COUNTDOWN } from './askcountdown.js';
 import { SHELL } from './asksteps.js';
 
 /**
