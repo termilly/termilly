@@ -155,9 +155,9 @@ const LANES = Object.freeze({ most: 4, step: 8, first: 4, height: 26, cap: 3 });
 
 /** @typedef {{ job: Job, one: News, after: string | null, before: string | null, first: boolean, last: boolean }} Event before: what its terminal did until then; first, last: of its job */
 
-/** Every event that shows, newest first. @param {Job[]} jobs @returns {Event[]} */
-const eventsOf = jobs => jobs.flatMap(job => {
-  const marks = marksShown(job, ({ one, again }) => again || (one.kind !== NEWS.again && (job.own || one.kind !== NEWS.prompt)));
+/** Every event that shows, newest first. @param {Line} line @param {Job[]} jobs @returns {Event[]} */
+const eventsOf = (line, jobs) => jobs.flatMap(job => {
+  const marks = marksShown(job, ({ one, again }) => again || (one.kind !== NEWS.again && (job.own || one.kind !== NEWS.prompt || line.contents.places.has(one))));
   return marks.map(({ one, after }, i) => ({ job, one, after, before: marks[i - 1]?.after ?? null, first: i === 0, last: i === marks.length - 1 }));
 }).reverse().sort((a, b) => b.one.at - a.one.at);
 
@@ -193,7 +193,7 @@ function linesOf(events) {
 
 /** @param {Line} line @param {Job[]} jobs */
 function linesHtml(line, jobs) {
-  const events = eventsOf(jobs), lines = linesOf(events), named = new Set();
+  const events = eventsOf(line, jobs), lines = linesOf(events), named = new Set();
   return limitedHtml(SIDE_ITEM.timeline, events.map((e, i) => ({ e, i })), ({ e, i }) => {
     const { job, one, last } = e, prompt = job.own && one.kind === NEWS.prompt;
     // An agent's name is on its newest row, a prompt is its own.
@@ -222,7 +222,7 @@ function blockHtml(line, { job, column, columns, waits, from, to, ...span }) {
   // Its prompt: the agent may have written it down a moment after it began.
   const width = WHOLE / columns, one = job.marks.find(m => m.one.kind === NEWS.prompt && m.one.at >= from && m.one.at <= to)?.one ?? { ...job.marks[0].one, at: from };
   const waited = waits.map(w => `<i class="tl-wait" style="${place({ ...w, top: w.top - span.top })}"></i>`).join('');
-  return `<button class="tl-block ${job.stands}${job.known && job.ended ? '' : ' lost'}${readingClass(line, one)}" ${goes(line, one)} title="${escapeHtml(hintOf(line, job))}" style="${place({ ...span, height: span.height - 2 })};left:${column * width}%;width:calc(${width}% - 2px)">`
+  return `<button class="tl-block ${job.stands}${job.known && job.ended ? '' : ' lost'}${job.marks.some(m => m.one.at >= from && m.one.at <= to && isReading(line, m.one)) ? ` ${READING}` : ''}" ${goes(line, one)} title="${escapeHtml(hintOf(line, job))}" style="${place({ ...span, height: span.height - 2 })};left:${column * width}%;width:calc(${width}% - 2px)">`
     + `${waited}${activityIcon(activityOf(job, job.stands))}${nameHtml(nameOfJob(line, job))}${agentHtml(line, job)}<small>${escapeHtml(tookOf(line, job))}</small></button>`;
 }
 

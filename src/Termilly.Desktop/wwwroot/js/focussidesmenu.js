@@ -7,7 +7,7 @@ import { SEPARATOR, showMenu, showStayingMenu } from './popups.js';
 import { notepadPages } from './notepad.js';
 import { pageShown } from './focussidesmore.js';
 import { chatSides, setChatSides, resetChatSides, sidesChanged } from './focussidelayout.js';
-import { CHAT_SIDE, SIDE_ITEM, SIDE_ITEMS, SIDE_NAME, ACTIVITY_PARTS, FORMS, PARTS, isPartOn, sideOf, formOf, offOf, withHidden, withPlaced, withForm, withPart, withStep } from './focussiderules.js';
+import { CHAT_SIDE, SIDE_ITEM, SIDE_ITEMS, SIDE_NAME, ACTIVITY_PARTS, FORM, FORMS, PARTS, isPartOn, sideOf, formOf, offOf, withHidden, withPlaced, withForm, withPart, withStep } from './focussiderules.js';
 
 /** @typedef {import('./popups.js').MenuEntry} MenuEntry */
 /** @typedef {import('./focussiderules.js').Side} Side */
@@ -31,7 +31,7 @@ function lookEntries(id) {
 const isOnlyPart = part => ACTIVITY_PARTS.every(id => isPartOn(chatSides(), id) === (id === part));
 
 /** What an item can leave out, with a tick on what it shows. @param {string} id @returns {MenuEntry[]} */
-export const partEntries = id => (PARTS[id] ?? []).map(([part, label]) => ({ label, checked: !offOf(chatSides(), id).includes(part), disabled: id === SIDE_ITEM.activity && isOnlyPart(part), action: () => setChatSides(withPart(chatSides(), id, part)) }));
+export const partEntries = id => (PARTS[id] ?? []).map(([part, label]) => ({ label, checked: !offOf(chatSides(), id).includes(part), disabled: id === SIDE_ITEM.activity ? isOnlyPart(part) : formOf(chatSides(), id) === FORM.marks, action: () => setChatSides(withPart(chatSides(), id, part)) }));
 
 /** The menu of a part of Activity: how it shows, and Hide. @param {string} id @returns {MenuEntry[]} */
 function sectionEntries(id) {

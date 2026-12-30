@@ -32,11 +32,19 @@ export function withPrompts(news, chat, prompts) {
   const first = prompts.find(({ line }) => line.at != null)?.line.at;
   let last = Math.min(Number(first ?? Infinity) - prompts.length - 1, chat.startedAt ?? Infinity);
   if (!Number.isFinite(last)) last = 0;
+  /** Which news each prompt is: the one with its words first, then any left at its very time. @type {Map<number, News>} */
+  const found = new Map();
+  for (const byWords of [true, false]) prompts.forEach(({ line }, place) => {
+    if (found.has(place) || (!byWords && line.at == null)) return;
+    const words = start(line.text), at = line.at == null ? null : Number(line.at), most = byWords ? APART_MS : AT_ONCE_MS;
+    const one = noted.find(news => !places.has(news) && (at === null || Math.abs(news.at - at) <= most) && (!byWords || start(news.text) === words));
+    if (!one) return;
+    found.set(place, one);
+    places.set(one, place);
+  });
   prompts.forEach(({ line }, place) => {
     const at = line.at == null ? null : Number(line.at);
-    const words = start(line.text);
-    const same = at === null ? noted.find(one => !places.has(one) && start(one.text) === words)
-      : noted.find(one => !places.has(one) && Math.abs(one.at - at) <= (start(one.text) === words ? APART_MS : AT_ONCE_MS));
+    const same = found.get(place);
     /** @type {News} */
     const one = same ?? { kind: NEWS.prompt, at: at ?? last + 1, tab: chat.id, chat: chat.id, profile: chat.profile, text: line.text };
     if (!same) added.push(one);

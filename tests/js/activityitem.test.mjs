@@ -184,3 +184,37 @@ test('a chat on another computer still has its prompts, and an agent’s own cha
   assert.deepEqual(leading(html), ['0*']);
   assert.match(html, /data-beside-all="timeline:t:\d+"[^]*>Lead</);
 });
+
+test('with lines, an agent’s own prompts are rows too, also one sent while it worked', () => {
+  ws.news = [{ tab: 'c', kind: 'start', at: at(8), chat: 't' }, { tab: 'c', kind: 'prompt', at: at(8), text: 'Do this' }];
+  setChatSides(withForm(chatSides(), 'timeline', 'lines'));
+  const html = line({ tab: child, prompts: [prompt('Do this', 8, 0), prompt('And that', 5, 1)], at: 1, parts: [{ name: 'Why' }] });
+  assert.deepEqual(leading(html), ['1*', '0']);
+  assert.match(html, /data-beside-part=/);
+});
+
+test('of two quick prompts with one noted, each is listed once with its own words', () => {
+  const first = prompt('First', 5, 0), second = prompt('Second', 5, 1);
+  second.line.at = Number(first.line.at) + 1000;
+  ws.news = [{ tab: 't', kind: 'prompt', at: second.line.at, text: 'Second' }];
+  assert.deepEqual(names(line({ prompts: [first, second], at: 1 })).sort(), ['First', 'Second']);
+});
+
+test('to scale, a block is marked while any prompt in it is the one being read', () => {
+  ws.news = [{ tab: 't', kind: 'prompt', at: at(9), text: 'One' }, { tab: 't', kind: 'again', at: at(9) }, { tab: 't', kind: 'prompt', at: at(8), text: 'Two' }, { tab: 't', kind: 'done', at: at(7) }];
+  setChatSides(withForm(chatSides(), 'timeline', 'scale'));
+  assert.match(line({ prompts: [prompt('One', 9, 0), prompt('Two', 8, 1)], at: 1 }), /tl-block [^"]*reading/);
+});
+
+test('as marks there is nothing to leave out', () => {
+  setChatSides(withForm(chatSides(), 'timeline', 'marks'));
+  assert.ok(entry(menu('timeline'), 'Contents').disabled);
+  setChatSides(withForm(chatSides(), 'timeline', 'jobs'));
+  assert.ok(!entry(menu('timeline'), 'Contents').disabled);
+});
+
+test('only Terminals as a small bar comes back with only them, and other choices in Settings keep what they showed', () => {
+  assert.deepEqual(read({ left: ['todo'], right: [], forms: {} }, { items: ['terminals'] }).sides.off, { activity: ['timeline'], timeline: ['contents'] });
+  restore({ version: 1, workspaces: [], chatSides: { [EDGES]: { left: ['contents'], right: [], forms: {} } }, agenticBar: { items: ['terminals'] } });
+  assert.deepEqual(state.chatSides[EDGES].off, { activity: ['terminals'] });
+});

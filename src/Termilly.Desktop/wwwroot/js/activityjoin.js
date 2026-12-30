@@ -27,7 +27,7 @@ function hiddenOf(shown, off) {
 function joinedSides(sides, small) {
   const { left, right, forms, off, ...rest } = /** @type {Partial<ChatSides>} */ (sides ?? {});
   const beside = [...listed(left), ...listed(right)].filter(isJoined);
-  if (!beside.length) return sides;
+  if (!beside.length && !small.length) return sides;
   const shown = [...beside, ...small], first = joined(left), { [CONTENTS]: prompts, ...kept } = forms ?? {};
   const marks = prompts === FORM.marks && !shown.includes(timeline) ? { [timeline]: FORM.marks } : {};
   return { ...rest, left: first, right: joined(right).filter(id => id !== activity || !first.includes(activity)), forms: { ...kept, ...marks }, off: hiddenOf(shown, off) };
@@ -63,9 +63,11 @@ function joinedBar(bar, sides, choice) {
  * @param {string} choice the one in Settings now
  */
 export function withActivity(sides, bar, choice) {
-  const small = listed(bar.items).filter(isJoined);
+  const small = listed(bar.items).filter(isJoined), start = startOf(choice);
+  // Nothing was changed of a choice that starts without them: what the small bars had is noted there.
+  const all = small.length && !sides[choice] && !start.left.includes(activity) ? { ...sides, [choice]: start } : sides;
   return {
-    chatSides: /** @type {Record<string, ChatSides>} */ (Object.fromEntries(Object.entries(sides).map(([of, saved]) => [of, joinedSides(saved, small)]))),
+    chatSides: /** @type {Record<string, ChatSides>} */ (Object.fromEntries(Object.entries(all).map(([of, saved]) => [of, joinedSides(saved, of === choice ? small : [])]))),
     agenticBar: joinedBar(bar, sides[choice], choice),
   };
 }
