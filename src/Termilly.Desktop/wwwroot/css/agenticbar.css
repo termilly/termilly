@@ -36,6 +36,9 @@ body[data-titlebar][data-sidebar="away"] .focus-view.agentic > .focus-body > .pa
 /* ---- The workspaces' bar ---- */
 .ag-bar { position: relative; display: grid; grid-template: "grip tools" 30px "list list" minmax(0, 1fr) / minmax(0, 1fr) auto; box-sizing: border-box; max-width: 100%; max-height: 240px; border: 1px solid var(--border); border-radius: 12px; background: linear-gradient(var(--raised), var(--raised)), var(--surface); color: var(--text); font-family: var(--ui-font); font-size: var(--body-size); }
 .ag-bar.sized { max-height: none; }
+/* However low the window gets, the lines and the message box keep their room. */
+:is(.ag-shelf, .ag-top) > .ag-bar { max-height: min(240px, 34vh); }
+:is(.ag-shelf, .ag-top) > .ag-bar.sized { max-height: 34vh; }
 :is(.ag-shelf, .ag-top) > .ag-bar.look-list { width: 264px; }
 :is(.ag-shelf, .ag-top) > .ag-bar.look-cards { width: 100%; }
 .focus-beside > .ag-bar { width: 100%; margin-bottom: 14px; }

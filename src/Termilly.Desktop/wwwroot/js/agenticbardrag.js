@@ -113,8 +113,9 @@ function moveBar(from, bar, { isShown, area, land }) {
 function sizeBar(from, bar, edge, { isShown, area, sized }) {
   const start = bar.getBoundingClientRect(), { view, box } = area();
   const free = bar.classList.contains(`at-${PLACE.free}`), right = free ? view.right - FREE_EDGE_PX : box.right, bottom = view.bottom - FREE_EDGE_PX;
-  // Over the message box it grows up, so its height is held to what's over it.
-  const tallest = bar.classList.contains(`at-${PLACE.bottom}`) ? (start.bottom - view.top) / 2 : bottom - start.top;
+  // Over the chat or the message box the lines keep most of the room.
+  const has = (/** @type {string} */ place) => bar.classList.contains(`at-${place}`);
+  const tallest = has(PLACE.bottom) || has(PLACE.top) ? (view.bottom - view.top) / 3 : bottom - start.top;
   /** @type {{ width?: number, height?: number, x?: number, y?: number }} */
   // One that was never moved hangs from its corner: from here on it stands where it is.
   const size = free ? { x: Math.round(start.left - view.left), y: Math.round(start.top - view.top) } : {};

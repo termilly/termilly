@@ -262,7 +262,7 @@ function hasPrompts(tab) {
 function sidesOf(tab, width) {
   // The terminal open under the chat, or a script beside it, covers where they'd stand: the strip is back.
   const chat = tab?.compact?.lines.length && !tab.compact.drawer && !hasCodeBeside(tab.compact.el);
-  return chat ? sidesShown(width, state.settings.interface.focusChatWidth, chatSides()) : { lists: false, marks: false };
+  return chat ? sidesShown(width, state.settings.interface.focusChatWidth, sidesIn(wsById(tab?.wsId ?? ''))) : { lists: false, marks: false };
 }
 
 /** The user's prompts, and in Agentic, where the small bars have them without the sides, the last as the one read. @param {Tab} tab @param {Beside} beside @param {boolean} lists */

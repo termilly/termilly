@@ -15,6 +15,8 @@ import { goToWorkspace, openWorkspaceMenu } from './sidebar.js';
 import { chatSides } from './focussidelayout.js';
 import { chatWidth } from './focuschatrules.js';
 import { itemHtml, ITEM } from './focussideitems.js';
+import { FORM, formOf, withForm } from './focussiderules.js';
+import { wireStripTabs } from './focusstrip.js';
 import { agenticBar, setAgenticBar } from './agenticbarstate.js';
 import { followSidebar } from './agenticaway.js';
 import { PLACE, SPACES, besideBars, smallBars, placeNow, placedAt, isShut, shiftOf } from './agenticbarrules.js';
@@ -60,7 +62,9 @@ function drawPart({ drawn }, el, html) {
 /** What the open one says now. @param {Shown} at @param {string} id */
 function peekedHtml(at, id) {
   if (id === SPACES) return spacesHtml(agenticBar(), PLACE.bottom, true);
-  return peekHtml(id, itemHtml(id, chatSides(), at.context, at.open), at.room);
+  // Marks are for the narrow room at the window's edge: here they're the list.
+  const sides = chatSides(), whole = formOf(sides, id) === FORM.marks ? withForm(sides, id, FORM.list) : sides;
+  return peekHtml(id, itemHtml(id, whole, at.context, at.open), at.room);
 }
 
 const closePeek = () => { if (peek) closePopover(peek.el); };
@@ -75,6 +79,8 @@ function openPeek(id, from) {
   if (id !== SPACES) el.setAttribute(ITEM, id);
   patchHtml(el, peekedHtml(shown, id));
   wirePlace(el);
+  // It's outside the workspace, whose own listener has the terminals there.
+  wireStripTabs(el);
   openPopover(el, from, { side: from.closest('.ag-top') ? SIDE.below : SIDE.above, dynamic: true, onClose: () => { if (peek?.el === el) peek = null; } });
   peek = { el, id };
   showFront(el);
@@ -137,8 +143,10 @@ const wireWheel = el => el.addEventListener('wheel', e => {
   const list = targetOf(e).closest(`.look-row .${LIST}`);
   if (!list || e.deltaX || list.scrollWidth <= list.clientWidth) return;
   e.preventDefault();
+  // Beside the chat the wheel is the feed's otherwise (js/wheelpass.js).
+  e.stopPropagation();
   list.scrollLeft += e.deltaY;
-}, { passive: false });
+}, { passive: false, capture: true });
 
 /** What a place of the bars takes: clicks and the wheel. @param {HTMLElement} el */
 function wirePlace(el) {
@@ -208,7 +216,7 @@ export function agenticSideHtml(ws, side, under) {
   return isAgenticView(ws) && bar.place === side && bar.under === under ? spacesAt(bar, ws, side) : '';
 }
 
-/** The sides a workspace's chat has: in Agentic without the small bars' items. @param {Workspace} ws */
+/** The sides a workspace's chat has: in Agentic without the small bars' items. @param {Workspace | null | undefined} ws */
 export const sidesIn = ws => (isAgenticView(ws) ? besideBars(agenticBar(), chatSides()) : chatSides());
 
 /** Whether an item is a small bar in the workspace on screen, to draw it as it changes. @param {string} id */
