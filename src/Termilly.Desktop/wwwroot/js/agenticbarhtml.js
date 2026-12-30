@@ -54,7 +54,7 @@ const VALUE = Object.freeze({
   [SIDE_ITEM.plan]: c => { const count = planCount({ ...c, form: '', all: false }); return count.endsWith(' 0') ? '' : count; },
   [SIDE_ITEM.changes]: c => { const { files, ...counts } = totalOf(state.settings.changes.enabled ? c.tab.changes ?? [] : []); return files ? countsHtml(counts) : ''; },
   [SIDE_ITEM.todo]: c => some(openTasks(c).length),
-  [SIDE_ITEM.waiting]: c => some(waitingRows(c).length),
+  [SIDE_ITEM.waiting]: () => some(waitingRows().length),
 });
 
 const needs = (/** @type {Tab} */ tab) => listActivityOf(tab)?.kind === ACTIVITY.needs;

@@ -4,7 +4,7 @@
 // shells, the next schedules, the team runs, the pull requests, the ports terminals listen on, the repositories with
 // changes, the terminals closed lately. A row says what a click on it does by an attribute; js/sidebargroups.js draws them.
 
-import { state, tabsOf, runningAgent, ACTIVITY, DEFAULT_TAB_TITLE } from './store.js';
+import { state, tabsOf, runningAgent, activityOf, wsById, ACTIVITY, DEFAULT_TAB_TITLE } from './store.js';
 import { tabBadgeHtml, badgeHtml, escapeHtml, activityHtml, formatWhen, ICONS, MINI_ACTIVITY } from './ui.js';
 import { timeAgo } from './util.js';
 import { shownName } from './rename.js';
@@ -25,6 +25,7 @@ import { GROUP } from './sidebargrouprules.js';
 import { listedPulls, workspaceOfPull } from './pullstatus.js';
 import { PULL_ATTR, groupSignHtml, rootAttribute } from './pullstatusrows.js';
 import { listActivityOf } from './listactivity.js';
+import { waitingCards } from './waitingcards.js';
 import { placeOfClosed, placeOfSchedule, placeOfWorkspace } from './sidebargroupplaces.js';
 
 /**
@@ -44,6 +45,9 @@ export const GO = Object.freeze({
   /** A pull request: its card (js/pullcard.js). */
   pull: PULL_ATTR,
 });
+
+/** On a terminal's row that stands for its done card: a click opens the chat the card is in, at the card. */
+export const CARD_ROW = 'data-group-card';
 
 /** A terminal as a group sees it: its activity mark, or none, and whether an agent runs in it. @typedef {{ activity: string | null, agent: boolean }} Listed */
 
@@ -72,10 +76,11 @@ function runRow(run) {
 /**
  * This PC's terminals that a group takes, then the paired computers', each with the mark its row in the list has.
  * @param {(t: Listed) => boolean} takes
+ * @param {typeof listActivityOf} [activityIn] what a terminal here is doing
  * @returns {{ here: GroupRow[], there: GroupRow[] }}
  */
-function terminalRows(takes) {
-  const here = listedTabs().map(at => ({ ...at, activity: listActivityOf(at.tab) }))
+function terminalRows(takes, activityIn = listActivityOf) {
+  const here = listedTabs().map(at => ({ ...at, activity: activityIn(at.tab) }))
     .filter(({ tab, activity }) => takes({ activity: activity?.kind ?? null, agent: !!runningAgent(tab) }))
     .map(({ ws, tab, activity }) => ({ go: GO.tab, id: tab.id, icon: tabBadgeHtml(tab), name: shownName(tab), what: ws.name, end: activityHtml(activity, MINI_ACTIVITY), place: placeOfWorkspace(ws), works: isWorking(activity?.kind) }));
   // A paired computer's terminal with an agent has the agent's icon.
@@ -90,11 +95,21 @@ const rowsOfTerminals = takes => () => {
   return [...here, ...there];
 };
 
+/** The done cards that wait, but for terminals already listed. @param {GroupRow[]} listed @returns {GroupRow[]} */
+function cardRows(listed) {
+  return waitingCards().filter(({ tab }) => !listed.some(row => row.id === tab.id)).map(({ tab, says }) => {
+    const ws = wsById(tab.wsId);
+    return { go: GO.tab, id: tab.id, more: `${CARD_ROW}="${escapeHtml(tab.id)}"`, icon: tabBadgeHtml(tab), name: shownName(tab), what: ws?.name ?? '',
+      end: activityHtml({ kind: ACTIVITY.needs, title: says }, MINI_ACTIVITY), place: placeOfWorkspace(ws) };
+  });
+}
+
 /** @returns {GroupRow[]} */
 function waitingRows() {
-  const { here, there } = terminalRows(t => t.activity === ACTIVITY.needs);
+  // By what the agents themselves ask: the cards have rows of their own.
+  const { here, there } = terminalRows(t => t.activity === ACTIVITY.needs, activityOf);
   const runs = liveRuns().filter(run => asksOf(run).length).map(runRow);
-  return [...here, ...questionRows(), ...runs, ...there];
+  return [...here, ...cardRows(here), ...questionRows(), ...runs, ...there];
 }
 
 /** The questions agents asked through Termilly that wait for an answer (js/questions.js): a click opens the notification center on one. @returns {GroupRow[]} */

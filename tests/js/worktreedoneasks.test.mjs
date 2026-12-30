@@ -31,6 +31,7 @@ globalThis.matchMedia = stub;
 globalThis.requestAnimationFrame = () => 0;
 globalThis.devicePixelRatio = 1;
 globalThis.ResizeObserver = /** @type {any} */ (class { observe() {} unobserve() {} disconnect() {} });
+globalThis.MutationObserver = /** @type {any} */ (class { observe() {} disconnect() {} });
 // Fake timers: the modules' own intervals don't keep the test running.
 mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
 
@@ -351,5 +352,56 @@ test('switching to Native, where the card is not, takes the dot away at once', a
   on(EVENTS.tab, t => { if (t === tab) drawn.push(dotted(tab)); });
   showTerminalScreen(tab);
   assert.deepEqual(drawn.slice(-1), [false]);
+  close(tab);
+});
+
+const { rowsOf } = await import('../../src/Termilly.Desktop/wwwroot/js/sidebargrouprows.js');
+const { acknowledgeWork } = await import('../../src/Termilly.Desktop/wwwroot/js/worktreeasks.js');
+/** Whose cards Waiting for you lists. */
+const listed = () => rowsOf('waiting').map((/** @type {{ id: string }} */ row) => row.id);
+
+test('Waiting for you lists every card in one chat, also once the notification center is cleared', async () => {
+  work = branch();
+  const chat = open('w0').tab;
+  chat.agent = { state: 'idle', at: 1, unread: false, source: 'hooks', kind: 'claude' };
+  chat.worktree = null;
+  const cards = ['w1', 'w2', 'w3'].map(id => open(id));
+  for (const { tab } of cards) {
+    tab.worker = { parent: 'w0', agent: 'claude', job: tab.id, state: 'done' };
+    await turn(tab);
+  }
+  assert.deepEqual(listed(), ['w1', 'w2', 'w3']);
+  acknowledgeWork(new Set(allNotes().notes.map((/** @type {{ key: string }} */ n) => n.key)));
+  assert.equal(needsCount(), 0);
+  assert.deepEqual(listed(), ['w1', 'w2', 'w3']);
+  await cards[0].pick('keep');
+  await cards[0].click('go');
+  assert.deepEqual(listed(), ['w2', 'w3']);
+  work = branch({ commits: 0 });
+  await says(cards[1].tab, 'done');
+  assert.deepEqual(listed(), ['w3']);
+  for (const { tab } of cards) close(tab);
+  close(chat);
+  assert.deepEqual(listed(), []);
+});
+
+test('a prompt that changed nothing leaves the card waiting, with no new notification; not while the agent works', async () => {
+  work = branch();
+  const { tab } = open('w4');
+  await turn(tab);
+  tab.agentTurns++;
+  await says(tab, 'working');
+  assert.deepEqual(listed(), []);
+  await says(tab, 'done');
+  assert.equal(needsCount(), 0);
+  assert.deepEqual(listed(), ['w4']);
+  close(tab);
+});
+
+test('after a restart, cleared work is listed before git has said anything', () => {
+  const tab = /** @type {any} */ ({ id: 'w5', wsId: 'w1', name: 'w5', compactView: 'minimal', agent: null,
+    worktree: { repo: '/r', path: '/w5', branch: 'agent/x', base: 'main', ask: { work: 'h1:0', at: 1, turn: '', says: '1 commit ready.', open: false, unplaced: true } } });
+  state.tabs.set('w5', tab);
+  assert.deepEqual(listed(), ['w5']);
   close(tab);
 });

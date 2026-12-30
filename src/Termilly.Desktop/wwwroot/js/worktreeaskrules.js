@@ -9,19 +9,27 @@ import { DONE, count } from './worktreedonerules.js';
 /**
  * What a worktree's card asked last, saved with its terminal. work: what the branch held then (workKey), so the same
  * work isn't asked about twice; at, turn: when the turn ended, and its row's key (inboxanswered.js noteKey); says: the
- * row's words; open: it still waits.
- * @typedef {{ work: string, at: number, turn: string, says: string, open: boolean }} WorkAsk
+ * row's words; open: its row still waits; unplaced: the row is gone (acknowledged, or a prompt that changed nothing), but
+ * the work has no place yet, so Waiting for you goes on listing it.
+ * @typedef {{ work: string, at: number, turn: string, says: string, open: boolean, unplaced?: boolean }} WorkAsk
  */
 /** A turn that ended. @typedef {{ turn: string, at: number }} TurnEnd */
 
 /** The card's states that wait for the user to say where the work goes. @type {Set<string>} */
-const ASKING = new Set([DONE.ready, DONE.uncommitted, DONE.conflicts, DONE.again]);
+export const ASKING = new Set([DONE.ready, DONE.uncommitted, DONE.conflicts, DONE.again]);
 const QUESTION = 'Where does the work go?';
 /** What the branch holds is counted in, after a merge and else. */
 const COMMIT = Object.freeze({ new: 'new commit', any: 'commit' });
 
 /** What a branch holds, to tell whether a later turn changed it. @param {Work} work */
 export const workKey = work => [work.head, work.uncommitted, ...(work.editedAt ? [work.editedAt] : [])].join(':');
+
+/**
+ * Whether what a card asked last has no place yet, its row there or not.
+ * @param {WorkAsk | null | undefined} ask
+ * @returns {ask is WorkAsk}
+ */
+export const isUnplaced = ask => !!ask && (ask.open || !!ask.unplaced);
 
 /**
  * The row's words: what the branch holds, and the card's question.
@@ -44,11 +52,13 @@ export function askWords(state, work) {
  */
 export function askAfterLook(ask, { state, work, ended }) {
   if (state === DONE.working || (!work && state !== DONE.merged)) return ask;
-  if (!work || !ASKING.has(state)) return ask?.open ? { ...ask, open: false } : ask;
+  if (!work || !ASKING.has(state)) return isUnplaced(ask) ? { ...ask, open: false, unplaced: false } : ask;
   const key = workKey(work);
   const says = askWords(state, work);
   if (ended && ask?.work !== key) return { work: key, ...ended, says, open: true };
-  return ask?.open ? { ...ask, ...(ended ? { turn: ended.turn } : {}), says } : ask;
+  if (ask?.open) return { ...ask, ...(ended ? { turn: ended.turn } : {}), says };
+  // Asked before, and still there after another turn: no new row, but it isn't settled either.
+  return ask && ended ? { ...ask, says, unplaced: true } : ask;
 }
 
 /**
@@ -57,7 +67,14 @@ export function askAfterLook(ask, { state, work, ended }) {
  * @param {Work | null} work
  * @returns {WorkAsk}
  */
-export const answeredAsk = (ask, work) => ({ ...ask, work: work ? workKey(work) : ask.work, open: false });
+export const answeredAsk = (ask, work) => ({ ...ask, work: work ? workKey(work) : ask.work, open: false, unplaced: false });
+
+/**
+ * The user put the row away without saying where the work goes.
+ * @param {WorkAsk} ask
+ * @returns {WorkAsk}
+ */
+export const acknowledgedAsk = ask => ({ ...ask, open: false, unplaced: true });
 
 /**
  * The user's next prompt came before git said what the turn left: that work is answered before it was asked about.

@@ -24,7 +24,7 @@ import { ROUTE, KIND_WORD, routesOf, suggestedRoute } from './worktreeroutes.js'
 import { CARD, CARD_DO, PICK, topHtml, askingHtml, progressHtml, mergingHtml, allFilesListHtml, failedHtml, lostHtml } from './worktreedonecard.js';
 import { openRepository, merge, mergeSteps, undoMerge, updateBranch, resolveInGit, seeChanges, mergeTargets } from './worktreedoneacts.js';
 import { openRequest, REQUEST_RESULT } from './worktreerequest.js';
-import { askAfterLook, passedAsk } from './worktreeaskrules.js';
+import { ASKING, askAfterLook, askWords, isUnplaced, passedAsk } from './worktreeaskrules.js';
 import { chatOf, chatsOf, cardParent, showsChat, answerWork } from './worktreeasks.js';
 import { withCardMenu, openCardMenu, CARD_MENU } from './childcardmenu.js';
 import { starterOf } from './focusviewrules.js';
@@ -466,6 +466,21 @@ export function doneOnRow(tab) {
   const work = now === DONE.merged ? tab.worktree?.merged : known.get(tab)?.work;
   const line = work ? rowLine(now, work) : null;
   return line ? { line, ready: now !== DONE.merged } : null;
+}
+
+/**
+ * What a terminal's card asks for as long as its work has no place, or null. Its Needs you row may be long gone
+ * (js/worktreeasks.js): this goes by what the branch holds, and by what was asked last until git has said.
+ * @param {Tab} tab
+ * @returns {string | null}
+ */
+export function unplacedWork(tab) {
+  if (!has(tab) || isHeld(tab) || (tab.worker && isLive(tab.worker.state)) || isReviewing(tab) || isResolving(tab) || !chatOf(tab).compactView) return null;
+  const k = known.get(tab), ask = tab.worktree?.ask;
+  if (k?.resting) return null;
+  if (!k?.work) return isUnplaced(ask) ? ask.says : null;
+  const now = stateNow(tab);
+  return ASKING.has(now) ? askWords(now, k.work) : null;
 }
 
 /**

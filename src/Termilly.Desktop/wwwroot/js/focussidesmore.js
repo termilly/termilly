@@ -1,6 +1,6 @@
 // @ts-check
 // What stands beside a chat in Focus from the rest of Termilly (js/focussideitems.js puts them with the others): usage,
-// agents elsewhere that wait, tasks, a Notepad page, the repository's snippets, the next schedules.
+// what waits for the user, tasks, a Notepad page, the repository's snippets, the next schedules.
 // An item with nothing in it is ''.
 
 import { state, emit, wsById, EVENTS } from './store.js';
@@ -11,10 +11,10 @@ import { PICTURE, FILE } from './focusattachments.js';
 import { contextFigures, windowOf, sessionKind, openUsage } from './claudeusage.js';
 import { PLAN_WINDOW } from './plan.js';
 import { level, FULL } from './usagerules.js';
-import { rowsOf, GO } from './sidebargrouprows.js';
+import { rowsOf, GO, CARD_ROW } from './sidebargrouprows.js';
 import { GROUP } from './sidebargrouprules.js';
-import { questionById } from './questions.js';
-import { runById, workspaceOfRun, teamRunHolding } from './teamstate.js';
+import { openWaitingCard } from './waitingcards.js';
+import { teamRunHolding } from './teamstate.js';
 import { openTerminalThere } from './remotepc.js';
 import { focusTab } from './panes.js';
 import { listOf, terminalList, workspaceList, openTodo, setStatus } from './todo.js';
@@ -62,19 +62,12 @@ export function usageHtml({ tab }) {
 
 // ---- Waiting for you, Schedules ----
 
-/** The workspace here a waiting row is about, if it's one of here. @param {GroupRow} row */
-function workspaceOf({ go, id }) {
-  if (go === GO.run) return workspaceOfRun(/** @type {NonNullable<ReturnType<typeof runById>>} */ (runById(id)))?.id;
-  return state.tabs.get(go === GO.question ? questionById(id)?.tabId ?? '' : id)?.wsId;
-}
-
 /** A row of the sidebar's groups, as it looks here. @param {GroupRow} row */
 const groupRow = row => `<button class="beside-row" ${row.go}="${escapeHtml(row.id)}"${row.more ? ` ${row.more}` : ''} title="${escapeHtml([row.name, row.what].filter(Boolean).join('\n'))}">${row.icon}${nameHtml(row.name)}${row.end ?? ''}</button>`;
 
-/** What waits for the user outside this workspace, whose own terminals are at hand. @param {SideContext} c */
-export const waitingHtml = c => waitingRows(c).map(groupRow).join('');
-/** @param {{ ws: Workspace }} c */
-export const waitingRows = ({ ws }) => rowsOf(GROUP.waiting).filter(row => row.go === GO.remote || workspaceOf(row) !== ws.id);
+/** All that waits for the user, this chat's own too. */
+export const waitingRows = () => rowsOf(GROUP.waiting);
+export const waitingHtml = () => waitingRows().map(groupRow).join('');
 
 /** @param {SideContext} c */
 export const schedulesHtml = ({ ws, all }) => limitedHtml(SIDE_ITEM.schedules, rowsOf(GROUP.coming).filter(row => {
@@ -148,6 +141,8 @@ const ACTS = {
   [PICTURE]: ({ tab }, _, row) => showPicture(tab, row),
   [FILE]: ({ tab }, path) => openResolved(tab, { requestId: null, path, line: null, error: null }),
   [NEWS_OF]: ({ ws }, id, row) => goToNews(ws, id, Number(row.dataset.at ?? 0)),
+  // Before the terminal: its row has both.
+  [CARD_ROW]: (_, id) => openWaitingCard(id),
   [GO.tab]: (_, id) => focusTab(state.tabs.get(id)),
   [GO.question]: (_, id) => emit(EVENTS.openInbox, { question: id }),
   [GO.run]: (_, id) => emit(EVENTS.openRun, id),
