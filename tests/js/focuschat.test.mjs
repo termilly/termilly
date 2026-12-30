@@ -277,3 +277,67 @@ test('Waiting for you beside one chat has a name changed back after a chat witho
   rename('First');
   assert.match(drawn('data-beside-item="waiting"'), /First/);
 });
+
+/** Lead's chat shows with its widgets, then the chat of a terminal it started. */
+function goToChild() {
+  Object.assign(shell, {
+    compactView: SETTING_VALUES.agentView.detailed, interactive: 'claude', agent: { kind: AGENT_KIND.claude, state: AGENT_STATE.idle, line: '' },
+    compact: { el: element(), lines: [line(COMPACT_KIND.prompt, 'Run it'), line(COMPACT_KIND.reply, 'Runs')] },
+  });
+  roomIs(WIDE_ROOM);
+  // What changed about it is drawn before it's shown.
+  emit(EVENTS.chatSides);
+  made.length = 0;
+  focusTab(shell);
+}
+const sidesIn = (/** @type {any} */ tab) => tab.view.body.children.filter((/** @type {any} */ el) => el.className?.startsWith('focus-beside'));
+
+test('a terminal the chat started has the chat\'s own widgets, moved there and not drawn again', () => {
+  roomIs(WIDE_ROOM);
+  const own = sidesIn(lead);
+  assert.equal(own.length, 2);
+  goToChild();
+  assert.deepEqual(sidesIn(shell).map((/** @type {any} */ el) => own.includes(el)), [true, true]);
+  assert.equal(sidesIn(lead).length, 0);
+  assert.equal(drawn('data-beside-item'), '');
+  assert.deepEqual([has('with-lists'), has('strip-beside'), has('strip-over')], [true, true, true]);
+  focusTab(lead);
+  assert.deepEqual(sidesIn(lead).map((/** @type {any} */ el) => own.includes(el)), [true, true]);
+  assert.equal(drawn('data-beside-item'), '');
+  assert.deepEqual([has('strip-beside'), has('strip-over')], [true, false]);
+});
+
+test('beside a terminal it started, the chat\'s widgets go on following the chat', () => {
+  goToChild();
+  lead.changes = [...lead.changes, { path: 'D:\\shop\\b.ts', display: 'b.ts', added: 1, removed: 0, at: '' }];
+  emit(EVENTS.changes, lead);
+  assert.match(drawn('data-beside-item="changes"'), /2 files/);
+});
+
+test('once the one that started it is no chat, a terminal has widgets of its own', () => {
+  goToChild();
+  const [left] = sidesIn(shell);
+  lead.compactView = undefined;
+  shell.chatSides = startOf(SIDES.contents);
+  emit(EVENTS.chatSides);
+  assert.ok(!sidesIn(shell).includes(left) && sidesIn(shell).length === 2);
+  assert.match(drawn('data-beside-item="activity"'), /Run it/);
+});
+
+test('Esc in the widgets goes to the prompt box of the chat they stand beside', () => {
+  goToChild();
+  const [left] = sidesIn(shell), gone = /** @type {string[]} */ ([]);
+  for (const tab of [lead, shell]) tab.compact.el.querySelector('.cv-input').focus = () => gone.push(tab.id);
+  left.dispatch('keydown', { key: 'Escape' });
+  assert.deepEqual(gone, [shell.id]);
+});
+
+test('what a terminal the chat started pinned shows beside it, with the chat\'s own', () => {
+  goToChild();
+  shell.sentPrompts = [{ at: 7, id: 'gone', name: 'Helper', prompt: 'Look at it', agent: AGENT_KIND.claude, pinned: { side: 'right', place: 0 } }];
+  emit(EVENTS.sentPrompts, shell);
+  assert.match(drawn('data-pin="7"'), /Helper/);
+  made.length = 0;
+  focusTab(lead);
+  assert.equal(drawn('data-pin="7"'), '');
+});

@@ -17,6 +17,9 @@ const DRAG_TYPE = 'application/x-termilly-beside';
 /** A side's class while an item is dragged over it with nothing there to draw the line at. */
 const DROP_HERE = 'drop-here';
 
+/** What's being dragged and what its drop does: from a chat it can land beside another's sides (js/besideowner.js). @type {{ type: string, id: string, place: Kind['place'] } | null} */
+let held = null;
+
 /** What of a kind a side shows. @param {HTMLElement} side @param {string} item */
 const itemsOf = (side, item) => /** @type {HTMLElement[]} */ ([...side.querySelectorAll(`[${item}]`)]);
 
@@ -62,24 +65,22 @@ export const wireSidesDrag = (sides, tab) => wireDrag(sides, {
  */
 export function wireDrag(sides, { type, item, from = [], dragged: draggedAt, place }) {
   const both = [CHAT_SIDE.left, CHAT_SIDE.right];
-  /** @type {string | null} */
-  let dragged = null;
   const clear = () => both.forEach(side => clearLines(sides[side], item));
   for (const el of [sides.left, sides.right, ...from]) {
     el.addEventListener('dragstart', e => {
       const id = draggedAt(targetOf(e));
       if (!id || !e.dataTransfer) return;
       e.stopPropagation();
-      dragged = id;
+      held = { type, id, place };
       e.dataTransfer.effectAllowed = MOVE_EFFECT;
       e.dataTransfer.setData(type, id);
     });
-    el.addEventListener('dragend', () => { dragged = null; clear(); });
+    el.addEventListener('dragend', () => { held = null; clear(); });
   }
   for (const side of both) {
     const el = sides[side];
     // Files dragged over it are the terminal's, as everywhere on it.
-    const isOurs = (/** @type {DragEvent} */ e) => !!dragged && !!e.dataTransfer?.types.includes(type);
+    const isOurs = (/** @type {DragEvent} */ e) => held?.type === type && !!e.dataTransfer?.types.includes(type);
     el.addEventListener('dragover', e => {
       if (!isOurs(e)) return;
       e.preventDefault();
@@ -93,13 +94,13 @@ export function wireDrag(sides, { type, item, from = [], dragged: draggedAt, pla
     });
     el.addEventListener('dragleave', e => { if (!el.contains(/** @type {Node | null} */ (e.relatedTarget))) clear(); });
     el.addEventListener('drop', e => {
-      if (!isOurs(e) || !dragged) return;
+      if (!isOurs(e) || !held) return;
       e.preventDefault();
       e.stopPropagation();
-      const id = dragged, before = landsBefore(itemsOf(el, item), e.clientY)?.getAttribute(item) ?? null;
-      dragged = null;
+      const { id, place: put } = held, before = landsBefore(itemsOf(el, item), e.clientY)?.getAttribute(item) ?? null;
+      held = null;
       clear();
-      place(id, side, before);
+      put(id, side, before);
     });
   }
 }
