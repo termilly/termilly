@@ -6,11 +6,15 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { made } from './domstub.mjs';
 
+/** @returns {any} */
+const anything = () => new Proxy(function () {}, { get: (_, key) => (key === Symbol.toPrimitive ? () => 0 : key === Symbol.iterator ? [][Symbol.iterator] : key === 'then' ? undefined : anything()), apply: () => anything(), construct: () => anything(), set: () => true });
+for (const name of ['Terminal', 'FitAddon', 'ImageAddon', 'SearchAddon', 'SerializeAddon', 'Unicode11Addon', 'UnicodeGraphemesAddon', 'WebLinksAddon', 'WebglAddon', 'ClipboardAddon']) /** @type {any} */ (globalThis)[name] ??= anything();
+
 const js = '../../src/Termilly.Desktop/wwwroot/js/';
-const { state, isInView } = await import(`${js}store.js`);
+const { state, isInView, on, EVENTS } = await import(`${js}store.js`);
 const { startedFamilies, familyOf, shownInFocus, backFrom } = await import(`${js}focusviewrules.js`);
 const { WORKSPACE_VIEW, isFocusView } = await import(`${js}workspaceview.js`);
-const { setWorkspaceView, focusTab, setAsideTab, goBackTo, noteOutput } = await import(`${js}panes.js`);
+const { setWorkspaceView, focusTab, setAsideTab, goBackTo, noteOutput, newTab } = await import(`${js}panes.js`);
 const { render } = await import(`${js}sidebar.js`);
 const { AGENT_STATE, AGENT_KIND } = await import(`${js}constants.js`);
 
@@ -97,6 +101,21 @@ test('only the shown terminal is on screen, and the layout stays as it was', () 
   assert.equal(ws.view, undefined);
   assert.equal(lead.view.el.classList.contains('tab-hidden'), false);
   assert.equal(JSON.stringify(ws.root), layout);
+});
+
+test('one opened behind never takes the place of the terminal shown, which Tiles still gives it', () => {
+  for (const view of [WORKSPACE_VIEW.focus, WORKSPACE_VIEW.agentic]) {
+    setWorkspaceView(ws, view);
+    const seen = new Set();
+    const off = on(EVENTS.focusShown, () => seen.add(ws.focusId));
+    const child = newTab({ profile: 'pwsh', wsId: WS, behind: true });
+    off?.();
+    assert.deepEqual([...seen], ['lead']);
+    assert.equal(child.view.el.classList.contains('tab-hidden'), true);
+    assert.equal(lead.view.el.classList.contains('tab-hidden'), false);
+  }
+  setWorkspaceView(ws, WORKSPACE_VIEW.tiles);
+  assert.equal(newTab({ profile: 'pwsh', wsId: WS, behind: true }).id, ws.focusId);
 });
 
 test('a hidden worker shows in Focus while the user is in it, and hides again after', async () => {

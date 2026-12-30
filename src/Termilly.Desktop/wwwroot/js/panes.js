@@ -36,7 +36,7 @@ import { leavingOf } from './terminalleaving.js';
 import { isFocusView, viewOf, WORKSPACE_VIEW } from './workspaceview.js';
 import { focusLayer, showInFocus } from './focuslayer.js';
 import { awayLayout } from './awaylayout.js';
-import { backFrom, familyInFront } from './focusviewrules.js';
+import { backFrom, familyInFront, shownInFocus } from './focusviewrules.js';
 import { frontTool, toolCovers, toolsFill } from './workspacetoolrules.js';
 
 /** A pane's drop zones: beside it on a side, in it as a tab (center), or out into a window of its own. */
@@ -111,11 +111,12 @@ const JPEG = 'image/jpeg';
  * of Termilly's, which says all the agent is to know. reopened: the agent a closed terminal resumes and the worktree it
  * worked in (js/worktreeopen.js puts it where its workspace's agents work). worktree: open it in a new worktree,
  * whatever its workspace says (the + menu's row button): on the branch given (none: a placeholder the first prompt
- * names), from the base given (null: the branch checked out; undefined: what the workspace says).
+ * names), from the base given (null: the branch checked out; undefined: what the workspace says). behind: one the user
+ * didn't open: where one terminal shows at a time (Focus, Agentic), that one stays in front, never left for a moment.
  * @typedef {{ profile?: string | null, wsId?: string | null, dir?: 'row' | 'column', name?: string | null,
  *   tags?: string[], restore?: { lines: string[], closedAt: number }, cwd?: string | null, command?: string | null,
  *   note?: Note | null, tasks?: TodoTask[], briefed?: boolean, virtual?: Tab['virtual'], env?: Record<string, string> | null, team?: Tab['team'],
- *   setUp?: (tab: Tab) => void, reopened?: import('./worksinrules.js').ReopenedAgent, worktree?: AskedWorktree }} NewTabOptions
+ *   setUp?: (tab: Tab) => void, reopened?: import('./worksinrules.js').ReopenedAgent, worktree?: AskedWorktree, behind?: boolean }} NewTabOptions
  * @typedef {import('./worksinrules.js').AskedWorktree} AskedWorktree
  */
 
@@ -264,7 +265,7 @@ export function createView(tab, { draggable = true } = {}) {
  * focused tab. dir 'row' puts it to the right, 'column' below; with no dir, it splits along the longer side.
  * @param {NewTabOptions} [options]
  */
-export function newTab({ profile = defaultProfile(), wsId = state.activeId, dir, name = null, tags = [], restore, cwd = null, command = null, note = null, tasks, virtual = null, env = null, team = undefined, briefed = false, setUp, reopened, worktree } = {}) {
+export function newTab({ profile = defaultProfile(), wsId = state.activeId, dir, name = null, tags = [], restore, cwd = null, command = null, note = null, tasks, virtual = null, env = null, team = undefined, briefed = false, setUp, reopened, worktree, behind = false } = {}) {
   const ws = /** @type {Workspace} */ (wsById(wsId) ?? activeWorkspace());
   // A fresh terminal starts with its profile's tags (an SSH host to production gets "prod").
   if (!restore && !tags.length) tags = state.profiles.find(p => p.id === profile)?.tags ?? [];
@@ -284,9 +285,11 @@ export function newTab({ profile = defaultProfile(), wsId = state.activeId, dir,
   // Where it splits goes by the focused pane's size, which a move still under way would get wrong.
   if (ws.id === state.activeId) finishMoves();
   insertLeaf(ws, tab, dir);
-  ws.focusId = tab.id;
+  const stays = behind && isFocusView(ws) && !!shownInFocus(tabsOf(ws).filter(t => t !== tab), ws.focusId);
+  if (!stays) ws.focusId = tab.id;
   moveLayout(layerOf(ws), () => renderWorkspace(ws));
-  if (ws.id === state.activeId) focusTab(tab);
+  // Drawn anew, what's shown lost the keyboard.
+  if (ws.id === state.activeId) stays ? restoreFocus() : focusTab(tab);
   emit(EVENTS.workspaces);
   persist();
   // Opened now, not brought back from the last session (the Remote section counts it as recently used).

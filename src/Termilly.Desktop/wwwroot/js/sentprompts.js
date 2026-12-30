@@ -132,7 +132,7 @@ export function openStarted(tab, { profile, cwd, command, name = null, env = nul
   const inUse = focusedTab();
   const ws = wsById(tab.wsId);
   const shownThere = ws?.focusId ?? null;
-  const opened = newTab({ wsId: tab.wsId, profile, cwd, command, name, env });
+  const opened = newTab({ wsId: tab.wsId, profile, cwd, command, name, env, behind: !goes });
   const next = place ? markWorktree(opened, place.made) : opened;
   if (place && next.worktree) Object.assign(next.worktree, { firstWords: true }, place.base ? { base: place.base } : {});
   next.startedFrom = { parent: tab.id, name: tabTitle(tab), at: Date.now(), ...from };
