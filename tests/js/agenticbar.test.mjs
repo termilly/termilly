@@ -14,15 +14,17 @@ const observers = [];
 const js = '../../src/Termilly.Desktop/wwwroot/js/';
 const { state, emit, EVENTS } = await import(`${js}store.js`);
 const { SETTING_VALUES, AGENT_KIND, AGENT_STATE, COMPACT_KIND } = await import(`${js}constants.js`);
-const { barFrom, besideBars, smallBars, withItem, withoutItem, withItemMoved, keptOpen, placeNow, placedAt, isShut, keptIn, landingAt, shiftOf, listed, PLACE, LOOK, ALIGN } = await import(`${js}agenticbarrules.js`);
+const { barFrom, besideBars, smallBars, withItem, withoutItem, withItemMoved, keptOpen, placeNow, placedAt, isShut, keptIn, landingAt, shiftOf, listed, peekSides, PLACE, LOOK, ALIGN } = await import(`${js}agenticbarrules.js`);
 const { agenticBar, setAgenticBar } = await import(`${js}agenticbarstate.js`);
 const { isSidebarAway } = await import(`${js}agenticaway.js`);
 const { toggleSidebar } = await import(`${js}sidebarform.js`);
 const { addEntries, lookEntries, smallEntries, spacesEntries } = await import(`${js}agenticbarmenu.js`);
 const { chatSides } = await import(`${js}focussidelayout.js`);
-const { SIDE_ITEM, sideOf } = await import(`${js}focussiderules.js`);
+const { SIDE_ITEM, FORM, sideOf, withForm } = await import(`${js}focussiderules.js`);
 const { setWorkspaceView } = await import(`${js}panes.js`);
 const { WORKSPACE_VIEW } = await import(`${js}workspaceview.js`);
+const { shelfHtml } = await import(`${js}agenticbarhtml.js`);
+const { itemHtml } = await import(`${js}focussideitems.js`);
 await import(`${js}focuschat.js`);
 await import(`${js}viewswitch.js`);
 
@@ -228,6 +230,15 @@ test('a small bar is kept open beside the chat, and a workspace is taken off the
   assert.equal(row(spacesEntries(), 'shop <1>').disabled, true);
   row(spacesEntries(), 'docs').action();
   assert.deepEqual(agenticBar().hidden, ['x']);
+});
+
+test('the terminals’ small bar opens all it counts, idle ones too, whatever the list beside the chat leaves out', () => {
+  const lead = /** @type {any} */ (state.tabs.get('lead')), child = { ...lead, id: 'child', name: 'child', openedBy: 'lead' };
+  const chat = /** @type {any} */ ({ tab: lead, ws, family: [lead, child] }), going = withForm(sides([], [terminals]), terminals, FORM.going);
+  assert.match(shelfHtml([terminals], chat, ''), /<small>1<\/small>/);
+  assert.equal(itemHtml(terminals, going, chat), '');
+  assert.match(itemHtml(terminals, peekSides(going, terminals), chat), /child/);
+  assert.equal(peekSides(going, todo), going);
 });
 
 test('a chat covered or gone brings the sidebar back', () => {

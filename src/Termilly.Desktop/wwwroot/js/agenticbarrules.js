@@ -2,7 +2,7 @@
 // The workspaces' bar and the small bars in Agentic (research/mockups/agentic-one-group), rules only: where the bar is,
 // which items are small bars, where a dragged bar lands, and how far the chat moves to a side. js/agenticbar.js draws them.
 
-import { SIDE_ITEM, SIDE_ITEMS, CHAT_SIDE, sideOf, withHidden, withPlaced } from './focussiderules.js';
+import { SIDE_ITEM, SIDE_ITEMS, CHAT_SIDE, FORM, sideOf, formOf, withForm, withHidden, withPlaced } from './focussiderules.js';
 
 /** Where the workspaces' bar is: over the message box, over the chat, at a side of it, or anywhere. */
 export const PLACE = Object.freeze({ bottom: 'bottom', top: 'top', left: CHAT_SIDE.left, right: CHAT_SIDE.right, free: 'free' });
@@ -133,3 +133,12 @@ export function shiftOf(align, { width, chat, left, right }) {
 
 /** The workspaces the bar lists: all but those taken off it, and always the one in front. @template {{ id: string }} T @param {AgenticBar} bar @param {T[]} workspaces @param {string | null} front */
 export const listed = (bar, workspaces, front) => workspaces.filter(ws => ws.id === front || !bar.hidden.includes(ws.id));
+
+/** What an item opens as from its small bar: a list, not the marks of the narrow room at the window's edge, and every terminal, as many as its count says. @type {Readonly<Record<string, string>>} */
+const PEEK_FORM = Object.freeze({ [FORM.marks]: FORM.list, [FORM.going]: FORM.all });
+
+/** The sides as an item opened from its small bar reads them. @param {ChatSides} sides @param {string} id @returns {ChatSides} */
+export function peekSides(sides, id) {
+  const form = PEEK_FORM[formOf(sides, id)];
+  return form ? withForm(sides, id, form) : sides;
+}

@@ -15,11 +15,10 @@ import { goToWorkspace, openWorkspaceMenu } from './sidebar.js';
 import { chatSides } from './focussidelayout.js';
 import { chatWidth } from './focuschatrules.js';
 import { itemHtml, ITEM } from './focussideitems.js';
-import { FORM, formOf, withForm } from './focussiderules.js';
 import { wireStripTabs } from './focusstrip.js';
 import { agenticBar, setAgenticBar } from './agenticbarstate.js';
 import { followSidebar } from './agenticaway.js';
-import { PLACE, SPACES, besideBars, smallBars, placeNow, placedAt, isShut, shiftOf } from './agenticbarrules.js';
+import { PLACE, SPACES, besideBars, smallBars, placeNow, placedAt, isShut, shiftOf, peekSides } from './agenticbarrules.js';
 import { DO, ACT, SMALL, SPACE, BAR, LIST, shelfHtml, spacesHtml, spacesAt, peekHtml } from './agenticbarhtml.js';
 import { openAdd, openSpaces, openLook, openSmall, openAlign, keepBeside, alignIcon } from './agenticbarmenu.js';
 import { wireBarDrag, keepBarIn, isSizingBar } from './agenticbardrag.js';
@@ -62,9 +61,9 @@ function drawPart({ drawn }, el, html) {
 /** What the open one says now. @param {Shown} at @param {string} id */
 function peekedHtml(at, id) {
   if (id === SPACES) return spacesHtml(agenticBar(), PLACE.bottom, true);
-  // Marks are for the narrow room at the window's edge: here they're the list.
-  const sides = chatSides(), whole = formOf(sides, id) === FORM.marks ? withForm(sides, id, FORM.list) : sides;
-  return peekHtml(id, itemHtml(id, whole, at.context, at.open), at.room);
+  const says = (/** @type {ChatSides} */ sides) => itemHtml(id, sides, at.context, at.open), html = says(peekSides(chatSides(), id));
+  // Beside the chat it shows as picked there, which may be nothing now.
+  return peekHtml(id, html, at.room && !!says(chatSides()));
 }
 
 const closePeek = () => { if (peek) closePopover(peek.el); };
