@@ -33,7 +33,7 @@ export const BAR = 'ag-bar';
 export const SIZED = 'sized';
 export const LIST = 'ag-bar-list';
 
-const NOTHING = 'Nothing now';
+export const NOTHING = 'Nothing now';
 const NEEDS_DOT = '<i class="ag-dot needs" title="Needs you"></i>';
 
 /** @type {Readonly<Record<string, string>>} */

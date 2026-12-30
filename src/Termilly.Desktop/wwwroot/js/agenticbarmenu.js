@@ -11,6 +11,7 @@ import { SIDE_ITEMS, SIDE_NAME, sideOf } from './focussiderules.js';
 import { agenticBar, setAgenticBar } from './agenticbarstate.js';
 import { isSidebarAway, keepSidebar, canKeepSidebar } from './agenticaway.js';
 import { MAKE_SMALL } from './focussidesmenu.js';
+import { NOTHING } from './agenticbarhtml.js';
 import { PLACE, LOOK, ALIGN, SPACES, SPACES_NAME, besideBars, smallBars, withItem, withoutItem, withItemMoved, keptOpen, placedAt, placeNow, isShut } from './agenticbarrules.js';
 
 /** @typedef {import('./popups.js').MenuEntry} MenuEntry */
@@ -75,8 +76,8 @@ export function lookEntries(room) {
   ];
 }
 
-/** A small bar's menu. @param {string} id @param {boolean} room @returns {MenuEntry[]} */
-export function smallEntries(id, room) {
+/** A small bar's menu. @param {string} id @param {boolean} room @param {boolean} [says] whether it has something to say now: beside the chat it wouldn't show without @returns {MenuEntry[]} */
+export function smallEntries(id, room, says = true) {
   if (id === SPACES) return lookEntries(room);
   const move = (/** @type {string} */ label, /** @type {string} */ icon, /** @type {number} */ by) => {
     const next = withItemMoved(agenticBar(), chatSides(), id, by);
@@ -84,7 +85,7 @@ export function smallEntries(id, room) {
   };
   return [
     move('Move to the left', ICONS.chevronLeft, -1), move('Move to the right', ICONS.chevronRight, 1), SEPARATOR,
-    { label: 'Keep it open beside the chat', icon: ICONS.pin, disabled: !room, title: room ? '' : NEEDS_ROOM, action: () => keepBeside(id) },
+    { label: 'Keep it open beside the chat', icon: ICONS.pin, disabled: !room || !says, title: !room ? NEEDS_ROOM : says ? '' : NOTHING, action: () => keepBeside(id) },
     { label: REMOVE, icon: ICONS.setAside, action: () => takeOff(id) },
   ];
 }
@@ -114,7 +115,7 @@ export const openAdd = (room, at) => showStayingMenu(() => addEntries(room), at)
 export const openSpaces = at => showStayingMenu(spacesEntries, at);
 /** @param {boolean} room @param {Anchor} at */
 export const openLook = (room, at) => void showMenu(lookEntries(room), at);
-/** @param {string} id @param {boolean} room @param {Anchor} at */
-export const openSmall = (id, room, at) => void showMenu(smallEntries(id, room), at);
+/** @param {string} id @param {boolean} room @param {boolean} says @param {Anchor} at */
+export const openSmall = (id, room, says, at) => void showMenu(smallEntries(id, room, says), at);
 /** @param {Anchor} at */
 export const openAlign = at => void showMenu(alignEntries(), at);

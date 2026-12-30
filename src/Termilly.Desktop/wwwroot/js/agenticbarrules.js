@@ -75,8 +75,11 @@ export function withItemMoved(bar, sides, id, by) {
   return { ...bar, items };
 }
 
-/** The sides with an item kept open beside the chat: where it was, else at the right. @param {ChatSides} sides @param {string} id */
-export const keptOpen = (sides, id) => (sideOf(sides, id) ? sides : withPlaced(sides, id, CHAT_SIDE.right));
+/** The sides with an item kept open beside the chat: where it was, else at the right, and with every terminal its small bar listed. @param {ChatSides} sides @param {string} id */
+export function keptOpen(sides, id) {
+  const whole = formOf(sides, id) === FORM.going ? withForm(sides, id, FORM.all) : sides;
+  return sideOf(whole, id) ? whole : withPlaced(whole, id, CHAT_SIDE.right);
+}
 
 /** Where the bar shows: a side needs room beside the chat, without it the bar is over the message box. @param {AgenticBar} bar @param {boolean} room */
 export const placeNow = ({ place }, room) => (!room && (place === PLACE.left || place === PLACE.right) ? PLACE.bottom : place);

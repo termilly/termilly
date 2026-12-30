@@ -19,8 +19,8 @@ const { agenticBar, setAgenticBar } = await import(`${js}agenticbarstate.js`);
 const { isSidebarAway } = await import(`${js}agenticaway.js`);
 const { toggleSidebar } = await import(`${js}sidebarform.js`);
 const { addEntries, lookEntries, smallEntries, spacesEntries } = await import(`${js}agenticbarmenu.js`);
-const { chatSides } = await import(`${js}focussidelayout.js`);
-const { SIDE_ITEM, FORM, sideOf, withForm } = await import(`${js}focussiderules.js`);
+const { chatSides, setChatSides } = await import(`${js}focussidelayout.js`);
+const { SIDE_ITEM, FORM, sideOf, formOf, withForm } = await import(`${js}focussiderules.js`);
 const { setWorkspaceView } = await import(`${js}panes.js`);
 const { WORKSPACE_VIEW } = await import(`${js}workspaceview.js`);
 const { shelfHtml } = await import(`${js}agenticbarhtml.js`);
@@ -239,6 +239,17 @@ test('the terminals’ small bar opens all it counts, idle ones too, whatever th
   assert.equal(itemHtml(terminals, going, chat), '');
   assert.match(itemHtml(terminals, peekSides(going, terminals), chat), /child/);
   assert.equal(peekSides(going, todo), going);
+});
+
+test('Terminals kept open beside the chat still list the idle ones, and an item with nothing to say can’t be kept open', () => {
+  setChatSides({ ...sides([terminals], [contents]), forms: { [terminals]: FORM.going } });
+  setAgenticBar({ items: [terminals] });
+  row(smallEntries(terminals, true), 'Keep it open beside the chat').action();
+  assert.equal(sideOf(besideBars(agenticBar(), chatSides()), terminals), PLACE.left);
+  assert.equal(formOf(chatSides(), terminals), FORM.all);
+  assert.equal(formOf(keptOpen({ ...sides([contents], []), forms: { [contents]: FORM.marks } }, contents), contents), FORM.marks, 'how the prompts show there is the user’s');
+  const keep = row(smallEntries(plan, true, false), 'Keep it open beside the chat');
+  assert.deepEqual([keep.disabled, keep.title], [true, 'Nothing now']);
 });
 
 test('a chat covered or gone brings the sidebar back', () => {
