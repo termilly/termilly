@@ -36,10 +36,10 @@ body:is([data-panels="joined"], [data-layout="minimal"]) .focus-strip { padding:
 
 /* The switch. In the Workspaces bar there isn't room for the heading too, so it takes the heading's place. */
 .view-switch { display: inline-flex; flex: none; gap: 2px; align-self: center; margin: 0 auto 0 -4px; }
-.view-switch button { display: grid; width: 20px; height: 18px; border-radius: 5px; color: var(--muted); place-items: center; }
-.view-switch button:hover { background: var(--hover); color: var(--text); }
-.view-switch button.on { background: var(--accent-fill); color: var(--accent); }
-.view-switch svg { width: 12px; height: 12px; stroke-width: 1; }
+:is(.view-switch, .ag-switch) button { display: grid; width: 20px; height: 18px; border-radius: 5px; color: var(--muted); place-items: center; }
+:is(.view-switch, .ag-switch) button:hover { background: var(--hover); color: var(--text); }
+:is(.view-switch, .ag-switch) button.on { background: var(--accent-fill); color: var(--accent); }
+:is(.view-switch, .ag-switch) svg { width: 12px; height: 12px; stroke-width: 1; }
 .side-head:has(.view-switch) > span { display: none; }
 .side-actions:has(.view-switch) { flex: 1; }
 /* One terminal shows: a split would have nothing to show beside it. */

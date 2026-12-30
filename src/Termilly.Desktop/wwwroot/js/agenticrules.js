@@ -1,6 +1,6 @@
 // @ts-check
 // Agentic, a workspace's third view (js/workspaceview.js; research/mockups/agentic-view, E), rules only: what is news in
-// its time line, which group an agent stands in, and which news go together as one row.
+// its time line, which group an agent stands in, and how the time line stands: a group per agent, or by time.
 
 import { AGENT_STATE } from './constants.js';
 
@@ -12,9 +12,10 @@ export const NEWS = Object.freeze({
 
 /** A workspace keeps this many, the newest. */
 export const MOST_NEWS = 100;
-/** The same from several agents within this long of each other is one row, also with a few others between. */
-const TOGETHER_MS = 4 * 60 * 1000;
-const LOOK_BACK = 4;
+/** @type {readonly string[]} */
+const GIT_NEWS = Object.freeze([NEWS.commit, NEWS.merged]);
+/** Whether it's git's news: it has its icon, the rest have the agent's. @param {string} kind */
+export const isGit = kind => GIT_NEWS.includes(kind);
 
 /** How a terminal stood when it was last looked at. @typedef {{ state: string | null, merged: string | null }} Standing */
 
@@ -44,24 +45,58 @@ export const STANDS = Object.freeze({ needs: 'needs', working: 'working', idle: 
  */
 export const standsIn = ({ needs, failed, busy, finished }) => (needs || failed ? STANDS.needs : busy ? STANDS.working : finished ? STANDS.done : STANDS.idle);
 
+/** News, newest first. @param {News[]} news */
+export const newestFirst = news => news.toSorted((a, b) => b.at - a.at);
+
 /**
- * News as the time line's rows, newest first: the same from several agents close together is one.
+ * News as groups, newest first: all of an agent's in one, where its newest is. What the chat itself does stands alone.
  * @param {News[]} news
- * @param {string} chat the workspace's chat: what it does stands alone
+ * @param {string} chat
  * @returns {News[][]}
  */
-export function newsRows(news, chat) {
+export function newsByAgent(news, chat) {
+  /** @type {Map<string | News, News[]>} */
+  const groups = new Map();
+  for (const one of newestFirst(news)) {
+    const key = one.tab === chat ? one : one.tab, group = groups.get(key);
+    if (group) group.push(one); else groups.set(key, [one]);
+  }
+  return [...groups.values()];
+}
+
+/** An agent's news with the same several times in a row as one, unless each says something of its own. @param {News[]} news @returns {News[][]} */
+export function repeats(news) {
   /** @type {News[][]} */
   const rows = [];
-  for (const one of news.toSorted((a, b) => b.at - a.at)) {
-    const row = one.tab === chat ? undefined : rows.slice(-LOOK_BACK).find(([first]) => first.tab !== chat && first.kind === one.kind && first.at - one.at < TOGETHER_MS);
-    if (row) row.push(one); else rows.push([one]);
+  for (const one of news) {
+    const row = rows.at(-1);
+    if (row && row[0].kind === one.kind && !one.text && !row[0].text) row.push(one); else rows.push([one]);
   }
   return rows;
 }
 
-/** A row's key: its oldest, so one that grows stays open. @param {News[]} row */
-export const rowKey = row => `${row.at(-1)?.kind}:${row.at(-1)?.at}:${row.at(-1)?.tab}`;
+/** An agent's line beside the rows: which one (null: there were too many at once), and the rows it goes from and to. @typedef {{ lane: number | null, from: number, to: number }} Lane */
 
-/** How many different terminals a row is of. @param {News[]} row */
-export const howMany = row => new Set(row.map(n => n.tab)).size;
+/**
+ * The agents' lines beside news by time: each as far left as is free from its first row to its last.
+ * @param {News[]} rows
+ * @param {string} chat it has none
+ * @param {number} most
+ */
+export function lanesOf(rows, chat, most) {
+  /** @type {Map<string, Lane>} */
+  const lanes = new Map();
+  rows.forEach(({ tab }, i) => {
+    const known = lanes.get(tab);
+    if (known) known.to = i; else if (tab !== chat) lanes.set(tab, { lane: null, from: i, to: i });
+  });
+  /** The last row each line is taken to. @type {number[]} */
+  const ends = [];
+  for (const one of lanes.values()) {
+    const free = ends.findIndex(end => end < one.from), lane = free < 0 ? ends.length : free;
+    if (lane >= most) continue;
+    one.lane = lane;
+    ends[lane] = one.to;
+  }
+  return lanes;
+}
