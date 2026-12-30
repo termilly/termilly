@@ -3,7 +3,7 @@
 // Run with: node --test tests/js/menufold.test.mjs
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { menuLabels, menuShape, closeMenus } from './domstub.mjs';
+import { copied, menuLabels, menuShape, closeMenus } from './domstub.mjs';
 
 const js = '../../src/Termilly.Desktop/wwwroot/js';
 const { state } = await import(`${js}/store.js`);
@@ -39,4 +39,11 @@ test('the fold keeps what else the title bars have', () => {
 
 test('the entries themselves have no fold: title bar buttons and other menus read them', () => {
   assert.ok(tabMenuEntries(terminal()).every(e => e === SEPARATOR || e.folds === undefined));
+});
+
+test('Terminal ID copies the id itself, with no submenu', async () => {
+  const entry = /** @type {any} */ (tabMenuEntries(terminal()).find(e => e !== SEPARATOR && e.id === 'terminalId'));
+  assert.equal(entry.submenu, undefined);
+  await entry.action();
+  assert.deepEqual(copied.slice(-1), ['mf1']);
 });

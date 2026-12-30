@@ -147,10 +147,8 @@ function moreItems(tab) {
     broadcastItem(tab),
     // The id the termilly command and the MCP server take (--pane), to copy into a script.
     {
-      id: 'terminalId', label: `Terminal ID: ${tab.id}`, icon: ICONS.hash,
-      submenu: () => [
-        { label: 'Copy to clipboard', icon: ICONS.copy, action: () => systemClipboard().writeText(tab.id) },
-      ],
+      id: 'terminalId', label: `Terminal ID: ${tab.id}`, icon: ICONS.hash, title: 'Copy to clipboard',
+      action: () => systemClipboard().writeText(tab.id),
     },
     // A terminal in a window of its own has that window's title bar.
     ...(tab.detached ? [] : [gripItem()]),
