@@ -2,7 +2,6 @@
    (C) with a line beside the rows of each agent. Where its words and icons start is css/agentic.css's. */
 .ag-time-head { position: relative; }
 .ag-switch { position: absolute; top: 3px; right: var(--ag-end); display: flex; gap: 2px; }
-.ag-time-head:has(.ag-switch) > .ag-cap { padding-right: calc(var(--ag-end) + 46px); }
 
 /* ---- A piece of news: its icon, what it was, when ---- */
 .ag-event { position: relative; display: flex; gap: 6px; align-items: center; width: 100%; height: 26px; padding: 0 var(--ag-end) 0 14px; border-radius: 6px; color: var(--muted); font-size: var(--title-size); text-align: left; white-space: nowrap; }
@@ -18,7 +17,7 @@
 .ag-git svg { width: 14px; height: 14px; }
 
 /* ---- What one agent did: its icons are the stops of one line, which they cut by the colour behind them ---- */
-.ag-lane { --behind: var(--surface); position: relative; }
+.ag-lane { --behind: var(--balloon); position: relative; }
 .ag-lane::before { content: ''; position: absolute; top: 12px; bottom: 12px; left: calc(var(--stops, var(--ag-kid)) + 7px); border-left: var(--hairline) solid var(--border-strong); }
 .ag-lane .ag-event { height: 24px; padding-left: calc(var(--stops, var(--ag-kid)) - 1px); font-size: var(--body-size); }
 .ag-lane .ag-icon { background: var(--behind); }
@@ -26,7 +25,7 @@
 .ag-line > .ag-lane { --stops: 15px; }
 
 /* ---- By agent ---- */
-.ag-group { --behind-group: color-mix(in srgb, var(--text) 5%, var(--surface)); margin: 0 var(--group-gap) 6px; border-radius: 8px; background: var(--behind-group); }
+.ag-group { --behind-group: color-mix(in srgb, var(--text) 5%, var(--balloon)); margin: 0 var(--group-gap) 6px; border-radius: 8px; background: var(--behind-group); }
 .ag-line { --group-gap: 6px; }
 .ag-line > .ag-event + .ag-group { margin-top: 4px; }
 .ag-group-head { display: flex; gap: 6px; align-items: center; width: 100%; height: 28px; padding: 0 calc(var(--ag-end) - var(--group-gap)) 0 8px; border-radius: 8px; color: var(--text); font-size: var(--title-size); text-align: left; white-space: nowrap; }
@@ -44,10 +43,7 @@
 .ag-by-time .ag-event.named.ask .name { color: var(--attention); }
 .ag-by-time .ag-event.named.error .name { color: var(--danger); }
 .ag-by-time .ag-event.lit { background: var(--hover); color: var(--text); }
-.ag-lines { flex: none; fill: var(--surface); stroke: var(--border-strong); }
+.ag-lines { flex: none; fill: var(--balloon); stroke: var(--border-strong); }
 .ag-lines circle { stroke: var(--faint); }
 .lit .ag-lines circle { stroke: var(--text); }
 
-.ag-only { display: flex; gap: 6px; align-items: center; max-width: calc(100% - var(--ag-text) - var(--ag-end)); height: 22px; margin: 2px 0 2px var(--ag-text); padding: 0 4px 0 6px; border-radius: 5px; background: var(--chip); color: var(--text); font-size: var(--detail-size); }
-.ag-only .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ag-only > svg { flex: none; width: 12px; height: 12px; fill: none; stroke: currentColor; }

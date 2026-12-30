@@ -5,8 +5,10 @@ import { on, activeWs, EVENTS } from './store.js';
 import { setWorkspaceView } from './panes.js';
 import { find, targetOf } from './dom.js';
 import { smallPixelIconOfRows } from './pixelicon.js';
-import { WORKSPACE_VIEW, isFocusView, viewOf, viewsFor } from './workspaceview.js';
+import { WORKSPACE_VIEW, isFocusView, isAgenticView, viewOf, viewsFor } from './workspaceview.js';
 
+/** The body's class while the workspace in front is in Agentic (css/agenticballoon.css). */
+const AGENTIC = 'agentic';
 /** What a button of the switch shows: its view. */
 const VIEW = 'data-ws-view';
 const FRAME = '###########', SIDES = '#.........#', HALVES = '#....#....#', BLOCK = '#..#####..#';
@@ -46,6 +48,8 @@ function draw() {
   const ws = activeWs();
   // The splits have nothing to show in Focus (css/focusview.css).
   document.body.dataset.view = isFocusView(ws) ? WORKSPACE_VIEW.focus : WORKSPACE_VIEW.tiles;
+  // Nobody adds a terminal by hand in Agentic: its chat's agent starts them.
+  document.body.classList.toggle(AGENTIC, isAgenticView(ws));
   if (!ws) return el.remove();
   const html = buttonsHtml(ws);
   if (el.innerHTML !== html) el.innerHTML = html;

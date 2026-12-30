@@ -1,0 +1,103 @@
+/* A workspace's balloon in Agentic (js/agenticpane.js, research/mockups/agentic-balloon-history A). The one in front is
+   open, the others are a line each. --balloon is what's behind its words, which the threads' dots are filled with. */
+.ag-item { margin-bottom: 6px; }
+.ag-balloons, .side-list > .ag-item:first-child { padding-top: 6px; }
+.balloon { --balloon: var(--surface); --t-col: 12px; --t-gap: 6px; position: relative; border: 1px solid transparent; border-radius: 12px; background: var(--balloon); color: var(--text); }
+.balloon.front { --balloon: color-mix(in srgb, var(--accent) 16%, var(--surface)); }
+.balloon.small:hover { background: var(--hover); }
+.balloon.asks { border-color: var(--attention); }
+
+/* ---- Its name ---- */
+.ag-name { position: relative; display: flex; gap: 7px; align-items: center; min-width: 0; height: 32px; padding: 0 12px; border-radius: 11px; color: var(--text-strong); font-size: var(--title-size); font-weight: var(--weight-strong); cursor: pointer; }
+.ag-name:focus-visible, .ag-sub-head:focus-visible, .ag-foot:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* Room for its menu's button. */
+.balloon.front .ag-name { padding-right: 34px; }
+.balloon.front .ag-name > time { margin-right: -22px; }
+.balloon.small .ag-name { color: var(--text); font-weight: var(--weight-text); }
+.ag-name .ws-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ag-name .rename-input { flex: 1; min-width: 0; }
+.ag-ws-icon { display: grid; flex: none; width: 16px; height: 16px; color: var(--ws-color); }
+.ag-ws-icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+.ag-name > .badge { flex: none; margin-left: auto; opacity: 0.75; }
+.ag-name > :is(small, time) { flex: none; margin-left: auto; color: var(--muted); font-size: var(--body-size); font-weight: var(--weight-text); }
+.ag-name > .badge + small { margin-left: 0; }
+.balloon small.needs { color: var(--attention); }
+.balloon small.done { color: var(--muted); }
+/* On hover its menu takes the place of what stands at the end. */
+.ag-menu { position: absolute; top: 5px; right: 6px; display: grid; width: 22px; height: 22px; border-radius: 6px; color: var(--muted); opacity: 0; place-items: center; }
+.ag-menu:hover { background: var(--hover); color: var(--text); }
+.balloon:hover .ag-menu, .ag-menu:is(:focus-visible, .open) { opacity: 1; }
+.balloon:hover .ag-name > :is(small, time, .badge), .ag-name:has(.ag-menu:is(:focus-visible, .open)) > :is(small, time, .badge) { visibility: hidden; }
+.ag-name:has(.rename-input) > :is(small, time, .badge, .ag-menu) { display: none; }
+@media (hover: none) { .ag-menu { opacity: 1; } .ag-name > :is(small, time, .badge) { visibility: hidden; } }
+
+/* ---- What it asks ---- */
+.ag-ask { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; margin: 0 12px 8px; font-size: var(--body-size); line-height: 1.4; overflow-wrap: anywhere; }
+.ag-ask b { color: var(--attention); font-weight: var(--weight-text); }
+.ag-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.ag-acts > .btn { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---- What is in it ---- */
+.ag-in { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; padding: 0 5px 4px; }
+.ag-now { padding: 0 6px 4px; color: var(--muted); font-size: var(--body-size); line-height: 1.4; overflow-wrap: anywhere; }
+.balloon > .ag-fold { margin: 0 6px 4px; }
+.ag-fact { display: flex; gap: 6px; align-items: center; min-width: 0; height: 22px; padding: 0 6px; color: var(--muted); font-size: var(--body-size); }
+.ag-fact svg { flex: none; width: 16px; height: 16px; }
+.ag-fact span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The list's own rows start where the sub terminals do. */
+.ag-in > .tab-row { width: 100%; padding: 3px 6px 4px; }
+.ag-foot { display: flex; gap: 7px; align-items: center; width: 100%; height: 28px; padding: 0 12px 2px; border-radius: 0 0 11px 11px; color: var(--muted); font-size: var(--body-size); text-align: left; }
+.ag-foot:hover { color: var(--text); }
+.ag-foot small { margin-left: auto; font-size: var(--body-size); }
+.balloon .badge.tiny { flex: none; }
+
+/* ---- A sub terminal: its icon and its worktree's share one column ---- */
+.ag-sub { min-width: 0; }
+.ag-sub-head { display: block; width: 100%; padding: 3px 6px; border-radius: 6px; text-align: left; }
+.ag-sub-head:hover, .ag-sub.front > .ag-sub-head { background: var(--hover); }
+.ag-sub-row, .ag-sub-tree { display: flex; gap: var(--t-gap); align-items: center; min-width: 0; }
+.ag-sub-row { height: 20px; font-size: var(--title-size); }
+.ag-sub-row > .badge { display: grid; width: var(--t-col); height: var(--t-col); border: 0; background: none; place-items: center; }
+.ag-sub-row > .badge > .badge-mark { max-width: var(--t-col); max-height: var(--t-col); }
+.ag-sub-row > .name, .ag-sub-tree > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ag-sub-row > .ag-chev { margin-left: -2px; }
+.ag-sub-row > small { flex: none; margin-left: auto; color: var(--muted); font-size: var(--detail-size); }
+.ag-sub-row > .rename-input { flex: 1; min-width: 0; }
+.ag-sub-tree { height: 16px; color: var(--muted); font-size: var(--detail-size); }
+.ag-sub-tree svg { flex: none; width: 12px; height: 12px; }
+.ag-sub.was .badge { opacity: 0.6; filter: grayscale(1); }
+.ag-sub.was .name { color: var(--muted); }
+
+/* ---- Its thread, from where its name starts ---- */
+.ag-thread { min-width: 0; padding: 2px 6px 8px calc(6px + var(--t-col) + var(--t-gap)); }
+.ag-thread .closed-steps { --step-line: 3px; --step-text: 14px; --row-end: 0px; min-width: 0; }
+.ag-thread .closed-step { font-size: var(--body-size); }
+.ag-thread .closed-step-dot { background: var(--balloon); }
+.ag-thread .closed-step-dot:is(.commit, .merged) { background: var(--muted); }
+.ag-thread .closed-step-dot.reported { background: var(--accent); }
+.ag-thread .closed-step-dot.stopped { background: var(--danger); }
+.closed-step-dot.now { border-color: var(--accent); }
+.closed-step-dot.ask { border-color: var(--attention); }
+.closed-step.tall { height: auto; padding-block: 3px; align-items: flex-start; }
+.closed-step.tall > .closed-step-dot { top: 8px; }
+.closed-step.tall > div { flex: 1; min-width: 0; }
+.ag-turn { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.ag-turn > time { position: absolute; top: 1px; right: 0; padding-left: 6px; background: var(--balloon); font-size: var(--detail-size); }
+.closed-step:hover > .ag-turn > time { display: block; }
+.ag-words { display: -webkit-box; overflow: hidden; padding: 0; color: var(--muted); font-size: var(--body-size); line-height: 1.4; text-align: left; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.ag-words.you { color: var(--text); }
+.ag-words.all { -webkit-line-clamp: none; white-space: pre-line; }
+.ag-words:hover { color: var(--text-strong); }
+.ag-file { display: flex; gap: 6px; align-items: center; height: 20px; color: var(--muted); }
+.ag-file span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ag-file i { flex: none; font-size: var(--detail-size); font-style: normal; }
+.ag-file .added { color: var(--ok); }
+.ag-file .removed { color: var(--danger); }
+.ag-thread-foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 6px; }
+.ag-thread-foot small { margin-left: auto; color: var(--muted); font-size: var(--detail-size); }
+/* The times ticked in its menu: always in sight. */
+.balloon.times .ag-thread time { display: block; }
+.balloon.times .ag-words.you { padding-right: 34px; }
+
+/* Only the chat's agent starts terminals here (js/viewswitch.js). */
+body.agentic #terminal-tools { display: none; }

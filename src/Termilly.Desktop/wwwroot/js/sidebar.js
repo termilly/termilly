@@ -5,7 +5,7 @@ import {
   state, on, emit, persist, wsById, tabsOf, tagColor, WORKSPACE_COLORS, mostUrgentActivity,
   isUnread, newWorkspaceInFront, settingsInFront, EVENTS, ACTIVITY,
 } from './store.js';
-import { showMenu, SEPARATOR } from './popups.js';
+import { showMenu, showStayingMenu, closeAll, SEPARATOR } from './popups.js';
 import { tabBadgeHtml, tagChipHtml, escapeHtml, cssColor, ICONS, activityHtml, MINI_ACTIVITY, BADGE_SIZE } from './ui.js';
 import { focusTab, switchWorkspace, newTab, restoreFocus, moveAllToTabs, allInTabs, setWorkspaceView, NO_WORKSPACES } from './panes.js';
 import { exportLayout } from './layouts.js';
@@ -46,7 +46,8 @@ import { THIS_PC, thisKind, machineIcon, kindMenu } from './machines.js';
 import { families } from './workerrules.js';
 import { starterOf, startedFamilies } from './focusviewrules.js';
 import { isFocusView, isAgenticView, viewOf, viewsFor, WORKSPACE_VIEW_LABEL } from './workspaceview.js';
-import { agenticHtml, onAgenticClick } from './agenticpane.js';
+import { balloonHtml, onAgenticClick } from './agenticpane.js';
+import { partMenuItems } from './agenticshows.js';
 import { lightAgent } from './agentictimeline.js';
 import { familyHtml, workerLineHtml, onWorkerFoldClick, WORKER_FOLD_ATTR } from './workerrows.js';
 import { openTaskViewer } from './taskviewer.js';
@@ -82,7 +83,7 @@ import { slidersOn, slidersHtml, slidersHeight, onSliderClick, onSliderMenu, bar
 const { costDisplay } = SETTING_VALUES;
 
 /** A workspace's row in the list, and its tile on the icon rail. */
-const WS_ROW = '.ws-row';
+const WS_ROW = ':is(.ws-row, .ag-name)';
 const RAIL_TILE = '.rail-tile';
 /** The rail's flyout while it's shown. */
 const SHOWN = 'show';
@@ -90,6 +91,8 @@ const SHOWN = 'show';
 const COLLAPSED = 'collapsed';
 /** The body's class while the sidebar's edge is dragged. */
 const RESIZING = 'resizing-sidebar';
+/** The first workspaces have keys of their own. */
+const NUMBERED = 9;
 
 const sidebar = byId(SIDEBAR_ID);
 const list = byId(WORKSPACE_LIST_ID);
@@ -210,14 +213,22 @@ function treeHtml(ws, childBadge, withTools = toolsUnderTerminals()) {
 }
 
 /**
- * A workspace's rows as its view has them: in Agentic its chat, that chat's agents and what they did (js/agenticpane.js).
+ * A workspace in Agentic (js/agenticpane.js).
  * @param {Workspace} ws
- * @param {string} [childBadge]
+ * @param {number} i its place in the list
  */
-function rowsHtml(ws, childBadge) {
-  if (!isAgenticView(ws) || !tabsOf(ws).length) return treeHtml(ws, childBadge);
-  return agenticHtml(ws, (tab, child, folded, end) => tabRowHtml(tab, ws, child, folded, end, childBadge)) + (toolsUnderTerminals() ? toolRowsHtml(ws, pageInFront()) : '');
+function balloonOf(ws, i) {
+  return balloonHtml(ws, {
+    front: isInFront(ws), keys: keysOf(i), waiting: waitingIn(ws),
+    rowHtml: (tab, folded) => tabRowHtml(tab, ws, false, folded),
+    rest: () => workspacePullLine(ws, true) + (toolsUnderTerminals() ? toolRowsHtml(ws, pageInFront()) : '') + runRowsHtml(ws),
+  });
 }
+
+/** @param {Workspace} ws */
+const isInFront = ws => ws.id === state.activeId && !newWorkspaceInFront();
+/** The keys that go to a workspace: the first nine have some. @param {number} i */
+const keysOf = i => (i < NUMBERED ? `Ctrl+Alt+${i + 1}` : '');
 
 /** A tab name keeps at least this much room before its tags collapse to the first one and "+N". */
 const MIN_NAME_WIDTH = 72;
@@ -303,13 +314,14 @@ function listHtml() {
  * @param {number} i its place in the list (the first nine have keys)
  */
 function workspaceHtml(ws, i) {
-  const active = ws.id === state.activeId && !newWorkspaceInFront();
+  if (isAgenticView(ws)) return balloonOf(ws, i);
+  const active = isInFront(ws);
   // Each workspace stays open or closed as the user left it, active or not (saved with the workspace).
   const open = !ws.collapsed;
   const unread = unreadCount(ws);
   const waiting = open ? 0 : waitingIn(ws);
   return `<div class="ws-item" data-ws="${escapeHtml(ws.id)}">
-      <div class="ws-row${active ? ' active' : ''}${open ? ' open' : ''}${unread ? ' unread' : ''}" data-ws="${escapeHtml(ws.id)}" style="--ws-color:${cssColor(ws.color)}" role="button" tabindex="-1" draggable="true"${i < 9 ? ` title="Ctrl+Alt+${i + 1}"` : ''}>
+      <div class="ws-row${active ? ' active' : ''}${open ? ' open' : ''}${unread ? ' unread' : ''}" data-ws="${escapeHtml(ws.id)}" style="--ws-color:${cssColor(ws.color)}" role="button" tabindex="-1" draggable="true"${keysOf(i) ? ` title="${keysOf(i)}"` : ''}>
         <button class="ws-chev" data-collapse="${escapeHtml(ws.id)}" title="${open ? 'Hide tabs' : 'Show tabs'}" tabindex="-1">${CHEVRON}</button>
         <span class="ws-dot" style="background:${cssColor(ws.color)}"></span>
         <span class="ws-name">${escapeHtml(ws.name)}</span>${workspaceWorktreeMarkHtml(ws)}${isMarked(workspaceList(ws)) ? markHtml('data-note-ws', ws.id, workspaceHover(ws), ws.tasks) : ''}
@@ -317,7 +329,7 @@ function workspaceHtml(ws, i) {
         ${workspacePullChip(ws, open)}${!open && hasAttention(ws) ? '<span class="attn"></span>' : ''}${!open ? wsActivityHtml(ws) : ''}${waiting ? countCircleHtml(COUNT_KIND.needs, waiting, `${waiting} in its team runs need${waiting === 1 ? 's' : ''} you`) : ''}
         <button class="ws-new" data-new-in="${escapeHtml(ws.id)}" title="New terminal, agent or team run here" tabindex="-1">${ICONS.rowPlus}</button></span>
       </div>
-      ${workspacePullLine(ws, open)}${open ? `<div class="tab-tree">${rowsHtml(ws)}${runRowsHtml(ws)}</div>` : ''}
+      ${workspacePullLine(ws, open)}${open ? `<div class="tab-tree">${treeHtml(ws)}${runRowsHtml(ws)}</div>` : ''}
     </div>`;
 }
 
@@ -325,8 +337,9 @@ function workspaceHtml(ws, i) {
 const SLIDER_CHILD_BADGE = BADGE_SIZE.small;
 /** This PC's workspaces in the sliders (js/sidebarslider.js): the mark after a name, a workspace's rows as the list has them. */
 const SLIDER_LOOK = {
-  mark: (/** @type {Workspace} */ ws) => workspacePullChip(ws, true) + (isAgenticView(ws) ? '' : wsActivityHtml(ws)),
-  pane: (/** @type {Workspace} */ ws) => workspacePullLine(ws, true) + rowsHtml(ws, SLIDER_CHILD_BADGE) + runRowsHtml(ws),
+  mark: (/** @type {Workspace} */ ws) => workspacePullChip(ws, true) + wsActivityHtml(ws),
+  pane: (/** @type {Workspace} */ ws) => workspacePullLine(ws, true) + treeHtml(ws, SLIDER_CHILD_BADGE) + runRowsHtml(ws),
+  balloons: () => state.workspaces.map(balloonOf).join(''),
 };
 
 /** The rail: each workspace's two letters, then New workspace. */
@@ -398,7 +411,7 @@ function showFlyout(tile) {
   const i = state.workspaces.indexOf(ws);
   flyout.dataset.ws = ws.id;
   patchHtml(flyout, `<div class="fly-head"><span class="ws-dot" style="background:${cssColor(ws.color)}"></span>${escapeHtml(ws.name)}
-      ${i < 9 ? `<span class="fly-key"><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>${i + 1}</kbd></span>` : ''}</div>
+      ${i < NUMBERED ? `<span class="fly-key"><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>${i + 1}</kbd></span>` : ''}</div>
     ${treeHtml(ws, undefined, true)}`); // no groups beside it
   const r = tile.getBoundingClientRect();
   flyout.style.left = `${r.right + 10}px`;
@@ -419,6 +432,19 @@ function hideFlyout() {
  */
 export const openWorkspaceMenu = (ws, at) => showMenu(workspaceMenuItems(ws), at);
 
+/** What starts a terminal by hand. In Agentic only the chat's agent does; what its balloon shows stands there. @param {Workspace} ws @returns {import('./popups.js').MenuEntry[]} */
+const startMenuItems = ws => (isAgenticView(ws) ? [{ label: 'Show in balloons', icon: ICONS.workspaces, submenu: () => partMenuItems(ws) }] : [
+  { label: 'New terminal here', icon: ICONS.plus, panel: (row, beside) => openNewMenu(row, ws.id, beside) },
+  { label: 'New default terminal here', icon: ICONS.terminal, action: () => newTab({ wsId: ws.id }) },
+]);
+
+/** A balloon's own menu: what it shows, which stays open while it's ticked. @param {Workspace} ws @param {HTMLElement} button */
+const openBalloonMenu = (ws, button) => showStayingMenu(() => [
+  ...partMenuItems(ws), SEPARATOR,
+  { label: RENAME_LABEL, icon: ICONS.rename, action: () => { closeAll(); beginWorkspaceRename(ws); } },
+  { label: CLOSE_WORKSPACE_LABEL, icon: ICONS.trash, danger: true, action: () => { closeAll(); askCloseWorkspace(ws); } },
+], button);
+
 /**
  * A workspace's menu entries (exported for the tests).
  * @param {Workspace} ws
@@ -426,8 +452,7 @@ export const openWorkspaceMenu = (ws, at) => showMenu(workspaceMenuItems(ws), at
  */
 export function workspaceMenuItems(ws) {
   return [
-    { label: 'New terminal here', icon: ICONS.plus, panel: (row, beside) => openNewMenu(row, ws.id, beside) },
-    { label: 'New default terminal here', icon: ICONS.terminal, action: () => newTab({ wsId: ws.id }) },
+    ...startMenuItems(ws),
     { label: 'Start a team run here', icon: TEAM_ICON, action: () => emit(EVENTS.startRun, ws.id) },
     ...worktreeMenuItems(ws),
     ...asideMenuItems(ws),
@@ -547,7 +572,7 @@ list.addEventListener('click', e => {
   }
   const newIn = /** @type {HTMLElement | null} */ (targetOf(e).closest('[data-new-in]'));
   if (newIn) return openNewMenu(newIn, newIn.dataset.newIn);
-  if (onBackgroundMarkClick(e, render) || onWorkerFoldClick(e, render) || onGroupClick(e) || onRunClick(e) || onNoteClick(e) || onMoreTagsClick(e) || onAgenticClick(e, render, ROW_CONTROLS) || onTabClick(e)) return;
+  if (onBackgroundMarkClick(e, render) || onWorkerFoldClick(e, render) || onGroupClick(e) || onRunClick(e) || onNoteClick(e) || onMoreTagsClick(e) || onAgenticClick(e, { render, menu: openBalloonMenu }) || onTabClick(e)) return;
   const row = /** @type {HTMLElement | null} */ (targetOf(e).closest(WS_ROW));
   if (row && !targetOf(e).closest('input')) goToWorkspace(/** @type {string} */ (row.dataset.ws));
 });
@@ -585,7 +610,8 @@ list.addEventListener('contextmenu', e => {
   }
   const tabRow = /** @type {HTMLElement | null} */ (on.closest('[data-tab]'));
   if (tabRow) return openTabMenu(/** @type {Tab} */ (state.tabs.get(/** @type {string} */ (tabRow.dataset.tab))),
-    { x: e.clientX, y: e.clientY }, RENAME_IN.sidebar);
+    // At a balloon's foot stands its agent, not its name: that is in its title bar.
+    { x: e.clientX, y: e.clientY }, tabRow.matches('.ag-foot') ? RENAME_IN.header : RENAME_IN.sidebar);
   const row = /** @type {HTMLElement | null} */ (on.closest('[data-ws]'));
   if (row) openWorkspaceMenu(/** @type {Workspace} */ (wsById(row.dataset.ws)), { x: e.clientX, y: e.clientY });
 });
