@@ -535,11 +535,12 @@ const stayingMenus = new WeakMap();
  * its own button closes it.
  * @param {() => MenuEntry[]} itemsNow
  * @param {Anchor} anchor its button, or where a right-click opened it
+ * @param {Parameters<typeof showMenu>[2]} [options]
  */
-export function showStayingMenu(itemsNow, anchor) {
+export function showStayingMenu(itemsNow, anchor, options) {
   const open = stack.find(entry => entry.anchorEl === anchor);
   if (open) closePopover(open.el);
-  else stayingMenus.set(showMenu(itemsNow(), anchor), itemsNow);
+  else stayingMenus.set(showMenu(itemsNow(), anchor, options), itemsNow);
 }
 
 /**

@@ -665,6 +665,8 @@ interface AgenticBar {
   items?: string[];
   /** The small bars docked in the chat's title bar. */
   titled: string[];
+  /** Where the floating small bars are over the chat, by their items. */
+  spots: Readonly<Record<string, { x: number, y: number }>>;
   off: string[];
   hidden: string[];
 }

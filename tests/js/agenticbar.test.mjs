@@ -14,7 +14,7 @@ const observers = [];
 const js = '../../src/Termilly.Desktop/wwwroot/js/';
 const { state, emit, EVENTS } = await import(`${js}store.js`);
 const { SETTING_VALUES, AGENT_KIND, AGENT_STATE, COMPACT_KIND } = await import(`${js}constants.js`);
-const { barFrom, besideBars, smallBars, withItem, withoutItem, withItemMoved, keptOpen, placeNow, placedAt, isShut, keptIn, landingAt, shiftOf, listed, peekSides, withDocked, isDocked, smallLandingAt, DOCK, PLACE, LOOK, ALIGN } = await import(`${js}agenticbarrules.js`);
+const { barFrom, besideBars, smallBars, withItem, withoutItem, withItemMoved, keptOpen, placeNow, placedAt, keptIn, landingAt, shiftOf, listed, peekSides, withDock, dockOf, smallLandingAt, DOCK, PLACE, LOOK, ALIGN } = await import(`${js}agenticbarrules.js`);
 const { agenticBar, setAgenticBar } = await import(`${js}agenticbarstate.js`);
 const { isSidebarAway } = await import(`${js}agenticaway.js`);
 const { toggleSidebar } = await import(`${js}sidebarform.js`);
@@ -23,7 +23,7 @@ const { chatSides, setChatSides } = await import(`${js}focussidelayout.js`);
 const { SIDE_ITEM, FORM, sideOf, formOf, withForm } = await import(`${js}focussiderules.js`);
 const { setWorkspaceView } = await import(`${js}panes.js`);
 const { WORKSPACE_VIEW } = await import(`${js}workspaceview.js`);
-const { shelfHtml } = await import(`${js}agenticbarhtml.js`);
+const { shelfHtml, floatHtml, spacesHtml, spacesAt, peekWidth } = await import(`${js}agenticbarhtml.js`);
 const { itemHtml } = await import(`${js}focussideitems.js`);
 await import(`${js}focuschat.js`);
 await import(`${js}viewswitch.js`);
@@ -104,12 +104,14 @@ test('small bars change places, but not past the ends', () => {
   assert.equal(withItemMoved(bar, NONE, plan, 1), null);
 });
 
-test('a bar at a side is over the message box while there is no room, and a floating one is always open', () => {
+test('a bar at a side is over the message box while there is no room, and is as open as it was wherever it goes', () => {
   assert.equal(placeNow(barFrom({ place: PLACE.left }), false), PLACE.bottom);
   assert.equal(placeNow(barFrom({ place: PLACE.left }), true), PLACE.left);
   assert.equal(placeNow(barFrom({ place: PLACE.top }), false), PLACE.top);
-  assert.ok(!isShut(placedAt(barFrom(null), { place: PLACE.free, x: 1, y: 2 })));
-  assert.ok(isShut(placedAt(barFrom(null), { place: PLACE.left })));
+  for (const place of [PLACE.free, PLACE.left]) {
+    assert.ok(placedAt(barFrom(null), { place, x: 1, y: 2 }).shut);
+    assert.ok(!placedAt(barFrom({ shut: false }), { place, x: 1, y: 2 }).shut);
+  }
 });
 
 test('a bar keeps its size where it is, and fits what it holds elsewhere', () => {
@@ -242,12 +244,12 @@ test('Activity’s small bar opens all it counts, idle ones too, whatever the li
 });
 
 test('a small bar docks in the chat’s title bar and comes back; one from beside the chat becomes a small bar there', () => {
-  const at = sides([], [activity]), bar = barFrom({ items: [todo, notepad] }), docked = withDocked(bar, at, activity, true);
+  const at = sides([], [activity]), bar = barFrom({ items: [todo, notepad] }), docked = withDock(bar, at, activity, DOCK.title);
   assert.deepEqual([docked.items, docked.titled], [[todo, notepad, activity], [activity]]);
-  assert.ok(isDocked(docked, activity) && !isDocked(docked, todo));
-  const back = withDocked(docked, at, activity, false);
+  assert.deepEqual([dockOf(docked, activity), dockOf(docked, todo)], [DOCK.title, DOCK.box]);
+  const back = withDock(docked, at, activity, DOCK.box);
   assert.deepEqual([back.items, back.titled], [[todo, notepad, activity], []]);
-  assert.equal(withDocked(bar, at, activity, false), bar, 'let go where it was, one that only stands there for lack of room stays so');
+  assert.equal(withDock(bar, at, activity, DOCK.box), bar, 'let go where it was, one that only stands there for lack of room stays so');
   assert.deepEqual(barFrom({ titled: [todo, 'nope', todo] }).titled, [todo]);
   assert.deepEqual(barFrom(null).titled, []);
 });
@@ -258,12 +260,12 @@ test('a small bar moves among those where it is', () => {
   assert.equal(withItemMoved(bar, NONE, activity, 1), null);
 });
 
-test('a dragged small bar lands in the title bar or over the message box, and nowhere else', () => {
+test('a dragged small bar lands in the title bar, over the message box, or floats where it is let go', () => {
   const area = { title: { left: 0, right: 1500, top: 10, bottom: 40 }, box: { left: 340, right: 1160, top: 730, bottom: 850 } };
   assert.equal(smallLandingAt({ x: 700, y: 20 }, area), DOCK.title);
   assert.equal(smallLandingAt({ x: 700, y: 760 }, area), DOCK.box);
-  assert.equal(smallLandingAt({ x: 700, y: 300 }, area), null);
-  assert.equal(smallLandingAt({ x: 0, y: 0 }, { ...area, title: null }), null);
+  assert.equal(smallLandingAt({ x: 700, y: 300 }, area), DOCK.free);
+  assert.equal(smallLandingAt({ x: 0, y: 0 }, { ...area, title: null }), DOCK.free);
 });
 
 test('a docked small bar is drawn in the title bar and not over the message box', () => {
@@ -277,7 +279,53 @@ test('a docked small bar is drawn in the title bar and not over the message box'
   row(smallEntries(activity, true), 'Move over the message box').action();
   assert.match(drawn('ag-smalls'), /data-ag-small="activity"/);
   row(smallEntries(activity, true), 'Move to the title bar').action();
-  assert.ok(isDocked(agenticBar(), activity));
+  assert.equal(dockOf(agenticBar(), activity), DOCK.title);
+});
+
+test('a small bar floats at its spot, moves there, and goes back into place', () => {
+  const bar = barFrom({ items: [todo, notepad], titled: [todo] }), floating = withDock(bar, NONE, todo, DOCK.free, { x: 30, y: 40 });
+  assert.deepEqual([floating.titled, floating.spots, dockOf(floating, todo)], [[], { [todo]: { x: 30, y: 40 } }, DOCK.free]);
+  assert.deepEqual(withDock(floating, NONE, todo, DOCK.free, { x: 5, y: 6 }).spots, { [todo]: { x: 5, y: 6 } });
+  assert.equal(withItemMoved(floating, NONE, todo, 1), null);
+  assert.deepEqual(withDock(floating, NONE, todo, DOCK.title).spots, {});
+  assert.deepEqual(withDock(floating, NONE, todo, DOCK.box).spots, {});
+  assert.deepEqual(barFrom({ spots: /** @type {any} */ ({ [todo]: { x: 1, y: 2 }, [plan]: { x: 'a' }, [notepad]: null, nope: { x: 1, y: 1 } }) }).spots, { [todo]: { x: 1, y: 2 } });
+  const lead = /** @type {any} */ (state.tabs.get('lead'));
+  assert.match(floatHtml([todo], /** @type {any} */ ({ tab: lead, ws, family: [lead] }), floating.spots), /style="left:30px;top:40px;/);
+});
+
+test('a floating small bar is drawn over the chat and not over the message box, and its menu takes it back', () => {
+  setAgenticBar({ items: [todo, notepad], spots: { [todo]: { x: 30, y: 40 } } });
+  show(WORKSPACE_VIEW.agentic);
+  assert.doesNotMatch(drawn('ag-smalls'), /data-ag-small="todo"/);
+  assert.match(drawn('left:30px'), /data-ag-small="todo"/);
+  row(smallEntries(todo, true), 'Move over the message box').action();
+  assert.match(drawn('ag-smalls'), /data-ag-small="todo"/);
+});
+
+test('the workspaces’ small bar floats as a small bar', () => {
+  assert.match(spacesAt(placedAt(barFrom(null), { place: PLACE.free, x: 7, y: 8 }), ws, PLACE.free), /ag-small-spaces" style="left:7px;top:8px;/);
+});
+
+test('a row is sized across only, out of its small bar too, and the other views as before', () => {
+  const row = barFrom({ look: LOOK.row, width: 300, height: 90, shut: false }), list = { ...row, look: LOOK.list };
+  const edges = (/** @type {string} */ html) => [...html.matchAll(/data-ag-size="(\w+)"/g)].map(m => m[1]);
+  assert.deepEqual(edges(spacesHtml(row, PLACE.bottom)), ['wide']);
+  assert.deepEqual(edges(spacesHtml(row, PLACE.bottom, true)), ['wide']);
+  assert.deepEqual(edges(spacesHtml(row, PLACE.left)), []);
+  assert.match(spacesHtml(row, PLACE.bottom), /style="width:300px"/);
+  assert.deepEqual(edges(spacesHtml(list, PLACE.bottom)), ['low', 'wide', 'corner']);
+  assert.deepEqual(edges(spacesHtml(list, PLACE.bottom, true)), []);
+  assert.match(spacesHtml(list, PLACE.bottom), /height:90px;width:300px/);
+  assert.deepEqual([peekWidth(row), peekWidth(list)], ['300px', '']);
+});
+
+test('the bar’s menu says Auto compact while it is open', () => {
+  setAgenticBar({ shut: false });
+  row(lookEntries(true), 'Auto compact').action();
+  assert.ok(agenticBar().shut);
+  row(lookEntries(true), 'Keep it open').action();
+  assert.ok(!agenticBar().shut);
 });
 
 test('Activity kept open beside the chat still list the idle ones, and an item with nothing to say can’t be kept open', () => {

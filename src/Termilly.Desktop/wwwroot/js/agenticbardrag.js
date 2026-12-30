@@ -1,9 +1,9 @@
 // @ts-check
 // The workspaces' bar in Agentic (js/agenticbar.js) moves by dragging, open or as its small bar: onto the message box, to
 // a side of the chat, over it, or anywhere. A line or a frame shows where it lands. Its edges size it. An item's small bar
-// goes between the message box and the chat's title bar.
+// goes over the message box, into the chat's title bar, or anywhere over the chat.
 
-import { targetOf, find, swallowNextClick } from './dom.js';
+import { targetOf, swallowNextClick } from './dom.js';
 import { BAR, SIZED, SIZE, EDGE, SMALL } from './agenticbarhtml.js';
 import { PLACE, SPACES, DOCK, LEAST, FREE_EDGE_PX, landingAt, smallLandingAt, keptIn, between } from './agenticbarrules.js';
 
@@ -12,7 +12,7 @@ import { PLACE, SPACES, DOCK, LEAST, FREE_EDGE_PX, landingAt, smallLandingAt, ke
 /** @typedef {import('./agenticbarrules.js').Landing} Landing */
 /**
  * What the bar is dragged over and what a drag does; isShown: whether the chat it's drawn round is still the one on screen.
- * @typedef {{ isShown: () => boolean, area: () => Area, land: (to: Landing) => void, dock: (id: string, docked: boolean) => void, sized: (size: { width?: number, height?: number, x?: number, y?: number }) => void }} Wiring
+ * @typedef {{ isShown: () => boolean, area: () => Area, land: (to: Landing) => void, dock: (id: string, to: string, spot?: { x: number, y: number }) => void, sized: (size: { width?: number, height?: number, x?: number, y?: number }) => void }} Wiring
  */
 
 /** Moved less than this, it was a click. */
@@ -113,32 +113,34 @@ function drag(from, bar, { isShown, markAt, done }) {
 /** @param {PointerEvent} e */
 const pointOf = e => ({ x: e.clientX, y: e.clientY });
 
+/** Where something let go with its corner here floats, whole in the chat's view. @param {{ x: number, y: number }} corner @param {HTMLElement} el @param {Box} view */
+function spotAt({ x, y }, el, view) {
+  const { width, height } = el.getBoundingClientRect();
+  return keptIn({ x: x - view.left, y: y - view.top }, { width, height }, { width: view.right - view.left, height: view.bottom - view.top });
+}
+
 /** @param {PointerEvent} from @param {HTMLElement} bar @param {Wiring} wiring */
 function moveBar(from, bar, { isShown, area, land }) {
-  const over = area(), { width, height } = bar.getBoundingClientRect();
-  const view = { width: over.view.right - over.view.left, height: over.view.bottom - over.view.top };
+  const over = area();
   drag(from, bar, {
     isShown,
     markAt: e => markOf(landingAt(pointOf(e), over), over),
-    done(e, { x, y }) {
+    done(e, corner) {
       const to = landingAt(pointOf(e), over);
-      land(to.place === PLACE.free ? { ...to, ...keptIn({ x: x - over.view.left, y: y - over.view.top }, { width, height }, view) } : to);
+      land(to.place === PLACE.free ? { ...to, ...spotAt(corner, bar, over.view) } : to);
     },
   });
 }
 
 /** @param {PointerEvent} from @param {HTMLElement} small an item's small bar @param {Wiring} wiring */
 function moveSmall(from, small, { isShown, area, dock }) {
-  const over = area(), marks = { [DOCK.title]: over.title, [DOCK.box]: over.box };
+  const over = area(), marks = { [DOCK.title]: over.title, [DOCK.box]: over.box, [DOCK.free]: null };
   drag(from, small, {
     isShown,
-    markAt(e) {
+    markAt: e => marks[smallLandingAt(pointOf(e), over)],
+    done(e, corner) {
       const to = smallLandingAt(pointOf(e), over);
-      return to && marks[to];
-    },
-    done(e) {
-      const to = smallLandingAt(pointOf(e), over);
-      if (to) dock(small.getAttribute(SMALL) ?? '', to === DOCK.title);
+      dock(small.getAttribute(SMALL) ?? '', to, to === DOCK.free ? spotAt(corner, small, over.view) : undefined);
     },
   });
 }
@@ -172,6 +174,21 @@ function sizeBar(from, bar, edge, { isShown, area, sized }) {
   });
 }
 
+/** The edge a press is on. @param {Event} e */
+const edgeAt = e => targetOf(e).closest(`[${SIZE}]`)?.getAttribute(SIZE);
+
+/** Lets the bar be sized where it's drawn, by an edge; a double-click on one gives back its size as it holds. @param {HTMLElement} place @param {Wiring} wiring */
+export function wireBarSize(place, wiring) {
+  place.addEventListener('pointerdown', e => {
+    const edge = e.button === 0 && e.isPrimary ? edgeAt(e) : null, bar = barAt(targetOf(e));
+    if (edge && bar) sizeBar(e, bar, edge, wiring);
+  });
+  place.addEventListener('dblclick', e => {
+    const edge = edgeAt(e);
+    if (edge) wiring.sized({ ...(edge === EDGE.low ? {} : { width: undefined }), ...(edge === EDGE.wide ? {} : { height: undefined }) });
+  });
+}
+
 /** The bar a press is on, or a small bar. @param {Element} target */
 const barAt = target => /** @type {HTMLElement | null} */ (target.closest(`.${BAR}, [${SMALL}]`));
 
@@ -182,27 +199,25 @@ const barAt = target => /** @type {HTMLElement | null} */ (target.closest(`.${BA
  */
 export function wireBarDrag(places, wiring) {
   for (const place of places) {
+    wireBarSize(place, wiring);
     place.addEventListener('pointerdown', e => {
-      const target = targetOf(e), bar = e.button === 0 && e.isPrimary ? barAt(target) : null;
+      const bar = e.button === 0 && e.isPrimary && !edgeAt(e) ? barAt(targetOf(e)) : null;
       if (!bar) return;
-      const edge = target.closest(`[${SIZE}]`)?.getAttribute(SIZE);
       const small = bar.getAttribute(SMALL);
-      if (edge) sizeBar(e, bar, edge, wiring);
-      else if (small && small !== SPACES) moveSmall(e, bar, wiring);
+      if (small && small !== SPACES) moveSmall(e, bar, wiring);
       else moveBar(e, bar, wiring);
-    });
-    // Its size as it holds, by a double-click on an edge.
-    place.addEventListener('dblclick', e => {
-      const edge = targetOf(e).closest(`[${SIZE}]`)?.getAttribute(SIZE);
-      if (edge) wiring.sized({ ...(edge === EDGE.low ? {} : { width: undefined }), ...(edge === EDGE.wide ? {} : { height: undefined }) });
     });
   }
 }
 
-/** Keeps a floating bar in its window. @param {HTMLElement} place what it floats in */
-export function keepBarIn(place) {
-  const bar = find(place, `.${BAR}`);
-  if (!bar?.offsetWidth || !bar.style.left) return;
+/** Keeps what floats in its window: the bar and the small bars. @param {HTMLElement} place what they float in */
+export function keepBarsIn(place) {
+  for (const bar of /** @type {NodeListOf<HTMLElement>} */ (place.querySelectorAll(`.${BAR}, [${SMALL}]`))) keepBarIn(bar, place);
+}
+
+/** @param {HTMLElement} bar @param {HTMLElement} place */
+function keepBarIn(bar, place) {
+  if (!bar.offsetWidth || !bar.style.left) return;
   const { x, y } = keptIn({ x: bar.offsetLeft, y: bar.offsetTop }, { width: bar.offsetWidth, height: bar.offsetHeight }, { width: place.offsetWidth, height: place.offsetHeight });
   bar.style.left = `${x}px`;
   bar.style.top = `${y}px`;

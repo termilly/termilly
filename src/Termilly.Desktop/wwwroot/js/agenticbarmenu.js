@@ -10,12 +10,13 @@ import { chatSides, setChatSides } from './focussidelayout.js';
 import { SIDE_ITEM, SIDE_ITEMS, SIDE_NAME, sideOf } from './focussiderules.js';
 import { agenticBar, setAgenticBar } from './agenticbarstate.js';
 import { isSidebarAway, keepSidebar, canKeepSidebar } from './agenticaway.js';
-import { MAKE_SMALL, partEntries } from './focussidesmenu.js';
-import { NOTHING } from './agenticbarhtml.js';
-import { PLACE, LOOK, ALIGN, SPACES, SPACES_NAME, besideBars, smallBars, withItem, withoutItem, withItemMoved, keptOpen, placedAt, placeNow, isShut, isDocked, withDocked } from './agenticbarrules.js';
+import { partEntries } from './focussidesmenu.js';
+import { NOTHING, AUTO_COMPACT } from './agenticbarhtml.js';
+import { PLACE, LOOK, ALIGN, SPACES, SPACES_NAME, besideBars, smallBars, withItem, withoutItem, withItemMoved, keptOpen, placedAt, placeNow, DOCK, dockOf, withDock } from './agenticbarrules.js';
 
 /** @typedef {import('./popups.js').MenuEntry} MenuEntry */
 /** @typedef {import('./popups.js').Anchor} Anchor */
+/** On which side a menu opens, and whether over what's open out of a small bar, which then stays. @typedef {Parameters<typeof showMenu>[2]} Opens */
 
 const LOOK_NAME = Object.freeze({ [LOOK.list]: 'List', [LOOK.row]: 'Row', [LOOK.cards]: 'Cards', [LOOK.icons]: 'Icons' });
 const PLACE_NAME = Object.freeze({ [PLACE.bottom]: 'Over the message box', [PLACE.top]: 'Over the chat', [PLACE.left]: 'Left of the chat', [PLACE.right]: 'Right of the chat', [PLACE.free]: 'Anywhere' });
@@ -44,8 +45,8 @@ export function keepBeside(id) {
 /** @param {string} id */
 export const makeSmall = id => setAgenticBar(withItem(agenticBar(), chatSides(), id));
 
-/** A small bar docked in the chat's title bar, or back over the message box. @param {string} id @param {boolean} docked */
-export const dockSmall = (id, docked) => setAgenticBar(withDocked(agenticBar(), chatSides(), id, docked));
+/** A small bar put somewhere else. @param {string} id @param {string} to one of DOCK @param {{ x: number, y: number }} [spot] where it floats */
+export const dockSmall = (id, to, spot) => setAgenticBar(withDock(agenticBar(), chatSides(), id, to, spot));
 
 /** Minimal has no sidebar to show. @returns {MenuEntry[]} */
 const sidebarEntries = () => (canKeepSidebar() ? [SEPARATOR, { label: 'Sidebar', checked: !isSidebarAway(), action: () => void keepSidebar(isSidebarAway()) }] : []);
@@ -72,8 +73,8 @@ export function lookEntries(room) {
       return { label: PLACE_NAME[to], picked: place === to, disabled: off, title: off ? NEEDS_ROOM : '', action: () => setAgenticBar(placedAt(agenticBar(), { place: to })) };
     }),
     SEPARATOR,
-    ...(place === PLACE.free ? [] : [{ label: isShut(bar) ? 'Keep it open' : MAKE_SMALL, action: () => setAgenticBar({ shut: !bar.shut }) }]),
-    { label: 'Fit the size', disabled: isShut(bar) || !(bar.width || bar.height), action: () => setAgenticBar({ width: undefined, height: undefined }) },
+    { label: bar.shut ? 'Keep it open' : AUTO_COMPACT, action: () => setAgenticBar({ shut: !bar.shut }) },
+    { label: 'Fit the size', disabled: !(bar.width || bar.height), action: () => setAgenticBar({ width: undefined, height: undefined }) },
     { label: REMOVE, icon: ICONS.setAside, action: () => setAgenticBar({ gone: true }) },
     ...sidebarEntries(),
   ];
@@ -86,11 +87,12 @@ export function smallEntries(id, room, says = true) {
     const next = withItemMoved(agenticBar(), chatSides(), id, by);
     return { label, icon, disabled: !next, action: () => { if (next) setAgenticBar(next); } };
   };
-  const docked = isDocked(agenticBar(), id);
+  const dock = dockOf(agenticBar(), id);
   return [
     ...(id === SIDE_ITEM.activity ? [...partEntries(id), /** @type {MenuEntry} */ (SEPARATOR)] : []),
     move('Move to the left', ICONS.chevronLeft, -1), move('Move to the right', ICONS.chevronRight, 1), SEPARATOR,
-    docked ? { label: 'Move over the message box', icon: ICONS.chevronDown, action: () => dockSmall(id, false) } : { label: 'Move to the title bar', icon: ICONS.titleBar, action: () => dockSmall(id, true) },
+    ...(dock === DOCK.box ? [] : [{ label: 'Move over the message box', icon: ICONS.chevronDown, action: () => dockSmall(id, DOCK.box) }]),
+    ...(dock === DOCK.title ? [] : [{ label: 'Move to the title bar', icon: ICONS.titleBar, action: () => dockSmall(id, DOCK.title) }]),
     { label: 'Keep it open beside the chat', icon: ICONS.pin, disabled: !room || !says, title: !room ? NEEDS_ROOM : says ? '' : NOTHING, action: () => keepBeside(id) },
     { label: REMOVE, icon: ICONS.setAside, action: () => takeOff(id) },
   ];
@@ -115,13 +117,13 @@ export function spacesEntries() {
 /** @returns {MenuEntry[]} */
 export const alignEntries = () => Object.values(ALIGN).map(align => ({ label: ALIGN_NAME[align], icon: alignIcon(align), picked: agenticBar().align === align, action: () => setAgenticBar({ align }) }));
 
-/** @param {boolean} room @param {Anchor} at */
-export const openAdd = (room, at) => showStayingMenu(() => addEntries(room), at);
-/** @param {Anchor} at */
-export const openSpaces = at => showStayingMenu(spacesEntries, at);
-/** @param {boolean} room @param {Anchor} at */
-export const openLook = (room, at) => void showMenu(lookEntries(room), at);
-/** @param {string} id @param {boolean} room @param {boolean} says @param {Anchor} at */
-export const openSmall = (id, room, says, at) => void showMenu(smallEntries(id, room, says), at);
+/** @param {boolean} room @param {Anchor} at @param {Opens} opens */
+export const openAdd = (room, at, opens) => showStayingMenu(() => addEntries(room), at, opens);
+/** @param {Anchor} at @param {Opens} opens */
+export const openSpaces = (at, opens) => showStayingMenu(spacesEntries, at, opens);
+/** @param {boolean} room @param {Anchor} at @param {Opens} opens */
+export const openLook = (room, at, opens) => void showMenu(lookEntries(room), at, opens);
+/** @param {string} id @param {boolean} room @param {boolean} says @param {Anchor} at @param {Opens} opens */
+export const openSmall = (id, room, says, at, opens) => void showMenu(smallEntries(id, room, says), at, opens);
 /** @param {Anchor} at */
 export const openAlign = at => void showMenu(alignEntries(), at);

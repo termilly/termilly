@@ -1,7 +1,7 @@
 // @ts-check
 // Agentic round its chat (research/mockups/agentic-one-group): the workspaces' bar, over the message box, over the chat, at
-// a side of it or floating, and the small bars over the message box or docked in the chat's title bar, each of which
-// opens an item over the chat. The sidebar is away meanwhile (js/agenticaway.js). js/focuschat.js says what the chat has beside it and draws this with it;
+// a side of it or floating, and the small bars over the message box, docked in the chat's title bar or floating, each of
+// which opens an item over the chat. The sidebar is away meanwhile (js/agenticaway.js). js/focuschat.js says what the chat has beside it and draws this with it;
 // the looks are css/agenticbar.css's.
 
 import { state, on, activeWs, tabsOf, wsById, EVENTS } from './store.js';
@@ -19,10 +19,10 @@ import { itemHtml, ITEM } from './focussideitems.js';
 import { wireStripTabs } from './focusstrip.js';
 import { agenticBar, setAgenticBar } from './agenticbarstate.js';
 import { followSidebar } from './agenticaway.js';
-import { PLACE, SPACES, besideBars, smallBars, placeNow, placedAt, isShut, shiftOf, peekSides, isDocked } from './agenticbarrules.js';
-import { DO, ACT, SMALL, SPACE, BAR, LIST, shelfHtml, dockHtml, spacesHtml, spacesAt, peekHtml } from './agenticbarhtml.js';
+import { PLACE, SPACES, besideBars, smallBars, placeNow, placedAt, shiftOf, peekSides, DOCK, dockOf } from './agenticbarrules.js';
+import { DO, ACT, SMALL, SPACE, BAR, LIST, shelfHtml, dockHtml, floatHtml, spacesHtml, spacesAt, peekHtml, peekWidth } from './agenticbarhtml.js';
 import { openAdd, openSpaces, openLook, openSmall, openAlign, keepBeside, dockSmall, alignIcon } from './agenticbarmenu.js';
-import { wireBarDrag, keepBarIn, isSizingBar } from './agenticbardrag.js';
+import { wireBarDrag, wireBarSize, keepBarsIn, isSizingBar } from './agenticbardrag.js';
 
 /** @typedef {import('./agenticbarhtml.js').Chat} Chat */
 /**
@@ -48,7 +48,7 @@ const ALIGN_TITLE = 'Where the message box is';
 const built = new WeakMap();
 /** The chat drawn last, the active workspace's. @type {Shown | null} */
 let shown = null;
-/** What's open out of a small bar. @type {{ el: HTMLElement, id: string } | null} */
+/** What's open out of a small bar, and that small bar. @type {{ el: HTMLElement, id: string, from: HTMLElement } | null} */
 let peek = null;
 
 /** @param {Parts} parts @param {HTMLElement} el @param {string} html */
@@ -80,21 +80,28 @@ function openPeek(id, from) {
   el.className = `popover ag-peek${id === SPACES ? ' ag-peek-spaces' : ' focus-beside-rows'}`;
   // An item is told by it (js/focuschat.js's own rows).
   if (id !== SPACES) el.setAttribute(ITEM, id);
-  patchHtml(el, peekedHtml(shown, id));
+  drawPeeked(el, id, shown);
   wirePlace(el);
+  if (id === SPACES) wireBarSize(el, dragOf(shown));
   // It's outside the workspace, whose own listener has the terminals there.
   wireStripTabs(el);
-  openPopover(el, from, { side: from.closest('.ag-top, .ag-title') ? SIDE.below : SIDE.above, dynamic: true, onClose: () => { if (peek?.el === el) peek = null; } });
-  peek = { el, id };
+  openPopover(el, from, { side: from.closest(AT_TOP) ? SIDE.below : SIDE.above, dynamic: true, onClose: () => { if (peek?.el === el) peek = null; } });
+  peek = { el, id, from };
   showFront(el);
+}
+
+/** @param {HTMLElement} el @param {string} id @param {Shown} at */
+function drawPeeked(el, id, at) {
+  if (id === SPACES) el.style.width = peekWidth(agenticBar());
+  patchHtml(el, peekedHtml(at, id));
 }
 
 /** Draws again what's open, as its chat goes on; it closes with its small bar. */
 function drawPeek() {
   if (!peek || !shown) return;
-  const { el, id } = peek;
-  if (id === SPACES ? agenticBar().gone || !isShut(agenticBar()) : !smallBars(agenticBar(), chatSides(), shown.room).includes(id)) return closePeek();
-  patchHtml(el, peekedHtml(shown, id));
+  const { el, id, from } = peek;
+  if (!from.isConnected || from.getAttribute(SMALL) !== id || (id === SPACES ? agenticBar().gone || !agenticBar().shut : !smallBars(agenticBar(), chatSides(), shown.room).includes(id))) return closePeek();
+  drawPeeked(el, id, shown);
   placeAgain(el);
 }
 
@@ -104,19 +111,26 @@ function drawPeek() {
 const DOES = Object.freeze({
   [ACT.space]: id => { closePeek(); goToWorkspace(id); },
   [ACT.peek]: (id, button) => openPeek(id, button),
-  [ACT.add]: (_, button) => openAdd(!!shown?.room, button),
-  [ACT.spaces]: (_, button) => openSpaces(anchorOf(button)),
-  [ACT.look]: (_, button) => openLook(!!shown?.room, anchorOf(button)),
+  [ACT.add]: (_, button) => openAdd(!!shown?.room, button, opensAt(button)),
+  [ACT.spaces]: (_, button) => openSpaces(button, opensAt(button)),
+  [ACT.look]: (_, button) => openLook(!!shown?.room, button, opensAt(button)),
   [ACT.shut]: () => setAgenticBar({ shut: true }),
   [ACT.open]: () => { closePeek(); setAgenticBar({ shut: false }); },
   [ACT.keep]: id => { closePeek(); keepBeside(id); },
 });
 
-/** A menu closes what its button is in when that's open out of a small bar: it opens from where the button was. @param {HTMLElement} button */
-function anchorOf(button) {
-  if (!peek?.el.contains(button)) return button;
-  const { left, bottom } = button.getBoundingClientRect();
-  return { x: left, y: bottom };
+/** The places at the top, where what opens goes below. */
+const AT_TOP = '.ag-top, .ag-title';
+/** How a menu opens from here: off the bars, and with what's open out of a small bar left open under it. @param {HTMLElement} from */
+const opensAt = from => {
+  const nested = !!peek?.el.contains(from);
+  return { side: from.closest(AT_TOP) ? SIDE.below : SIDE.above, nested, alone: nested };
+};
+
+/** Where a right-click's menu opens: at the pointer across, and clear of the bar it was on. @param {MouseEvent} e @param {Element} bar */
+function besidePointer(e, bar) {
+  const { top, height } = bar.getBoundingClientRect();
+  return new DOMRect(e.clientX, top, 0, height);
 }
 
 /** A click on the bars; true when it was one of theirs. @param {MouseEvent} e */
@@ -130,14 +144,16 @@ export function clickAgenticBar(e) {
 
 /** A right-click: a workspace's own menu, the bar's or a small bar's; true when it was on one. @param {MouseEvent} e */
 export function menuAgenticBar(e) {
-  const target = targetOf(e), at = { x: e.clientX, y: e.clientY };
+  const target = targetOf(e);
   const ws = wsById(target.closest(`[${SPACE}]`)?.getAttribute(SPACE) ?? ''), small = target.closest(`[${SMALL}]`)?.getAttribute(SMALL);
-  if (!ws && !small && !target.closest(`.${BAR}`)) return false;
+  const bar = /** @type {HTMLElement | null} */ (target.closest(`.${BAR}, [${SMALL}]`));
+  if (!bar) return false;
+  const at = besidePointer(e, bar), opens = opensAt(bar);
   e.preventDefault();
   e.stopPropagation();
-  if (ws) openWorkspaceMenu(ws, at);
-  else if (small) openSmall(small, !!shown?.room, small === SPACES || !!shown && !!itemSays(shown, small), at);
-  else openLook(!!shown?.room, at);
+  if (ws) openWorkspaceMenu(ws, at, opens);
+  else if (small) openSmall(small, !!shown?.room, small === SPACES || !!shown && !!itemSays(shown, small), at, opens);
+  else openLook(!!shown?.room, at, opens);
   return true;
 }
 
@@ -183,8 +199,18 @@ function areaOf({ tab, chat, left, right, room }, { shelf }) {
   return { view, box, title: title?.height ? { left: view.left, right: view.right, top: title.top, bottom: title.bottom } : null, chat: { left: composer.left, right: composer.right }, left: room ? itemsBox(left) : null, right: room ? itemsBox(right) : null, room };
 }
 
+/** What a drag of a chat's bars does. @param {Shown} at @returns {Parameters<typeof wireBarSize>[1]} */
+const dragOf = ({ tab }) => ({
+  isShown: () => shown?.tab === tab,
+  area: () => areaOf(/** @type {Shown} */ (shown), /** @type {Parts} */ (built.get(tab))),
+  land: to => setAgenticBar(placedAt(agenticBar(), to)),
+  dock: (id, to, spot) => { closePeek(); dockSmall(id, to, spot); },
+  sized: size => setAgenticBar(size),
+});
+
 /** @param {Shown} at */
-function build({ tab, chat, left, right }) {
+function build(at) {
+  const { tab, chat, left, right } = at;
   const doc = chat.ownerDocument, body = /** @type {TabView} */ (tab.view).body;
   const [shelf, title, top, free] = ['ag-shelf', 'ag-title', 'ag-top', 'ag-free'].map(className => Object.assign(doc.createElement('div'), { className }));
   const align = Object.assign(doc.createElement('button'), { className: 'cv-tool-btn ag-align', title: ALIGN_TITLE });
@@ -203,13 +229,7 @@ function build({ tab, chat, left, right }) {
   for (const el of [shelf, title, top, free]) wirePlace(el);
   for (const side of [left, right]) wireWheel(side);
   title.addEventListener('wheel', e => { if (!e.deltaX) title.scrollLeft += e.deltaY; }, { passive: true });
-  wireBarDrag([shelf, title, top, free, left, right], {
-    isShown: () => shown?.tab === tab,
-    area: () => areaOf(/** @type {Shown} */ (shown), parts),
-    land: to => setAgenticBar(placedAt(agenticBar(), to)),
-    dock: (id, docked) => { closePeek(); dockSmall(id, docked); },
-    sized: size => setAgenticBar(size),
-  });
+  wireBarDrag([shelf, title, top, free, left, right], dragOf(at));
   // The feed's lines go on under the shelf, as under the prompt box.
   new ResizeObserver(() => chat.style.setProperty(SHELF_VAR, `${shelf.offsetHeight}px`)).observe(shelf);
   built.set(tab, parts);
@@ -251,15 +271,16 @@ export function drawAgenticBar(at) {
   if (isSizingBar()) return;
   const parts = built.get(tab) ?? build(at), bar = agenticBar(), place = placeNow(bar, at.room);
   const spaces = (/** @type {string} */ here) => (place === here ? spacesAt(bar, ws, here) : '');
-  const open = spaces(PLACE.bottom), small = isShut(bar), smalls = smallBars(bar, chatSides(), at.room);
+  const open = spaces(PLACE.bottom), small = bar.shut, smalls = smallBars(bar, chatSides(), at.room);
+  const docked = (/** @type {string} */ dock) => smalls.filter(id => dockOf(bar, id) === dock);
   const news = [
     drawPart(parts, parts.top, spaces(PLACE.top)),
-    drawPart(parts, parts.free, spaces(PLACE.free)),
-    drawPart(parts, parts.title, dockHtml(smalls.filter(id => isDocked(bar, id)), at.context)),
-    drawPart(parts, parts.shelf, `${small ? '' : open}<div class="ag-smalls">${shelfHtml(smalls.filter(id => !isDocked(bar, id)), at.context, small ? open : '')}</div>`),
+    drawPart(parts, parts.free, spaces(PLACE.free) + floatHtml(docked(DOCK.free), at.context, bar.spots)),
+    drawPart(parts, parts.title, dockHtml(docked(DOCK.title), at.context)),
+    drawPart(parts, parts.shelf, `${small ? '' : open}<div class="ag-smalls">${shelfHtml(docked(DOCK.box), at.context, small ? open : '')}</div>`),
   ];
   drawPart(parts, parts.align, alignIcon(bar.align));
-  if (place === PLACE.free) keepBarIn(parts.free);
+  keepBarsIn(parts.free);
   if (news.some(Boolean) && before?.ws !== ws) for (const part of [parts.top, parts.free, parts.shelf]) showFront(part);
   drawPeek();
 }

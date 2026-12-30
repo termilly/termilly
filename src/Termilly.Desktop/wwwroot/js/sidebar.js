@@ -386,8 +386,9 @@ on(EVENTS.settings, () => {
 /**
  * @param {Workspace} ws
  * @param {import('./popups.js').Anchor} at
+ * @param {Parameters<typeof showMenu>[2]} [options]
  */
-export const openWorkspaceMenu = (ws, at) => showMenu(workspaceMenuItems(ws), at);
+export const openWorkspaceMenu = (ws, at, options) => showMenu(workspaceMenuItems(ws), at, options);
 
 /**
  * A workspace's menu entries (exported for the tests).

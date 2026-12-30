@@ -42,7 +42,8 @@ body[data-titlebar][data-sidebar="away"] .focus-view.agentic > .focus-body > .pa
 .ag-align svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
 /* Over the terminal's whole room, which stays the feed's but for the bar itself. */
 .focus-view.agentic .pane.compact-on .compact-view:not(.drawer) ~ .ag-free { position: absolute; inset: 0; z-index: 6; display: block; pointer-events: none; }
-.ag-free > .ag-bar { position: absolute; right: 12px; bottom: 12px; box-sizing: border-box; width: 264px; max-width: calc(100% - 12px); box-shadow: var(--shadow-pop); pointer-events: auto; }
+.ag-free > :is(.ag-bar, .ag-small) { position: absolute; right: 12px; bottom: 12px; max-width: calc(100% - 12px); box-shadow: var(--shadow-pop); pointer-events: auto; }
+.ag-free > .ag-bar { box-sizing: border-box; width: 264px; }
 .ag-free > .ag-bar:not(.sized) { max-height: 45%; }
 /* The lines go on under the small bars too. */
 .focus-body .compact-view:not(.drawer, .new-chat, :has(> .cv-feed-wrap > .cv-feed > .cv-card:last-child)):has(> .ag-shelf) { --cv-under: calc(var(--cv-foot, -16px) + 16px + var(--cv-bars, 0px)); }
@@ -88,6 +89,8 @@ body[data-titlebar][data-sidebar="away"] .focus-view.agentic > .focus-body > .pa
 .look-row > .ag-bar-list { overflow: auto hidden; scrollbar-width: none; }
 .look-row > .ag-bar-list::-webkit-scrollbar { display: none; }
 .look-row .ag-space { flex: none; width: auto; max-width: 180px; }
+/* One line: its whole end is the edge that sizes it. */
+.look-row > .ag-size.wide { top: 0; bottom: 0; }
 .look-icons > .ag-bar-list { flex-wrap: wrap; }
 .look-icons .ag-space { position: relative; flex: none; justify-content: center; width: 30px; padding: 0; }
 .look-icons .ag-ws-name { display: none; }
@@ -136,7 +139,7 @@ body.moving-agentic-bar { user-select: none; }
 .popover.ag-peek { box-sizing: border-box; width: 280px; max-width: calc(100vw - 16px); padding: 0; font-size: var(--body-size); }
 .popover.ag-peek-spaces { width: min(560px, 100vw - 16px); border: 0; background: none; box-shadow: none; }
 .popover.ag-peek-spaces:has(.look-list) { width: 280px; }
-.ag-peek-spaces > .ag-bar { max-height: min(360px, 60vh); box-shadow: var(--shadow-pop); }
+.ag-peek-spaces > .ag-bar { max-width: none; max-height: min(360px, 60vh); box-shadow: var(--shadow-pop); }
 .ag-peek-spaces .ag-grip { cursor: default; }
 .ag-peek-head { display: flex; align-items: center; justify-content: space-between; height: 32px; padding: 0 5px 0 12px; color: var(--muted); }
 .ag-peek-head b { font-weight: var(--weight-text); }
