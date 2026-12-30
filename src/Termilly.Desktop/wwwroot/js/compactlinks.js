@@ -1,8 +1,8 @@
 // @ts-check
 // Links in the compact view (js/compact.js), drawn by js/chatlinktext.js: a click opens a web address in the browser, a
 // text file in Notepad, on a page of the chat's workspace, and other paths where one printed in the terminal opens (the
-// change preview, the file manager). Which paths are real is the host's to say, so a line's paths are asked for once,
-// and the view draws again when they're known.
+// change preview, the file manager), a branch, pull request or issue on GitHub (js/gitmentions.js). Which paths and
+// branches are real is the host's to say, so a line's are asked for once, and the view draws again when they're known.
 
 import { PAGE } from './protocol.js';
 import { send } from './host.js';
@@ -11,8 +11,11 @@ import { findTask } from './todo.js';
 import { COMPACT_KIND } from './constants.js';
 import { resolveIn, realPathsBy, openResolved } from './changes.js';
 import { linesOf } from './util.js';
-import { LINK_CLASS, WEB_ATTR, TASK_ATTR, PATH_ATTR, FOLDER_ATTR, LINE_AT_END, namedPaths, codeNames } from './chatlinktext.js';
+import { LINK_CLASS, WEB_ATTR, TASK_ATTR, BRANCH_ATTR, PATH_ATTR, FOLDER_ATTR, LINE_AT_END, namedPaths, codeNames } from './chatlinktext.js';
 import { opensInNotepad } from './fileicons.js';
+import { gitMentions, mayMention } from './gitmentions.js';
+import { gitNames } from './gitnames.js';
+import { GIT_TAB } from './gitwindowstate.js';
 
 /** @typedef {import('./compactlines.js').CompactLine} CompactLine */
 /** @typedef {import('./chatlinktext.js').TextLink} TextLink */
@@ -31,8 +34,8 @@ const slashed = path => path.replaceAll('\\', '/').toLowerCase();
 const NOTEPAD_DOES = 'open it in Notepad';
 
 /**
- * The paths found in each text, per terminal; null while they're asked for.
- * @type {WeakMap<Tab, Map<string, TextLink[] | null>>}
+ * The links found in each text, per terminal, with or without paths as the setting was; null while they're asked for.
+ * @type {WeakMap<Tab, { paths: boolean, texts: Map<string, TextLink[] | null> }>}
  */
 const found = new WeakMap();
 
@@ -86,7 +89,19 @@ async function findPaths(tab, text) {
 }
 
 /**
- * The lines' links for drawing them: the paths known so far (the rest are asked for, and redraw is called once some
+ * The branches, pull requests and issues a text names, but for what's in a path already found.
+ * @param {Tab} tab
+ * @param {string} text
+ * @param {TextLink[]} paths
+ */
+async function findMentions(tab, text, paths) {
+  const { cwd, wsCwd } = placeOf(tab), folder = cwd ?? wsCwd;
+  if (isRemote(tab) || !folder || !mayMention(text)) return NO_PATHS;
+  return gitMentions(text, await gitNames(folder)).filter(m => !paths.some(p => m.start < p.end && m.end > p.start));
+}
+
+/**
+ * The lines' links for drawing them: the paths and mentions known so far (the rest are asked for, and redraw is called once some
  * are found).
  * @param {Tab} tab
  * @param {CompactLine[]} lines
@@ -94,21 +109,28 @@ async function findPaths(tab, text) {
  * @returns {LineLinks}
  */
 export function lineLinks(tab, lines, redraw) {
+  const withPaths = findsPaths(tab);
   let known = found.get(tab);
-  if (!known || known.size > MAX_KNOWN) found.set(tab, (known = new Map()));
-  const map = known;
-  const on = findsPaths(tab);
+  if (!known || known.paths !== withPaths || known.texts.size > MAX_KNOWN) found.set(tab, (known = { paths: withPaths, texts: new Map() }));
+  const { texts } = known;
   const newest = new Set(lines.slice(-MAX_LINKED).filter(l => LINKED_KINDS.has(l.kind)).map(l => l.text));
+  /** The paths show at once, not after git has answered. @param {string} text */
+  const look = async text => {
+    const paths = withPaths ? await findPaths(tab, text) : NO_PATHS;
+    texts.set(text, paths);
+    if (paths.length) redraw();
+    const mentions = await findMentions(tab, text, paths);
+    if (!mentions.length) return;
+    texts.set(text, [...paths, ...mentions]);
+    redraw();
+  };
   return {
     paths: line => {
-      if (!on || !newest.has(line.text)) return NO_PATHS;
-      const have = map.get(line.text);
+      if (tab.virtual || !newest.has(line.text)) return NO_PATHS;
+      const have = texts.get(line.text);
       if (have !== undefined) return have ?? NO_PATHS;
-      map.set(line.text, null);
-      findPaths(tab, line.text).then(paths => {
-        map.set(line.text, paths);
-        if (paths.length) redraw();
-      }, () => map.set(line.text, NO_PATHS));
+      texts.set(line.text, null);
+      look(line.text).catch(() => { if (!texts.get(line.text)) texts.set(line.text, NO_PATHS); });
       return NO_PATHS;
     },
   };
@@ -118,8 +140,8 @@ export function lineLinks(tab, lines, redraw) {
 export const findsPaths = tab => pathsOn() && !tab.virtual;
 
 /**
- * Opens a link clicked in the view: a web address in the browser, a To do task in To do, a text file in Notepad, another
- * file in the change preview, a folder in the file manager, a web page in the browser. A click that ended a selection
+ * Opens a link clicked in the view: a web address in the browser, a To do task in To do, a branch that isn't on GitHub in
+ * the Git window, a text file in Notepad, another file in the change preview, a folder in the file manager, a web page in the browser. A click that ended a selection
  * opens nothing.
  * @param {Tab} tab
  * @param {MouseEvent} e
@@ -138,8 +160,18 @@ export function clickLink(tab, e) {
     return true;
   }
   if (link.hasAttribute(WEB_ATTR)) send(PAGE.openUrl, { url: text });
+  else if (link.hasAttribute(BRANCH_ATTR)) void openBranch(tab, text);
   else void openPath(tab, text);
   return true;
+}
+
+/** Opens a branch that wasn't on GitHub when it was drawn: there if it is by now, else in the Git window. @param {Tab} tab @param {string} name */
+async function openBranch(tab, name) {
+  const { cwd, wsCwd } = placeOf(tab), folder = cwd ?? wsCwd;
+  if (!folder) return;
+  const [now] = gitMentions(`\`${name}\``, await gitNames(folder));
+  if (now?.web) send(PAGE.openUrl, { url: now.text });
+  else emit(EVENTS.openGit, { folder, show: GIT_TAB.branches });
 }
 
 /**

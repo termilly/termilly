@@ -173,6 +173,12 @@ internal static partial class FromPage
         public static string Type => "gitview:branches";
     }
 
+    /// <summary>The branches and GitHub page of a folder's repository (GitNames), for a chat's mentions of them.</summary>
+    internal sealed record GitViewNames(string? RequestId = null, string? Folder = null) : IPageMessage
+    {
+        public static string Type => "gitview:names";
+    }
+
     /// <summary>An action from the Git window's menus (GitView.Act).</summary>
     internal sealed record GitViewAct(string? RequestId = null, string? Remote = null, string? Root = null, string? Action = null,
         string? Path = null, string? Ref = null, bool HasCommits = true) : IPageMessage

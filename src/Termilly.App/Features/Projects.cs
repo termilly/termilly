@@ -141,6 +141,7 @@ internal sealed class GitHandler(
             git => GitSearch.SearchCode(git.CheckRoot(m.Root), m.Query, m.Batch, git)));
         router.On<FromPage.GitViewBranches>(m => Answer(m.RequestId, m.Remote, action: false,
             git => GitView.Branches(git.CheckRoot(m.Root), git)));
+        router.On<FromPage.GitViewNames>(m => Answer(m.RequestId, server: null, action: false, git => GitNames.Of(m.Folder, git)));
         RegisterWrites(router);
         RegisterSafety(router);
         router.On<FromPage.GitViewAct>(m => Answer(m.RequestId, m.Remote, action: true, git =>

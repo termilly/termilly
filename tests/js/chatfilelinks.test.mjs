@@ -21,12 +21,14 @@ const FOUND = {
 };
 /** What it finds only by its name. @type {Record<string, any>} */
 const BY_NAME = { 'css/app.css': { path: 'D:\\shop\\web\\css\\app.css' }, 'MEMORY.md': { path: 'C:\\me\\memory\\MEMORY.md' }, 'total.ts:7': { path: 'D:\\shop\\src\\total.ts', line: 7 } };
+const GIT = { web: 'https://github.com/a/shop', local: ['work/here', 'docs/old.md'], pushed: ['work/there'] };
 /** @type {any} */ (globalThis.window).external = {
   receiveMessage: (/** @type {(message: string) => void} */ fn) => { answer = fn; },
   sendMessage: (/** @type {string} */ json) => {
     const m = JSON.parse(json);
     sent.push(m);
     const found = FOUND[m.text] ?? (m.byName ? BY_NAME[m.text] : undefined);
+    if (m.type === 'gitview:names') answer(JSON.stringify({ type: 'gitview:result', requestId: m.requestId, data: GIT, error: null }));
     if (m.type === 'changes:resolve') answer(JSON.stringify({ type: 'changes:resolved', requestId: m.requestId, path: null, line: null, error: null, folder: false, ...found }));
   },
 };
@@ -135,4 +137,32 @@ test('a file’s name written as code opens wherever the file is, and its toolti
   assert.match(await drawn('`css/app.css`'), /^<span class="cv-link"/);
   assert.equal(await drawn('See [the look](css/app.css).'), 'See [the look](css/app.css).', 'an address isn’t guessed');
   assert.equal(await drawn('On `feature/a` and `v1.2.3`, `none.md`'), 'On <code>feature/a</code> and <code>v1.2.3</code>, <code>none.md</code>');
+});
+
+test('an issue or branch named in the chat opens on GitHub, a branch only here in the Git window', async () => {
+  /** @type {any[]} */
+  const git = [];
+  on(EVENTS.openGit, (/** @type {any} */ asked) => git.push(asked));
+  await click(await drawn('Fixes #12'));
+  assert.deepEqual(sent.map(m => m.url), ['https://github.com/a/shop/issues/12']);
+  await click(await drawn('On `work/there`'));
+  assert.deepEqual(sent.map(m => m.url), ['https://github.com/a/shop/tree/work/there']);
+  await click(await drawn('On `work/here`'));
+  assert.deepEqual([sent, git], [[], [{ folder: 'D:\\shop', show: 'branches' }]]);
+});
+
+test('mentions don’t need the setting for paths, and a real path stays a path', async () => {
+  assert.match(await drawn('docs/old.md'), /data-folder/);
+  state.settings.changes = { ...state.settings.changes, links: false };
+  assert.match(await drawn('docs/plan.md for #12'), /^docs\/plan\.md for <span/);
+});
+
+test('a branch pushed since it was drawn opens on GitHub', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 60_000 });
+  const html = await drawn('Now `work/here`');
+  assert.match(html, /data-branch/);
+  t.mock.timers.tick(60_000);
+  GIT.pushed.push('work/here');
+  await click(html);
+  assert.deepEqual(sent.filter(m => m.url).map(m => m.url), ['https://github.com/a/shop/tree/work/here']);
 });

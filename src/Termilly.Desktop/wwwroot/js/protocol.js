@@ -99,6 +99,7 @@ export const PAGE = Object.freeze({
   gitviewDiff: 'gitview:diff',
   gitviewLog: 'gitview:log',
   gitviewMergeAbort: 'gitview:mergeAbort',
+  gitviewNames: 'gitview:names',
   gitviewPruneBranches: 'gitview:pruneBranches',
   gitviewPruneCandidates: 'gitview:pruneCandidates',
   gitviewPush: 'gitview:push',
@@ -601,6 +602,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null, path?: string|null, oldPath?: string|null, side?: string|null, hash?: string|null, since?: string|null }} Page_gitviewDiff */
 /** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null, skip?: number, limit?: number, ref?: string|null, all?: boolean, path?: string|null }} Page_gitviewLog */
 /** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null }} Page_gitviewMergeAbort */
+/** @typedef {{ requestId?: string|null, folder?: string|null }} Page_gitviewNames */
 /** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null, branches?: Array<string>|null }} Page_gitviewPruneBranches */
 /** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null }} Page_gitviewPruneCandidates */
 /** @typedef {{ requestId?: string|null, remote?: string|null, root?: string|null }} Page_gitviewPush */
@@ -1098,6 +1100,7 @@ export const HOST = Object.freeze({
  *   'gitview:diff': Page_gitviewDiff,
  *   'gitview:log': Page_gitviewLog,
  *   'gitview:mergeAbort': Page_gitviewMergeAbort,
+ *   'gitview:names': Page_gitviewNames,
  *   'gitview:pruneBranches': Page_gitviewPruneBranches,
  *   'gitview:pruneCandidates': Page_gitviewPruneCandidates,
  *   'gitview:push': Page_gitviewPush,

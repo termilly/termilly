@@ -1,6 +1,7 @@
 // @ts-check
 // Links in the Chat's words, drawn as HTML (js/compactlines.js): a file by its icon and name, a web address by a globe,
-// its site and last part, one on GitHub by its mark and what it leads to ("PR #12"), a named Markdown link by its name; the whole path or address is in the tooltip. In a step, a
+// its site and last part, one on GitHub by its mark and what it leads to ("PR #12"), a named Markdown link by its name, a
+// branch, pull request or issue (js/gitmentions.js) by GitHub's mark; the whole path or address is in the tooltip. In a step, a
 // command or a code block the text stays as written. Pure: text in, HTML out; js/compactlinks.js finds the paths and
 // opens what's clicked.
 
@@ -14,12 +15,14 @@ import { fileIconHtml, folderIconHtml } from './fileicons.js';
 
 /**
  * A link in a line's text, by character offset: a web address, a To do task (task: its id), or a path that leads
- * somewhere (js/compactlinks.js finds those; path: the whole one), with its tooltip.
- * @typedef {{ start: number, end: number, text: string, title?: string, path?: string | null, folder?: boolean, web?: boolean, task?: string }} TextLink
+ * somewhere (js/compactlinks.js finds those; path: the whole one), with its tooltip. branch: one that
+ * isn't on GitHub, and whether its repository is. name: a Markdown link's own words, or what the text calls a web page.
+ * @typedef {{ start: number, end: number, text: string, title?: string, path?: string | null, folder?: boolean, web?: boolean, task?: string,
+ *   branch?: { onGitHub: boolean }, name?: string }} TextLink
  */
 /**
- * A link as it's drawn: name is a Markdown link's own words; quiet, it stays as written and shows under the mouse.
- * @typedef {TextLink & { name?: string, quiet?: boolean }} DrawnLink
+ * A link as it's drawn: quiet, it stays as written and shows under the mouse.
+ * @typedef {TextLink & { quiet?: boolean }} DrawnLink
  */
 
 export const LINK_CLASS = 'cv-link';
@@ -27,6 +30,8 @@ export const LINK_CLASS = 'cv-link';
 export const WEB_ATTR = 'data-web';
 /** A link's attribute when it's a To do task: its id. */
 export const TASK_ATTR = 'data-task';
+/** A link's attribute when it's a branch that opens in the Git window. */
+export const BRANCH_ATTR = 'data-branch';
 /** A link's attribute when it stays as written, in the text's colour until the mouse is on it (css/chatlinks.css). */
 const QUIET_ATTR = 'data-quiet';
 /** A link's attribute when it's drawn shorter: what was written. */
@@ -35,14 +40,14 @@ const WRITTEN_ATTR = 'data-written';
 export const PATH_ATTR = 'data-path';
 export const FOLDER_ATTR = 'data-folder';
 const TASK_TITLE = 'Click to open it in To do';
-const WEB_TITLE = 'Click to open in your browser';
+export const WEB_TITLE = 'Click to open in your browser';
 /** Stands in a text for its link while the rest is escaped and marked up: a character no text holds. */
 const HOLDER = '\ue000';
 const HOLDERS = new RegExp(`${HOLDER}(\\d+)${HOLDER}`, 'g');
 /** Code that is one link and nothing else: drawn as the link, without the code's box. */
 const CODE_LINK = new RegExp(`<code>(${HOLDER}(\\d+)${HOLDER})</code>`, 'g');
 const CODE_HTML = /<code>.*?<\/code>/g;
-const CODE = /`[^`\n]+`/g;
+export const CODE = /`[^`\n]+`/g;
 /** Code that is a file's name or path and nothing else, with the line it may name. */
 const CODE_NAME = /(?<!`)`([\p{L}\p{N}_.@/\\-]*\.[A-Za-z][A-Za-z0-9]{0,9}(?::\d+(?::\d+)?)?)`(?!`)/gu;
 /** Markdown's marks in a link's name. */
@@ -103,7 +108,7 @@ function decoded(text) {
  * @param {string} text
  * @returns {Range[]}
  */
-function codeBlocks(text) {
+export function codeBlocks(text) {
   const blocks = [];
   let fence = '', from = 0, start = 0;
   for (const line of text.split('\n')) {
@@ -192,11 +197,16 @@ function shownOf(link) {
   const { name, text } = link;
   if (name && !(text.startsWith(name) && SAME_AGAIN.test(text.slice(name.length)))) return name;
   if (link.web) return gitHubName(text) ?? siteOf(text);
-  return link.task || link.folder ? text : lastPart(text);
+  return link.task || link.folder || link.branch ? text : lastPart(text);
 }
 
 /** @param {DrawnLink} link */
-const iconOf = link => (link.task ? '' : link.web ? webIcon(link.text, ICONS.web) : link.folder ? folderIconHtml(false) : fileIconHtml(lastPart(link.text).replace(LINE_AT_END, '')));
+function iconOf({ text, task, web, branch, folder }) {
+  if (task) return '';
+  if (web) return webIcon(text, ICONS.web);
+  if (branch) return branch.onGitHub ? ICONS.github : ICONS.git;
+  return folder ? folderIconHtml(false) : fileIconHtml(lastPart(text).replace(LINE_AT_END, ''));
+}
 
 /**
  * What a link to a file carries, for a click and the right-click menu.
@@ -211,7 +221,7 @@ export const fileLinkAttributes = ({ text, path, folder }) =>
  * @param {DrawnLink} link
  */
 function linkHtml(written, link) {
-  const open = `<span class="${LINK_CLASS}" ${fileLinkAttributes(link)}${link.task ? ` ${TASK_ATTR}="${escapeHtml(link.task)}"` : ''}${link.web ? ` ${WEB_ATTR}` : ''} title="${escapeHtml(link.title ?? link.text)}"`;
+  const open = `<span class="${LINK_CLASS}" ${fileLinkAttributes(link)}${link.task ? ` ${TASK_ATTR}="${escapeHtml(link.task)}"` : ''}${link.web ? ` ${WEB_ATTR}` : ''}${link.branch ? ` ${BRANCH_ATTR}` : ''} title="${escapeHtml(link.title ?? link.text)}"`;
   if (link.quiet) return `${open} ${QUIET_ATTR}>${escapeHtml(written)}</span>`;
   const shown = shownOf(link), icon = iconOf(link), letters = [...shown];
   // The words without Markdown's marks, as a reply shows the rest.
