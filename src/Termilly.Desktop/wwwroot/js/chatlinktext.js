@@ -1,10 +1,12 @@
 // @ts-check
 // Links in the Chat's words, drawn as HTML (js/compactlines.js): a file by its icon and name, a web address by a globe,
-// its site and last part, a named Markdown link by its name; the whole path or address is in the tooltip. In a step, a
+// its site and last part, one on GitHub by its mark and what it leads to ("PR #12"), a named Markdown link by its name; the whole path or address is in the tooltip. In a step, a
 // command or a code block the text stays as written. Pure: text in, HTML out; js/compactlinks.js finds the paths and
 // opens what's clicked.
 
 import { escapeHtml, ICONS } from './ui.js';
+import { gitHubName } from './githubaddress.js';
+import { webIcon } from './webicon.js';
 import { findWebLinks } from './webaddress.js';
 import { mentionsIn } from './todomention.js';
 import { fenceAfter } from './replytables.js';
@@ -180,12 +182,12 @@ function siteOf(address) {
 function shownOf(link) {
   const { name, text } = link;
   if (name && !(text.startsWith(name) && SAME_AGAIN.test(text.slice(name.length)))) return name;
-  if (link.web) return siteOf(text);
+  if (link.web) return gitHubName(text) ?? siteOf(text);
   return link.task || link.folder ? text : lastPart(text);
 }
 
 /** @param {DrawnLink} link */
-const iconOf = link => (link.task ? '' : link.web ? ICONS.web : link.folder ? folderIconHtml(false) : fileIconHtml(lastPart(link.text).replace(LINE_AT_END, '')));
+const iconOf = link => (link.task ? '' : link.web ? webIcon(link.text, ICONS.web) : link.folder ? folderIconHtml(false) : fileIconHtml(lastPart(link.text).replace(LINE_AT_END, '')));
 
 /**
  * What a link to a file carries, for a click and the right-click menu.

@@ -75,7 +75,7 @@ const teamItem = (issues, workspace, root) => (issues.length ? startItem(START_L
  * @returns {import('./popups.js').MenuItem[]}
  */
 export const issueMenuItems = (issue, workspace, root, actions, picked = [issue]) => [
-  { label: 'Open on GitHub', icon: ICONS.link, action: () => actions.openOnGitHub(issue) },
+  { label: 'Open on GitHub', icon: ICONS.github, action: () => actions.openOnGitHub(issue) },
   ...(isOpen(issue) ? [{ label: IMPLEMENT_LABEL, icon: ICONS.play, hint: countHint(picked.filter(isOpen).length), action: () => actions.implement(issue) }] : []),
   ...teamItem(picked.length > 1 ? picked.filter(isOpen) : picked, workspace, root),
   { label: 'Add to To do', hint: countHint(picked.length), icon: ICONS.todo, action: () => actions.addToTodo(issue) },

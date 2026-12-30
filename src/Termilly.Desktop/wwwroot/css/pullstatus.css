@@ -38,4 +38,4 @@
 .pull-card-line > span { flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pull-card-line em { min-width: 0; margin-left: auto; overflow: hidden; color: var(--muted); font-style: normal; text-overflow: ellipsis; white-space: nowrap; }
 .pull-card-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-.pull-card-out svg { display: block; width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1; }
+.pull-card-out svg { display: block; width: 16px; height: 16px; }
