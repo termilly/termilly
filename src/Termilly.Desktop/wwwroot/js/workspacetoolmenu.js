@@ -9,6 +9,7 @@ import { sendTool, removeTool, openOut, setWide, lentTool, hostOf } from './work
 import { toolKey, isFull, TOOL_WIDTH } from './workspacetoolrules.js';
 import { targetOf } from './dom.js';
 import { isFocusView } from './workspaceview.js';
+import { isPageInFront } from './panes.js';
 
 /** @typedef {import('./workspacetooltypes.js').WorkspaceTool} WorkspaceTool */
 /** @typedef {import('./popups.js').MenuEntry} MenuEntry */
@@ -20,8 +21,8 @@ const DROP_ON = '#sidebar :is(.ws-item, .rail-tile)[data-ws]';
 /** What stands for a workspace where a dragged panel's edges do (js/panes.js DockSpot). */
 const WORKSPACE_SPOT = 'workspace:';
 
-/** The workspace a tool can be linked to: the one in front, if it's this PC's; a tmux window's isn't saved. */
-const linkable = () => state.workspaces.find(ws => ws.id === state.activeId && !ws.tmux) ?? null;
+/** The workspace a tool can be linked to: the one in front, if it's this PC's and no page covers it; a tmux window's isn't saved. */
+const linkable = () => (isPageInFront() ? null : state.workspaces.find(ws => ws.id === state.activeId && !ws.tmux) ?? null);
 
 /** The menu of a tool in a workspace, on its row and its page. @param {Workspace} ws @param {WorkspaceTool} tool @returns {MenuEntry[]} */
 export function toolMenu(ws, tool) {
@@ -75,7 +76,8 @@ export const sendEntry = tool => ({
 });
 
 /**
- * A tool dragged by its title onto the workspace in front, in the sidebar; one that's in it has nowhere to go.
+ * A tool dragged by its title onto the workspace in front, in the sidebar. One that's in it stays there when dropped on
+ * another.
  * @param {string} kind
  * @param {() => WorkspaceTool | null} now
  */
@@ -85,7 +87,11 @@ export function sendByDrag(kind, now) {
     at(x, y) {
       const row = /** @type {HTMLElement | null} */ (document.elementFromPoint(x, y)?.closest(DROP_ON) ?? null);
       const ws = linkable();
-      if (!row || !ws || row.dataset.ws !== ws.id || lentTool(kind) || !now()) return null;
+      if (!row) return null;
+      const elsewhere = row.dataset.ws !== state.activeId;
+      // Not to be taken for a drop outside, which opens a window and takes the tool out of its workspace.
+      if (elsewhere && lentTool(kind)) return { side: WORKSPACE_SPOT + row.dataset.ws, zone: null, label: '' };
+      if (elsewhere || !ws || lentTool(kind) || !now()) return null;
       return { side: WORKSPACE_SPOT + ws.id, zone: row.getBoundingClientRect(), label: ws.name };
     },
     /** Sends it there; false when the spot is an edge. @param {string} side */

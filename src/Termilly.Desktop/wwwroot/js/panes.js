@@ -1553,7 +1553,7 @@ const LEFT_AFTER_MS = 100;
  */
 /**
  * Where a dragged panel would dock: the edge, the place it would take, and what its outline says.
- * @typedef {{ side: string, zone: DOMRect, label: string }} DockSpot
+ * @typedef {{ side: string, zone: DOMRect | null, label: string }} DockSpot zone: none where a drop does nothing
  */
 
 /**

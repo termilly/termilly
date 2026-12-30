@@ -11,7 +11,7 @@ const { state, behindFocus, emit, EVENTS } = await import(`${js}store.js`);
 const { TOOL, addTool, dropTool, toolsOf, toolKey, isFull, liveTools, restoreTools, savedTools, toolCovers, toolsFill } = await import(`${js}workspacetoolrules.js`);
 const tools = await import(`${js}workspacetools.js`);
 const { WORKSPACE_VIEW } = await import(`${js}workspaceview.js`);
-const { focusTab, switchWorkspace, setWorkspaceView, closeTab, isCovered, goBackTo } = await import(`${js}panes.js`);
+const { focusTab, switchWorkspace, setWorkspaceView, closeTab, isCovered, goBackTo, setFront } = await import(`${js}panes.js`);
 const { render } = await import(`${js}sidebar.js`);
 
 /** A stand-in tool: what was done with it, in order. @type {string[]} */
@@ -320,6 +320,9 @@ test('Link to Workspace links it to the workspace in front at once, and not to a
   one.tmux = /** @type {any} */ ({});
   assert.equal(sendEntry(todo).disabled, true);
   delete one.tmux;
+  setFront({ focus() {}, leave() {} });
+  assert.equal(sendEntry(todo).disabled, true, 'New workspace or Settings covers it');
+  setFront(null);
 });
 
 test('dragged to the sidebar it lands only on the workspace in front, and one that is there already nowhere', async () => {
@@ -335,4 +338,8 @@ test('dragged to the sidebar it lands only on the workspace in front, and one th
   drag.to('workspace:one');
   assert.deepEqual(keys(one), ['todo']);
   assert.equal(over('one'), null);
+  over('two');
+  assert.deepEqual(drag.at(1, 1), { side: 'workspace:two', zone: null, label: '' }, 'a place that does nothing, so no window opens');
+  drag.to('workspace:two');
+  assert.deepEqual([keys(one), keys(two)], [['todo'], []]);
 });
