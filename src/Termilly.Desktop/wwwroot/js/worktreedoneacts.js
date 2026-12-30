@@ -127,25 +127,26 @@ export async function updateBranch(wt, base, doc, failed = toastIn(doc)) {
 }
 
 /**
- * Resolve in Git: the base merged into the branch in its worktree, its conflicts left there and shown in the Git
- * window's resolver. When the base no longer conflicts the merge just goes through.
+ * Resolve in Git: the base merged into the branch in its worktree, its conflicts left there and the first one shown on
+ * a Git page as big as the workspace. When the base no longer conflicts the merge just goes through.
  * @param {Worktree} wt
  * @param {string} base
+ * @param {Tab} chat
  * @param {Document} doc
  * @param {Failed} [failed]
  */
-export async function resolveInGit(wt, base, doc, failed = toastIn(doc)) {
+export async function resolveInGit(wt, base, chat, doc, failed = toastIn(doc)) {
   const done = await request(PAGE.worktreeUpdate, { path: wt.path, into: base, keepConflicts: true });
   if (!done.ok) return void failed(done.message);
   emit(EVENTS.gitChanged);
-  if (!done.updated) emit(EVENTS.openGit, { folder: wt.path, show: GIT_TAB.changes });
+  if (!done.updated) openOnPage(chat, { folder: wt.path, show: GIT_TAB.changes, conflict: true });
 }
 
 /**
  * Git on a page of the workspace of the chat the card is in; from a chat in a window of its own, in the Git window, as
  * the page would open in another window than the one the user is in.
  * @param {Tab} chat
- * @param {{ folder: string, show: string, commit?: import('./gitwindowstate.js').ShownChange }} what
+ * @param {{ folder: string, show: string, commit?: import('./gitwindowstate.js').ShownChange, conflict?: boolean }} what conflict: at the first one, on a page as big as the workspace
  */
 const openOnPage = (chat, what) => emit(EVENTS.openGit, { ...what, ...(chat.detached ? { own: true } : { pageOf: chat }) });
 

@@ -859,7 +859,7 @@ async function cardAct(tab, wt, action, chat) {
     await mergeShown(tab, wt, wt.merged.base, doc, { kind: state.settings.agents.mergeKind, close: action === DO.mergeNewClose });
   }
   else if (action === DO.updateBranch && k.work) await updated(tab, wt, k.work.base, doc);
-  else if (action === DO.resolve && k.work) await resolveInGit(wt, k.work.base, doc, failedOn(tab));
+  else if (action === DO.resolve && k.work) await resolveInGit(wt, k.work.base, chat, doc, failedOn(tab));
   else if (action === DO.discard || action === DO.cleanup) await openCleanup(tab);
 }
 
