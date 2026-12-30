@@ -12,7 +12,7 @@ const WORKSPACE_ATTRIBUTE = 'data-ws';
 /** What a drag carries: the workspace's id, under a type of its own so nothing else takes it for text. */
 const DRAG_TYPE = 'application/x-termilly-workspace';
 const ITEM = `.ws-item[${WORKSPACE_ATTRIBUTE}]`;
-const ROW = '.ws-row, .ag-name';
+const ROW = '.ws-row';
 const TILE = `.rail-tile[${WORKSPACE_ATTRIBUTE}]`;
 
 /**

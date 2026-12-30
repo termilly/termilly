@@ -184,8 +184,6 @@ interface Workspace {
   view?: string;
   /** What its chats' agents did, oldest first, for Agentic's time line (js/workspacenews.js). */
   news?: import('../wwwroot/js/agenticrules.js').News[];
-  /** What its balloon in Agentic shows, once it has ticks of its own (js/agenticshows.js). */
-  agenticParts?: Record<string, boolean>;
   /** Git, To do and Notepad pages sent here (js/workspacetools.js), the one the user is in, and the room they share with the terminals in Tiles. */
   tools?: import('../wwwroot/js/workspacetooltypes.js').WorkspaceTool[];
   toolFront?: string;

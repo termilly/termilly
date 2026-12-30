@@ -40,15 +40,10 @@ export function familyOf(tabs, id) {
  * @param {T[]} tabs
  * @param {string | null | undefined} id
  */
-export const familyInFront = (tabs, id) => frontOf(startedFamilies(tabs), id);
-
-/**
- * The same, of families already sorted out.
- * @template {{ id: string }} T
- * @param {{ tab: T, children: T[] }[]} families
- * @param {string | null | undefined} id
- */
-export const frontOf = (families, id) => families.find(f => f.tab.id === id || f.children.some(c => c.id === id)) ?? families[0] ?? null;
+export function familyInFront(tabs, id) {
+  const families = startedFamilies(tabs);
+  return families.find(f => f.tab.id === id || f.children.some(c => c.id === id)) ?? families[0] ?? null;
+}
 
 /**
  * The terminal Focus shows: the workspace's focused one, else its first that's in the layout.

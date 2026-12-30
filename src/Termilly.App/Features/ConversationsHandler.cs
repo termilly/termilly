@@ -54,7 +54,7 @@ internal sealed class ConversationsHandler(
     }
 
     private void Steps(FromPage.ConversationStepsRead m) =>
-        page.Post(new ToPage.ConversationStepsFound(m.RequestId, vault.IsLocked || m.Of is null ? null : m.Talk ? steps.ReadTalk(m.Of) : steps.Read(m.Of)));
+        page.Post(new ToPage.ConversationStepsFound(m.RequestId, vault.IsLocked || m.Of is null ? null : steps.Read(m.Of)));
 
     private void Preview(FromPage.ConversationPreviewRead m) =>
         page.Post(new ToPage.ConversationPreviewFound(m.RequestId, vault.IsLocked || m.Of is null ? null : previews.Read(m.Of, m.Repo)));
