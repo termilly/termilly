@@ -46,6 +46,26 @@ beforeEach(() => {
   state.settings.changes = { ...state.settings.changes, enabled: true };
 });
 
+test('My prompts lists the chat’s prompts, newest first, and shows the one being read however far back it is', () => {
+  const prompts = Array.from({ length: 9 }, (_, i) => ({ line: line(COMPACT_KIND.prompt, `Ask <${i}>`, { at: 1000 }), at: i * 2 }));
+  assert.equal(says('prompts'), '', 'nothing asked yet');
+  const html = says('prompts', { prompts, at: 8 });
+  assert.deepEqual(names(html), ['Ask &lt;8&gt;', 'Ask &lt;7&gt;', 'Ask &lt;6&gt;', 'Ask &lt;5&gt;', 'Ask &lt;4&gt;', 'Ask &lt;3&gt;', 'Show all 9']);
+  assert.match(html, /^<button class="beside-row reading" data-beside-prompt="16" title="Ask &lt;8&gt;">/, 'a click goes to its place in the chat');
+  assert.equal(names(itemHtml('prompts', chatSides(), chat({ prompts, at: 8 }), new Set(['prompts']))).length, 10);
+  assert.match(says('prompts', { prompts, at: 1 }), /beside-row reading" data-beside-prompt="2"/);
+});
+
+test('My prompts is off until added, and stands beside Activity, whose time line keeps its prompts', () => {
+  assert.ok(Object.values(START).every((/** @type {any} */ choice) => sideOf(startOf(choice), 'prompts') === null));
+  const add = addEntries('right', always).find((/** @type {any} */ e) => e.label === 'My prompts');
+  assert.equal(add?.checked, false);
+  add?.action?.();
+  assert.equal(sideOf(chatSides(), 'prompts'), 'right');
+  const prompts = [{ line: line(COMPACT_KIND.prompt, 'Fix it', { at: 1000 }), at: 0 }];
+  assert.deepEqual([names(says('prompts', { prompts })), names(says('timeline', { prompts }))], [['Fix it'], ['Fix it']]);
+});
+
 test('a prompt an earlier agent of the chat got is shortened by that one, and none of a terminal that keeps no history', async () => {
   state.settings.agents = { ...state.settings.agents, nameByTask: true };
   const asked = () => sentToHost.filter(m => m.type === PAGE.promptlinesAsk).map(m => [m.agent, ...m.prompts]);

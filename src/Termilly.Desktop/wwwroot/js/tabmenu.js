@@ -33,6 +33,7 @@ import { allowEverythingItems } from './allowmark.js';
 import { taskNameItems } from './taskname.js';
 import { viewEntries } from './compact.js';
 import { chatMenuItems } from './chatcopymenu.js';
+import { SIDE_ITEM, SIDE_NAME } from './focussiderules.js';
 import { openPrompts, hasPrompts, PROMPTS_TITLE } from './myprompts.js';
 import { withPins, PIN_PLACE, DETACH_ENTRY } from './titlepins.js';
 import { rowPinsItem } from './rowpins.js';
@@ -178,7 +179,7 @@ function endItems(tab) {
  */
 function promptItems(tab) {
   const header = tab.view?.header;
-  return header && hasPrompts(tab) ? [{ id: 'prompts', label: 'My prompts', title: PROMPTS_TITLE, icon: ICONS.prompts, action: (at = header) => openPrompts(tab, at) }] : [];
+  return header && hasPrompts(tab) ? [{ id: 'prompts', label: SIDE_NAME[SIDE_ITEM.prompts], title: PROMPTS_TITLE, icon: ICONS.prompts, action: (at = header) => openPrompts(tab, at) }] : [];
 }
 
 /**

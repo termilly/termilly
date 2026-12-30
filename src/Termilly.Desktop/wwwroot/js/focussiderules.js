@@ -10,7 +10,7 @@ const { focusChatSides } = SETTING_VALUES;
 
 /** The items and the parts of Activity, by what they hold; sent: Attachments, under the name the user's sides are saved with. */
 export const SIDE_ITEM = Object.freeze({
-  activity: 'activity',
+  activity: 'activity', prompts: 'prompts',
   plan: 'plan', changes: 'changes', sent: 'sent', terminals: 'terminals', branch: 'branch', usage: 'usage',
   waiting: 'waiting', todo: 'todo', notepad: 'notepad', snippets: 'snippets', schedules: 'schedules', timeline: 'timeline',
 });
@@ -20,7 +20,7 @@ export const ACTIVITY_PARTS = Object.freeze(/** @type {string[]} */ ([SIDE_ITEM.
 export const SIDE_ITEMS = Object.freeze(Object.values(SIDE_ITEM).filter(id => !ACTIVITY_PARTS.includes(id)));
 /** @type {Readonly<Record<string, string>>} */
 export const SIDE_NAME = Object.freeze({
-  [SIDE_ITEM.activity]: 'Activity',
+  [SIDE_ITEM.activity]: 'Activity', [SIDE_ITEM.prompts]: 'My prompts',
   [SIDE_ITEM.plan]: 'Plan', [SIDE_ITEM.changes]: 'Changes', [SIDE_ITEM.sent]: 'Attachments', [SIDE_ITEM.terminals]: 'Terminals', [SIDE_ITEM.branch]: 'Branch', [SIDE_ITEM.usage]: 'Usage',
   [SIDE_ITEM.waiting]: 'Waiting for you', [SIDE_ITEM.todo]: 'To do', [SIDE_ITEM.notepad]: 'Notepad', [SIDE_ITEM.snippets]: 'Snippets', [SIDE_ITEM.schedules]: 'Schedules', [SIDE_ITEM.timeline]: 'Time line',
 });

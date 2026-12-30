@@ -22,7 +22,7 @@ import { FOCUS_TAB } from './focuslayer.js';
 import { familyLists, planOf, totalOf, marksShown } from './focuschatrules.js';
 import { FORM, SIDE_ITEM } from './focussiderules.js';
 import { draftMarkHtml } from './draftmark.js';
-import { nameHtml, limitedHtml } from './focussiderows.js';
+import { nameHtml, limitedHtml, MAX_ROWS } from './focussiderows.js';
 
 /** @typedef {import('./chatprompts.js').OwnPrompt} OwnPrompt */
 /** @typedef {import('./focussiderows.js').SideContext} SideContext */
@@ -60,12 +60,16 @@ export function promptSays(tab, { line }) {
 /** A part of the answer being read. @param {import('./chatparts.js').ChatPart} part @param {number} n @param {string} [before] */
 export const partRow = ({ name }, n, before = '') => `<button class="beside-row" ${PART}="${n}" title="${escapeHtml(name)}">${before}${nameHtml(name)}</button>`;
 
-/** The prompts as rows. @param {Tab} tab @param {OwnPrompt[]} prompts @param {number} reading */
-const promptRows = (tab, prompts, reading) => prompts.map((prompt, i) => {
+/** A prompt as a row that goes to it. @param {Tab} tab @param {OwnPrompt} prompt @param {boolean} isRead whether the feed is at it */
+function promptRow(tab, prompt, isRead) {
   const { name, title } = promptSays(tab, prompt), { line, at } = prompt;
-  return `<button class="beside-row${i === reading ? ` ${READING}` : ''}" ${PROMPT}="${at}" title="${escapeHtml(title)}">${nameHtml(name)}`
+  return `<button class="beside-row${isRead ? ` ${READING}` : ''}" ${PROMPT}="${at}" title="${escapeHtml(title)}">${nameHtml(name)}`
     + `${line.at == null ? '' : `<small>${escapeHtml(clockOf(line.at))}</small>`}</button>`;
-}).join('');
+}
+
+/** My prompts: the chat's, newest first, with as many as it takes to have the one being read among them. @param {SideContext} c */
+export const promptsHtml = ({ tab, prompts, at, all }) => limitedHtml(SIDE_ITEM.prompts, prompts.map((prompt, i) => ({ prompt, i })).reverse(),
+  ({ prompt, i }) => promptRow(tab, prompt, i === at), { all, most: Math.max(MAX_ROWS, at < 0 ? 0 : prompts.length - at) });
 
 /**
  * A mark per prompt, and the list they open (css/focuschat.css shows it under the mouse, and with the keyboard on it).
@@ -77,7 +81,7 @@ export function marksHtml(tab, prompts, reading) {
   if (!prompts.length) return '';
   const [from, to] = marksShown(prompts.length, reading);
   const marks = prompts.slice(from, to).map((_, i) => `<i${from + i === reading ? ` class="${READING}"` : ''}></i>`).join('');
-  return `<button class="beside-marks" aria-label="Your prompts">${marks}</button><div class="beside-marklist"><p class="ew-cap">Your prompts</p>${promptRows(tab, prompts, reading)}</div>`;
+  return `<button class="beside-marks" aria-label="Your prompts">${marks}</button><div class="beside-marklist"><p class="ew-cap">Your prompts</p>${prompts.map((prompt, i) => promptRow(tab, prompt, i === reading)).join('')}</div>`;
 }
 
 // ---- The work ----
