@@ -38,7 +38,7 @@ const NEEDS_DOT = '<i class="ag-dot needs" title="Needs you"></i>';
 
 /** @type {Readonly<Record<string, string>>} */
 const ICON = Object.freeze({
-  [SIDE_ITEM.activity]: ICONS.agents, [SIDE_ITEM.plan]: ICONS.tick, [SIDE_ITEM.changes]: ICONS.diff, [SIDE_ITEM.sent]: ICONS.clip, [SIDE_ITEM.branch]: ICONS.git, [SIDE_ITEM.usage]: ICONS.info,
+  [SIDE_ITEM.activity]: ICONS.agents, [SIDE_ITEM.prompts]: ICONS.prompts, [SIDE_ITEM.plan]: ICONS.tick, [SIDE_ITEM.changes]: ICONS.diff, [SIDE_ITEM.sent]: ICONS.clip, [SIDE_ITEM.branch]: ICONS.git, [SIDE_ITEM.usage]: ICONS.info,
   [SIDE_ITEM.waiting]: ICONS.bell, [SIDE_ITEM.todo]: ICONS.todo, [SIDE_ITEM.notepad]: ICONS.file, [SIDE_ITEM.snippets]: ICONS.snippet, [SIDE_ITEM.schedules]: ICONS.clock,
 });
 
@@ -49,6 +49,7 @@ const listsTerminals = () => isPartOn(chatSides(), SIDE_ITEM.terminals);
 /** What a small bar says beside its icon; '' for nothing. @type {Readonly<Record<string, (c: Chat) => string>>} */
 const VALUE = Object.freeze({
   [SIDE_ITEM.activity]: c => (listsTerminals() ? some(c.family.filter(tab => tab.id !== c.tab.id).length) : ''),
+  [SIDE_ITEM.prompts]: c => some(c.prompts.length),
   [SIDE_ITEM.plan]: c => { const count = planCount({ ...c, form: '', all: false }); return count.endsWith(' 0') ? '' : count; },
   [SIDE_ITEM.changes]: c => { const { files, ...counts } = totalOf(state.settings.changes.enabled ? c.tab.changes ?? [] : []); return files ? countsHtml(counts) : ''; },
   [SIDE_ITEM.todo]: c => some(openTasks(c).length),

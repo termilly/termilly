@@ -24,7 +24,7 @@ const { chatSides, setChatSides } = await import(`${js}focussidelayout.js`);
 const { SIDE_ITEM, FORM, sideOf, formOf, withForm } = await import(`${js}focussiderules.js`);
 const { setWorkspaceView, setFront } = await import(`${js}panes.js`);
 const { WORKSPACE_VIEW } = await import(`${js}workspaceview.js`);
-const { shelfHtml, floatHtml, spacesHtml, spacesAt, peekWidth } = await import(`${js}agenticbarhtml.js`);
+const { shelfHtml, dockHtml, floatHtml, spacesHtml, spacesAt, peekWidth } = await import(`${js}agenticbarhtml.js`);
 const { itemHtml } = await import(`${js}focussideitems.js`);
 await import(`${js}focuschat.js`);
 await import(`${js}viewswitch.js`);
@@ -254,6 +254,12 @@ test('a small bar docks in the chat’s title bar and comes back; one from besid
   assert.equal(withDock(bar, at, activity, DOCK.box), bar, 'let go where it was, one that only stands there for lack of room stays so');
   assert.deepEqual(barFrom({ titled: [todo, 'nope', todo] }).titled, [todo]);
   assert.deepEqual(barFrom(null).titled, []);
+});
+
+test('My prompts can be a small bar too, which counts them', () => {
+  const chat = /** @type {any} */ ({ tab: state.tabs.get('lead'), ws, family: [], prompts: [{}, {}, {}] });
+  assert.match(dockHtml(['prompts'], chat), /data-ag-small="prompts" title="My prompts"[^>]*><svg[\s\S]*<small>3<\/small>/);
+  assert.doesNotMatch(dockHtml(['prompts'], { ...chat, prompts: [] }), /<small>/);
 });
 
 test('a small bar moves among those where it is', () => {

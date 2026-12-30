@@ -4,7 +4,7 @@
 
 import { escapeHtml, ICONS } from './ui.js';
 import { SIDE_ITEM, SIDE_NAME, ACTIVITY_PARTS, formOf, offOf, isPartOn, isFolded } from './focussiderules.js';
-import { planHtml, planCount, changesHtml, terminalsHtml, terminalsCount, needsLook, branchHtml } from './focussides.js';
+import { promptsHtml, planHtml, planCount, changesHtml, terminalsHtml, terminalsCount, needsLook, branchHtml } from './focussides.js';
 import { FOLD } from './focussiderows.js';
 import { attachmentsHtml } from './focusattachments.js';
 import { timeLineBesideHtml } from './focustimeline.js';
@@ -22,7 +22,7 @@ export const SECTION = 'data-beside-section';
 
 /** @type {Readonly<Record<string, (c: SideContext) => string>>} */
 const DRAWN = Object.freeze({
-  [SIDE_ITEM.plan]: planHtml, [SIDE_ITEM.changes]: changesHtml, [SIDE_ITEM.sent]: attachmentsHtml, [SIDE_ITEM.terminals]: terminalsHtml, [SIDE_ITEM.branch]: branchHtml, [SIDE_ITEM.usage]: usageHtml,
+  [SIDE_ITEM.prompts]: promptsHtml, [SIDE_ITEM.plan]: planHtml, [SIDE_ITEM.changes]: changesHtml, [SIDE_ITEM.sent]: attachmentsHtml, [SIDE_ITEM.terminals]: terminalsHtml, [SIDE_ITEM.branch]: branchHtml, [SIDE_ITEM.usage]: usageHtml,
   [SIDE_ITEM.waiting]: waitingHtml, [SIDE_ITEM.todo]: todoHtml, [SIDE_ITEM.notepad]: notepadHtml, [SIDE_ITEM.snippets]: snippetsHtml, [SIDE_ITEM.schedules]: schedulesHtml, [SIDE_ITEM.timeline]: timeLineBesideHtml,
 });
 
