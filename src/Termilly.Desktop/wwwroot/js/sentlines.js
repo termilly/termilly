@@ -1,6 +1,6 @@
 // @ts-check
 // A chat's prompts that went to new agents, as its lines (js/sentprompts.js sends them): each where it was sent, with the
-// new agent's name, branch and state, its question while it asks one, and a button to its chat. In the new agent's own
+// new agent's icon and name, which leads to its chat, and folded out the prompt, its branch and state. In the new agent's own
 // chat, the first line says where it was started from and leads back. Copies of the chat (js/chatcopy.js) stand there the
 // same way, and where its work was handed to another agent (js/handover.js), a line says so.
 
@@ -30,6 +30,8 @@ export const OPEN = 'data-sent-open';
 const CHOICE = 'data-sent-choice';
 const PARENT = 'data-started-from';
 const GIVEN = 'data-given';
+/** Folds a sent prompt's card out of its line, or back. */
+const UNFOLD = 'data-sent-fold';
 /** The card's row with its agent. */
 export const SENT_HEAD = 'cv-sent-top';
 
@@ -78,19 +80,56 @@ export const openText = now => (now === SENT.done ? SEE_TEXT : OPEN_TEXT);
 /** What a prompt pinned beside the chat (js/pinnedprompts.js) leaves here while that shows. @param {SentPrompt} sent @param {string} side */
 const pinnedLineHtml = (sent, side) => `<button class="cv-sent-line" ${PIN_FIND}="${sent.at}" title="Show it on the ${side}">${ICONS.pin}<span>${escapeHtml(sent.name)}</span><small>Pinned on the ${side}</small></button>`;
 
+/** The sent prompts folded out in each chat, by their time. @type {WeakMap<Tab, Set<number>>} */
+const unfolded = new WeakMap();
+/** What the Terminals beside a chat (js/focussides.js) say of an agent too, and what of it with a spinner. @type {ReadonlySet<string | null>} */
+const SAID_BESIDE = new Set([SENT.starting, SENT.working, SENT.done]);
+/** @type {ReadonlySet<string | null>} */
+const SPINS_BESIDE = new Set([SENT.starting, SENT.working]);
+
+/** Whether the Terminals beside the chat say how this one stands. @param {Tab} tab @param {SentPrompt} sent @param {string | null} now */
+function isSaidBeside(tab, sent, now) {
+  if (!SAID_BESIDE.has(now) || (SPINS_BESIDE.has(now) && state.settings.interface.showActivity === false)) return false;
+  const child = state.tabs.get(sent.id);
+  return !!child && child.wsId === tab.wsId && !child.detached;
+}
+
+/** @param {SentPrompt} sent @param {boolean} open */
+function foldHtml(sent, open) {
+  const hint = open ? 'Hide the prompt' : 'Show the prompt';
+  return `<button class="cv-sent-fold" ${UNFOLD}="${sent.at}" aria-expanded="${open}" title="${hint}" aria-label="${hint}">${open ? ICONS.chevronDown : ICONS.chevronRight}</button>`;
+}
+
+/** Its state in words, and how long it has worked. @param {SentPrompt} sent @param {string | null} now */
+function stateHtml(sent, now) {
+  const working = now === SENT.working ? ` · <span data-since="${workingSince(sent)}"></span>` : '';
+  return `<span class="cv-sent-state">${now ? escapeHtml(sentText(now, sent.merged?.base)) : ''}${working}</span>`;
+}
+
+/** A sent prompt folded to a line: its agent's icon and its name, which opens it. @param {Tab} tab @param {SentPrompt} sent @param {string | null} now */
+function foldedHtml(tab, sent, now) {
+  const name = escapeHtml(sent.name), title = escapeHtml([sent.name, sent.branch, now ? sentText(now, sent.merged?.base) : ''].filter(Boolean).join('\n'));
+  const beside = isSaidBeside(tab, sent, now) ? ' beside' : '';
+  return `<div class="cv-sent folded ${now ?? ''}${beside}" ${SENT_ID}="${escapeHtml(sent.id)}">${badgeHtml({ icon: agentKind(sent.agent).icon })}`
+    + `${isReachable(sent) ? `<button class="link-btn cv-sent-name" ${OPEN} title="${title}">${name}</button>` : `<span class="cv-sent-name" title="${title}">${name}</span>`}${foldHtml(sent, false)}${stateHtml(sent, now)}</div>`;
+}
+
 /**
+ * @param {Tab} tab
  * @param {SentPrompt} sent
  * @param {Asks} asks
  * @param {import('./compactlines.js').How} how
  */
-function sentHtml(sent, asks, how) {
+function sentHtml(tab, sent, asks, how) {
   const { now, menu } = standing(sent, asks);
-  const working = now === SENT.working ? ` · <span data-since="${workingSince(sent)}"></span>` : '';
+  // One that needs the user is answered here: it never folds. A pinned one's line is the pin's, its card for where that isn't.
+  const needs = now === SENT.needs;
+  if (!needs && !sent.pinned && !unfolded.get(tab)?.has(sent.at)) return foldedHtml(tab, sent, now);
   const time = timeHtml({ at: sent.at }, how);
   const side = sent.pinned?.side, pin = side || sent.how ? '' : `<button class="cv-sent-pin" ${PIN_TOGGLE}="${sent.at}" title="Pin beside the chat" aria-label="Pin beside the chat">${ICONS.pin}</button>`;
   return `${side ? pinnedLineHtml(sent, side) : ''}<div class="cv-sent ${now ?? ''}${side ? ' pinned' : ''}" ${SENT_ID}="${escapeHtml(sent.id)}"><div class="cv-sent-prompt">${escapeHtml(sent.prompt)}${time}</div>`
     + `<div class="${SENT_HEAD}">${badgeHtml({ icon: agentKind(sent.agent).icon })}<span class="cv-sent-name">${escapeHtml(sent.name)}</span><span class="cv-sent-branch">${escapeHtml(sent.branch)}</span>`
-    + `<span class="cv-sent-state">${now ? escapeHtml(sentText(now, sent.merged?.base)) : ''}${working}</span>${pin}${isReachable(sent) ? `<button class="btn small" ${OPEN}>${openText(now)}</button>` : ''}</div>`
+    + `${stateHtml(sent, now)}${pin}${isReachable(sent) ? `<button class="btn small" ${OPEN}>${openText(now)}</button>` : ''}${needs || side ? '' : foldHtml(sent, true)}</div>`
     + `${menu ? questionHtml(menu) : ''}</div>`;
 }
 
@@ -143,7 +182,7 @@ export function withSentPrompts(tab, lines, parts, asks, how) {
     });
   }
   if (!tab.sentPrompts?.length && !tab.startedFrom) return parts;
-  const sentPart = (/** @type {SentPrompt} */ sent) => ({ key: `sent:${sent.at}`, html: sentHtml(sent, asks, how) });
+  const sentPart = (/** @type {SentPrompt} */ sent) => ({ key: `sent:${sent.at}`, html: sentHtml(tab, sent, asks, how) });
   const drawn = new Set(parts.map(part => part.key));
   const { before, end } = placesOf(lines, tab.sentPrompts ?? [], key => [key, chapterKey(key), groupKey(key)].find(part => drawn.has(part)));
   const top = tab.startedFrom ? [{ key: 'started-from', html: fromHtml(tab.startedFrom) }] : [];
@@ -169,6 +208,13 @@ export function wireSentPrompts(tab, el, asks) {
       const shown = givenShown.get(tab) ?? new Set();
       givenShown.set(tab, shown);
       if (!shown.delete(given)) shown.add(given);
+      return void emit(EVENTS.sentPrompts, tab);
+    }
+    const fold = target.closest(`[${UNFOLD}]`)?.getAttribute(UNFOLD);
+    if (fold) {
+      const open = unfolded.get(tab) ?? new Set();
+      unfolded.set(tab, open);
+      if (!open.delete(Number(fold))) open.add(Number(fold));
       return void emit(EVENTS.sentPrompts, tab);
     }
     onSentClick(tab, target, asks);

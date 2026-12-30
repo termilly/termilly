@@ -30,7 +30,7 @@ import { pinsHtml, liveBeside } from './pinnedprompts.js';
 import { clickPin, hasPin, openPinMenu, wirePins } from './pinnedpromptswire.js';
 import { COUNT_MS, writeTimes } from './sincetimes.js';
 import { chatSides, setChatSides } from './focussidelayout.js';
-import { CHAT_SIDE, SIDE_ITEM, FORM, sideOf, formOf, withFolded, showsAnswerParts } from './focussiderules.js';
+import { CHAT_SIDE, SIDE_ITEM, FORM, sideOf, formOf, withFolded, showsAnswerParts, listsTerminals } from './focussiderules.js';
 import { SHOW_ALL, FOLD } from './focussiderows.js';
 import { rowsOf } from './sidebargrouprows.js';
 import { GROUP } from './sidebargrouprules.js';
@@ -45,6 +45,8 @@ import { COMPACT_KIND } from './constants.js';
 const ON_PAGE = 'on-page';
 const WITH_LISTS = 'with-lists';
 const WITH_MARKS = 'with-marks';
+/** A chat's view while its terminals are listed beside it: its own lines leave out what those say (css/sentprompts.css). */
+const WITH_TERMINALS = 'with-terminals';
 /** The left side's class while it's the marks. */
 const EDGES = 'edges';
 const WIDTH_VAR = '--focus-col';
@@ -239,6 +241,7 @@ function drawSides(tab, beside) {
   // What a terminal it started pinned stands under its own.
   const pins = (/** @type {import('./focussiderules.js').Side} */ side) => [...new Set([tab, beside.tab])].map(one => pinsHtml(one, side, beside.open, SENT_ASKS)).join('');
   for (const side of [CHAT_SIDE.left, CHAT_SIDE.right]) drawPart(beside, beside[side], agenticSideHtml(ws, side, false) + pins(side) + sideHtml(side, sides, chat, beside.open) + agenticSideHtml(ws, side, true));
+  beside.chat.classList.toggle(WITH_TERMINALS, listsTerminals(sides));
   countTimes(tab, beside);
   // Somewhere else, or with more in it, the list may no longer have the prompt being read in sight.
   const side = sideOf(sides, SIDE_ITEM.timeline);

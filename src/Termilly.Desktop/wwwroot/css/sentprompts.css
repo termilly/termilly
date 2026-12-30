@@ -19,4 +19,13 @@
 .cv-sent-ask { padding: 0 10px 10px; color: var(--text-strong); overflow-wrap: anywhere; }
 .cv-sent-ask pre { max-height: 180px; margin: 6px 0 0; overflow: auto; color: var(--text); font-family: var(--cv-font); white-space: pre-wrap; }
 .cv-sent-choices { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+/* Folded: a line with the agent's icon and its name as a link. */
+.cv-sent.folded { display: flex; gap: 6px; align-items: center; height: 28px; margin: 4px 0; border: 0; }
+.cv-sent.folded .link-btn { color: var(--accent); }
+.cv-sent.folded .cv-sent-state { margin-left: 4px; }
+.cv-sent-fold { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 6px; color: var(--muted); }
+.cv-sent-fold:hover { background: var(--hover); color: var(--text); }
+.cv-sent-fold svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+/* The Terminals beside the chat say how it stands (js/focuschat.js). */
+.focus-view.with-lists .with-terminals .cv-sent.folded.beside .cv-sent-state { display: none; }
 .cv-from { margin-bottom: 12px; color: var(--muted); font-family: var(--ui-font); font-size: var(--body-size); }

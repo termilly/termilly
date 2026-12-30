@@ -36,7 +36,7 @@ const shown = new WeakMap();
 
 /** Whether a prompt of this chat's is on its way to a new worktree. @param {Tab} tab */
 export const isSendingAway = tab => sending.has(tab);
-/** Whether a sent prompt's agent hasn't got it yet. @param {SentPrompt} sent */
+/** Whether a sent prompt's agent hasn't got it yet. @param {{ id: string }} sent it, or its terminal */
 export const isStartingOn = sent => starting.has(sent.id);
 
 /** What to send with a prompt; copied: what the user gets to paste when it doesn't get there. @typedef {{ knows: string, copyFiles: boolean, copied?: string }} Along */

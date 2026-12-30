@@ -8,7 +8,8 @@ import { escapeHtml, tabBadgeHtml, activityHtml, ICONS } from './ui.js';
 import { clockOf } from './compactlines.js';
 import { countsHtml, changedFiles } from './compactchanges.js';
 import { withoutTasksNote } from './todomention.js';
-import { withoutMergedNote } from './nextpromptrules.js';
+import { SENT, sentText, withoutMergedNote } from './nextpromptrules.js';
+import { isStartingOn } from './sentprompts.js';
 import { earlierSource } from './chatearlier.js';
 import { shortLine } from './promptlines.js';
 import { gitPlaceOf } from './gitstatus.js';
@@ -39,7 +40,7 @@ const IN_GIT = 'Open in the Git window';
 /** What a terminal that still runs is doing. @type {readonly string[]} */
 const RUNS = Object.freeze([ACTIVITY.spin, ACTIVITY.percent]);
 /** Whether a terminal still runs or needs the user, whatever Settings show of it. @param {Tab} tab */
-const isGoing = tab => RUNS.includes(workOf(tab)?.kind ?? '') || listActivityOf(tab)?.kind === ACTIVITY.needs;
+const isGoing = tab => isStartingOn(tab) || RUNS.includes(workOf(tab)?.kind ?? '') || listActivityOf(tab)?.kind === ACTIVITY.needs;
 
 // ---- The prompts ----
 
@@ -81,8 +82,12 @@ export function marksHtml(tab, prompts, reading) {
 
 // ---- The work ----
 
-/** @param {Tab} tab @param {import('./store.js').Activity | null} activity what shows of it */
-function terminalHtml(tab, activity) {
+/** An agent on its way to its first prompt says nothing of itself yet: it spins as one that works. @param {Tab} tab @returns {import('./store.js').Activity | null} */
+const startingActivity = tab => (isStartingOn(tab) && state.settings.interface.showActivity !== false ? { kind: ACTIVITY.spin, title: sentText(SENT.starting, null) } : null);
+
+/** @param {Tab} tab @param {import('./store.js').Activity | null} says what shows of it */
+function terminalHtml(tab, says) {
+  const activity = says ?? startingActivity(tab);
   return `<button class="beside-row${activity?.kind === ACTIVITY.needs ? ' needs' : ''}" ${FOCUS_TAB}="${escapeHtml(tab.id)}" title="${escapeHtml(tabTitle(tab))}">`
     + `${tabBadgeHtml(tab)}${nameHtml(tabTitle(tab))}${draftMarkHtml(tab)}${tab.attention ? '<span class="attn"></span>' : ''}${activityHtml(activity)}</button>`;
 }
