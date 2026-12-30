@@ -185,9 +185,9 @@ export const PAGE_COLOR_PICK = Object.freeze({
   options: /** @type {Array<[string, string]>} */ ([[pageColor.window, 'Window'], [pageColor.lines, 'Lines']]),
 });
 
-/** What stands beside a chat in Focus: its name, what it does, and its choices. */
+/** What stands beside a chat in Agentic until the user changes it; in Focus each terminal has its own: its name, what it does, and its choices. */
 export const FOCUS_SIDES_PICK = Object.freeze({
-  key: 'interface.focusChatSides', label: 'Beside the chat in Focus',
+  key: 'interface.focusChatSides', label: 'Beside the chat in Agentic',
   description: 'Shows when the window has room for it.',
   options: /** @type {Array<[string, string]>} */ ([[focusChatSides.none, 'None'], [focusChatSides.contents, 'Contents'], [focusChatSides.edges, 'Quiet edges']]),
 });

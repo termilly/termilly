@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { sentToHost } from './domstub.mjs';
 
 const js = '../../src/Termilly.Desktop/wwwroot/js/';
-const { state, restore } = await import(`${js}store.js`);
+const { state, restore, saveNow } = await import(`${js}store.js`);
 const { PAGE } = await import(`${js}protocol.js`);
 const { SETTING_VALUES, AGENT_KIND, AGENT_STATE, COMPACT_KIND, COMPACT_VERB } = await import(`${js}constants.js`);
 const { startOf, sidesFrom, sideOf, formOf, withHidden, withPlaced, withForm, withStep, SIDE_ITEMS, SIDE_NAME } = await import(`${js}focussiderules.js`);
@@ -242,4 +242,25 @@ test('the terminals’ heading counts the rows under it, for Agentic', () => {
   const headed = (/** @type {string} */ form) => sideHtml('right', withForm(withPlaced(chatSides(), 'activity', 'right'), 'terminals', form), chat({ family }), new Set());
   assert.match(headed('all'), /<span class="beside-count"> 2<\/span>/);
   assert.match(headed('going'), /<span class="beside-count"> 1<\/span>/);
+});
+
+test('in Focus each terminal keeps its own arrangement, across a restart too, and Agentic has the one for all', () => {
+  const other = { ...tab, id: 'o' }, FOCUS = 'focus';
+  state.tabs.set('o', other);
+  ws.view = FOCUS;
+  ws.root = { kind: 'split', dir: 'row', ratio: 0.5, a: { kind: 'leaf', tabId: 't' }, b: { kind: 'leaf', tabId: 'o' } };
+  const add = (/** @type {any} */ of) => addEntries('left', always, of).find((/** @type {any} */ e) => e.label === 'To do').action();
+  add(tab);
+  assert.deepEqual([chatSides(tab).left, chatSides(other), chatSides()], [['todo'], startOf(START.none), startOf(START.contents)]);
+  assert.deepEqual([sidesChanged(tab), sidesChanged(other)], [true, false]);
+  saveNow();
+  const saved = sentToHost.findLast(m => m.type === PAGE.stateSave).state;
+  state.tabs.clear();
+  restore(JSON.parse(JSON.stringify(saved)));
+  assert.deepEqual([chatSides(state.tabs.get('t')).left, chatSides(state.tabs.get('o')).left], [['todo'], []]);
+  state.workspaces[0].view = 'agentic';
+  assert.deepEqual(chatSides(state.tabs.get('t')), startOf(START.contents));
+  state.workspaces[0].view = FOCUS;
+  resetChatSides(state.tabs.get('t'));
+  assert.deepEqual(chatSides(state.tabs.get('t')), startOf(START.none));
 });

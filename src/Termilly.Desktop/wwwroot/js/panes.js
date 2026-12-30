@@ -208,8 +208,11 @@ export const focusedTab = () => {
   return ws ? state.tabs.get(/** @type {string} */ (ws.focusId)) ?? null : null;
 };
 
+/** Whether a page covers the active workspace: Settings, a team run's or New workspace. */
+export const isPageInFront = () => !!front;
+
 /** Whether a page covers the active workspace, or Git, To do or a Notepad page stands in place of its terminals: its focused terminal is out of sight then. */
-export const isCovered = () => !!front || toolCovers(activeWs());
+export const isCovered = () => isPageInFront() || toolCovers(activeWs());
 
 /** @param {Workspace} ws */
 function layerOf(ws) {

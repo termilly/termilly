@@ -8,7 +8,7 @@ body[data-sidebar="away"]:not([data-titlebar]) #titlebar { grid-template-columns
 .ag-corner { position: fixed; z-index: 7; top: 8px; left: 12px; display: none; gap: 8px; align-items: center; height: 24px; }
 body[data-titlebar][data-sidebar="away"] .ag-corner { display: flex; }
 .ag-corner > .view-switch { margin: 0; }
-body[data-titlebar][data-sidebar="away"] .focus-view.agentic > .focus-body > .pane > .pane-header { padding-left: 116px; }
+body[data-titlebar][data-sidebar="away"] :is(.focus-view.agentic > .focus-body > .pane > .pane-header, .tool-over > .tool-pane > .git-win > .set-head) { padding-left: 116px; }
 
 /* The chat stands left, in the middle or right (--focus-shift, from js/agenticbar.js). */
 .focus-view.agentic.on-page > .focus-strip { padding-inline: max(14px, calc(var(--focus-side) + var(--focus-shift, 0px))) 14px; }

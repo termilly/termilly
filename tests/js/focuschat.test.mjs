@@ -56,7 +56,7 @@ beforeEach(() => {
   made.length = 0;
   observers.length = 0;
   state.tabs.clear();
-  state.settings.interface = { ...state.settings.interface, focusChatWidth: WIDTH.normal, focusChatSides: SIDES.contents, showActivity: true };
+  state.settings.interface = { ...state.settings.interface, focusChatWidth: WIDTH.normal, showActivity: true };
   state.chatSides = {};
   state.settings.changes = { ...state.settings.changes, enabled: true };
   lead = terminal('lead', {
@@ -64,6 +64,7 @@ beforeEach(() => {
     compact: { el: element(), lines: [line(COMPACT_KIND.prompt, 'Fix the <cart>'), line(COMPACT_KIND.reply, 'Done')] },
     changes: [{ path: 'D:\\shop\\src\\total.ts', display: 'src\\total.ts', added: 42, removed: 0, at: '' }],
   });
+  lead.chatSides = startOf(SIDES.contents);
   shell = terminal('dev server', { openedBy: 'lead' });
   ws = { id: 'w', name: 'shop', color: '#58a6ff', cwd: null, focusId: 'lead', root: { kind: 'split', dir: 'row', ratio: 0.5, a: { kind: 'leaf', tabId: 'lead' }, b: { kind: 'leaf', tabId: 'dev server' } } };
   state.workspaces = [ws];
@@ -169,7 +170,7 @@ test('the agent\'s plan is listed with how far it is, and nothing while there is
 });
 
 test('quiet edges: a mark per prompt, only terminals still at it, and the marks alone in less room', () => {
-  state.settings.interface = { ...state.settings.interface, focusChatSides: SIDES.edges };
+  lead.chatSides = startOf(SIDES.edges);
   roomIs(WIDE_ROOM);
   assert.deepEqual([has('with-lists'), has('with-marks')], [true, false]);
   assert.match(drawn('beside-marks'), /<button class="beside-marks" aria-label="Your prompts"><i[^>]*><\/i><\/button><div class="beside-marklist">/);
@@ -183,7 +184,8 @@ test('quiet edges: a mark per prompt, only terminals still at it, and the marks 
 });
 
 test('what still goes is listed with the spinner turned off too, which only hides the spinner', () => {
-  state.settings.interface = { ...state.settings.interface, focusChatSides: SIDES.edges, showActivity: false };
+  state.settings.interface = { ...state.settings.interface, showActivity: false };
+  lead.chatSides = startOf(SIDES.edges);
   shell.agent = { kind: AGENT_KIND.claude, state: AGENT_STATE.working, line: '' };
   roomIs(WIDE_ROOM);
   assert.match(drawn('>Terminals<'), /data-focus-tab="dev server"/);
@@ -202,8 +204,10 @@ test('what still goes is listed with the spinner turned off too, which only hide
   assert.doesNotMatch(drawn('>Changes<'), />Terminals</);
 });
 
-test('with nothing picked for the sides, the strip stays at any width', () => {
-  state.settings.interface = { ...state.settings.interface, focusChatSides: SIDES.none };
+test('a terminal nothing was put beside has nothing there, whatever Settings say for Agentic, and the strip stays at any width', () => {
+  delete lead.chatSides;
+  state.settings.interface = { ...state.settings.interface, focusChatSides: SIDES.contents };
+  setWorkspaceView(ws, WORKSPACE_VIEW.focus);
   roomIs(WIDE_ROOM);
   assert.deepEqual([has('on-page'), has('strip-beside'), has('with-marks')], [true, false, false]);
   // There's room to add something.
@@ -248,6 +252,6 @@ test('a new chat has the workspace\'s name over its box, and no lists', () => {
 test('the strip is back when its terminals are taken off the sides', () => {
   roomIs(WIDE_ROOM);
   assert.equal(has('strip-beside'), true);
-  setChatSides(withPart(chatSides(), 'activity', 'terminals'));
+  setChatSides(withPart(chatSides(lead), 'activity', 'terminals'), lead);
   assert.deepEqual([has('strip-beside'), has('with-lists')], [false, true]);
 });

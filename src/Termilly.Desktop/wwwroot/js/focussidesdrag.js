@@ -44,13 +44,14 @@ export const pressSide = e => (targetOf(e).closest('[draggable="true"]') ? keepF
 /**
  * Lets the items of a chat's two sides be dragged.
  * @param {{ left: HTMLElement, right: HTMLElement }} sides
+ * @param {Tab} tab the chat's
  */
-export const wireSidesDrag = sides => wireDrag(sides, {
+export const wireSidesDrag = (sides, tab) => wireDrag(sides, {
   type: DRAG_TYPE, item: ITEM,
   dragged: target => target.closest(`.${HANDLE}`)?.closest(`[${ITEM}]`)?.getAttribute(ITEM) ?? '',
   place: (id, side, before) => {
-    const now = chatSides(), next = withPlaced(now, id, side, before);
-    if (next !== now) setChatSides(next);
+    const now = chatSides(tab), next = withPlaced(now, id, side, before);
+    if (next !== now) setChatSides(next, tab);
   },
 });
 
