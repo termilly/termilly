@@ -10,6 +10,8 @@ public sealed class ChatLooksSettingsTests
             Assert.Equal(groups, new AgentSettings { StepGroups = groups }.Normalize().StepGroups));
         Assert.All(SettingValues.FocusChatSides.All, sides =>
             Assert.Equal(sides, new InterfaceSettings { FocusChatSides = sides }.Normalize().FocusChatSides));
+        Assert.All(SettingValues.PinnedPrompts.All, look =>
+            Assert.Equal(look, new InterfaceSettings { PinnedPrompts = look }.Normalize().PinnedPrompts));
     }
 
     [Theory]
@@ -20,5 +22,6 @@ public sealed class ChatLooksSettingsTests
     {
         Assert.Equal(SettingValues.StepGroups.Between, new AgentSettings { StepGroups = value! }.Normalize().StepGroups);
         Assert.Equal(SettingValues.FocusChatSides.Contents, new InterfaceSettings { FocusChatSides = value! }.Normalize().FocusChatSides);
+        Assert.Equal(SettingValues.PinnedPrompts.Card, new InterfaceSettings { PinnedPrompts = value! }.Normalize().PinnedPrompts);
     }
 }

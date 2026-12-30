@@ -137,6 +137,8 @@ interface InterfaceSettings {
   focusChatWidth: string;
   /** What stands left and right of a chat in Focus (). */
   focusChatSides: string;
+  /** How the prompts pinned beside a chat in Focus show (). */
+  pinnedPrompts: string;
   /** Each workspace's colour dot: in the sidebar (Normal) and on the dock's workspace button (Minimal). */
   workspaceDots: boolean;
   /** Workspaces' names in the sidebar are in their own colours. */

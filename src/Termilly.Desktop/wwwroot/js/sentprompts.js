@@ -167,7 +167,9 @@ export function noteSent(tab, next, { prompt, agent, how, at = Date.now(), branc
   while (kept.some(s => s.at === at)) at -= 1;
   /** @type {SentPrompt} */
   const sent = { id: next.id, prompt: prompt.slice(0, PROMPT_LENGTH), at, agent: agent ?? '', name: tabTitle(next), branch: next.worktree?.branch ?? branch, ...(how ? { how } : {}) };
-  tab.sentPrompts = [...kept, sent].slice(-MOST_KEPT).sort((a, b) => a.at - b.at);
+  // The oldest goes, but none pinned beside the chat.
+  const gone = kept.length < MOST_KEPT ? undefined : kept.find(s => !s.pinned);
+  tab.sentPrompts = [...kept.filter(s => s !== gone), sent].sort((a, b) => a.at - b.at);
   persist();
   emit(EVENTS.workspaces);
   emit(EVENTS.sentPrompts, tab);

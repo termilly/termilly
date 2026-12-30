@@ -7,8 +7,10 @@
 import { state, on, tabsOf, wsById, EVENTS } from './store.js';
 import { escapeHtml } from './ui.js';
 import { patchHtml } from './patchdom.js';
+import { onHost } from './host.js';
+import { HOST } from './protocol.js';
 import { find, targetOf, BORDER_BOX, POINTER_ENTER } from './dom.js';
-import { isCompact, howDrawn, promptsIn, scrollToPrompt, scrollToPart } from './compact.js';
+import { SENT_ASKS, isCompact, howDrawn, promptsIn, scrollToPrompt, scrollToPart } from './compact.js';
 import { shownLines } from './compactshown.js';
 import { ownPrompts } from './chatprompts.js';
 import { partsOf } from './chatparts.js';
@@ -23,6 +25,9 @@ import { sideHtml, itemHtml, ITEM, MENU, ADD } from './focussideitems.js';
 import { openItemMenu, openAddMenu } from './focussidesmenu.js';
 import { passWheel } from './wheelpass.js';
 import { wireSidesDrag, pressSide } from './focussidesdrag.js';
+import { pinsHtml, liveBeside } from './pinnedprompts.js';
+import { clickPin, openPinMenu, wirePins } from './pinnedpromptswire.js';
+import { COUNT_MS, writeTimes } from './sincetimes.js';
 import { chatSides } from './focussidelayout.js';
 import { CHAT_SIDE, SIDE_ITEM, FORM, sideOf, formOf } from './focussiderules.js';
 import { SHOW_ALL } from './focussiderows.js';
@@ -49,9 +54,9 @@ const PICKS_PLACE = '.cv-picks-place';
 const INPUT = '.cv-input';
 
 /**
- * What stands beside a chat, and what it shows now; open: the items whose long list is; list: where and how the prompts' list was last drawn.
+ * What stands beside a chat, and what it shows now; open: the items whose long list is, and the pinned prompts shown whole; counting: writes how long their agents have worked; list: where and how the prompts' list was last drawn.
  * @typedef {{ feed: HTMLElement, head: HTMLElement, left: HTMLElement, right: HTMLElement, drawn: Map<HTMLElement, string>,
- *   prompts: import('./chatprompts.js').OwnPrompt[], parts: import('./chatparts.js').ChatPart[], at: number, frame: number, width: number, open: Set<string>, list: string }} Beside
+ *   prompts: import('./chatprompts.js').OwnPrompt[], parts: import('./chatparts.js').ChatPart[], at: number, frame: number, width: number, open: Set<string>, counting: number, list: string }} Beside
  */
 /** @type {WeakMap<Tab, Beside>} */
 const besides = new WeakMap();
@@ -68,7 +73,7 @@ function drawPart(beside, el, html) {
 function onClick(tab, target) {
   const row = target.closest('button');
   const beside = besides.get(tab);
-  if (!row || !beside) return;
+  if (!row || !beside || clickPin(tab, row, key => showAll(tab, beside, key))) return;
   const at = Number(row.getAttribute(PROMPT)), part = row.getAttribute(PART);
   if (part !== null) scrollToPart(beside.feed, promptsIn(beside.feed)[beside.prompts[beside.at]?.at], beside.parts[Number(part)]);
   else if (row.hasAttribute(PROMPT)) scrollToPrompt(beside.feed, promptsIn(beside.feed)[at]);
@@ -81,7 +86,7 @@ function onClick(tab, target) {
 /** @param {string | null} name */
 const sideNamed = name => (name === CHAT_SIDE.left ? CHAT_SIDE.left : CHAT_SIDE.right);
 
-/** Opens an item's long list, or closes it. @param {Tab} tab @param {Beside} beside @param {string} id */
+/** Opens an item's long list or a pinned prompt's words, or closes them. @param {Tab} tab @param {Beside} beside @param {string} id */
 function showAll(tab, beside, id) {
   if (!beside.open.delete(id)) beside.open.add(id);
   drawSides(tab, beside);
@@ -99,6 +104,7 @@ function onMenu(tab, side, e) {
   if (!beside || target.closest(`[${FOCUS_TAB}]`)) return;
   e.preventDefault();
   e.stopPropagation();
+  if (openPinMenu(tab, target, beside.feed, at)) return;
   const id = target.closest(`[${ITEM}]`)?.getAttribute(ITEM);
   if (id) openItemMenu(id, showsNow(tab, beside), at);
   else if (!beside.left.classList.contains(EDGES)) openAddMenu(side, showsNow(tab, beside), at);
@@ -118,7 +124,7 @@ function build(tab, chat) {
   const doc = chat.ownerDocument, body = /** @type {TabView} */ (tab.view).body;
   const [head, left, right] = ['focus-new', 'focus-beside left', 'focus-beside right'].map(name => Object.assign(doc.createElement('div'), { className: name }));
   /** @type {Beside} */
-  const beside = { feed: find(chat, FEED), head, left, right, drawn: new Map(), prompts: [], parts: [], at: -1, frame: 0, width: 0, open: new Set(), list: '' };
+  const beside = { feed: find(chat, FEED), head, left, right, drawn: new Map(), prompts: [], parts: [], at: -1, frame: 0, width: 0, open: new Set(), counting: 0, list: '' };
   chat.insertBefore(head, find(chat, PICKS_PLACE));
   for (const [list, side] of /** @type {const} */ ([[left, CHAT_SIDE.left], [right, CHAT_SIDE.right]])) {
     // The keyboard stays in the prompt box. A click on a terminal is js/focusstrip.js's, as in the strip.
@@ -135,6 +141,7 @@ function build(tab, chat) {
   // They lie over the feed's empty room, where the wheel is the feed's.
   passWheel([left, right], beside.feed);
   wireSidesDrag({ left, right });
+  wirePins(tab, chat, { left, right });
   beside.feed.addEventListener('scroll', () => followFeed(tab), { passive: true });
   watchFoot(chat);
   besides.set(tab, beside);
@@ -213,14 +220,22 @@ function drawSides(tab, beside) {
   if (beside.left.classList.contains(EDGES)) return void drawPart(beside, beside.left, marksHtml(tab, beside.prompts, beside.at));
   const chat = contextOf(tab, beside), sides = chatSides();
   if (!chat) return;
-  drawPart(beside, beside.left, sideHtml(CHAT_SIDE.left, sides, chat, beside.open));
-  drawPart(beside, beside.right, sideHtml(CHAT_SIDE.right, sides, chat, beside.open));
+  for (const side of [CHAT_SIDE.left, CHAT_SIDE.right]) drawPart(beside, beside[side], pinsHtml(tab, side, beside.open, SENT_ASKS) + sideHtml(side, sides, chat, beside.open));
+  countTimes(tab, beside);
   // Somewhere else, or with more in it, the list may no longer have the prompt being read in sight.
   const side = sideOf(sides, SIDE_ITEM.contents);
   const list = side ? [side, sides[side].indexOf(SIDE_ITEM.contents), formOf(sides, SIDE_ITEM.contents), beside.prompts.length, beside.parts.length].join() : '';
   if (list === beside.list) return;
   beside.list = list;
   showReading(beside);
+}
+
+/** Writes how long the pinned prompts' agents have worked, now and each second while they show. @param {Tab} tab @param {Beside} beside */
+function countTimes(tab, beside) {
+  clearTimeout(beside.counting);
+  if (!state.tabs.has(tab.id) || !hasPrompts(tab) || beside.left.classList.contains(EDGES)) return;
+  const running = [beside.left, beside.right].filter(writeTimes);
+  if (running.length) beside.counting = window.setTimeout(() => countTimes(tab, beside), COUNT_MS);
 }
 
 /** The chat a workspace in Focus shows, if that's what it shows. @param {Workspace} ws */
@@ -282,19 +297,27 @@ const drawFor = tab => draw(wsById(tab.wsId));
 const drawAll = () => { for (const ws of state.workspaces) draw(ws); };
 const setWidth = () => document.body.style.setProperty(WIDTH_VAR, `${chatWidth(state.settings.interface.focusChatWidth)}px`);
 
-/** Whether every chat is to be drawn on the next frame. */
-let drawing = false;
-/** Draws them all once, however much changed until then. */
-function drawSoon() {
-  if (drawing) return;
-  drawing = true;
+/** The workspaces whose chat is to be drawn on the next frame. @type {Set<Workspace>} */
+const toDraw = new Set();
+/** Draws these once, however much changed until then. @param {Workspace[]} workspaces */
+function drawNext(workspaces) {
+  const asked = toDraw.size > 0;
+  for (const ws of workspaces) toDraw.add(ws);
+  if (asked || !toDraw.size) return;
   requestAnimationFrame(() => {
-    drawing = false;
-    drawAll();
+    const now = [...toDraw];
+    toDraw.clear();
+    now.forEach(draw);
   });
 }
+const drawSoon = () => drawNext(state.workspaces);
 
-for (const event of [EVENTS.chatDrawn, EVENTS.changes, EVENTS.draft]) on(event, drawFor);
+for (const event of [EVENTS.chatDrawn, EVENTS.changes, EVENTS.draft, EVENTS.sentPrompts]) on(event, drawFor);
+// A pinned prompt's agent did something: its own chat isn't drawn while out of sight.
+onHost(HOST.compactLines, m => {
+  const chat = liveBeside(state.tabs.get(m.id)), ws = chat && wsById(chat.wsId);
+  if (ws && hasPrompts(chat)) drawNext([ws]);
+});
 on(EVENTS.claudeUsage, (/** @type {Tab} */ tab) => {
   const ws = wsById(tab.wsId);
   if (ws && sideOf(chatSides(), SIDE_ITEM.usage) && chatOf(ws)?.tab === tab) drawSoon();

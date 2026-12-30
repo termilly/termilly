@@ -10,7 +10,7 @@ import { syncZoomSteps } from './zoomsteps.js';
 import { brightnessSlider, weightSlider } from './textsliders.js';
 import { syncBound, greyByNeeds, boundClick } from './settings/bound.js';
 import { toggle, seg } from './settings/controls.js';
-import { TOOLBAR_STYLE_PICK, TOOLBAR_FORM_PICK, WORKSPACE_LOGO_PICK, workspaceLogoChoice, PAGE_COLOR_PICK, FOCUS_WIDTH_PICK, FOCUS_SIDES_PICK } from './settings/appearancepictures.js';
+import { TOOLBAR_STYLE_PICK, TOOLBAR_FORM_PICK, WORKSPACE_LOGO_PICK, workspaceLogoChoice, PAGE_COLOR_PICK, FOCUS_WIDTH_PICK, FOCUS_SIDES_PICK, PINNED_PROMPTS_PICK } from './settings/appearancepictures.js';
 import { SECTION } from './settings/page.js';
 import { find } from './dom.js';
 
@@ -39,6 +39,7 @@ const HTML = `<div class="thp-bg">
   ${optionHtml({ label: WORKSPACE_LOGO_PICK.label, description: WORKSPACE_LOGO_PICK.description, control: workspaceLogoChoice(), needs: WORKSPACE_LOGO_PICK.needs })}
   ${optionHtml({ label: FOCUS_WIDTH_PICK.label, description: FOCUS_WIDTH_PICK.description, control: seg(FOCUS_WIDTH_PICK.key, FOCUS_WIDTH_PICK.options) })}
   ${optionHtml({ label: FOCUS_SIDES_PICK.label, description: FOCUS_SIDES_PICK.description, control: seg(FOCUS_SIDES_PICK.key, FOCUS_SIDES_PICK.options) })}
+  ${optionHtml({ label: PINNED_PROMPTS_PICK.label, description: PINNED_PROMPTS_PICK.description, control: seg(PINNED_PROMPTS_PICK.key, PINNED_PROMPTS_PICK.options) })}
   <h4 class="thp-group">Panels</h4>
   ${optionHtml({ label: 'Distance between panels', description: 'Space and rounded corners around the sidebar, terminals and panels.', control: toggle('interface.panelGaps') })}
   ${optionHtml({ label: 'Full outline', description: 'Mark the selected pane on all sides instead of just the left.', control: toggle('interface.fullPaneOutline'), needs: '!interface.panelGaps' })}
