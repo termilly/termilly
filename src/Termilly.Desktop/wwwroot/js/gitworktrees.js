@@ -89,6 +89,20 @@ export function plainBranch(text = '') {
 }
 
 /**
+ * What the branch says: the worktree shown and its branch, each after its mark on a workspace's page; the window has
+ * the terminal's icon instead, and names only a worktree a terminal works in (css/gitpage.css).
+ * @param {{ badge: string, worktree: string, branch: string, distance: string, picks: boolean }} shown badge: that
+ *   terminal's icon, as markup; worktree: '' for the repository's own folder; distance: how far from its upstream
+ */
+export function branchHtml({ badge, worktree, branch, distance, picks }) {
+  const named = worktree && `${badge}<span class="gw-mark gw-place-only">${ICONS.worktreeRight}</span>`
+    + `<span class="gw-pick-name${badge ? '' : ' gw-place-only'}">${escapeHtml(worktree)}</span>`;
+  return `${named}<span class="gw-mark gw-branch-icon${badge ? ' gw-place-only' : ''}">${ICONS.git}</span>`
+    + `<span class="gw-branch-name">${escapeHtml(branch)}</span>${distance ? `<span class="gw-ab">${distance}</span>` : ''}`
+    + (picks ? `<span class="gw-pick-caret">${ICONS.caret}</span>` : '');
+}
+
+/**
  * The title's branch: its name and how far it is from its upstream; with another worktree to go to, a button that
  * also names the terminal working in the one shown.
  * @param {RepoStatus} repo
@@ -99,9 +113,9 @@ export function drawBranch(repo) {
   const picks = offersPicker(worktreesOf(repo));
   const shown = picks ? groupsOf(repo).flatMap(g => g.rows).find(r => r.current) : null;
   const tab = shown?.terminal ? state.tabs.get(shown.terminal) : null;
-  branchEl.innerHTML = (tab ? `${tabBadgeHtml(tab)}<span class="gw-pick-name">${escapeHtml(shown?.label ?? '')}</span>` : `<span class="gw-branch-icon">${ICONS.git}</span>`)
-    + `<span class="gw-branch-name">${escapeHtml(name ?? '')}</span>${ab ? `<span class="gw-ab">${ab}</span>` : ''}`
-    + (picks ? `<span class="gw-pick-caret">${ICONS.caret}</span>` : '');
+  branchEl.innerHTML = branchHtml({
+    badge: tab ? tabBadgeHtml(tab) : '', worktree: shown && !shown.own ? shown.label : '', branch: name ?? '', distance: ab, picks,
+  });
   // The window says the repository nowhere else (css/gitpage.css).
   const about = `${repo.name}, ${repo.upstream ? `tracking ${repo.upstream}` : 'no upstream'}\n${repo.root}`;
   branchEl.title = picks ? `${about}\nShow another worktree` : about;

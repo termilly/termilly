@@ -29,7 +29,7 @@
 
 /* ---- The tabs: an accent line under the open one's words, as the choices have (base.css .seg) ---- */
 
-.git-win .gw-tabbar { padding: 0; border: 0; }
+.git-win .gw-tabbar { flex: 0 1 auto; min-width: 0; padding: 0; border: 0; }
 /* Their words, not their room, start level with the search. */
 .git-win .gw-tabs { --tab-pad: 10px; display: flex; flex-wrap: wrap; gap: 2px; min-width: 0; margin-left: calc(-1 * var(--tab-pad)); }
 .git-win .gw-tabs button { position: relative; display: flex; gap: 6px; align-items: center; height: 28px; padding: 0 var(--tab-pad); border-radius: var(--bar-radius); color: var(--muted); font-size: var(--title-size); white-space: nowrap; }
@@ -176,6 +176,10 @@
   .git-win .gw-side { width: 296px; }
   .git-win .gw-commit-files { grid-template-columns: minmax(0, 1fr); }
   .git-win .gw-tabs svg { display: none; }
+}
+/* A page's top row has only its buttons beside the tabs, so their icons stay longer. */
+@container git-window (min-width: 900px) {
+  .tool-pane .git-win .gw-tabs svg { display: block; }
 }
 @container git-window (max-width: 1060px) {
   .git-win .gw-side { width: 256px; }
