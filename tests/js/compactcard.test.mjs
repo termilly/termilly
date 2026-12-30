@@ -334,6 +334,28 @@ test('the countdown keeps the key steady when the terminal wraps its time onto t
   assert.equal(menuKey(/** @type {any} */ (at('1:13'))), menuKey(/** @type {any} */ (at('1:12'))));
 });
 
+// As Claude Code 2.1.358 draws it, before and after a key was pressed in its terminal.
+test('a choice picked in a Preview still answers after Claude Code dropped its countdown (any key in the terminal ends it)', async () => {
+  const { stillAsks } = await import('../../src/Termilly.Desktop/wwwroot/js/compactcard.js');
+  const prompt = (/** @type {string[]} */ countdown, { command = 'rm -f "$O"/*', pointer = 1 } = {}) => /** @type {any} */ ({ ...readMenu([
+    '────────────────────', ' Bash command', ' Clean up', '', '╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌', ` │ ${command}`, '╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌', '',
+    ' │ Dangerous rm operation on possibly-empty variable path', ...countdown, '', ' Do you want to proceed?',
+    ` ${pointer === 1 ? '❯' : ' '} 1. Yes`, ` ${pointer === 2 ? '❯' : ' '} 2. No`]), asked: 1 });
+  const wide = prompt([' ⚠ Claude Code will automatically block this request in 0:45, to avoid holding up an unattended session', '']);
+  const narrow = prompt([' ⚠ Claude Code will automatically', ' block this request in 0:45, to', ' avoid holding up an unattended', ' session', '']);
+  const ended = prompt([], { pointer: 2 });
+  for (const opened of [wide, narrow]) {
+    assert.ok(stillAsks(ended, opened, '1'));
+    assert.equal(menuKey(ended), menuKey(opened), 'its card too');
+  }
+  const cut = (/** @type {any} */ menu) => keyedByWhatShows({ ...menu, whole: null }, ['Bash', null]);
+  assert.equal(menuKey(cut(ended)), menuKey(cut(narrow)), 'a prompt cut at the top too');
+  assert.ok(!stillAsks(prompt([], { command: 'rm -rf /' }), wide, '1'), 'another command is another question');
+  const says = (/** @type {string} */ more) => prompt([` ⚠ Claude Code will automatically block this request in 0:45${more}`, '']);
+  assert.ok(!stillAsks(ended, says(' and then run something else'), '1'), 'only Claude Code\'s own words are left out');
+  assert.ok(!stillAsks(ended, says(''), '1'), 'and only all of them');
+});
+
 test('a choice picked in a Preview opened while the agent still drew its menu answers the same question, not another', async () => {
   const { stillAsks } = await import('../../src/Termilly.Desktop/wwwroot/js/compactcard.js');
   const menu = (/** @type {string[]} */ choices, asked = 1) => /** @type {any} */ ({ ...readMenu(['──────────', 'Do you want to proceed?',
