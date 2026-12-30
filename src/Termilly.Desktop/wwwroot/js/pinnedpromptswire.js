@@ -7,6 +7,7 @@ import { targetOf } from './dom.js';
 import { showMenu } from './popups.js';
 import { SENT_ASKS, scrollToPrompt } from './compact.js';
 import { SENT_ID, SENT_HEAD, openSent, onSentClick } from './sentlines.js';
+import { inItsChat } from './besideowner.js';
 import { wireDrag } from './focussidesdrag.js';
 import { PIN_TOGGLE, PIN_FIND } from './pinnedpromptrules.js';
 import { PIN, PIN_MORE, PIN_FLIP, PIN_OFF, openKey, pinAt, pinFromChat, unpin, flip, pinEntries } from './pinnedprompts.js';
@@ -47,7 +48,7 @@ export function clickPin(chat, target, fold) {
 export function openPinMenu(chat, target, feed, at) {
   const sent = pinOf(chat, target);
   if (!sent) return false;
-  void showMenu(pinEntries(chat, sent, { open: () => openSent(chat, sent, state.tabs.get(sent.id)), show: () => showInChat(feed, sent) }), at);
+  void showMenu(pinEntries(chat, sent, { open: () => openSent(chat, sent, state.tabs.get(sent.id)), show: () => inItsChat(chat, () => showInChat(feed, sent)) }), at);
   return true;
 }
 

@@ -7,6 +7,8 @@ export const WHEEL_LINE_PX = 16;
 const DOM_DELTA_LINE = 1;
 /** A turn at least this far is a mouse wheel's, which the browser glides through; a touchpad's many small ones it follows at once. */
 const GLIDE_FROM_PX = 40;
+/** Told when a glide is over. */
+const SCROLL_END = 'scrollend';
 
 /** How far down a wheel's turn goes. @param {{ deltaY: number, deltaMode: number }} e */
 export const wheelPx = e => (e.deltaMode === DOM_DELTA_LINE ? e.deltaY * WHEEL_LINE_PX : e.deltaY);
@@ -40,16 +42,25 @@ export function scrollsWithin(from, top, deltaY) {
 const leavesEnd = (list, by) => by < 0 && list.scrollHeight - list.clientHeight - list.scrollTop < -by;
 
 /**
- * Has the wheel over any of `overs` scroll `list`, unless something in there can scroll that way itself.
+ * Has the wheel over any of `overs` scroll the list they lie on now, unless something in there can scroll that way itself.
  * @param {HTMLElement[]} overs
- * @param {HTMLElement} list
+ * @param {() => HTMLElement} listNow
  */
-export function passWheel(overs, list) {
+export function passWheel(overs, listNow) {
   /** Where the glide goes, so turns that come before it ends add up. @type {number | null} */
   let goal = null;
-  list.addEventListener('scrollend', () => { goal = null; }, { passive: true });
+  /** The list last scrolled. @type {HTMLElement | null} */
+  let last = null;
+  const ended = () => { goal = null; };
   /** @param {number} by */
   const scroll = by => {
+    const list = listNow();
+    if (list !== last) {
+      last?.removeEventListener(SCROLL_END, ended);
+      list.addEventListener(SCROLL_END, ended, { passive: true });
+      last = list;
+      goal = null;
+    }
     const top = Math.max(0, Math.min(list.scrollHeight - list.clientHeight, (goal ?? list.scrollTop) + by));
     // A list that follows its end is put back there by each new line until it's well away: no slow start from there.
     const glides = Math.abs(by) >= GLIDE_FROM_PX && !leavesEnd(list, by);

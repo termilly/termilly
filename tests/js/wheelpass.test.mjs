@@ -24,7 +24,7 @@ function chat(side = {}) {
   const feed = element({ scrollHeight: 2000, clientHeight: 500, scrollTop: 1000, overflowY: 'auto' });
   const beside = element({ overflowY: 'auto', ...side });
   const other = element({ overflowY: 'auto' });
-  passWheel([beside, other], feed);
+  passWheel([beside, other], () => feed);
   const turn = (e, target = beside) => beside.heard.wheel.fn({ target, deltaX: 0, deltaY: 0, deltaMode: 0, ctrlKey: false, ...e });
   return { feed, beside, other, turn };
 }
@@ -108,5 +108,17 @@ test('Ctrl and the wheel, and a sideways turn, are not the chat’s', () => {
 test('it never holds a scroll up, and both sides of the chat have it', () => {
   assert.equal(chat().beside.heard.wheel.options.passive, true);
   const source = fs.readFileSync(new URL('../../src/Termilly.Desktop/wwwroot/js/focuschat.js', import.meta.url), 'utf8');
-  assert.match(source, /passWheel\(\[left, right\], beside\.feed\)/);
+  assert.match(source, /passWheel\(\[left, right\], \(\) => find\(beside\.chat, FEED\)\)/);
+});
+
+test('moved beside another chat, the room scrolls that one, from where it is', () => {
+  const [first, second] = [500, 1200].map(scrollTop => ({ ...element({ scrollHeight: 2000, clientHeight: 500, scrollTop, overflowY: 'auto' }), removeEventListener() {} }));
+  const beside = element({ overflowY: 'auto' });
+  let shown = first;
+  passWheel([beside], () => shown);
+  const turn = () => beside.heard.wheel.fn({ target: beside, deltaY: NOTCH, deltaMode: 0, ctrlKey: false });
+  turn();
+  shown = second;
+  turn();
+  assert.deepEqual([first.asked.map(to => to.top), second.asked.map(to => to.top)], [[600], [1300]]);
 });
