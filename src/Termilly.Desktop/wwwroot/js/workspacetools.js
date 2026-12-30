@@ -306,12 +306,6 @@ export function placeTool(tool, ws) {
   goToTool(ws, key);
 }
 
-/** @param {Workspace} from @param {WorkspaceTool} tool @param {Workspace} to */
-export function moveTool(from, tool, to) {
-  removeTool(from, toolKey(tool));
-  placeTool(tool, to);
-}
-
 /**
  * Out of the workspace, into a window of its own; false when none could be opened.
  * @param {Workspace} ws
