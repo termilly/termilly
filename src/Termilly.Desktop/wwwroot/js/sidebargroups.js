@@ -111,10 +111,14 @@ function listedHtml(id, rows, byWorkspace, childBadge) {
 /** How many a group has. @param {string} id */
 const countOf = id => (id === GROUP.windows ? windowCount() : isOwnId(id) ? ownGroup(id)?.items.length ?? 0 : rowsOf(id).length);
 
-/** A group's heading: a click folds it. @param {{ id: string, count: number, open: boolean }} group */
-function headHtml({ id, count, open }) {
+/**
+ * A group's heading: a click folds it.
+ * @param {{ id: string, count: number, open: boolean }} group
+ * @param {boolean} works its number says that one in it works
+ */
+function headHtml({ id, count, open }, works) {
   const own = ownGroup(id);
-  const html = `<button class="sg-head${open ? ' open' : ''}" ${FOLD}="${id}" aria-expanded="${open}" draggable="true"><span class="ws-chev">${ICONS.rowChevron}</span><span>${escapeHtml(titleOf(id))}</span>${own ? ownFreshHtml(own, open) : ''}<i>${count}</i></button>`;
+  const html = `<button class="sg-head${open ? ' open' : ''}" ${FOLD}="${id}" aria-expanded="${open}" draggable="true"><span class="ws-chev">${ICONS.rowChevron}</span><span>${escapeHtml(titleOf(id))}</span>${own ? ownFreshHtml(own, open) : ''}<i${works ? ' class="works"' : ''}>${count}</i></button>`;
   return own ? ownHeadHtml(own, html) : html;
 }
 
@@ -138,7 +142,7 @@ export function groupsHtml(covered = false, childBadge = BADGE_SIZE.tiny) {
     return listedHtml(id, listed, byWorkspace, childBadge) + showAllHtml(id, count);
   };
   const drawn = groupsToDraw(now, id => rows.get(id)?.length ?? (pagesOnly && id === GROUP.windows ? openPageCount() : countOf(id))).map(g => `<div class="sg-group" ${GROUP_ATTRIBUTE}="${g.id}">`
-    + `${headHtml(g)}${g.open ? bodyHtml(g.id, g.count) : ''}</div>`).join('');
+    + `${headHtml(g, g.id === GROUP.agents && !!rows.get(g.id)?.some(r => r.works))}${g.open ? bodyHtml(g.id, g.count) : ''}</div>`).join('');
   return drawn && `<div ${SPACE}></div>${drawn}`;
 }
 

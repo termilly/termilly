@@ -31,9 +31,9 @@ import { placeOfClosed, placeOfSchedule, placeOfWorkspace } from './sidebargroup
  * A group's row: what a click does (an attribute and its value, more of them in `more`), its icon, its name, what it
  * belongs to in grey, and what stands at its end. By workspace it stands under `place` instead, by the name `under` when
  * its own is the workspace's. steps: a closed agent's, which a click on its row shows; it's open while they do, and
- * previewed while its popup is open.
+ * previewed while its popup is open. works: a terminal that's working.
  * @typedef {{ go: string, id: string, more?: string, icon: string, name: string, what?: string, end?: string,
- *   place?: import('./sidebargrouprules.js').Place | null, under?: string, steps?: { open: boolean, previewed: boolean, html: string } }} GroupRow
+ *   place?: import('./sidebargrouprules.js').Place | null, under?: string, works?: boolean, steps?: { open: boolean, previewed: boolean, html: string } }} GroupRow
  */
 
 /** What a click on a row does, by the attribute it carries. Some are the list's own: its handlers take those rows. */
@@ -50,6 +50,9 @@ export const GO = Object.freeze({
 const NEEDS_HTML = activityHtml({ kind: ACTIVITY.needs, title: 'Needs you' }, MINI_ACTIVITY);
 const iconHtml = (/** @type {string} */ svg) => `<span class="sg-icon">${svg}</span>`;
 const endHtml = (/** @type {string} */ text, title = '') => `<span class="sg-end"${title ? ` title="${escapeHtml(title)}"` : ''}>${escapeHtml(text)}</span>`;
+
+/** Whether a terminal works: a spinner and a progress ring both do. @param {string | null | undefined} activity */
+const isWorking = activity => activity === ACTIVITY.spin || activity === ACTIVITY.percent;
 
 /** This PC's terminals with their workspace, in the list's order. */
 const listedTabs = () => state.workspaces.flatMap(ws => tabsOf(ws).map(tab => ({ ws, tab })));
@@ -74,10 +77,10 @@ function runRow(run) {
 function terminalRows(takes) {
   const here = listedTabs().map(at => ({ ...at, activity: listActivityOf(at.tab) }))
     .filter(({ tab, activity }) => takes({ activity: activity?.kind ?? null, agent: !!runningAgent(tab) }))
-    .map(({ ws, tab, activity }) => ({ go: GO.tab, id: tab.id, icon: tabBadgeHtml(tab), name: shownName(tab), what: ws.name, end: activityHtml(activity, MINI_ACTIVITY), place: placeOfWorkspace(ws) }));
+    .map(({ ws, tab, activity }) => ({ go: GO.tab, id: tab.id, icon: tabBadgeHtml(tab), name: shownName(tab), what: ws.name, end: activityHtml(activity, MINI_ACTIVITY), place: placeOfWorkspace(ws), works: isWorking(activity?.kind) }));
   // A paired computer's terminal with an agent has the agent's icon.
   const there = remoteTerminalsByComputer().filter(({ t }) => takes({ activity: t.activity ?? null, agent: Object.hasOwn(AGENTS, t.icon ?? '') }))
-    .map(r => ({ go: GO.remote, id: r.pc.id, more: `data-pane="${escapeHtml(r.t.id)}"`, icon: badgeHtml({ icon: r.t.icon ?? '' }), name: r.t.title, ...remotePlace(r), end: activityOfRemote(r.t) }));
+    .map(r => ({ go: GO.remote, id: r.pc.id, more: `data-pane="${escapeHtml(r.t.id)}"`, icon: badgeHtml({ icon: r.t.icon ?? '' }), name: r.t.title, ...remotePlace(r), end: activityOfRemote(r.t), works: isWorking(r.t.activity) }));
   return { here, there };
 }
 
@@ -143,8 +146,7 @@ const closedRows = () => closedTerminals().filter(isAgentEntry).map(e => ({
 /** @type {Record<string, () => GroupRow[]>} */
 const ROWS = {
   [GROUP.waiting]: waitingRows,
-  // A spinner and a progress ring both work.
-  [GROUP.working]: rowsOfTerminals(t => t.activity === ACTIVITY.spin || t.activity === ACTIVITY.percent), [GROUP.done]: rowsOfTerminals(t => t.activity === ACTIVITY.done),
+  [GROUP.working]: rowsOfTerminals(t => isWorking(t.activity)), [GROUP.done]: rowsOfTerminals(t => t.activity === ACTIVITY.done),
   [GROUP.agents]: rowsOfTerminals(t => t.agent), [GROUP.shells]: rowsOfTerminals(t => !t.agent),
   [GROUP.coming]: comingRows, [GROUP.runs]: runRows, [GROUP.pulls]: pullRows,
   [GROUP.ports]: portRows, [GROUP.changes]: changeRows, [GROUP.closed]: closedRows,
