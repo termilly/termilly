@@ -349,6 +349,8 @@ export const EVENTS = Object.freeze({
   openTodo: 'openTodo',
   /** A text file to show in Notepad, on a workspace's page: { path, ws, line, instead } (js/notepad.js). */
   openFilePage: 'openFilePage',
+  /** A text to show in a new Notepad page: { name, text } (js/notepad.js). */
+  newNotepadPage: 'newNotepadPage',
   /** Files and folders dragged out of the Files panel were dropped on a terminal: { tab, x, y } (js/filepanel.js asks what to do). */
   panelDrop: 'panelDrop',
   /** A clip dragged from Clipboard onto a terminal: { tab, id } (js/clipboard.js pastes it). */

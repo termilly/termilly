@@ -10,7 +10,7 @@ import { gitHubName } from './githubaddress.js';
 import { webIcon } from './webicon.js';
 import { findWebLinks } from './webaddress.js';
 import { mentionsIn } from './todomention.js';
-import { fenceAfter } from './replytables.js';
+import { fenceAfter } from './codeblocks.js';
 import { fileIconHtml, folderIconHtml } from './fileicons.js';
 
 /**
@@ -35,7 +35,7 @@ export const BRANCH_ATTR = 'data-branch';
 /** A link's attribute when it stays as written, in the text's colour until the mouse is on it (css/chatlinks.css). */
 const QUIET_ATTR = 'data-quiet';
 /** A link's attribute when it's drawn shorter: what was written. */
-const WRITTEN_ATTR = 'data-written';
+export const WRITTEN_ATTR = 'data-written';
 /** A path link's attributes: the whole path, and whether it's a folder's. */
 export const PATH_ATTR = 'data-path';
 export const FOLDER_ATTR = 'data-folder';
@@ -215,13 +215,23 @@ function iconOf({ text, task, web, branch, folder }) {
 export const fileLinkAttributes = ({ text, path, folder }) =>
   `data-link="${escapeHtml(text)}"${path ? ` ${PATH_ATTR}="${escapeHtml(path)}"${folder ? ` ${FOLDER_ATTR}` : ''}` : ''}`;
 
+/** A link's opening tag, without its end. @param {DrawnLink} link */
+const openTag = link => `<span class="${LINK_CLASS}" ${fileLinkAttributes(link)}${link.task ? ` ${TASK_ATTR}="${escapeHtml(link.task)}"` : ''}${link.web ? ` ${WEB_ATTR}` : ''}${link.branch ? ` ${BRANCH_ATTR}` : ''} title="${escapeHtml(link.title ?? link.text)}"`;
+
+/**
+ * The links in a code block's line, each with the tag that opens it as written: its words stay the code's.
+ * @param {string} line
+ * @param {TextLink[]} paths
+ */
+export const codeLinks = (line, paths) => linksIn(line, paths, false).map(link => ({ start: link.start, end: link.end, open: `${openTag(link)} ${QUIET_ATTR}>` }));
+
 /**
  * A link as HTML.
  * @param {string} written as the text has it
  * @param {DrawnLink} link
  */
 function linkHtml(written, link) {
-  const open = `<span class="${LINK_CLASS}" ${fileLinkAttributes(link)}${link.task ? ` ${TASK_ATTR}="${escapeHtml(link.task)}"` : ''}${link.web ? ` ${WEB_ATTR}` : ''}${link.branch ? ` ${BRANCH_ATTR}` : ''} title="${escapeHtml(link.title ?? link.text)}"`;
+  const open = openTag(link);
   if (link.quiet) return `${open} ${QUIET_ATTR}>${escapeHtml(written)}</span>`;
   const shown = shownOf(link), icon = iconOf(link), letters = [...shown];
   // The words without Markdown's marks, as a reply shows the rest.

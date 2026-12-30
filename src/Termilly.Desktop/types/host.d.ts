@@ -394,6 +394,10 @@ interface AgentSettings {
   viewStyle: string;
   /** How it groups them (). */
   stepGroups: string;
+  /** How a code block in a reply shows at first. */
+  codeStart: string;
+  /** How long a collapsed code block's title bar is. */
+  codeBar: string;
   /** The Chat view's font (js/agentfont.js); null: the terminals'. */
   font: string | null;
   /** The Chat view's text size in pixels; null: the terminals'. */

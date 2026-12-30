@@ -631,6 +631,8 @@ export function addNamedPage(name, text, open) {
   return page;
 }
 
+on(EVENTS.newNotepadPage, (/** @type {{ name: string, text: string }} */ { name, text }) => addNamedPage(name, text, true));
+
 /**
  * Changes a page's text or name, drawn again without taking the focus or moving the caret of someone typing in it.
  * @param {NotepadPage} page

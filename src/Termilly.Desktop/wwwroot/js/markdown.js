@@ -9,7 +9,7 @@
 
 import { escapeHtml } from './ui.js';
 import { findWebLinks } from './webaddress.js';
-import { highlightLines, languageOf } from './highlight.js';
+import { highlightLines, languageNamed } from './highlight.js';
 import { isTable, tableAt, tableHtml } from './mdtable.js';
 
 /** The attribute a link keeps its address in. */
@@ -145,7 +145,7 @@ function codeBlock(lines, at) {
   let end = at + 1;
   while (end < lines.length && !lines[end].trim().startsWith(fence)) end++;
   const code = lines.slice(at + 1, end).join('\n');
-  const { lines: html } = highlightLines(code, info ? languageOf(`code.${info.toLowerCase()}`) : null);
+  const { lines: html } = highlightLines(code, languageNamed(info)?.language ?? null);
   // Its language kept on it, for the Rich view to write the fence back with (js/htmlmarkdown.js).
   const lang = info ? ` ${CODE_LANG}="${escapeHtml(info)}"` : '';
   return { html: `<pre class="md-code"${lang}><code>${html.join('\n')}</code></pre>`, next: end + 1 };

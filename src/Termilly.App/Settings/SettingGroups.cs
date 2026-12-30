@@ -640,6 +640,10 @@ internal sealed record AgentSettings
     public string ViewStyle { get; init; } = SettingValues.AgentStyle.Default;
     /// <summary>How it groups them (<see cref="SettingValues.StepGroups"/>).</summary>
     public string StepGroups { get; init; } = SettingValues.StepGroups.Default;
+    /// <summary>How a code block in a reply shows at first.</summary>
+    public string CodeStart { get; init; } = SettingValues.CodeStep.Default;
+    /// <summary>How long a collapsed code block's title bar is.</summary>
+    public string CodeBar { get; init; } = SettingValues.CodeBar.Default;
     /// <summary>The Chat view's font (js/agentfont.js); null: the terminals'.</summary>
     public string? Font { get; init; }
     /// <summary>The Chat view's text size in pixels; null: the terminals'.</summary>
@@ -671,6 +675,8 @@ internal sealed record AgentSettings
         CustomView = (OpenIn == OldMessages && CustomIsUnset ? new CustomView { All = ViewPicks.WithoutSteps } : CustomView ?? new()).Normalize(),
         ViewStyle = SettingChecks.OneOf(ViewStyle, SettingValues.AgentStyle.All, SettingValues.AgentStyle.Default),
         StepGroups = SettingChecks.OneOf(StepGroups, SettingValues.StepGroups.All, SettingValues.StepGroups.Default),
+        CodeStart = SettingChecks.OneOf(CodeStart, SettingValues.CodeStep.All, SettingValues.CodeStep.Default),
+        CodeBar = SettingChecks.OneOf(CodeBar, SettingValues.CodeBar.All, SettingValues.CodeBar.Default),
         Font = SettingChecks.Trimmed(Font),
         FontSize = FontSize is { } size ? TerminalSettings.AllowedFontSize(size) : null,
         TextBrightness = SettingValues.TextBrightness.Allowed(TextBrightness),

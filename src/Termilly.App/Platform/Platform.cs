@@ -98,6 +98,9 @@ internal interface IFileDialogs
     /// <summary>Where to export a member's role file, asking before it replaces one.</summary>
     Task<string?> PickRoleToSaveAsync(string fileName, string? folder);
 
+    /// <summary>Where to save code from an agent's reply, offering its name and folder.</summary>
+    Task<string?> PickCodeToSaveAsync(string fileName, string? folder);
+
     /// <summary>Other terminals' colour scheme files to import (Settings › Appearance › Theme); none when cancelled.</summary>
     Task<IReadOnlyList<string>> PickSchemesToOpenAsync();
 

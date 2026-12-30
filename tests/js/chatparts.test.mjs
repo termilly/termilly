@@ -41,9 +41,9 @@ test('a heading with no name is none', () => {
 
 test('each heading is found where it is: alike ones, ones that start with code, and past the same words in the text', () => {
   const reply = '## Fix `a.js`\nThe fix.\n## Fix `b.js`\n```\n# Tests\n```\nTests\n## `npm` runs\n# Tests\n**Tests**\n## Fix `a.js`';
-  const drawn = '## Fix a.js\nThe fix.\n## Fix b.js\n```\n# Tests\n```\nTests\n## npm runs\n# Tests\nTests\n## Fix a.js';
+  const drawn = '## Fix a.js\nThe fix.\n## Fix b.js\nTests\n## npm runs\n# Tests\nTests\n## Fix a.js';
   const lines = headingsIn(reply).map((/** @type {any} */ heading) => drawn.slice(0, headingAt(drawn, heading)).split('\n').length);
-  assert.deepEqual(lines, [1, 3, 8, 9, 10, 11]);
+  assert.deepEqual(lines, [1, 3, 5, 6, 7, 8]);
 });
 
 test('a heading keeps the # of its last word, and loses closing ones', () => {

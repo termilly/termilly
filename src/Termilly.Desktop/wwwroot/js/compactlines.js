@@ -264,6 +264,9 @@ function promptHtml(line, links, how, place) {
   return saidHtml({ line, said, meta, open: isOpen(how, TOGGLE.said, line.key, false), wordsOf }) + cutHtml(line);
 }
 
+/** What draws a reply's code blocks. @param {CompactLine} line @param {How} how */
+const codeDrawer = (line, { code }) => code && ((/** @type {number} */ index, /** @type {TextLink[]} */ links) => code.html(line, index, links));
+
 /**
  * One line as HTML.
  * @param {CompactLine & { more?: number }} line
@@ -275,7 +278,7 @@ function promptHtml(line, links, how, place) {
 function lineHtml(line, turn, links, how, place) {
   switch (line.kind) {
     case COMPACT_KIND.prompt: return promptHtml(line, links, how, place);
-    case COMPACT_KIND.reply: return `<div class="cv-reply">${replyHtml(line.text, links.paths(line), wordsHtml)}${timeHtml(line, how)}</div>${line === place.reply ? copyReplyHtml(line) : ''}${cutHtml(line)}`;
+    case COMPACT_KIND.reply: return `<div class="cv-reply">${replyHtml(line.text, links.paths(line), wordsHtml, codeDrawer(line, how))}${timeHtml(line, how)}</div>${line === place.reply ? copyReplyHtml(line) : ''}${cutHtml(line)}`;
     case COMPACT_KIND.thinking: return `<div class="cv-thinking">${escapeHtml(line.text)}</div>`;
     case COMPACT_KIND.tool: return toolHtml(line, links, how);
     case COMPACT_KIND.end: return endHtml(line, turn);
@@ -312,7 +315,7 @@ function turnsOf(lines) {
 function madeFrom(line, links, how, place) {
   const prompt = line.kind === COMPACT_KIND.prompt;
   return [
-    links.paths(line), how.amount, how.picks?.under, how.picks?.time, !line.done && !!how.live, isGrouped(how),
+    links.paths(line), how.amount, how.picks?.under, how.picks?.time, how.code?.madeFrom(line), !line.done && !!how.live, isGrouped(how),
     prompt && place.first, prompt && place.last, line === place.reply,
     line.at == null ? '' : zoneOf(new Date(line.at)),
     ...Object.values(TOGGLE).map(what => clicked(how, what, line.key)), ...shotsOf(line, how),

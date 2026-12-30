@@ -191,6 +191,16 @@ internal abstract class PhotinoPlatform(Action<string> send, string? startFolder
         return string.IsNullOrEmpty(path) ? null : path;
     }
 
+    public async Task<string?> PickCodeToSaveAsync(string fileName, string? folder)
+    {
+        if (_window is null)
+        {
+            return null;
+        }
+        var path = await _window.ShowSaveFileAsync("Save code", Path.Combine(folder ?? Home, fileName), PhotinoTypes([NotepadFiles.Any])).ConfigureAwait(false);
+        return string.IsNullOrEmpty(path) ? null : path;
+    }
+
     /// <summary>File types as Photino's dialogs take them: a name and its patterns.</summary>
     private static (string Name, string[] Extensions)[] PhotinoTypes(IReadOnlyList<FileType> types) =>
         [.. types.Select(t => (t.Name, t.Patterns.ToArray()))];

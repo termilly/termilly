@@ -175,6 +175,19 @@ internal sealed class WindowsPlatform(MainWindow window) :
         return Task.FromResult(dialog.ShowDialog(window) == true ? dialog.FileName : null);
     }
 
+    public Task<string?> PickCodeToSaveAsync(string fileName, string? folder)
+    {
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = "Save code",
+            FileName = fileName,
+            Filter = AnyFileFilter,
+            DefaultExt = Path.GetExtension(fileName),
+            InitialDirectory = folder ?? string.Empty,
+        };
+        return Task.FromResult(dialog.ShowDialog(window) == true ? dialog.FileName : null);
+    }
+
     public Task<IReadOnlyList<string>> PickSchemesToOpenAsync()
     {
         var dialog = new Microsoft.Win32.OpenFileDialog { Title = "Import colour schemes", Filter = SchemeFilter, Multiselect = true };
@@ -196,6 +209,7 @@ internal sealed class WindowsPlatform(MainWindow window) :
 
     public string PictureBase => WindowBackdrop.PictureBase;
 
+    private static readonly string AnyFileFilter = NotepadFiles.WindowsFilter([NotepadFiles.Any]);
     private static readonly string SaveTextFilter = NotepadFiles.WindowsFilter(NotepadFiles.ToSave);
     private static readonly string SchemePatterns = string.Join(';', SchemeFiles.Extensions.Select(e => "*" + e));
     private static readonly string SchemeFilter = $"Colour schemes ({SchemePatterns})|{SchemePatterns}|All files (*.*)|*.*";
