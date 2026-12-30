@@ -13,7 +13,7 @@
 import { PAGE } from './protocol.js';
 import { state, on, emit, wsById, tabTitle, EVENTS } from './store.js';
 import { debounce } from './util.js';
-import { restoreFocus, focusedTab } from './panes.js';
+import { restoreFocus, focusedTab, setWorkspaceView } from './panes.js';
 import { closeAll } from './popups.js';
 import { escapeHtml } from './ui.js';
 import { remoteGit } from './remotehost.js';
@@ -34,8 +34,8 @@ import { forgetPull } from './gitpullview.js';
 import { showPullsTab } from './gitpulltab.js';
 import { commitBoxHtml, wireCommitBox, followStaged, headActionsHtml, canOpenPullRequest } from './gitwrite.js';
 import { onServer, repoOf, branchName, workspaceGit } from './gitstatus.js';
-import { registerTool, lentTool, toolReturned, toolInSight, inUse, showHere, takeOut, isWide, placeTool } from './workspacetools.js';
-import { TOOL, toolsOf } from './workspacetoolrules.js';
+import { registerTool, lentTool, toolReturned, toolInSight, inUse, showHere, takeOut, isWide, setWide, placeTool } from './workspacetools.js';
+import { TOOL, toolsOf, frontTool } from './workspacetoolrules.js';
 import { registerWindow, WINDOW } from './windowlist.js';
 import { gw, ui, ask, repoNow, changeCount, isTabShown, GIT_TAB } from './gitwindowstate.js';
 import {
@@ -51,6 +51,8 @@ import { loadHistory, loadBranches, showIssuesTab, showLocalTab } from './gitloa
 import { searchScope, endSearch } from './gitsearchui.js';
 import { drawBranch, plainBranch, loadWorktrees } from './gitworktrees.js';
 import { folderName } from './statusgit.js';
+import { isFolded, toggleFold, CONFLICTED } from './gitfolds.js';
+import { isFocusView, WORKSPACE_VIEW } from './workspaceview.js';
 import { sameFolder } from './worktreeplacerules.js';
 import './gitactions.js'; // the file and branch menus
 import './gitwindowkeys.js'; // the window's clicks and keys
@@ -340,27 +342,37 @@ function closed() {
   restoreFocus();
 }
 
+/** The page in front as big as its workspace: in Tiles it would stay a tile. @param {Workspace} ws */
+function fillWorkspace(ws) {
+  if (!isFocusView(ws)) setWorkspaceView(ws, WORKSPACE_VIEW.focus);
+  const tool = frontTool(ws);
+  if (tool) setWide(ws, tool, true);
+}
+
 /**
  * Git on a page of a terminal's workspace, the one it has for that repository or a new one. False where it can't be one:
  * the terminal is on a server, or the workspace is a tmux window or another computer's, which has no pages.
  * @param {string} folder
  * @param {Tab} tab
- * @param {{ show?: string, commit?: ShownChange }} asked what to show there; without either, a page already there stays as it was left
+ * @param {{ show?: string, commit?: ShownChange, full?: boolean }} asked what to show there; without either, a page already there stays as it was left. full: as big as the workspace
  */
-function openGitPage(folder, tab, { show, commit }) {
+function openGitPage(folder, tab, { show, commit, full }) {
   const ws = state.workspaces.find(w => w.id === tab.wsId);
   if (!ws || ws.tmux || onServer(tab)) return false;
   closeAll();
   const there = toolsOf(ws).find(t => t.kind === TOOL.git && sameRepository(folderOf(ws, t), folder));
   placeTool(there ?? toolOn(ws, rootOf(folder)), ws);
+  if (full) fillWorkspace(ws);
   const at = lentTool(TOOL.git);
   if ((show || commit) && at?.ws === ws) void load(folderOf(ws, at.tool), { show, commit });
   return true;
 }
 
-// pageOf: the terminal whose workspace gets it as a page, where it can have one; own: in its window, page or not.
-on(EVENTS.openGit, ({ folder: f, show, remote, agent: forAgent, commit, pull, branch, pageOf, own } = {}) => {
-  if (!pageOf || !openGitPage(f, pageOf, { show, commit })) void openGitWindow(f, { show, remote, agent: forAgent, commit, pull, branch, own });
+// pageOf: the terminal whose workspace gets it as a page, where it can have one; own: in its window, page or not;
+// conflict: at the first one, which leads the list, on a page as big as the workspace.
+on(EVENTS.openGit, ({ folder: f, show, remote, agent: forAgent, commit, pull, branch, pageOf, own, conflict } = {}) => {
+  if (conflict && isFolded(CONFLICTED)) toggleFold(CONFLICTED);
+  if (!pageOf || !openGitPage(f, pageOf, { show, commit, full: conflict })) void openGitWindow(f, { show, remote, agent: forAgent, commit, pull, branch, own });
 });
 
 /**

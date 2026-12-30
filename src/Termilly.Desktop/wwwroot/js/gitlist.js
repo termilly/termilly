@@ -22,7 +22,7 @@ import { els, isOpen, useRight, showNothing, ROW, SIDE, CHEVRON, CONFLICT_LABEL,
 import { issueContext } from './gitcontexts.js';
 import { showFile } from './gitdiffview.js';
 import { showCommit, showBranch } from './gitdetails.js';
-import { isFolded, toggleFold } from './gitfolds.js';
+import { isFolded, toggleFold, CONFLICTED } from './gitfolds.js';
 import { byFolder, splitPath, startsFolder, folderHtml, fromText } from './gitfolders.js';
 
 /** @typedef {import('./gitwindowstate.js').ListItem} ListItem */
@@ -39,7 +39,7 @@ const STATUS_TITLE = { M: 'Modified', A: 'Added', D: 'Deleted', R: 'Renamed', C:
  * @type {Array<['conflicted' | 'staged' | 'unstaged' | 'untracked', string, string]>}
  */
 const SECTIONS = [
-  ['conflicted', 'Conflicts', SIDE.conflict],
+  [CONFLICTED, 'Conflicts', SIDE.conflict],
   ['staged', 'Staged', SIDE.staged],
   ['unstaged', 'Changes', SIDE.unstaged],
   ['untracked', 'Untracked', SIDE.untracked],

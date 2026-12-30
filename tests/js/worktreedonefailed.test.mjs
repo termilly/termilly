@@ -80,7 +80,7 @@ test('Undo, Update the branch and Resolve in Git tell the card too', async () =>
   const wt = /** @type {any} */ (WORKTREE);
   assert.deepEqual(await failing(PAGE.worktreeUndoMerge, failed => undoMerge(wt, globalThis.document, failed)), [GIT_SAID]);
   assert.deepEqual(await failing(PAGE.worktreeUpdate, failed => updateBranch(wt, 'main', globalThis.document, failed)), [GIT_SAID]);
-  assert.deepEqual(await failing(PAGE.worktreeUpdate, failed => resolveInGit(wt, 'main', globalThis.document, failed)), [GIT_SAID]);
+  assert.deepEqual(await failing(PAGE.worktreeUpdate, failed => resolveInGit(wt, 'main', /** @type {any} */ ({ id: 't', wsId: 'w' }), globalThis.document, failed)), [GIT_SAID]);
 });
 
 test('the card says it over its buttons, each of git\'s lines kept, and nothing when all went well', () => {

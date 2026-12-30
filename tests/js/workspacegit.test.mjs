@@ -16,7 +16,7 @@ const { PAGE } = await import(`${js}protocol.js`);
 await import(`${js}gitwindow.js`);
 const { hostOf } = await import(`${js}workspacetools.js`);
 const { onRowPinClick } = await import(`${js}rowpins.js`);
-const { seeChanges, openRepository } = await import(`${js}worktreedoneacts.js`);
+const { seeChanges, openRepository, resolveInGit } = await import(`${js}worktreedoneacts.js`);
 
 const REPO = 'D:\\code\\app', OTHER = 'D:\\code\\site', PLAIN = 'D:\\code', DEEP = 'D:\\deep';
 const GIT = { kind: 'git' };
@@ -188,6 +188,46 @@ test('a commit asked for before the branch\'s changes, answered after them, does
   receiveFromHost({ type: 'gitview:reply', requestId: one.requestId, data: detail('one') });
   await first.catch(() => {});
   assert.deepEqual([gw.currentCommit.subject, gw.currentCommit.since], ['all', 'a1']);
+});
+
+// ---- Resolve in Git ----
+
+/** Presses it, with a merge that stops at a conflict, and gives the file the resolver asked for. @returns {Promise<string[]>} */
+async function resolverAsked() {
+  const asked = /** @type {string[]} */ ([]), file = (/** @type {string} */ path) => ({ path, status: 'M' });
+  const status = { root: TREE, name: 'app', branch: 'agent/x', staged: [file('a.js')], unstaged: [], untracked: [], conflicted: [file('z.js')], merge: { kind: 'merge' } };
+  sentToHost.length = 0;
+  void resolveInGit(WORKTREE, 'feature/a', chat(), globalThis.document);
+  for (let i = 0; i < 20; i++) {
+    for (const m of sentToHost.splice(0)) {
+      if (m.type === PAGE.gitviewConflict) asked.push(m.path);
+      if (m.type === PAGE.worktreeUpdate) receiveFromHost({ type: 'worktree:reply', requestId: m.requestId, ok: true, updated: false });
+      else if (m.requestId) receiveFromHost({ type: 'gitview:reply', requestId: m.requestId, ...(m.type === PAGE.gitviewStatus ? { data: status } : { error: 'Not here' }) });
+    }
+    await new Promise(resolve => setImmediate(resolve));
+  }
+  return asked;
+}
+
+test('Resolve in Git fills the chat’s workspace with the page, at the conflict, also with the conflicts folded', async () => {
+  for (const view of ['tiles', 'focus', 'agentic']) {
+    const ws = workspace(REPO, TREE);
+    Object.assign(ws, { view, focusId: CHAT, tools: [{ kind: 'git', folder: TREE, full: false }] });
+    state.settings.uiState.gitFolded = ['conflicted'];
+    assert.deepEqual([...new Set(await resolverAsked())], ['z.js'], view);
+    assert.deepEqual([ws.tools, ws.toolFront, windowOpen()], [[{ kind: 'git', folder: TREE, full: true }], `git:${TREE}`, false]);
+    assert.equal(ws.view, view === 'tiles' ? 'focus' : view, 'Tiles would leave it a tile');
+    assert.deepEqual(state.settings.uiState.gitFolded, []);
+  }
+});
+
+test('Resolve in Git from a chat in a window of its own opens the Git window at the conflict', async () => {
+  const ws = workspace(REPO, { cwd: TREE, detached: true });
+  ws.tools = [];
+  state.settings.uiState.gitFolded = ['conflicted'];
+  assert.deepEqual([...new Set(await resolverAsked())], ['z.js']);
+  assert.deepEqual([ws.tools, ws.view, windowOpen()], [[], undefined, true]);
+  hostOf('git').putAway();
 });
 
 // ---- A branch named in a chat (js/compactlinks.js) ----
