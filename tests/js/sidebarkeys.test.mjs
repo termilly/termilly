@@ -11,8 +11,10 @@ let done = [];
 const rows = /** @type {any[]} */ ([]);
 const form = { querySelectorAll: () => rows };
 
+/** What stands at a row's end: a workspace's + or its balloon's menu. */
+const ROW_BUTTON = 'button:is(.ws-new, .ag-menu)';
 /** A row's own button. @param {any} of */
-const buttonIn = of => ({ closest: (/** @type {string} */ s) => (s === 'button.ws-new' ? {} : s === 'input, textarea' ? null : of), focus: () => done.push(`focus + of ${of.name}`) });
+const buttonIn = of => ({ closest: (/** @type {string} */ s) => (s === ROW_BUTTON ? {} : s === 'input, textarea' ? null : of), focus: () => done.push(`focus + of ${of.name}`) });
 
 /** A row; `open` for one that opens and closes, which has a button too. @param {string} name @param {string} tagName @param {boolean} [open] */
 function row(name, tagName, open) {
@@ -20,9 +22,9 @@ function row(name, tagName, open) {
     name, tagName, open, shown: true, disabled: false,
     getClientRects: () => (el.shown ? [{}] : []),
     classList: { contains: () => !!el.open },
-    closest: (/** @type {string} */ s) => (s === 'input, textarea' || s === 'button.ws-new' ? null : s.startsWith('.side-open') ? form : el),
+    closest: (/** @type {string} */ s) => (s === 'input, textarea' || s === ROW_BUTTON ? null : s.startsWith('.side-open') ? form : el),
     matches: (/** @type {string} */ s) => s !== 'button' || tagName === 'BUTTON',
-    querySelector: (/** @type {string} */ s) => (open === undefined || s === '.worker-fold' ? null : s === 'button.ws-new' ? buttonIn(el) : { click: () => { el.open = !el.open; done.push(`fold ${name}`); } }),
+    querySelector: (/** @type {string} */ s) => (open === undefined || s === '.worker-fold' ? null : s === ROW_BUTTON ? buttonIn(el) : { click: () => { el.open = !el.open; done.push(`fold ${name}`); } }),
     focus: () => done.push(`focus ${name}`), click: () => done.push(`click ${name}`),
   };
   return el;

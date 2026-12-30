@@ -7,7 +7,7 @@ import { SIDE_OPEN, SIDE_RAIL } from './dom.js';
 import { canFocus } from './panelplaces.js';
 
 /** The rows of the list, and of the icon rail. */
-const ROWS = ':is(.ws-row, .tab-row, .closed-step.member, .sg-head, .own-name, .sl-picker, .rail-tile, .rail-add):is(button, [tabindex])';
+const ROWS = ':is(.ws-row, .ag-name, .ag-sub-head, .ag-foot, .tab-row, .closed-step.member, .sg-head, .own-name, .sl-picker, .rail-tile, .rail-add):is(button, [tabindex])';
 /** Either of the sidebar's forms. */
 const FORMS = `${SIDE_OPEN}, ${SIDE_RAIL}`;
 /** The arrow that opens and closes a row (on some the whole row does, and the arrow only shows it), and the class of an open one. */
@@ -16,8 +16,10 @@ const OPEN = 'open';
 /** The arrow of what a terminal started (js/workerrows.js), which says itself whether they show. */
 const STARTED_FOLD = '.worker-fold';
 const SHOWN = '[aria-expanded="true"]';
-/** The button at a row's end: a workspace's +, a draft run's x. */
-const ROW_BUTTON = 'button.ws-new';
+/** A row that is itself the button that opens it: an item of the user's own groups (js/owngrouprows.js), a sub terminal in Agentic (js/agenticsubs.js). */
+const foldsItself = (/** @type {HTMLElement} */ row) => row.dataset?.ownFold !== undefined || row.dataset?.agFold !== undefined;
+/** The button at a row's end: a workspace's + or menu, a draft run's x. */
+const ROW_BUTTON = 'button:is(.ws-new, .ag-menu)';
 
 /**
  * The first row of the sidebar as it shows, else its first button.
@@ -40,8 +42,7 @@ function goToRow(row, step) {
  * @param {boolean} open
  */
 function fold(row, open) {
-  // An item of the user's own groups (js/owngrouprows.js): its name is what opens it, and says whether it is.
-  if (row.dataset?.ownFold !== undefined) {
+  if (foldsItself(row)) {
     if (row.matches(SHOWN) === open) return false;
     row.click();
     return true;

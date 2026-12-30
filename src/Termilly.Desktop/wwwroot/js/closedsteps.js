@@ -35,7 +35,7 @@ const FROM = 'from';
 const END = 'end';
 const CLOSED = 'closed';
 /** @type {Record<string, string>} */
-const END_TEXT = Object.freeze({ [ENDED.merged]: 'Merged', [ENDED.reported]: 'Reported to its parent', [ENDED.unchanged]: 'Closed with no changes', [CLOSED]: 'Closed' });
+export const END_TEXT = Object.freeze({ [ENDED.merged]: 'Merged', [ENDED.reported]: 'Reported to its parent', [ENDED.unchanged]: 'Closed with no changes', [CLOSED]: 'Closed' });
 const STOPPED_TEXT = 'You stopped it';
 
 /** The rows whose steps show. @type {Set<string>} */
@@ -93,22 +93,22 @@ async function ask(entry) {
 const timeHtml = at => (at === null ? '' : `<time title="${escapeHtml(formatWhen(at))}">${escapeHtml(formatTime(at))}</time>`);
 
 /** @param {{ kind: string, text: string, at?: number | null, dot?: string, full?: string }} step full: all of its text, when that's a short line */
-const stepHtml = ({ kind, text, at = null, dot = kind, full = text }) =>
+export const stepHtml = ({ kind, text, at = null, dot = kind, full = text }) =>
   `<div class="closed-step ${kind}"><span class="closed-step-dot ${dot}"></span><span class="closed-step-text" title="${escapeHtml(full || text)}">${escapeHtml(text)}</span>${timeHtml(at)}</div>`;
 
-/** @param {HistoryEntry} entry @param {Step} step */
-function readHtml(entry, step) {
+/** What the host read, a line each. @param {Step} step @param {string | null | undefined} agent who may be asked for a prompt in short (js/promptlines.js) */
+export function stepLineHtml(step, agent) {
   if (step.kind === CONVERSATION_STEP.stopped) return stepHtml({ ...step, text: STOPPED_TEXT });
   if (step.kind !== CONVERSATION_STEP.prompt) return stepHtml(step);
-  return stepHtml({ ...step, text: shortLine(step.text, entry.noHistory || onServer(entry) ? null : savedAgentSession(entry)?.kind), full: step.text });
+  return stepHtml({ ...step, text: shortLine(step.text, agent), full: step.text });
 }
-const noteHtml = (/** @type {string} */ text) => `<div class="closed-step note"><span class="closed-step-text">${escapeHtml(text)}</span></div>`;
+export const noteHtml = (/** @type {string} */ text) => `<div class="closed-step note"><span class="closed-step-text">${escapeHtml(text)}</span></div>`;
+
+/** The closed agents some terminals started, latest first. @param {string[]} terminals */
+export const closedAgentsOf = terminals => (terminals.length ? closedTerminals().filter(e => e.startedBy && terminals.includes(e.startedBy.id) && isAgentEntry(e)) : []);
 
 /** The closed agents an entry's terminal started. @param {HistoryEntry} entry */
-function startedFrom(entry) {
-  const terminals = keptTerminals(entry);
-  return terminals.length ? closedTerminals().filter(e => e.id !== entry.id && e.startedBy && terminals.includes(e.startedBy.id) && isAgentEntry(e)) : [];
-}
+const startedFrom = entry => closedAgentsOf(keptTerminals(entry)).filter(e => e.id !== entry.id);
 
 /** An agent it started: a click shows its own steps. @param {HistoryEntry} entry @param {string} row @returns {string} */
 function memberHtml(entry, row) {
@@ -130,7 +130,8 @@ function readOf(entry) {
 function middleHtml(entry, row) {
   const { note, steps } = readOf(entry), above = row.split(UNDER);
   const members = startedFrom(entry).filter(e => !above.includes(e.id)).map(e => ({ at: e.startedAt ?? e.closedAt, html: memberHtml(e, row + UNDER + e.id) }));
-  const all = [...steps.map(step => ({ at: step.at ?? Infinity, html: readHtml(entry, step) })), ...members];
+  const agent = entry.noHistory || onServer(entry) ? null : savedAgentSession(entry)?.kind;
+  const all = [...steps.map(step => ({ at: step.at ?? Infinity, html: stepLineHtml(step, agent) })), ...members];
   // Not a - b: of two without a time that's no number.
   return (note ? noteHtml(note) : '') + all.sort((a, b) => (a.at === b.at ? 0 : a.at < b.at ? -1 : 1)).map(({ html }) => html).join('');
 }

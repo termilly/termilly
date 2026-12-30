@@ -1,6 +1,6 @@
 // @ts-check
 // Agentic, a workspace's third view (js/workspaceview.js; research/mockups/agentic-view, E), rules only: what is news in
-// its time line, which group an agent stands in, and how the time line stands: a group per agent, or by time.
+// its time line, how an agent stands, and how the time line stands: a group per agent, or by time.
 
 import { AGENT_STATE } from './constants.js';
 
@@ -36,11 +36,11 @@ export function newsBetween(before, now) {
 /** The list with one more, the oldest gone past the cap. @param {News[] | undefined} list @param {News} one */
 export const withNews = (list, one) => [...(list ?? []), one].slice(-MOST_NEWS);
 
-/** The groups an agent stands in, in their order. */
+/** How an agent stands, what needs the user first. */
 export const STANDS = Object.freeze({ needs: 'needs', working: 'working', idle: 'idle', done: 'done' });
 
 /**
- * The group of a terminal the chat started.
+ * How a terminal the chat started stands.
  * @param {{ needs: boolean, failed: boolean, busy: boolean, finished: boolean }} t
  */
 export const standsIn = ({ needs, failed, busy, finished }) => (needs || failed ? STANDS.needs : busy ? STANDS.working : finished ? STANDS.done : STANDS.idle);
