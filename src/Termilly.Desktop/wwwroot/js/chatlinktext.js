@@ -15,10 +15,10 @@ import { fileIconHtml, folderIconHtml } from './fileicons.js';
 
 /**
  * A link in a line's text, by character offset: a web address, a To do task (task: its id), or a path that leads
- * somewhere (js/compactlinks.js finds those; path: the whole one), with its tooltip. branch: one that
- * isn't on GitHub, and whether its repository is. name: a Markdown link's own words, or what the text calls a web page.
+ * somewhere (js/compactlinks.js finds those; path: the whole one), with its tooltip. branch: its ref
+ * and whether its repository is on GitHub. name: a Markdown link's own words, or what the text calls a web page.
  * @typedef {{ start: number, end: number, text: string, title?: string, path?: string | null, folder?: boolean, web?: boolean, task?: string,
- *   branch?: { onGitHub: boolean }, name?: string }} TextLink
+ *   branch?: { ref: string, onGitHub: boolean }, name?: string }} TextLink
  */
 /**
  * A link as it's drawn: quiet, it stays as written and shows under the mouse.
@@ -30,8 +30,11 @@ export const LINK_CLASS = 'cv-link';
 export const WEB_ATTR = 'data-web';
 /** A link's attribute when it's a To do task: its id. */
 export const TASK_ATTR = 'data-task';
-/** A link's attribute when it's a branch that opens in the Git window. */
+/** A link's attribute when it's a branch, which opens in the Git window: its ref. */
 export const BRANCH_ATTR = 'data-branch';
+/** The arrow over a branch's link in a repository on GitHub, which asks where to open it. */
+export const BRANCH_PICK_CLASS = 'cv-link-pick';
+const BRANCH_PICK_TITLE = 'Git window or GitHub';
 /** A link's attribute when it stays as written, in the text's colour until the mouse is on it (css/chatlinks.css). */
 const QUIET_ATTR = 'data-quiet';
 /** A link's attribute when it's drawn shorter: what was written. */
@@ -216,14 +219,18 @@ export const fileLinkAttributes = ({ text, path, folder }) =>
   `data-link="${escapeHtml(text)}"${path ? ` ${PATH_ATTR}="${escapeHtml(path)}"${folder ? ` ${FOLDER_ATTR}` : ''}` : ''}`;
 
 /** A link's opening tag, without its end. @param {DrawnLink} link */
-const openTag = link => `<span class="${LINK_CLASS}" ${fileLinkAttributes(link)}${link.task ? ` ${TASK_ATTR}="${escapeHtml(link.task)}"` : ''}${link.web ? ` ${WEB_ATTR}` : ''}${link.branch ? ` ${BRANCH_ATTR}` : ''} title="${escapeHtml(link.title ?? link.text)}"`;
+const openTag = link => `<span class="${LINK_CLASS}" ${fileLinkAttributes(link)}${link.task ? ` ${TASK_ATTR}="${escapeHtml(link.task)}"` : ''}${link.web ? ` ${WEB_ATTR}` : ''}${link.branch ? ` ${BRANCH_ATTR}="${escapeHtml(link.branch.ref)}"` : ''} title="${escapeHtml(link.title ?? link.text)}"`;
+
+/** @param {DrawnLink} link */
+const branchPick = ({ branch }) => (branch?.onGitHub
+  ? `<span class="${BRANCH_PICK_CLASS}" role="button" title="${BRANCH_PICK_TITLE}">${ICONS.chevronDown}</span>` : '');
 
 /**
- * The links in a code block's line, each with the tag that opens it as written: its words stay the code's.
+ * The links in a code block's line, each with the tag that opens it as written, its words staying the code's, and what stands after them.
  * @param {string} line
  * @param {TextLink[]} paths
  */
-export const codeLinks = (line, paths) => linksIn(line, paths, false).map(link => ({ start: link.start, end: link.end, open: `${openTag(link)} ${QUIET_ATTR}>` }));
+export const codeLinks = (line, paths) => linksIn(line, paths, false).map(link => ({ start: link.start, end: link.end, open: `${openTag(link)} ${QUIET_ATTR}>`, tail: branchPick(link) }));
 
 /**
  * A link as HTML.
@@ -232,12 +239,12 @@ export const codeLinks = (line, paths) => linksIn(line, paths, false).map(link =
  */
 function linkHtml(written, link) {
   const open = openTag(link);
-  if (link.quiet) return `${open} ${QUIET_ATTR}>${escapeHtml(written)}</span>`;
+  if (link.quiet) return `${open} ${QUIET_ATTR}>${escapeHtml(written)}${branchPick(link)}</span>`;
   const shown = shownOf(link), icon = iconOf(link), letters = [...shown];
   // The words without Markdown's marks, as a reply shows the rest.
   const plain = link.name === undefined ? written : written.replace(MARKS, '');
   const words = icon ? `<span class="cv-link-tie">${icon}${escapeHtml(letters.slice(0, TIED_LETTERS).join(''))}</span>${escapeHtml(letters.slice(TIED_LETTERS).join(''))}` : escapeHtml(shown);
-  return `${open}${shown === written ? '' : ` ${WRITTEN_ATTR}="${escapeHtml(plain)}"`}>${words}</span>`;
+  return `${open}${shown === written ? '' : ` ${WRITTEN_ATTR}="${escapeHtml(plain)}"`}>${words}${branchPick(link)}</span>`;
 }
 
 /**

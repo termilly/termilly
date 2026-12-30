@@ -15,6 +15,7 @@ import { openImplementIssues } from './implementwindow.js';
 import { addRowsToTodo } from './gitissuetodo.js';
 import { forgetIssue, issueClicked } from './gitissueview.js';
 import { whyNoGitHub } from './github.js';
+import { originRef } from './gitmentions.js';
 import { LOCAL_ITEM, local, loadLocal, localClicked } from './gitlocal.js';
 import { WORKTREE_ITEM, worktreeClicked } from './gitcleanup.js';
 import { openPrune } from './gitprune.js';
@@ -136,7 +137,12 @@ export async function loadBranches() {
     rightEl.innerHTML = `<div class="gw-message">${escapeHtml(/** @type {Error} */ (e).message)}</div>`;
   }
   renderList();
-  if (!gw.selection) selectFirst();
+  const { direct, ref } = gw.selection ?? {};
+  if (direct && ref) {
+    const there = gw.branches.some(b => b.ref === ref) ? ref : originRef(ref); // deleted here once merged, and still on origin
+    reopen(i => i.kind === ITEM.branch && i.branch.ref === there); // asked for from outside the list, far down it maybe
+    markCursor();
+  } else if (!gw.selection) selectFirst();
 }
 
 /** The Issues tab: the state filter over the list, the issues loaded, the one picked (or the first) shown. */

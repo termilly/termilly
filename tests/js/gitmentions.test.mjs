@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import './domstub.mjs';
 
 const js = '../../src/Termilly.Desktop/wwwroot/js/';
-const { gitMentions } = await import(`${js}gitmentions.js`);
+const { gitMentions, branchPage } = await import(`${js}gitmentions.js`);
 const { wordsHtml } = await import(`${js}chatlinktext.js`);
 const { ICONS } = await import(`${js}ui.js`);
 
@@ -37,13 +37,22 @@ test('branches the repository has, as code or with a slash', () => {
   assert.deepEqual(found('`release/next`').length, 1);
 });
 
-test('a branch only here opens in the Git window, and still has GitHub’s mark', () => {
+test('a branch leads to its ref in the Git window, one on GitHub with an arrow to its page', () => {
+  const html = drawn('Into `main` and origin/fix/there');
+  assert.match(html, /data-link="https:\/\/github\.com\/a\/shop\/tree\/main" data-branch="refs\/heads\/main" title="main\nClick to open it in the Git window"/);
+  assert.match(html, /data-branch="refs\/remotes\/origin\/fix\/there"/);
+  assert.equal(html.split('cv-link-pick').length - 1, 2);
+  assert.deepEqual(['refs/heads/main', 'refs/remotes/origin/fix/there', 'refs/heads/feature/here'].map(ref => branchPage(ref, NAMES)), [`${WEB}/tree/main`, `${WEB}/tree/fix/there`, null]);
+  assert.equal(words(html), 'Into main and origin/fix/there');
+});
+
+test('a branch only here still has GitHub’s mark; in a repository elsewhere it has git’s and no arrow', () => {
   const html = drawn('On `feature/here`.');
-  assert.match(html, /data-link="feature\/here" data-branch title="feature\/here\nClick to open it in the Git window"/);
+  assert.match(html, /data-link="feature\/here" data-branch="refs\/heads\/feature\/here" title="feature\/here\nClick to open it in the Git window"/);
   assert.ok(html.includes(ICONS.github));
   assert.doesNotMatch(html, /<code>|data-web/);
   const elsewhere = drawn('On `main`.', { ...NAMES, web: null });
-  assert.ok(elsewhere.includes(ICONS.git) && !elsewhere.includes(ICONS.github));
+  assert.ok(elsewhere.includes(ICONS.git) && !elsewhere.includes(ICONS.github) && !elsewhere.includes('cv-link-pick'));
 });
 
 test('mentions show GitHub’s mark and the words as written', () => {
@@ -56,7 +65,7 @@ test('mentions show GitHub’s mark and the words as written', () => {
 });
 
 test('a branch in a command stays as written; a named link keeps its own address', () => {
-  assert.match(drawn('`git log release/next`'), /^<code>git log <span [^>]*data-quiet>release\/next<\/span><\/code>$/);
+  assert.match(drawn('`git log release/next`'), /^<code>git log <span [^>]*data-quiet>release\/next<span class="cv-link-pick".*<\/span><\/span><\/code>$/);
   const html = drawn('[#12](https://github.com/b/c/pull/12)');
   assert.equal((html.match(/cv-link"/g) ?? []).length, 1);
   assert.match(html, /data-link="https:\/\/github\.com\/b\/c\/pull\/12"/);

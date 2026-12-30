@@ -6,6 +6,13 @@
 .cv-link[data-quiet]:hover { color: var(--accent); }
 .cv-link svg { display: inline-block; width: 16px; height: 16px; margin-right: 4px; vertical-align: -3px; }
 .cv-link svg:not(.file-icon) { fill: none; stroke: currentColor; stroke-width: 1; }
+/* A branch’s arrow lies over what follows the link, so nothing moves when the mouse brings it up. Inline, or its place would be the next line. */
+.cv-link:has(> .cv-link-pick) { position: relative; }
+.cv-link-pick { position: absolute; z-index: 1; display: inline-grid; width: 16px; height: 18px; border-radius: 4px; background: var(--raised); color: var(--muted); opacity: 0; pointer-events: none; place-items: center; }
+.cv-link:hover > .cv-link-pick, .cv-link-pick.open { opacity: 1; pointer-events: auto; }
+.cv-link-pick:hover, .cv-link-pick.open { background: linear-gradient(var(--hover), var(--hover)) var(--raised); color: var(--text-strong); }
+.cv-link .cv-link-pick svg { margin: 0; }
+@media (hover: none) { .cv-link-pick { opacity: 1; pointer-events: auto; } }
 /* The icon never stands alone at a line's end. */
 .cv-link-tie { white-space: nowrap; }
 /* A prompt on the accent itself: its links are underlined in its own colour. */

@@ -1,7 +1,7 @@
 // @ts-check
 // Links in the compact view (js/compact.js), drawn by js/chatlinktext.js: a click opens a web address in the browser, a
 // text file in Notepad, on a page of the chat's workspace, and other paths where one printed in the terminal opens (the
-// change preview, the file manager), a branch, pull request or issue on GitHub (js/gitmentions.js). Which paths and
+// change preview, the file manager), a pull request or issue on GitHub, a branch in the Git window (js/gitmentions.js). Which paths and
 // branches are real is the host's to say, so a line's are asked for once, and the view draws again when they're known.
 
 import { PAGE } from './protocol.js';
@@ -11,11 +11,13 @@ import { findTask } from './todo.js';
 import { COMPACT_KIND } from './constants.js';
 import { resolveIn, realPathsBy, openResolved } from './changes.js';
 import { linesOf } from './util.js';
-import { LINK_CLASS, WEB_ATTR, TASK_ATTR, BRANCH_ATTR, PATH_ATTR, FOLDER_ATTR, LINE_AT_END, namedPaths, codeNames } from './chatlinktext.js';
+import { LINK_CLASS, WEB_ATTR, TASK_ATTR, BRANCH_ATTR, BRANCH_PICK_CLASS, PATH_ATTR, FOLDER_ATTR, LINE_AT_END, namedPaths, codeNames } from './chatlinktext.js';
 import { opensInNotepad } from './fileicons.js';
-import { gitMentions, mayMention } from './gitmentions.js';
+import { gitMentions, mayMention, branchPage } from './gitmentions.js';
 import { gitNames } from './gitnames.js';
 import { GIT_TAB } from './gitwindowstate.js';
+import { ICONS } from './ui.js';
+import { showMenu, closeAll } from './popups.js';
 
 /** @typedef {import('./compactlines.js').CompactLine} CompactLine */
 /** @typedef {import('./chatlinktext.js').TextLink} TextLink */
@@ -32,6 +34,7 @@ const LINKED_KINDS = new Set(/** @type {string[]} */ ([COMPACT_KIND.prompt, COMP
 /** A path to compare, whichever slash it's written with. @param {string} path */
 const slashed = path => path.replaceAll('\\', '/').toLowerCase();
 const NOTEPAD_DOES = 'open it in Notepad';
+const NOT_PUSHED = 'This branch isn’t pushed yet';
 
 /**
  * The links found in each text, per terminal, with or without paths as the setting was; null while they're asked for.
@@ -140,8 +143,8 @@ export function lineLinks(tab, lines, redraw) {
 export const findsPaths = tab => pathsOn() && !tab.virtual;
 
 /**
- * Opens a link clicked in the view: a web address in the browser, a To do task in To do, a branch that isn't on GitHub in
- * the Git window, a text file in Notepad, another file in the change preview, a folder in the file manager, a web page in the browser. A click that ended a selection
+ * Opens a link clicked in the view: a web address in the browser, a To do task in To do, a branch in
+ * the Git window (its arrow asks: there or on GitHub), a text file in Notepad, another file in the change preview, a folder in the file manager, a web page in the browser. A click that ended a selection
  * opens nothing.
  * @param {Tab} tab
  * @param {MouseEvent} e
@@ -159,19 +162,36 @@ export function clickLink(tab, e) {
     if (found) emit(EVENTS.openTodo, { ref: found.ref, taskId: task });
     return true;
   }
-  if (link.hasAttribute(WEB_ATTR)) send(PAGE.openUrl, { url: text });
-  else if (link.hasAttribute(BRANCH_ATTR)) void openBranch(tab, text);
+  const branch = link.getAttribute(BRANCH_ATTR);
+  const pick = /** @type {HTMLElement | null} */ (/** @type {Element} */ (e.target).closest(`.${BRANCH_PICK_CLASS}`));
+  if (branch && pick) void pickBranchPlace(tab, branch, pick);
+  else if (branch) openBranch(tab, branch);
+  else if (link.hasAttribute(WEB_ATTR)) send(PAGE.openUrl, { url: text });
   else void openPath(tab, text);
   return true;
 }
 
-/** Opens a branch that wasn't on GitHub when it was drawn: there if it is by now, else in the Git window. @param {Tab} tab @param {string} name */
-async function openBranch(tab, name) {
+/** Opens the Git window on a branch. @param {Tab} tab @param {string} ref */
+function openBranch(tab, ref) {
   const { cwd, wsCwd } = placeOf(tab), folder = cwd ?? wsCwd;
-  if (!folder) return;
-  const [now] = gitMentions(`\`${name}\``, await gitNames(folder));
-  if (now?.web) send(PAGE.openUrl, { url: now.text });
-  else emit(EVENTS.openGit, { folder, show: GIT_TAB.branches });
+  if (folder) emit(EVENTS.openGit, { folder, show: GIT_TAB.branches, branch: ref });
+}
+
+/**
+ * The arrow on a branch's link: the Git window or its page on GitHub, asked for now, as it may be pushed since it was drawn.
+ * @param {Tab} tab
+ * @param {string} ref
+ * @param {HTMLElement} arrow
+ */
+async function pickBranchPlace(tab, ref, arrow) {
+  if (arrow.classList.contains('open')) return closeAll();
+  const { cwd, wsCwd } = placeOf(tab), folder = cwd ?? wsCwd, at = arrow.getBoundingClientRect();
+  const url = folder ? branchPage(ref, await gitNames(folder)) : null;
+  const onGitHub = url ? { action: () => send(PAGE.openUrl, { url }) } : { disabled: true, title: NOT_PUSHED };
+  showMenu([
+    { label: 'Open in the Git window', icon: ICONS.git, action: () => openBranch(tab, ref) },
+    { label: 'Open on GitHub', icon: ICONS.github, ...onGitHub },
+  ], arrow.isConnected ? arrow : { x: at.left, y: at.bottom }); // the chat may have been drawn again meanwhile
 }
 
 /**

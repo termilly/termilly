@@ -156,3 +156,8 @@ test('a reply’s files stay links in its code, and without a drawer the code st
   assert.match(html, /data-link="src\/a\.js"/);
   assert.match(html, /\[Done\.\]$/);
 });
+
+test('a branch in a code block keeps its arrow, inside its link', () => {
+  const html = withLinks('git <span class="k">a/b</span> x', [{ start: 4, end: 7, open: '<span class="cv-link">', tail: '<i></i>' }]);
+  assert.equal(html, 'git <span class="k"></span><span class="cv-link"><span class="k">a/b</span><i></i></span><span class="k"></span> x');
+});
