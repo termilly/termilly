@@ -356,7 +356,11 @@ const isShown = item => isSmallBar(item) || state.workspaces.some(ws => isFocusV
 let waited = '';
 on(EVENTS.tab, (/** @type {Tab} */ tab) => {
   drawFor(tab);
-  if (!isShown(SIDE_ITEM.waiting)) return;
+  if (!isShown(SIDE_ITEM.waiting)) {
+    // Shown again, it is drawn with what waits then.
+    waited = '';
+    return;
+  }
   // One in another workspace may wait for the user now, or no longer.
   const waiting = JSON.stringify(rowsOf(GROUP.waiting));
   if (waiting === waited) return;
