@@ -72,6 +72,14 @@ function withFold(line, one, row) {
 /** How many rows show, so the prompt being read is one of them. @template T @param {T[]} rows @param {number} most @param {(row: T) => boolean} reading */
 const mostWith = (rows, most, reading) => Math.max(most, rows.findIndex(reading) + 1);
 
+/** Whether the terminal of an agent's job is closed: only what it did is left of it. @param {Job} job */
+const isGone = job => !job.own && !state.tabs.has(job.tab);
+/** @param {Job} job */
+const goneClass = job => (isGone(job) ? ' tl-closed' : '');
+const CLOSED = activityName(NEWS.closed);
+/** @param {Job} job */
+const goneHtml = job => (isGone(job) ? `<small>${CLOSED}</small>` : '');
+
 /** How long a job took, its rests left out; '' when that isn't known. @param {Line} line @param {Job} job */
 const tookOf = ({ now }, job) => (job.known && job.ended ? lengthOf(timeOf(job, DOING.work, now) + timeOf(job, DOING.wait, now)) : '');
 
@@ -88,7 +96,7 @@ function nameOfJob(line, job) {
 /** All there is to say of a job, for its tooltip. @param {Line} line @param {Job} job */
 function hintOf(line, job) {
   const waited = timeOf(job, DOING.wait, line.now);
-  return [nameOfJob(line, job), rangeOf(job, formatWhen), tookOf(line, job) && `Worked ${lengthOf(timeOf(job, DOING.work, line.now))}${waited ? `, waited for you ${lengthOf(waited)}` : ''}`].filter(Boolean).join('\n');
+  return [nameOfJob(line, job), isGone(job) && CLOSED, rangeOf(job, formatWhen), tookOf(line, job) && `Worked ${lengthOf(timeOf(job, DOING.work, line.now))}${waited ? `, waited for you ${lengthOf(waited)}` : ''}`].filter(Boolean).join('\n');
 }
 
 /** The activity a kind of news stands for: a chat that's done answered. @param {Job} job @param {string} kind */
@@ -122,8 +130,11 @@ const stepsHtml = (line, job, marks) => marks.toReversed().map(({ one }) => {
   return withFold(line, one, `<button class="beside-row${readingClass(line, one)}" ${goes(line, one)} title="${escapeHtml(prompt?.title || one.text || words)}">${activityIcon(activityOf(job, one.kind))}${nameHtml(name)}${line.with(PART.times) ? timeHtml(line, one) : ''}</button>`) + under(answerParts(line, one));
 }).join('');
 
+/** Under a job's name: that it's closed, and its times. @param {Line} line @param {Job} job */
+const underName = (line, job) => (line.with(PART.times) ? `<small>${isGone(job) ? `${CLOSED}, ` : ''}${escapeHtml(rangeOf(job, clockOf))}</small>` : goneHtml(job));
+
 /** What says how a job stands, its name and its times. @param {Line} line @param {Job} job */
-const jobInside = (line, job) => `${activityIcon(activityOf(job, job.stands))}<span class="tl-what">${nameHtml(nameOfJob(line, job))}${line.with(PART.times) ? `<small>${escapeHtml(rangeOf(job, clockOf))}</small>` : ''}</span>${agentHtml(line, job)}<small>${escapeHtml(tookOf(line, job))}</small>`;
+const jobInside = (line, job) => `${activityIcon(activityOf(job, job.stands))}<span class="tl-what">${nameHtml(nameOfJob(line, job))}${underName(line, job)}</span>${agentHtml(line, job)}<small>${escapeHtml(tookOf(line, job))}</small>`;
 
 /** One of the chat's prompts: it leads there, and what was sent meanwhile is under it. @param {Line} line @param {Job} job @param {News} first */
 function promptJobHtml(line, job, first) {
@@ -139,7 +150,7 @@ const jobHtml = line => job => {
   // The agent whose chat this is has the chat's prompts under it: it's open until it's closed.
   const key = `${SIDE_ITEM.timeline}:${job.id}`, open = !!line.open?.has(key) !== !!first;
   const steps = open ? stepsHtml(line, job, marksShown(job, mark => mark.again || mark.one.kind !== NEWS.again)) : '';
-  return `<button class="beside-row tl-job" ${SHOW_ALL}="${escapeHtml(key)}" aria-expanded="${open}" title="${escapeHtml(hintOf(line, job))}">${jobInside(line, job)}</button>${under(steps)}`;
+  return `<button class="beside-row tl-job${goneClass(job)}" ${SHOW_ALL}="${escapeHtml(key)}" aria-expanded="${open}" title="${escapeHtml(hintOf(line, job))}">${jobInside(line, job)}</button>${under(steps)}`;
 };
 
 /** @param {Line} line @param {Job[]} jobs */
@@ -199,9 +210,9 @@ function linesHtml(line, jobs) {
     // An agent's name is on its newest row, a prompt is its own.
     const isName = prompt || (!job.own && !named.has(job)), own = promptOf(line, one), name = own?.name ?? (prompt ? promptWords(one) : isName ? nameOfJob(line, job) : wordsOf(line, job, one));
     const end = line.with(PART.times) ? timeHtml(line, one) : last ? `<small>${escapeHtml(tookOf(line, job))}</small>` : '';
-    const agent = named.has(job) ? '' : agentHtml(line, job);
+    const agent = named.has(job) ? '' : goneHtml(job) + agentHtml(line, job);
     named.add(job);
-    const row = `<button class="beside-row tl-event${isName || own ? ' named' : ''}${readingClass(line, one)}" ${goes(line, one)} title="${escapeHtml(`${wordsOf(line, job, one)}\n${hintOf(line, job)}`)}">${lines.at(e, i)}${activityIcon(activityOf(job, one.kind))}${nameHtml(name)}${agent}${end}</button>`;
+    const row = `<button class="beside-row tl-event${isName || own ? ' named' : ''}${goneClass(job)}${readingClass(line, one)}" ${goes(line, one)} title="${escapeHtml(`${wordsOf(line, job, one)}\n${hintOf(line, job)}`)}">${lines.at(e, i)}${activityIcon(activityOf(job, one.kind))}${nameHtml(name)}${agent}${end}</button>`;
     const parts = isReading(line, one) && !line.contents.folded ? line.contents.parts : [];
     return withFold(line, one, row) + (parts.length ? `<div class="tl-between">${parts.map((part, n) => partRow(part, n, lines.between(i))).join('')}</div>` : '');
   }, { all: line.all, most: mostWith(events, ROWS_SHOWN[FORM.lines], ({ one }) => isReading(line, one)) });
@@ -222,8 +233,8 @@ function blockHtml(line, { job, column, columns, waits, from, to, ...span }) {
   // Its prompt: the agent may have written it down a moment after it began.
   const width = WHOLE / columns, one = job.marks.find(m => m.one.kind === NEWS.prompt && m.one.at >= from && m.one.at <= to)?.one ?? { ...job.marks[0].one, at: from };
   const waited = waits.map(w => `<i class="tl-wait" style="${place({ ...w, top: w.top - span.top })}"></i>`).join('');
-  return `<button class="tl-block ${job.stands}${job.known && job.ended ? '' : ' lost'}${job.marks.some(m => m.one.at >= from && m.one.at <= to && isReading(line, m.one)) ? ` ${READING}` : ''}" ${goes(line, one)} title="${escapeHtml(hintOf(line, job))}" style="${place({ ...span, height: span.height - 2 })};left:${column * width}%;width:calc(${width}% - 2px)">`
-    + `${waited}${activityIcon(activityOf(job, job.stands))}${nameHtml(nameOfJob(line, job))}${agentHtml(line, job)}<small>${escapeHtml(tookOf(line, job))}</small></button>`;
+  return `<button class="tl-block ${job.stands}${goneClass(job)}${job.known && job.ended ? '' : ' lost'}${job.marks.some(m => m.one.at >= from && m.one.at <= to && isReading(line, m.one)) ? ` ${READING}` : ''}" ${goes(line, one)} title="${escapeHtml(hintOf(line, job))}" style="${place({ ...span, height: span.height - 2 })};left:${column * width}%;width:calc(${width}% - 2px)">`
+    + `${waited}${activityIcon(activityOf(job, job.stands))}${nameHtml(nameOfJob(line, job))}${goneHtml(job)}${agentHtml(line, job)}<small>${escapeHtml(tookOf(line, job))}</small></button>`;
 }
 
 /** @param {Line} line @param {Job[]} jobs */

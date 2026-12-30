@@ -17,6 +17,11 @@
 @media (prefers-reduced-motion: reduce) { .tl-spin { animation-duration: 2.4s; } }
 .tl-agent { display: grid; flex: none; place-items: center; }
 
+/* An agent whose terminal is closed: only what it did is left. */
+.beside-row:is(.tl-job, .tl-event).tl-closed:not(:hover), .tl-block.tl-closed { color: var(--muted); }
+.tl .tl-closed .tl-icon { color: var(--muted); }
+.tl-closed .tl-agent { opacity: 0.5; }
+
 /* The prompt being read, with the button that folds the parts of its answer. */
 .tl-read { display: flex; align-items: center; }
 .tl-read > .beside-row { flex: 1; min-width: 0; }
@@ -53,8 +58,8 @@
 .tl-blocks { position: relative; flex: 1; min-width: 0; }
 .tl-block { --tone: var(--muted); position: absolute; display: flex; gap: 4px; align-items: flex-start; container-type: inline-size; box-sizing: border-box; padding: 5px 5px 0 6px; overflow: hidden; border-radius: 5px; background: color-mix(in srgb, var(--tone) 16%, transparent); box-shadow: inset 2px 0 var(--tone); color: var(--text); font-size: var(--body-size); line-height: 16px; text-align: left; }
 .tl-block:is(.working, .ask) { --tone: var(--accent); }
-.tl-block.merged { --tone: var(--git); }
-.tl-block.error { --tone: var(--danger); }
+.tl-block.merged:not(.tl-closed) { --tone: var(--git); }
+.tl-block.error:not(.tl-closed) { --tone: var(--danger); }
 .tl-block:not(:disabled):hover { background: color-mix(in srgb, var(--tone) 28%, transparent); }
 .tl-block > :not(.tl-wait) { position: relative; }
 .tl-block small { flex: none; color: var(--muted); font-size: var(--detail-size); }

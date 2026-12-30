@@ -8,7 +8,7 @@ import { state, on, activeWs, tabsOf, wsById, EVENTS } from './store.js';
 import { patchHtml } from './patchdom.js';
 import { find, targetOf } from './dom.js';
 import { isCovered, isPageInFront } from './panes.js';
-import { TOOL, frontTool } from './workspacetoolrules.js';
+import { frontTool } from './workspacetoolrules.js';
 import { focusRoom } from './focuslayer.js';
 import { isAgenticView } from './workspaceview.js';
 import { openPopover, closePopover, isOpen, placeAgain, SIDE } from './popups.js';
@@ -300,13 +300,13 @@ export function drawAgenticBar(at) {
 export function followAgentic(onPage) {
   const ws = activeWs(), el = ws && isAgenticView(ws) && tabsOf(ws).length ? focusRoom(ws)?.el : null;
   const chat = !!el?.classList.contains(onPage), bars = chat && !isCovered();
-  // Git over the chat has the page as the chat had it: the sidebar doesn't come back for it.
-  const git = chat && !isPageInFront() && frontTool(ws)?.kind === TOOL.git;
+  // Git, To do or a Notepad page over the chat has the page as the chat had it: the sidebar doesn't come back for it.
+  const tool = chat && !isPageInFront() && !!frontTool(ws);
   if (!bars) {
     closePeek();
     shown = null;
   }
-  followSidebar(bars || git);
+  followSidebar(bars || tool);
 }
 
 let frame = 0;

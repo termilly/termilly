@@ -353,7 +353,7 @@ test('Activity kept open beside the chat still list the idle ones, and an item w
   assert.deepEqual([keep.disabled, keep.title], [true, 'Nothing now']);
 });
 
-test('Git over the chat leaves the sidebar away; To do, a page over it and Git in Focus have the sidebar as before', () => {
+test('Git, To do and a Notepad page over the chat leave the sidebar away; a page over them and Focus have it as before', () => {
   const over = (/** @type {string} */ kind) => { Object.assign(ws, { tools: [{ kind }], toolFront: kind }); emit(EVENTS.layerShown); };
   show(WORKSPACE_VIEW.agentic);
   over('git');
@@ -364,11 +364,13 @@ test('Git over the chat leaves the sidebar away; To do, a page over it and Git i
   setFront(null);
   emit(EVENTS.settingsPage);
   assert.ok(isSidebarAway());
-  over('todo');
-  assert.ok(!isSidebarAway());
-  over('git');
-  show(WORKSPACE_VIEW.focus);
-  assert.ok(!isSidebarAway());
+  for (const kind of ['todo', 'notepad', 'git']) {
+    show(WORKSPACE_VIEW.agentic);
+    over(kind);
+    assert.ok(isSidebarAway(), kind);
+    show(WORKSPACE_VIEW.focus);
+    assert.ok(!isSidebarAway(), kind);
+  }
 });
 
 test('a chat covered or gone brings the sidebar back', () => {
