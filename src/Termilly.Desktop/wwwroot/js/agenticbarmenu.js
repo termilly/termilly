@@ -11,8 +11,8 @@ import { SIDE_ITEM, SIDE_ITEMS, SIDE_NAME, sideOf } from './focussiderules.js';
 import { agenticBar, setAgenticBar } from './agenticbarstate.js';
 import { isSidebarAway, keepSidebar, canKeepSidebar } from './agenticaway.js';
 import { partEntries } from './focussidesmenu.js';
-import { NOTHING, AUTO_COMPACT } from './agenticbarhtml.js';
-import { PLACE, LOOK, ALIGN, SPACES, SPACES_NAME, besideBars, smallBars, withItem, withoutItem, withItemMoved, keptOpen, placedAt, placeNow, DOCK, dockOf, withDock } from './agenticbarrules.js';
+import { NOTHING } from './agenticbarhtml.js';
+import { PLACE, LOOK, ALIGN, SPACES, SPACES_NAME, AUTO_COMPACT, besideBars, smallBars, withItem, withoutItem, withItemMoved, keptOpen, placedAt, placeNow, DOCK, dockOf, withDock } from './agenticbarrules.js';
 
 /** @typedef {import('./popups.js').MenuEntry} MenuEntry */
 /** @typedef {import('./popups.js').Anchor} Anchor */

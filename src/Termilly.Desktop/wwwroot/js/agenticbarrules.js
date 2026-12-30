@@ -15,6 +15,8 @@ export const DOCK = Object.freeze({ box: 'box', title: 'title', free: 'free' });
 /** The small bar of the workspaces, among the items'. */
 export const SPACES = 'spaces';
 export const SPACES_NAME = 'Workspaces';
+/** What makes the workspaces' bar, or an item beside the chat, a small bar. */
+export const AUTO_COMPACT = 'Auto compact';
 
 /** The small bars until the user picks others; one that already stands beside the chat stays there. */
 const FIRST_BARS = Object.freeze(/** @type {string[]} */ ([SIDE_ITEM.activity, SIDE_ITEM.changes, SIDE_ITEM.todo, SIDE_ITEM.notepad]));

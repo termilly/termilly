@@ -12,7 +12,7 @@ import { countsHtml } from './compactchanges.js';
 import { totalOf } from './focuschatrules.js';
 import { planCount, needsLook } from './focussides.js';
 import { openTasks, waitingRows } from './focussidesmore.js';
-import { PLACE, LOOK, SPACES, SPACES_NAME, listed } from './agenticbarrules.js';
+import { PLACE, LOOK, SPACES, SPACES_NAME, AUTO_COMPACT, listed } from './agenticbarrules.js';
 
 /** @typedef {import('./focussiderows.js').SideContext} SideContext */
 /** @typedef {Omit<SideContext, 'form' | 'all'>} Chat */
@@ -34,8 +34,6 @@ export const SIZED = 'sized';
 export const LIST = 'ag-bar-list';
 
 export const NOTHING = 'Nothing now';
-/** The workspaces' bar as its small bar, which opens when it's clicked. */
-export const AUTO_COMPACT = 'Auto compact';
 const NEEDS_DOT = '<i class="ag-dot needs" title="Needs you"></i>';
 
 /** @type {Readonly<Record<string, string>>} */

@@ -7,6 +7,7 @@ import { ICONS } from './ui.js';
 import { SEPARATOR, showMenu, showStayingMenu } from './popups.js';
 import { notepadPages } from './notepad.js';
 import { pageShown } from './focussidesmore.js';
+import { AUTO_COMPACT } from './agenticbarrules.js';
 import { chatSides, setChatSides, resetChatSides, sidesChanged } from './focussidelayout.js';
 import { CHAT_SIDE, SIDE_ITEM, SIDE_ITEMS, SIDE_NAME, ACTIVITY_PARTS, FORM, FORMS, PARTS, isPartOn, sideOf, formOf, offOf, withHidden, withPlaced, withForm, withPart, withStep } from './focussiderules.js';
 
@@ -14,7 +15,6 @@ import { CHAT_SIDE, SIDE_ITEM, SIDE_ITEMS, SIDE_NAME, ACTIVITY_PARTS, FORM, FORM
 /** @typedef {import('./focussiderules.js').Side} Side */
 /** Whether an item has something to say in the chat the menu is over. @typedef {(id: string) => boolean} Shows */
 
-export const MAKE_SMALL = 'Make it a small bar';
 const HIDE = 'Hide';
 const SIDE_LABEL = Object.freeze({ [CHAT_SIDE.left]: 'Left', [CHAT_SIDE.right]: 'Right' });
 
@@ -60,7 +60,7 @@ export function sideItemEntries(id, shows, tab, makeSmall) {
     moveEntry('Move down', ICONS.chevronDown, withStep(sides, id, false, shows), tab),
     toRight ? moveEntry('Move to the right', ICONS.chevronRight, withPlaced(sides, id, CHAT_SIDE.right), tab) : moveEntry('Move to the left', ICONS.chevronLeft, withPlaced(sides, id, CHAT_SIDE.left), tab),
     SEPARATOR,
-    ...(makeSmall ? [{ label: MAKE_SMALL, action: () => makeSmall(id) }] : []),
+    ...(makeSmall ? [{ label: AUTO_COMPACT, action: () => makeSmall(id) }] : []),
     moveEntry(HIDE, ICONS.setAside, withHidden(sides, id), tab),
   ];
 }

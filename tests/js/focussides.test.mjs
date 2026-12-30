@@ -266,3 +266,9 @@ test('in Focus each terminal keeps its own arrangement, across a restart too, an
   resetChatSides(state.tabs.get('t'));
   assert.deepEqual(chatSides(state.tabs.get('t')), startOf(START.none));
 });
+
+test('an item’s menu says Auto compact in Agentic, as the workspaces’ bar does, and nothing of it in Focus', () => {
+  const labels = (/** @type {any} */ makeSmall) => sideItemEntries('plan', () => true, undefined, makeSmall).map((/** @type {any} */ e) => e.label);
+  assert.ok(labels(() => {}).includes('Auto compact'));
+  assert.ok(!labels(undefined).includes('Auto compact'));
+});
