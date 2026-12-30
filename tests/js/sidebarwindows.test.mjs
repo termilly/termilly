@@ -161,7 +161,9 @@ test('a worktree’s Git moved to a workspace in that same folder is that worksp
   addTool(one, tree);
   two.cwd = 'W:\\app-worktrees\\task-3';
   addTool(two, git);
-  tools.moveTool(one, one.tools[0], two);
+  const [moved] = one.tools;
+  tools.removeTool(one, toolKey(moved));
+  tools.placeTool(moved, two);
   assert.deepEqual([keys(one), keys(two)], [[], ['git']]);
 });
 
