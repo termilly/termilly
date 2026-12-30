@@ -234,6 +234,9 @@ export const ICONS = {
   closeTerminal: '<svg viewBox="0 0 16 16"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></svg>',
   /** Every title bar's close, the window's own cross (index.html .window-controls). */
   closeWindow: CLOSE_ICON,
+  /** Something made small, and back as it was: the window's own Minimize and Restore (index.html .window-controls). */
+  minimize: pixelIcon('4 8 8 1'),
+  restore: pixelIcon('4 6 5 1,4 12 5 1,3 7 1 5,9 7 1 5,6 3 6 1,12 4 1 5,5 4 1 1,11 9 1 1'),
   more: pixelIcon('3 7 2 2,7 7 2 2,11 7 2 2'),
   hash: '<svg viewBox="0 0 16 16"><path d="M6.5 3v10M10.5 3v10M3 6.5h10M3 10.5h10"/></svg>',
   puzzle: '<svg viewBox="0 0 16 16"><path d="M6.5 3a1.5 1.5 0 0 1 3 0v1.5h3v3H11a1.5 1.5 0 0 0 0 3h1.5v3h-3V12a1.5 1.5 0 0 0-3 0v1.5h-4v-3H4a1.5 1.5 0 0 0 0-3H2.5v-3h4z"/></svg>',

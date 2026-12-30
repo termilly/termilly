@@ -105,7 +105,7 @@ export const peekWidth = ({ look, width }) => (look === LOOK.row && width ? `${w
  */
 export function spacesHtml(bar, place, peeking = false) {
   const style = sizeStyle(bar, place, peeking);
-  const fold = peeking ? tool(ACT.open, ICONS.pin, 'Keep it open') : tool(ACT.shut, place === PLACE.top ? ICONS.chevronUp : ICONS.chevronDown, AUTO_COMPACT);
+  const fold = peeking ? tool(ACT.open, ICONS.restore, 'Keep it open') : tool(ACT.shut, ICONS.minimize, AUTO_COMPACT);
   return `<div class="${BAR} look-${bar.look} at-${place}${bar.height && hasHeight(bar) && !peeking ? ` ${SIZED}` : ''}" role="navigation" aria-label="${SPACES_NAME}"${style ? ` style="${style}"` : ''}><div class="ag-grip"><i></i><b>${SPACES_NAME}</b></div>`
     + `<div class="${LIST}">${listed(bar, state.workspaces, state.activeId).map(ws => spaceHtml(ws, bar.look)).join('')}</div>`
     + `<div class="ag-tools">${tool(ACT.spaces, ICONS.plus, 'Pick workspaces')}${tool(ACT.look, ICONS.more, 'View and place')}${fold}</div>${edgesHtml(bar, place, peeking)}</div>`;
