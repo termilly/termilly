@@ -5,7 +5,7 @@
 // shows the same panes, but only Abort: it's finished in the terminal.
 
 import { PAGE } from './protocol.js';
-import { state, lastFolderOf, runningAgent, unattendedAgents, defaultProfile, sourceOf } from './store.js';
+import { state, emit, EVENTS, lastFolderOf, runningAgent, unattendedAgents, defaultProfile, sourceOf } from './store.js';
 import { PROFILE_SOURCE, TEAM_ACTION } from './constants.js';
 import { agentKind } from './agentkinds.js';
 import { askOutOfSight } from './agentask.js';
@@ -174,6 +174,7 @@ async function abort() {
     await ask(PAGE.gitviewMergeAbort, { root: repoNow().root });
     conflictView.file = null;
     toastHere({ text: `Aborted the ${merge.kind}`, state: TOAST.done });
+    emit(EVENTS.gitChanged); // a done card waits for it (js/worktreedone.js)
   } catch (e) {
     await showGitError(/** @type {Error} */ (e).message);
   }
@@ -187,6 +188,7 @@ async function commitMerge() {
   conflictView.file = null;
   const run = teamRunAt(ctx.repo.root);
   await commitFrom(commitBoxEl, ctx);
+  emit(EVENTS.gitChanged);
   // Committed in a team run's folder while resolving its conflicts with your branch: the check runs on it.
   if (run?.resolve && !run.resolve.commit && !gw.repo?.merge) {
     teamAction(run.id, TEAM_ACTION.mergeCommitted).catch((/** @type {Error} */ e) => showGitError(e.message));

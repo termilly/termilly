@@ -17,6 +17,8 @@ export const isWaitingToGoOn = tab => mayGoOn.has(tab);
 
 /** The terminals a line is being typed to, which their agent goes on with. @type {WeakMap<Tab, Promise<boolean>>} */
 const told = new WeakMap();
+/** Whether a line is being typed to a terminal's agent. @param {Tab} tab */
+export const isTold = tab => told.has(tab);
 let stayedQuiet = (/** @type {Tab} */ _tab) => {};
 
 /** @param {Tab} tab */

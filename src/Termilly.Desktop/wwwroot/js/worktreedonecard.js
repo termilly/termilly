@@ -7,7 +7,7 @@ import { escapeHtml, ICONS } from './ui.js';
 import { thousands } from './util.js';
 import { CHEVRON_DOWN } from './popups.js';
 import { plainWordsHtml } from './markdown.js';
-import { DONE, summary, stateWord, labelOf, behindLine, count, placeOf, DO, ALWAYS_UPDATE } from './worktreedonerules.js';
+import { DONE, summary, stateWord, labelOf, behindLine, mergingLine, count, placeOf, DO, ALWAYS_UPDATE } from './worktreedonerules.js';
 import { ROUTE, KIND_WORD, rowOf, buttonOf, closeButtonOf, foldFiles, filesByFolder } from './worktreeroutes.js';
 
 /** @typedef {import('./worktreedonerules.js').Work} Work */
@@ -203,11 +203,24 @@ function buttonsHtml(v) {
  * @param {string} branch
  * @param {string} job what the branch holds
  * @param {{ steps: string[], at: number }} progress
+ * @param {string} [says] the word at its end
  */
-export function progressHtml(branch, job, { steps, at }) {
+export function progressHtml(branch, job, { steps, at }, says = '') {
   const mark = (/** @type {number} */ i) => i < at ? ICONS.tick : i === at ? '<span class="cv-step-spin"></span>' : '<span class="cv-step-dot"></span>';
   const rows = steps.map((step, i) => `<div class="cv-step${i < at ? ' done' : i === at ? ' now' : ''}">${mark(i)}<span>${escapeHtml(step)}</span></div>`).join('');
-  return `<div class="cv-done working">${topHtml(ICONS.git, branch, job, '')}<div class="cv-steps">${rows}</div></div>`;
+  return `<div class="cv-done working">${topHtml(ICONS.git, branch, job, says)}<div class="cv-steps">${rows}</div></div>`;
+}
+
+/**
+ * The card while the merge that brings the base in is under way in the worktree (Resolve in Git), until it's committed
+ * or aborted: the way back to it, or the agent goes on with it.
+ * @param {{ work: Work, branch: string, agent: string, acting: boolean, failed: string | null }} v
+ */
+export function mergingHtml({ work, branch, agent, acting, failed }) {
+  const button = (/** @type {string} */ action, primary = '') => `<button class="btn small${primary}" ${CARD.action}="${action}"${acting ? ' disabled' : ''}>`
+    + `${escapeHtml(labelOf(action, { state: DONE.conflicts, base: work.base, agent }))}</button>`;
+  return `<div class="cv-done conflicts">${topHtml(ICONS.git, branch, summary(work), 'Merging')}<div class="cv-done-said">${escapeHtml(mergingLine(work.base))}</div>${failedHtml(failed)}`
+    + `<div class="cv-done-acts"><span class="cv-done-gap"></span>${button(DO.finishMerge)}${button(DO.resolve, ' primary')}</div></div>`;
 }
 
 /**
@@ -229,10 +242,10 @@ export function lostHtml(branch, message, acting) {
 export function askingHtml(v) {
   const top = topHtml(ICONS.git, v.branch, summary(v.work), stateWord(v.state));
   const said = v.summary ? `<div class="cv-done-summary">${plainWordsHtml(v.summary)}</div>` : '';
-  const link = (/** @type {string} */ action) => `<button class="link-btn" ${CARD.action}="${action}"${v.acting ? ' disabled' : ''}>`
+  const link = (/** @type {string} */ action, look = 'link-btn') => `<button class="${look}" ${CARD.action}="${action}"${v.acting ? ' disabled' : ''}>`
     + `${escapeHtml(labelOf(action, { state: v.state, base: v.into, agent: v.agent }))}</button>`;
   // A merge that would conflict: Resolve in Git starts it in the worktree, for the Git window's resolver.
-  const resolve = v.state === DONE.conflicts ? link(DO.resolve) : '';
+  const resolve = v.state === DONE.conflicts ? link(DO.resolve, 'btn small') : '';
   const warn = v.warn ? `<div class="cv-done-warn"><span>${escapeHtml(v.warn)}</span>${resolve}</div>` : '';
   const asks = v.asksUpdate ? asksUpdateHtml(v.work, v.acting, !!v.alwaysUpdate) : '';
   const behind = v.behind && !asks ? `<div class="cv-done-behind">${escapeHtml(v.behind)}${link(DO.updateBranch)}</div>` : '';

@@ -15,8 +15,8 @@
 .cv-route-opt { flex: none; align-self: center; margin-left: auto; }
 .cv-done-acts { align-items: center; }
 .cv-done-gap { flex: 1; }
-/* What a child terminal did, in its parent's chat. */
-.cv-done-summary { display: -webkit-box; overflow: hidden; color: var(--text); overflow-wrap: anywhere; user-select: text; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+/* What a child terminal did, in its parent's chat: one sentence (js/childsummary.js), so all of it shows. */
+.cv-done-summary { color: var(--text); overflow-wrap: anywhere; user-select: text; }
 /* The files in one line, which opens them; the Git window is beside it either way. */
 .cv-done-changed { display: flex; align-items: center; gap: 12px; padding-top: 6px; border-top: 1px solid var(--border); }
 .cv-done-changed > .link-btn { margin-left: auto; }
@@ -38,8 +38,9 @@
 .cv-done-line { display: flex; align-items: center; gap: 6px; width: 100%; color: inherit; text-align: left; }
 .cv-done-line .cv-done-top { flex: 1; min-width: 0; }
 .cv-done-line > svg { flex: none; width: 12px; height: 12px; fill: none; stroke: var(--muted); stroke-width: 1.6; }
-/* The warning's own link (Resolve in Git) sits after its words, as Update the branch does on the line below. */
-.cv-done-warn { display: flex; align-items: center; gap: 8px; }
+/* The warning's own button (Resolve in Git) sits at its end, whole however long the files' names are. */
+.cv-done-warn { display: flex; align-items: center; gap: 12px; overflow-wrap: anywhere; }
+.cv-done-warn > .btn { flex: none; margin-left: auto; white-space: nowrap; }
 .cv-done-behind { display: flex; align-items: center; gap: 8px; margin-top: 6px; color: var(--muted); }
 /* A child terminal's card: the menu for whose chat it is in stands in its corner, whatever the card says. */
 .cv-done-box { position: relative; margin: 8px 0 4px; }
