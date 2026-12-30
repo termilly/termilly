@@ -93,7 +93,6 @@ layer.innerHTML = `
       <button class="set-close" data-gw="${HEAD_BUTTON.close}" title="Close (Esc)">${ICONS.closeWindow}</button>
     </div>
     <div class="gw-tabbar"><span class="gw-tabs" role="tablist">${TABS.map(tabHtml).join('')}</span></div>
-    <div class="gw-place"></div>
     <div class="gw-merge-bar" hidden></div>
     <div class="cw-main">
       <div class="cw-side gw-side">
@@ -126,7 +125,6 @@ export const els = Object.freeze({
   repoEl: find(box, '.gw-repo'),
   previewEl: find(layer, '.gw-preview'),
   branchEl: find(layer, '.gw-branch'),
-  placeEl: find(layer, '.gw-place'),
   searchEl: field(layer, '.gw-search input'),
   filtersEl: find(layer, '.gw-filters'),
   listEl: find(layer, '.gw-list'),
@@ -173,19 +171,19 @@ wireDragOut(head, box, {
 
 /**
  * The title bar starts with the tabs, in a window and on a workspace's page, and the repository's name is in the
- * branch's tooltip. A window has its menu and branch by its buttons; a page has its menu's arrow there, and the worktree
- * and its branch in the row under the tabs.
+ * branch's tooltip. A window has its menu and branch by its buttons; a page has the
+ * worktree and its branch before its buttons, its menu's arrow among them.
  * @param {boolean} onPage
  */
 export function placeTabs(onPage) {
   const part = (/** @type {string} */ selector) => find(box, selector);
   const tabs = part('.gw-tabbar'), spacer = part('.set-head > .spacer'), refresh = part('.gw-refresh'), names = part('.gw-names');
   find(names, MENU_BUTTON).innerHTML = onPage ? ICONS.caret : ICONS.more;
-  (onPage ? els.placeEl : names).append(els.branchEl);
   if (onPage) {
-    head.prepend(tabs, spacer, els.actionsEl, names);
+    head.prepend(tabs, spacer, els.branchEl, els.actionsEl, names);
     part('.set-close').before(refresh);
   } else {
+    names.append(els.branchEl);
     head.prepend(tabs, spacer, refresh, names, els.actionsEl);
   }
 }

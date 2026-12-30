@@ -57,9 +57,10 @@ export const PICK = Object.freeze({ into: 'into', kind: 'kind', reviewer: 'revie
  * @param {string} title
  * @param {string} small
  * @param {boolean} off
+ * @param {string} [beside] what stands before its button, as markup
  */
-const wayHtml = (action, button, title, small, off) => `<div class="cv-stop-way"><span class="cv-route-text"><span>${title}</span>`
-  + `<span class="cv-route-small">${small}</span></span><button class="btn small" ${CARD.action}="${action}"${off ? ' disabled' : ''}>${button}</button></div>`;
+const wayHtml = (action, button, title, small, off, beside = '') => `<div class="cv-stop-way"><span class="cv-route-text"><span>${title}</span>`
+  + `<span class="cv-route-small">${small}</span></span><span class="cv-stop-do">${beside}<button class="btn small" ${CARD.action}="${action}"${off ? ' disabled' : ''}>${button}</button></span></div>`;
 
 /**
  * Merge was pressed and the base has commits the branch doesn't: brought in first (Merge is pressed again after), or merged as it is.
@@ -68,9 +69,9 @@ const wayHtml = (action, button, title, small, off) => `<div class="cv-stop-way"
  * @param {boolean} always the setting's checkbox is ticked
  */
 const asksUpdateHtml = (work, off, always) => `<div class="cv-stop" role="alert"><div class="cv-stop-title">${escapeHtml(behindLine(work))}</div>`
-  + wayHtml(CARD_DO.updateFirst, 'Update', 'Update the branch first', 'The new commits come into it. Nothing is merged yet.', off)
-  + `${wayHtml(CARD_DO.mergeAsIs, 'Merge', 'Merge without updating', 'The branch stays as the agent left it.', off)}`
-  + `<label class="cv-stop-way cv-stop-always"><input type="checkbox" ${CARD.always}${always ? ' checked' : ''}> ${ALWAYS_UPDATE}</label></div>`;
+  + wayHtml(CARD_DO.updateFirst, 'Update', 'Update the branch first', 'The new commits come into it. Nothing is merged yet.', off,
+    `<label class="cv-stop-always"><input type="checkbox" ${CARD.always}${always ? ' checked' : ''}> ${ALWAYS_UPDATE}</label>`)
+  + `${wayHtml(CARD_DO.mergeAsIs, 'Merge', 'Merge without updating', 'The branch stays as the agent left it.', off)}</div>`;
 
 /**
  * A merge refused over uncommitted files in the repository's folder: why, the files, and each way on with its button.

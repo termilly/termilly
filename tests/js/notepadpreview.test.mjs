@@ -121,11 +121,12 @@ test('hiding the Markdown toolbar leaves the page in its view; no page shows Sou
   assert.equal(mdViewOf(null), MD_VIEW.source);
 });
 
-test('the view switch has Markdown, Split and Source in that order, each with its icon', () => {
+test('the view switch has Markdown, Split and Source in that order, each an icon with its name in the label alone', () => {
   const html = viewSwitchHtml();
-  const words = [...html.matchAll(/>(\w+)<\/span>/g)].map(m => m[1]);
+  const words = [...html.matchAll(/aria-label="(Markdown|Split|Source)"/g)].map(m => m[1]);
   assert.deepEqual(words, ['Markdown', 'Split', 'Source']);
   assert.equal(html.match(/<svg /g)?.length, 3);
+  assert.equal(html.replace(/<[^>]*>/g, ''), '');
 });
 
 test('typing redraws the page once, a moment after the last key, with the last key\'s text', () => {

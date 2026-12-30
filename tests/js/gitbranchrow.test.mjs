@@ -1,5 +1,5 @@
 // @ts-check
-// Tests for the row under the Git page's tabs (js/gitworktrees.js, js/gitwindowparts.js): the worktree shown and its
+// Tests for the branch in the Git page's title bar (js/gitworktrees.js, js/gitwindowparts.js): the worktree shown and its
 // branch, each after its mark; the Git window says the same with the terminal's icon.
 // Run with: node --test tests/js/gitbranchrow.test.mjs
 import { test } from 'node:test';
@@ -32,9 +32,12 @@ test('the repository\'s own folder has the branch alone, and names are escaped',
   assert.ok(inOrder(text, ICONS.git, 'a&lt;b', '↑2'));
 });
 
-test('on a page the branch stands in the row of its own, in the window in the title bar', () => {
+test('on a page the branch stands in the row of the tabs by its buttons, in the window with its menu', () => {
+  const head = els.box.firstElementChild;
+  // The page stub has no prepend.
+  head.prepend = (/** @type {any[]} */ ...nodes) => { head.append(...nodes); head.children.unshift(...head.children.splice(head.children.length - nodes.length)); };
   placeTabs(true);
-  assert.ok(els.placeEl.children.includes(els.branchEl));
+  assert.ok(head.children.includes(els.branchEl) && head.children.indexOf(els.branchEl) < head.children.indexOf(els.actionsEl));
   placeTabs(false);
-  assert.ok(!els.placeEl.children.includes(els.branchEl));
+  assert.ok(!head.children.includes(els.branchEl));
 });
