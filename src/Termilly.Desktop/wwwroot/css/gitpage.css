@@ -4,19 +4,14 @@
 
 :is(.modal-layer, .detached-window) > .git-win { background: var(--page); }
 :is(.modal-layer, .detached-window) > .git-win > .set-head { gap: 8px; height: auto; min-height: 52px; padding: 7px 12px 0 16px; border-bottom-color: transparent; background: none; }
-/* Its name is still what a screen reader calls it. */
-:is(.modal-layer, .detached-window) > .git-win > .set-head :is(.gw-icon, .gw-word, .gw-repo) { display: none; }
-:is(.modal-layer, .detached-window) > .git-win .gw-title { flex: none; }
 :is(.modal-layer, .detached-window) > .git-win > .set-head :is(.gw-refresh, .gw-title > .menu-btn) { flex: none; width: 28px; height: 28px; margin: 0; opacity: 1; }
 :is(.modal-layer, .detached-window) > .git-win .gw-title > .menu-btn svg { width: 16px; height: 16px; }
 /* The branch gives way before the tabs do; then they take more rows, so the buttons stay in the window. */
-:is(.modal-layer, .detached-window) > .git-win .gw-tabbar { flex: 0 1 auto; min-width: 0; }
 :is(.modal-layer, .detached-window) > .git-win .gw-branch { flex: 0 999 auto; box-sizing: border-box; min-width: 60px; height: 28px; padding: 0 10px; border: 0; border-radius: var(--bar-radius); background: var(--chip); color: var(--text); font-size: var(--title-size); }
 :is(.modal-layer, .detached-window) > .git-win .gw-branch:empty { display: none; }
 :is(.modal-layer, .detached-window) > .git-win .gw-branch-name { text-overflow: ellipsis; }
-.gw-branch-icon { display: none; flex: none; }
-:is(.modal-layer, .detached-window) > .git-win .gw-branch-icon { display: grid; }
-.gw-branch-icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+/* The row under a page's tabs, and what only it says of the worktree shown (js/gitworktrees.js branchHtml). */
+:is(.modal-layer, .detached-window) > .git-win :is(.gw-place, .gw-place-only) { display: none; }
 :is(.modal-layer, .detached-window) > .git-win > .set-head > .gw-actions > .btn.small { height: 28px; padding: 0 10px; border-radius: var(--bar-radius); font-size: var(--title-size); }
 :is(.modal-layer, .detached-window) > .git-win > .gw-merge-bar { margin: 4px 16px 4px; }
 :is(.modal-layer, .detached-window) > .git-win :is(.gh-post, .gh-checks) { background: var(--page-box); }

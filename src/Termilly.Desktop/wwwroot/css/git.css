@@ -36,13 +36,10 @@
 .git-win > .set-head > .gw-refresh { opacity: 1; }
 .git-win > .set-head > .gw-refresh svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
 .git-win > .set-head > .gw-actions { gap: 4px; }
-/* The name, its menu's arrow and the repository: one title, which opens the menu and is dragged. On a workspace's page
-   all stand in one line (the window's: css/gitpage.css). */
+/* The name and the repository are what a screen reader calls it; on screen the title is its menu's button. */
 .gw-names { display: contents; }
-.git-win > .set-head .gw-title { display: flex; gap: 8px; align-items: center; min-width: 0; }
-.gw-repo { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.tool-pane .gw-repo { color: var(--muted); font-size: var(--body-size); font-weight: var(--weight-text); }
-.gw-repo:empty { display: none; }
+.git-win > .set-head .gw-title { display: flex; flex: none; align-items: center; }
+.gw-title > :is(.gw-word, .gw-repo) { display: none; }
 .gw-branch { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: var(--muted); font-size: var(--body-size); white-space: nowrap; }
 .gw-branch-name { overflow: hidden; text-overflow: clip; }
 .gw-ab { flex: none; color: var(--attention); font: var(--weight-text) 11px var(--mono); }
@@ -51,6 +48,8 @@
 .gw-branch.pick { height: 22px; padding: 0 6px 0 8px; border: 1px solid var(--border-strong); border-radius: 5px; cursor: pointer; }
 .gw-branch.pick:hover, .gw-branch.pick:focus-visible { background: var(--hover); color: var(--text); outline: none; }
 .gw-pick-name { color: var(--text); }
+.gw-mark { display: grid; flex: none; place-items: center; }
+.gw-mark svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
 .gw-pick-caret { display: grid; flex: none; place-items: center; }
 .gw-pick-caret svg { width: 8px; height: 8px; fill: none; stroke: currentColor; stroke-width: 1; }
 .popover.gw-worktree-menu { min-width: 300px; max-width: 420px; }
