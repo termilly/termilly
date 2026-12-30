@@ -115,7 +115,7 @@ test('the group lists the user’s own and the rows’, the most urgent first', 
   state.sidebar.groups = { shown: [GROUP.pulls], folded: [], hideEmpty: true, order: [] };
   assert.match(groupsHtml(), /Pull requests<\/span><i>2<\/i>.*T1 &lt;b&gt;.*#1.*#9/s);
   state.sidebar.groups.byWorkspace = [GROUP.pulls];
-  assert.match(groupsHtml(), /<i>2<\/i><\/button><div class="sg-place" data-group-workspace>[^<]+<\/div>.*#1.*#9/s, 'both in the workspace of their repository');
+  assert.match(groupsHtml(), /<i>2<\/i><\/button><\/div><div class="sg-place" data-group-workspace>[^<]+<\/div>.*#1.*#9/s, 'both in the workspace of their repository');
 });
 
 test('no answer for a moment keeps what was known', async () => {

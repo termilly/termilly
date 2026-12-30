@@ -34,7 +34,7 @@ import { NEW_WORKSPACE } from './newworkspacerules.js';
 import { overlayScrollbar } from './overlayscroll.js';
 import { SETTING_VALUES } from './constants.js';
 import { TEAM_ICON } from './teamviews.js';
-import { byId, find, targetOf, dragPointer, CRUMB_ID, WORKSPACE_LIST_ID, SIDE_OPEN, SIDE_RAIL, fullNamesInRows, SIDEBAR_ID, RAIL_LIST_ID, isWidthReached } from './dom.js';
+import { byId, find, targetOf, dragPointer, CRUMB_ID, WORKSPACE_LIST_ID, SIDE_OPEN, SIDE_RAIL, SIDE_GROUPS, fullNamesInRows, SIDEBAR_ID, RAIL_LIST_ID, isWidthReached } from './dom.js';
 import { beginRename, RENAME_INPUT_CLASS, RENAME_IN, shownName } from './rename.js';
 import { backgroundMenuItem } from './workspacebackground.js';
 import { runRowsHtml, waitingIn, onRunClick, onRunMenu, pageInFront, runInFront } from './teamrows.js';
@@ -97,7 +97,7 @@ const sidebar = byId(SIDEBAR_ID);
 /** The workspaces and the groups under them, which scroll each on their own. */
 const list = byId(WORKSPACE_LIST_ID);
 const spaces = find(list, '.side-spaces');
-const groupsSection = find(list, '.side-groups');
+const groupsSection = find(list, SIDE_GROUPS);
 const groupsEdge = find(list, '.side-groups-edge');
 /** The groups' class while one workspace shows at a time (css/sidebarslider.css). */
 const UNDER_SLIDERS = 'sl-groups';
