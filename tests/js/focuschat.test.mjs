@@ -11,7 +11,13 @@ import { made } from './domstub.mjs';
 const observers = [];
 /** @type {any} */ (globalThis).ResizeObserver = class { /** @param {any} tell */ constructor(tell) { observers.push(tell); } observe() {} unobserve() {} disconnect() {} };
 
-/** @type {any} */ (globalThis.window).requestAnimationFrame = () => 0;
+/** What asked for the next frame, for a test that has one. @type {(() => void)[]} */
+const frames = [];
+const askFrame = (/** @type {() => void} */ next) => { frames.push(next); return 0; };
+/** @type {any} */ (globalThis.window).requestAnimationFrame = askFrame;
+/** @type {any} */ (globalThis).requestAnimationFrame = askFrame;
+/** Only what draws beside the chats: the feed is drawn on frames of its own, which need a page. */
+const nextFrame = () => { for (const next of frames.splice(0)) if (String(next).includes('toDraw')) next(); };
 
 const js = '../../src/Termilly.Desktop/wwwroot/js/';
 const { state, emit, EVENTS } = await import(`${js}store.js`);
@@ -254,4 +260,20 @@ test('the strip is back when its terminals are taken off the sides', () => {
   assert.equal(has('strip-beside'), true);
   setChatSides(withPart(chatSides(lead), 'activity', 'terminals'), lead);
   assert.deepEqual([has('strip-beside'), has('with-lists')], [false, true]);
+});
+
+test('Waiting for you beside one chat has a name changed back after a chat without it was shown', () => {
+  nextFrame();
+  const waits = terminal('other', { wsId: 'x', name: 'First', interactive: 'claude', agent: { kind: AGENT_KIND.claude, state: AGENT_STATE.needsInput, line: '' } });
+  state.workspaces.push(/** @type {any} */ ({ id: 'x', name: 'docs', color: '#3fb950', cwd: null, focusId: 'other', root: { kind: 'leaf', tabId: 'other' } }));
+  const rename = (/** @type {string} */ name) => { waits.name = name; made.length = 0; emit(EVENTS.tab, waits); nextFrame(); };
+  lead.chatSides = { left: ['waiting'], right: [], forms: {} };
+  roomIs(WIDE_ROOM);
+  rename('First');
+  focusTab(shell);
+  rename('Second');
+  focusTab(lead);
+  nextFrame();
+  rename('First');
+  assert.match(drawn('data-beside-item="waiting"'), /First/);
 });
