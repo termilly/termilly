@@ -7,9 +7,9 @@
  * conflicts: the files a merge would conflict in; null when git can't say. from, head: the commits the branch parted
  * at and stands at. baseOnRemote: a remote has the base branch; behind: the base's commits the branch doesn't have;
  * ahead: the base's commits the remote's copy doesn't have (none without one); editedAt: when the files not committed
- * were last edited.
+ * were last edited; merging: a merge is under way in its folder, not committed or aborted yet.
  * @typedef {{ branch: string, base: string, from: string, head: string, commits: number, files: { path: string, added: number, removed: number }[],
- *   uncommitted: number, conflicts: string[] | null, exists: boolean, baseOnRemote?: boolean, behind?: number, ahead?: number | null, editedAt?: number }} Work
+ *   uncommitted: number, conflicts: string[] | null, exists: boolean, baseOnRemote?: boolean, behind?: number, ahead?: number | null, editedAt?: number, merging?: boolean }} Work
  */
 /**
  * A merge done from the card: where the branch it went into is now and was before (what Undo puts it back to; none for
@@ -34,7 +34,7 @@ export const MERGE_AND_CLOSE = 'Merge and close';
 /** What the card's buttons do. */
 export const DO = Object.freeze({
   pr: 'pr', merge: 'merge', see: 'see', discard: 'discard', commit: 'commit', update: 'update', undo: 'undo', cleanup: 'cleanup', openPr: 'open-pr',
-  keep: 'keep', mergeNew: 'merge-new', mergeNewClose: 'merge-new-close', updateBranch: 'update-branch', resolve: 'resolve',
+  keep: 'keep', mergeNew: 'merge-new', mergeNewClose: 'merge-new-close', updateBranch: 'update-branch', resolve: 'resolve', finishMerge: 'finish-merge',
 });
 
 /**
@@ -156,6 +156,7 @@ export function labelOf(action, { state, base, agent, commits = 0 }) {
     case DO.mergeNewClose: return MERGE_AND_CLOSE;
     case DO.updateBranch: return 'Update the branch';
     case DO.resolve: return 'Resolve in Git';
+    case DO.finishMerge: return `Ask ${agent} to finish it`;
     default: return 'See the changes';
   }
 }
@@ -182,6 +183,9 @@ export const againSummary = (work, base) => `${count(work.commits, 'new commit')
  */
 export const behindLine = work => (work.behind ? `${work.base} has ${count(work.behind, 'new commit')}` : '');
 
+/** What the card says while the user resolves its conflicts in Git. @param {string} base */
+export const mergingLine = base => `The conflicts with ${base} are open in Git. Commit or abort the merge there.`;
+
 /** The card's checkbox and its setting (Settings › Agents › Worktrees) are called the same. */
 export const ALWAYS_UPDATE = 'Always update the branch first';
 
@@ -190,6 +194,7 @@ export const PROMPT = Object.freeze({
   commit: 'Commit the changes that are not committed yet.',
   /** @param {string} base */
   update: base => `Merge the latest ${base} into this branch and resolve the conflicts.`,
+  finishMerge: 'A merge is under way in this worktree. Resolve the conflicts that are left and commit the merge.',
 });
 
 /**

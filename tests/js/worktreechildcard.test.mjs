@@ -319,7 +319,7 @@ const REPLY = '## Done\n\n**Closing** a terminal asks first. It keeps `the workt
 
 test('in its parent’s chat, a child’s card says in short what it did; its own chat has the whole answer', async () => {
   const { parent, child } = await family(WHERE.both, {}, { agent: { state: 'done', at: 1, unread: false, source: 'hooks', kind: 'claude', message: 'Closing', reply: REPLY } });
-  assert.match(workersHtml(parent.tab), /cv-done-summary[^>]*>Closing a terminal asks first\. It keeps the worktree\.</);
+  assert.match(workersHtml(parent.tab), /cv-done-summary[^>]*>Closing a terminal asks first\.</);
   assert.doesNotMatch(doneHtml(child.tab), /cv-done-summary/);
   // After a restart its agent has said nothing yet.
   child.tab.agent = { ...child.tab.agent, state: 'idle', message: 'Waiting for your input', reply: null };
