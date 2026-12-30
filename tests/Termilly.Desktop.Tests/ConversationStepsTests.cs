@@ -27,14 +27,17 @@ public sealed class ConversationStepsTests : IDisposable
     private IReadOnlyList<ConversationStep>? Read(string agent, string? worktree = null, long? since = null, long? opened = null) =>
         Found(agent, worktree, since, opened)?.Steps;
 
-    private StepsFound? Found(string agent, string? worktree = null, long? since = null, long? opened = null)
-    {
-        var steps = new ConversationSteps(() =>
-        [
-            new ClaudeConversations(Path.Combine(_dir, "projects")), new CodexConversations(Path.Combine(_dir, "codex")), new CopilotConversations(Path.Combine(_dir, "copilot")),
-        ]);
-        return steps.Read(new StepsRequest(agent, Session, null, worktree, since, opened));
-    }
+    private StepsFound? Found(string agent, string? worktree = null, long? since = null, long? opened = null) => Steps().Read(Request(agent, worktree, since, opened));
+
+    private static StepsRequest Request(string agent, string? worktree = null, long? since = null, long? opened = null) => new(agent, Session, null, worktree, since, opened);
+
+    private ConversationSteps Steps() => new(() =>
+    [
+        new ClaudeConversations(Path.Combine(_dir, "projects")), new CodexConversations(Path.Combine(_dir, "codex")), new CopilotConversations(Path.Combine(_dir, "copilot")),
+    ]);
+
+    private static string ClaudeSays(string text, string time) =>
+        $$$"""{"type":"assistant","message":{"content":[{"type":"text","text":"{{{text}}}"}]},"timestamp":"2026-12-01T{{{time}}}Z"}""";
 
     private static string ClaudePrompt(string text, string time, string cwd = "/work") =>
         $$$"""{"type":"user","message":{"content":"{{{text}}}"},"timestamp":"2026-12-01T{{{time}}}Z","cwd":"{{{cwd}}}"}""";
@@ -117,6 +120,22 @@ public sealed class ConversationStepsTests : IDisposable
         (string, string)[] both = [("prompt", "go"), ("commit", "Works"), ("stopped", "")];
         Assert.Equal(both, Read(AgentKinds.Codex)!.Select(s => (s.Kind, s.Text)));
         Assert.Equal(both, Read(AgentKinds.Copilot)!.Select(s => (s.Kind, s.Text)));
+    }
+
+    [Fact]
+    public void With_the_talk_each_whole_prompt_has_the_last_words_said_to_it()
+    {
+        Write($"projects/p/{Session}.jsonl",
+            ClaudePrompt(@"[Image #1] first line\nsecond line", "10:00:00"), ClaudeSays("looking", "10:00:10"), ClaudeSays("fixed", "10:01:00"),
+            ClaudePrompt("This session is being continued from a previous conversation that ran out of context.", "10:01:30"),
+            ClaudeCommand("a", "git commit -m Fix", "10:02:00"), ClaudeResult("a", "10:02:01"), ClaudeSays("committed", "10:03:00"),
+            ClaudePrompt("[Request interrupted by user]", "10:04:00"), ClaudePrompt("again", "10:05:00"));
+
+        Assert.Equal(
+            [("prompt", "first line\nsecond line"), ("commit", "Fix"), ("reply", "committed"), ("stopped", ""), ("prompt", "again")],
+            Steps().ReadTalk(Request(AgentKinds.Claude))!.Steps.Select(s => (s.Kind, s.Text)));
+        Assert.Equal(4, Steps().ReadTalk(Request(AgentKinds.Claude))!.Total);
+        Assert.DoesNotContain(Read(AgentKinds.Claude)!, s => s.Kind == ConversationStepKinds.Reply);
     }
 
     [Fact]

@@ -13,7 +13,7 @@ import { shortLine } from './promptlines.js';
 import { shortBranch } from './worktreeplacerules.js';
 import { smallPixelIconOfRows } from './pixelicon.js';
 import { NEWS, isGit, newestFirst, newsByAgent, repeats, lanesOf } from './agenticrules.js';
-import { ATTR, EVENT, isOpen, chevron, foldAttributes, capHtml } from './agenticparts.js';
+import { ATTR, EVENT, isOpen, chevron, foldAttributes, foldHtml } from './agenticparts.js';
 
 /** @typedef {import('./agenticrules.js').News} News */
 /** @typedef {import('./agenticparts.js').Shown} Shown */
@@ -111,7 +111,7 @@ function newsHtml(shown, one, { text = ownWords(shown, one), did = '', before = 
 }
 
 /** What one agent did, newest first, its icons on one line. @param {Shown} shown @param {News[]} news */
-export const agentNewsHtml = (shown, news) => `<div class="ag-lane">${repeats(newestFirst(news)).map(row =>
+const agentNewsHtml = (shown, news) => `<div class="ag-lane">${repeats(newestFirst(news)).map(row =>
   newsHtml(shown, row[0], row.length > 1 ? { text: `${ownWords(shown, row[0])} ${row.length} times` } : {})).join('')}</div>`;
 
 // ---- By agent ----
@@ -203,20 +203,14 @@ export function setTimeLineBy(by) {
   emit(EVENTS.sidebar);
 }
 
-/** The agent whose news alone show, and the way back to everyone's. @param {Shown} shown @param {Tab} kid */
-const onlyHtml = (shown, kid) => `<button class="ag-only" ${ATTR.all} title="Show everyone’s events">${tabBadgeHtml(kid, BADGE_SIZE.tiny)}<span class="name">${escapeHtml(nameOf(shown, { tab: kid.id, profile: kid.profile }))}</span>${ICONS.close}</button>`;
-
-/** @param {Shown} shown */
-export function timeLineHtml(shown) {
-  const { news, only, chat } = shown;
-  if (!news.length) return '';
-  // What an agent was asked is between it and the chat, unless it's the one looked at.
-  const listed = news.filter(one => (only ? one.tab === only : one.tab === chat.id || one.kind !== NEWS.prompt));
-  const open = isOpen(shown, TIME, true), kid = only ? state.tabs.get(only) : null;
-  const head = `<div class="ag-time-head">${capHtml(shown, TIME, 'Time line', `<i>${counted(listed.length, EVENT)}</i>`, true)}${open && !kid ? switchHtml() : ''}</div>`;
-  if (!open) return head;
-  if (kid) return `${head}${onlyHtml(shown, kid)}<div class="ag-line">${agentNewsHtml(shown, listed)}</div>`;
+/** Folded at first. @param {Shown} noted @param {() => News[]} allNews with the prompts and commits, for once it's open */
+export function timeLineHtml(noted, allNews) {
+  const open = isOpen(noted, TIME), news = open ? allNews() : noted.news, shown = { ...noted, news };
+  if (!open) return `<div class="ag-tree">${foldHtml(TIME, open, 'Time line')}</div>`;
+  // What an agent was asked is between it and the chat.
+  const listed = news.filter(one => one.tab === shown.chat.id || one.kind !== NEWS.prompt);
+  const head = `<div class="ag-time-head">${foldHtml(TIME, open, 'Time line', counted(listed.length, EVENT))}${switchHtml()}</div>`;
   const all = isOpen(shown, TIME_ALL), { html, count } = (shownBy() === BY.time ? byTimeHtml : byAgentHtml)(shown, listed, all);
   const more = count > TIME_SHOWN ? `<button class="ag-link" ${foldAttributes(TIME_ALL, all)}>${all ? 'Show fewer' : `Show all ${count}`}</button>` : '';
-  return `${head}<div class="ag-line">${html}</div>${more}`;
+  return `<div class="ag-tree">${head}<div class="ag-line">${html}</div>${more}</div>`;
 }

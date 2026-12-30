@@ -14,6 +14,7 @@ import { workspaceSwatch } from './workspacelist.js';
 import { showsWorkspaceDots } from './workspacelook.js';
 import { addComputer } from './addcomputer.js';
 import { newWorkspaceRow } from './newworkspace.js';
+import { isAgenticView } from './workspaceview.js';
 import { showNewWorkspacePage } from './newworkspacepage.js';
 import { NEW_WORKSPACE } from './newworkspacerules.js';
 import { openNewMenu } from './newmenu.js';
@@ -23,8 +24,9 @@ import { targetOf } from './dom.js';
 /** @typedef {import('./remotepc.js').SliderComputer} SliderComputer */
 /** @typedef {import('./remotepc.js').SliderWorkspace} SliderWorkspace */
 /**
- * What the sidebar draws for this PC's workspaces: the mark after a name, and a workspace's terminals and team runs.
- * @typedef {{ mark: (ws: Workspace) => string, pane: (ws: Workspace) => string }} LocalLook
+ * What the sidebar draws for this PC's workspaces: the mark after a name, a workspace's terminals and team runs, and all
+ * of them as balloons, while the one in front is in Agentic (js/agenticpane.js).
+ * @typedef {{ mark: (ws: Workspace) => string, pane: (ws: Workspace) => string, balloons: () => string }} LocalLook
  */
 
 /** Which way an arrow moves. */
@@ -158,6 +160,12 @@ export function slidersHtml(look) {
     return `<div class="sl-sliders">${top}${draftBarHtml(c, at.ws)}</div>`;
   }
   if (w) lastOpen.set(c.id, w.id);
+  if (w && c.id === THIS_PC && isAgenticView(wsById(w.id))) {
+    // Every workspace is in sight and a click away, so they need no row of arrows, and nothing slides.
+    drawnId = w.id;
+    moving = 0;
+    return `<div class="sl-sliders">${top}</div><div class="sl-pane ag-balloons">${look.balloons()}</div>`;
+  }
   // The mark after this PC's workspace's name is drawn as the list draws it.
   const shown = w && c.id === THIS_PC ? { ...w, mark: look.mark(/** @type {Workspace} */ (wsById(w.id))) } : w;
   const pane = shown ? paneHtml(c, look) : '';

@@ -32,8 +32,11 @@ internal static partial class FromPage
         public static string Type => "conversations:closed";
     }
 
-    /// <summary>What was asked in a closed agent's conversation, and what it committed (answered with conversations:steps).</summary>
-    internal sealed record ConversationStepsRead(string? RequestId = null, StepsRequest? Of = null) : IPageMessage
+    /// <summary>
+    /// What was asked in an agent's conversation, and what it committed (answered with conversations:steps).
+    /// <paramref name="Talk"/>: whole prompts, and the agent's last words to each.
+    /// </summary>
+    internal sealed record ConversationStepsRead(string? RequestId = null, StepsRequest? Of = null, bool Talk = false) : IPageMessage
     {
         public static string Type => "conversations:stepsread";
     }
