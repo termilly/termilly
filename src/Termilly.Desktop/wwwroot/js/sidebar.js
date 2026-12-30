@@ -47,6 +47,7 @@ import { families } from './workerrules.js';
 import { starterOf, startedFamilies } from './focusviewrules.js';
 import { isFocusView, isAgenticView, viewOf, viewsFor, WORKSPACE_VIEW_LABEL } from './workspaceview.js';
 import { agenticHtml, onAgenticClick } from './agenticpane.js';
+import { lightAgent } from './agentictimeline.js';
 import { familyHtml, workerLineHtml, onWorkerFoldClick, WORKER_FOLD_ATTR } from './workerrows.js';
 import { openTaskViewer } from './taskviewer.js';
 import { countCircleHtml, COUNT_KIND } from './countcircles.js';
@@ -525,6 +526,7 @@ function onTabClick(e) {
 for (const rows of [list, flyout]) fullNamesInRows(rows, `.tab-row:is([data-tab], [${TOOL_ROW}], [${GO.tab}], [data-pc-terminal])`, ROW_NAME);
 
 wireOwnGroups(list);
+for (const type of ['pointerover', 'mouseleave', 'focusin', 'focusout']) list.addEventListener(type, lightAgent);
 list.addEventListener('click', e => {
   if (onPullClick(e) || onWindowClick(e) || onToolClick(e) || onSliderClick(e) || onNewWorkspaceDraftClick(e)) return;
   if (targetOf(e).closest('[data-machine]')) {

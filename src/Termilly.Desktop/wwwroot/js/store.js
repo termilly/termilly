@@ -99,9 +99,9 @@ const quickButtons = kinds => kinds.map(kind => ({ kind }));
 
 /**
  * The sidebar: open or closed (and what it shows then), its width, whether This PC is folded in it, and the
- * groups under its list (js/sidebargroups.js), which windows are folded there (js/sidebarwindows.js), and the user's own
+ * groups under its list (js/sidebargroups.js), which windows are folded there (js/sidebarwindows.js), whether Agentic's time line stands by time (js/agentictimeline.js), and the user's own
  * groups with their items (js/owngroups.js).
- * @typedef {{ open: boolean, width?: number, localFolded?: boolean, foldedWindows?: string[], groups?: import('./sidebargrouprules.js').SidebarGroups, own?: import('./owngrouprules.js').OwnGroup[] }} SidebarState
+ * @typedef {{ open: boolean, width?: number, localFolded?: boolean, foldedWindows?: string[], agenticByTime?: boolean, groups?: import('./sidebargrouprules.js').SidebarGroups, own?: import('./owngrouprules.js').OwnGroup[] }} SidebarState
  */
 
 /**

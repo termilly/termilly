@@ -32,7 +32,8 @@ function agent(id, now) {
 }
 const html = () => agenticHtml(ws, (/** @type {any} */ t, /** @type {boolean} */ child, /** @type {any[]} */ folded) => `<row ${t.id}${child ? ' child' : ''} ${folded.length}>`);
 const caps = () => [...html().matchAll(/class="ag-cap" data-ag-fold="(\w+)" aria-expanded="(\w+)"/g)].map(m => `${m[1]} ${m[2]}`);
-const events = (/** @type {string} */ part) => [...part.matchAll(/class="ag-event ([\w ]+)"[^>]*>(?:<i[^>]*><\/i>)?(?:<span class="badge.*?<\/span>)?<span class="name">([^<]*)<\/span>(?:<span class="ag-did">([^<]*))?/g)].map(m => `${m[1]}: ${m[2]}${m[3] ? ` ${m[3]}` : ''}`);
+const events = (/** @type {string} */ part) => [...part.matchAll(/<button class="ag-event ([\w ]+)".*?<\/button>/gs)].map(([row, cls]) =>
+  `${cls}: ${/class="name">([^<]*)/.exec(row)?.[1]}${/class="ag-did">/.test(row) ? ` ${/class="ag-did">([^<]*)/.exec(row)?.[1]}` : ''}`);
 const timeLine = () => events(html().split('class="ag-line"')[1] ?? '');
 /** A click on something with these attributes. @param {Record<string, string>} attrs @param {string} [cls] */
 const click = (attrs, cls = '') => onAgenticClick(/** @type {any} */ ({ target: { closest: (/** @type {string} */ sel) => {
@@ -41,7 +42,7 @@ const click = (attrs, cls = '') => onAgenticClick(/** @type {any} */ ({ target: 
   return Object.keys(attrs).some(name => sel === `[${name}]`) ? el : null;
 } } }), () => {}, '[data-stop]');
 
-beforeEach(() => { state.profiles = /** @type {any} */ ([{ id: 'claude', name: 'Claude', icon: 'claude', startCommand: 'claude' }]); });
+beforeEach(() => { state.sidebar.agenticByTime = true; state.profiles = /** @type {any} */ ([{ id: 'claude', name: 'Claude', icon: 'claude', startCommand: 'claude' }]); });
 
 test('the agents stand in groups by what they do, then the time line', () => {
   open(tab('chat'), tab('a', { openedBy: 'chat' }), tab('b', { openedBy: 'chat' }), tab('c', { openedBy: 'chat' }), tab('d', { openedBy: 'chat' }));
@@ -54,15 +55,54 @@ test('the agents stand in groups by what they do, then the time line', () => {
   assert.match(html(), /^<row chat 0>/);
   const order = [...html().matchAll(/<row (\w) child/g)].map(m => m[1]);
   assert.deepEqual(order, ['b', 'a', 'd', 'c']);
-  assert.deepEqual(timeLine().slice(0, 2).toSorted(), ['ask: b asked you', 'done: c done']);
-  assert.match(timeLine().at(-1) ?? '', /start: 4 agents started/);
+  assert.deepEqual(timeLine().toSorted(), ['ask named: b asked you', 'done named: c done', 'start named: a started', 'start named: d started', 'start: Started', 'start: Started']);
 });
 
-test('a row of several opens to each of them', () => {
-  open(tab('chat'), tab('a', { openedBy: 'chat' }), tab('b', { openedBy: 'chat' }));
-  const key = /class="ag-event start" data-ag-fold="([^"]+)" aria-expanded="false"/.exec(html())?.[1] ?? '';
-  assert.ok(click({ 'data-ag-fold': key, 'aria-expanded': 'false' }));
-  assert.deepEqual(timeLine(), ['start: 2 agents started', 'start in: a', 'start in: b']);
+/** The groups by agent: the name, what a folded one says, and the events in an open one. */
+const groups = () => html().split('class="ag-group"').slice(1).map(part => [/class="name">([^<]*)/.exec(part)?.[1], /class="ag-came \w+">.*?([A-Z][a-z ]+)<\/span>/.exec(part)?.[1] ?? null, ...events(part)]);
+
+test('by agent, each has a group with its name once; the newest are open, the rest say how it went', () => {
+  state.sidebar.agenticByTime = undefined;
+  open(tab('chat'), ...['a', 'b', 'c', 'd'].map(id => tab(id, { openedBy: 'chat' })));
+  ws.news = ['a', 'b', 'c', 'd'].flatMap((id, i) => ['start', 'done', 'closed'].map((kind, k) => ({ kind, at: 1000 * (10 - i) + k, tab: id, chat: 'chat', profile: 'claude' })));
+  const did = ['closed: Closed', 'done: Done', 'start: Started'];
+  assert.deepEqual(groups(), [['a', null, ...did], ['b', null, ...did], ['c', null, ...did], ['d', 'Done']]);
+  assert.ok(click({ 'data-ag-fold': 'by:d', 'aria-expanded': 'false' }));
+  assert.deepEqual(groups()[3], ['d', null, ...did]);
+});
+
+test('the switch shows the time line by time, and by agent again', () => {
+  state.sidebar.agenticByTime = undefined;
+  open(tab('chat'), tab('a', { openedBy: 'chat' }));
+  assert.equal(groups().length, 1);
+  assert.ok(click({ 'data-ag-by': 'time' }));
+  assert.equal(groups().length, 0);
+  assert.deepEqual(timeLine(), ['start named: a started']);
+  assert.match(html(), /data-ag-by="time" class="on" aria-pressed="true"/);
+  click({ 'data-ag-by': 'agent' });
+  assert.equal(groups().length, 1);
+});
+
+test('git’s news has GitHub’s mark, the rest its agent’s icon', () => {
+  open(tab('chat'), tab('a', { openedBy: 'chat' }));
+  ws.news = ['start', 'merged', 'commit'].map((kind, at) => ({ kind, at, tab: 'a', chat: 'chat', profile: 'claude' }));
+  for (const byTime of [true, undefined]) {
+    state.sidebar.agenticByTime = byTime;
+    const marks = [...html().matchAll(/class="ag-event (\w+).*?class="ag-icon"><span class="([\w-]+)/gs)].map(m => `${m[1]} ${m[2]}`);
+    assert.deepEqual(marks, ['commit ag-git', 'merged ag-git', 'start badge']);
+  }
+});
+
+test('what an agent did keeps its icon once the agent has exited', () => {
+  open(tab('chat', { sentPrompts: [{ id: 'a', prompt: 'Look', at: 1, agent: 'codex', name: 'a', branch: '' }] }), tab('a', { openedBy: 'chat', profile: 'pwsh' }));
+  assert.match(html().split('class="ag-line"')[1], /class="ag-event start.*?data-icon="codex"/s);
+});
+
+test('one that goes only by its agent’s name is called by its prompt, else by its branch', () => {
+  const only = { openedBy: 'chat', name: 'Claude' };
+  open(tab('chat', { sentPrompts: [{ id: 'a', prompt: 'Fix the scrollbar', at: 1, agent: 'claude', name: 'Claude', branch: '' }] }),
+    tab('a', only), tab('b', { ...only, worktree: { repo: '/r', path: '/b', branch: 'agent/wider-menu' } }), tab('c', only));
+  assert.deepEqual(timeLine().toSorted(), ['start named: Claude started', 'start named: Fix the scrollbar started', 'start named: Wider menu started']);
 });
 
 test('a click on an agent shows what it did, and only that in the time line; again puts it back', () => {
@@ -74,7 +114,7 @@ test('a click on an agent shows what it did, and only that in the time line; aga
   assert.match(html(), /ag-kid open" data-ag-kid="e"/);
   assert.deepEqual(timeLine(), ['error: Failed', 'start: Started']);
   click({ 'data-ag-kid': 'e' }, '.tab-row');
-  assert.deepEqual(timeLine(), ['error: e failed', 'start: 2 agents started']);
+  assert.deepEqual(timeLine().toSorted(), ['error named: e failed', 'start named: f started', 'start: Started']);
 });
 
 test('a row’s own buttons stay the list’s', () => {
@@ -87,10 +127,10 @@ test('a row’s own buttons stay the list’s', () => {
 test('with more chats, the one in front shows its agents and only their news', () => {
   open(tab('chat'), tab('a', { openedBy: 'chat' }), tab('two'), tab('b', { openedBy: 'two' }));
   assert.match(html(), /<row chat 0>.*<row a child.*<row two 1>/s);
-  assert.deepEqual(timeLine(), ['start: a started']);
+  assert.deepEqual(timeLine(), ['start named: a started']);
   ws.focusId = 'b';
   assert.match(html(), /<row chat 1><row two 0>/);
-  assert.deepEqual(timeLine(), ['start: b started']);
+  assert.deepEqual(timeLine(), ['start named: b started']);
 });
 
 test('one closed since stays in its chat’s time line, and leads nowhere without a conversation', () => {
@@ -99,8 +139,8 @@ test('one closed since stays in its chat’s time line, and leads nowhere withou
   state.tabs.delete('a');
   ws.root = row(['chat', 'two']);
   emit(EVENTS.tabClosed, closed);
-  assert.deepEqual(timeLine(), ['closed: Claude closed', 'start: Claude started']);
-  assert.match(html(), /class="ag-event closed"[^>]* disabled/);
+  assert.deepEqual(timeLine(), ['closed named: Claude closed', 'start: Started']);
+  assert.match(html(), /class="ag-event closed named"[^>]* disabled/);
   ws.focusId = 'two';
   assert.deepEqual(timeLine(), []);
 });
@@ -148,10 +188,10 @@ test('a finish held back for background work is news once that ends', () => {
   const a = state.tabs.get('a');
   a.agent = { ...a.agent, state: 'done', heldDone: true };
   emit(EVENTS.tab, a);
-  assert.deepEqual(timeLine(), ['start: a started']);
+  assert.deepEqual(timeLine(), ['start named: a started']);
   a.agent.heldDone = false;
   emit(EVENTS.agent, a);
-  assert.deepEqual(timeLine().toSorted(), ['done: a done', 'start: a started']);
+  assert.deepEqual(timeLine().toSorted(), ['done named: a done', 'start: Started']);
 });
 
 test('a reopened agent has what it did before, and doesn’t start again', () => {
@@ -160,7 +200,7 @@ test('a reopened agent has what it did before, and doesn’t start again', () =>
   open(tab('chat'), tab('a2', { startedAt: 9000, wasTerminals: ['a'], startedFrom: { parent: 'chat', name: 'chat', branch: '', at: 1000, knows: 'prompt' } }));
   assert.equal(ws.news, undefined);
   ws.news = news;
-  assert.deepEqual(timeLine(), ['start: a2 started']);
+  assert.deepEqual(timeLine(), ['start named: a2 started']);
 });
 
 test('one moved to another workspace has what it did in the first', () => {

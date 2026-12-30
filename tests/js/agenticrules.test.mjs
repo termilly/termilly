@@ -3,7 +3,7 @@
 // Run with: node --test tests/js/agenticrules.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { NEWS, MOST_NEWS, STANDS, newsBetween, withNews, standsIn, newsRows, rowKey, howMany } from '../../src/Termilly.Desktop/wwwroot/js/agenticrules.js';
+import { NEWS, MOST_NEWS, STANDS, newsBetween, withNews, standsIn, isGit, newsByAgent, repeats, lanesOf } from '../../src/Termilly.Desktop/wwwroot/js/agenticrules.js';
 
 const MINUTE = 60_000;
 /** @param {string} tab @param {string} kind @param {number} minute */
@@ -38,18 +38,27 @@ test('what needs the user comes before what works, and a finished one is done', 
   assert.equal(standsIn({ ...t, busy: true, needs: true }), STANDS.needs);
 });
 
-test('the same news from several agents close together is one row, newest first', () => {
-  const rows = newsRows([news('chat', NEWS.prompt, 0), news('a', NEWS.start, 1), news('b', NEWS.start, 2), news('chat', NEWS.done, 2), news('c', NEWS.start, 3), news('a', NEWS.done, 20)], 'chat');
-  assert.deepEqual(rows.map(row => row.map(n => `${n.tab} ${n.kind}`)), [['a done'], ['c start', 'b start', 'a start'], ['chat done'], ['chat prompt']]);
-  assert.equal(howMany(rows[1]), 3);
+test('git’s news are the commits and merges', () => {
+  assert.deepEqual(Object.values(NEWS).filter(isGit).toSorted(), [NEWS.commit, NEWS.merged]);
 });
 
-test('far apart, or of the chat itself, they stand alone', () => {
-  assert.equal(newsRows([news('a', NEWS.done, 0), news('b', NEWS.done, 9)], 'chat').length, 2);
-  assert.equal(newsRows([news('chat', NEWS.commit, 0), news('chat', NEWS.commit, 1), news('a', NEWS.commit, 1)], 'chat').length, 3);
+test('an agent’s news are one group, where its newest is; the chat’s stand alone', () => {
+  const rows = newsByAgent([news('a', NEWS.start, 1), news('chat', NEWS.prompt, 2), news('b', NEWS.start, 3), news('a', NEWS.done, 4), news('chat', NEWS.done, 5)], 'chat');
+  assert.deepEqual(rows.map(row => row.map(n => `${n.tab} ${n.kind}`)), [['chat done'], ['a done', 'a start'], ['b start'], ['chat prompt']]);
 });
 
-test('a row that grows keeps its key', () => {
-  const two = [news('a', NEWS.start, 1), news('b', NEWS.start, 2)];
-  assert.equal(rowKey(newsRows(two, 'chat')[0]), rowKey(newsRows([...two, news('c', NEWS.start, 3)], 'chat')[0]));
+test('the same several times in a row is one, unless each says something else', () => {
+  const list = [news('a', NEWS.done, 5), news('a', NEWS.done, 4), news('a', NEWS.ask, 3), news('a', NEWS.done, 2), { ...news('a', NEWS.commit, 1), text: 'one' }, { ...news('a', NEWS.commit, 0), text: 'two' }];
+  assert.deepEqual(repeats(list).map(row => row.length), [2, 1, 1, 1, 1]);
+});
+
+test('agents at the same time have a line each, and a line is used again', () => {
+  const rows = [news('c', NEWS.start, 9), news('b', NEWS.done, 8), news('a', NEWS.done, 7), news('chat', NEWS.prompt, 6), news('b', NEWS.start, 5), news('a', NEWS.start, 4), news('d', NEWS.done, 3)];
+  const lanes = lanesOf(rows, 'chat', 5);
+  assert.deepEqual([...lanes].map(([tab, l]) => [tab, l.lane, l.from, l.to]), [['c', 0, 0, 0], ['b', 0, 1, 4], ['a', 1, 2, 5], ['d', 0, 6, 6]]);
+});
+
+test('an agent more than there are lines for has none', () => {
+  const rows = [news('a', NEWS.done, 9), news('b', NEWS.done, 8), news('b', NEWS.start, 1), news('a', NEWS.start, 0)];
+  assert.deepEqual([...lanesOf(rows, 'chat', 1).values()].map(l => l.lane), [0, null]);
 });
