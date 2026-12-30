@@ -453,6 +453,8 @@ interface Tab {
   agentSeen?: boolean;
   /** How much of its agent the Chat view shows instead of the terminal, true being Tools from before Custom took its place (js/agentview.js); kept across restarts. */
   compactView?: boolean | 'minimal' | 'messages' | 'detailed' | 'custom';
+  /** What stands beside its chat in Focus, once the user put something there (js/focussidelayout.js); kept across restarts. */
+  chatSides?: ChatSides;
   /** It shows the time each line arrived, left of its output (js/lineinfo.js); kept across restarts. */
   lineTimes?: boolean;
   /** It shows each line's number, left of its output (js/lineinfo.js); kept across restarts. */

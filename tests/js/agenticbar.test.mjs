@@ -21,7 +21,7 @@ const { toggleSidebar } = await import(`${js}sidebarform.js`);
 const { addEntries, lookEntries, smallEntries, spacesEntries } = await import(`${js}agenticbarmenu.js`);
 const { chatSides, setChatSides } = await import(`${js}focussidelayout.js`);
 const { SIDE_ITEM, FORM, sideOf, formOf, withForm } = await import(`${js}focussiderules.js`);
-const { setWorkspaceView } = await import(`${js}panes.js`);
+const { setWorkspaceView, setFront } = await import(`${js}panes.js`);
 const { WORKSPACE_VIEW } = await import(`${js}workspaceview.js`);
 const { shelfHtml, floatHtml, spacesHtml, spacesAt, peekWidth } = await import(`${js}agenticbarhtml.js`);
 const { itemHtml } = await import(`${js}focussideitems.js`);
@@ -168,6 +168,7 @@ test('in Agentic a chat has the small bars, and the sidebar is away until the us
 });
 
 test('Focus and Tiles have the sidebar and no bars, whatever is saved for Agentic', () => {
+  /** @type {any} */ (state.tabs.get('lead')).chatSides = sides([activity], []);
   setAgenticBar({ items: [activity], place: PLACE.left, shut: false });
   for (const view of [WORKSPACE_VIEW.focus, WORKSPACE_VIEW.tiles]) {
     made.length = 0;
@@ -337,6 +338,24 @@ test('Activity kept open beside the chat still list the idle ones, and an item w
   assert.equal(formOf(keptOpen({ ...sides([activity], []), forms: { [timeline]: FORM.marks } }, activity), timeline), FORM.marks, 'how the prompts show there is the user’s');
   const keep = row(smallEntries(plan, true, false), 'Keep it open beside the chat');
   assert.deepEqual([keep.disabled, keep.title], [true, 'Nothing now']);
+});
+
+test('Git over the chat leaves the sidebar away; To do, a page over it and Git in Focus have the sidebar as before', () => {
+  const over = (/** @type {string} */ kind) => { Object.assign(ws, { tools: [{ kind }], toolFront: kind }); emit(EVENTS.layerShown); };
+  show(WORKSPACE_VIEW.agentic);
+  over('git');
+  assert.ok(isSidebarAway());
+  setFront({ focus() {}, leave() {} });
+  emit(EVENTS.settingsPage);
+  assert.ok(!isSidebarAway());
+  setFront(null);
+  emit(EVENTS.settingsPage);
+  assert.ok(isSidebarAway());
+  over('todo');
+  assert.ok(!isSidebarAway());
+  over('git');
+  show(WORKSPACE_VIEW.focus);
+  assert.ok(!isSidebarAway());
 });
 
 test('a chat covered or gone brings the sidebar back', () => {

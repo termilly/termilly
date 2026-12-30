@@ -7,7 +7,8 @@
 import { state, on, activeWs, tabsOf, wsById, EVENTS } from './store.js';
 import { patchHtml } from './patchdom.js';
 import { find, targetOf } from './dom.js';
-import { isCovered } from './panes.js';
+import { isCovered, isPageInFront } from './panes.js';
+import { TOOL, frontTool } from './workspacetoolrules.js';
 import { focusRoom } from './focuslayer.js';
 import { isAgenticView } from './workspaceview.js';
 import { openPopover, closePopover, isOpen, placeAgain, SIDE } from './popups.js';
@@ -243,8 +244,8 @@ export function agenticSideHtml(ws, side, under) {
   return isAgenticView(ws) && bar.place === side && bar.under === under ? spacesAt(bar, ws, side) : '';
 }
 
-/** The sides a workspace's chat has: in Agentic without the small bars' items. @param {Workspace | null | undefined} ws */
-export const sidesIn = ws => (isAgenticView(ws) ? besideBars(agenticBar(), chatSides()) : chatSides());
+/** The sides a workspace's chat has: in Agentic without the small bars' items, in Focus its terminal's own. @param {Workspace | null | undefined} ws @param {Tab} [tab] */
+export const sidesIn = (ws, tab) => (isAgenticView(ws) ? besideBars(agenticBar(), chatSides()) : chatSides(tab));
 
 /** Whether an item is a small bar, or part of one, in the workspace on screen, to draw it as it changes. @param {string} id */
 export const isSmallBar = id => !!shown && isPartOn(chatSides(), id) && smallBars(agenticBar(), chatSides(), shown.room).includes(itemOf(id));
@@ -286,12 +287,14 @@ export function drawAgenticBar(at) {
 /** Whether the workspace on screen shows a chat with the bars round it. @param {string} onPage the class of one that shows a chat */
 export function followAgentic(onPage) {
   const ws = activeWs(), el = ws && isAgenticView(ws) && tabsOf(ws).length ? focusRoom(ws)?.el : null;
-  const bars = !!el?.classList.contains(onPage) && !isCovered();
+  const chat = !!el?.classList.contains(onPage), bars = chat && !isCovered();
+  // Git over the chat has the page as the chat had it: the sidebar doesn't come back for it.
+  const git = chat && !isPageInFront() && frontTool(ws)?.kind === TOOL.git;
   if (!bars) {
     closePeek();
     shown = null;
   }
-  followSidebar(bars);
+  followSidebar(bars || git);
 }
 
 let frame = 0;
