@@ -44,8 +44,8 @@ internal sealed class ClaudeAgentsPoller : IDisposable
     private readonly Action<string, string, string?, string> _changed;
     private readonly string _claude;
     private readonly Timer _timer;
-    /// <summary>Terminals whose claude reports through hooks: terminal id → its session.</summary>
-    private readonly Dictionary<string, string> _hooked = new();
+    /// <summary>Terminals whose claude reports through hooks.</summary>
+    private readonly HashSet<string> _hooked = [];
     /// <summary>What was last reported for a terminal: its session and state.</summary>
     private readonly Dictionary<string, (string Session, string State)> _reported = new();
     private readonly Lock _lock = new();
@@ -80,7 +80,7 @@ internal sealed class ClaudeAgentsPoller : IDisposable
     }
 
     /// <summary>A hook reported from this terminal: its claude needs no polling.</summary>
-    public void Hooked(string terminal, string? session, bool ended)
+    public void Hooked(string terminal, bool ended)
     {
         lock (_lock)
         {
@@ -90,7 +90,7 @@ internal sealed class ClaudeAgentsPoller : IDisposable
             }
             else
             {
-                _hooked[terminal] = session ?? "";
+                _hooked.Add(terminal);
             }
         }
     }
@@ -99,7 +99,7 @@ internal sealed class ClaudeAgentsPoller : IDisposable
     {
         lock (_lock)
         {
-            return _hooked.ContainsKey(terminal);
+            return _hooked.Contains(terminal);
         }
     }
 
@@ -114,11 +114,7 @@ internal sealed class ClaudeAgentsPoller : IDisposable
         try
         {
             var roots = _roots();
-            var withClaude = TerminalsWithClaude(roots);
-            var hookedSessions = LeaveOutHooked(withClaude);
-            var agents = withClaude.Count > 0 ? ListAgents() : [];
-            var seen = Report(Match(withClaude, agents.Where(a => !hookedSessions.Contains(a.SessionId))));
-            ReportGone(seen, roots);
+            Look(TerminalsWithClaude(roots), roots);
         }
         catch (Exception e) when (e is Win32Exception or InvalidOperationException or IOException or JsonException)
         {
@@ -128,6 +124,16 @@ internal sealed class ClaudeAgentsPoller : IDisposable
         {
             Volatile.Write(ref _ticking, 0);
         }
+    }
+
+    /// <summary>One look at the terminals that have a claude: asks about those no hook has reported from, and reports what changed.</summary>
+    internal void Look(Dictionary<string, HashSet<int>> withClaude, IReadOnlyDictionary<string, int> roots)
+    {
+        LeaveOutHooked(withClaude);
+        var agents = withClaude.Count > 0 ? ListAgents() : [];
+        // By process, never by session: the same session can be open in two terminals, and one of them hooked.
+        var seen = Report(Match(withClaude, agents));
+        ReportGone(seen, roots);
     }
 
     /// <summary>The terminals with a claude among their processes, and those processes.</summary>
@@ -143,22 +149,21 @@ internal sealed class ClaudeAgentsPoller : IDisposable
     }
 
     /// <summary>
-    /// Takes the terminals whose Claude Code reports through hooks out of <paramref name="withClaude"/>; returns the
-    /// sessions those hooks belong to. A claude that ended without saying so (killed) stops counting as hooked.
+    /// Takes the terminals whose Claude Code reports through hooks out of <paramref name="withClaude"/>.
+    /// A claude that ended without saying so (killed) stops counting as hooked.
     /// </summary>
-    private HashSet<string> LeaveOutHooked(Dictionary<string, HashSet<int>> withClaude)
+    private void LeaveOutHooked(Dictionary<string, HashSet<int>> withClaude)
     {
         lock (_lock)
         {
-            foreach (var gone in _hooked.Keys.Where(t => !withClaude.ContainsKey(t)).ToList())
+            foreach (var gone in _hooked.Where(t => !withClaude.ContainsKey(t)).ToList())
             {
                 _hooked.Remove(gone);
             }
-            foreach (var terminal in _hooked.Keys)
+            foreach (var terminal in _hooked)
             {
                 withClaude.Remove(terminal);
             }
-            return _hooked.Values.ToHashSet();
         }
     }
 
