@@ -10,8 +10,8 @@
 :is(.modal-layer, .detached-window) > .git-win .gw-branch { flex: 0 999 auto; box-sizing: border-box; min-width: 60px; height: 28px; padding: 0 10px; border: 0; border-radius: var(--bar-radius); background: var(--chip); color: var(--text); font-size: var(--title-size); }
 :is(.modal-layer, .detached-window) > .git-win .gw-branch:empty { display: none; }
 :is(.modal-layer, .detached-window) > .git-win .gw-branch-name { text-overflow: ellipsis; }
-/* The row under a page's tabs, and what only it says of the worktree shown (js/gitworktrees.js branchHtml). */
-:is(.modal-layer, .detached-window) > .git-win :is(.gw-place, .gw-place-only) { display: none; }
+/* What only a workspace's page says of the worktree shown (js/gitworktrees.js branchHtml). */
+:is(.modal-layer, .detached-window) > .git-win .gw-place-only { display: none; }
 :is(.modal-layer, .detached-window) > .git-win > .set-head > .gw-actions > .btn.small { height: 28px; padding: 0 10px; border-radius: var(--bar-radius); font-size: var(--title-size); }
 :is(.modal-layer, .detached-window) > .git-win > .gw-merge-bar { margin: 4px 16px 4px; }
 :is(.modal-layer, .detached-window) > .git-win :is(.gh-post, .gh-checks) { background: var(--page-box); }
