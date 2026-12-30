@@ -10,7 +10,7 @@ const js = '../../src/Termilly.Desktop/wwwroot/js/';
 // Where a window of its own is put.
 Object.assign(globalThis, { screenX: 0, screenY: 0, innerWidth: 1, innerHeight: 1 });
 Object.assign(globalThis.window, { open: () => null });
-const { state } = await import(`${js}store.js`);
+const { state, emit, EVENTS } = await import(`${js}store.js`);
 const { receiveFromHost } = await import(`${js}host.js`);
 const { PAGE } = await import(`${js}protocol.js`);
 await import(`${js}gitwindow.js`);
@@ -188,4 +188,26 @@ test('a commit asked for before the branch\'s changes, answered after them, does
   receiveFromHost({ type: 'gitview:reply', requestId: one.requestId, data: detail('one') });
   await first.catch(() => {});
   assert.deepEqual([gw.currentCommit.subject, gw.currentCommit.since], ['all', 'a1']);
+});
+
+// ---- A branch named in a chat (js/compactlinks.js) ----
+
+test('Git asked for a branch shows that branch, not the first; one deleted here shows origin’s, one gone the first', async () => {
+  const branches = ['refs/heads/feature/a', 'refs/heads/main', 'refs/remotes/origin/fix/b'].map((ref, i) => ({ ref, name: ref, current: !i, remote: i === 2, short: 'a1', date: '', subject: '' }));
+  const status = { root: REPO, name: 'app', branch: 'feature/a', staged: [], unstaged: [], untracked: [], conflicted: [] };
+  /** @type {Record<string, any>} */
+  const answers = { [PAGE.gitviewStatus]: status, [PAGE.gitviewBranches]: branches, [PAGE.gitviewLog]: [] };
+  for (const [asked, shown] of [['refs/remotes/origin/fix/b', 'refs/remotes/origin/fix/b'], ['refs/heads/fix/b', 'refs/remotes/origin/fix/b'], ['refs/heads/gone', 'refs/heads/feature/a']]) {
+    sentToHost.length = 0;
+    emit(EVENTS.openGit, { folder: REPO, show: 'branches', branch: asked });
+    const logs = [];
+    for (let i = 0; i < 20; i++) {
+      for (const m of sentToHost.splice(0)) {
+        if (m.type === PAGE.gitviewLog) logs.push(m.ref);
+        if (m.requestId) receiveFromHost({ type: 'gitview:reply', requestId: m.requestId, ...(answers[m.type] ? { data: answers[m.type] } : { error: 'Not here' }) });
+      }
+      await new Promise(resolve => setImmediate(resolve));
+    }
+    assert.deepEqual(logs, [shown]);
+  }
 });

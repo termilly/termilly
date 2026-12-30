@@ -56,7 +56,7 @@ const iconButton = (what, title, icon, more = '') => `<button class="cv-code-btn
  * Puts links into a line's HTML by where their words are in its text. The colours around a link's ends are closed and
  * opened again, so each tag ends inside the one it began in.
  * @param {string} html text and spans, as highlightLines makes them
- * @param {{ start: number, end: number, open: string }[]} links in order, none over another
+ * @param {{ start: number, end: number, open: string, tail?: string }[]} links in order, none over another; tail: HTML at a link's end
  */
 export function withLinks(html, links) {
   if (!links.length) return html;
@@ -78,7 +78,7 @@ export function withLinks(html, links) {
     out += piece;
     at += piece.startsWith('&') ? 1 : piece.length;
     if (inside && links[next].end <= at) {
-      out += `${close()}</span>${open.join('')}`;
+      out += `${close()}${links[next].tail ?? ''}</span>${open.join('')}`;
       inside = false;
       next++;
     }

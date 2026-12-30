@@ -4,7 +4,7 @@
 // Run with: node --test tests/js/chatfilelinks.test.mjs
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import './domstub.mjs';
+import { menuLabels, clickMenuRow, closeMenus } from './domstub.mjs';
 
 /** @type {any[]} */
 let sent = [];
@@ -68,10 +68,10 @@ async function click(html, ctrlKey = false) {
   const span = /<span class="cv-link"([^>]*)>/.exec(html)?.[1] ?? '';
   const link = {
     dataset: { link: /data-link="([^"]*)"/.exec(span)?.[1] }, ownerDocument: { getSelection: () => null },
-    hasAttribute: (/** @type {string} */ name) => new RegExp(`(^|\\s)${name}(\\s|=|$)`).test(span), getAttribute: () => null,
+    hasAttribute: (/** @type {string} */ name) => new RegExp(`(^|\\s)${name}(\\s|=|$)`).test(span), getAttribute: (/** @type {string} */ name) => (name.startsWith('data-branch') ? new RegExp(`${name}="([^"]*)"`).exec(span)?.[1] ?? null : null),
   };
   sent = [];
-  clickLink(tab, /** @type {any} */ ({ ctrlKey, target: { closest: () => link } }));
+  clickLink(tab, /** @type {any} */ ({ ctrlKey, target: { closest: (/** @type {string} */ selector) => (selector === '.cv-link' ? link : null) } }));
   await settled();
 }
 
@@ -139,16 +139,18 @@ test('a file’s name written as code opens wherever the file is, and its toolti
   assert.equal(await drawn('On `feature/a` and `v1.2.3`, `none.md`'), 'On <code>feature/a</code> and <code>v1.2.3</code>, <code>none.md</code>');
 });
 
-test('an issue or branch named in the chat opens on GitHub, a branch only here in the Git window', async () => {
+test('an issue named in the chat opens on GitHub, a branch in the Git window, pushed or not', async () => {
   /** @type {any[]} */
   const git = [];
   on(EVENTS.openGit, (/** @type {any} */ asked) => git.push(asked));
   await click(await drawn('Fixes #12'));
   assert.deepEqual(sent.map(m => m.url), ['https://github.com/a/shop/issues/12']);
   await click(await drawn('On `work/there`'));
-  assert.deepEqual(sent.map(m => m.url), ['https://github.com/a/shop/tree/work/there']);
+  assert.deepEqual(sent, []);
   await click(await drawn('On `work/here`'));
-  assert.deepEqual([sent, git], [[], [{ folder: 'D:\\shop', show: 'branches' }]]);
+  assert.deepEqual(sent, []);
+  const asked = { folder: 'D:\\shop', show: 'branches' };
+  assert.deepEqual(git, [{ ...asked, branch: 'refs/remotes/origin/work/there' }, { ...asked, branch: 'refs/heads/work/here' }]);
 });
 
 test('mentions don’t need the setting for paths, and a real path stays a path', async () => {
@@ -157,12 +159,36 @@ test('mentions don’t need the setting for paths, and a real path stays a path'
   assert.match(await drawn('docs/plan.md for #12'), /^docs\/plan\.md for <span/);
 });
 
-test('a branch pushed since it was drawn opens on GitHub', async t => {
+test('the arrow on a branch asks: the Git window or GitHub, once it’s pushed', async t => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 60_000 });
-  const html = await drawn('Now `work/here`');
-  assert.match(html, /data-branch/);
-  t.mock.timers.tick(60_000);
+  let ref = 'refs/remotes/origin/work/there';
+  /** @type {any[]} */
+  const git = [];
+  on(EVENTS.openGit, (/** @type {any} */ asked) => git.push(asked));
+  const doc = globalThis.document, arrow = doc.createElement('span');
+  const link = { dataset: { link: 'work/there' }, ownerDocument: { getSelection: () => null }, getAttribute: (/** @type {string} */ name) => (name === 'data-branch' ? ref : null), hasAttribute: () => false };
+  const target = { closest: (/** @type {string} */ selector) => (selector === '.cv-link' ? link : arrow) };
+  sent = [];
+  const open = async () => {
+    closeMenus();
+    clickLink(tab, /** @type {any} */ ({ target }));
+    await settled();
+    sent = [];
+  };
+  await open();
+  assert.deepEqual(menuLabels(), ['Open in the Git window', 'Open on GitHub']);
+  clickMenuRow('Open on GitHub');
+  assert.deepEqual([git, sent.map(m => m.url)], [[], ['https://github.com/a/shop/tree/work/there']]);
+  ref = 'refs/heads/work/here';
+  await open();
+  clickMenuRow('Open on GitHub');
+  assert.deepEqual(sent, [], 'not pushed');
   GIT.pushed.push('work/here');
-  await click(html);
-  assert.deepEqual(sent.filter(m => m.url).map(m => m.url), ['https://github.com/a/shop/tree/work/here']);
+  t.mock.timers.tick(60_000);
+  await open();
+  clickMenuRow('Open on GitHub');
+  assert.deepEqual(sent.map(m => m.url), ['https://github.com/a/shop/tree/work/here']);
+  await open();
+  clickMenuRow('Open in the Git window');
+  assert.deepEqual([git, sent], [[{ folder: 'D:\\shop', show: 'branches', branch: 'refs/heads/work/here' }], []]);
 });

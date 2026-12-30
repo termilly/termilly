@@ -138,18 +138,18 @@ function forgetShown() {
  * Opens the window on the repository a folder is in; with `remote` (an SSH terminal's id), on the server that
  * terminal is connected to, where git runs over ssh. With `agent` (a terminal), its Agent changes are a tab too, and
  * the whole window without a folder or a repository; `path` is the changed file to show first; `commit` opens
- * History at that commit (or everything since another one); `pull` is the pull request to show; `own`: its window, also
+ * History at that commit (or everything since another one); `pull` is the pull request to show, `branch` (a ref) the branch; `own`: its window, also
  * where the workspace in front has that repository on a page.
  * @param {string | null | undefined} forFolder
- * @param {{ show?: string, remote?: string | null, agent?: Tab | null, path?: string | null, commit?: ShownChange | null, pull?: { number: number, state: string } | null, own?: boolean }} [options]
+ * @param {{ show?: string, remote?: string | null, agent?: Tab | null, path?: string | null, commit?: ShownChange | null, pull?: { number: number, state: string } | null, branch?: string | null, own?: boolean }} [options]
  */
-export async function openGitWindow(forFolder, { show = GIT_TAB.changes, remote = null, agent: forAgent = null, path = null, commit = null, pull = null, own = false } = {}) {
+export async function openGitWindow(forFolder, { show = GIT_TAB.changes, remote = null, agent: forAgent = null, path = null, commit = null, pull = null, branch = null, own = false } = {}) {
   if (!forFolder && !forAgent) return;
   closeAll();
   // The repository of the workspace in front, where that shows it: there, on what was asked for. What an agent changed is the window's.
   const here = !own && !!forFolder && !remote && show !== GIT_TAB.agent && showHere(TOOL.git, (ws, tool) => sameRepository(folderOf(ws, tool), forFolder));
   if (!here) takeOut(TOOL.git);
-  await load(forFolder, { show, remote, agent: here ? null : forAgent, path, commit, pull });
+  await load(forFolder, { show, remote, agent: here ? null : forAgent, path, commit, pull, branch });
 }
 
 /** The keyboard to the list; on a workspace's page only while the user is in it, not in a terminal beside or before it. */
@@ -167,7 +167,7 @@ const sameRepository = (a, b) => !!a && samePath(rootOf(a), rootOf(b));
  * @param {string | null | undefined} forFolder
  * @param {NonNullable<Parameters<typeof openGitWindow>[1]>} options
  */
-async function load(forFolder, { show = GIT_TAB.changes, remote = null, agent: forAgent = null, path = null, commit = null, pull = null }) {
+async function load(forFolder, { show = GIT_TAB.changes, remote = null, agent: forAgent = null, path = null, commit = null, pull = null, branch = null }) {
   if (gw.server !== (remote || null)) gw.worktrees = []; // another machine's: its folders may be named the same
   gw.folder = forFolder ?? null;
   gw.server = remote || null;
@@ -176,6 +176,7 @@ async function load(forFolder, { show = GIT_TAB.changes, remote = null, agent: f
   agent.selected = path;
   forgetShown();
   if (commit) gw.selection = { kind: ITEM.commit, hash: commit.hash }; // or History opens its newest first
+  if (branch) gw.selection = { kind: ITEM.branch, ref: branch, direct: true };
   if (pull) {
     showListOf(pull);
     gw.selection = { kind: PULL_ITEM.pull, number: pull.number, direct: true };
@@ -358,8 +359,8 @@ function openGitPage(folder, tab, { show, commit }) {
 }
 
 // pageOf: the terminal whose workspace gets it as a page, where it can have one; own: in its window, page or not.
-on(EVENTS.openGit, ({ folder: f, show, remote, agent: forAgent, commit, pull, pageOf, own } = {}) => {
-  if (!pageOf || !openGitPage(f, pageOf, { show, commit })) void openGitWindow(f, { show, remote, agent: forAgent, commit, pull, own });
+on(EVENTS.openGit, ({ folder: f, show, remote, agent: forAgent, commit, pull, branch, pageOf, own } = {}) => {
+  if (!pageOf || !openGitPage(f, pageOf, { show, commit })) void openGitWindow(f, { show, remote, agent: forAgent, commit, pull, branch, own });
 });
 
 /**
