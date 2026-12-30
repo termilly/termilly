@@ -186,7 +186,23 @@ test('Agents lists what an agent started under it, as its workspace does, by wor
   withLeaves(['copy', 'dev', 'deep']);
   assert.deepEqual(nestedAgents(), ['asks / acme-api', '> copy', '> deep', 'works / acme-api'], 'through a shell between them too');
   assert.deepEqual(nestedAgents([GROUP.agents]), ['asks', '> copy', '> deep', 'works']);
-  assert.match(groupsHtml(), /<span>Agents<\/span><i>4<\/i>/, 'the heading counts them all');
+  assert.match(groupsHtml(), /<span>Agents<\/span><i class="works">4<\/i>/, 'the heading counts them all');
+});
+
+test('the number of Agents is marked while one of them works, here or on a paired computer, folded too; no other group\'s is', () => {
+  const heading = (/** @type {string[]} */ folded = []) => {
+    state.sidebar.groups = { shown: [GROUP.working, GROUP.agents], folded, hideEmpty: true, order: [] };
+    return groupsHtml();
+  };
+  assert.match(heading(), /<span>Agents<\/span><i class="works">2<\/i>/);
+  assert.match(heading([GROUP.agents]), /<span>Agents<\/span><i class="works">2<\/i>/);
+  assert.match(heading(), /<span>Working<\/span><i>1<\/i>/);
+  agent('works', AGENT_STATE.done);
+  assert.match(heading(), /<span>Agents<\/span><i>2<\/i>/, 'one that asks or is done does not work');
+  laptop([{ id: 'p0', ws: 'l1', title: 'make', activity: 'spin', icon: 'bash' }]);
+  assert.match(heading(), /<span>Agents<\/span><i>2<\/i>/, 'a shell is no agent');
+  laptop([{ id: 'p0', ws: 'l1', title: 'build', activity: 'percent', icon: 'codex' }]);
+  assert.match(heading(), /<span>Agents<\/span><i class="works">3<\/i>/);
 });
 
 test('an agent whose starter is in another workspace, or is a shell, stands on its own in Agents', () => {

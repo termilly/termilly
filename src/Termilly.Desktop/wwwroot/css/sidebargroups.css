@@ -18,6 +18,8 @@ body[data-panels="joined"]:not([data-layout="minimal"]) .side-list > .sg-group {
 :is(.ws-item, .rail-tile).drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
 .side-list > .sg-group.drop-after::after { content: ""; display: block; margin-top: calc(-1 * var(--hairline)); border-top: var(--hairline) solid var(--accent); }
 .sg-head i { margin-left: auto; color: var(--faint); font-style: normal; font-variant-numeric: tabular-nums; }
+/* An agent works: seen with the group folded too. */
+.sg-head i.works { color: var(--accent); }
 .tab-row.sg-row { padding-left: 25px; }
 /* What an agent started, under it in Agents: its icon starts under the first letter of its name, as in a workspace. */
 .tab-row.sg-row.worker-row { padding-left: 50px; }
