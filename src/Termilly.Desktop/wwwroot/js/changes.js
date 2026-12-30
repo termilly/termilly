@@ -59,11 +59,11 @@ export const resolvePath = (tab, text) =>
 
 /**
  * Where a path leads from a place that may not be a terminal (a schedule's report: its folder, no terminal id).
- * @param {{ id: string, cwd: string | null, wsCwd: string | null, remote: boolean }} place
+ * @param {{ id: string, cwd: string | null, wsCwd: string | null, remote: boolean, byName?: boolean }} place byName: a file that isn't at that path is looked for by its name
  * @param {string} text
  */
 export function resolveIn(place, text) {
-  const key = `${place.id}\n${place.cwd}\n${place.wsCwd}\n${text}`;
+  const key = `${place.id}\n${place.cwd}\n${place.wsCwd}\n${!!place.byName}\n${text}`;
   const known = resolvedPaths.get(key);
   if (known && Date.now() - known.at < RESOLVED_FOR_MS) return known.reply;
   if (resolvedPaths.size > MAX_RESOLVED) resolvedPaths.clear();

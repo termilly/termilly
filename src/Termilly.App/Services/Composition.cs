@@ -60,6 +60,7 @@ internal static class Composition
         .AddSingleton<IInstalledAgents, InstalledAgents>()
         .AddSingleton(_ => new ChangeStore())
         .AddSingleton<ChangePreview>()
+        .AddSingleton(s => new NamedFiles(s.GetRequiredService<LocalGit>(), s.GetRequiredService<TimeProvider>(), UsageTracker.ProjectsDirectory()))
         // The page, and what the features share.
         .AddSingleton<PageChannel>()
         .AddSingleton<QuitGate>()

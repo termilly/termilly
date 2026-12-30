@@ -19,12 +19,15 @@ const FOUND = {
   'docs/my plan.md': { path: 'D:\\shop\\docs\\my plan.md' },
   'docs/old.md': { path: 'D:\\shop\\docs\\old.md', folder: true },
 };
+/** What it finds only by its name. @type {Record<string, any>} */
+const BY_NAME = { 'css/app.css': { path: 'D:\\shop\\web\\css\\app.css' }, 'MEMORY.md': { path: 'C:\\me\\memory\\MEMORY.md' }, 'total.ts:7': { path: 'D:\\shop\\src\\total.ts', line: 7 } };
 /** @type {any} */ (globalThis.window).external = {
   receiveMessage: (/** @type {(message: string) => void} */ fn) => { answer = fn; },
   sendMessage: (/** @type {string} */ json) => {
     const m = JSON.parse(json);
     sent.push(m);
-    if (m.type === 'changes:resolve') answer(JSON.stringify({ type: 'changes:resolved', requestId: m.requestId, path: null, line: null, error: null, folder: false, ...FOUND[m.text] }));
+    const found = FOUND[m.text] ?? (m.byName ? BY_NAME[m.text] : undefined);
+    if (m.type === 'changes:resolve') answer(JSON.stringify({ type: 'changes:resolved', requestId: m.requestId, path: null, line: null, error: null, folder: false, ...found }));
   },
 };
 
@@ -121,4 +124,15 @@ test('a named link’s file is found by its address alone, with its line, spaces
     assert.match(html, new RegExp(`^See <span class="cv-link" data-link="${path}"[^>]*><span class="cv-link-tie"><svg.*</svg>the</span> plan</span>\\.$`), target);
   }
   assert.equal(await drawn('See [the plan](missing.md).'), 'See [the plan](missing.md).');
+});
+
+test('a file’s name written as code opens wherever the file is, and its tooltip says where', async () => {
+  const html = await drawn('Your `MEMORY.md` is over its limit.');
+  assert.match(html, /title="C:\\me\\memory\\MEMORY\.md\nClick to open it in Notepad"/);
+  await click(html);
+  assert.deepEqual(opened.map(f => f.path), ['C:\\me\\memory\\MEMORY.md']);
+  assert.match(await drawn('**Fixed in `total.ts:7`**'), /^<b>Fixed in <span class="cv-link" data-link="total\.ts:7"/);
+  assert.match(await drawn('`css/app.css`'), /^<span class="cv-link"/);
+  assert.equal(await drawn('See [the look](css/app.css).'), 'See [the look](css/app.css).', 'an address isn’t guessed');
+  assert.equal(await drawn('On `feature/a` and `v1.2.3`, `none.md`'), 'On <code>feature/a</code> and <code>v1.2.3</code>, <code>none.md</code>');
 });

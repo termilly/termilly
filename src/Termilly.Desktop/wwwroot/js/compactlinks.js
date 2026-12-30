@@ -11,7 +11,7 @@ import { findTask } from './todo.js';
 import { COMPACT_KIND } from './constants.js';
 import { resolveIn, realPathsBy, openResolved } from './changes.js';
 import { linesOf } from './util.js';
-import { LINK_CLASS, WEB_ATTR, TASK_ATTR, PATH_ATTR, FOLDER_ATTR, namedPaths } from './chatlinktext.js';
+import { LINK_CLASS, WEB_ATTR, TASK_ATTR, PATH_ATTR, FOLDER_ATTR, LINE_AT_END, namedPaths, codeNames } from './chatlinktext.js';
 import { opensInNotepad } from './fileicons.js';
 
 /** @typedef {import('./compactlines.js').CompactLine} CompactLine */
@@ -26,6 +26,8 @@ const MAX_KNOWN = 3000;
 const NO_PATHS = [];
 /** The lines that may hold paths. */
 const LINKED_KINDS = new Set(/** @type {string[]} */ ([COMPACT_KIND.prompt, COMPACT_KIND.reply, COMPACT_KIND.tool]));
+/** A path to compare, whichever slash it's written with. @param {string} path */
+const slashed = path => path.replaceAll('\\', '/').toLowerCase();
 const NOTEPAD_DOES = 'open it in Notepad';
 
 /**
@@ -40,12 +42,25 @@ const found = new WeakMap();
  */
 export const placeOf = tab => ({ id: tab.id, cwd: tab.agent?.folder ?? tab.cwd ?? null, wsCwd: wsById(tab.wsId)?.cwd ?? null, remote: isRemote(tab) || !!tab.virtual });
 
+/** The file a name written as code means, wherever it is: agents often write no more than that. @param {Tab} tab @param {string} text */
+const resolveNamed = (tab, text) => resolveIn({ ...placeOf(tab), byName: true }, text);
+
 /**
  * Whether a chat's file opens in Notepad: a text file on this computer.
  * @param {Tab} tab
  * @param {{ path?: string | null, folder?: boolean }} file
  */
 const forNotepad = (tab, { path, folder }) => !!path && !folder && !isRemote(tab) && opensInNotepad(path.split(/[\\/]/).at(-1) ?? '');
+
+/**
+ * Whether a file is where its text says; the tooltip of one found by its name says where it is.
+ * @param {Tab} tab
+ * @param {{ text: string, path?: string | null }} file
+ */
+function isAt(tab, { text, path }) {
+  const { cwd, wsCwd } = placeOf(tab), written = slashed(text.replace(LINE_AT_END, '')).replace(/^\.\//, '');
+  return /^(?:[a-z]:|[/~]|\.\.)/i.test(written) || [cwd, wsCwd].some(folder => folder && `${slashed(folder).replace(/\/$/, '')}/${written}` === slashed(path ?? ''));
+}
 
 /** Path links are on as in the terminal (Settings › Change preview). */
 const pathsOn = () => state.settings.changes.enabled && state.settings.changes.links;
@@ -59,11 +74,14 @@ const pathsOn = () => state.settings.changes.enabled && state.settings.changes.l
 async function findPaths(tab, text) {
   const place = placeOf(tab);
   const lines = linesOf(text).filter(l => l.line.trim());
-  const each = await Promise.all(lines.map(async ({ line, from }) =>
-    (await realPathsBy(t => resolveIn(place, t), line, namedPaths(line))).map(p => ({
+  const each = await Promise.all(lines.map(async ({ line, from }) => {
+    const names = codeNames(line), written = new Set(names.map(n => n.text));
+    const paths = await realPathsBy(t => (written.has(t) ? resolveNamed(tab, t) : resolveIn(place, t)), line, [...namedPaths(line), ...names]);
+    return paths.map(p => ({
       start: from + p.start, end: from + p.end, text: p.text, path: p.path, folder: p.folder,
-      title: `${p.text}\nClick to ${forNotepad(tab, p) ? NOTEPAD_DOES : p.does}`,
-    }))));
+      title: `${isAt(tab, p) ? p.text : p.path}\nClick to ${forNotepad(tab, p) ? NOTEPAD_DOES : p.does}`,
+    }));
+  }));
   return each.flat();
 }
 
@@ -145,7 +163,8 @@ export function linkedFile(tab, target) {
  * @param {string} text
  */
 async function openPath(tab, text) {
-  const reply = await resolveIn(placeOf(tab), text), ws = wsById(tab.wsId);
+  const there = await resolveIn(placeOf(tab), text), ws = wsById(tab.wsId);
+  const reply = there.path ? there : await resolveNamed(tab, text);
   const instead = () => openResolved(tab, reply);
   if (ws && forNotepad(tab, reply)) emit(EVENTS.openFilePage, { path: reply.path, ws, line: reply.line ?? null, instead });
   else instead();

@@ -14,10 +14,11 @@ internal sealed class ChangesHandler : IMessageHandler
     private readonly ISettingsStore _settings;
     private readonly ChangeStore _changes;
     private readonly ChangePreview _preview;
+    private readonly NamedFiles _named;
 
-    public ChangesHandler(PageChannel page, ISettingsStore settings, ChangeStore changes, ChangePreview preview, TerminalSessions terminals)
+    public ChangesHandler(PageChannel page, ISettingsStore settings, ChangeStore changes, ChangePreview preview, NamedFiles named, TerminalSessions terminals)
     {
-        (_page, _settings, _changes, _preview) = (page, settings, changes, preview);
+        (_page, _settings, _changes, _preview, _named) = (page, settings, changes, preview, named);
         // Line counts take a diff: worked out off the hook's thread, so the agent never waits on them.
         changes.Changed += id => Task.Run(() => PostList(id));
         // A restarted terminal starts a new list; a closed one's goes.
@@ -79,6 +80,10 @@ internal sealed class ChangesHandler : IMessageHandler
         try
         {
             resolved = string.IsNullOrWhiteSpace(m.Text) ? ResolvedPath.NotAPath : _preview.Resolve(m.Id, m.Text, m.Remote, m.Cwd, m.WsCwd);
+            if (resolved.Path is null && m is { ByName: true, Remote: false, Text: { } text })
+            {
+                resolved = _named.Find(text, m.Cwd, m.WsCwd) ?? resolved;
+            }
         }
         catch (Exception e) when (e is ArgumentException or NotSupportedException or IOException or UnauthorizedAccessException)
         {

@@ -526,7 +526,7 @@ export const HOST = Object.freeze({
 /** @typedef {{ requestId?: string|null, before?: string|null, after?: string|null }} Page_changesDiff */
 /** @typedef {{ id?: string, requestId?: string|null, path?: string|null, compare?: string|null }} Page_changesGet */
 /** @typedef {{ id?: string }} Page_changesList */
-/** @typedef {{ id?: string, requestId?: string|null, text?: string|null, remote?: boolean, cwd?: string|null, wsCwd?: string|null }} Page_changesResolve */
+/** @typedef {{ id?: string, requestId?: string|null, text?: string|null, remote?: boolean, cwd?: string|null, wsCwd?: string|null, byName?: boolean }} Page_changesResolve */
 /** @typedef {{ id?: string, requestId?: string|null, query?: string|null }} Page_changesSearch */
 /** @typedef {{  }} Page_claudeModels */
 /** @typedef {{  }} Page_clipClear */

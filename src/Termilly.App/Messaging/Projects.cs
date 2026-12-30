@@ -114,8 +114,9 @@ internal static partial class FromPage
 
     /// <summary>Which file a path Ctrl+clicked in a terminal means.</summary>
     /// <param name="Remote">The terminal's files aren't on this machine (SSH, WSL, containers).</param>
+    /// <param name="ByName">A file that isn't at that path is looked for by its name (NamedFiles.cs).</param>
     internal sealed record ChangesResolve(string Id = "", string? RequestId = null, string? Text = null, bool Remote = false,
-        string? Cwd = null, string? WsCwd = null) : IPageMessage
+        string? Cwd = null, string? WsCwd = null, bool ByName = false) : IPageMessage
     {
         public static string Type => "changes:resolve";
     }

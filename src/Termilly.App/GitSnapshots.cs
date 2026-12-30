@@ -23,8 +23,6 @@ internal sealed record SnapshotMetadata(string Reason, string? Branch, int Skipp
 
 internal static class GitSnapshots
 {
-    private const string OtherFiles = "--others";
-    private const string ExcludeIgnored = "--exclude-standard";
     private const string Prefix = "refs/termilly/snapshots/";
     private const string IndexVariable = "GIT_INDEX_FILE";
     private const int KeyLength = 16;
@@ -119,7 +117,7 @@ internal static class GitSnapshots
 
     private static CapturedTree CaptureTree(string root, string? head, GitRunner git, IReadOnlyDictionary<string, string> variables)
     {
-        var paths = GitView.Text(git, root, GitCommands.ListFiles, GitCommands.Cached, OtherFiles, ExcludeIgnored, GitCommands.Options.NulTerminated)
+        var paths = GitView.Text(git, root, GitCommands.ListFiles, GitCommands.Cached, GitCommands.OtherFiles, GitCommands.ExcludeIgnored, GitCommands.Options.NulTerminated)
             .Split('\0', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.Ordinal);
         if (head is not null)
         {
@@ -204,7 +202,7 @@ internal static class GitSnapshots
             var available = tree.Union(snapshot.Files.Select(f => f.Path)).ToHashSet(StringComparer.Ordinal);
             var metadata = JsonSerializer.Deserialize<SnapshotMetadata>(GitView.Text(git, root, GitCommands.Show, GitCommands.Options.SizeOnly, "--format=%B", snapshot.Id))!;
             var ignored = (metadata.SkippedPaths ?? []).ToHashSet(StringComparer.Ordinal);
-            var current = GitView.Text(git, root, GitCommands.ListFiles, GitCommands.Cached, OtherFiles, ExcludeIgnored, GitCommands.Options.NulTerminated)
+            var current = GitView.Text(git, root, GitCommands.ListFiles, GitCommands.Cached, GitCommands.OtherFiles, GitCommands.ExcludeIgnored, GitCommands.Options.NulTerminated)
                 .Split('\0', StringSplitOptions.RemoveEmptyEntries);
             var selected = paths ?? available.Union(current).Where(p => !ignored.Contains(p)).ToList();
             foreach (var path in selected)

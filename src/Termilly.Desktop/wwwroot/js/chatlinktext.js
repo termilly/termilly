@@ -43,6 +43,8 @@ const HOLDERS = new RegExp(`${HOLDER}(\\d+)${HOLDER}`, 'g');
 const CODE_LINK = new RegExp(`<code>(${HOLDER}(\\d+)${HOLDER})</code>`, 'g');
 const CODE_HTML = /<code>.*?<\/code>/g;
 const CODE = /`[^`\n]+`/g;
+/** Code that is a file's name or path and nothing else, with the line it may name. */
+const CODE_NAME = /(?<!`)`([\p{L}\p{N}_.@/\\-]*\.[A-Za-z][A-Za-z0-9]{0,9}(?::\d+(?::\d+)?)?)`(?!`)/gu;
 /** Markdown's marks in a link's name. */
 const MARKS = /\*\*|`/g;
 /** What stands between a Markdown link's name and its address, and what may follow the address (a section, a title). */
@@ -55,7 +57,7 @@ const TARGETS = /\]\(<?((?:[^()\n<>"]|\([^()\n]*\))+?)>?(?:[ \t]{1,8}"[^"\n]*")?
 /** An address that's no path: a section of the page, or a scheme (but file:///D:/ and Program.cs:42 are paths). */
 const NOT_LOCAL = /^(?:#|[a-z][a-z\d+.-]+:(?!\/\/\/[a-z]:|\d+(?::\d+)?$))/i;
 /** The line a path ends with: a.js:12, a.js:12:5 or a.cs(12,5). */
-const LINE_AT_END = /(?::\d+(?::\d+)?|\(\d+(?:,\s*\d+)?\))$/;
+export const LINE_AT_END = /(?::\d+(?::\d+)?|\(\d+(?:,\s*\d+)?\))$/;
 /** What an address may have more than a name that says the same. */
 const SAME_AGAIN = /^\/?(?:(?::\d+){1,2}|\(\d+(?:,\s*\d+)?\))?$/;
 /** So many of a link's first letters stay on its icon's line. */
@@ -77,6 +79,13 @@ export function namedPaths(line) {
     return { start, end: start + m[1].length, text: pathOf(m[1]) };
   });
 }
+
+/**
+ * The file names a line has as code (`MEMORY.md`), for the host to look for: the usual path patterns want a folder.
+ * @param {string} line
+ * @returns {TextLink[]}
+ */
+export const codeNames = line => [...line.matchAll(CODE_NAME)].map(m => ({ start: m.index + 1, end: m.index + 1 + m[1].length, text: m[1] }));
 
 /** A Markdown link's address as a path: without file:///, its line as ":12". @param {string} target */
 function pathOf(target) {

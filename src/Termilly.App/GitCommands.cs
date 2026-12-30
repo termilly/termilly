@@ -27,6 +27,10 @@ internal static class GitCommands
     public const string Parent = "-p";
     public const string ListFiles = "ls-files";
     public const string Cached = "--cached";
+    /// <summary>ls-files: the files git doesn't have yet.</summary>
+    public const string OtherFiles = "--others";
+    /// <summary>ls-files: without the ignored ones.</summary>
+    public const string ExcludeIgnored = "--exclude-standard";
     public const string ConfigOption = "-c";
     public const string RootCommit = "--root";
     public const string Recursive = "-r";
