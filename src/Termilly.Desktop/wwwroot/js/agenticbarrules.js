@@ -2,7 +2,7 @@
 // The workspaces' bar and the small bars in Agentic (research/mockups/agentic-one-group), rules only: where the bar is,
 // which items are small bars, where a dragged bar lands, and how far the chat moves to a side. js/agenticbar.js draws them.
 
-import { SIDE_ITEM, SIDE_ITEMS, CHAT_SIDE, FORM, sideOf, formOf, withForm, withHidden, withPlaced } from './focussiderules.js';
+import { SIDE_ITEM, SIDE_ITEMS, ACTIVITY_PARTS, CHAT_SIDE, FORM, sideOf, formOf, withForm, withHidden, withPlaced } from './focussiderules.js';
 
 /** Where the workspaces' bar is: over the message box, over the chat, at a side of it, or anywhere. */
 export const PLACE = Object.freeze({ bottom: 'bottom', top: 'top', left: CHAT_SIDE.left, right: CHAT_SIDE.right, free: 'free' });
@@ -17,7 +17,7 @@ export const SPACES = 'spaces';
 export const SPACES_NAME = 'Workspaces';
 
 /** The small bars until the user picks others; one that already stands beside the chat stays there. */
-const FIRST_BARS = Object.freeze(/** @type {string[]} */ ([SIDE_ITEM.terminals, SIDE_ITEM.changes, SIDE_ITEM.todo, SIDE_ITEM.notepad]));
+const FIRST_BARS = Object.freeze(/** @type {string[]} */ ([SIDE_ITEM.activity, SIDE_ITEM.changes, SIDE_ITEM.todo, SIDE_ITEM.notepad]));
 
 /** This near the window's edge or the chat's top, a dragged bar lands there. */
 const SIDE_BAND_PX = 72;
@@ -89,9 +89,15 @@ export function withItemMoved(bar, sides, id, by) {
   return { ...bar, items };
 }
 
+/** The sides with an item, and what it's made of, in other forms. @param {ChatSides} sides @param {string} id @param {Readonly<Record<string, string>>} forms by the form it has */
+const shownAs = (sides, id, forms) => (id === SIDE_ITEM.activity ? ACTIVITY_PARTS : [id]).reduce((now, one) => {
+  const form = forms[formOf(now, one)];
+  return form ? withForm(now, one, form) : now;
+}, sides);
+
 /** The sides with an item kept open beside the chat: where it was, else at the right, and with every terminal its small bar listed. @param {ChatSides} sides @param {string} id */
 export function keptOpen(sides, id) {
-  const whole = formOf(sides, id) === FORM.going ? withForm(sides, id, FORM.all) : sides;
+  const whole = shownAs(sides, id, { [FORM.going]: FORM.all });
   return sideOf(whole, id) ? whole : withPlaced(whole, id, CHAT_SIDE.right);
 }
 
@@ -155,10 +161,7 @@ export function shiftOf(align, { width, chat, left, right }) {
 export const listed = (bar, workspaces, front) => workspaces.filter(ws => ws.id === front || !bar.hidden.includes(ws.id));
 
 /** What an item opens as from its small bar: a list, not the marks of the narrow room at the window's edge, and every terminal, as many as its count says. @type {Readonly<Record<string, string>>} */
-const PEEK_FORM = Object.freeze({ [FORM.marks]: FORM.list, [FORM.going]: FORM.all });
+const PEEK_FORM = Object.freeze({ [FORM.marks]: FORM.jobs, [FORM.going]: FORM.all });
 
 /** The sides as an item opened from its small bar reads them. @param {ChatSides} sides @param {string} id @returns {ChatSides} */
-export function peekSides(sides, id) {
-  const form = PEEK_FORM[formOf(sides, id)];
-  return form ? withForm(sides, id, form) : sides;
-}
+export const peekSides = (sides, id) => shownAs(sides, id, PEEK_FORM);

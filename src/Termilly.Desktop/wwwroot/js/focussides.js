@@ -50,19 +50,20 @@ const isGoing = tab => RUNS.includes(workOf(tab)?.kind ?? '') || listActivityOf(
  */
 const shortenerOf = (tab, key) => (tab.agent?.remote || tab.virtual || tab.team || tab.noHistory ? null : earlierSource(tab, key)?.agent ?? runningAgent(tab));
 
-/**
- * The prompts as rows, with the parts of the one being read under it.
- * @param {Tab} tab
- * @param {OwnPrompt[]} prompts
- * @param {number} reading
- * @param {import('./chatparts.js').ChatPart[]} [parts]
- */
-const promptRows = (tab, prompts, reading, parts = []) => prompts.map(({ line, at }, i) => {
+/** A prompt as it's listed: in short, and its start for a tooltip. @param {Tab} tab @param {OwnPrompt} prompt */
+export function promptSays(tab, { line }) {
   const text = withoutMergedNote(withoutTasksNote(line.text));
-  const under = i === reading && parts.length
-    ? `<div class="beside-parts">${parts.map(({ name }, n) => `<button class="beside-row" ${PART}="${n}" title="${escapeHtml(name)}">${nameHtml(name)}</button>`).join('')}</div>` : '';
-  return `<button class="beside-row${i === reading ? ` ${READING}` : ''}" ${PROMPT}="${at}" title="${escapeHtml(text.slice(0, TITLE_CHARS))}">${nameHtml(shortLine(text, shortenerOf(tab, line.key)))}`
-    + `${line.at == null ? '' : `<small>${escapeHtml(clockOf(line.at))}</small>`}</button>${under}`;
+  return { name: shortLine(text, shortenerOf(tab, line.key)), title: text.slice(0, TITLE_CHARS) };
+}
+
+/** A part of the answer being read. @param {import('./chatparts.js').ChatPart} part @param {number} n @param {string} [before] */
+export const partRow = ({ name }, n, before = '') => `<button class="beside-row" ${PART}="${n}" title="${escapeHtml(name)}">${before}${nameHtml(name)}</button>`;
+
+/** The prompts as rows. @param {Tab} tab @param {OwnPrompt[]} prompts @param {number} reading */
+const promptRows = (tab, prompts, reading) => prompts.map((prompt, i) => {
+  const { name, title } = promptSays(tab, prompt), { line, at } = prompt;
+  return `<button class="beside-row${i === reading ? ` ${READING}` : ''}" ${PROMPT}="${at}" title="${escapeHtml(title)}">${nameHtml(name)}`
+    + `${line.at == null ? '' : `<small>${escapeHtml(clockOf(line.at))}</small>`}</button>`;
 }).join('');
 
 /**
@@ -78,9 +79,6 @@ export function marksHtml(tab, prompts, reading) {
   return `<button class="beside-marks" aria-label="Your prompts">${marks}</button><div class="beside-marklist"><p class="ew-cap">Your prompts</p>${promptRows(tab, prompts, reading)}</div>`;
 }
 
-/** @param {SideContext} c */
-export const contentsHtml = ({ tab, prompts, at, parts, form }) => (form === FORM.marks ? marksHtml(tab, prompts, at) : promptRows(tab, prompts, at, parts));
-
 // ---- The work ----
 
 /** @param {Tab} tab @param {import('./store.js').Activity | null} activity what shows of it */
@@ -91,6 +89,9 @@ function terminalHtml(tab, activity) {
 
 /** The chat's family but itself: all of it, or only what still runs or needs the user. @param {SideContext} c */
 const terminalsShown = ({ tab, family, form }) => family.filter(other => other.id !== tab.id && (form !== FORM.going || isGoing(other)));
+
+/** Whether one of the chat's terminals needs the user. @param {{ tab: Tab, family: Tab[] }} c */
+export const needsLook = ({ tab, family }) => family.some(other => other.id !== tab.id && listActivityOf(other)?.kind === ACTIVITY.needs);
 
 /** How many terminals are listed, for the heading in Agentic. @param {SideContext} c */
 export const terminalsCount = c => terminalsShown(c).length;

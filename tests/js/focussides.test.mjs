@@ -51,43 +51,43 @@ test('a prompt an earlier agent of the chat got is shortened by that one, and no
   const asked = () => sentToHost.filter(m => m.type === PAGE.promptlinesAsk).map(m => [m.agent, ...m.prompts]);
   const prompt = (/** @type {string} */ key, /** @type {string} */ text) => ({ line: line(COMPACT_KIND.prompt, text, { key }), at: 0 });
   tab.noHistory = true;
-  says('contents', { prompts: [prompt('a', 'a private prompt that must stay in here')] });
+  says('timeline', { prompts: [prompt('a', 'a private prompt that must stay in here')] });
   tab.noHistory = false;
   tab.handed = { talks: [{ agent: AGENT_KIND.codex, session: 's0' }], session: null };
-  says('contents', { prompts: [prompt('earlier:s0:p1', 'the prompt that the first agent was given')] });
+  says('timeline', { prompts: [prompt('earlier:s0:p1', 'the prompt that the first agent was given')] });
   await new Promise(resolve => setImmediate(resolve));
   assert.deepEqual(asked(), [[AGENT_KIND.codex, 'the prompt that the first agent was given']]);
 });
 
 test('each choice in Settings starts with the items it had', () => {
   assert.deepEqual([startOf(START.none).left, startOf(START.none).right], [[], []]);
-  assert.deepEqual([startOf(START.contents).left, startOf(START.contents).right], [['contents'], ['plan', 'terminals', 'branch', 'changes']]);
-  assert.deepEqual([startOf(START.edges).right, formOf(startOf(START.edges), 'contents'), formOf(startOf(START.edges), 'terminals')], [['terminals', 'changes'], 'marks', 'going']);
+  assert.deepEqual([startOf(START.contents).left, startOf(START.contents).right], [['activity'], ['plan', 'branch', 'changes']]);
+  assert.deepEqual([startOf(START.edges).right, formOf(startOf(START.edges), 'timeline'), formOf(startOf(START.edges), 'terminals')], [['changes'], 'marks', 'going']);
   assert.equal(startOf('sideways'), startOf(START.default));
 });
 
 test('saved sides keep each known item once, and only looks it has', () => {
-  assert.deepEqual(sidesFrom({ left: ['todo', 'gone', 'todo'], right: ['todo', 'plan', 7], forms: { contents: 'marks', plan: 'marks', changes: 'x' }, page: 'p' }, START.contents),
-    { left: ['todo'], right: ['plan'], forms: { contents: 'marks' }, page: 'p' });
+  assert.deepEqual(sidesFrom({ left: ['todo', 'gone', 'todo'], right: ['todo', 'plan', 7], forms: { timeline: 'marks', plan: 'marks', changes: 'x' }, page: 'p' }, START.contents),
+    { left: ['todo'], right: ['plan'], forms: { timeline: 'marks' }, page: 'p' });
   assert.deepEqual(sidesFrom({ left: 'x', forms: null }, START.contents), { left: [], right: [], forms: {} });
   for (const nothing of [undefined, null, 'x']) assert.equal(sidesFrom(nothing, START.edges), startOf(START.edges));
 });
 
 test('an item moves up and down, to the other side, and off', () => {
   const sides = startOf(START.contents);
-  assert.deepEqual(withPlaced(sides, 'branch', 'right', 'plan').right, ['branch', 'plan', 'terminals', 'changes']);
-  assert.equal(withPlaced(sides, 'plan', 'right', 'terminals'), sides, 'dropped where it is, nothing changes');
-  const over = withPlaced(sides, 'branch', 'left', 'contents');
-  assert.deepEqual([over.left, over.right], [['branch', 'contents'], ['plan', 'terminals', 'changes']]);
-  assert.deepEqual(withPlaced(sides, 'todo', 'left').left, ['contents', 'todo']);
+  assert.deepEqual(withPlaced(sides, 'branch', 'right', 'plan').right, ['branch', 'plan', 'changes']);
+  assert.equal(withPlaced(sides, 'plan', 'right', 'branch'), sides, 'dropped where it is, nothing changes');
+  const over = withPlaced(sides, 'branch', 'left', 'activity');
+  assert.deepEqual([over.left, over.right], [['branch', 'activity'], ['plan', 'changes']]);
+  assert.deepEqual(withPlaced(sides, 'todo', 'left').left, ['activity', 'todo']);
   assert.equal(sideOf(withHidden(sides, 'plan'), 'plan'), null);
 });
 
 test('up and down pass over items with nothing to say now', () => {
-  const sides = startOf(START.contents), shows = (/** @type {string} */ id) => id !== 'terminals';
-  assert.deepEqual(withStep(sides, 'branch', true, shows)?.right, ['branch', 'plan', 'terminals', 'changes']);
-  assert.deepEqual(withStep(sides, 'plan', false, shows)?.right, ['terminals', 'branch', 'plan', 'changes']);
-  assert.deepEqual(withStep(sides, 'branch', false, shows)?.right, ['plan', 'terminals', 'changes', 'branch']);
+  const sides = { left: ['activity'], right: ['plan', 'sent', 'branch', 'changes'], forms: {} }, shows = (/** @type {string} */ id) => id !== 'sent';
+  assert.deepEqual(withStep(sides, 'branch', true, shows)?.right, ['branch', 'plan', 'sent', 'changes']);
+  assert.deepEqual(withStep(sides, 'plan', false, shows)?.right, ['sent', 'branch', 'plan', 'changes']);
+  assert.deepEqual(withStep(sides, 'branch', false, shows)?.right, ['plan', 'sent', 'changes', 'branch']);
   assert.deepEqual([withStep(sides, 'plan', true, shows), withStep(sides, 'changes', false, shows), withStep(sides, 'todo', true, shows)], [null, null, null]);
 });
 
@@ -97,7 +97,7 @@ test('what the user arranges is kept for each choice, and Reset goes back to wha
   state.settings.interface.focusChatSides = START.edges;
   assert.deepEqual([chatSides(), sidesChanged()], [startOf(START.edges), false]);
   state.settings.interface.focusChatSides = START.contents;
-  assert.deepEqual(chatSides().left, ['contents', 'todo']);
+  assert.deepEqual(chatSides().left, ['activity', 'todo']);
   resetChatSides();
   assert.deepEqual([chatSides(), sidesChanged()], [startOf(START.contents), false]);
 });
@@ -109,25 +109,25 @@ test('the arrangement comes back after a restart', () => {
 
 test('an item\'s menu: how it shows, where it can go, and Hide', () => {
   const entries = (/** @type {string} */ id) => sideItemEntries(id, always).map((/** @type {any} */ e) => (e.label ? `${e.label}${e.picked ? '*' : ''}${e.disabled ? '-' : ''}` : '|'));
-  assert.deepEqual(entries('terminals'), ['All*', 'Still going', '|', 'Move up', 'Move down', 'Move to the left', '|', 'Hide']);
-  assert.deepEqual(entries('contents'), ['List*', 'Marks', '|', 'Move up-', 'Move down-', 'Move to the right', '|', 'Hide']);
+  assert.deepEqual(entries('changes'), ['Total*', 'By prompt', '|', 'Move up', 'Move down-', 'Move to the left', '|', 'Hide']);
+  assert.deepEqual(entries('activity'), ['Terminals', 'Time line', '|', 'Move up-', 'Move down-', 'Move to the right', '|', 'Hide']);
   const pick = (/** @type {string} */ id, /** @type {string} */ label) => sideItemEntries(id, always).find((/** @type {any} */ e) => e.label === label).action();
-  pick('terminals', 'Still going');
-  assert.equal(formOf(chatSides(), 'terminals'), 'going');
-  pick('terminals', 'Move to the left');
-  assert.deepEqual(chatSides().left, ['contents', 'terminals']);
-  pick('terminals', 'Hide');
-  assert.equal(sideOf(chatSides(), 'terminals'), null);
+  pick('changes', 'By prompt');
+  assert.equal(formOf(chatSides(), 'changes'), 'prompt');
+  pick('changes', 'Move to the left');
+  assert.deepEqual(chatSides().left, ['activity', 'changes']);
+  pick('changes', 'Hide');
+  assert.equal(sideOf(chatSides(), 'changes'), null);
 });
 
 test('Add lists every item, with where it is or that it has nothing now', () => {
   const entries = () => addEntries('left', (/** @type {string} */ id) => id !== 'plan');
   assert.deepEqual(entries().slice(0, SIDE_ITEMS.length).map((/** @type {any} */ e) => e.label), SIDE_ITEMS.map((/** @type {string} */ id) => SIDE_NAME[id]));
   const of = (/** @type {string} */ label) => entries().find((/** @type {any} */ e) => e.label === label);
-  assert.deepEqual([of('Contents').hint, of('Branch').hint, of('Plan').hint, of('To do').hint], ['Left', 'Right', 'Nothing now', '']);
+  assert.deepEqual([of('Activity').hint, of('Branch').hint, of('Plan').hint, of('To do').hint], ['Left', 'Right', 'Nothing now', '']);
   assert.equal(of('Reset').disabled, true);
   of('To do').action();
-  assert.deepEqual([chatSides().left, of('To do').checked, of('Reset').disabled], [['contents', 'todo'], true, false]);
+  assert.deepEqual([chatSides().left, of('To do').checked, of('Reset').disabled], [['activity', 'todo'], true, false]);
   of('To do').action();
   assert.equal(sideOf(chatSides(), 'todo'), null);
 });
@@ -239,7 +239,7 @@ test('a dragged item lands before the one whose upper half the mouse is on, else
 test('the terminals’ heading counts the rows under it, for Agentic', () => {
   const at = (/** @type {string} */ state) => ({ ...tab, id: state, name: state, agent: { ...tab.agent, state } });
   const family = [tab, at(AGENT_STATE.working), at(AGENT_STATE.idle)];
-  const headed = (/** @type {string} */ form) => sideHtml('right', withForm(withPlaced(chatSides(), 'terminals', 'right'), 'terminals', form), chat({ family }), new Set());
+  const headed = (/** @type {string} */ form) => sideHtml('right', withForm(withPlaced(chatSides(), 'activity', 'right'), 'terminals', form), chat({ family }), new Set());
   assert.match(headed('all'), /<span class="beside-count"> 2<\/span>/);
   assert.match(headed('going'), /<span class="beside-count"> 1<\/span>/);
 });

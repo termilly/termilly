@@ -6,10 +6,11 @@ import { escapeHtml, cssColor, tabBadgeHtml, ICONS, BADGE_SIZE } from './ui.js';
 import { wsActivityHtml } from './sidebar.js';
 import { listActivityOf } from './listactivity.js';
 import { familyInFront } from './focusviewrules.js';
-import { SIDE_ITEM, SIDE_NAME } from './focussiderules.js';
+import { SIDE_ITEM, SIDE_NAME, isPartOn } from './focussiderules.js';
+import { chatSides } from './focussidelayout.js';
 import { countsHtml } from './compactchanges.js';
 import { totalOf } from './focuschatrules.js';
-import { planCount } from './focussides.js';
+import { planCount, needsLook } from './focussides.js';
 import { openTasks, waitingRows } from './focussidesmore.js';
 import { MAKE_SMALL } from './focussidesmenu.js';
 import { PLACE, LOOK, SPACES, SPACES_NAME, listed, isShut } from './agenticbarrules.js';
@@ -38,15 +39,17 @@ const NEEDS_DOT = '<i class="ag-dot needs" title="Needs you"></i>';
 
 /** @type {Readonly<Record<string, string>>} */
 const ICON = Object.freeze({
-  [SIDE_ITEM.contents]: ICONS.prompts, [SIDE_ITEM.plan]: ICONS.tick, [SIDE_ITEM.changes]: ICONS.diff, [SIDE_ITEM.sent]: ICONS.clip, [SIDE_ITEM.terminals]: ICONS.agents, [SIDE_ITEM.branch]: ICONS.git, [SIDE_ITEM.usage]: ICONS.info,
-  [SIDE_ITEM.waiting]: ICONS.bell, [SIDE_ITEM.todo]: ICONS.todo, [SIDE_ITEM.notepad]: ICONS.file, [SIDE_ITEM.snippets]: ICONS.snippet, [SIDE_ITEM.schedules]: ICONS.clock, [SIDE_ITEM.timeline]: ICONS.history,
+  [SIDE_ITEM.activity]: ICONS.agents, [SIDE_ITEM.plan]: ICONS.tick, [SIDE_ITEM.changes]: ICONS.diff, [SIDE_ITEM.sent]: ICONS.clip, [SIDE_ITEM.branch]: ICONS.git, [SIDE_ITEM.usage]: ICONS.info,
+  [SIDE_ITEM.waiting]: ICONS.bell, [SIDE_ITEM.todo]: ICONS.todo, [SIDE_ITEM.notepad]: ICONS.file, [SIDE_ITEM.snippets]: ICONS.snippet, [SIDE_ITEM.schedules]: ICONS.clock,
 });
 
 /** @param {number} n */
 const some = n => (n ? String(n) : '');
+/** Whether Activity has its terminals, which its small bar counts. */
+const listsTerminals = () => isPartOn(chatSides(), SIDE_ITEM.terminals);
 /** What a small bar says beside its icon; '' for nothing. @type {Readonly<Record<string, (c: Chat) => string>>} */
 const VALUE = Object.freeze({
-  [SIDE_ITEM.terminals]: c => some(c.family.filter(tab => tab.id !== c.tab.id).length),
+  [SIDE_ITEM.activity]: c => (listsTerminals() ? some(c.family.filter(tab => tab.id !== c.tab.id).length) : ''),
   [SIDE_ITEM.plan]: c => { const count = planCount({ ...c, form: '', all: false }); return count.endsWith(' 0') ? '' : count; },
   [SIDE_ITEM.changes]: c => { const { files, ...counts } = totalOf(state.settings.changes.enabled ? c.tab.changes ?? [] : []); return files ? countsHtml(counts) : ''; },
   [SIDE_ITEM.todo]: c => some(openTasks(c).length),
@@ -108,7 +111,7 @@ export function smallSpacesHtml(bar, ws) {
 
 /** @param {string} id @param {Chat} chat */
 function itemSmallHtml(id, chat) {
-  const value = VALUE[id]?.(chat) ?? '', asked = id === SIDE_ITEM.terminals && chat.family.some(tab => tab.id !== chat.tab.id && needs(tab));
+  const value = VALUE[id]?.(chat) ?? '', asked = id === SIDE_ITEM.activity && listsTerminals() && needsLook(chat);
   return smallHtml(id, `${ICON[id]}${value ? `<small>${value}</small>` : ''}${asked ? NEEDS_DOT : ''}`, SIDE_NAME[id]);
 }
 

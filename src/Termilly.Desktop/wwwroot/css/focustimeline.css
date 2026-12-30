@@ -17,6 +17,14 @@
 @media (prefers-reduced-motion: reduce) { .tl-spin { animation-duration: 2.4s; } }
 .tl-agent { display: grid; flex: none; place-items: center; }
 
+/* The prompt being read, with the button that folds the parts of its answer. */
+.tl-read { display: flex; align-items: center; }
+.tl-read > .beside-row { flex: 1; min-width: 0; }
+.tl-fold { display: grid; flex: none; place-items: center; width: 22px; height: 26px; border-radius: 5px; color: var(--muted); }
+.tl-fold:hover { background: var(--chip); color: var(--text); }
+.tl-fold svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+.tl-block.reading { outline: 1px solid var(--accent); outline-offset: -1px; }
+
 /* ---- One row for each ---- */
 .beside-row.tl-job { color: var(--text); }
 .tl-what { display: grid; flex: 1; min-width: 0; }
@@ -27,6 +35,9 @@
 .beside-row.tl-event { height: 26px; min-height: 26px; padding-block: 0; padding-left: 2px; gap: 5px; }
 .beside-row.tl-event.named { color: var(--text); }
 .beside-row > svg.tl-lines { width: auto; height: 26px; stroke-linecap: butt; shape-rendering: crispEdges; }
+.beside-row > svg.tl-lines { flex: none; }
+.tl-between > .beside-row { height: 26px; min-height: 26px; padding-block: 0; padding-left: 2px; gap: 5px; }
+.tl-between .beside-name { margin-left: 21px; }
 .tl-lines .rest { stroke: var(--border-strong); stroke-width: 2; }
 .tl-lines .work { stroke: var(--accent); stroke-width: 4; }
 .tl-lines .wait { stroke: var(--attention); stroke-width: 4; }

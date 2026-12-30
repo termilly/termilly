@@ -109,7 +109,7 @@ beforeEach(() => {
   state.profiles = /** @type {any} */ ([{ id: 'claude', name: 'Claude', icon: 'claude', startCommand: 'claude' }]);
   state.chatSides = {};
   state.settings.interface = { ...state.settings.interface, focusChatSides: SETTING_VALUES.focusChatSides.contents };
-  setChatSides(withPlaced(chatSides(), 'timeline', 'right'));
+  setChatSides(withPlaced(chatSides(), 'activity', 'right'));
 });
 
 test('a row for each: how it stands, its name and how long it took, and its steps once open', () => {

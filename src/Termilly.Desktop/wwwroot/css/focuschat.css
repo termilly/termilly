@@ -88,8 +88,14 @@ body .focus-view.on-page > .focus-body > .pane.compact-on:not([data-activity="ne
 .beside-item:hover .beside-more, .beside-more:focus-visible { opacity: 1; }
 :is(.beside-more, .beside-add) svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
 .beside-sub { margin: 0; padding: 4px 8px 2px; color: var(--faint); font-size: var(--detail-size); }
-/* Many prompts scroll by themselves, so what's under them stays in reach. */
-.beside-item[data-beside-item="contents"]:not(:only-of-type) > .beside-in:not(:has(.beside-marks)) { max-height: 45vh; overflow: hidden auto; }
+/* The parts of Activity: a heading folds what's under it. */
+.beside-section + .beside-section { margin-top: 6px; }
+.beside-fold { display: flex; flex: 1; gap: 4px; align-items: center; min-width: 0; height: 22px; padding: 0 8px; border-radius: 5px; color: var(--muted); font-size: var(--body-size); text-align: left; }
+.beside-fold:hover { color: var(--text); }
+.beside-fold > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.beside-fold > svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1; }
+/* A long time line scrolls by itself, so what's under it stays in reach. */
+.beside-section[data-beside-section="timeline"] > .beside-in:not(:has(.beside-marks)) { max-height: 45vh; overflow: hidden auto; }
 /* Add, under a side's last item, while the mouse is over that side. */
 .beside-add { display: flex; gap: 6px; align-items: center; margin-top: 14px; padding: 3px 8px 3px 5px; border-radius: 6px; color: var(--muted); font-size: var(--body-size); opacity: 0; }
 .beside-add:first-child { margin-top: 0; }

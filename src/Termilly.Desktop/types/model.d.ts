@@ -645,6 +645,8 @@ interface ChatSides {
   forms: Record<string, string>;
   page?: string;
   off?: Record<string, string[]>;
+  /** The parts of Activity that are only their heading, and whether the answer's parts in its time line are away. */
+  folded?: readonly string[];
 }
 
 /** The workspaces' bar and the small bars in Agentic (js/agenticbarrules.js): where and how the bar shows, whether it's only a small bar (shut), taken off (gone), or under the items at its side; its place and size once dragged; the items that are small bars and those taken off in Agentic alone; the workspaces taken off the bar; and whether the sidebar shows too. */

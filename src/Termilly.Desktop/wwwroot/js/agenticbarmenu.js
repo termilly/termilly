@@ -7,10 +7,10 @@ import { escapeHtml, cssColor, ICONS } from './ui.js';
 import { SEPARATOR, showMenu, showStayingMenu } from './popups.js';
 import { openNewWorkspace } from './newworkspace.js';
 import { chatSides, setChatSides } from './focussidelayout.js';
-import { SIDE_ITEMS, SIDE_NAME, sideOf } from './focussiderules.js';
+import { SIDE_ITEM, SIDE_ITEMS, SIDE_NAME, sideOf } from './focussiderules.js';
 import { agenticBar, setAgenticBar } from './agenticbarstate.js';
 import { isSidebarAway, keepSidebar, canKeepSidebar } from './agenticaway.js';
-import { MAKE_SMALL } from './focussidesmenu.js';
+import { MAKE_SMALL, partEntries } from './focussidesmenu.js';
 import { NOTHING } from './agenticbarhtml.js';
 import { PLACE, LOOK, ALIGN, SPACES, SPACES_NAME, besideBars, smallBars, withItem, withoutItem, withItemMoved, keptOpen, placedAt, placeNow, isShut, isDocked, withDocked } from './agenticbarrules.js';
 
@@ -88,6 +88,7 @@ export function smallEntries(id, room, says = true) {
   };
   const docked = isDocked(agenticBar(), id);
   return [
+    ...(id === SIDE_ITEM.activity ? [...partEntries(id), /** @type {MenuEntry} */ (SEPARATOR)] : []),
     move('Move to the left', ICONS.chevronLeft, -1), move('Move to the right', ICONS.chevronRight, 1), SEPARATOR,
     docked ? { label: 'Move over the message box', icon: ICONS.chevronDown, action: () => dockSmall(id, false) } : { label: 'Move to the title bar', icon: ICONS.titleBar, action: () => dockSmall(id, true) },
     { label: 'Keep it open beside the chat', icon: ICONS.pin, disabled: !room || !says, title: !room ? NEEDS_ROOM : says ? '' : NOTHING, action: () => keepBeside(id) },

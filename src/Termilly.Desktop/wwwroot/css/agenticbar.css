@@ -31,7 +31,7 @@ body[data-titlebar][data-sidebar="away"] .focus-view.agentic > .focus-body > .pa
 .focus-view.agentic .focus-beside > .beside-item:not(:has(+ .beside-item)) { border-bottom-width: 1px; border-bottom-right-radius: 12px; border-bottom-left-radius: 12px; }
 .focus-view.agentic .beside-item .beside-handle { padding-left: 8px; color: var(--muted); font-size: var(--detail-size); font-weight: var(--weight-text); letter-spacing: normal; text-transform: none; }
 .focus-view.agentic .beside-count { display: inline; margin-left: 3px; }
-.focus-view.agentic .beside-item[data-beside-item="terminals"] .beside-row { color: var(--text); }
+.focus-view.agentic .beside-section[data-beside-section="terminals"] .beside-row { color: var(--text); }
 
 /* ---- Where the bars are ---- */
 :is(.ag-shelf, .ag-title, .ag-top, .ag-free, .ag-align) { display: none; }
@@ -141,4 +141,6 @@ body.moving-agentic-bar { user-select: none; }
 .ag-peek-head { display: flex; align-items: center; justify-content: space-between; height: 32px; padding: 0 5px 0 12px; color: var(--muted); }
 .ag-peek-head b { font-weight: var(--weight-text); }
 .ag-peek-in { max-height: min(320px, 50vh); padding: 0 4px 6px; overflow: hidden auto; overscroll-behavior: contain; }
+/* How a part shows is in the small bar's own menu there, or beside the chat. */
+.ag-peek-in .beside-more { display: none; }
 .ag-peek-in > p:not(.beside-sub) { margin: 0; padding: 4px 8px; color: var(--muted); }
