@@ -260,6 +260,8 @@ export const CRUMB_ID = 'crumb';
 export const WORKSPACE_LIST_ID = 'ws-list';
 /** The sidebar's id (index.html). */
 export const SIDEBAR_ID = 'sidebar';
+/** The icon rail's list of workspaces (index.html). */
+export const RAIL_LIST_ID = 'ws-rail';
 /** Whether an element's slide to another width has ended. @param {TransitionEvent} e */
 export const isWidthReached = e => e.propertyName === 'width';
 /** The sidebar's two forms: the open list, and the icon rail. */

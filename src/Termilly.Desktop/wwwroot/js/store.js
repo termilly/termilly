@@ -98,10 +98,10 @@ const NEW_SETUP_QUICK_BAR = [QUICK_KIND.layout, QUICK_KIND.history, QUICK_KIND.t
 const quickButtons = kinds => kinds.map(kind => ({ kind }));
 
 /**
- * The sidebar: open or closed (and what it shows then), its width, whether This PC is folded in it, and the
+ * The sidebar: open or closed (then the icon rail, with the workspace its flyout is pinned on, or a line), its width, whether This PC is folded in it, and the
  * groups under its list (js/sidebargroups.js), which windows are folded there (js/sidebarwindows.js), whether Agentic's time line stands by time (js/agentictimeline.js), and the user's own
  * groups with their items (js/owngroups.js).
- * @typedef {{ open: boolean, width?: number, localFolded?: boolean, foldedWindows?: string[], agenticByTime?: boolean, groups?: import('./sidebargrouprules.js').SidebarGroups, own?: import('./owngrouprules.js').OwnGroup[] }} SidebarState
+ * @typedef {{ open: boolean, line?: boolean, railPinned?: string, width?: number, localFolded?: boolean, foldedWindows?: string[], agenticByTime?: boolean, groups?: import('./sidebargrouprules.js').SidebarGroups, own?: import('./owngrouprules.js').OwnGroup[] }} SidebarState
  */
 
 /**

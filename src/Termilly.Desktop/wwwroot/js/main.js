@@ -29,7 +29,8 @@ import {
   cycleGroupTab, moveAllToTabs, reopenWindows, setAsideTab,
 } from './panes.js';
 import { focusDirection, moveFocus } from './panelfocus.js';
-import { initSidebar, toggleSidebar } from './sidebar.js';
+import { initSidebar } from './sidebar.js';
+import { toggleSidebar, minimizeSidebar } from './sidebarform.js';
 import { toggleWorkspaceView } from './viewswitch.js';
 import './focusstrip.js';
 import './focuschat.js';
@@ -258,6 +259,7 @@ setCommands(() => [
   { label: 'Hide terminal', keywords: 'set aside park keep later pause minimize', run: commands.setAsideTerminal },
   { label: 'New workspace', keywords: 'project group', hint: keyHint(KEY_ID.newWorkspace), run: commands.newWorkspace },
   { label: 'Toggle workspace sidebar', keywords: 'navigator hide show rail', hint: keyHint(KEY_ID.toggleSidebar), run: commands.toggleSidebar },
+  { label: 'Minimize the workspace sidebar to a line', keywords: 'navigator hide rail thin edge', run: minimizeSidebar },
   { label: 'Tiles or Focus (this workspace)', keywords: 'view focus mode one terminal maximize zoom tiles layout agent', hint: keyHint(KEY_ID.workspaceView), run: commands.toggleWorkspaceView },
   { label: 'Agents: next terminal that needs me', keywords: 'inbox waiting attention jump claude', hint: keyHint(KEY_ID.nextNeedingMe), run: () => setTimeout(commands.nextNeedingMe) },
   { label: 'Open the notification center', keywords: 'inbox needs me waiting attention notifications agents', hint: keyHint(KEY_ID.inbox), run: () => setTimeout(commands.inbox) },
