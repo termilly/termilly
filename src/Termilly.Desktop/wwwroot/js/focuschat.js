@@ -27,7 +27,7 @@ import { openItemMenu, openAddMenu } from './focussidesmenu.js';
 import { passWheel } from './wheelpass.js';
 import { wireSidesDrag, pressSide } from './focussidesdrag.js';
 import { pinsHtml, liveBeside } from './pinnedprompts.js';
-import { clickPin, openPinMenu, wirePins } from './pinnedpromptswire.js';
+import { clickPin, hasPin, openPinMenu, wirePins } from './pinnedpromptswire.js';
 import { COUNT_MS, writeTimes } from './sincetimes.js';
 import { chatSides, setChatSides } from './focussidelayout.js';
 import { CHAT_SIDE, SIDE_ITEM, FORM, sideOf, formOf, withFolded, showsAnswerParts } from './focussiderules.js';
@@ -57,9 +57,9 @@ const PICKS_PLACE = '.cv-picks-place';
 const INPUT = '.cv-input';
 
 /**
- * What stands beside a chat, and what it shows now; open: the items whose long list is, and the pinned prompts shown whole; counting: writes how long their agents have worked; list: where and how the prompts' list was last drawn; pane: where its sides stand now, which can be a terminal's it started (js/besideowner.js); chat: the one shown there.
+ * What stands beside a chat, and what it shows now; open: the items whose long list is, and the pinned prompts shown whole; counting: writes how long their agents have worked; list: where and how the prompts' list was last drawn; pane: where its sides stand now, which can be a terminal's it started (js/besideowner.js); chat and tab: the one shown there.
  * @typedef {{ feed: HTMLElement, head: HTMLElement, left: HTMLElement, right: HTMLElement, drawn: Map<HTMLElement, string>,
- *   prompts: import('./chatprompts.js').OwnPrompt[], parts: import('./chatparts.js').ChatPart[], at: number, frame: number, width: number, open: Set<string>, counting: number, list: string, pane: object | null, chat: HTMLElement }} Beside
+ *   prompts: import('./chatprompts.js').OwnPrompt[], parts: import('./chatparts.js').ChatPart[], at: number, frame: number, width: number, open: Set<string>, counting: number, list: string, pane: object | null, chat: HTMLElement, tab: Tab }} Beside
  */
 /** @type {WeakMap<Tab, Beside>} */
 const besides = new WeakMap();
@@ -78,7 +78,7 @@ function drawPart(beside, el, html) {
 function onClick(tab, target) {
   const row = target.closest('button');
   const beside = besides.get(tab);
-  if (!row || !beside || clickPin(tab, row, key => showAll(tab, beside, key))) return;
+  if (!row || !beside || clickPin(pinner(tab, beside, row), row, key => showAll(tab, beside, key))) return;
   const at = Number(row.getAttribute(PROMPT)), part = row.getAttribute(PART);
   if (part !== null) {
     const read = beside.prompts[beside.at]?.at, to = beside.parts[Number(part)];
@@ -90,6 +90,9 @@ function onClick(tab, target) {
   else if (row.hasAttribute(ADD)) openAddMenu(sideNamed(row.getAttribute(ADD)), showsNow(tab, beside), row, tab);
   else if (!clickMore(tab, row)) openBeside(tab, row);
 }
+
+/** Whose pin an element is in: the chat's the sides stand beside, or their own. @param {Tab} tab @param {Beside} beside @param {Element} target */
+const pinner = (tab, beside, target) => (hasPin(beside.tab, target) ? beside.tab : tab);
 
 /** What makes an item a small bar, in Agentic. @param {Tab} tab */
 const smallOf = tab => (isAgenticView(wsById(tab.wsId)) ? makeSmall : undefined);
@@ -115,7 +118,8 @@ function onMenu(tab, side, e) {
   if (!beside || target.closest(`[${FOCUS_TAB}]`)) return;
   e.preventDefault();
   e.stopPropagation();
-  if (openPinMenu(tab, target, beside.feed, at)) return;
+  const whose = pinner(tab, beside, target);
+  if (openPinMenu(whose, target, whose === tab ? beside.feed : find(beside.chat, FEED), at)) return;
   const id = target.closest(`[${SECTION}]`)?.getAttribute(SECTION) ?? target.closest(`[${ITEM}]`)?.getAttribute(ITEM);
   if (id) openItemMenu(id, showsNow(tab, beside), at, tab, smallOf(tab));
   else if (!beside.left.classList.contains(EDGES)) openAddMenu(side, showsNow(tab, beside), at, tab);
@@ -135,7 +139,7 @@ function build(tab, chat) {
   const doc = chat.ownerDocument;
   const [head, left, right] = ['focus-new', 'focus-beside left', 'focus-beside right'].map(name => Object.assign(doc.createElement('div'), { className: name }));
   /** @type {Beside} */
-  const beside = { feed: find(chat, FEED), head, left, right, drawn: new Map(), prompts: [], parts: [], at: -1, frame: 0, width: 0, open: new Set(), counting: 0, list: '', pane: null, chat };
+  const beside = { feed: find(chat, FEED), head, left, right, drawn: new Map(), prompts: [], parts: [], at: -1, frame: 0, width: 0, open: new Set(), counting: 0, list: '', pane: null, chat, tab };
   chat.insertBefore(head, find(chat, PICKS_PLACE));
   for (const [list, side] of /** @type {const} */ ([[left, CHAT_SIDE.left], [right, CHAT_SIDE.right]])) {
     // The keyboard stays in the prompt box. A click on a terminal is js/focusstrip.js's, as in the strip.
@@ -151,7 +155,7 @@ function build(tab, chat) {
   // They lie over the feed's empty room, where the wheel is the feed's.
   passWheel([left, right], () => find(beside.chat, FEED));
   wireSidesDrag({ left, right }, tab);
-  wirePins(tab, chat, { left, right });
+  wirePins(tab, chat, { left, right }, () => beside.tab);
   beside.feed.addEventListener('scroll', () => followFeed(tab), { passive: true });
   watchFoot(chat);
   besides.set(tab, beside);
@@ -232,7 +236,9 @@ function drawSides(tab, beside) {
   const chat = contextOf(tab, beside);
   if (!chat) return;
   const { ws } = chat, sides = sidesIn(ws, tab);
-  for (const side of [CHAT_SIDE.left, CHAT_SIDE.right]) drawPart(beside, beside[side], agenticSideHtml(ws, side, false) + pinsHtml(tab, side, beside.open, SENT_ASKS) + sideHtml(side, sides, chat, beside.open) + agenticSideHtml(ws, side, true));
+  // What a terminal it started pinned stands under its own.
+  const pins = (/** @type {import('./focussiderules.js').Side} */ side) => [...new Set([tab, beside.tab])].map(one => pinsHtml(one, side, beside.open, SENT_ASKS)).join('');
+  for (const side of [CHAT_SIDE.left, CHAT_SIDE.right]) drawPart(beside, beside[side], agenticSideHtml(ws, side, false) + pins(side) + sideHtml(side, sides, chat, beside.open) + agenticSideHtml(ws, side, true));
   countTimes(tab, beside);
   // Somewhere else, or with more in it, the list may no longer have the prompt being read in sight.
   const side = sideOf(sides, SIDE_ITEM.timeline);
@@ -305,7 +311,7 @@ function standBeside({ tab, chat }, owner) {
   const beside = besides.get(owner) ?? build(owner, /** @type {HTMLElement} */ (owner.compact?.el));
   const { body } = /** @type {TabView} */ (tab.view), back = standIn(beside, body);
   if (back) for (const side of [beside.left, beside.right]) moveTo(body, side);
-  beside.chat = chat;
+  Object.assign(beside, { chat, tab });
   return { beside, back };
 }
 
@@ -364,7 +370,8 @@ for (const event of [EVENTS.chatDrawn, EVENTS.changes, EVENTS.draft, EVENTS.sent
 // A pinned prompt's agent did something: its own chat isn't drawn while out of sight.
 onHost(HOST.compactLines, m => {
   const chat = liveBeside(state.tabs.get(m.id)), ws = chat && wsById(chat.wsId);
-  if (ws && hasPrompts(chat)) drawNext([ws]);
+  const owner = ws && besideIn(ws);
+  if (owner && hasPrompts(owner) && (owner === chat || chatOf(ws)?.tab === chat)) drawNext([ws]);
   // Its own chat isn't the one shown, whose lines draw the sides.
   const tab = state.tabs.get(m.id), at = tab && wsById(tab.wsId);
   if (at && besideIn(at) === tab && chatOf(at)?.tab !== tab) drawNext([at]);

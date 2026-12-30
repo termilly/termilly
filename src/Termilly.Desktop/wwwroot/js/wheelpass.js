@@ -47,26 +47,22 @@ const leavesEnd = (list, by) => by < 0 && list.scrollHeight - list.clientHeight 
  * @param {() => HTMLElement} listNow
  */
 export function passWheel(overs, listNow) {
-  /** Where the glide goes, so turns that come before it ends add up. @type {number | null} */
-  let goal = null;
-  /** The list last scrolled. @type {HTMLElement | null} */
-  let last = null;
-  const ended = () => { goal = null; };
+  /** The glide going on and where it goes, so turns that come before it ends add up. @type {{ list: HTMLElement, top: number } | null} */
+  let glide = null;
   /** @param {number} by */
   const scroll = by => {
-    const list = listNow();
-    if (list !== last) {
-      last?.removeEventListener(SCROLL_END, ended);
-      list.addEventListener(SCROLL_END, ended, { passive: true });
-      last = list;
-      goal = null;
-    }
-    const top = Math.max(0, Math.min(list.scrollHeight - list.clientHeight, (goal ?? list.scrollTop) + by));
+    const list = listNow(), from = glide?.list === list ? glide.top : list.scrollTop;
+    const top = Math.max(0, Math.min(list.scrollHeight - list.clientHeight, from + by));
     // A list that follows its end is put back there by each new line until it's well away: no slow start from there.
-    const glides = Math.abs(by) >= GLIDE_FROM_PX && !leavesEnd(list, by);
-    goal = glides ? top : null;
-    if (glides) list.scrollTo({ top, behavior: 'smooth' });
-    else list.scrollTop = top;
+    if (Math.abs(by) < GLIDE_FROM_PX || leavesEnd(list, by)) {
+      glide = null;
+      list.scrollTop = top;
+      return;
+    }
+    // Heard only while it glides: a chat that closes isn't kept by the sides it had.
+    if (glide?.list !== list) list.addEventListener(SCROLL_END, () => { if (glide?.list === list) glide = null; }, { passive: true, once: true });
+    glide = { list, top };
+    list.scrollTo({ top, behavior: 'smooth' });
   };
   for (const over of overs) {
     over.addEventListener('wheel', e => {

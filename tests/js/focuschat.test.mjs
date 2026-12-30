@@ -331,3 +331,13 @@ test('Esc in the widgets goes to the prompt box of the chat they stand beside', 
   left.dispatch('keydown', { key: 'Escape' });
   assert.deepEqual(gone, [shell.id]);
 });
+
+test('what a terminal the chat started pinned shows beside it, with the chat\'s own', () => {
+  goToChild();
+  shell.sentPrompts = [{ at: 7, id: 'gone', name: 'Helper', prompt: 'Look at it', agent: AGENT_KIND.claude, pinned: { side: 'right', place: 0 } }];
+  emit(EVENTS.sentPrompts, shell);
+  assert.match(drawn('data-pin="7"'), /Helper/);
+  made.length = 0;
+  focusTab(lead);
+  assert.equal(drawn('data-pin="7"'), '');
+});

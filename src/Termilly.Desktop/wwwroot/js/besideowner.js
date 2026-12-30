@@ -59,6 +59,8 @@ export function standings(takeOff) {
       takeOff(there);
       there.pane = null;
     }
+    // The pane they leave keeps nothing of them: it can outlive their chat.
+    if (widgets.pane && inPane.get(widgets.pane) === widgets) inPane.delete(widgets.pane);
     widgets.pane = pane;
     inPane.set(pane, widgets);
     return true;

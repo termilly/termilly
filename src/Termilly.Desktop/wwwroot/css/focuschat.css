@@ -165,8 +165,11 @@ body .focus-view.on-page > .focus-body > .pane.compact-on:not([data-activity="ne
 .focus-view.strip-over > .focus-strip > * { pointer-events: auto; }
 .focus-view.strip-over { --strip-from: max(240px, calc(var(--focus-side) + var(--focus-shift, 0px))); --title-from: 0px; }
 /* The title starts after the logo and the view switch (agenticbar.css). */
-body[data-titlebar][data-sidebar="away"] .focus-view.strip-over { --strip-from: max(350px, calc(var(--focus-side) + var(--focus-shift, 0px))); --title-from: 108px; }
-.focus-view.strip-over.on-page > .focus-strip { padding-left: var(--strip-from); }
+body[data-titlebar][data-sidebar="away"] .focus-view.agentic.strip-over { --strip-from: max(350px, calc(var(--focus-side) + var(--focus-shift, 0px))); --title-from: 108px; }
+/* A margin, so a long strip scrolls within its own room and never over the title; as much is left for what's docked at the right. */
+.focus-view.strip-over { --strip-to: max(140px, calc(var(--focus-side) - var(--focus-shift, 0px))); }
+.focus-view.on-page.strip-over > .focus-strip.focus-strip { margin: 0 var(--strip-to) 0 var(--strip-from); padding-inline: 0; }
+.focus-view.agentic.strip-over .pane.compact-on > .pane-header > .ag-title:not(:empty) { max-width: calc(var(--strip-to) - 60px); }
 .focus-view.strip-over > .focus-body > .pane > .pane-header > .pane-title { max-width: calc(var(--strip-from) - var(--title-from) - 30px); }
 .focus-view.agentic.strip-over .compact-view > .ag-top:not(:empty) { margin-top: calc(-1 * var(--focus-strip)); }
 .focus-view.strip-over > .focus-strip:not([hidden]) + .focus-body .ag-top:not(:empty) + .cv-feed-wrap { margin-top: 0; }

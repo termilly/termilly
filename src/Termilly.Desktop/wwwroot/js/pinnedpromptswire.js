@@ -20,6 +20,9 @@ const FOUND_MS = 1200;
 /** @param {Tab} chat @param {string | null | undefined} at */
 const sentAt = (chat, at) => (at ? chat.sentPrompts?.find(s => String(s.at) === at) : undefined);
 
+/** Whether an element is in a prompt this chat pinned. @param {Tab} chat @param {Element} target */
+export const hasPin = (chat, target) => !!pinOf(chat, target);
+
 /** The pinned prompt an element is in. @param {Tab} chat @param {Element} target */
 const pinOf = (chat, target) => sentAt(chat, target.closest(`[${PIN}]`)?.getAttribute(PIN));
 
@@ -57,14 +60,16 @@ export function openPinMenu(chat, target, feed, at) {
  * @param {Tab} chat
  * @param {HTMLElement} view the chat's view
  * @param {{ left: HTMLElement, right: HTMLElement }} sides
+ * @param {() => Tab} beside the chat they stand beside now, whose pins are there too (js/besideowner.js)
  */
-export function wirePins(chat, view, sides) {
+export function wirePins(chat, view, sides, beside) {
   view.addEventListener('click', e => {
     const target = targetOf(e), toggled = sentAt(chat, target.closest(`[${PIN_TOGGLE}]`)?.getAttribute(PIN_TOGGLE));
     if (toggled) return pinFromChat(chat, toggled);
     const at = target.closest(`[${PIN_FIND}]`)?.getAttribute(PIN_FIND);
     if (!at) return;
-    const pin = [sides.left, sides.right].map(side => side.querySelector(`[${PIN}="${at}"]`)).find(Boolean);
+    // In the sides that stand here now.
+    const pin = view.parentElement?.querySelector(`.focus-beside [${PIN}="${at}"]`);
     pin?.scrollIntoView({ block: 'nearest' });
     pin?.animate([{ backgroundColor: 'var(--accent-fill)' }, {}], FOUND_MS);
   });
@@ -74,8 +79,8 @@ export function wirePins(chat, view, sides) {
     dragged: target => target.closest(`[${PIN}]`)?.getAttribute(PIN)
       ?? (target.matches(`.${SENT_HEAD}`) ? String(chat.sentPrompts?.find(s => s.id === target.closest(`[${SENT_ID}]`)?.getAttribute(SENT_ID))?.at ?? '') : ''),
     place: (at, side, before) => {
-      const sent = sentAt(chat, at);
-      if (sent) pinAt(chat, sent, side, sentAt(chat, before) ?? null);
+      const whose = sentAt(chat, at) ? chat : beside(), sent = sentAt(whose, at);
+      if (sent) pinAt(whose, sent, side, sentAt(whose, before) ?? null);
     },
   });
 }
