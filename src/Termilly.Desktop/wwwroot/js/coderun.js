@@ -50,7 +50,7 @@ export async function runCode(chat, block, changed) {
   const ws = wsById(chat.wsId);
   if (!command || !ws) return null;
   const inUse = focusedTab(), shown = ws.focusId ?? null;
-  const tab = newTab({ wsId: ws.id, profile: plan.profile, cwd: isRemote(chat) ? null : tabFolder(chat), command });
+  const tab = newTab({ wsId: ws.id, profile: plan.profile, cwd: isRemote(chat) ? null : tabFolder(chat), command, behind: true });
   leaveInFront(ws, shown, inUse);
   const run = { tab, chat, stands: RUN.opened, changed };
   runs.set(tab.id, run);

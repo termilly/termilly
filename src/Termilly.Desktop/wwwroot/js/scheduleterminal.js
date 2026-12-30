@@ -34,7 +34,7 @@ export function runInNewTerminal(schedule, command, noMarks) {
   const shell = schedule.profile ?? undefined;
   if (shell && !state.profiles.some(p => p.id === shell)) throw new Error('Its shell or server isn’t on this PC any more.');
   const wasFocused = focusedTab();
-  const tab = newTab({ profile: shell, wsId: ws.id, cwd: schedule.cwd || null, name: schedule.name, briefed: !!agentOfCommand(command), command });
+  const tab = newTab({ profile: shell, wsId: ws.id, cwd: schedule.cwd || null, name: schedule.name, briefed: !!agentOfCommand(command), command, behind: !!wasFocused });
   if (wasFocused) focusTab(wasFocused);
   watchMarks(tab, noMarks);
   return tab;

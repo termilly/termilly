@@ -115,7 +115,7 @@ async function start({ agent, name, prompt, where, review, branch_from: branchFr
   const words = agentWords(started);
   const inUse = focusedTab();
   const tab = /** @type {Tab & { worker: WorkerInfo }} */ (newTab({
-    wsId: parent.wsId, profile: profile.id, cwd, name: `${agentKind(ask.agent).short} · ${ask.job}`,
+    behind: true, wsId: parent.wsId, profile: profile.id, cwd, name: `${agentKind(ask.agent).short} · ${ask.job}`,
     command: commandLine(words, profile.shellIcon ?? profile.icon ?? PROFILE_ICON.powerShell), env: { ...agentVariables(started), [WORKER_ENV]: parent.id },
   }));
   tab.worker = { parent: parent.id, agent: ask.agent, job: ask.job, state: WORKER_STATE.working, started: false, turnOpen: false, report: null, question: null, review: reviewer, rounds: 0, reviewed: null };

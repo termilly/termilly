@@ -282,12 +282,14 @@ const METHODS = {
       ? state.workspaces.find(w => w.name.toLowerCase() === String(workspace).toLowerCase()) ?? createWorkspace({ name: workspace, startWith: 'empty' })
       : ensureActiveWorkspace();
     const shown = ws.focusId, tool = ws.toolFront;
-    const tab = newTab({ wsId: ws.id, profile: profileId, name: name ? String(name).slice(0, 60) : null, cwd: cwd ?? null, command: command ?? null });
+    const tab = newTab({ wsId: ws.id, profile: profileId, name: name ? String(name).slice(0, 60) : null, cwd: cwd ?? null, command: command ?? null, behind: !!from && state.tabs.has(from) });
     // Opened by a terminal's agent or script: that terminal may read it and type into it (together.js isOpener).
     if (from && state.tabs.has(from)) {
       tab.openedBy = from;
       // In Focus it waits in the strip: what the user looks at stays. In Tiles a tool the user is in keeps the keyboard.
       if (isFocusView(ws) || tool) goBackTo(ws, shown, tool);
+      // It opened behind its opener, whose family it's in only from here on.
+      if (isFocusView(ws)) emit(EVENTS.tab, tab);
     }
     return { id: tab.id };
   },
