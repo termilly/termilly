@@ -51,7 +51,7 @@ const AWAY_FROM_BAR = Object.freeze({
   [DOCK_SIDE.top]: SIDE.below, [DOCK_SIDE.left]: SIDE.right, [DOCK_SIDE.right]: SIDE.left, [DOCK_SIDE.bottom]: SIDE.above,
 });
 
-/** @type {Array<{ el: HTMLElement, anchorEl: Element | null, onClose?: () => void, dynamic: boolean, refocus?: () => void, back?: () => boolean, side?: string, unwatch?: () => void, room?: ScreenRoom }>} room: the screen's, for a menu in the menus' window */
+/** @type {Array<{ el: HTMLElement, anchorEl: Element | null, onClose?: () => void, dynamic: boolean, refocus?: () => void, back?: () => boolean, over?: HTMLElement, side?: string, unwatch?: () => void, room?: ScreenRoom }>} room: the screen's, for a menu in the menus' window */
 const stack = [];
 let restoreFocus = () => {};
 /** @type {(anchor: Element) => void} */
@@ -111,17 +111,19 @@ export function openFrom(button, by, side, act) {
  * Shows `el` (position: fixed) next to `anchor`: an element, a DOMRect, or a point { x, y }.
  * Options: side ('below' | 'right'), nested (keep the popovers under it open), onClose, dynamic (remove on close),
  * refocus (where the keyboard focus goes when it closes, instead of the terminal), back (what Escape does first: true
- * when it went a step back in the popover, which then stays open).
+ * when it went a step back in the popover, which then stays open), over (nested, over this one alone: what else is
+ * open over it closes, and a pick in a menu leaves it open), clear (it opens above or below all of this, not only its anchor).
  * @param {HTMLElement} el
  * @param {Anchor} anchor
- * @param {{ side?: 'below' | 'right' | 'left' | 'above', nested?: boolean, onClose?: () => void, dynamic?: boolean, refocus?: () => void, back?: () => boolean }} [options]
+ * @param {{ side?: 'below' | 'right' | 'left' | 'above', nested?: boolean, onClose?: () => void, dynamic?: boolean, refocus?: () => void, back?: () => boolean, over?: HTMLElement, clear?: Element | null }} [options]
  */
-export function openPopover(el, anchor, { side = SIDE.below, nested = false, onClose, dynamic = false, refocus, back } = {}) {
+export function openPopover(el, anchor, { side = SIDE.below, nested = false, onClose, dynamic = false, refocus, back, over, clear } = {}) {
   if (standIn && anchor === standIn.button) {
     ({ by: anchor, side } = standIn);
     standIn = null;
   }
-  if (!nested) closeAll();
+  if (over && isOpen(over)) closeOver(over);
+  else if (!nested) closeAll();
   const anchorEl = elementOf(anchor);
   if (dynamic && !el.isConnected) (anchorEl?.ownerDocument ?? hereDoc()).body.append(el);
   el.hidden = false;
@@ -130,10 +132,16 @@ export function openPopover(el, anchor, { side = SIDE.below, nested = false, onC
   keepWheel(el);
   const where = anchorEl && side === SIDE.below ? AWAY_FROM_BAR[barSideOf(anchorEl)] ?? side : side;
   // A title bar button's menu hangs from the bar as its tab (js/menutab.js); any other, or one with no room there, floats.
-  if (!hangAsTab(el, anchorEl, where)) place(el, anchorEl ? anchorEl.getBoundingClientRect() : /** @type {DOMRect | { x: number, y: number }} */ (anchor), where);
+  if (!hangAsTab(el, anchorEl, where)) place(el, anchorEl ? rectClear(anchorEl, clear) : /** @type {DOMRect | { x: number, y: number }} */ (anchor), where);
   // It stays against its button as what's in it changes size (js/menutab.js).
   const unwatch = followsBar(anchorEl) ? watchMenuSize(el, () => placeAgain(el)) : undefined;
-  stack.push({ el, anchorEl, onClose, dynamic, refocus: refocus ?? focusBackIn(el.ownerDocument), side: where, unwatch, back });
+  stack.push({ el, anchorEl, onClose, dynamic, refocus: refocus ?? focusBackIn(el.ownerDocument), side: where, unwatch, back, over });
+}
+
+/** An anchor's rectangle, as high as what the popover stays clear of. @param {Element} anchorEl @param {Element | null} [clear] */
+function rectClear(anchorEl, clear) {
+  const rect = anchorEl.getBoundingClientRect(), high = clear?.getBoundingClientRect();
+  return high ? new DOMRect(rect.left, high.top, rect.width, high.height) : rect;
 }
 
 /**
@@ -197,6 +205,9 @@ export function closePopover(el) {
   closeFrom(i);
   return true;
 }
+
+/** Closes what's open on top of `el`, which stays. @param {HTMLElement} el */
+const closeOver = el => closeFrom(stack.findIndex(entry => entry.el === el) + 1);
 
 export function closeAll() {
   closeFrom(0);
@@ -364,9 +375,9 @@ function menuLayout(items) {
  * the system has a window for it (js/menuwindow.js). again: its entries as they are now, for one that folds some.
  * @param {MenuEntry[]} items
  * @param {Anchor} anchor
- * @param {{ side?: 'below' | 'right' | 'left' | 'above', nested?: boolean, alone?: boolean, className?: string, keepFocus?: boolean, refocus?: () => void, onClose?: () => void, footer?: HTMLElement, header?: HTMLElement, beyond?: boolean, again?: () => MenuEntry[] }} [options]
+ * @param {{ side?: 'below' | 'right' | 'left' | 'above', nested?: boolean, alone?: boolean, className?: string, keepFocus?: boolean, refocus?: () => void, onClose?: () => void, footer?: HTMLElement, header?: HTMLElement, over?: HTMLElement, clear?: Element | null, beyond?: boolean, again?: () => MenuEntry[] }} [options]
  */
-export function showMenu(items, anchor, { side = SIDE.below, nested = false, alone = false, className = '', keepFocus = false, refocus, onClose, footer, header, beyond = false, again } = {}) {
+export function showMenu(items, anchor, { side = SIDE.below, nested = false, alone = false, className = '', keepFocus = false, refocus, onClose, footer, header, beyond = false, again, over, clear } = {}) {
   const menu = document.createElement('div');
   if (again) foldingMenus.set(menu, { again, beyond });
   if (alone) menu.dataset.alone = '1';
@@ -385,7 +396,7 @@ export function showMenu(items, anchor, { side = SIDE.below, nested = false, alo
 
   menu.addEventListener('keydown', e => menuKey(menu, e, nested));
 
-  openPopover(menu, anchor, { side, nested, dynamic: true, refocus, onClose });
+  openPopover(menu, anchor, { side, nested, dynamic: true, refocus, onClose, over, clear });
   const focusFirst = () => { if (!keepFocus) /** @type {HTMLButtonElement | null} */ (menu.querySelector('.menu-row:not(:disabled)'))?.focus(); };
   if (beyond && isTooTall(menu)) {
     const r = elementOf(anchor)?.getBoundingClientRect() ?? /** @type {DOMRect | { x: number, y: number }} */ (anchor);
@@ -728,7 +739,9 @@ function addPin(row, pin) {
 function pickRow(menu, row, item) {
   const itemsNow = stayingMenus.get(menu);
   if (!itemsNow) {
-    if (menu.dataset.alone) closePopover(menu);
+    const over = stack.find(entry => entry.over)?.over;
+    if (over && isOpen(over)) closeOver(over);
+    else if (menu.dataset.alone) closePopover(menu);
     else closeAll();
     // The window it was over has the keys again first: a rename or the clipboard needs them.
     if (keysBack) return void keysBack.then(() => item.action?.());

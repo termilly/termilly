@@ -121,16 +121,14 @@ const DOES = Object.freeze({
 
 /** The places at the top, where what opens goes below. */
 const AT_TOP = '.ag-top, .ag-title';
-/** How a menu opens from here: off the bars, and with what's open out of a small bar left open under it. @param {HTMLElement} from */
-const opensAt = from => {
-  const nested = !!peek?.el.contains(from);
-  return { side: from.closest(AT_TOP) ? SIDE.below : SIDE.above, nested, alone: nested };
-};
+/** How a menu opens from here: clear of its bar, and with what's open out of a small bar left open under it. @param {HTMLElement} from */
+const opensAt = from => ({ side: from.closest(AT_TOP) ? SIDE.below : SIDE.above, over: peek?.el.contains(from) || peek?.from === from ? peek.el : undefined, clear: from.closest(`.${BAR}`) });
 
-/** Where a right-click's menu opens: at the pointer across, and clear of the bar it was on. @param {MouseEvent} e @param {Element} bar */
+/** Where a right-click's menu opens: at the pointer across, and clear of the bar it was on and of what's open out of it. @param {MouseEvent} e @param {Element} bar */
 function besidePointer(e, bar) {
-  const { top, height } = bar.getBoundingClientRect();
-  return new DOMRect(e.clientX, top, 0, height);
+  const boxes = [bar, ...(peek?.from === bar ? [peek.el] : [])].map(el => el.getBoundingClientRect());
+  const top = Math.min(...boxes.map(box => box.top)), bottom = Math.max(...boxes.map(box => box.bottom));
+  return new DOMRect(e.clientX, top, 0, bottom - top);
 }
 
 /** A click on the bars; true when it was one of theirs. @param {MouseEvent} e */

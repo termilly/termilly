@@ -15,6 +15,8 @@ import { PLACE, SPACES, DOCK, LEAST, FREE_EDGE_PX, landingAt, smallLandingAt, ke
  * @typedef {{ isShown: () => boolean, area: () => Area, land: (to: Landing) => void, dock: (id: string, to: string, spot?: { x: number, y: number }) => void, sized: (size: { width?: number, height?: number, x?: number, y?: number }) => void }} Wiring
  */
 
+/** What's open out of a small bar, which may be anywhere (js/agenticbar.js). */
+const PEEK = '.ag-peek';
 /** Moved less than this, it was a click. */
 const DRAG_FROM_PX = 4;
 /** How thick the line is that shows where it lands. */
@@ -148,7 +150,7 @@ function moveSmall(from, small, { isShown, area, dock }) {
 /** @param {PointerEvent} from @param {HTMLElement} bar @param {string} edge @param {Wiring} wiring */
 function sizeBar(from, bar, edge, { isShown, area, sized }) {
   const start = bar.getBoundingClientRect(), { view, box } = area();
-  const free = bar.classList.contains(`at-${PLACE.free}`), right = free ? view.right - FREE_EDGE_PX : box.right, bottom = view.bottom - FREE_EDGE_PX;
+  const free = bar.classList.contains(`at-${PLACE.free}`), right = free || bar.closest(PEEK) ? view.right - FREE_EDGE_PX : box.right, bottom = view.bottom - FREE_EDGE_PX;
   // Over the chat or the message box the lines keep most of the room.
   const has = (/** @type {string} */ place) => bar.classList.contains(`at-${place}`);
   const tallest = has(PLACE.bottom) || has(PLACE.top) ? (view.bottom - view.top) / 3 : bottom - start.top;
