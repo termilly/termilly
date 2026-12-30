@@ -11,25 +11,32 @@ const { focusChatSides } = SETTING_VALUES;
 /** The items, by what they hold; sent: Attachments, under the name the user's sides are saved with. */
 export const SIDE_ITEM = Object.freeze({
   contents: 'contents', plan: 'plan', changes: 'changes', sent: 'sent', terminals: 'terminals', branch: 'branch', usage: 'usage',
-  waiting: 'waiting', todo: 'todo', notepad: 'notepad', snippets: 'snippets', schedules: 'schedules',
+  waiting: 'waiting', todo: 'todo', notepad: 'notepad', snippets: 'snippets', schedules: 'schedules', timeline: 'timeline',
 });
 /** Their order in the Add menu. */
 export const SIDE_ITEMS = Object.freeze(Object.values(SIDE_ITEM));
 /** @type {Readonly<Record<string, string>>} */
 export const SIDE_NAME = Object.freeze({
   [SIDE_ITEM.contents]: 'Contents', [SIDE_ITEM.plan]: 'Plan', [SIDE_ITEM.changes]: 'Changes', [SIDE_ITEM.sent]: 'Attachments', [SIDE_ITEM.terminals]: 'Terminals', [SIDE_ITEM.branch]: 'Branch', [SIDE_ITEM.usage]: 'Usage',
-  [SIDE_ITEM.waiting]: 'Waiting for you', [SIDE_ITEM.todo]: 'To do', [SIDE_ITEM.notepad]: 'Notepad', [SIDE_ITEM.snippets]: 'Snippets', [SIDE_ITEM.schedules]: 'Schedules',
+  [SIDE_ITEM.waiting]: 'Waiting for you', [SIDE_ITEM.todo]: 'To do', [SIDE_ITEM.notepad]: 'Notepad', [SIDE_ITEM.snippets]: 'Snippets', [SIDE_ITEM.schedules]: 'Schedules', [SIDE_ITEM.timeline]: 'Time line',
 });
 export const CHAT_SIDE = Object.freeze({ left: /** @type {const} */ ('left'), right: /** @type {const} */ ('right') });
 /** @typedef {'left' | 'right'} Side */
 
 /** How an item with more than one look shows; an item's first is its usual. */
-export const FORM = Object.freeze({ list: 'list', marks: 'marks', total: 'total', prompt: 'prompt', all: 'all', going: 'going' });
+export const FORM = Object.freeze({ list: 'list', marks: 'marks', total: 'total', prompt: 'prompt', all: 'all', going: 'going', jobs: 'jobs', lines: 'lines', scale: 'scale' });
 /** @type {Readonly<Record<string, readonly (readonly [string, string])[]>>} */
 export const FORMS = Object.freeze({
   [SIDE_ITEM.contents]: [[FORM.list, 'List'], [FORM.marks, 'Marks']],
   [SIDE_ITEM.changes]: [[FORM.total, 'Total'], [FORM.prompt, 'By prompt']],
   [SIDE_ITEM.terminals]: [[FORM.all, 'All'], [FORM.going, 'Still going']],
+  [SIDE_ITEM.timeline]: [[FORM.jobs, 'One row for each'], [FORM.lines, 'Line from start to stop'], [FORM.scale, 'Drawn to scale']],
+});
+/** What an item can leave out; at first it leaves out nothing. */
+export const PART = Object.freeze({ colours: 'colours', agents: 'agents', times: 'times' });
+/** @type {Readonly<Record<string, readonly (readonly [string, string])[]>>} */
+export const PARTS = Object.freeze({
+  [SIDE_ITEM.timeline]: [[PART.colours, 'Coloured icons'], [PART.agents, 'Agent icons'], [PART.times, 'Start and stop times']],
 });
 
 /** @type {Readonly<Record<string, ChatSides>>} */
@@ -50,11 +57,12 @@ export const startOf = choice => START[choice ?? ''] ?? START[focusChatSides.def
  */
 export function sidesFrom(saved, choice) {
   if (!saved || typeof saved !== 'object') return startOf(choice);
-  const { left, right, forms, page } = /** @type {Partial<ChatSides>} */ (saved);
+  const { left, right, forms, page, off } = /** @type {Partial<ChatSides>} */ (saved);
   const seen = new Set();
   const known = (/** @type {unknown} */ ids) => (Array.isArray(ids) ? ids.filter(id => SIDE_ITEMS.includes(id) && !seen.has(id) && seen.add(id)) : []);
   const kept = Object.entries(forms ?? {}).filter(([id, form]) => FORMS[id]?.some(([value]) => value === form));
-  return { left: known(left), right: known(right), forms: Object.fromEntries(kept), ...(typeof page === 'string' ? { page } : {}) };
+  const without = Object.entries(off ?? {}).filter(([id, parts]) => PARTS[id] && Array.isArray(parts)).map(([id, parts]) => [id, PARTS[id].map(([part]) => part).filter(part => parts.includes(part))]);
+  return { left: known(left), right: known(right), forms: Object.fromEntries(kept), ...(typeof page === 'string' ? { page } : {}), ...(without.length ? { off: Object.fromEntries(without) } : {}) };
 }
 
 /** @param {ChatSides} sides @param {string} id @returns {Side | null} null while it's hidden */
@@ -62,6 +70,16 @@ export const sideOf = (sides, id) => (sides.left.includes(id) ? CHAT_SIDE.left :
 
 /** How an item shows. @param {ChatSides} sides @param {string} id */
 export const formOf = (sides, id) => sides.forms[id] ?? FORMS[id]?.[0][0] ?? '';
+
+/** What an item leaves out. @param {ChatSides} sides @param {string} id @returns {readonly string[]} */
+export const offOf = (sides, id) => sides.off?.[id] ?? [];
+
+/** An item with a part of it, or without. @param {ChatSides} sides @param {string} id @param {string} part @returns {ChatSides} */
+export function withPart(sides, id, part) {
+  const { [id]: had = [], ...rest } = sides.off ?? {}, parts = had.includes(part) ? had.filter(x => x !== part) : [...had, part];
+  const off = parts.length ? { ...rest, [id]: parts } : rest;
+  return { ...sides, off: Object.keys(off).length ? off : undefined };
+}
 
 /** @param {ChatSides} sides @param {string} id @returns {ChatSides} */
 export const withHidden = (sides, id) => ({ ...sides, left: sides.left.filter(x => x !== id), right: sides.right.filter(x => x !== id) });

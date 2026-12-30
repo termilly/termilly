@@ -339,7 +339,7 @@ for (const event of [EVENTS.workspaces, EVENTS.gitChanged, EVENTS.sidebar, EVENT
 /** What the items from the rest of Termilly follow, by item. */
 const FOLLOWED = Object.freeze({
   [SIDE_ITEM.waiting]: [EVENTS.teams, EVENTS.computers], [SIDE_ITEM.todo]: [EVENTS.todo, EVENTS.teams], [SIDE_ITEM.notepad]: [EVENTS.notepad],
-  [SIDE_ITEM.snippets]: [EVENTS.snippets, EVENTS.cwd], [SIDE_ITEM.schedules]: [EVENTS.schedules, EVENTS.scheduleClock],
+  [SIDE_ITEM.snippets]: [EVENTS.snippets, EVENTS.cwd], [SIDE_ITEM.schedules]: [EVENTS.schedules, EVENTS.scheduleClock], [SIDE_ITEM.timeline]: [EVENTS.scheduleClock],
 });
 for (const [item, events] of Object.entries(FOLLOWED)) for (const event of events) on(event, () => { if (sideOf(chatSides(), item)) drawSoon(); });
 on(EVENTS.settings, () => {

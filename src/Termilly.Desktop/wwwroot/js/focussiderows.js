@@ -5,11 +5,11 @@ import { escapeHtml } from './ui.js';
 
 /**
  * What an item is drawn from: the chat's terminal and its workspace, the terminal's family (js/focusviewrules.js), the
- * user's prompts with the one the feed is at and the parts of its answer, that prompt's lines, how the item shows, the
+ * user's prompts with the one the feed is at and the parts of its answer, that prompt's lines, how the item shows and what it leaves out, the
  * Notepad page picked, whether its long list is open, those open (an item's groups
  * have their own), and what draws the sides again once more is known.
  * @typedef {{ tab: Tab, ws: Workspace, family: Tab[], prompts: import('./chatprompts.js').OwnPrompt[], at: number, parts: import('./chatparts.js').ChatPart[],
- *   turn: () => import('./compactsteps.js').CompactLine[], form: string, page?: string, all: boolean,
+ *   turn: () => import('./compactsteps.js').CompactLine[], form: string, off?: readonly string[], page?: string, all: boolean,
  *   open?: ReadonlySet<string>, redraw: () => void }} SideContext
  */
 
@@ -27,11 +27,14 @@ export const nameHtml = name => `<span class="beside-name">${escapeHtml(name)}</
  * @param {string} item
  * @param {T[]} rows
  * @param {(row: T) => string} rowHtml
- * @param {{ all: boolean, last?: boolean }} how
+ * @param {{ all: boolean, last?: boolean, most?: number }} how
  */
-export function limitedHtml(item, rows, rowHtml, { all, last = false }) {
+export function limitedHtml(item, rows, rowHtml, { all, last = false, most = MAX_ROWS }) {
   // One more is as short as the row that would hide it.
-  if (rows.length <= MAX_ROWS + 1) return rows.map(rowHtml).join('');
-  const shown = all ? rows : last ? rows.slice(-MAX_ROWS) : rows.slice(0, MAX_ROWS);
-  return `${shown.map(rowHtml).join('')}<button class="beside-row beside-all" ${SHOW_ALL}="${item}">${nameHtml(all ? 'Show fewer' : `Show all ${rows.length}`)}</button>`;
+  if (rows.length <= most + 1) return rows.map(rowHtml).join('');
+  const shown = all ? rows : last ? rows.slice(-most) : rows.slice(0, most);
+  return shown.map(rowHtml).join('') + showAllHtml(item, rows.length, all);
 }
+
+/** The row that shows all of a long list, or fewer. @param {string} item @param {number} count @param {boolean} all */
+export const showAllHtml = (item, count, all) => `<button class="beside-row beside-all" ${SHOW_ALL}="${item}">${nameHtml(all ? 'Show fewer' : `Show all ${count}`)}</button>`;

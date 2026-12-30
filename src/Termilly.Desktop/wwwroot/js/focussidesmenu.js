@@ -7,7 +7,7 @@ import { SEPARATOR, showMenu, showStayingMenu } from './popups.js';
 import { notepadPages } from './notepad.js';
 import { pageShown } from './focussidesmore.js';
 import { chatSides, setChatSides, resetChatSides, sidesChanged } from './focussidelayout.js';
-import { CHAT_SIDE, SIDE_ITEM, SIDE_ITEMS, SIDE_NAME, FORMS, sideOf, formOf, withHidden, withPlaced, withForm, withStep } from './focussiderules.js';
+import { CHAT_SIDE, SIDE_ITEM, SIDE_ITEMS, SIDE_NAME, FORMS, PARTS, sideOf, formOf, offOf, withHidden, withPlaced, withForm, withPart, withStep } from './focussiderules.js';
 
 /** @typedef {import('./popups.js').MenuEntry} MenuEntry */
 /** @typedef {import('./focussiderules.js').Side} Side */
@@ -25,15 +25,19 @@ function lookEntries(id) {
   return (FORMS[id] ?? []).map(([form, label]) => ({ label, picked: form === now, action: () => setChatSides(withForm(chatSides(), id, form)) }));
 }
 
+/** What an item can leave out, with a tick on what it shows. @param {string} id @returns {MenuEntry[]} */
+const partEntries = id => (PARTS[id] ?? []).map(([part, label]) => ({ label, checked: !offOf(chatSides(), id).includes(part), action: () => setChatSides(withPart(chatSides(), id, part)) }));
+
 /** @param {string} label @param {string} icon @param {ChatSides | null} next @returns {MenuEntry} */
 const moveEntry = (label, icon, next) => ({ label, icon, disabled: !next, action: () => { if (next) setChatSides(next); } });
 
 /** An item's menu. @param {string} id @param {Shows} shows @returns {MenuEntry[]} */
 export function sideItemEntries(id, shows) {
-  const sides = chatSides(), looks = lookEntries(id);
+  const sides = chatSides(), looks = lookEntries(id), parts = partEntries(id);
   const toRight = sideOf(sides, id) === CHAT_SIDE.left;
   return [
     ...looks, ...(looks.length ? [/** @type {MenuEntry} */ (SEPARATOR)] : []),
+    ...parts, ...(parts.length ? [/** @type {MenuEntry} */ (SEPARATOR)] : []),
     moveEntry('Move up', ICONS.chevronUp, withStep(sides, id, true, shows)),
     moveEntry('Move down', ICONS.chevronDown, withStep(sides, id, false, shows)),
     toRight ? moveEntry('Move to the right', ICONS.chevronRight, withPlaced(sides, id, CHAT_SIDE.right)) : moveEntry('Move to the left', ICONS.chevronLeft, withPlaced(sides, id, CHAT_SIDE.left)),

@@ -98,6 +98,14 @@ test('what an agent did keeps its icon once the agent has exited', () => {
   assert.match(html().split('class="ag-line"')[1], /class="ag-event start.*?data-icon="codex"/s);
 });
 
+test('a round of work is noted for the time line beside the chat, and has no row in Agentic', () => {
+  open(tab('chat'), tab('a', { openedBy: 'chat' }));
+  for (const now of ['working', 'done', 'working', 'done']) agent('a', now);
+  assert.deepEqual(ws.news.map((/** @type {any} */ n) => n.kind).filter((/** @type {string} */ k) => k !== 'start'), ['done', 'again', 'done']);
+  assert.deepEqual(timeLine().map(row => row.split(':')[0].split(' ')[0]).toSorted(), ['done', 'done', 'start']);
+  assert.match(html(), /Time line.*?<i>3 events</s);
+});
+
 test('one that goes only by its agent’s name is called by its prompt, else by its branch', () => {
   const only = { openedBy: 'chat', name: 'Claude' };
   open(tab('chat', { sentPrompts: [{ id: 'a', prompt: 'Fix the scrollbar', at: 1, agent: 'claude', name: 'Claude', branch: '' }] }),
