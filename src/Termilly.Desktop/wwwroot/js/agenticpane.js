@@ -9,6 +9,9 @@ import { escapeHtml } from './ui.js';
 import { targetOf } from './dom.js';
 import { focusTab } from './panes.js';
 import { AGENT_STATE } from './constants.js';
+import { PAGE } from './protocol.js';
+import { send } from './host.js';
+import { LINK_HREF } from './markdown.js';
 import { countCircleHtml, COUNT_KIND } from './countcircles.js';
 import { startedFamilies, familyInFront } from './focusviewrules.js';
 import { listActivityOf } from './listactivity.js';
@@ -20,6 +23,7 @@ import { choicesHtml, openSent } from './sentlines.js';
 import { stepsOf } from './workspacenews.js';
 import { STANDS, standsIn } from './agenticrules.js';
 import { ATTR, EVENT, isOpen, setFold, chevron, foldAttributes, capHtml } from './agenticparts.js';
+import { saidHtml } from './agenticsaid.js';
 import { timeLineHtml, agentNewsHtml, setTimeLineBy } from './agentictimeline.js';
 
 /** @typedef {import('./agenticrules.js').News} News */
@@ -69,12 +73,11 @@ function askHtml(tab) {
 
 const insideHtml = (/** @type {Tab} */ tab) => `<button class="btn small" ${ATTR.go}="${escapeHtml(tab.id)}">Look inside</button>`;
 
-/** What an open agent did, newest first, and what it said last. @param {Shown} shown @param {Tab} tab @param {News[]} its */
+/** What an open agent said last, then what it did, newest first. @param {Shown} shown @param {Tab} tab @param {News[]} its */
 function laneHtml(shown, tab, its) {
-  const said = tab.agent?.state !== AGENT_STATE.working ? tab.worker?.report ?? tab.agent?.message : null;
   const changes = tab.worktree ? `<button class="btn small" ${ATTR.changes}="${escapeHtml(tab.id)}">Changes</button>` : '';
-  return agentNewsHtml(shown, its)
-    + `<div class="ag-more">${said ? `<p>${escapeHtml(said)}</p>` : ''}<span class="ag-acts">${insideHtml(tab)}${changes}</span></div>`;
+  return saidHtml(shown, tab) + agentNewsHtml(shown, its)
+    + `<div class="ag-more"><span class="ag-acts">${insideHtml(tab)}${changes}</span></div>`;
 }
 
 /** @param {Shown} shown @param {Tab} tab @param {string} group */
@@ -164,7 +167,8 @@ export function onAgenticClick(e, render, controls) {
   const at = (/** @type {string} */ attr) => /** @type {HTMLElement | null} */ (target.closest(`[${attr}]`));
   const ws = state.workspaces.find(w => w.id === /** @type {HTMLElement | null} */ (target.closest('[data-ws]'))?.dataset.ws);
   if (!ws || !target.closest('.ag-tree')) return false;
-  const choice = at(ATTR.pick), goes = at(ATTR.go), changes = at(ATTR.changes), fold = at(ATTR.fold), kid = at(ATTR.kid), by = at(ATTR.by);
+  const choice = at(ATTR.pick), goes = at(ATTR.go), changes = at(ATTR.changes), fold = at(ATTR.fold), kid = at(ATTR.kid), by = at(ATTR.by), link = at(LINK_HREF);
+  if (link) return send(PAGE.openUrl, { url: link.getAttribute(LINK_HREF) }), true;
   if (choice) {
     const ask = /** @type {HTMLElement} */ (choice.closest('.ag-ask')), tab = state.tabs.get(ask.dataset.of ?? '');
     if (tab) pick(tab, choice.getAttribute(ATTR.pick) ?? '', ask.dataset.asked ?? '');

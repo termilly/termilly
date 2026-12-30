@@ -22,9 +22,18 @@
 /* Open, it says all it did. */
 .ag-kid.open > .agent-line { display: none; }
 .ag-ask, .ag-more { display: grid; gap: 6px; margin: 1px var(--ag-end) 6px var(--ag-kid-text); color: var(--text); font-size: var(--body-size); line-height: 1.4; overflow-wrap: anywhere; }
-.ag-more > p { display: -webkit-box; overflow: hidden; margin: 0; -webkit-box-orient: vertical; -webkit-line-clamp: 6; }
 .ag-acts { display: flex; flex-wrap: wrap; gap: 6px; }
 .ag-acts > .btn { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+
+/* What it said last (js/agenticsaid.js), in the notification center's look; its arrow is in the column of the row's. */
+.ag-said { position: relative; display: block; width: 100%; padding: 2px calc(var(--ag-end) + 18px) 4px var(--ag-kid-text); border-radius: 6px; text-align: left; }
+.sl-pane .ag-said { padding-right: var(--ag-end); }
+button.ag-said:hover { background: var(--hover); }
+.ag-said.whole > .inbox-detail { display: block; overflow-wrap: anywhere; }
+.ag-said .inbox-said { max-height: none; padding: 0; border: 0; background: none; }
+.ag-kid .ag-said .ag-chev { position: absolute; top: 5px; right: var(--ag-end); bottom: auto; }
+.sl-pane .ag-kid .ag-said .ag-chev { right: var(--row-end); }
+.ag-said-fold { position: absolute; inset: 0 0 auto auto; width: calc(var(--ag-end) + 16px); height: 22px; }
 
 .ag-link { height: 24px; padding: 0 0 0 var(--ag-text); color: var(--muted); font-size: var(--detail-size); text-align: left; }
 .ag-link:hover { color: var(--text); }
